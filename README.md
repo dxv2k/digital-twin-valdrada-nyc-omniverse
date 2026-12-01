@@ -28,6 +28,7 @@ Links:
 - Compiled city, models and textures: <https://huggingface.co/datasets/mehmetkeremturkcan/valdrada>
 - Simulation server for Windows x64, compiled city included: <https://github.com/mkturkcan/valdrada/releases>
 - Unreal Engine 5 client for Linux x86-64: <https://mkturkcan.github.io/valdrada/ue-client/>
+- NVIDIA Omniverse (OpenUSD export of a Harlem block with traffic and pedestrians): [docs/omniverse.md](docs/omniverse.md)
 
 ## How it works
 
