@@ -40,6 +40,25 @@ non-interactive acceptance: by running it you accept the licence.
 
 ## 1. Install Omniverse
 
+Two ways; both give the same Isaac Sim 4.5 (Kit 106.5) and cache the compiled shaders so later starts are faster. The
+exporters in step 2 run on the host in both cases.
+
+**A. In a container** (nothing is installed on the host besides Docker). You need Docker with the compose plugin, the
+[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
+(`docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi` must list your GPU), a desktop session on the
+same machine, and about 18 GB for the image:
+
+```
+docker compose -f tools/usd/omniverse/docker/docker-compose.yml build     # valdrada-omniverse:4.5.0, 17.8 GB, about 13 min
+```
+
+The image is built from the public `nvidia/cuda` base and installs Isaac Sim from `pypi.nvidia.com`; no NGC login is
+needed. The repository is mounted read-only at `/workspace/valdrada`, and a named volume `omni-cache` keeps the shader
+cache between runs. If the build cannot reach `archive.ubuntu.com` (it is unreachable from some networks), it uses the
+`https://mirrors.edge.kernel.org/ubuntu` mirror; pass `APT_MIRROR=https://<mirror>/ubuntu` to choose another.
+
+**B. On the host:**
+
 ```
 OMNI_DIR=~/omniverse bash tools/usd/omniverse/install.sh
 ```
@@ -103,8 +122,16 @@ To place the block elsewhere in the city, pass another `--center-lat/--center-lo
 ## 3. Open it
 
 ```
-bash tools/usd/omniverse/launch.sh                   # opens out/usd/scene.usda on DISPLAY=:1
+bash tools/usd/omniverse/launch.sh                   # host install (1B): opens out/usd/scene.usda on DISPLAY=:1
+bash tools/usd/omniverse/docker/run.sh               # container (1A): the same scene, on the host's DISPLAY (default :0)
+bash tools/usd/omniverse/docker/run.sh out/usd/other.usda   # another stage inside the repository
+bash tools/usd/omniverse/docker/run.sh --shell       # a shell in the container instead of Isaac Sim
 ```
+
+`docker/run.sh` allows local X clients (`xhost +local:docker`), mounts the host's X socket and starts the container with the
+GPU. Run it from a terminal inside the desktop session, or set `DISPLAY` to the session's display. In the container, the
+live command file below is `/tmp/valdrada-kit/cmd.py` on the host (set `VALDRADA_KIT_DIR` to move it), and captures
+written there appear on the host.
 
 Set `OMNI_DIR` if Omniverse is not in `~/omniverse` and `DISPLAY` to your desktop session. The first start compiles
 shaders for 5 to 10 minutes: the window appears first, and "Isaac Sim Full App is loaded." in the Kit output means it is
@@ -151,6 +178,11 @@ async def run():
 | Black viewport, `Failed to initialize rtx::psodb::Context` in the log | Kit's default cache path is unwritable. `install.sh` writes `omniverse-config/omniverse.toml` and `launch.sh` points `OMNI_CONFIG_PATH` at it; check the paths inside |
 | Black sky, flat dark shadows | the dome light is missing: check `out/usd/sky/partly_cloudy_clamped.exr` exists (`hdr_to_exr.py`) and `VALDRADA_SKY` |
 | The city is not in view | the tiles sit about 3 km from the origin: pick `/Cam` or `/Cam2`, or select `/World` and press F |
+| Container: `Omniverse Kit cannot be run as the root user` | `OMNI_KIT_ALLOW_ROOT=1` is set in `docker-compose.yml`; if you start the image yourself, pass it |
+| Container: `ImportError: libgomp.so.1` or other missing libraries | rebuild the image: the Dockerfile installs the libraries Kit needs |
+| Container build: `Unable to connect to archive.ubuntu.com` | the Ubuntu mirrors are unreachable from your network: build with `APT_MIRROR=https://<mirror>/ubuntu` |
+| Container: no window | start `run.sh` from inside the desktop session, or set `DISPLAY`; check `xhost +local:docker` worked and `docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi` lists the GPU |
+| The first container start shows a black viewport at 0 FPS for several minutes | Kit is compiling shaders into the `omni-cache` volume; later starts reuse it |
 | `uv` aborts with an I/O error | an unreadable global `uv.toml`: use `--no-config` as above (`install.sh` sets `UV_NO_CONFIG=1`) |
 | `ROS2 Bridge startup failed`, torch `FutureWarning`, `NEW VERSION DETECTED` | harmless |
 | `hdr_to_exr.py` fails with "could not find a writer" | OpenCV 5.x has no EXR writer: keep `opencv-python-headless<5` |

@@ -1,0 +1,32 @@
+# Omniverse (Isaac Sim 4.5) in a container, showing the Valdrada scene on the host's X display.
+# Use run.sh instead of calling this directly: it allows the container to reach the X server and passes the scene path.
+#
+# Setting OMNI_KIT_ACCEPT_EULA=YES below accepts NVIDIA's Omniverse licence agreement on your behalf.
+name: valdrada-omniverse           # own project name: the folder name `docker` collides with other compose projects
+services:
+  omniverse:
+    image: valdrada-omniverse:4.5.0
+    build:
+      context: .
+      args:
+        APT_MIRROR: "${APT_MIRROR:-https://mirrors.edge.kernel.org/ubuntu}"   # the default Ubuntu mirrors are unreachable from some networks
+    runtime: nvidia                 # NVIDIA Container Toolkit; the host driver must be 535 or newer
+    environment:
+      DISPLAY: "${DISPLAY:-:0}"
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: all
+      OMNI_KIT_ACCEPT_EULA: "YES"
+      OMNI_KIT_ALLOW_ROOT: "1"       # Kit refuses to run as root without it; the container is the isolation
+      VALDRADA_SCENE: "${VALDRADA_SCENE:-/workspace/valdrada/out/usd/scene.usda}"
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - ../../../..:/workspace/valdrada:ro          # the repository: out/usd/ (the scene), tools/usd/omniverse/load_scene.py
+      - omni-cache:/opt/ov                          # shader, texture and Kit caches: the first start compiles shaders for minutes
+      - ${VALDRADA_KIT_DIR:-/tmp/valdrada-kit}:/tmp/valdrada-kit   # live command channel: write cmd.py here to run it in Kit
+    ipc: host
+    shm_size: "8gb"
+    stdin_open: true
+    tty: true
+
+volumes:
+  omni-cache:
