@@ -14,6 +14,15 @@ TOML
 export OMNI_CONFIG_PATH=/opt/ov/config
 export HOME=/root
 
+# Headless renderer mode (milestone M0): `entrypoint.sh renderer [args...]` runs the Omniverse renderer client against
+# the core at $VALDADA_CORE_HOST:$VALDADA_CORE_PORT (127.0.0.1:2000 by default). It needs no DISPLAY; the viewing
+# service (no arguments) below is unchanged.
+if [[ "${1:-}" == "renderer" ]]; then
+    shift
+    exec /opt/isaac/bin/python /workspace/valdrada/tools/usd/omniverse/valdrada_omni/kit_host.py \
+        --host "${VALDADA_CORE_HOST:-127.0.0.1}" --port "${VALDADA_CORE_PORT:-2000}" "$@"
+fi
+
 if [[ $# -gt 0 ]]; then
     exec "$@"
 fi

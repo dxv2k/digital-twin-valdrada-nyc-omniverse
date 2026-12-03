@@ -28,5 +28,35 @@ services:
     stdin_open: true
     tty: true
 
+  # Headless M0 renderer: the same image, no DISPLAY, on the host network so it can reach the core at
+  # 127.0.0.1:2000. Serve rgb/depth/semantic captures to the Python API:
+  #     docker compose up renderer                      # core on 127.0.0.1:2000
+  #     VALDADA_CORE_PORT=2012 docker compose up renderer
+  # The entrypoint's argument path only points the Kit caches at /opt/ov and execs the command, so the viewing
+  # service above is untouched. The repository is read-only: the renderer writes nothing.
+  renderer:
+    image: valdrada-omniverse:4.5.0
+    runtime: nvidia
+    network_mode: host               # the core listens on 127.0.0.1; a bridge network would not reach it
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: all
+      OMNI_KIT_ACCEPT_EULA: "YES"
+      OMNI_KIT_ALLOW_ROOT: "1"
+      VALDRADA_REPO: /workspace/valdrada
+      VALDADA_SCENE: "${VALDADA_SCENE:-/workspace/valdrada/out/usd/scene.usda}"
+    volumes:
+      - ../../../..:/workspace/valdrada:ro          # the scene and this package, read-only
+      - omni-cache:/opt/ov                          # the same shader/texture cache as the viewing service
+    ipc: host
+    shm_size: "8gb"
+    command:
+      - /opt/isaac/bin/python
+      - /workspace/valdrada/tools/usd/omniverse/valdrada_omni/kit_host.py
+      - --host
+      - "${VALDADA_CORE_HOST:-127.0.0.1}"
+      - --port
+      - "${VALDADA_CORE_PORT:-2000}"
+
 volumes:
   omni-cache:

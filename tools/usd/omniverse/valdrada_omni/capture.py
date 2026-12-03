@@ -1,0 +1,311 @@
+"""The capture half of the M0 renderer: one cached camera, one render product, one Replicator step per render.capture.
+
+Runs inside Kit only (`omni`, `pxr` imported inside the class methods; numpy at module level). The camera pose comes
+from the capture's `camera` block, already in this stage's frame (metres, x east, y up, z south); USD cameras look
+down -Z with +Y up like the protocol's three.js camera, so the quaternion applies as it is. `fov_y_deg` + `aspect`
+become a focal length over a fixed horizontal aperture (S1 measured that RTX 4.5 uses the horizontal aperture and the
+render product's aspect for the projection, and that square pixels, i.e. fy = fx, reproduce it).
+
+One render product is kept at the requested size and only re-created when the size changes; the conversion to the
+protocol planes is `rgba8`, `class_u8` and `<f4` depth with `depth_max`, rows top to bottom. A capture that asks for an
+output this milestone does not draw (`instance`, `labels`, `albedo`, `normal`) is answered with
+`unsupported_output`.
+"""
+from __future__ import annotations
+
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+
+from . import protocol
+from .client import CaptureReply
+
+SERVED = ("rgb", "depth", "semantic")
+UNSUPPORTED = ("instance", "labels", "albedo", "normal")
+CLASSES_JSON = Path(__file__).resolve().parent.parent / "semantic_classes.json"
+
+H_APERTURE = 20.955          # mm; S1's camera (fov_y 55 deg on 1280x720 gave fx = 691.55 px with it)
+DEFAULT_SIZE = (1280, 720)
+DEFAULT_NEAR = 0.1
+DEFAULT_FAR = 20000.0
+
+
+def _frame_ok(data: dict) -> bool:
+    """Are the three plane sources of one frame non-empty (the first frames of a new product can be empty)?"""
+    sem = data.get("semantic")
+    try:
+        return (np.asarray(data.get("rgb")).size > 0 and np.asarray(data.get("depth")).size > 0
+                and isinstance(sem, dict) and np.asarray(sem.get("data")).size > 0)
+    except Exception:                                          # noqa: BLE001 - missing keys read as empty
+        return False
+
+
+def load_class_table(path: Path | str = CLASSES_JSON) -> tuple[dict[int, str], dict[str, int]]:
+    """The 37-class protocol table: id -> name and name -> id (tools/usd/omniverse/semantic_classes.json)."""
+    rows = json.loads(Path(path).read_text())
+    by_id = {int(row["id"]): str(row["name"]) for row in rows}
+    by_name = {name: cid for cid, name in by_id.items()}
+    if not by_id or 0 not in by_id:
+        raise ValueError(f"{path}: not the protocol class table (no id 0)")
+    return by_id, by_name
+
+
+class Capturer:
+    """Replicator capture handler for RendererClient: callable with a protocol.CaptureRequest."""
+
+    def __init__(self, *, log=print, rt_subframes: int = 2, class_table: Path | str = CLASSES_JSON,
+                 camera_path: str = "/Valdrada/Sensors/CaptureCam", max_size: tuple[int, int] = (3840, 2160)):
+        self.log = log
+        self.rt_subframes = int(rt_subframes)
+        self.camera_path = camera_path
+        self.max_size = (int(max_size[0]), int(max_size[1]))
+        self.by_id, self.by_name = load_class_table(class_table)
+        self.sky_id = self.by_name.get("sky", 1)
+        self.unlabelled_id = 0
+        self.stage = None
+        self.camera = None
+        self.xform_attr = None
+        self.rp = None
+        self.rp_path = None
+        self.annotators: dict = {}
+        self.width = 0
+        self.height = 0
+        self.new_product = False
+        self.warmup_ms: float | None = None
+        self.first_capture_ms: float | None = None
+        self.captures = 0
+
+    # ---------------------------------------------------------------- Kit setup
+    def attach_stage(self, stage) -> None:
+        """Create the single camera prim on the session layer (the scene layers are read-only)."""
+        from pxr import Usd, UsdGeom
+
+        self.stage = stage
+        with Usd.EditContext(stage, stage.GetSessionLayer()):
+            cam = UsdGeom.Camera.Define(stage, self.camera_path)
+            cam.CreateProjectionAttr("perspective")
+            cam.GetClippingRangeAttr().Set((DEFAULT_NEAR, DEFAULT_FAR))
+        op = cam.AddTransformOp()
+        self.camera = cam
+        self.xform_attr = op.GetAttr()
+
+    def _ensure_product(self, width: int, height: int) -> None:
+        import omni.replicator.core as rep
+
+        if self.rp is not None and (width, height) == (self.width, self.height):
+            self.new_product = False
+            return
+        if self.rp is not None:
+            self._destroy_product()
+        self.width, self.height = int(width), int(height)
+        rp = rep.create.render_product(self.camera_path, (self.width, self.height))
+        self.rp = rp
+        self.rp_path = getattr(rp, "path", None) or str(rp)
+        rgb = rep.AnnotatorRegistry.get_annotator("rgb")
+        depth = rep.AnnotatorRegistry.get_annotator("distance_to_image_plane")
+        semantic = rep.AnnotatorRegistry.get_annotator(
+            "semantic_segmentation", init_params={"colorize": False, "semanticTypes": ["class"]})
+        self.annotators = {"rgb": rgb, "depth": depth, "semantic": semantic}
+        for ann in self.annotators.values():
+            ann.attach(rp)
+        self.new_product = True
+        self.log(f"capture    : render product {self.rp_path} at {self.width}x{self.height}")
+
+    def _destroy_product(self) -> None:
+        for ann in self.annotators.values():
+            try:
+                ann.detach()
+            except Exception:                                  # noqa: BLE001 - detaching twice is harmless
+                pass
+        rp, path = self.rp, self.rp_path
+        self.rp = self.rp_path = None
+        self.annotators = {}
+        # 1.11.35 returns a HydraTexture from create.render_product; destroy() disables the texture, drops the
+        # SyntheticData node graph and removes the /Render/... prim (tests/test_create.py does exactly this).
+        done = False
+        try:
+            if hasattr(rp, "destroy"):
+                rp.destroy()
+                done = True
+        except Exception as exc:                               # noqa: BLE001
+            self.log(f"capture    : render product destroy failed ({exc!r})")
+        if done:
+            self.log(f"capture    : destroyed render product {path}")
+        else:
+            self.log(f"capture    : WARNING: could not destroy render product {path}; it keeps rendering")
+
+    def pose_from_scene_camera(self, path: str = "/Cam") -> bool:
+        """Pose the capture camera like the scene's own camera, so the warm-up renders the block (and compiles it)."""
+        from pxr import Usd, UsdGeom
+
+        if self.stage is None:
+            return False
+        prim = self.stage.GetPrimAtPath(path)
+        if not prim or not prim.IsA(UsdGeom.Camera):
+            return False
+        matrix = UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default())
+        self.xform_attr.Set(matrix)
+        src = UsdGeom.Camera(prim)
+        for getter, name in (("GetFocalLengthAttr", "focalLength"), ("GetHorizontalApertureAttr", "horizontalAperture"),
+                             ("GetVerticalApertureAttr", "verticalAperture"), ("GetClippingRangeAttr", "clippingRange")):
+            value = getattr(src, getter)().Get()
+            if value is not None:
+                getattr(self.camera, getter)().Set(value)
+        self.log(f"capture    : warm-up pose copied from {path}")
+        return True
+
+    def warmup(self, width: int = DEFAULT_SIZE[0], height: int = DEFAULT_SIZE[1]) -> float:
+        """Create the product once and render one throw-away frame, so the first capture does not pay the compile."""
+        self._ensure_product(width, height)
+        self.log(f"capture    : warm-up step on a new {width}x{height} product "
+                 f"(first render; a cold PSO/MDL cache can take minutes)")
+        t0 = time.perf_counter()
+        self._step()
+        self.warmup_ms = (time.perf_counter() - t0) * 1000.0
+        self.log(f"capture    : warm-up step {self.warmup_ms:.0f} ms")
+        return self.warmup_ms
+
+    # ---------------------------------------------------------------- per-capture Kit calls
+    def _step(self) -> None:
+        import omni.replicator.core as rep
+        rep.orchestrator.step(rt_subframes=self.rt_subframes, pause_timeline=True, delta_time=0.0)
+
+    def _pose(self, request) -> tuple[float, float, float, float, float]:
+        """Write the camera's transform and projection; returns (near, far, fov_y_deg, aspect, focal)."""
+        from pxr import Gf
+
+        cam = request.camera or {}
+        pos = list(cam.get("pos") or (0.0, 0.0, 0.0))
+        quat = list(cam.get("quat") or (0.0, 0.0, 0.0, 1.0))
+        if len(pos) != 3 or len(quat) != 4:
+            raise ValueError(f"capture {request.capture}: bad camera block {cam!r}")
+        near = float(cam.get("near", DEFAULT_NEAR))
+        far = float(cam.get("far", DEFAULT_FAR))
+        aspect = float(cam.get("aspect") or (self.width / max(1, self.height)))
+        fov_y = float(cam.get("fov_y_deg") or request.fov or 90.0)
+
+        # vertical fov + aspect -> horizontal fov -> focal length over the fixed horizontal aperture (square pixels)
+        tan_x = float(np.tan(np.deg2rad(fov_y) * 0.5)) * aspect
+        focal = (H_APERTURE * 0.5) / max(tan_x, 1e-6)
+        self.camera.GetFocalLengthAttr().Set(float(focal))
+        self.camera.GetHorizontalApertureAttr().Set(float(H_APERTURE))
+        self.camera.GetVerticalApertureAttr().Set(float(H_APERTURE / max(aspect, 1e-6)))
+        self.camera.GetHorizontalApertureOffsetAttr().Set(0.0)
+        self.camera.GetVerticalApertureOffsetAttr().Set(0.0)
+        self.camera.GetClippingRangeAttr().Set(Gf.Vec2f(float(near), float(far)))
+
+        rot = Gf.Rotation(Gf.Quatd(float(quat[3]), Gf.Vec3d(float(quat[0]), float(quat[1]), float(quat[2]))))
+        matrix = Gf.Matrix4d().SetRotateOnly(rot)
+        matrix.SetTranslateOnly(Gf.Vec3d(float(pos[0]), float(pos[1]), float(pos[2])))
+        self.xform_attr.Set(matrix)
+        return near, far, fov_y, aspect, focal
+
+    def _read(self) -> dict:
+        data = {name: ann.get_data() for name, ann in self.annotators.items()}
+        if not _frame_ok(data):
+            # S1 pitfall: the first frames of a fresh product can be empty even though step() waits for the render
+            for _ in range(2):
+                self.log(f"capture    : empty frame; re-stepping {self.width}x{self.height}")
+                self._step()
+                data = {name: ann.get_data() for name, ann in self.annotators.items()}
+                if _frame_ok(data):
+                    break
+        if not _frame_ok(data):
+            raise RuntimeError("annotators returned no pixels (rgb, depth or semantic empty)")
+        return data
+
+    # ---------------------------------------------------------------- conversions
+    def _class_plane(self, semantic, depth: np.ndarray, depth_max: float) -> np.ndarray:
+        """Replicator semantic ids -> the protocol's class ids by label name (per-frame id table)."""
+        ids = np.asarray(semantic["data"]).reshape(self.height, self.width)
+        info = semantic.get("info") or {}
+        labels = info.get("idToLabels") or {}
+        max_id = max([int(k) for k in labels] or [0])
+        lut = np.zeros(max_id + 2, np.uint8)
+        background = np.zeros(max_id + 2, bool)
+        for key, value in labels.items():
+            ident = int(key)
+            name = value.get("class", "") if isinstance(value, dict) else str(value)
+            name = name.split(",")[0].strip()          # nested labels may be merged as "a,b"
+            if name == "BACKGROUND":
+                background[ident] = True
+                lut[ident] = self.sky_id
+            elif name == "UNLABELLED" or not name:
+                lut[ident] = self.unlabelled_id
+            else:
+                lut[ident] = np.uint8(self.by_name.get(name, 0))
+        cls = lut[np.minimum(ids, len(lut) - 1)]
+        # sky is the background with no geometry behind it (protocol section 6); background over geometry is unlabelled
+        has_geometry = np.isfinite(depth) & (depth < depth_max)
+        cls[background[np.minimum(ids, len(lut) - 1)] & has_geometry] = self.unlabelled_id
+        return cls
+
+    # ---------------------------------------------------------------- the handler
+    def __call__(self, request) -> CaptureReply:
+        t_capture = time.perf_counter()
+        outs = [str(o) for o in request.outputs]
+        unsupported = [o for o in outs if o not in SERVED]
+        if unsupported:
+            return CaptureReply(protocol.error_result_params(
+                request.capture, "unsupported_output",
+                f"M0 serves {', '.join(SERVED)}; asked for {', '.join(unsupported)}", frame=request.frame), [])
+        if request.width <= 0 or request.height <= 0:
+            raise ValueError(f"capture {request.capture}: size {request.width}x{request.height}")
+        if request.width > self.max_size[0] or request.height > self.max_size[1]:
+            raise ValueError(f"capture {request.capture}: {request.width}x{request.height} above max "
+                             f"{self.max_size[0]}x{self.max_size[1]}")
+
+        self._ensure_product(int(request.width), int(request.height))
+        first = self.new_product
+        if first:
+            t0 = time.perf_counter()
+            self._step()
+            self.warmup_ms = (time.perf_counter() - t0) * 1000.0
+            self.new_product = False
+            self.log(f"capture    : warm-up step {self.warmup_ms:.0f} ms on a new product")
+
+        near, far, fov_y, aspect, focal = self._pose(request)
+        t_apply = time.perf_counter()
+        t_step0 = time.perf_counter()
+        self._step()
+        step_ms = (time.perf_counter() - t_step0) * 1000.0
+        t_read0 = time.perf_counter()
+        data = self._read()
+        read_ms = (time.perf_counter() - t_read0) * 1000.0
+        t_conv0 = time.perf_counter()
+
+        rgb = np.ascontiguousarray(np.asarray(data["rgb"]))
+        if rgb.shape[:2] != (self.height, self.width) or rgb.shape[2] < 4:
+            raise ValueError(f"capture {request.capture}: rgb shape {rgb.shape}, want ({self.height}, {self.width}, 4)")
+        rgba = np.empty_like(rgb, dtype=np.uint8)
+        rgba[...] = rgb
+        rgba[..., 3] = 255
+
+        raw_depth = np.asarray(data["depth"], dtype=np.float32).reshape(self.height, self.width)
+        depth_max = float(far)
+        depth = np.where(np.isfinite(raw_depth) & (raw_depth < depth_max), raw_depth,
+                         np.float32(depth_max)).astype("<f4")
+        cls = self._class_plane(data["semantic"], raw_depth, depth_max)
+
+        convert_ms = (time.perf_counter() - t_conv0) * 1000.0
+        planes = {"rgb": protocol.rgba8(rgba), "depth": protocol.depth_f32(depth),
+                  "semantic": protocol.class_u8(cls)}
+        msg = {
+            "step_ms": round(step_ms, 1), "read_ms": round(read_ms, 1), "convert_ms": round(convert_ms, 1),
+            "subframes": self.rt_subframes, "first": bool(first),
+            "fov_y_deg": round(fov_y, 3), "aspect": round(aspect, 4), "focal_mm": round(focal, 4),
+            "near": near, "far": far,
+        }
+        params, blobs = protocol.build_result(request, planes, depth_max=depth_max, timing=msg)
+        elapsed = (time.perf_counter() - t_capture) * 1000.0
+        self.captures += 1
+        if first or self.first_capture_ms is None:
+            self.first_capture_ms = elapsed
+            self.log(f"capture    : FIRST {request.capture} frame={request.frame} {self.width}x{self.height} "
+                     f"{elapsed:.0f} ms (step {step_ms:.0f}, read {read_ms:.0f}, convert {convert_ms:.0f})")
+        elif self.captures % 20 == 0:
+            self.log(f"capture    : {request.capture} frame={request.frame} {elapsed:.0f} ms "
+                     f"(step {step_ms:.0f}, read {read_ms:.0f}, convert {convert_ms:.0f})")
+        return CaptureReply(params, blobs)
