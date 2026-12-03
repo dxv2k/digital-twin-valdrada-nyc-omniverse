@@ -24,12 +24,17 @@ dispatches them; `render.capture` renders one Replicator frame per sensor group 
 from __future__ import annotations
 
 import argparse
+import faulthandler
+import math
 import os
 import signal
 import sys
 import threading
 import time
+import traceback
 from pathlib import Path
+
+import numpy as np
 
 HERE = Path(__file__).resolve().parent
 if str(HERE.parent) not in sys.path:                 # tools/usd/omniverse: import valdrada_omni
@@ -38,6 +43,7 @@ if str(HERE.parent) not in sys.path:                 # tools/usd/omniverse: impo
 from valdrada_omni import capture as capture_mod   # noqa: E402
 from valdrada_omni import scene as scene_mod        # noqa: E402
 from valdrada_omni.client import RendererClient     # noqa: E402
+from valdrada_omni.actors import TRAIN_BYTES, VEHICLE_BYTES, WALKER_BYTES   # noqa: E402
 
 SERVED = ("rgb", "depth", "semantic")
 IDLE_UPDATE_S = 0.2          # Kit idle frame period: one discarded render product frame per ~200 ms
@@ -48,16 +54,22 @@ def _log(msg: str) -> None:
 
 
 class Host:
-    """RendererClient handlers: the capture side plus the M0 state bookkeeping (no actors are drawn yet)."""
+    """RendererClient handlers: the capture side, the M0 state bookkeeping and the M1 vehicle pool (when enabled)."""
 
-    def __init__(self, capturer: capture_mod.Capturer, *, log=_log, state_every: int = 100):
+    def __init__(self, capturer: capture_mod.Capturer, *, pool=None, writer=None, log=_log, state_every: int = 100):
         self.capturer = capturer
+        self.pool = pool
+        self.writer = writer if writer is not None else getattr(pool, "writer", None)
         self.log = log
         self.state_every = max(1, int(state_every))
         self.hello = None
         self.states = 0
         self.loads = 0
         self.last_counts: dict | None = None
+        self.update_ms: list[float] = []
+        self.probe_id: int | None = None          # the newest API-spawned vehicle (the check's taxi)
+        self.repaints = 0
+        self.peak: dict = {}                      # per (kind, paint) bucket high-water (the pool's bound)
 
     # ---------------------------------------------------------------- messages
     def on_hello(self, hello) -> None:
@@ -73,6 +85,9 @@ class Host:
         env = hello.env or {}
         self.log(f"hello      : env time_of_day={env.get('time_of_day')} night={env.get('night')} "
                  f"rain={env.get('rain')}; load seq={getattr(hello.load, 'seq', None)}")
+        if self.pool is not None:
+            self.pool.set_kinds(hello.vehicle_kinds)
+            self.log(f"pool       : {len(hello.vehicle_kinds)} vehicle kinds registered")
 
     def on_load(self, load) -> dict:
         self.loads += 1
@@ -86,13 +101,169 @@ class Host:
         self.states += 1
         counts = dict(table.counts or {})
         moved = len(getattr(table.diff, "moved", ()) or ()) if table.diff is not None else 0
-        if self.states == 1 or self.states % self.state_every == 0 or counts != self.last_counts:
-            self.last_counts = counts
-            self.log(f"state      : #{self.states} frame={getattr(table.diff, 'frame', 0)} moved={moved} "
-                     f"counts={counts} (M0 draws no actors; M1)")
+        frame = getattr(table.diff, "frame", 0)
+        if self.pool is None:
+            if self.states == 1 or self.states % self.state_every == 0 or counts != self.last_counts:
+                self.last_counts = counts
+                self.log(f"state      : #{self.states} frame={frame} moved={moved} "
+                         f"counts={counts} (M0 draws no actors; --no-actors)")
+            return
+        from pxr import Usd
+        diff = getattr(table, "diff", None)
+        self.log(f"m1begin states={self.states} frame={frame} "
+                 f"adds={len(getattr(diff, 'adds', ()) or ())} removes={len(getattr(diff, 'removes', ()) or ())} "
+                 f"active_before={self.pool.active_count} slots_before={self.pool.slot_count}")
+        t0 = time.perf_counter()
+        with Usd.EditContext(self.capturer.stage, self.capturer.stage.GetSessionLayer()):
+            drawn = self.pool.on_state(table)
+        t_pool = time.perf_counter()
+        sync = getattr(self.writer, "sync", None)
+        if sync is not None:
+            sync()                                   # Fabric attach outside the edit context (S3 build-then-attach)
+        elapsed = (time.perf_counter() - t0) * 1000.0
+        block = getattr(table, "block", None)
+        state_bytes = 0
+        if block is not None:
+            c = block.counts                       # the ATRK v1 frame block: header + fixed-size rows (actors.py)
+            state_bytes = (8 + VEHICLE_BYTES * c["vehicles"] + WALKER_BYTES * c["walkers"]
+                           + ((c["signals"] + 3) & ~3) + TRAIN_BYTES * c["trains"])
+        self.update_ms.append(elapsed)
+        self.last_counts = counts
+        self.last_flow = {"adds": len(getattr(diff, "adds", ()) or ()), "removes": len(getattr(diff, "removes", ()) or ()),
+                          "drawn": self.pool.cull_stats.get("drawn", self.pool.active_count),
+                          "culled": self.pool.cull_stats.get("culled", 0)}
+        for rec in (getattr(diff, "adds", ()) or ()):
+            rid = int(rec.get("id", 1 << 60))
+            if rid < 1_000_000 and rec.get("col") is not None:
+                col = rec["col"]
+                self.log(f"m1add frame={frame} actor={rid} path={self.pool.path_for(rid)} "
+                         f"col={col[0]:.4f},{col[1]:.4f},{col[2]:.4f}")
+        for ev in self.pool.take_paint_events():
+            self.repaints += 1
+            old, new = ev["old"], ev["new"]
+            self.log(f"m1paint frame={frame} path={ev['path']} actor={ev['actor']} "
+                     f"old={old[0]:.4f},{old[1]:.4f},{old[2]:.4f} new={new[0]:.4f},{new[1]:.4f},{new[2]:.4f}")
+        buckets = self.pool.bucket_counts()
+        for key, n in buckets.items():
+            self.peak[key] = max(self.peak.get(key, 0), n)
+        self._probe(table, frame)
+        stats = self.pool.stats
+        flow = getattr(self, "last_flow", {}) or {}
+        pose = getattr(self.pool, "last_pose", {}) or {}
+        self.log(f"m1state states={self.states} frame={frame} ms={elapsed:.2f} moved={moved} "
+                 f"pool_ms={(t_pool - t0) * 1000.0:.2f} bytes={state_bytes} "
+                 f"pose_gather={pose.get('gather_ms', 0.0):.2f} pose_filter={pose.get('filter_ms', 0.0):.2f} "
+                 f"pose_write={pose.get('write_ms', 0.0):.2f} pose_slots={pose.get('slots_ms', 0.0):.2f} "
+                 f"pose_lamps={pose.get('lamps_ms', 0.0):.2f} pose_total={pose.get('total_ms', 0.0):.2f} "
+                 f"pose_changed={pose.get('changed', 0)} "
+                 f"pose_skipped={pose.get('skipped', 0)} pose_visible={pose.get('visible', 0)} "
+                 f"adds={flow.get('adds', 0)} removes={flow.get('removes', 0)} "
+                 f"active={drawn['active']} slots={drawn['slots']} live={drawn['live']} "
+                 f"parked={drawn['parked']} writes={getattr(self.writer, 'writes', 0)} "
+                 f"repaints={stats['repaints']} stale={stats['stale_paint']} "
+                 f"peak_sum={sum(self.pool.bucket_slot_counts().values())} "
+                 f"expect_sum={sum(self.pool.batch * math.ceil(self.peak.get(k, 0) / self.pool.batch) for k in self.peak)} "
+                 f"attach={getattr(self.writer, 'attach_count', 0)} "
+                 f"attach_ms={getattr(self.writer, 'attach_ms', 0.0):.1f} "
+                 f"sync_ms={getattr(self.writer, 'sync_ms', 0.0):.2f} "
+                 f"reuse_ok={getattr(self.writer, 'reuse_ok', 0)} "
+                 f"fwrites={getattr(self.writer, '_fabric_writes', 0)} "
+                 f"uwrites={getattr(getattr(self.writer, 'usd', None), 'writes', 0)} "
+                 f"pending={getattr(self.writer, '_pending_attach', None)} "
+                 f"handles={len(getattr(self.writer, '_handles', ()))} "
+                 f"fallbacks={getattr(self.writer, 'reuse_fallbacks', 0)} "
+                 f"drawn={self.pool.cull_stats.get('drawn', drawn['active'])} "
+                 f"culled={self.pool.cull_stats.get('culled', 0)} tris={self.pool.drawn_triangles()} "
+                 f"taxi_id={self.probe_id} "
+                 f"taxi_visible={self.pool.is_visible(self.probe_id) if self.probe_id else None}")
+
+    def _probe(self, table, frame: int) -> None:
+        """Log the taxi's W_FL world orientation read back from Fabric: the wheel actually written this tick."""
+        from valdrada_omni.actors import API_IDS_BELOW
+        diff = getattr(table, "diff", None)
+        for rec in (getattr(diff, "adds", ()) or ()):
+            rid = int(rec.get("id", 1 << 60))
+            if self.probe_id is None and rec.get("type") in ("vehicle", "parked") and rid < API_IDS_BELOW:
+                self.probe_id = rid               # the first API-spawned vehicle (the check's taxi); never replaced
+        if self.probe_id is None or self.writer is None:
+            return
+        path = self.pool.path_for(self.probe_id)
+        if path is None:
+            return
+        pose = self.writer.read_wheel_pose(path, "W_FL")
+        if pose is None:
+            return
+        q, p = pose["quat"], pose["pos"]
+        rows = getattr(table, "vehicles", None)
+        spin = steer = 0.0
+        rowpos = (float("nan"),) * 3
+        if rows is not None and len(rows):
+            hit = np.nonzero(rows["id"] == self.probe_id)[0] if "id" in rows.dtype.names else ()
+            if len(hit):
+                i = hit[0]
+                spin, steer = float(rows["spin"][i]), float(rows["steer"][i])
+                rowpos = (float(rows["x"][i]), float(rows["y"][i]), float(rows["z"][i]))
+        pose = self.pool.pose_for(self.probe_id) or {}
+        slotpos = pose.get("pos") or (float("nan"),) * 3
+        body = getattr(self.writer, "read_body_matrix", lambda _p: None)(path)
+        bodypos = tuple(body[3][:3]) if body else None
+        self.log(f"m1wheel frame={frame} id={self.probe_id} path={path} "
+                 f"q={q[0]:.6f},{q[1]:.6f},{q[2]:.6f},{q[3]:.6f} "
+                 f"p={p[0]:.3f},{p[1]:.3f},{p[2]:.3f} spin={spin:.4f} steer={steer:.4f} "
+                 f"rowpos={rowpos[0]:.3f},{rowpos[1]:.3f},{rowpos[2]:.3f} "
+                 f"slotpos={slotpos[0]:.3f},{slotpos[1]:.3f},{slotpos[2]:.3f} "
+                 f"bodypos=" + (f"{bodypos[0]:.3f},{bodypos[1]:.3f},{bodypos[2]:.3f}" if bodypos else "none") +
+                 f" visible={pose.get('visible')}")
 
     def on_capture(self, request):
-        return self.capturer(request)
+        try:
+            return self._on_capture(request)
+        except Exception:                                  # noqa: BLE001 - the client logs one line; keep the stack
+            self.log("capture failed:\n" + traceback.format_exc())
+            raise
+
+    def _on_capture(self, request):
+        cull = None
+        t_cull0 = time.perf_counter()
+        if self.pool is not None:
+            # Visibility is authored like the pool's own writes: into the session layer, never the read-only export.
+            from pxr import Usd
+            with Usd.EditContext(self.capturer.stage, self.capturer.stage.GetSessionLayer()):
+                cull = self.pool.apply_cull(getattr(request, "camera", None))
+        cull_ms = (time.perf_counter() - t_cull0) * 1000.0
+        t0 = time.perf_counter()
+        reply = self.capturer(request)
+        if self.writer is not None and hasattr(self.writer, "rendered"):
+            self.writer.rendered()                # a capture's step is a render: Fabric may now attach the new prims
+        if self.pool is not None and cull is not None:
+            self._log_semantics(request, reply)
+            timing = (reply.params or {}).get("timing") or {}
+            self.log(f"m1capture frame={getattr(request, 'frame', 0)} capture={getattr(request, 'capture', 0)} "
+                     f"total_ms={(time.perf_counter() - t0) * 1000.0:.1f} cull_ms={cull_ms:.2f} "
+                     f"step={timing.get('step_ms')} read={timing.get('read_ms')} convert={timing.get('convert_ms')} "
+                     f"ground_ms={timing.get('ground_ms')} subframes={timing.get('subframes')} "
+                     f"drawn={cull['drawn']} culled={cull['culled']} changed={cull['changed']} "
+                     f"tris={self.pool.drawn_triangles()}")
+        return reply
+
+    def _log_semantics(self, request, reply) -> None:
+        """The drawn semantic plane's class histogram (evidence for the car blob check; one short line per capture)."""
+        outs = [str(o) for o in getattr(request, "outputs", ())]
+        if "semantic" not in outs or not reply.blobs:
+            return
+        k = outs.index("semantic")
+        if k >= len(reply.blobs):
+            return
+        try:
+            sem = np.frombuffer(reply.blobs[k], dtype=np.uint8)
+            counts = np.bincount(sem, minlength=256)          # one pass: no sort (this line must not cost a capture)
+            car = int(self.capturer.by_name.get("car", 19))
+            top = sorted(((int(counts[i]), i) for i in range(1, 256) if counts[i]), reverse=True)[:6]
+            self.log(f"m1sem frame={getattr(request, 'frame', 0)} nonzero={int(sem.size - counts[0])} "
+                     f"car={int(counts[car])} classes={int(np.count_nonzero(counts))} "
+                     f"top=" + ",".join(f"{v}:{c}" for c, v in top))
+        except Exception as exc:                   # noqa: BLE001 - diagnostics must never break a capture
+            self.log(f"m1sem frame={getattr(request, 'frame', 0)} failed: {exc!r}")
 
     def on_error(self, err) -> None:
         self.log(f"core error : {err.code}: {err.message or ''}")
@@ -107,27 +278,63 @@ def parse_args(argv=None) -> argparse.Namespace:
     ap.add_argument("--width", type=int, default=1280, help="SimulationApp window width (warm-up product size)")
     ap.add_argument("--height", type=int, default=720, help="SimulationApp window height")
     ap.add_argument("--subframes", type=int, default=2, help="Replicator rt_subframes per capture (S1: 2 with AA off)")
+    ap.add_argument("--aa", choices=("default", "off", "taa"), default="default",
+                    help="/rtx/post/aa/op: default keeps Kit's (TAA in this profile), off = 0 (S1: no temporal ghost), "
+                         "taa = 3")
+    ap.add_argument("--dlss", type=int, choices=(0, 1, 2), default=0,
+                    help="/rtx/post/dlss/execMode (S1: 0 off; 1/2 cost +28/+60 ms per step)")
     ap.add_argument("--state-every", type=int, default=100, help="log every Nth render.state when counts hold")
     ap.add_argument("--load-timeout", type=float, default=300.0,
                     help="seconds to wait for the stage's file loads before proceeding (textures keep streaming in renders)")
     ap.add_argument("--no-scene", action="store_true", help="debug: skip the stage (empty world, no tiles)")
+    ap.add_argument("--no-actors", action="store_true",
+                    help="M0 behaviour: do not draw the core's vehicles (no vehicle pool, no Fabric writes)")
+    ap.add_argument("--writer", choices=("fabric", "usd"), default="fabric",
+                    help="pose writer when actors are drawn (default fabric: the S3 crash-free path)")
+    ap.add_argument("--renderer-ground-labels", action="store_true",
+                    help="keep the renderer's own ground classes and tell the core (ground_classes: renderer), so the "
+                         "core adds no depth and fills nothing; also $VALDADA_RENDERER_GROUND_LABELS=1")
+    ap.add_argument("--cull-frustum", action=argparse.BooleanOptionalAction, default=True,
+                    help="hide vehicles whose bounding sphere is outside the capture camera's frustum (default on; "
+                         "exact: a hidden prim has no projection in the image)")
+    ap.add_argument("--cull-distance", type=float, default=0.0,
+                    help="additionally hide vehicles whose whole bounding sphere is farther than this from the capture "
+                         "camera (metres; 0 = off). Only honest when the camera cannot resolve the vehicle")
+    ap.add_argument("--cull-margin", type=float, default=0.0,
+                    help="extra metres added to each frustum half-space (testing a looser rule; 0 is conservative)")
     return ap.parse_args(argv)
 
 
 def main(argv=None) -> int:
     args = parse_args(argv)
+    faulthandler.enable()                       # a hard Kit crash still dumps the Python stacks to the container log
     t_proc = time.perf_counter()
-    _log(f"starting SimulationApp (headless {args.width}x{args.height}, create_new_stage=False)")
+    # Fabric transforms are only rendered by the OmniHydra fast scene delegate (S3 pitfall 1); with actors off the
+    # renderer stays exactly M0's (the USD scene delegate).
+    extra_args = [] if args.no_actors else ["--/omnihydra/useFastSceneDelegate=true"]
+    _log(f"starting SimulationApp (headless {args.width}x{args.height}, create_new_stage=False, "
+         f"args {extra_args or 'none'})")
     from isaacsim import SimulationApp
 
     simulation_app = SimulationApp({"headless": True, "width": args.width, "height": args.height,
-                                    "create_new_stage": False})
+                                    "create_new_stage": False, "extra_args": extra_args})
     _log(f"SimulationApp ready in {time.perf_counter() - t_proc:.1f} s")
 
     import carb.settings  # noqa: F401,E402
     import omni.kit.app  # noqa: E402
     import omni.replicator.core as rep  # noqa: F401,E402
     import omni.usd  # noqa: E402
+
+    # The anti-aliasing / DLSS settings S1 measured (s1_report.md sections 2, 4 and 7): AA off (op 0) removes the
+    # temporal smear entirely (S1 ghost mean 0.022 at k=2, 0.147 at k=1, vs 0.5-0.7 with TAA) and is 8-18 ms/step
+    # cheaper; DLSS execMode 0 is the default and 1/2 only cost time.
+    cs = carb.settings.get_settings()
+    aa_op = {"default": None, "off": 0, "taa": 3}[args.aa]
+    if aa_op is not None:
+        cs.set("/rtx/post/aa/op", aa_op)
+    cs.set("/rtx/post/dlss/execMode", int(args.dlss))
+    _log(f"rtx        : aa {args.aa} (/rtx/post/aa/op={cs.get('/rtx/post/aa/op')}), "
+         f"dlss execMode={cs.get('/rtx/post/dlss/execMode')}, rt_subframes={args.subframes}")
 
     app = omni.kit.app.get_app()  # noqa: F841 - imported for its side effect (the app is the process)
     ctx = omni.usd.get_context()
@@ -145,6 +352,22 @@ def main(argv=None) -> int:
         scene_mod.fit_semantic_budget(stage, log=_log)
     scene_mod.setup_look(stage, repo=repo, log=_log)
 
+    pool = writer = None
+    if not args.no_actors:
+        from pxr import Usd
+        from valdrada_omni.pools import CullPolicy, VehiclePool
+        from valdrada_omni.writers import FabricWriter, UsdWriter
+        prototypes = repo / "out" / "usd" / "vehicles"
+        cull = CullPolicy(frustum=args.cull_frustum, distance_m=args.cull_distance, margin_m=args.cull_margin)
+        with Usd.EditContext(stage, stage.GetSessionLayer()):
+            if args.writer == "fabric":
+                writer = FabricWriter(stage, prototypes, log=_log)
+            else:
+                writer = UsdWriter(stage, prototypes, log=_log)
+            pool = VehiclePool(stage, writer, log=_log, cull=cull)
+        _log(f"pool       : {args.writer} writer, root {pool.root_path}, prototypes {prototypes}; cull "
+             f"frustum={cull.frustum} distance={cull.distance_m} m margin={cull.margin_m} m")
+
     capturer = capture_mod.Capturer(log=_log, rt_subframes=args.subframes)
     capturer.attach_stage(stage)
     if args.no_scene or not capturer.pose_from_scene_camera():
@@ -153,9 +376,12 @@ def main(argv=None) -> int:
         simulation_app.update()
     capturer.warmup(args.width, args.height)
 
-    host = Host(capturer, log=_log, state_every=args.state_every)
+    host = Host(capturer, pool=pool, writer=writer, log=_log, state_every=args.state_every)
     client = RendererClient(args.host, args.port, handlers=host, outputs=list(SERVED),
                             renderer="omniverse", log=_log)
+    if scene_mod.renderer_ground_labels():
+        scene_mod.hello_with_renderer_ground_labels(client)
+        _log("renderer   : --renderer-ground-labels: hello says ground_classes renderer (the core fills nothing)")
     stop = threading.Event()
 
     def _terminate(signum, frame):                       # noqa: ARG001 - signal handler signature
@@ -176,10 +402,16 @@ def main(argv=None) -> int:
             # An active render product renders on *every* app.update() (S1), so idle updates are throttled: a frame
             # goes to Kit only when no message was dispatched and the last idle update is older than IDLE_UPDATE_S.
             # During a synchronous tick (state -> capture -> result) no idle frame is rendered at all.
-            n = client.pump(timeout=0.05)
+            try:
+                n = client.pump(timeout=0.05)
+            except BaseException:                    # the finally's os._exit(0) would swallow the traceback
+                _log("renderer   : handler failed:\n" + traceback.format_exc())
+                raise
             now = time.monotonic()
             if n == 0 and now - last_update >= IDLE_UPDATE_S:
                 simulation_app.update()
+                if writer is not None and hasattr(writer, "rendered"):
+                    writer.rendered()
                 last_update = time.monotonic()
             elif n == 0 and not client.link.connected:
                 time.sleep(0.05)

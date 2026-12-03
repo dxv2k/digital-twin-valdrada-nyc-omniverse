@@ -268,30 +268,43 @@ class Capturer:
 
         near, far, fov_y, aspect, focal = self._pose(request)
         t_apply = time.perf_counter()
-        t_step0 = time.perf_counter()
-        self._step()
-        step_ms = (time.perf_counter() - t_step0) * 1000.0
-        t_read0 = time.perf_counter()
-        data = self._read()
-        read_ms = (time.perf_counter() - t_read0) * 1000.0
-        t_conv0 = time.perf_counter()
-
-        rgb = np.ascontiguousarray(np.asarray(data["rgb"]))
-        if rgb.shape[:2] != (self.height, self.width) or rgb.shape[2] < 4:
-            raise ValueError(f"capture {request.capture}: rgb shape {rgb.shape}, want ({self.height}, {self.width}, 4)")
-        rgba = np.empty_like(rgb, dtype=np.uint8)
-        rgba[...] = rgb
-        rgba[..., 3] = 255
-
-        raw_depth = np.asarray(data["depth"], dtype=np.float32).reshape(self.height, self.width)
-        depth_max = float(far)
-        depth = np.where(np.isfinite(raw_depth) & (raw_depth < depth_max), raw_depth,
-                         np.float32(depth_max)).astype("<f4")
-        cls = self._class_plane(data["semantic"], raw_depth, depth_max)
-
-        convert_ms = (time.perf_counter() - t_conv0) * 1000.0
-        planes = {"rgb": protocol.rgba8(rgba), "depth": protocol.depth_f32(depth),
-                  "semantic": protocol.class_u8(cls)}
+        # One re-render retry: Kit's semantic label table occasionally fails an internal lookup on a single frame
+        # (measured: 4 of 200 frames, IndexError) and the same frame renders clean on the next step. A failed
+        # capture means the core gets no sensor data for that tick, so retrying here is what keeps the frame
+        # contract (an error after three identical failures still propagates).
+        last_exc = None
+        for attempt in range(3):
+            t_step0 = time.perf_counter()
+            self._step()
+            step_ms = (time.perf_counter() - t_step0) * 1000.0
+            t_read0 = time.perf_counter()
+            try:
+                data = self._read()
+                read_ms = (time.perf_counter() - t_read0) * 1000.0
+                t_conv0 = time.perf_counter()
+                rgb = np.ascontiguousarray(np.asarray(data["rgb"]))
+                if rgb.shape[:2] != (self.height, self.width) or rgb.shape[2] < 4:
+                    raise ValueError(f"capture {request.capture}: rgb shape {rgb.shape}, "
+                                     f"want ({self.height}, {self.width}, 4)")
+                rgba = np.empty_like(rgb, dtype=np.uint8)
+                rgba[...] = rgb
+                rgba[..., 3] = 255
+                raw_depth = np.asarray(data["depth"], dtype=np.float32).reshape(self.height, self.width)
+                depth_max = float(far)
+                cls = self._class_plane(data["semantic"], raw_depth, depth_max)
+                convert_ms = (time.perf_counter() - t_conv0) * 1000.0
+            except Exception as exc:                          # noqa: BLE001 - retry the render, then propagate
+                last_exc = exc
+                self.log(f"capture    : {request.capture} frame {request.frame} failed ({exc!r}); "
+                         f"re-stepping ({attempt + 1}/3)")
+                continue
+            break
+        else:
+            raise last_exc
+        planes = {"rgb": protocol.rgba8(rgba), "semantic": protocol.class_u8(cls)}
+        if "depth" in outs:                       # the core's ground fill or a depth sensor asked for it
+            planes["depth"] = protocol.depth_f32(np.where(np.isfinite(raw_depth) & (raw_depth < depth_max), raw_depth,
+                                                          np.float32(depth_max)).astype("<f4"))
         msg = {
             "step_ms": round(step_ms, 1), "read_ms": round(read_ms, 1), "convert_ms": round(convert_ms, 1),
             "subframes": self.rt_subframes, "first": bool(first),

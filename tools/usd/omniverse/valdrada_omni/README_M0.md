@@ -131,6 +131,17 @@ It
   render as class 0 (unlabelled); 45,284 instances remain, inside the 65,533-uid space. The semantic-filter API is not
   a workaround: with the instance-mapping *and* default predicates both set to `class: * & !roof_structure`, the table
   still overflowed (measured), because the uids are allocated before the filters apply.
+* **Ground classes from the core** (proposal section 4.3). The export labels `/World/Tiles/T*/Ground/Asphalt`
+  `road`, `Sidewalk` `sidewalk`, `Grass` `grass`, `Terrain` `terrain` and `/World/Tiles/T*/Roads/R####` `road`, so
+  those pixels never reach class 0 and the core's ground fill (`core/api/render.mjs groundClasses`) cannot run; gutter,
+  bus lane, plaza and footpath (ids 11, 10, 13, 14) never appear. `scene.release_ground_labels()` — called by
+  `scene.fit_semantic_budget()`, which `kit_host.py` already runs — removes exactly those labels in the session layer:
+  1,523 prims in `scene.usda` (road 1,452, grass 24, terrain 24, sidewalk 23); Curb and the PaintWhite/PaintYellow
+  soups stay labelled because the simulation's surface query has no curb or marking class. The core then adds `depth`
+  to every semantic capture and fills the released pixels from the simulation's surface (the Omniverse renderer opts
+  in by default: `ground_classes` absent). `VALDADA_RENDERER_GROUND_LABELS=1` (or `--renderer-ground-labels`, once
+  `kit_host.py` accepts it) keeps the renderer's own classes; the hello must then say `ground_classes: "renderer"`
+  (`scene.hello_with_renderer_ground_labels(client)`), so the core adds no depth and fills nothing.
 * **Unsupported outputs.** `instance`, `labels`, `albedo`, `normal` are answered with
   `{"error": {"code": "unsupported_output"}}` for that capture (the protocol's section 8); M0 lists only `rgb`, `depth`
   and `semantic` in the hello.
@@ -146,9 +157,9 @@ M1. `render.load` is answered `pending: 0` because the whole 24-tile block is a 
 * **No road users** (vehicles, walkers, trains, signals): they arrive in the state but are not drawn (M1), so the
   semantic plane has no `car`/`pedestrian` and the instance/labels path is not implemented.
 * **Outputs**: only rgb, depth, semantic. `instance`, `labels`, `albedo` and `normal` answer `unsupported_output`.
-* **Ground classes** follow the exports (G1: road, sidewalk, curb, paint and grass are labelled ground meshes, measured
-  below); the finer surface classes (gutter, bus lane, bike lane, plaza, footpath, detectable warning) need the core's
-  `groundClasses` fill for a non-Unreal renderer, which is not in this milestone.
+* **Ground classes** now come from the core for the four released ground mesh sets and the Roads/R* meshes (see the
+  capture details above); Curb, PaintWhite and PaintYellow keep the export's classes, so the plane has no curb or
+  marking class, and the far ring's terrain stays renderer-labelled.
 * **Rooftop clutter is unlabelled** (`roof_structure` → class 0) because its 90k instances cannot share the uid table
   with the rest of the block (see the uid budget above). Labelling it needs a stage split, merged clutter meshes, or
   an Isaac Sim release that widens the table.
@@ -189,16 +200,33 @@ Evidence (`out/spikes/m0/probe_*.log`, `probe_*` scripts removed after the measu
 | `scene.semantic_instances(out/usd/scene.usda)` | 137,774 instances: roof_structure 90,406, building 14,728, vegetation 11,296, building_appurtenance 8,166, traffic_signal 3,056, street_light 2,774, ... (18,796 labelled prims + 118,978 PointInstancer instances) |
 | `scene.fit_semantic_budget(stage)` on the composed stage (plain usd-core, no Kit) | releases roof_structure (314 prims, 90,406 instances, 0 deactivated): 137,774 → **47,368** instances, inside 65,533; `Buildings/B0000` keeps `building`, `RoofClutter/I_AC` stays active with no label; 11.6 s for the whole pass |
 
-**End-to-end acceptance: not completed in this session.** The full-scene run (`check_m0.py`, real core, container
-`m0host`) was stopped while the renderer was still in `open_stage`'s file-load wait after 400 s (the same stage took
-535 s in the previous run), before the first render, so there are no tick or class-histogram numbers yet. The
-single-tile path exists for the next iteration:
+**Full-scene run with the core's ground classes (2026-12-04).** `check_m0.py`, real core (port 2017), renderer
+container `g2host`, 100 synchronous ticks at 1280x720, the current `kit_host.py` (M1 vehicle pool active). The renderer
+released `roof_structure` (90,406 instances; 47,368 remain) and `release_ground_labels()` released road 1,452, grass
+24, terrain 24 and sidewalk 23 (1,523 prims), all in the session layer. The Python API's semantic plane still carries
+building, road and sidewalk, and now gutter (11), plaza (13) and footpath (14); `bus_lane` (10) did not appear in this
+view. Shares of the 921,600-pixel frame:
+
+| class | this run | M0 baseline (renderer-labelled) |
+|---|---|---|
+| road | 46.89 % | 49.8 % |
+| building | 32.47 % | 32.5 % |
+| vegetation | 8.14 % | 8.2 % |
+| sidewalk | 7.57 % | 7.2 % |
+| gutter | 2.03 % | — |
+| curb | 1.15 % | — |
+| plaza | 0.84 % | — |
+| terrain | 0.25 % | — |
+| footpath | 0.01 % | — |
+| grass | 0.00 % | — |
+
+The fill costs `ground_ms` **1,504 ms** for **530,740** filled pixels on the first tick. Tick p50 **1,276 ms**, p95
+**2,806 ms** (first tick 28,180 ms: the first capture's step was 14.5 s; after warm-up the renderer's capture is 157 ms,
+step 140 ms). With the depth plane now requested with every semantic capture, `check_m0.py`'s `p95 tick <= 250 ms`
+check therefore fails (8/9 checks pass; the class and depth assertions pass). The same single-tile command remains
+useful for a shorter run:
 
 ```sh
 ~/.local/bin/uv run --no-config --no-project --with numpy \
   python tools/usd/omniverse/valdrada_omni/check_m0.py --scene out/spikes/m0/tile_2_-6.usda --ticks 20
 ```
-
-It starts the same real core and renderer but opens the fixture instead of the 24-tile stage. The full-scene run is
-the same command without `--scene`; its `check_m0.log` prints the tick p50/p95, the first capture and the class
-histogram to fill in here.

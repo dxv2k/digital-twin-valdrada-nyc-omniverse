@@ -12,6 +12,7 @@ camera frame too: a USD camera looks down its local -Z with +Y up, like the prot
 from __future__ import annotations
 
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -179,9 +180,117 @@ def semantic_instances(stage) -> tuple[dict[str, int], dict[str, list]]:
                 counts[label] = counts.get(label, 0) + (len(indices) if indices is not None else 0)
     return counts, carriers
 
+# ---------------------------------------------------------------- the ground's classes
+GROUND_LABELS_ENV = "VALDADA_RENDERER_GROUND_LABELS"
+GROUND_TILES = "/World/Tiles"
+# proposal section 4.3: the simulation's surface query has the classes below, not curb or paint, so the core fills
+# these ground meshes and the exports keep Curb / PaintWhite / PaintYellow labelled.
+GROUND_RELEASE = ("Asphalt", "Sidewalk", "Grass", "Terrain")
+GROUND_KEEP = ("Curb", "PaintWhite", "PaintYellow")
+
+def renderer_ground_labels() -> bool:
+    """True when the renderer keeps its own ground classes (the very thing the default releases).
+
+    $VALDADA_RENDERER_GROUND_LABELS (1/true/yes/on) or `--renderer-ground-labels` on the host's command line. The
+    flag's hello half is `hello_with_renderer_ground_labels()`; the core then fills nothing (proposal section 4.3).
+    """
+    env = os.environ.get(GROUND_LABELS_ENV, "").strip().lower()
+    return env in ("1", "true", "yes", "on") or "--renderer-ground-labels" in sys.argv[1:]
+
+def _ground_label_prims(stage):
+    """The composed stage's ground prims whose labels the core fills: Tile/Ground/{Asphalt,...} and Tile/Roads/R*."""
+    tiles = stage.GetPrimAtPath(GROUND_TILES)
+    if not tiles:
+        return []
+    prims = []
+    for tile in tiles.GetChildren():
+        ground = tile.GetChild("Ground")
+        if ground:
+            for name in GROUND_RELEASE:
+                prim = ground.GetChild(name)
+                if prim:
+                    prims.append(prim)
+        roads = tile.GetChild("Roads")
+        if roads:
+            prims.extend(c for c in roads.GetChildren()
+                         if c.GetName().startswith("R") and c.GetName()[1:].isdigit())
+    return prims
+
+def release_ground_labels(stage, *, log=print) -> dict:
+    """Let the core class the ground: remove the ground meshes' own labels in the session layer.
+
+    The Omniverse export labels /Tile/Ground/Asphalt `road`, Sidewalk `sidewalk`, Grass `grass`, Terrain `terrain` and
+    /Tile/Roads/R#### `road` (tools/usd/label_semantics.py). Those pixels then never reach class 0, so the core's
+    ground fill (core/api/render.mjs `groundClasses`) cannot run and the finer surface classes (gutter, bus_lane, plaza,
+    footpath) never appear. This removes the labels of exactly those prims in the session layer, as fit_semantic_budget
+    does for the overflow classes: the exported layers on disk are untouched and the geometry stays. Curb and the paint
+    soups keep their classes (proposal section 4.3: the simulation's surface query has no curb or marking class).
+
+    With --renderer-ground-labels / $VALDADA_RENDERER_GROUND_LABELS nothing is released: the renderer's own classes
+    stand, and `hello_with_renderer_ground_labels()` tells the core not to add depth and not to fill.
+    """
+    applied = {"mode": "renderer" if renderer_ground_labels() else "core", "prims": 0, "labels": {}, "stuck": []}
+    if applied["mode"] == "renderer":
+        log("ground     : --renderer-ground-labels: keeping the renderer's ground classes (the core fills nothing)")
+        return applied
+    from pxr import Usd
+
+    prims = _ground_label_prims(stage)
+    applied["prims"] = len(prims)
+    if not prims:
+        log(f"ground     : no {GROUND_TILES}/T*/Ground/* or {GROUND_TILES}/T*/Roads/R* prims in the stage")
+        return applied
+    labels: dict[str, int] = {}
+    can_remove = Usd.SchemaRegistry.IsAppliedAPISchema("SemanticsAPI")
+    with Usd.EditContext(stage, stage.GetSessionLayer()):
+        for prim in prims:
+            label = class_label(prim)
+            if not label:
+                continue
+            labels[label] = labels.get(label, 0) + 1
+            if can_remove:
+                try:
+                    prim.RemoveAPI("SemanticsAPI")
+                except Exception:                      # noqa: BLE001 - a reference may resist; the blocks below stand
+                    pass
+            for attr in list(prim.GetAttributes()):
+                name = attr.GetName()
+                if name.startswith("semantic:") and name.endswith((":params:semanticType", ":params:semanticData")):
+                    attr.Block()
+            if class_label(prim) is not None:
+                applied["stuck"].append(str(prim.GetPath()))
+    applied["labels"] = labels
+    applied["stuck"] = applied["stuck"][:20]
+    log(f"ground     : released {', '.join(f'{k} {v}' for k, v in sorted(labels.items())) or 'no labels'} "
+        f"on {sum(labels.values())}/{len(prims)} ground prims (session layer); kept "
+        f"{', '.join(GROUND_KEEP)} labelled; the core fills the released pixels from the simulation's surface")
+    if applied["stuck"]:
+        log(f"ground     : WARNING: {len(applied['stuck'])} prims still carry a label (first {applied['stuck'][:3]})")
+    return applied
+
+def hello_with_renderer_ground_labels(client) -> None:
+    """Point `client`'s hello at `ground_classes: "renderer"` (the --renderer-ground-labels opt-out).
+
+    The core would otherwise fill (its default for omniverse) and ask depth with every semantic capture. Call this on
+    the RendererClient before `link.start()`/the pump loop, e.g. from kit_host.py:
+    `if scene_mod.renderer_ground_labels(): scene_mod.hello_with_renderer_ground_labels(client)`.
+    """
+    from valdrada_omni import protocol
+
+    def send_hello() -> bool:
+        params = protocol.hello_params(client.outputs, renderer=client.renderer, version=client.version,
+                                       max_size=client.max_size, tier=client.tier, amodal=client.amodal)
+        params["ground_classes"] = "renderer"
+        ok = client.send(protocol.METHOD_HELLO, params)
+        client.log(f"renderer: render.hello -> {client.host}:{client.port} ({', '.join(client.outputs)}; "
+                   f"tier {client.tier}; ground_classes renderer)")
+        return ok
+
+    client.send_hello = send_hello
+
 def fit_semantic_budget(stage, *, limit: int = SEMANTIC_UID_LIMIT, reserve: int = SEMANTIC_UID_RESERVE,
-                        log=print) -> dict:
-    """Release the labels of the classes that do not fit SyntheticData's uid space, biggest first.
+                        ground: bool = True, log=print) -> dict:
+    """Release the labels of the classes that do not fit SyntheticData's uid space, biggest first, then the ground's.
 
     SdStageSemanticInstanceMapping allocates its uids in a uint16 space; when the stage needs more it logs "number of
     semantics is greater than the maximum number of uids", produces no label map, and the product's OGN graph then
@@ -189,6 +298,9 @@ def fit_semantic_budget(stage, *, limit: int = SEMANTIC_UID_LIMIT, reserve: int 
     table lose their labels (they render as class 0, unlabelled) and keep their geometry. The 24-tile scene drops
     roof_structure (the rooftop AC/vent instances, 90,092 of 135,376). Removals are authored in the session layer, so
     the exported stage is untouched.
+
+    `ground` then calls release_ground_labels(), which gives the core the ground's classes (proposal section 4.3;
+    default, see renderer_ground_labels()). Returns the uid pass and, under "ground_labels", that pass's result.
     """
     from pxr import Usd
 
@@ -198,37 +310,40 @@ def fit_semantic_budget(stage, *, limit: int = SEMANTIC_UID_LIMIT, reserve: int 
     applied = {"total": total, "limit": int(limit), "budget": budget, "released": {}, "estimate": total}
     if total <= budget:
         log(f"semantic   : {total:,} semantic instances fit the {limit:,}-uid table")
-        return applied
-    released = {}
-    with Usd.EditContext(stage, stage.GetSessionLayer()):
-        for name, count in sorted(counts.items(), key=lambda kv: -kv[1]):
-            if total <= budget:
-                break
-            prims = carriers.get(name) or []
-            for prim in prims:
-                try:
-                    prim.RemoveAPI("SemanticsAPI")
-                except Exception:                          # noqa: BLE001 - API removal is best effort
-                    pass
-                for attr in list(prim.GetAttributes()):
-                    attr_name = attr.GetName()
-                    if attr_name.startswith("semantic:") and attr_name.endswith((":params:semanticType",
-                                                                                ":params:semanticData")):
-                        attr.Block()
-            # a carrier that still carries the label was not released by RemoveAPI (a referenced layer may resist):
-            # deactivate it instead, so the uid table really shrinks.
-            stuck = [prim for prim in prims if class_label(prim) is not None]
-            for prim in stuck:
-                prim.SetActive(False)
-            released[name] = {"prims": len(prims), "instances": int(count), "deactivated": len(stuck)}
-            total -= int(count)
-            log(f"semantic   : releasing {name} labels ({len(prims)} prims, {count:,} instances"
-                + (f", {len(stuck)} deactivated" if stuck else "") + f") to fit the {limit:,}-uid table")
-    after, _ = semantic_instances(stage)
-    applied["released"] = released
-    applied["estimate"] = sum(after.values())
-    log(f"semantic   : {applied['estimate']:,} semantic instances after releasing "
-        f"{', '.join(released) or 'nothing'} (budget {budget:,})")
+    else:
+        released = {}
+        with Usd.EditContext(stage, stage.GetSessionLayer()):
+            for name, count in sorted(counts.items(), key=lambda kv: -kv[1]):
+                if total <= budget:
+                    break
+                prims = carriers.get(name) or []
+                for prim in prims:
+                    if Usd.SchemaRegistry.IsAppliedAPISchema("SemanticsAPI"):
+                        try:
+                            prim.RemoveAPI("SemanticsAPI")
+                        except Exception:                  # noqa: BLE001 - API removal is best effort
+                            pass
+                    for attr in list(prim.GetAttributes()):
+                        attr_name = attr.GetName()
+                        if attr_name.startswith("semantic:") and attr_name.endswith((":params:semanticType",
+                                                                                    ":params:semanticData")):
+                            attr.Block()
+                # a carrier that still carries the label was not released by RemoveAPI (a referenced layer may
+                # resist): deactivate it instead, so the uid table really shrinks.
+                stuck = [prim for prim in prims if class_label(prim) is not None]
+                for prim in stuck:
+                    prim.SetActive(False)
+                released[name] = {"prims": len(prims), "instances": int(count), "deactivated": len(stuck)}
+                total -= int(count)
+                log(f"semantic   : releasing {name} labels ({len(prims)} prims, {count:,} instances"
+                    + (f", {len(stuck)} deactivated" if stuck else "") + f") to fit the {limit:,}-uid table")
+        after, _ = semantic_instances(stage)
+        applied["released"] = released
+        applied["estimate"] = sum(after.values())
+        log(f"semantic   : {applied['estimate']:,} semantic instances after releasing "
+            f"{', '.join(released) or 'nothing'} (budget {budget:,})")
+    if ground:
+        applied["ground_labels"] = release_ground_labels(stage, log=log)
     return applied
 
 
