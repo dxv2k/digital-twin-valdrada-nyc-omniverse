@@ -158,6 +158,28 @@ async def run():
     await cap.wait_for_result()
 ```
 
+## Semantic labels and the rooftop highlight
+
+`city_to_usd.py` writes no labels. Add them to the tile layers afterwards (rerun it after every `city_to_usd.py` run):
+
+```
+uv run --no-config --no-project --with usd-core python tools/usd/label_semantics.py
+```
+
+This tags `Roof_<membrane>` meshes as `rooftop`, the walls as `building`, and the rooftop equipment as `rooftop_equipment`, using
+the Omniverse `SemanticsAPI` (`semantic:Semantics:params:semanticType = "class"`, `semanticData = <class>`, both `string`).
+Restart Omniverse to load the labelled layers. Two scripts for the live command channel use them:
+
+```
+cp tools/usd/omniverse/highlight_roofs.py /tmp/valdrada-kit/cmd.py   # roofs orange, equipment cyan; run again to switch off
+cp tools/usd/omniverse/semantic_mask.py   /tmp/valdrada-kit/cmd.py   # Replicator semantic mask of /Cam -> /tmp/valdrada-kit/semantic_*.png
+```
+
+The highlight is a material override in the session layer, so nothing is saved into the scene. The mask script writes the RGB
+frame, the class-coloured mask and the id-to-class table. In the Isaac Sim 4.5 test the mask separated `rooftop` and
+`building`; rooftop equipment is drawn through point instancers, which Replicator did not segment, so it stays unlabelled
+in the mask. Labels can also be added by hand in the Semantics Schema Editor tab next to the Property panel.
+
 ## What it contains, and what it does not
 
 - Facades are textured with the repository's wall textures chosen by building style, with baked windows, storefronts,

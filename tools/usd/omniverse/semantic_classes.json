@@ -1,0 +1,372 @@
+[
+  {
+    "id": 0,
+    "name": "unlabeled",
+    "rgb": [
+      0,
+      0,
+      0
+    ],
+    "isthing": false
+  },
+  {
+    "id": 1,
+    "name": "sky",
+    "rgb": [
+      70,
+      130,
+      180
+    ],
+    "isthing": false
+  },
+  {
+    "id": 2,
+    "name": "building",
+    "rgb": [
+      70,
+      70,
+      70
+    ],
+    "isthing": true
+  },
+  {
+    "id": 3,
+    "name": "road",
+    "rgb": [
+      128,
+      64,
+      128
+    ],
+    "isthing": false
+  },
+  {
+    "id": 4,
+    "name": "sidewalk",
+    "rgb": [
+      244,
+      35,
+      232
+    ],
+    "isthing": false
+  },
+  {
+    "id": 5,
+    "name": "curb",
+    "rgb": [
+      170,
+      0,
+      180
+    ],
+    "isthing": false
+  },
+  {
+    "id": 6,
+    "name": "road_marking",
+    "rgb": [
+      255,
+      255,
+      255
+    ],
+    "isthing": false
+  },
+  {
+    "id": 7,
+    "name": "crosswalk",
+    "rgb": [
+      0,
+      250,
+      250
+    ],
+    "isthing": false
+  },
+  {
+    "id": 8,
+    "name": "lane_marking_yellow",
+    "rgb": [
+      250,
+      255,
+      100
+    ],
+    "isthing": false
+  },
+  {
+    "id": 9,
+    "name": "bike_lane",
+    "rgb": [
+      0,
+      230,
+      60
+    ],
+    "isthing": false
+  },
+  {
+    "id": 10,
+    "name": "bus_lane",
+    "rgb": [
+      180,
+      80,
+      20
+    ],
+    "isthing": false
+  },
+  {
+    "id": 11,
+    "name": "gutter",
+    "rgb": [
+      60,
+      20,
+      190
+    ],
+    "isthing": false
+  },
+  {
+    "id": 12,
+    "name": "detectable_warning",
+    "rgb": [
+      200,
+      140,
+      0
+    ],
+    "isthing": false
+  },
+  {
+    "id": 13,
+    "name": "plaza",
+    "rgb": [
+      170,
+      150,
+      70
+    ],
+    "isthing": false
+  },
+  {
+    "id": 14,
+    "name": "footpath",
+    "rgb": [
+      230,
+      200,
+      180
+    ],
+    "isthing": false
+  },
+  {
+    "id": 15,
+    "name": "terrain",
+    "rgb": [
+      152,
+      251,
+      152
+    ],
+    "isthing": false
+  },
+  {
+    "id": 16,
+    "name": "grass",
+    "rgb": [
+      40,
+      180,
+      10
+    ],
+    "isthing": false
+  },
+  {
+    "id": 17,
+    "name": "vegetation",
+    "rgb": [
+      107,
+      142,
+      35
+    ],
+    "isthing": true
+  },
+  {
+    "id": 18,
+    "name": "water",
+    "rgb": [
+      30,
+      80,
+      160
+    ],
+    "isthing": false
+  },
+  {
+    "id": 19,
+    "name": "car",
+    "rgb": [
+      0,
+      0,
+      142
+    ],
+    "isthing": true
+  },
+  {
+    "id": 20,
+    "name": "bus",
+    "rgb": [
+      0,
+      60,
+      100
+    ],
+    "isthing": true
+  },
+  {
+    "id": 21,
+    "name": "truck",
+    "rgb": [
+      0,
+      0,
+      70
+    ],
+    "isthing": true
+  },
+  {
+    "id": 22,
+    "name": "bicycle",
+    "rgb": [
+      119,
+      11,
+      32
+    ],
+    "isthing": true
+  },
+  {
+    "id": 23,
+    "name": "pedestrian",
+    "rgb": [
+      220,
+      20,
+      60
+    ],
+    "isthing": true
+  },
+  {
+    "id": 24,
+    "name": "traffic_signal",
+    "rgb": [
+      250,
+      170,
+      30
+    ],
+    "isthing": true
+  },
+  {
+    "id": 25,
+    "name": "pedestrian_signal",
+    "rgb": [
+      210,
+      90,
+      190
+    ],
+    "isthing": true
+  },
+  {
+    "id": 26,
+    "name": "street_sign",
+    "rgb": [
+      220,
+      220,
+      0
+    ],
+    "isthing": true
+  },
+  {
+    "id": 27,
+    "name": "street_light",
+    "rgb": [
+      153,
+      153,
+      153
+    ],
+    "isthing": true
+  },
+  {
+    "id": 28,
+    "name": "hydrant",
+    "rgb": [
+      230,
+      110,
+      80
+    ],
+    "isthing": true
+  },
+  {
+    "id": 29,
+    "name": "street_furniture",
+    "rgb": [
+      140,
+      100,
+      250
+    ],
+    "isthing": true
+  },
+  {
+    "id": 30,
+    "name": "bus_shelter",
+    "rgb": [
+      90,
+      220,
+      220
+    ],
+    "isthing": true
+  },
+  {
+    "id": 31,
+    "name": "subway_entrance",
+    "rgb": [
+      110,
+      0,
+      250
+    ],
+    "isthing": true
+  },
+  {
+    "id": 32,
+    "name": "scaffold",
+    "rgb": [
+      210,
+      180,
+      90
+    ],
+    "isthing": true
+  },
+  {
+    "id": 33,
+    "name": "building_appurtenance",
+    "rgb": [
+      120,
+      70,
+      0
+    ],
+    "isthing": true
+  },
+  {
+    "id": 34,
+    "name": "roof_structure",
+    "rgb": [
+      120,
+      160,
+      210
+    ],
+    "isthing": true
+  },
+  {
+    "id": 35,
+    "name": "bridge",
+    "rgb": [
+      20,
+      170,
+      120
+    ],
+    "isthing": false
+  },
+  {
+    "id": 36,
+    "name": "rail_track",
+    "rgb": [
+      230,
+      150,
+      140
+    ],
+    "isthing": false
+  }
+]
