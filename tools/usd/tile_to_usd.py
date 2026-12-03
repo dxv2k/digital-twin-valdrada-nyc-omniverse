@@ -1083,7 +1083,7 @@ class Builder:
         if spec is None:
             self.stage.DefinePrim(ppath)
             spec = self.stage.GetEditTarget().GetLayer().GetPrimAtPath(ppath)
-        spec.specifier = Sdf.SpecifierClass
+        spec.specifier = Sdf.SpecifierDef   # RTX does not draw instances of an abstract (class) prototype (spike S2)
         makers[key](ppath)
         return ppath
 
