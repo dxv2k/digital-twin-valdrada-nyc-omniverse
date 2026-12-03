@@ -105,7 +105,10 @@ nav:
       - Rendering in Unreal Engine 5: unreal.md
       - Unreal Engine 5 client: ue-client.md
       - Building the Unreal Engine 5 client: ue-client-build.md
-      - Omniverse: omniverse.md
+      - Omniverse:
+          - Export and viewing: omniverse.md
+          - Renderer backend: omniverse-backend.md
+          - Backend plan and risks: omniverse-backend-plan.md
       - Interactive client: client.md
       - Building from source: building.md
       - Development and quality checks: development.md
