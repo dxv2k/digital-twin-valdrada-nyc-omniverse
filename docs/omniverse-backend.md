@@ -1,9 +1,9 @@
 # Omniverse as a renderer backend
 
-!!! note "Status: export only"
-    Omniverse today only displays the USD export described in [Valdrada in NVIDIA Omniverse](omniverse.md): a static stage built once by `tools/usd/*.py`. No backend is running, no camera is served by Omniverse, and no part of the `valdrada.render/0` protocol is implemented there. The backend is designed (docs/specs/omniverse-renderer-proposal.md) and planned in phases M0 to M6; every milestone is **not started**.
+!!! note "Status: milestone M0 partly done"
+    Omniverse today displays the USD export described in [Valdrada in NVIDIA Omniverse](omniverse.md), and a first renderer client exists: it attaches to the core, and serves rgb, depth and semantic captures on the 24-tile Harlem block (milestone M0, partly done: no actors drawn, no instance or labels yet). The backend is designed ([full proposal](omniverse-proposal.md)) and planned in phases M0 to M6; see the status table at the end of this page.
 
-This page describes the planned backend: a renderer client of the core, like the [Unreal Engine 5 client](ue-client.md), that answers the Python API's cameras from NVIDIA Omniverse (Isaac Sim 4.5, Kit 106.5, RTX). The simulation, the actors, the map and the API stay in the core; Omniverse draws the core's state and returns images. None of the performance numbers below were measured in Kit: they are the proposal's estimates and are marked as such.
+This page describes the planned backend: a renderer client of the core, like the [Unreal Engine 5 client](ue-client.md), that answers the Python API's cameras from NVIDIA Omniverse (Isaac Sim 4.5, Kit 106.5, RTX). The simulation, the actors, the map and the API stay in the core; Omniverse draws the core's state and returns images. Performance numbers below are the proposal's estimates unless the plan page or the proposal's status section marks them as measured (M0 capture ticks and spikes S1 to S3 were measured).
 
 ## Architecture
 
@@ -219,4 +219,4 @@ Milestones from the proposal's plan; the last column is to be updated as work la
 - [The Unreal Engine 5 client](ue-client.md): the reference renderer client and its measured baseline.
 - [Omniverse backend plan](omniverse-backend-plan.md): how the milestones are being executed.
 - [Render protocol (valdrada.render/0)](https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse/blob/main/docs/specs/render-protocol.md) and [actor tracks](https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse/blob/main/docs/specs/actor-tracks.md): the wire contract this client implements.
-- [The design proposal](https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse/blob/main/docs/specs/omniverse-renderer-proposal.md): every claim above, with its evidence tag.
+- [The design proposal](omniverse-proposal.md): every claim above, with its evidence tag, the CARLA coverage annex and the recommended defaults.

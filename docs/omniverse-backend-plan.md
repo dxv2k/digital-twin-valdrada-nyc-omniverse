@@ -2,8 +2,8 @@
 
 This page is the delivery plan for the Omniverse renderer client: the architecture is in [Omniverse backend](omniverse-backend.md),
 the existing one-way export in [Valdrada in NVIDIA Omniverse](omniverse.md), and the design source is
-[docs/specs/omniverse-renderer-proposal.md](https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse/blob/main/docs/specs/omniverse-renderer-proposal.md).
-Nothing is built yet. Every effort figure is an estimate with the uncertainty stated, and no milestone starts before the
+[The full proposal](omniverse-proposal.md).
+Milestone M0 is partly done and spikes S1 to S3 have results; the rest is not built. Every effort figure is an estimate with the uncertainty stated, and no milestone starts before the
 spikes that gate it have a result.
 
 Evidence tags follow the proposal: **[R]** read in this repository, **[M]** measured earlier on the RTX 3090 (24 GB) and

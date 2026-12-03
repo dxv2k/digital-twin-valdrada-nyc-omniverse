@@ -109,6 +109,7 @@ nav:
           - Export and viewing: omniverse.md
           - Renderer backend: omniverse-backend.md
           - Backend plan and risks: omniverse-backend-plan.md
+          - Proposal (full text): omniverse-proposal.md
       - Interactive client: client.md
       - Building from source: building.md
       - Development and quality checks: development.md
