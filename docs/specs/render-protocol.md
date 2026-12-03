@@ -201,7 +201,7 @@ code above; the Unreal plugin implements the same messages over the socket.
   pair steers with `steer`, its vehicles' lamps and sirens light by the record's `lamps` byte (M_client_lamp: each lamp
   vertex's role from the model's `_LAMP`, the instance's mask, the blinkers and sirens flashing on the material's time),
   its train cars are the page's models (Data/trains.json).
-- The ground's classes: a renderer that labels by component (the Unreal one: a stencil a component) leaves the ground
+- The ground's classes: a renderer that labels by component (the Unreal one: a stencil value per component) leaves the ground
   unlabelled, its meshes holding roads, sidewalks and grass in one piece. For such a renderer (`renderer: unreal`) the core
   asks for `depth` with every `semantic` plane, and each unlabelled pixel whose point lies within 0.3 m of the
   simulation's surface takes that surface's class (core/api/render.mjs `groundClasses`: the streamer's `surfaceInfoAt`
@@ -212,3 +212,17 @@ code above; the Unreal plugin implements the same messages over the socket.
   cached tile's answers stop at its own edge), and where none answers, the nearest answer across the edge on the pixel's
   surface. Painted markings are not in the surface and read as road. The depth plane is dropped again unless the
   camera asked for it; `timing` gains `ground_ms` and `ground_px`. `VALDRADA_GROUND_CLASSES=0` turns it off.
+- The fill is chosen per renderer, by its hello (2026-12-03). A renderer that leaves its ground meshes unlabelled says
+  `"ground_classes": "core"` (or `true`): the core adds `depth` to every `semantic` capture and fills each pixel whose
+  class is 0 (unlabelled) with the simulation's surface class where the frame's depth puts it on the ground, as above. A
+  renderer that labels its own ground meshes says `"ground_classes": "renderer"` (or `false`): no `depth` is added and
+  nothing is filled.
+  Without the field, `renderer: "unreal"` (unchanged: a stencil value per component, whole ground meshes) and
+  `renderer: "omniverse"` opt in; every other renderer does not. The field is read when the hello arrives, and a
+  renderer that does not announce `depth` in its hello gets no fill (the fill needs the frame's depth). The only
+  Unreal-specific premise the fill keeps is that class 0 means unlabelled: the Omniverse client's `UNLABELLED` is 0
+  too (`capture.py _class_plane`), and so is a pixel its background label covers geometry, so a renderer whose ground
+  meshes carry their own classes should say `"renderer"` or write those classes. The fill writes only class 0: any class
+  the renderer returned, ground or not, stays. It reads the plane's own `depth_f32` (metres along the view axis) against
+  the capture's `camera` block (`pos`, `quat`, `fov_y_deg`, `aspect`) and `depth_max`, so another renderer needs no
+  field beyond section 5/6's. `VALDRADA_GROUND_CLASSES=0` disables the fill for every renderer, field or not.

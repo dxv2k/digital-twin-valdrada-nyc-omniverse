@@ -48,51 +48,194 @@ const GROUND_TOL = 0.3, KERB_STEP = 0.06, EDGE = 8;
 const KIND_CLASS = { asphalt: 3, sidewalk: 4, busred: 10, gutter: 11, brick: 13, plaza: 13, path: 14, gravel: 14, grass: 16, grassU: 16 };
 const TERRAIN_CLASS = 15;
 const GROUND_ON = process.env.VALDRADA_GROUND_CLASSES !== '0';
+// Which renderers take the core's ground classes (the fill above needs the frame's depth: asked for with every semantic
+// plane). A renderer says it in its hello, `ground_classes: 'core'` (fill them from this frame) or `'renderer'` (it labels
+// its own ground meshes), or the booleans true / false for the same two; without the field the renderers that label by
+// component opt in, the others do not. Any other value warns once and takes the renderer's default.
+const GROUND_DEFAULT = { unreal: true, omniverse: true };
+function groundFill(R, log) {
+  if (!GROUND_ON) return false;
+  const mode = R.hello && R.hello.ground_classes;
+  if (mode === 'renderer' || mode === false) return false;
+  if (mode === 'core' || mode === true) return true;
+  if (mode !== undefined && mode !== null && !R.groundWarned) {
+    R.groundWarned = true;
+    log(`renderer #${R.cid}: ignoring ground_classes ${JSON.stringify(mode)} (expected 'core', 'renderer', true or false); using ${R.renderer}'s default`);
+  }
+  return GROUND_DEFAULT[R.renderer] === true;
+}
+// The fill's cache (2026-12-04): the five probes above are the capture's cost (two tile answers each where a tile's edge
+// band has no answer of its own, ~4 us), and a 5 cm cell's probes come back frame after frame and for every pixel run in
+// it, so the field is read once on a 5 cm lattice: a cell's answer is the surface at its centre, and its four 0.5 m
+// neighbours are exactly the centres of the cells ten steps away, so each cell is asked once and reused. A cell enters
+// the fast path only when its answer, its four corners' and its four neighbours' answers hold one kind (the corners'
+// heights within GROUND_CACHE_CELL_DY, the neighbours' within GROUND_CACHE_DY):
+// then every point of the cell is within a few centimetres of the probes, its kind is that kind wherever the pixel lies
+// within GROUND_TOL of the surface, and no same-kind neighbour can change the class (the old neighbour loop only lowers
+// the height's distance, and only picks the same kind's class). A pixel within GROUND_CACHE_GATE of GROUND_TOL, or in a
+// cell that failed either test (a kind boundary or a step nearby, a hole), is probed exactly as before at the run's first
+// pixel — the old cost and the old answer. The cache lives across captures: the answers are a function of the tile set
+// alone, and the streamer's load counters are its epoch. The centres make it a pure function of the frame (not of which
+// capture sampled the cell first).
+const GROUND_CACHE_DY = 0.2, GROUND_CACHE_CELL_DY = 0.02, GROUND_CACHE_GATE = 0.02, GROUND_CACHE_MAX = 1 << 18;
+const GROUND_BIAS = 1 << 20, GROUND_SPAN = 1 << 21;   // 5 cm cells: |x|, |z| < 52 km before the key's span ends
+const KIND_ID = new Map(), KIND_CLS = [];
+const kindId = (k) => {
+  let id = KIND_ID.get(k);
+  if (id === undefined) { id = KIND_CLS.length; KIND_ID.set(k, id); KIND_CLS.push(KIND_CLASS[k] || 0); }
+  return id;
+};
+const GCELL = { streamer: null, sig: null, map: new Map(), used: 0, cap: 0, y0: null, k0: null, ver: null };
+function groundCacheClear() { GCELL.map.clear(); GCELL.used = 0; }
+export function groundClassesCacheClear() { groundCacheClear(); GCELL.sig = null; }   // (the bench's cold capture)
+function groundCacheGrow() {
+  const cap = GCELL.cap ? GCELL.cap * 2 : 4096;
+  const y0 = new Float64Array(cap), k0 = new Int32Array(cap).fill(-1), ver = new Uint8Array(cap);
+  if (GCELL.y0) { y0.set(GCELL.y0); k0.set(GCELL.k0); ver.set(GCELL.ver); }
+  GCELL.y0 = y0; GCELL.k0 = k0; GCELL.ver = ver; GCELL.cap = cap;
+}
 export function groundClasses(sem, depth, w, h, camera, depthMax, streamer) {
   const q = new THREE.Quaternion(camera.quat[0], camera.quat[1], camera.quat[2], camera.quat[3]);
   const r = new THREE.Vector3(1, 0, 0).applyQuaternion(q), u = new THREE.Vector3(0, 1, 0).applyQuaternion(q), f = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
   // (the renderer's horizontal field from the camera's aspect, its vertical one from the frame's: ValdradaFrames.h HFov)
   const tanX = Math.tan((camera.fov_y_deg * Math.PI) / 360) * (camera.aspect || w / h), tanY = (tanX * h) / w;
-  const [px, py, pz] = camera.pos;
+  const px = camera.pos[0], py = camera.pos[1], pz = camera.pos[2];
   const far = depthMax * 0.999;
-  const edgeOf = (x, z) => {
-    const ix = Math.floor(x / TILE), iz = Math.floor(z / TILE), fx = x - ix * TILE, fz = z - iz * TILE;
-    return [ix, iz, fx < EDGE ? -1 : fx > TILE - EDGE ? 1 : 0, fz < EDGE ? -1 : fz > TILE - EDGE ? 1 : 0];
-  };
+  // The per-pixel ray terms, column by column and row by row: (f + nx * r) + ny * u, the per-pixel sums' own order, so
+  // the world point is the same double as before. (Float64: a Float32 ray would move the points and the decisions.)
+  const cx = new Float64Array(w), cy = new Float64Array(w), cz = new Float64Array(w);
+  for (let i = 0; i < w; i++) {
+    const nx = ((2 * (i + 0.5)) / w - 1) * tanX;
+    cx[i] = f.x + nx * r.x; cy[i] = f.y + nx * r.y; cz[i] = f.z + nx * r.z;
+  }
+  const ry = new Float64Array(h), rx = new Float64Array(h), rz = new Float64Array(h);
+  for (let j = 0; j < h; j++) {
+    const ny = (1 - (2 * (j + 0.5)) / h) * tanY;
+    rx[j] = ny * u.x; ry[j] = ny * u.y; rz[j] = ny * u.z;
+  }
   const info = (x, z) => streamer.surfaceInfoAt(x, z, 0.3);
   // (no tile answers in an edge's band: the nearest answer across the band, square to the edge, on the pixel's surface)
   const across = (x, z, y) => {
-    const [, , dx, dz] = edgeOf(x, z);
+    const ix = Math.floor(x / TILE), iz = Math.floor(z / TILE);
+    const fx = x - ix * TILE, fz = z - iz * TILE;
+    const dx = fx < EDGE ? -1 : fx > TILE - EDGE ? 1 : 0, dz = fz < EDGE ? -1 : fz > TILE - EDGE ? 1 : 0;
     if (!dx && !dz) return null;
-    for (let d = 0.5; d <= EDGE + 1; d += 0.5)
-      for (const [ox, oz] of dx ? [[d, 0], [-d, 0]] : [[0, d], [0, -d]]) {
-        const t = info(x + ox, z + oz);
-        if (t && Math.abs(y - t.y) < GROUND_TOL) return t;
+    for (let d = 0.5; d <= EDGE + 1; d += 0.5) {
+      let t;
+      if (dx) {
+        if ((t = info(x + d, z)) && Math.abs(y - t.y) < GROUND_TOL) return t;
+        if ((t = info(x - d, z)) && Math.abs(y - t.y) < GROUND_TOL) return t;
+      } else {
+        if ((t = info(x, z + d)) && Math.abs(y - t.y) < GROUND_TOL) return t;
+        if ((t = info(x, z - d)) && Math.abs(y - t.y) < GROUND_TOL) return t;
       }
+    }
     return null;
   };
-  let n = 0, ci0 = NaN, cj0 = NaN, s0 = null, nb0 = null, mixed0 = false;
+  // The cache pays for its probes only where a 5 cm cell holds several pixels: a pixel's ground footprint is d * the
+  // frame's angular pixel step, so a pixel is cached only within D_NEAR of the camera (2.5 cm across at most). Beyond
+  // that the old per-run answers are kept as they are — the cache cannot pay for its probes there.
+  const dNear = 0.025 / ((2 * tanX) / w);
+  // the cache's epoch: the same streamer, its tiles as loaded and unloaded so far
+  const sig = `${streamer.stats ? streamer.stats.loaded : 0}/${streamer.stats ? streamer.stats.unloaded : 0}/${streamer.surfInfos ? streamer.surfInfos.size : 0}`;
+  if (GCELL.streamer !== streamer || GCELL.sig !== sig) { GCELL.streamer = streamer; GCELL.sig = sig; groundCacheClear(); }
+  else if (GCELL.used >= GROUND_CACHE_MAX) groundCacheClear();   // (a far view's cells: start it over, never mid-capture)
+  const { map: cells } = GCELL;
+  let n = 0;
+  let ci0 = NaN, cj0 = NaN, runX = 0, runY = 0, runZ = 0;
+  let cached = false, cY = NaN, cK = -1;      // the run's cached answer (kind and height at its first pixel)
+  let mix = false;                            // the run's own probes, when the cache has no answer for it
+  let eK0 = -1, eY0 = NaN, eK1 = -1, eY1 = NaN, eK2 = -1, eY2 = NaN, eK3 = -1, eY3 = NaN, eK4 = -1, eY4 = NaN;
+  // one cell's own answer: the surface at the cell's centre. A cell is a point of the 5 cm lattice, so the four probes of
+  // a cell are exactly the centres of the cells 10 steps away (+x, -x, +z, -z, 0.5 m), each asked once.
+  const cellOf = (ci, cj) => {
+    const key = (ci + GROUND_BIAS) * GROUND_SPAN + (cj + GROUND_BIAS);
+    let s = cells.get(key);
+    if (s !== undefined) return s;
+    if (GCELL.used >= GROUND_CACHE_MAX) return -1;   // (no room: this capture asks the cell ad hoc)
+    if (GCELL.used >= GCELL.cap) groundCacheGrow();
+    const t = info((ci + 0.5) / 20, (cj + 0.5) / 20);
+    s = GCELL.used++;
+    GCELL.y0[s] = t ? t.y : NaN;
+    GCELL.k0[s] = t ? kindId(t.kind) : -1;
+    GCELL.ver[s] = 0;
+    cells.set(key, s);
+    return s;
+  };
+  const exactRun = () => {
+    const s0 = info(runX, runZ) || across(runX, runZ, runY);
+    const p1 = info(runX + 0.5, runZ), p2 = info(runX - 0.5, runZ), p3 = info(runX, runZ + 0.5), p4 = info(runX, runZ - 0.5);
+    eK0 = s0 ? kindId(s0.kind) : -1; eY0 = s0 ? s0.y : NaN;
+    eK1 = p1 ? kindId(p1.kind) : -1; eY1 = p1 ? p1.y : NaN;
+    eK2 = p2 ? kindId(p2.kind) : -1; eY2 = p2 ? p2.y : NaN;
+    eK3 = p3 ? kindId(p3.kind) : -1; eY3 = p3 ? p3.y : NaN;
+    eK4 = p4 ? kindId(p4.kind) : -1; eY4 = p4 ? p4.y : NaN;
+    mix = (eK1 >= 0 && (eK0 < 0 || eK1 !== eK0)) || (eK2 >= 0 && (eK0 < 0 || eK2 !== eK0))
+      || (eK3 >= 0 && (eK0 < 0 || eK3 !== eK0)) || (eK4 >= 0 && (eK0 < 0 || eK4 !== eK0));
+  };
   for (let j = 0; j < h; j++) {
-    const ny = (1 - (2 * (j + 0.5)) / h) * tanY;
+    const rowX = rx[j], rowY = ry[j], rowZ = rz[j];
     for (let i = 0; i < w; i++) {
       const k = j * w + i;
       if (sem[k] !== 0) continue;
       const d = depth[k];
       if (!(d > 0) || d >= far) continue;
-      const nx = ((2 * (i + 0.5)) / w - 1) * tanX;
-      const x = px + d * (f.x + nx * r.x + ny * u.x), y = py + d * (f.y + nx * r.y + ny * u.y), z = pz + d * (f.z + nx * r.z + ny * u.z);
+      const x = px + d * (cx[i] + rowX), y = py + d * (cy[i] + rowY), z = pz + d * (cz[i] + rowZ);
       // (a 5 cm cell's answers serve the next pixels in it: the near ground spans many pixels a cell)
       const ci = Math.floor(x * 20), cj = Math.floor(z * 20);
       if (ci !== ci0 || cj !== cj0) {
-        ci0 = ci; cj0 = cj; s0 = info(x, z) || across(x, z, y);
-        nb0 = [info(x + 0.5, z), info(x - 0.5, z), info(x, z + 0.5), info(x, z - 0.5)];
-        mixed0 = nb0.some((t) => t && (!s0 || t.kind !== s0.kind));
+        ci0 = ci; cj0 = cj; runX = x; runY = y; runZ = z;
+        let s0 = d <= dNear ? cells.get((ci + GROUND_BIAS) * GROUND_SPAN + (cj + GROUND_BIAS)) : -1;
+        if (s0 === undefined) s0 = cellOf(ci, cj);
+        // (the cell's own answer and, once, whether its four 0.5 m neighbours hold the same kind and height: a cell
+        // that passes is the fast path from then on; one that fails is probed per run, exactly as before)
+        if (s0 >= 0 && GCELL.ver[s0] === 0) {
+          const id0 = GCELL.k0[s0], y0 = GCELL.y0[s0];
+          let v = 2;
+          if (id0 >= 0) {
+            const a = cellOf(ci + 10, cj), b = cellOf(ci - 10, cj), p = cellOf(ci, cj + 10), q = cellOf(ci, cj - 10);
+            // (a cell across a tile's seam is left exact: the own tile, and so the answer, changes inside it)
+            const seam = Math.floor(ci / 20 / TILE) !== Math.floor((ci + 1) / 20 / TILE)
+              || Math.floor(cj / 20 / TILE) !== Math.floor((cj + 1) / 20 / TILE);
+            if (!seam && a >= 0 && b >= 0 && p >= 0 && q >= 0
+              && GCELL.k0[a] === id0 && GCELL.k0[b] === id0 && GCELL.k0[p] === id0 && GCELL.k0[q] === id0
+              && Math.abs(GCELL.y0[a] - y0) <= GROUND_CACHE_DY && Math.abs(GCELL.y0[b] - y0) <= GROUND_CACHE_DY
+              && Math.abs(GCELL.y0[p] - y0) <= GROUND_CACHE_DY && Math.abs(GCELL.y0[q] - y0) <= GROUND_CACHE_DY) {
+              // (and the cell's own corners: a kind boundary narrow enough to fit between the centre and the 0.5 m
+              // probes — a gutter strip, a kerb's sliver — fails here too)
+              const zx = ci / 20, zz = cj / 20, wx = (ci + 1) / 20, wz = (cj + 1) / 20;
+              const c1 = info(zx, zz), c2 = info(wx, zz), c3 = info(zx, wz), c4 = info(wx, wz);
+              if (c1 && c2 && c3 && c4 && kindId(c1.kind) === id0 && kindId(c2.kind) === id0 && kindId(c3.kind) === id0 && kindId(c4.kind) === id0
+                && Math.abs(c1.y - y0) <= GROUND_CACHE_CELL_DY && Math.abs(c2.y - y0) <= GROUND_CACHE_CELL_DY
+                && Math.abs(c3.y - y0) <= GROUND_CACHE_CELL_DY && Math.abs(c4.y - y0) <= GROUND_CACHE_CELL_DY) v = 1;
+            }
+          }
+          GCELL.ver[s0] = v;
+        }
+        if (s0 >= 0 && GCELL.ver[s0] === 1) { cached = true; cY = GCELL.y0[s0]; cK = GCELL.k0[s0]; }
+        else { cached = false; exactRun(); }
       }
-      let s = s0, dy = s ? Math.abs(y - s.y) : Infinity;
-      if (mixed0 || dy > KERB_STEP) for (const t of nb0) if (t && Math.abs(y - t.y) < dy - KERB_STEP / 3) { s = t; dy = Math.abs(y - t.y); }
       let c = 0;
-      if (s && dy < GROUND_TOL) c = KIND_CLASS[s.kind] || 0;
-      else {
+      let surface = false;   // (the old shape: the terrain is asked only where the surface's test fails)
+      for (;;) {
+        let sk, dy;
+        if (cached) {
+          dy = Math.abs(y - cY);
+          if (dy < GROUND_TOL - GROUND_CACHE_GATE) { c = KIND_CLS[cK]; surface = true; break; }
+          cached = false; exactRun();   // (the cell's answer, probed at this run's first pixel)
+        }
+        sk = eK0; dy = sk >= 0 ? Math.abs(y - eY0) : Infinity;
+        if (mix || dy > KERB_STEP) {   // (the old loop's order: +x, -x, +z, -z)
+          let t; const m = dy - KERB_STEP / 3;
+          if (eK1 >= 0 && (t = Math.abs(y - eY1)) < m) { sk = eK1; dy = t; }
+          if (eK2 >= 0 && (t = Math.abs(y - eY2)) < dy - KERB_STEP / 3) { sk = eK2; dy = t; }
+          if (eK3 >= 0 && (t = Math.abs(y - eY3)) < dy - KERB_STEP / 3) { sk = eK3; dy = t; }
+          if (eK4 >= 0 && (t = Math.abs(y - eY4)) < dy - KERB_STEP / 3) { sk = eK4; dy = t; }
+        }
+        if (sk >= 0 && dy < GROUND_TOL) { c = KIND_CLS[sk]; surface = true; }
+        break;
+      }
+      if (!surface) {
         const g = streamer.terrainAt(x, z);
         if (g !== null && Number.isFinite(g) && Math.abs(y - g) < GROUND_TOL) c = TERRAIN_CLASS;
       }
@@ -277,7 +420,7 @@ export function createRenderHub({ server, W, sky, weather, classes, walkerVarian
     if (!R) return Promise.reject(Object.assign(new Error('no attached renderer serves ' + g.outputs.join(', ')), { code: 'needs_renderer' }));
     const outputs = g.outputs.filter((o) => R.outputs.has(o));
     // (the ground's classes need the frame's depth: asked for with the semantic plane, dropped again unless wanted)
-    const ground = GROUND_ON && R.renderer === 'unreal' && outputs.includes('semantic') && R.outputs.has('depth') && !!W.streamer;
+    const ground = groundFill(R, log) && outputs.includes('semantic') && R.outputs.has('depth') && !!W.streamer;
     const dropDepth = ground && !outputs.includes('depth');
     const id = ++seq;
     const c = g.pose;
