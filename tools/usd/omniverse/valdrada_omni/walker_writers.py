@@ -27,6 +27,7 @@ Standard library, numpy and pxr (usd-core on the host, the same USD Python API i
 from __future__ import annotations
 
 import abc
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Sequence
@@ -74,6 +75,10 @@ class SkelWriter(abc.ABC):
         rotations: (N, 66, 4) float32 quaternions xyzw (local joint space). translations: (N, 66, 3) float32 metres.
         The arrays are the whole `/Walker/Anim` state; `scales` keeps the layer's all-ones default.
         """
+
+    @abc.abstractmethod
+    def set_visible_many(self, paths: Iterable[str], visible: bool) -> int:
+        """Show/hide walker prims for the pool's view cull; returns how many visibility opinions changed."""
 
     @abc.abstractmethod
     def flush(self) -> None:
@@ -147,13 +152,13 @@ class UsdSkelWriter(SkelWriter):
                 prim.SetActive(True)
             UsdGeom.Imageable(prim).MakeVisible()
         xf = UsdGeom.Xformable(prim)
-        translate = xf.GetTranslateOp()
+        translate = _find_op(xf, UsdGeom.XformOp.TypeTranslate)
         if translate is None or not translate:
             translate = xf.AddTranslateOp(UsdGeom.XformOp.PrecisionDouble)
-        orient = xf.GetOrientOp()
+        orient = _find_op(xf, UsdGeom.XformOp.TypeOrient)
         if orient is None or not orient:
             orient = xf.AddOrientOp(UsdGeom.XformOp.PrecisionDouble)
-        scale = xf.GetScaleOp()
+        scale = _find_op(xf, UsdGeom.XformOp.TypeScale)
         if scale is None or not scale:
             scale = xf.AddScaleOp(UsdGeom.XformOp.PrecisionFloat)
         xf.SetXformOpOrder([translate, orient, scale])   # T*R*S; the reference's own scale op is kept and overridden
@@ -269,59 +274,433 @@ class UsdSkelWriter(SkelWriter):
                     h.last_trans = t.copy()
                     self.writes += 1
 
+    def set_visible_many(self, paths: Iterable[str], visible: bool) -> int:
+        """Show/hide for the pool's view cull (visibility only; the prim stays composed and keeps its pose)."""
+        changed = 0
+        with Sdf.ChangeBlock():
+            for p in paths:
+                prim = self.stage.GetPrimAtPath(p)
+                if not prim:
+                    continue
+                img = UsdGeom.Imageable(prim)
+                hidden = img.ComputeVisibility() == UsdGeom.Tokens.invisible
+                if hidden == (not visible):
+                    continue
+                if visible:
+                    img.MakeVisible()
+                else:
+                    img.MakeInvisible()
+                changed += 1
+        return changed
+
     def flush(self) -> None:
         """Nothing to flush: every batch is its own `Sdf.ChangeBlock` and USD composes writes immediately."""
 
 
+@dataclass
+class _FabricSkelHandles:
+    """The Fabric attributes of one walker: the root local matrix and the two joint arrays (spike S4)."""
+
+    path: str
+    body: str
+    root: object | None                          # usdrt `_localMatrix` (OmniHydra)
+    rotations: object | None                     # usdrt `UsdSkel.Animation` rotations attribute
+    translations: object | None
+    last_matrix: tuple | None = None
+    last_rot: np.ndarray | None = None
+    last_trans: np.ndarray | None = None
+
+
+@dataclass
+class _Record:
+    """The latest values the pool sent for one walker (the Fabric writer combines them at flush)."""
+
+    pos: tuple = (0.0, 0.0, 0.0)
+    quat: tuple = (0.0, 0.0, 0.0, 1.0)
+    scale: tuple = (1.0, 1.0, 1.0)
+    rot: np.ndarray | None = None
+    trans: np.ndarray | None = None
+
+
 class FabricSkelWriter(SkelWriter):
-    """To be filled by spike S4 (Kit): the live UsdSkel path the Kit host uses instead of plain USD writes.
+    """Spike S4's Kit path: direct USDRT/Fabric Sets for the root matrix and the 66-joint arrays.
 
-    The seam is identical to `UsdSkelWriter`: the pool still owns the identity prim (`/Sim/Walkers/W<id>` reference to
-    `<body>.usda`, its `valdrada:key` and SemanticsAPI), the root transform and the 66-joint arrays. What S4 must settle
-    before this class is filled:
+    The prim tree, identity (`valdrada:key`), `SemanticsAPI` and the session-layer authoring stay exactly
+    `UsdSkelWriter`'s; this writer only changes how the *live* numbers reach the renderer:
 
-    * Whether one `SkelAnimation` prim per walker (the current host layout, over opinions on the referenced `/Anim`) is
-      the right Kit shape, or whether the 49 `<body>.usda` layers should be `instanceable` SkelRoots with a per-instance
-      Anim override; the latter would break per-walker over opinions if USD 22.11 composes the referenced subtree once.
-    * The cost of `Sdf.ChangeBlock` + `Vt.QuatfArray/FromNumpy` writes at 150 to 530 walkers per tick on Kit's USD
-      22.11, and whether `UsdSkel.Cache`/`SkelQuery.ComputeSkinningTransforms` keeps up once Hydra deforms the meshes
-      every frame (the proposal's section 8.1 spike S4, "live walker skinning").
-    * Whether a Fabric/Usdrt batched path can carry the joint arrays at all (UsdSkel is evaluated in Hydra from the USD
-      `SkelAnimation`, not from a Fabric xform handle), or whether the fallback is phase-binned pre-skinned prototypes
-      (proposal section 3.3 option 3).
-    * Whether the skinning matrices need `UsdSkel.BindingAPI` on each mesh in the referencing prim or are inherited
-      unchanged from the referenced layer (on host `usd-core` the reference composes them and `UsdSkel.Cache` resolves
-      the bindings; Kit's 22.11 was not measured).
+    * root: one `Rt.Xformable.CreateLocalMatrixAttr()` Set per walker (S3's stable path; the scale is folded into the
+      matrix, because a Fabric `_localMatrix` replaces the USD `translate/orient/scale` composition for that prim).
+    * joints: `usdrt.UsdSkel.Animation.CreateRotationsAttr()/CreateTranslationsAttr()` Sets with
+      `usdrt.Gf.QuatfArray/Vec3fArray` (no USD composition, no warp, no `Sdf.ChangeBlock`).
 
-    Until S4 reports, walkers are drawn in the host check only: M1 does not wire them into Kit, and the Kit wiring is
-    another step after S4.
+    Attach is S3's build-then-attach: `Usd.Stage.Attach(stage_id)` only sees prims that existed when it ran, and a
+    newly created reference needs one rendered frame first, so `create_walker` marks the writer dirty and `sync()`
+    attaches on the next state (the host calls it after closing the USD edit context). Prims created before an attach
+    are drawn at the layer's default pose for their first frame, the same first-draw rule as the vehicles.
+
+    If Fabric does not carry a walker's `SkelAnimation` (or a root), that walker falls back to `UsdSkelWriter` writes
+    for the unsupported part; the counters (`anim_usd`, `missing_prims`) say how many. `flush()` closes one tick's
+    batch (the pool calls it inside its edit context); Fabric writes do not need the edit context, and `sync()` must
+    run outside it.
     """
 
-    def __init__(self, *args, **kwargs):                 # noqa: D107 - signature is S4's to decide
-        raise NotImplementedError(
-            "FabricSkelWriter is a stub: spike S4 (live walker skinning in Kit) has not reported; "
-            "see docs/specs/omniverse-renderer-proposal.md section 8.1")
+    can_write_instanceable = False
+    refresh_paint_on_reuse = True
 
-    def create_walker(self, path, body):
-        raise NotImplementedError("FabricSkelWriter is a stub (spike S4 pending)")
+    def __init__(self, stage: Usd.Stage, walkers_dir: str | Path, *, stage_id: int | None = None, log=None):
+        self.stage = stage
+        self.walkers_dir = Path(walkers_dir)
+        self.usd = UsdSkelWriter(stage, self.walkers_dir, log=log)
+        self.stage_id = stage_id
+        self.log = log or (lambda msg: None)
+        self._ustage = None
+        self._pending_attach = True
+        self._dirty_at = -1
+        self._renders = 0
+        self._attach_failures = 0
+        self._handles: dict[str, _FabricSkelHandles] = {}
+        self._order: list[str] = []
+        self._bodies: dict[str, str] = {}
+        self._active: set[str] = set()
+        self._records: dict[str, _Record] = {}
+        self._touched: set[str] = set()
+        self._rehydrate: set[str] = set()
+        self.stats = {"fabric_root": 0, "fabric_skel": 0, "usd_root": 0, "usd_skel": 0, "skipped": 0}
+        self.attach_count = 0
+        self.attach_ms = 0.0
+        self.sync_ms = 0.0
+        self.missing_prims = 0
+        self.anim_usd = 0
+        self.reuse_ok = 0
+        self.reuse_fallbacks = 0
+        self._fabric_writes = 0
 
-    def remove(self, path):
-        raise NotImplementedError("FabricSkelWriter is a stub (spike S4 pending)")
+    @property
+    def writes(self) -> int:
+        return self.usd.writes + self._fabric_writes
 
-    def set_root_poses(self, paths_or_indices, pos, quat):
-        raise NotImplementedError("FabricSkelWriter is a stub (spike S4 pending)")
+    # ---------------------------------------------------------------- prims
+    def asset_for(self, body: str) -> str:
+        return self.usd.asset_for(body)
 
-    def set_walker_scales(self, paths_or_indices, scales):
-        raise NotImplementedError("FabricSkelWriter is a stub (spike S4 pending)")
+    def create_walker(self, path: str, body: str) -> None:
+        known = path in self._bodies
+        self.usd.create_walker(path, body)
+        layer_name = Path(self.usd.asset_for(body)).stem
+        self._bodies[path] = layer_name
+        if path not in self._order:
+            self._order.append(path)
+        self._active.add(path)
+        self._records.setdefault(path, _Record())
+        self._handles.pop(path, None)
+        if known:
+            self._rehydrate.add(path)            # the Fabric snapshot may still hold a reactivated prim
+        else:
+            self._pending_attach = True
+            self._dirty_at = self._renders
 
-    def set_skel(self, paths_or_indices, rotations, translations):
-        raise NotImplementedError("FabricSkelWriter is a stub (spike S4 pending)")
+    def remove(self, path: str) -> None:
+        self.usd.remove(path)
+        self._active.discard(path)
+        self._touched.discard(path)
 
-    def flush(self):
-        raise NotImplementedError("FabricSkelWriter is a stub (spike S4 pending)")
+    def set_visible_many(self, paths: Iterable[str], visible: bool) -> int:
+        return self.usd.set_visible_many(paths, visible)
+
+    def handles(self, path: str) -> _FabricSkelHandles | None:
+        return self._handles.get(path)
+
+    def read_root_matrix(self, path: str):
+        """The root `_localMatrix` read back from Fabric (row-vector 4x4), or None."""
+        h = self._handles.get(path)
+        if h is None or h.root is None:
+            return None
+        try:
+            m = h.root.Get()
+            return [[float(m[r][c]) for c in range(4)] for r in range(4)]
+        except Exception:  # noqa: BLE001
+            return None
+
+    # ---------------------------------------------------------------- batching
+    def set_root_poses(self, paths_or_indices: Sequence, pos, quat) -> None:
+        keys = _resolve_keys(self._order, paths_or_indices)
+        n = len(keys)
+        if n == 0:
+            return
+        pos = np.asarray(pos, dtype=np.float64).reshape(-1, 3)
+        quat = np.asarray(quat, dtype=np.float64).reshape(-1, 4)
+        if not (len(pos) == len(quat) == n):
+            raise ValueError(f"{n} paths but pos {len(pos)} and quat {len(quat)}")
+        norm = np.linalg.norm(quat, axis=1)
+        good = norm > 0.0
+        quat = quat.copy()
+        quat[good] /= norm[good, None]
+        for i, key in enumerate(keys):
+            if key not in self._records:
+                self._records[key] = _Record()
+            rec = self._records[key]
+            rec.pos = (float(pos[i, 0]), float(pos[i, 1]), float(pos[i, 2]))
+            rec.quat = (float(quat[i, 0]), float(quat[i, 1]), float(quat[i, 2]), float(quat[i, 3]))
+            self._touched.add(key)
+
+    def set_walker_scales(self, paths_or_indices: Sequence, scales) -> None:
+        keys = _resolve_keys(self._order, paths_or_indices)
+        n = len(keys)
+        if n == 0:
+            return
+        arr = np.asarray(scales, dtype=np.float64)
+        if arr.ndim == 1:
+            arr = np.repeat(arr.reshape(-1, 1), 3, axis=1)
+        arr = arr.reshape(-1, 3)
+        if len(arr) != n:
+            raise ValueError(f"{n} paths but {len(arr)} scales")
+        no_fabric = []
+        for i, key in enumerate(keys):
+            rec = self._records.setdefault(key, _Record())
+            rec.scale = (float(arr[i, 0]), float(arr[i, 1]), float(arr[i, 2]))
+            self._touched.add(key)
+            if key not in self._handles:
+                no_fabric.append(i)
+        if no_fabric:
+            # The first frames (and a Fabric-less fallback) come from USD: author the real record scale there once.
+            self.usd.set_walker_scales([keys[i] for i in no_fabric], arr[no_fabric])
+
+    def set_skel(self, paths_or_indices: Sequence, rotations, translations) -> None:
+        keys = _resolve_keys(self._order, paths_or_indices)
+        n = len(keys)
+        if n == 0:
+            return
+        rot = np.ascontiguousarray(rotations, dtype=np.float32).reshape(n, JOINTS, 4)
+        trans = np.ascontiguousarray(translations, dtype=np.float32).reshape(n, JOINTS, 3)
+        for i, key in enumerate(keys):
+            rec = self._records.setdefault(key, _Record())
+            rec.rot = rot[i]
+            rec.trans = trans[i]
+            self._touched.add(key)
+
+    def flush(self) -> None:
+        """Write this tick's touched walkers: direct Fabric Sets where attached, plain USD where not."""
+        if not self._touched:
+            return
+        touched = sorted(self._touched)
+        self._touched.clear()
+        if self._ustage is None:
+            # No attach yet: author this tick through plain USD so the first drawn frame is the real pose (and the
+            # attach then snapshots it); sync() replays the latest record into Fabric after the attach.
+            roots = [p for p in touched if p in self._records]
+            skel = [p for p in roots if self._records[p].rot is not None]
+            if roots:
+                self._usd_batch(roots, skel)
+            return
+        usd_root, usd_skel = [], []
+        for path in touched:
+            rec = self._records.get(path)
+            if rec is None:
+                continue
+            h = self._handles.get(path)
+            if h is None:
+                usd_root.append(path)
+                if rec.rot is not None:
+                    usd_skel.append(path)
+                continue
+            wrote = self._write_root(h, rec)
+            if h.rotations is None:
+                if rec.rot is not None:
+                    usd_skel.append(path)
+            else:
+                wrote += self._write_skel(h, rec)
+            if wrote:
+                self._fabric_writes += wrote
+        if usd_root:
+            self._usd_batch(usd_root, usd_skel)
+        self._rehydrate.discard("")                  # keep the set small across ticks
+
+    def _usd_batch(self, root_paths: list[str], skel_paths: list[str]) -> None:
+        recs = [self._records[p] for p in root_paths]
+        pos = np.asarray([r.pos for r in recs], dtype=np.float64)
+        quat = np.asarray([r.quat for r in recs], dtype=np.float64)
+        self.usd.set_root_poses(root_paths, pos, quat)
+        self.stats["usd_root"] += len(root_paths)
+        if skel_paths:
+            rot = np.stack([self._records[p].rot for p in skel_paths], axis=0)
+            trans = np.stack([self._records[p].trans for p in skel_paths], axis=0)
+            self.usd.set_skel(skel_paths, rot, trans)
+            self.stats["usd_skel"] += len(skel_paths)
+
+    def _write_root(self, h: _FabricSkelHandles, rec: _Record) -> int:
+        if h.root is None:
+            return 0
+        from usdrt import Gf as UGf
+        m = _root_matrix(rec.pos, rec.quat, rec.scale)
+        key = tuple(m.reshape(-1).tolist())
+        if key == h.last_matrix:
+            return 0
+        h.root.Set(UGf.Matrix4d(*key))
+        h.last_matrix = key
+        self.stats["fabric_root"] += 1
+        return 1
+
+    def _write_skel(self, h: _FabricSkelHandles, rec: _Record) -> int:
+        if rec.rot is None or rec.trans is None:
+            return 0
+        from usdrt import Vt as UVt
+        wrote = 0
+        if h.last_rot is None or not np.array_equal(rec.rot, h.last_rot):
+            h.rotations.Set(UVt.QuatfArray(np.ascontiguousarray(rec.rot, dtype=np.float32)))
+            h.last_rot = rec.rot.copy()
+            wrote += 1
+        if h.last_trans is None or not np.array_equal(rec.trans, h.last_trans):
+            h.translations.Set(UVt.Vec3fArray(np.ascontiguousarray(rec.trans, dtype=np.float32)))
+            h.last_trans = rec.trans.copy()
+            wrote += 1
+        if wrote:
+            self.stats["fabric_skel"] += 1
+        return wrote
+
+    # ---------------------------------------------------------------- Fabric attach
+    def sync(self) -> None:
+        """After the host's USD edit context: rehydrate/attach and replay the current record for every walker."""
+        t0 = time.perf_counter()
+        if self._ustage is not None and self._rehydrate and not self._pending_attach:
+            self._rehydrate_handles()
+        if (self._ustage is None or self._pending_attach) and self._renders > self._dirty_at:
+            self._attach()
+            self._replay_current()
+        self.sync_ms = (time.perf_counter() - t0) * 1000.0
+
+    def rendered(self) -> None:
+        self._renders += 1
+
+    def _rehydrate_handles(self) -> None:
+        missing = 0
+        for path in list(self._rehydrate):
+            self._rehydrate.discard(path)
+            h = self._build_handles(path)
+            if h is None:
+                missing += 1
+                continue
+            self._handles[path] = h
+            self.reuse_ok += 1
+        if missing:
+            self.reuse_fallbacks += missing
+            self._pending_attach = True
+            self._dirty_at = self._renders
+
+    def _attach(self) -> None:
+        import omni.usd
+        from usdrt import Usd as UUsd
+
+        t0 = time.perf_counter()
+        stage_id = self.stage_id
+        if stage_id is None:
+            stage_id = omni.usd.get_context().get_stage_id()
+        self.log(f"walkfabric  : attach #{self.attach_count + 1} start ({len(self._active)} active)")
+        self._ustage = UUsd.Stage.Attach(stage_id)
+        self._handles.clear()
+        self._rehydrate.clear()
+        missing = []
+        anim_usd = 0
+        for path in self._order:
+            if path not in self._active:
+                continue
+            h = self._build_handles(path)
+            if h is None:
+                missing.append(path)
+                continue
+            if h.rotations is None:
+                anim_usd += 1
+            self._handles[path] = h
+        self._pending_attach = bool(missing)
+        self._missing = missing
+        self.missing_prims = len(missing)
+        self.anim_usd = anim_usd
+        self.attach_count += 1
+        self.attach_ms = (time.perf_counter() - t0) * 1000.0
+        self.log(f"walkfabric  : attach #{self.attach_count} done: {len(self._handles)} prims "
+                 f"({self.attach_ms:.0f} ms); no root {len(missing)}, joint arrays via USD {anim_usd}")
+        if missing:
+            self._attach_failures += 1
+
+    def _build_handles(self, path: str) -> _FabricSkelHandles | None:
+        from usdrt import Rt as URt, Sdf as USdf
+        prim = self._ustage.GetPrimAtPath(USdf.Path(path))
+        if prim is None or not prim.IsValid():
+            return None
+        root = URt.Xformable(prim).CreateLocalMatrixAttr()
+        rotations = translations = None
+        anim = self._ustage.GetPrimAtPath(USdf.Path(f"{path}/Anim"))
+        if anim is not None and anim.IsValid():
+            try:
+                animation = UsdSkelAnimation(anim)
+                rotations = animation.CreateRotationsAttr()
+                translations = animation.CreateTranslationsAttr()
+            except Exception as exc:  # noqa: BLE001
+                self.log(f"walkfabric  : {path}/Anim has no usdrt UsdSkel.Animation ({exc!r})")
+        return _FabricSkelHandles(path=path, body=self._bodies.get(path, ""), root=root,
+                                  rotations=rotations, translations=translations)
+
+    def _replay_current(self) -> None:
+        """After an attach, publish the latest record for every active walker (the buffered first tick)."""
+        usd_root, usd_skel = [], []
+        for path in self._order:
+            if path not in self._active:
+                continue
+            rec = self._records.get(path)
+            if rec is None:
+                continue
+            h = self._handles.get(path)
+            if h is None:
+                usd_root.append(path)
+                if rec.rot is not None:
+                    usd_skel.append(path)
+                continue
+            if self._write_root(h, rec):
+                self._fabric_writes += 1
+            if h.rotations is None:
+                if rec.rot is not None:
+                    usd_skel.append(path)
+            else:
+                self._fabric_writes += self._write_skel(h, rec)
+        if usd_root:
+            self._usd_batch(usd_root, usd_skel)
 
 
 # ---------------------------------------------------------------- helpers
+def UsdSkelAnimation(prim):
+    """`usdrt.UsdSkel.Animation` on a Fabric prim (imported lazily: usd-core on the host has no usdrt)."""
+    from usdrt import UsdSkel as _UUsdSkel
+    return _UUsdSkel.Animation(prim)
+
+def _root_matrix(pos, quat, scale) -> np.ndarray:
+    """The walker root's row-vector local matrix: p' = p * S * R(q) * T (USD's [translate, orient, scale] order)."""
+    x, y, z, w = (float(v) for v in quat)
+    xx, yy, zz = x * x, y * y, z * z
+    wx, wy, wz = w * x, w * y, w * z
+    xy, xz, yz = x * y, x * z, y * z
+    m = np.eye(4, dtype=np.float64)
+    m[0, 0] = 1.0 - 2.0 * (yy + zz)
+    m[1, 0] = 2.0 * (xy - wz)
+    m[2, 0] = 2.0 * (xz + wy)
+    m[0, 1] = 2.0 * (xy + wz)
+    m[1, 1] = 1.0 - 2.0 * (xx + zz)
+    m[2, 1] = 2.0 * (yz - wx)
+    m[0, 2] = 2.0 * (xz - wy)
+    m[1, 2] = 2.0 * (yz + wx)
+    m[2, 2] = 1.0 - 2.0 * (xx + yy)
+    sx, sy, sz = (float(v) for v in scale)
+    m[0, :3] *= sx
+    m[1, :3] *= sy
+    m[2, :3] *= sz
+    m[3, :3] = (float(pos[0]), float(pos[1]), float(pos[2]))
+    return m
+
+def _find_op(xf: UsdGeom.Xformable, op_type):
+    """The first authored xform op of `op_type` (USD 22.11, Kit 106.5, has no GetTranslateOp/GetOrientOp)."""
+    for op in xf.GetOrderedXformOps():
+        if op.GetOpType() == op_type:
+            return op
+    return None
+
 def _resolve_keys(order: list[str], paths_or_indices: Iterable) -> list[str]:
     """Prim paths, or ints indexing creation order (what the pool's slot indices mean)."""
     keys = list(paths_or_indices)

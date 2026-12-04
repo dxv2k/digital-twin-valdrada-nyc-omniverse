@@ -56,9 +56,11 @@ def _log(msg: str) -> None:
 class Host:
     """RendererClient handlers: the capture side, the M0 state bookkeeping and the M1 vehicle pool (when enabled)."""
 
-    def __init__(self, capturer: capture_mod.Capturer, *, pool=None, writer=None, log=_log, state_every: int = 100):
+    def __init__(self, capturer: capture_mod.Capturer, *, pool=None, writer=None, walkers=None, log=_log,
+                 state_every: int = 100):
         self.capturer = capturer
         self.pool = pool
+        self.walkers = walkers
         self.writer = writer if writer is not None else getattr(pool, "writer", None)
         self.log = log
         self.state_every = max(1, int(state_every))
@@ -88,6 +90,10 @@ class Host:
         if self.pool is not None:
             self.pool.set_kinds(hello.vehicle_kinds)
             self.log(f"pool       : {len(hello.vehicle_kinds)} vehicle kinds registered")
+        if self.walkers is not None:
+            self.walkers.set_variants(hello.walker_variants)
+            self.log(f"walkers    : {len(hello.walker_variants)} walker variants registered "
+                     f"({sum(1 for v in hello.walker_variants if str(v.get('body', '')).startswith('RB_'))} Rocketbox)")
 
     def on_load(self, load) -> dict:
         self.loads += 1
@@ -114,12 +120,22 @@ class Host:
                  f"adds={len(getattr(diff, 'adds', ()) or ())} removes={len(getattr(diff, 'removes', ()) or ())} "
                  f"active_before={self.pool.active_count} slots_before={self.pool.slot_count}")
         t0 = time.perf_counter()
+        walker_counts = None
+        t_w0 = t_w1 = 0.0
         with Usd.EditContext(self.capturer.stage, self.capturer.stage.GetSessionLayer()):
             drawn = self.pool.on_state(table)
+            if self.walkers is not None:
+                t_w0 = time.perf_counter()
+                walker_counts = self.walkers.on_state(table)
         t_pool = time.perf_counter()
         sync = getattr(self.writer, "sync", None)
         if sync is not None:
             sync()                                   # Fabric attach outside the edit context (S3 build-then-attach)
+        if self.walkers is not None:
+            wsync = getattr(self.walkers.writer, "sync", None)
+            if wsync is not None:
+                wsync()                              # same build-then-attach rule for the walker fabric writer
+            t_w1 = time.perf_counter()
         elapsed = (time.perf_counter() - t0) * 1000.0
         block = getattr(table, "block", None)
         state_bytes = 0
@@ -176,6 +192,23 @@ class Host:
                  f"culled={self.pool.cull_stats.get('culled', 0)} tris={self.pool.drawn_triangles()} "
                  f"taxi_id={self.probe_id} "
                  f"taxi_visible={self.pool.is_visible(self.probe_id) if self.probe_id else None}")
+        if walker_counts is not None:
+            wsw = self.walkers.writer
+            st = self.walkers.stats
+            wc = self.walkers.cull_stats
+            wst = getattr(wsw, "stats", {}) or {}
+            self.log(f"m1walkers states={self.states} frame={frame} ms={(t_w1 - t_w0) * 1000.0:.2f} "
+                     f"live={walker_counts['live']} active={walker_counts['active']} "
+                     f"slots={walker_counts['slots']} walkers={walker_counts['walkers']} "
+                     f"adds={st['adds']} removes={st['removes']} creates={st['creates']} reuses={st['reuses']} "
+                     f"skipped={st['skipped']} carla={st['carla_substituted']} "
+                     f"writes={int(getattr(wsw, 'writes', 0))} froot={wst.get('fabric_root')} "
+                     f"fskel={wst.get('fabric_skel')} "
+                     f"uwrites={getattr(getattr(wsw, 'usd', None), 'writes', 0)} "
+                     f"attach={getattr(wsw, 'attach_count', 0)} attach_ms={getattr(wsw, 'attach_ms', 0.0):.1f} "
+                     f"sync_ms={getattr(wsw, 'sync_ms', 0.0):.2f} missing={getattr(wsw, 'missing_prims', 0)} "
+                     f"anim_usd={getattr(wsw, 'anim_usd', 0)} pending={getattr(wsw, '_pending_attach', None)} "
+                     f"drawn={wc.get('drawn', walker_counts['active'])} culled={wc.get('culled', 0)}")
 
     def _probe(self, table, frame: int) -> None:
         """Log the taxi's W_FL world orientation read back from Fabric: the wheel actually written this tick."""
@@ -225,16 +258,21 @@ class Host:
     def _on_capture(self, request):
         cull = None
         t_cull0 = time.perf_counter()
+        wcull = None
         if self.pool is not None:
             # Visibility is authored like the pool's own writes: into the session layer, never the read-only export.
             from pxr import Usd
             with Usd.EditContext(self.capturer.stage, self.capturer.stage.GetSessionLayer()):
                 cull = self.pool.apply_cull(getattr(request, "camera", None))
+                if self.walkers is not None:
+                    wcull = self.walkers.apply_cull(getattr(request, "camera", None))
         cull_ms = (time.perf_counter() - t_cull0) * 1000.0
         t0 = time.perf_counter()
         reply = self.capturer(request)
         if self.writer is not None and hasattr(self.writer, "rendered"):
             self.writer.rendered()                # a capture's step is a render: Fabric may now attach the new prims
+        if self.walkers is not None and hasattr(self.walkers.writer, "rendered"):
+            self.walkers.writer.rendered()
         if self.pool is not None and cull is not None:
             self._log_semantics(request, reply)
             timing = (reply.params or {}).get("timing") or {}
@@ -243,7 +281,10 @@ class Host:
                      f"step={timing.get('step_ms')} read={timing.get('read_ms')} convert={timing.get('convert_ms')} "
                      f"ground_ms={timing.get('ground_ms')} subframes={timing.get('subframes')} "
                      f"drawn={cull['drawn']} culled={cull['culled']} changed={cull['changed']} "
-                     f"tris={self.pool.drawn_triangles()}")
+                     f"tris={self.pool.drawn_triangles()}"
+                     + ("" if wcull is None else
+                        f" walkers_drawn={wcull['drawn']} walkers_culled={wcull['culled']} "
+                        f"walkers_changed={wcull['changed']}"))
         return reply
 
     def _log_semantics(self, request, reply) -> None:
@@ -258,9 +299,10 @@ class Host:
             sem = np.frombuffer(reply.blobs[k], dtype=np.uint8)
             counts = np.bincount(sem, minlength=256)          # one pass: no sort (this line must not cost a capture)
             car = int(self.capturer.by_name.get("car", 19))
+            ped = int(self.capturer.by_name.get("pedestrian", 23))
             top = sorted(((int(counts[i]), i) for i in range(1, 256) if counts[i]), reverse=True)[:6]
             self.log(f"m1sem frame={getattr(request, 'frame', 0)} nonzero={int(sem.size - counts[0])} "
-                     f"car={int(counts[car])} classes={int(np.count_nonzero(counts))} "
+                     f"car={int(counts[car])} pedestrian={int(counts[ped])} classes={int(np.count_nonzero(counts))} "
                      f"top=" + ",".join(f"{v}:{c}" for c, v in top))
         except Exception as exc:                   # noqa: BLE001 - diagnostics must never break a capture
             self.log(f"m1sem frame={getattr(request, 'frame', 0)} failed: {exc!r}")
@@ -288,7 +330,9 @@ def parse_args(argv=None) -> argparse.Namespace:
                     help="seconds to wait for the stage's file loads before proceeding (textures keep streaming in renders)")
     ap.add_argument("--no-scene", action="store_true", help="debug: skip the stage (empty world, no tiles)")
     ap.add_argument("--no-actors", action="store_true",
-                    help="M0 behaviour: do not draw the core's vehicles (no vehicle pool, no Fabric writes)")
+                    help="M0 behaviour: do not draw the core's vehicles or walkers (no pools, no Fabric writes)")
+    ap.add_argument("--no-walkers", action="store_true",
+                    help="draw the vehicles but not the walkers (skips the WalkerPool and its skeleton writes)")
     ap.add_argument("--writer", choices=("fabric", "usd"), default="fabric",
                     help="pose writer when actors are drawn (default fabric: the S3 crash-free path)")
     ap.add_argument("--renderer-ground-labels", action="store_true",
@@ -367,6 +411,21 @@ def main(argv=None) -> int:
             pool = VehiclePool(stage, writer, log=_log, cull=cull)
         _log(f"pool       : {args.writer} writer, root {pool.root_path}, prototypes {prototypes}; cull "
              f"frustum={cull.frustum} distance={cull.distance_m} m margin={cull.margin_m} m")
+    walkers = None
+    if not args.no_actors and not args.no_walkers:
+        from valdrada_omni.walker_pool import WalkerPool
+        from valdrada_omni.walker_writers import FabricSkelWriter, UsdSkelWriter
+        walker_dir = repo / "out" / "usd" / "walkers"
+        with Usd.EditContext(stage, stage.GetSessionLayer()):
+            if args.writer == "fabric":
+                skel_writer = FabricSkelWriter(stage, walker_dir, log=_log)
+            else:
+                skel_writer = UsdSkelWriter(stage, walker_dir, log=_log)
+            walkers = WalkerPool(stage, skel_writer, log=_log, cull=cull)
+        _log(f"walkers    : {args.writer} skeleton writer, root {walkers.root_path}, layers {walker_dir}; "
+             f"cull frustum={cull.frustum} distance={cull.distance_m} m margin={cull.margin_m} m")
+    elif not args.no_actors:
+        _log("walkers    : disabled (--no-walkers)")
 
     capturer = capture_mod.Capturer(log=_log, rt_subframes=args.subframes)
     capturer.attach_stage(stage)
@@ -376,7 +435,7 @@ def main(argv=None) -> int:
         simulation_app.update()
     capturer.warmup(args.width, args.height)
 
-    host = Host(capturer, pool=pool, writer=writer, log=_log, state_every=args.state_every)
+    host = Host(capturer, pool=pool, writer=writer, walkers=walkers, log=_log, state_every=args.state_every)
     client = RendererClient(args.host, args.port, handlers=host, outputs=list(SERVED),
                             renderer="omniverse", log=_log)
     if scene_mod.renderer_ground_labels():
@@ -412,6 +471,8 @@ def main(argv=None) -> int:
                 simulation_app.update()
                 if writer is not None and hasattr(writer, "rendered"):
                     writer.rendered()
+                if walkers is not None and hasattr(walkers.writer, "rendered"):
+                    walkers.writer.rendered()
                 last_update = time.monotonic()
             elif n == 0 and not client.link.connected:
                 time.sleep(0.05)

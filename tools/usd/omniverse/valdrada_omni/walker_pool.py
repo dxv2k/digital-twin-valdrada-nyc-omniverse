@@ -63,6 +63,7 @@ import numpy as np
 from pxr import Sdf, Usd, UsdGeom
 
 from .actors import API_IDS_BELOW
+from .pools import CullPolicy, _rotate
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
@@ -151,6 +152,9 @@ class _Slot:
     clip_name: str | None = None
     clip_time: float | None = None                        # the clip clock in frames (crowd.js st.tA)
     gait: dict | None = None
+    pos: tuple | None = None                              # this tick's root position (cull input)
+    quat: tuple | None = None                             # this tick's root rotation, xyzw
+    visible: bool = True                                  # the cull visibility last authored
 
 
 class WalkerPool:
@@ -168,7 +172,7 @@ class WalkerPool:
     def __init__(self, stage: Usd.Stage, writer, walkers_dir: str | Path = "out/usd/walkers",
                  clips: str | Path | None = None, *, variant_table: Sequence | None = None,
                  semantic_classes_path: str | Path | None = SEMANTIC_CLASSES_JSON,
-                 root_path: str = "/Sim/Walkers", log=None):
+                 root_path: str = "/Sim/Walkers", cull: CullPolicy | None = None, log=None):
         self.stage = stage
         self.writer = writer
         self.walkers_dir = _resolve(walkers_dir or WALKERS_DIR)
@@ -233,6 +237,11 @@ class WalkerPool:
         self.missing_bodies: set[str] = set()
         self.carla_substituted = 0
         self.last_counts: dict = {}
+        self.cull_policy = cull
+        self.cull_stats: dict = {"drawn": 0, "culled": 0, "culls": 0, "changed": 0}
+        self._pose_paths: list[str] = []
+        self._pose_pos: np.ndarray | None = None
+        self._pose_quat: np.ndarray | None = None
         self.stats = {"updates": 0, "adds": 0, "removes": 0, "creates": 0, "reuses": 0,
                       "skipped": 0, "carla_substituted": 0, "writes": 0}
 
@@ -699,10 +708,78 @@ class WalkerPool:
             scales[j] = slot.scale
 
         paths = [s.path for s in active]
+        for j, slot in enumerate(active):
+            slot.pos = (float(pos[j, 0]), float(pos[j, 1]), float(pos[j, 2]))
+            slot.quat = (float(quat[j, 0]), float(quat[j, 1]), float(quat[j, 2]), float(quat[j, 3]))
+        self._pose_paths = paths
+        self._pose_pos = pos
+        self._pose_quat = quat
         self.writer.set_root_poses(paths, pos, quat)
         self.writer.set_walker_scales(paths, scales)
         self.writer.set_skel(paths, rot, trans)
         self.stats["writes"] = int(getattr(self.writer, "writes", 0))
+
+    # ---------------------------------------------------------------- view cull
+    def apply_cull(self, camera: Mapping | None = None) -> dict:
+        """Hide the active walkers `self.cull_policy` says the capture camera cannot see (as `VehiclePool` does).
+
+        A walker's bounding sphere is its root at the feet, centre 0.9 m up in its own frame, radius 1.0 m times the
+        record's height scale (conservative for a 1.75 m body). Only visibility changes: every active walker keeps
+        receiving its pose, so a walker re-entering the view draws the current pose. Returns `{drawn, culled, changed}`.
+        """
+        active = self._active_slots()
+        n = len(active)
+        policy = self.cull_policy
+        if policy is None or not camera or not n or (not policy.frustum and policy.distance_m <= 0.0):
+            return {"drawn": n, "culled": 0, "changed": 0}
+        try:
+            cam = np.asarray(camera.get("pos") or (0.0, 0.0, 0.0), dtype=np.float64).reshape(3)
+            cam_quat = np.asarray(camera.get("quat") or (0.0, 0.0, 0.0, 1.0), dtype=np.float64).reshape(4)
+            fov_y = float(camera.get("fov_y_deg") or 90.0)
+            aspect = float(camera.get("aspect") or (16.0 / 9.0))
+            near = float(camera.get("near", 0.1))
+        except (TypeError, ValueError):
+            return {"drawn": n, "culled": 0, "changed": 0}
+        pos = self._pose_pos if self._pose_paths == [s.path for s in active] else None
+        if pos is None:
+            pos = np.asarray([s.pos or (0.0, 0.0, 0.0) for s in active], dtype=np.float64)
+            quat = np.asarray([s.quat or (0.0, 0.0, 0.0, 1.0) for s in active], dtype=np.float64)
+        else:
+            quat = self._pose_quat
+        tan_y = float(np.tan(np.deg2rad(fov_y) * 0.5))
+        tan_x = tan_y * aspect
+        axes = _rotate(cam_quat[None, :], np.eye(3, dtype=np.float64))
+        right, up, back = axes[0], axes[1], axes[2]
+        forward = -back
+        height = np.asarray([(s.scale[1] if s.scale else 1.0) for s in active], dtype=np.float64)
+        rel = pos + np.asarray([0.0, 0.9, 0.0]) * height[:, None] - cam
+        radius = 1.0 * height + float(policy.margin_m)
+        outside = np.zeros(n, dtype=bool)
+        if policy.frustum:
+            depth = (rel @ forward) + radius
+            outside |= depth <= near
+            outside |= np.abs(rel @ right) - radius > depth * tan_x
+            outside |= np.abs(rel @ up) - radius > depth * tan_y
+        if policy.distance_m > 0.0:
+            outside |= np.linalg.norm(rel, axis=1) - radius > float(policy.distance_m)
+        visible = ~outside
+        current = np.fromiter((s.visible for s in active), dtype=bool, count=n)
+        flip = np.nonzero(visible != current)[0]
+        hide: list[str] = []
+        show: list[str] = []
+        for i in flip.tolist():
+            active[i].visible = bool(visible[i])
+            (show if visible[i] else hide).append(active[i].path)
+        if hide or show:
+            with Sdf.ChangeBlock():
+                if hide:
+                    self.writer.set_visible_many(hide, False)
+                if show:
+                    self.writer.set_visible_many(show, True)
+        drawn = int(visible.sum())
+        self.cull_stats = {"drawn": drawn, "culled": n - drawn,
+                           "culls": self.cull_stats.get("culls", 0) + 1, "changed": len(flip)}
+        return {"drawn": drawn, "culled": n - drawn, "changed": len(flip)}
 
 
 # ---------------------------------------------------------------- helpers

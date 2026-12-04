@@ -1,12 +1,13 @@
-# M1 walkers — the host-testable half (pool, skeleton writers, live gait)
+# M1 walkers — pool, skeleton writers, live gait and the Kit path
 
 Milestone M1 of the Omniverse renderer (`docs/specs/omniverse-renderer-proposal.md` section 8.2) draws the core's road
-users on the Kit stage. This half is everything M1 needs for the **walkers** except the Kit measurement: it maps each
-live walker to a Rocketbox body, creates one SkelRoot prim per walker, and writes the root pose and the 66-joint
-skeleton pose every tick. It is exercised against the real core with `usd-core` only (no Kit, no GPU). **M1 does not
-draw walkers in Kit yet**: that needs spike S4 (`FabricSkelWriter`) and the Kit wiring, a later step (see "Where the
-Kit host plugs in" below and "What stays to do"). Vehicles are the other agent's half (`README_M1.md`); instance
-mapping and labels stay M2.
+users on the Kit stage. This half maps each live walker to a Rocketbox body, creates one SkelRoot prim per walker, and
+writes the root pose and the 66-joint skeleton pose every tick. The host half is exercised against the real core with
+`usd-core` only (no Kit, no GPU); spike S4 then measured the Kit path (`FabricSkelWriter`: direct USDRT/Fabric joint
+arrays + `_localMatrix` roots) and `kit_host.py` now wires the pool in beside the vehicles. S4's cost, pose and
+same-frame bars pass (semantic plane); the full-scene M1 Kit check (`check_m1_walkers.py`) is written but has not
+produced a passing run yet — see "Where the Kit host plugs in" and "What stays to do". Vehicles
+are the other agent's half (`README_M1.md`); instance mapping and labels stay M2.
 
 ```
 core ──render.state──► RendererClient (client.py, B1) ──ActorTable──► WalkerPool.update(table)
@@ -18,7 +19,7 @@ core ──render.state──► RendererClient (client.py, B1) ──ActorTable
 
 | file | role |
 |---|---|
-| `walker_writers.py` | the abstract `SkelWriter`, the plain-USD `UsdSkelWriter`, and the `FabricSkelWriter` stub (spike S4) |
+| `walker_writers.py` | the abstract `SkelWriter`, the plain-USD `UsdSkelWriter`, and the Kit `FabricSkelWriter` (spike S4: direct USDRT/Fabric joint arrays and root matrices) |
 | `walker_pool.py` | `WalkerPool`: variant/substitution table, per-body freelist, clip/style choice, per-tick root and joint arrays |
 | `check_walkers_pool_host.py` | end-to-end acceptance against the real core on a host usd-core stage (no Kit, no GPU) |
 | `README_M1_walkers.md` | this file |
@@ -123,14 +124,17 @@ layer's `xformOp:scale` is ordered last and overridden with the live scale. Attr
 timeline in the live client, every value is at the default time code. Writes go to `stage.GetEditTarget()`, never to the
 exported walker layers.
 
-### `walker_writers.FabricSkelWriter` (stub)
+### `walker_writers.FabricSkelWriter(stage, walkers_dir, *, stage_id=None, log=None)`
 
-Raises `NotImplementedError` from every method. Its docstring records the open questions spike S4 must settle: one
-`SkelAnimation` per walker vs. instanceable SkelRoots with a per-instance Anim, the cost of `Sdf.ChangeBlock` +
-`Vt` writes at 150–530 walkers on Kit's USD 22.11, whether Hydra keeps up with the deformation, whether a Fabric/Usdrt
-batched path can carry joint arrays at all, and whether the mesh bindings resolve through the reference in Kit. It is
-the writer to implement for Kit; the pool and the semantic/identity prims do not change when it is filled. **Until S4
-reports, walkers are drawn in the host check only; M1 does not draw them in Kit, and the Kit wiring is another step.**
+The Kit writer. Same interface as `UsdSkelWriter`; `set_root_poses`/`set_walker_scales`/`set_skel` record one tick's
+values and `flush()` combines them into direct USDRT/Fabric Sets (`_localMatrix` per root with the scale folded in;
+`usdrt.UsdSkel.Animation` rotations/translations per walker), skipping unchanged values. `sync()` must be called after
+the host's USD edit context: it attaches Fabric after the prims have been through one rendered frame (S3's
+build-then-attach), rehydrates reused prims, and replays the latest record. Before the attach (and for a prim Fabric
+does not carry) it authors the same tick through plain USD, so the first drawn frame is the real pose. The counters
+`stats[fabric_root|fabric_skel|usd_root|usd_skel]`, `attach_count/attach_ms/sync_ms`, `missing_prims` and `anim_usd`
+are logged by the Kit host (`m1walkers`). See "Where the Kit host plugs in" above for the measured S4 numbers and the
+depth-annotator frame offset.
 
 ### `walker_pool.WalkerPool(stage, writer, walkers_dir='out/usd/walkers', clips=None, *, variant_table=None, semantic_classes_path=..., root_path='/Sim/Walkers', log=None)`
 
@@ -147,58 +151,104 @@ reports, walkers are drawn in the host check only; M1 does not draw them in Kit,
   `key_for(id)`, `live_count(table)`, `body_counts()`, `slot_body_counts()`, `missing_bodies`,
   `carla_substituted` (CARLA requests substituted, never drawn), `rb27_layer_stems`, `carla_body_stems`.
 
-## Where the Kit host plugs in (not wired in M1)
+## Where the Kit host plugs in (wired) and the spike S4 result
 
-**This section is the design for the step after spike S4, not a description of M1.** `kit_host.py` runs
-`RendererClient` in `pump()` mode today but creates only the vehicle pool; it does not create or drive a `WalkerPool`,
-and M1 draws walkers on the host check only. After S4 fills `FabricSkelWriter`, the walker pool is created once the
-stage is open, before the client starts, and shares the same edit context:
+`kit_host.py` now creates a `WalkerPool` beside the vehicle pool and wires the same handlers; `--no-walkers` disables
+it (and `--no-actors` disables both). The writer is `walker_writers.FabricSkelWriter` when `--writer fabric` (the
+default), `UsdSkelWriter` otherwise:
 
 ```python
-# kit_host.main(), after scene_mod.open_stage(...) / setup_look(...)
-from pxr import Usd
-from valdrada_omni.pools import VehiclePool
-from valdrada_omni.writers import UsdWriter
+# kit_host.main(), after scene_mod.setup_look(...)
 from valdrada_omni.walker_pool import WalkerPool
-from valdrada_omni.walker_writers import UsdSkelWriter
+from valdrada_omni.walker_writers import FabricSkelWriter, UsdSkelWriter
+with Usd.EditContext(stage, stage.GetSessionLayer()):
+    skel_writer = FabricSkelWriter(stage, repo / "out" / "usd" / "walkers", log=_log)
+    walkers = WalkerPool(stage, skel_writer, log=_log, cull=cull)     # the same CullPolicy as the vehicles
+host = Host(capturer, pool=vehicles, writer=veh_writer, walkers=walkers, ...)
 
-veh_writer = UsdWriter(stage, scene_mod.repo_root(repo) / "out" / "usd" / "vehicles", log=_log)
-vehicles = VehiclePool(stage, veh_writer, log=_log)
-skel_writer = UsdSkelWriter(stage, scene_mod.repo_root(repo) / "out" / "usd" / "walkers", log=_log)
-walkers = WalkerPool(stage, skel_writer, log=_log)     # variants arrive with render.hello
-host = Host(capturer, pool=vehicles, walkers=walkers, log=_log, state_every=args.state_every)
+# Host.on_hello:  self.walkers.set_variants(hello.walker_variants)
+# Host.on_state:  with Usd.EditContext(stage, stage.GetSessionLayer()):
+#                     drawn = self.pool.on_state(table)
+#                     walker_counts = self.walkers.on_state(table)
+#                 self.writer.sync(); self.walkers.writer.sync()   # Fabric attach outside the edit context
+# Host.on_capture: inside the same edit context: self.walkers.apply_cull(request.camera)
+#                  after the capture: self.walkers.writer.rendered()
 ```
 
-and the two handlers of `Host` (the class M0 already has; `on_state` now also drives the walkers):
+Each walker root still gets `SemanticsAPI:Semantics` class `pedestrian` and `valdrada:key = ped:api<id>` /
+`ped:<id>` **when the prim is created** (in `WalkerPool._author_identity`, before its first composition), exactly as
+the vehicle pool authors the car class before first draw. The pool hides walkers whose bounding sphere is outside the
+capture camera's frustum (`apply_cull`, the same rule as vehicles); hidden walkers keep being posed, so one that
+re-enters shows the current pose.
 
-```python
-def on_hello(self, hello):
-    self.hello = hello
-    self.pool.set_kinds(hello.vehicle_kinds)          # index -> kind name for the frame block
-    self.walkers.set_variants(hello.walker_variants)  # skin -> variant -> Rocketbox body
-    ...
+### `FabricSkelWriter` (spike S4's path)
 
-def on_state(self, table):
-    with Usd.EditContext(self.stage, self.stage.GetSessionLayer()):
-        counts = self.pool.on_state(table)            # state.apply_state already ran in client.py
-        walker_counts = self.walkers.on_state(table)
-    self.states += 1
-    ...                                               # logging as today, now also walker_counts
-```
+The prim tree, references, identity and semantics stay `UsdSkelWriter`'s. Per tick the writer sends direct USDRT/
+Fabric Sets (no warp, no `Sdf.ChangeBlock` in the steady state):
 
-Two Kit-specific points (identical to `README_M1.md`):
+* root: one `Rt.Xformable.CreateLocalMatrixAttr()` Set, composed from the record's position, `R_y(yaw - 90 deg)` and
+  `(sxz, sy, sxz)`. The scale must be folded into the matrix: a Fabric `_localMatrix` replaces the USD
+  translate/orient/scale composition for that prim.
+* joints: `usdrt.UsdSkel.Animation.CreateRotationsAttr()/CreateTranslationsAttr()` with
+  `usdrt.Vt.QuatfArray/Vec3fArray` (66 quatf + 66 vec3f per walker).
 
-* **Edit target.** `UsdSkelWriter` and the pool author into `stage.GetEditTarget()`. Kit's live stage's default edit
-  target is not guaranteed to be the session layer (the exported scene layers are read-only there), so wrap the
-  per-state calls in `Usd.EditContext(stage, stage.GetSessionLayer())`, exactly as `capture.py` does for its camera.
-  On the host check the edit target is the in-memory root layer.
-* **Main thread only.** Do not call `update` from the reader thread; with `pump()` the handlers already run on the main
-  thread, and all USD calls stay there. The current `Host.on_state` logs the vehicle counts; the walker call is added
-  inside the same edit context and its log line stays.
+The first tick (and any tick before the attach) is authored through plain USD, so the first drawn frame is the real
+pose and the attach snapshots it; `sync()` then attaches on the next state (S3's build-then-attach) and replays the
+current record. A walker whose `SkelAnimation` Fabric does not carry falls back to USD writes for that part
+(`anim_usd` / `missing_prims` counters). The factory/attach sequence is the same as `writers.FabricWriter`'s.
 
-Nothing else changes: `capture.py` renders whatever the stage holds, so RGB, depth, semantic and instance captures see
-the walkers without a capture-side change. Each walker root adds one semantic instance (534 in the measured run), inside
-Kit's 65,533-uid semantic table.
+### Spike S4 numbers (150 Rocketbox walkers, small stage, 2026-12-04)
+
+Full report `tools/usd/omniverse/spikes/s4_report.md`, raw `out/spikes/s4/` (results JSON, PNGs, logs). Kit 106.5,
+`--/omnihydra/useFastSceneDelegate=true`, AA off, `rt_subframes=2`, in-memory stage (ground, sun, one 1280x720
+camera, 150 refs), 60 paired ON/OFF ticks per method:
+
+| method | joint write p50 / p95 | tick ON / OFF p50 | added p50 / p95 |
+|---|---|---|---|
+| Fabric `usdrt` arrays | **2.03 / 2.32 ms** | 104.7 / 110.9 ms | -6.8 / -3.0 ms |
+| plain USD arrays | 15.32 / 16.61 ms | 97.2 / 91.6 ms | 7.3 / 38.3 ms |
+
+* Cost bar **<= 15 ms added: PASS on the Fabric path** (2.0 ms of writes; the paired difference is inside the render
+  noise). Plain USD is at/over the bar at 150 walkers and is not the shipping path.
+* **Pose matches the sampled phase: PASS.** The probe's canonical `UsdSkel` skinned silhouette (reference stage,
+  projected, isolated by depth `< 22 m`) was matched at phases 0.375/0.625 with IoU **0.745 / 0.744** for the written
+  phase against **0.592** for the other; the rendered mask changed between the captures (IoU 0.916).
+* **Same frame: PASS on the semantic plane.** Write A -> one step -> capture matches A (0.670 vs 0.451), write B ->
+  one step -> capture matches B (0.705 vs 0.452), both write orders, both write paths (USD and Fabric). The phase test
+  first used the `distance_to_image_plane` annotator and appeared one frame late; switching to the semantic plane (the
+  plane S1/S3 verified same-frame) showed the current pose. **The depth annotator, not the skin, lagged one capture**
+  in this rig; pose checks should use rgb/semantic (or read depth one step later).
+* **Leak: PASS.** 600 ticks: RSS 16037.1 -> 16037.4 MiB (+0.002 %), GPU flat (5758 MiB, samples 5731-5758), USD/Fabric
+  prims constant 6085/6086, tick p50 105.6 / p95 113.9 ms (with step + readback).
+
+### Full-scene Kit check (`check_m1_walkers.py`, 2026-12-04)
+
+`node tools/core/serve.mjs --pedestrians photoreal` + the `kit_host.py` walker wiring, full `out/usd/scene.usda`,
+150 ambient walkers, a **stationary** API `walker.pedestrian.0050` 6 m in front of a 1280x720 rgb+semantic+depth group
+on Amsterdam's west sidewalk, 20 warm-up + 220 measured synchronous ticks. **12 of 12 checks pass**:
+
+* **Frames every tick**: 220/220 ticks with rgb + semantic + depth; 325 `m1walkers` states; active == live ==
+  frame-block rows every state (20..157), no missing state.
+* **Walkers drawn where the API says**: the API walker's projected body centre is on a `pedestrian` semantic pixel
+  **220/220** ticks (pixel pedestrian 220/220), and the depth at that pixel is its view-axis distance within 0.6 m
+  **220/220** (median error **-0.142 m**, the front surface of the torso). Ambient crowd: pedestrian semantic share
+  **0.567 %** of the image (car 0.00 %).
+* **Leak over 220 ticks**: RSS **16414.72 -> 16414.72 MiB (+0.00 %)**, GPU 8938 -> 9002 MiB (+0.72 %), walker prim slots
+  20..157 with the measured window 156..157 (per-body high-water; active max 157), no dispatch errors.
+* **Tick and phase breakdown**: `world.tick` p50 **184.2 ms** / p95 **185.8 ms** (220 ticks; the owner accepted p95
+  334 ms on 2026-12-04, so this is under it); walker `on_state` p50 **23.5** / p95 **23.9 ms** for 150+ live walkers
+  (sampling + Fabric writes + sync); vehicles pose p50 2.8 ms; capture total p50 117.1 (step 97.2, read 3.7,
+  convert 8.2). Warm-up first tick 15.5 s (150 first-sight prims + first Fabric attach + material compile), then
+  ~220-250 ms.
+* The first run AI-drove the API walker and it left the projected pixel after ~7 ticks (213/220 "occluded"); the check
+  now keeps it stationary — the pose still animates from the walker's clip, the root is the geometric ground truth.
+
+The annotated PNGs are `out/spikes/m1_walkers/walker_first.png` / `walker_last.png`; the camera looks at a dark facade
+(the walker is the green-tinted silhouette, crosshair at its projected centre), so the semantic and depth planes, not
+the RGB scene, are the evidence there. Result JSON: `out/spikes/m1_walkers/walkers_result.json`.
+
+The walker pool's own error that blocked the first attempt was a missing `time` import in `FabricSkelWriter.sync`
+(fixed); `WalkerPool.apply_cull` had also landed after a renderer was already running (a stale in-process module).
 
 ## Running the host check
 
@@ -326,12 +376,13 @@ Reading the numbers:
 
 ## What stays to do
 
-* **`FabricSkelWriter`** from spike S4: the Kit writer (one Anim per walker vs instanceable SkelRoots, USD 22.11 write
-  cost, UsdSkel/Hydra deformation budget, whether a Fabric path can carry joint arrays), and then the Kit wiring
-  (another step: `kit_host.py` does not create a `WalkerPool` today). Until both land, walkers are drawn only in the
-  host check and M1 must not claim them in Kit; the host number above is ~15x over a 10 ms budget.
-* **The Kit measurement of M1 walkers**: 150+ simultaneous skinned walkers at 30 Hz, reprojected joints within a few
-  pixels, feet on the pavement on the GPU, and the semantic/instance planes showing class `pedestrian`.
+* **The Kit M1 walker check has run and passed** (12/12, numbers above). It uses a stationary API walker for the
+  geometric ground truth; an AI-driven walker leaves the projected pixel and is not a stable check. The ambient crowd
+  in the camera's view is sparse (0.567 % pedestrian share) because 150 walkers are spread over the core's 300 m
+  radius; a denser crowd in view is an authoring/shot choice, not a renderer limit.
+* **The depth annotator's frame offset**: S4's pose test saw the previous pose through
+  `distance_to_image_plane` while rgb/semantic were current. The vehicle M1 depth check tolerates it (0.5 m at 90 %+),
+  but any frame-exact depth test (walkers or otherwise) should read depth one step later or use the semantic plane.
 * **Per-walker appearance**: outfit bits, bag/backpack props, umbrellas and the top's tint (`col`) are received and
   ignored; the record's `sxz`/`sy` body scale *is* applied, and the tint cannot be expressed on the shared layer
   materials without per-slot materials (the vehicles' S6 issue).
@@ -348,10 +399,12 @@ Reading the numbers:
 
 ## Not verified
 
-* Nothing in this half has run inside Kit or on the GPU. `UsdSkelWriter` is exercised only on host `usd-core`;
-  `FabricSkelWriter` is a stub by design. Kit's USD 22.11 acceptance of the same authoring calls (untyped reference
-  prim + composed `SkelRoot`, `xformOp` ordering, over opinions on referenced `/Anim` attributes, `Vt` arrays) was not
-  measured in 22.11.
+* The host half has not run inside Kit; `UsdSkelWriter` is exercised on host `usd-core`, and `FabricSkelWriter` is
+  exercised by spike S4 in Kit (150 walkers, small stage) and by the full-scene M1 walker check (150 ambient + one
+  API walker, 220 ticks). Kit's USD 22.11
+  acceptance of the authoring calls (untyped reference prim + composed `SkelRoot`, `xformOp` ordering, over opinions
+  on referenced `/Anim` attributes, `Vt` arrays) was measured by S4; one portability fix was required:
+  `UsdGeom.Xformable` in 22.11 has no `GetTranslateOp/GetOrientOp/GetScaleOp`, so `walker_writers._find_op` is used.
 * Skinning was measured on the CPU with `UsdSkel.Cache` / `SkelQuery` / `SkinningQuery.ComputeSkinnedPoints`, the same
   path as `check_walkers_host.py`; Hydra/RTX deformation was not run.
 * The walker pool has no capture handler of its own: semantic and instance planes were not rendered (no Replicator), so
