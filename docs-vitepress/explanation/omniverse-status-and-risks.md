@@ -1,0 +1,209 @@
+---
+title: Omniverse status and open risks
+kind: explanation
+---
+
+# Omniverse status and open risks
+
+The Omniverse backend is partly built and honestly measured. This page separates what passed, what passed only under a
+condition, what the owner accepted as a deviation, and what does not exist yet. The milestone definitions are in
+section 8.2 of `docs/specs/omniverse-renderer-proposal.md`; the evidence is in
+`tools/usd/omniverse/valdrada_omni/README_M0.md`, `README_M1.md`, `README_M1_walkers.md` and the four spike reports in
+`tools/usd/omniverse/spikes/`. Numbers from different scenes are not ranked against each other; a row is useful for the
+cost or behaviour it isolates.
+
+## M0: link, load and three planes
+
+M0 passed 9 of 9 checks on 2026-12-03 with the renderer's own ground labels: hello, `render.load`,
+`world.wait_until_loaded`, 100 synchronous ticks, and RGB, depth and semantic planes at 1280 × 720. Tick p50 was 176 ms
+and p95 221 ms, inside the milestone's 250 ms bar. No actors were drawn; instance and labels were not served. The
+semantic shares were road 49.8 %, building 32.5 %, vegetation 8.2 % and sidewalk 7.2 %.
+
+The same check with the core's ground fill on 2026-12-04 passed 8 of 9. Every frame arrived and the class and depth
+assertions passed, and the plane gained gutter, plaza and footpath; road fell to 46.89 %, sidewalk rose to 7.57 %,
+gutter appeared at 2.03 %, plaza at 0.84 % and footpath at 0.01 %. The failing check was the tick budget: p50 1,276 ms,
+p95 2,806 ms, with the fill costing 1,504 ms for 530,740 pixels on the first tick and the first tick at 28,180 ms. That
+is not a renderer regression; it is the core's fill being charged to a synchronous tick that was never budgeted for it.
+
+M0 also produced the project's most misleading failure, and fixing it was part of the milestone. Every capture came
+back empty. The cause was Kit's semantic instance mapping: it numbers every semantic instance with a uint16 uid and
+stops at 65,533, while the 24-tile stage needed 137,774. The node logged an overflow, produced no label map, and every
+annotator returned empty buffers. Releasing the `roof_structure` labels in the session layer brought the stage to
+47,368 instances and the captures back. A synthetic 70,000-instance stage reproduced the symptom; changing the camera,
+the product or the step arguments did not.
+
+## M1 vehicles: partly met
+
+The vehicle half draws the core's road users from pooled prims, with body poses, wheel spin, paint, lamp state,
+semantics and a frustum cull. Against the four M1 acceptance items, three were met and one was not.
+
+The met items: 200 of 200 frames delivered; the depth geometry of the driven taxi was within 0.5 m on 94.0 % of
+not-occluded ticks; wheels turned 85.63 rad over 217 steps; the prim pool stayed at 816–832 slots with no leak,
+`stale_paint = 0` and no repaints; and the pool apply was 7.65 ms p50 / 19.62 ms p95 against a 10 ms bar. The tick was
+p50 216 ms and p95 334 ms against the milestone's 250 ms p95 bar.
+
+The run passed 9 of the check's 11 checks. The two failures were the p95 bar and the paint/recycle probe's pixel
+comparison. The pool invariants the probe watches held (a same-colour reuse kept its prim, a new colour took a
+different prim, `stale = 0`, `repaints = 0`); the sampled body patches sat in deep shade, so the pixel magnitudes
+could not separate them. That probe is an extra check, not one of the four M1 acceptance items.
+
+The owner accepted 334 ms on 2026-12-04. That is a decision about the budget, not a claim that the bar was met: the
+core and transport tail (173 ms p95) plus the capture tail push the tick over, and the cheapest ghost-free settings
+were already in use. A 120 m core region was requested, but the run exported the misspelt `VALDADA_RENDER_RADIUS`,
+which the core ignores, so the 300 m default applied; the actor set stayed at 634 and the 60-tick p95 (287 ms) is not
+comparable with the 200-tick run.
+
+The literal 5 px blob-identity measure is informational, not an assertion: the driven taxi's projected centre was
+within 5 px on 54.5 % of ticks, median error 4.63 px. That measure is the distance from the projected centre to the
+nearest car-class blob, which conflates occlusion, merging and the junction's queued cars; instance labels (M2) are
+what would separate the taxi from another car. The depth-plane geometry check is the defensible measure until then.
+Against the four M1 acceptance items, appearance/geometry, wheels and no-leak are met and the tick budget is not
+(accepted by the owner); M1 is therefore partly met.
+
+## M1 walkers: pass
+
+The walker half passed 12 of 12 Kit checks over 220 synchronous ticks with 150+ live walkers and the vehicles also on.
+Every tick delivered RGB, semantic and depth; the stationary API walker's projected body centre was on a `pedestrian`
+semantic pixel 220/220 times; the depth at that pixel matched its view-axis distance within 0.6 m 220/220 times, median
+−0.142 m; pedestrian share was 0.567 % of the frame; RSS stayed flat at 16,414.72 MiB; GPU rose 0.72 %; and the tick was
+p50 184.2 ms / p95 185.8 ms, under the owner's accepted 334 ms.
+
+That tick figure is not a contradiction of the M1 vehicle run. The walker run's scene, camera and actor mix differ, and
+its capture used the walker pool's own settings; it is evidence that the walker path fits the accepted budget, not that
+the vehicle run's p95 improved.
+
+## The spikes
+
+S1, the synchronous capture loop, passed at its chosen setting: AA off, `rt_subframes = 2`, total p50 123.9 ms / p95
+131.1 ms, no lag for prim transforms or a camera pose on the same prim, projection RMS 0.336 px, ghost ratio 0.022. It
+failed several things that shaped the client. A second render product in one `step()` cost +396 to +522 ms, the
+proposed idle-product pause (`set_updates_enabled(False)`) starved the annotators permanently, and switching a
+product's camera relationship returned one stale frame. The implementation therefore keeps one product, never pauses
+it, and serves groups sequentially.
+
+S2, point-instancer segmentation, failed on the export as it stood and passed for trees, lamps and hydrants at 99–100 %
+of their pixels. Rooftop clutter was 0 % because its prototypes were abstract `class` prims that RTX never draws;
+changing them to `def` is the one-line exporter fix now in `tile_to_usd.py`. The same roof geometry as `def` labels at
+91–95 % against depth ground truth, but the fixed layout E was built and composed, not rendered, so that number is an
+extrapolation. S2 also established that point-instanced trees cannot be told apart by instance id: the ids identify the
+prototype's mesh part, not the tree. Per-object identity needs per-instance prims, which is a reason the road users are
+never point instances.
+
+::: warning
+Two figures on this page are extrapolations rather than measurements: the 91–95 % roof-class result for the fixed
+layout (composed but not rendered) and the effect of the depth annotator's frame offset on the depth an API consumer
+receives. They are flagged where they appear and are not measured results.
+:::
+
+S3, per-tick pose throughput, failed its 10 ms criterion. The stable direct-Fabric `_localMatrix` path cost 14.0 ms p50
+for 2,650 Sets; the layout that actually animates wheels needs 4,500 Sets, extrapolated at ~12 ms at 500 vehicles. The
+fast `XFormPrim` warp path (1.51 ms) is unusable because a bare `app.update()` after it deadlocks and a 1,000-tick loop
+SIGSEGVs in `rep.orchestrator.step`. A 1,000-tick leak check on the stable path passed: RSS +0.44 %, GPU +0.65 %, prim
+counts constant. Wheel steer was never exercised on the marker probe, and the real tyre's spin/steer pixel test was
+inconclusive, so steering visibility is only inferred from the transform path.
+
+S4, live walker skinning, passed. Fabric joint arrays cost 2.03 ms p50 / 2.32 ms p95 for 150 walkers against a 15 ms
+bar; the pose matched the sampled phase on the semantic plane, same frame, in both write orders and both write paths;
+and 600 ticks showed no leak. Plain USD cost 15.32 ms and is not the shipping path. S4 also found the depth annotator
+returning the previous capture in its rig, which is now a known caveat rather than a skinning defect.
+
+## What is not built
+
+M2, instance segmentation and bounding boxes, does not exist. `instance` and `labels` answer `unsupported_output`,
+which the core turns into `needs_renderer`. The instance code path, the per-actor `valdrada:key` and the semantic roots
+are already authored, so M2 is the packaging of the instance plane and the label rows, not a redesign; but until it
+lands, no dataset from this backend has object identity or boxes.
+
+M3, environment, is not built. The client draws one look. There are no day, golden, dusk and night presets, no night
+emission of windows or lamps, no exposure modes, and no rain. The proposal's environment table and night spike S7 were
+never run.
+
+M4, streaming, is not built. The stage is one static 24-tile block; a camera outside it sees the far ring and nothing
+near. M5, product hardening, is not built: there is no packaged release, no WebRTC viewing path and no CI smoke test.
+M6's options — cells and chunks, signal lenses, trains, rain, path-traced RGB, albedo and normal, multi-GPU — are not
+built either. Within the drawn content, trains are parsed for state size but not drawn; signal bytes are received but
+lenses are not lit; articulated-bus bend, wheel-accurate trains, livery materials, per-slot metal/grime/roughness,
+seated walker poses, bags, umbrellas and outfit bits are missing or approximated.
+
+## Open risks
+
+**The tick p95.** The owner accepted 334 ms, but the accepted figure is not a solved budget. The tail is the core and
+transport plus the capture; the renderer's own capture was ~100 ms p50. A second full-rate sensor group would add
+hundreds of milliseconds, and there is no design for sharing one render across groups. A frame-rate promise is therefore
+measured on the target camera and scene, not extrapolated from M1.
+
+**Depth may be one capture late.** The S4 rig's `distance_to_image_plane` returned the previous capture while RGB and
+semantic were current, in both write orders and both write paths. The M1 vehicle depth check tolerates it at 0.5 m over
+94 % of not-occluded ticks, but the effect on a Python API consumer's depth is not characterised, and a frame-exact
+depth test reads depth one step later or uses the semantic plane. This is the most likely source of a subtle
+dataset bug.
+
+**Lamps after first draw.** First-draw lamp state is correct. A `displayColor` re-tint of an already drawn prim did not
+refresh in S3's trials, and one attempt changed a neighbouring car to an unexplained dark red. Paint avoids the problem
+by never reusing a slot across colours; lamps cannot, so a lamp changing state after its actor is drawn has no measured
+refresh path. For now a lamp byte is effectively a spawn-time property.
+
+**Far-camera ground fill cost.** The core's fill cost tracks the number of distinct 5 cm cells of its cache lattice,
+not pixels. The
+measured bench on 2026-12-05: 72.5 ms warm at a 3 m top-down view, 6,043 ms at 25 m and 8,305 ms at 80 m, with the 25 m
+and 80 m views barely helped by the cache because almost every pixel is a new cell. A close semantic camera is fine; a
+high or far one cannot meet a synchronous budget with the fill on. The available mitigations — close semantic cameras,
+`ground_classes: "renderer"`, or a different data structure for the fill — are not a general fix today.
+
+**Whole-city scale and the uid table.** The block is 24 tiles. The repository has 3,532 near tiles and 261 far tiles;
+the export estimate is ~38 GB of text (~15 GB as `.usdc`) plus ~7 GB of props, ~29 h of serial conversion, and a
+labelled instance per building does not fit Kit's 65,533-uid table. NVIDIA's own city pipeline caps a scene at
+100 km². Whole-city coverage needs M4 streaming and a labelling strategy (stage split, merged clutter or a wider table),
+neither of which exists.
+
+**Cold start.** A new Kit process can spend minutes compiling PSO/MDL shaders before its first frame: ~7.3 min in S3,
+~13 min in M0 with a cold cache, against a documented 5–10 min budget. The process spins at several hundred percent CPU
+with 0 % GPU, which is not a hang. A warm cache helps, and one Kit process at a time is an operational rule on this
+machine because concurrent runs distorted the measurements.
+
+**One sensor group per capture.** Two products in one step cost +396 to +522 ms, and pausing a product breaks its
+annotators. A tick with several full-rate groups is therefore not served. Sequential groups each pay their own render
+and, if the size changes, a warm-up.
+
+**Build-specific Fabric and USD behaviour.** `XFormPrim` deadlock/SIGSEGV, PointInstancer instances not drawn under the
+fast delegate, inline-wheel local matrices ignored, annotator starvation after pausing a product, the depth annotator's
+frame offset and the 65,533-uid table are Kit 106.5 / Isaac Sim 4.5 findings. They are documented so a move to Isaac Sim
+5.x starts with a spike re-run, not an assumption that the workarounds are permanent.
+
+**Licensing.** The live pool draws Rocketbox bodies (MIT) and 100STYLE clips (CC BY 4.0) only; CARLA peds24 bodies carry
+MetaHuman-derived terms that forbid building datasets from them. The composed `scene.usda` still references the
+recorded `/Sim` stage, whose pedestrians are peds24 bodies; the live client releases that reference at open
+(`scene.release_recorded_sim`), but an export that leaves it composed still contains them. A dataset drawn from such a
+stage would need that reference removed or `/Sim` hidden.
+
+**S2's fixed layout was extrapolated.** The exporter fix is in place, but the exact fixed layout was not rendered in the
+spike; the 91–95 % roof result comes from the same geometry as plain references, not from the shipped authoring. A
+short re-run would close the gap.
+
+## The owner's decisions
+
+The owner accepted the M1 vehicle tick p95 of 334 ms on 2026-12-04; that is the one explicit budget waiver in the
+record. The proposal's other recommended defaults, used by the plan until answered, are also the working assumptions:
+treat dataset generation as a use case, so Rocketbox and procedural walkers only and labels should be deterministic;
+the 24-tile block plus the far skyline for the MVP, with districts after acceptance; headless Docker on the host
+network as the product path and the desktop window as an artist tool; one GPU and one Omniverse renderer, with
+multi-GPU routing deferred; stay on Isaac Sim 4.5 until the MVP is accepted and re-run the spikes before moving; ground
+classes from the core by default, with `--renderer-ground-labels` as the opt-out; and the tile export as sufficient,
+with no cell, chunk or landmark parity with Unreal.
+
+The live client's release of the recorded `/Sim` playback is an engineering decision in the same spirit: the viewing
+stage still plays the recording, but a live capture contains only pool-drawn actors, so a live frame never mixes the
+recorded peds24 crowd with the live Rocketbox pool.
+
+## What would change this status
+
+M2 passing its acceptance tests would close the largest functional gap: instance and label planes, boxes, amodal
+measurement and the label-key contract. A frame-exact depth investigation would either retire or confirm the depth
+risk. A re-run of S2's fixed layout would replace the last extrapolation. M3 and M4 are the long poles for a product
+tier beyond the block, and a move to Isaac Sim 5.x would need S1, S3 and S4 repeated before any of these numbers can be
+reused.
+
+The measured figures are collected in [Measurements](/reference/measurements); the code map is in
+[Omniverse client modules](/reference/omniverse-client); the design reasons are in
+[Why the Omniverse backend is built this way](/explanation/omniverse-design), and the label consequences are in
+[Ground truth](/explanation/ground-truth).

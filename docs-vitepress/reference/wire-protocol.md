@@ -1,0 +1,381 @@
+---
+title: Wire protocol
+kind: reference
+---
+
+# Wire protocol (API 0.1.0)
+
+The framed TCP protocol between a client and a Valdrada server. `PythonAPI/valdrada/transport.py` implements the client
+side; `core/api/server.mjs` the socket, `client/src/api/bridge.js` the method handlers, and `core/api/session.mjs` the
+headless core's glue. The specification is `docs/api/protocol.md`; this page follows the code where the two differ.
+
+The protocol is modelled on CARLA's object model and verbs but is not CARLA's RPC. Renderer clients speak the
+same transport with a separate message set: see [Render protocol](/reference/render-protocol).
+
+## Transport
+
+One TCP connection per client, default `127.0.0.1:2000`. Both directions send frames:
+
+```text
+[u32 big-endian length N][u8 kind][N-1 payload bytes]
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `N` | u32 big-endian | total frame length including the kind byte; `N >= 1` |
+| `kind` | u8 | `1` JSON (UTF-8 object), `2` binary blob |
+| payload | `N-1` bytes | the JSON text or the blob |
+
+| Property | Value | Source |
+|---|---|---|
+| default port | `2000` (`--port`) | `tools/core/serve.mjs`, `core/api/server.mjs` |
+| default host | `127.0.0.1` (`--host`) | same |
+| maximum frame length | 1,073,741,824 bytes; a larger length destroys the connection | `server.mjs` |
+| Nagle | disabled (`setNoDelay(true)`) | `server.mjs` |
+| connection limit | none in the server; each connection is one client id | `server.mjs` |
+
+A JSON message that is followed by binary frames carries a top-level `"blobs": n`; the receiver reads exactly the next
+`n` kind-2 frames before dispatching it. The sender adds the field when it attaches blobs. A blob with no announced
+message is discarded. `server.send` writes the JSON frame and then each blob as its own frame.
+
+## Message envelope
+
+| Direction | Shape | Fields |
+|---|---|---|
+| request | `{"id", "method", "params", "blobs"?}` | `id` any integer chosen by the sender; `method` string; `params` object (default `{}`); `blobs` the count of binary frames that follow |
+| response | `{"id", "result"}` or `{"id", "error": {"code", "message"}}` | echoes the request's `id`; `result` is `null` when a handler returns nothing |
+| event | `{"event", ...fields, "blobs"?}` | no `id`; unsolicited server push |
+
+The client matches responses by `id`: responses need not complete in request order. Sensor events of a synchronous tick
+are emitted before that tick's `world.tick` response. A request that arrives before the world is ready is queued by the
+server; `server.status` and `server.ping` are answered immediately by the socket layer.
+
+A response that carries blobs gets a `"blobs": n` field added to its JSON object; the blobs follow in order.
+
+## Methods answered by the server
+
+These work while the city is still loading.
+
+| Method | Params | Result |
+|---|---|---|
+| `server.status` | none | `{ready, server_version, uptime, clients}` |
+| `server.ping` | none | `"pong"` |
+
+`server.status`: `ready` boolean, `server_version` string (`"0.1.0"`), `uptime` seconds since the server started, `clients`
+the current connection count.
+
+## Simulation methods
+
+All other methods are answered by the simulation (`bridge.js`), except `render.*` (see the
+[render protocol](/reference/render-protocol)). Error codes are in [Errors](#errors).
+
+### Server and world
+
+| Method | Params | Result |
+|---|---|---|
+| `server.info` | none | `{api_version, engine, map, frame, timestamp, synchronous_mode, fixed_delta_seconds, resolution, gpu, fps, geo_origin, vehicles, walker_variants, renderer, sensors}` |
+| `world.get_settings` | none | `{synchronous_mode, fixed_delta_seconds, max_substep, idle_nap_ms}` |
+| `world.apply_settings` | `synchronous_mode?`, `fixed_delta_seconds?`, `idle_nap_ms?` | the settings plus `frame` |
+| `world.tick` | `dt?` | `{frame, timestamp, timing}` |
+| `world.wait_until_loaded` | `timeout?` | `{loaded, seconds, tiles, macro}` |
+| `world.get_snapshot` | none | `{frame, timestamp, actors: [{id, type_id, transform, velocity}]}` |
+| `world.get_blueprints` | none | `[{id, tags, attributes}]` |
+| `world.get_actors` | `filter?` | array of actor descriptions |
+| `world.get_actor` | `id` | actor description |
+| `world.spawn_actor` | `blueprint, transform?, attributes?, attach_to?` | actor description |
+| `world.destroy_actor` | `id` | `{destroyed}` |
+| `world.set_weather` | `time_of_day?`, `rain?` | `{time_of_day, rain}` |
+| `world.get_weather` | none | `{time_of_day, rain}` |
+| `world.set_ambient_traffic` | `vehicles?`, `walkers?` | `{vehicles, walkers}` |
+| `world.get_ambient_traffic` | none | `{vehicles, walkers, vehicles_now, walkers_now}` |
+| `world.get_traffic_light_state` | `heading?` | `{state, time_left, cycle, axis}` |
+| `world.start_take` | `id, name?` | `{recording}` |
+| `world.stop_take` | none | take object, or `{frames: 0}` |
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `world.tick` `dt` | number | `fixed_delta_seconds` | step in seconds; synchronous mode only |
+| `world.wait_until_loaded` `timeout` | number | `120` | seconds to wait |
+| `world.apply_settings` `fixed_delta_seconds` | number | — | clamped to 0.001–0.5 |
+| `world.apply_settings` `idle_nap_ms` | number | — | clamped to 0–1000; 0 disables idle naps |
+| `world.set_weather` `time_of_day` | string | — | `day`, `golden`, `dusk` or `night`; any other value is `bad_weather` |
+| `world.set_weather` `rain` | number | — | clamped to 0–1 |
+| `world.set_ambient_traffic` `vehicles` / `walkers` | integer | — | target counts; clamped to `>= 0`; API actors are not removed |
+| `world.get_traffic_light_state` `heading` | number | `0` | API yaw in degrees; chooses the served axis |
+| `world.start_take` `id` / `name` | integer / string | — / `"api_take"` | a vehicle or walker to record; the name labels the take |
+| `world.get_actors` `filter` | string | — | glob on `type_id`: `*` only, anchored, other regex characters are escaped |
+
+`world.tick` result `timing`: `{step_ms, sensors: [...], total_ms}`. Each sensor entry is
+`{sensors, switch?, render_ms?, renderer?, total_ms}` or `{sensors, error}`.
+
+`world.wait_until_loaded`: `loaded` true when the core's ring is in and every attached renderer reports `pending: 0` for
+10 consecutive frames; `tiles` is the near tile count, `macro` is 0 on the core. On timeout only `loaded` and `seconds`
+are returned.
+
+`world.get_snapshot` excludes controllers; the spectator is included. `velocity` is an API-frame vector in m/s, zero for
+sensors and the spectator.
+
+`world.get_blueprints` attributes by blueprint kind:
+
+| Blueprint | Attributes |
+|---|---|
+| `vehicle.<kind>` | `class` (`car`/`bus`/`truck`), `width`, `height`, `length`, `color`, `role_name`, `capacity` |
+| `walker.pedestrian.<NNNN>` | `name`, `gender`, `age`, `build`, `uniform`, `speed`, `role_name` |
+| `walker.pedestrian.procedural` | the same keys, with `name: "procedural"`; only when the core runs with no variant table |
+| `controller.ai.walker` | `max_speed` (default 1.4) |
+| `sensor.camera.*` | `image_size_x`, `image_size_y`, `fov`, `sensor_tick`, `amodal`, `min_pixels`, `role_name`; the RGB camera adds `exposure_mode`, `exposure_compensation`, `render_mode`, `samples_per_pixel` |
+
+An actor description (the result of `world.get_actor`, `world.spawn_actor` and each `world.get_actors` row):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | integer | actor id |
+| `type_id` | string | the blueprint id |
+| `parent` | integer | parent id, `0` when none |
+| `attributes` | object | the actor's attributes, including defaults |
+| `transform` | transform | API-frame pose |
+| `velocity` | `{x, y, z}` | API-frame horizontal velocity, m/s |
+| `bounding_box` | `{extent, location}` | vehicles and walkers only |
+| `autopilot` | boolean | vehicles only: `true` when not under manual control |
+
+`world.spawn_actor`: a partial `transform` is filled with zeros; vehicles and walkers are placed on the ground.
+`attach_to` is the parent id for a sensor or a walker controller. An RGB camera's `image_size_x`/`image_size_y` are
+replaced by the server's render resolution. The sensor attribute defaults are in [Sensors](/reference/python-api/sensors).
+
+`world.destroy_actor` destroys attached sensors and controllers first and returns `false` for an unknown id or the
+spectator.
+
+`world.set_ambient_traffic` only removes non-API actors; `world.get_ambient_traffic`'s `*_now` counts exclude API actors.
+
+`world.get_traffic_light_state` follows the fixed 40 s cycle: north–south green 0–15 s, amber 15–18 s, all red 18–20 s,
+east–west green 20–35 s, amber 35–38 s, all red 38–40 s. `state` is `green`, `yellow` or `red`; `axis` is
+`east_west` or `north_south`.
+
+`world.start_take` returns `{recording: <actor id>}`; `world.stop_take` returns the take
+`{version, fps, frames, duration, aspect, mode, kind, cam, body}` or `{frames: 0}` when nothing was recorded. Recording
+a second take without stopping the first replaces the recorder.
+
+### Actors and vehicles
+
+| Method | Params | Result |
+|---|---|---|
+| `actor.get_transform` | `id` | transform |
+| `actor.get_velocity` | `id` | `{x, y, z}` |
+| `actor.get_bounding_box` | `id` | `{extent: {x, y, z}, location: {x, y, z}}` |
+| `actor.set_transform` | `id, transform` | the new transform |
+| `actor.set_target_velocity` | `id, velocity, reverse?` | the new velocity |
+| `vehicle.apply_control` | `id, throttle?, steer?, brake?, hand_brake?, reverse?` | the full control object |
+| `vehicle.get_control` | `id` | `{throttle, steer, brake, hand_brake, reverse}` |
+| `vehicle.get_obstacle_ahead` | `id, max_distance?, width?` | `{distance, kind, actor_id, speed}` or `null` |
+| `vehicle.set_autopilot` | `id, enabled, route?` | `{autopilot, route}` |
+| `walker.apply_control` | `id, direction, speed, jump` | the full control object |
+| `spectator.follow` | `id, mode?` | `{following, mode}` |
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `actor.set_transform` `transform` | object | — | partial `{location, rotation}`; missing components keep their current value |
+| `actor.set_target_velocity` `velocity` | `{x, y, z}` | — | horizontal target; `z` is ignored |
+| `actor.set_target_velocity` `reverse` | boolean | `false` | vehicle only: negative target speed |
+| `vehicle.apply_control` `throttle`/`steer`/`brake` | number | current | control values; omitted fields keep their value |
+| `vehicle.apply_control` `hand_brake`/`reverse` | boolean | current | |
+| `vehicle.get_obstacle_ahead` `max_distance` | number | `30` | clamped to 1–150 m |
+| `vehicle.get_obstacle_ahead` `width` | number | `2.2` | corridor width; clamped to 0.5–8 m |
+| `vehicle.set_autopilot` `enabled` | boolean | — | false returns the car to manual control |
+| `vehicle.set_autopilot` `route` | `["left", "straight", …]` | `null` | optional turn choices |
+| `walker.apply_control` `direction` | `{x, y, z}` | `{0, 0, 0}` | horizontal direction; normalized when non-zero |
+| `walker.apply_control` `speed` | number | `1.3` | m/s |
+| `walker.apply_control` `jump` | boolean | `false` | |
+| `spectator.follow` `id` | integer | — | `0` stops following |
+| `spectator.follow` `mode` | string | `chase` (vehicle) / `third` (walker) | `chase`, `bonnet`, `third`, `first` |
+
+`actor.get_bounding_box` is local: `extent` is `{x: length/2, y: width/2, z: height/2}` and `location` is
+`{x: 0, y: 0, z: height/2}` for a vehicle; a walker reports `{0.2, 0.28, 0.875}`. `actor.get_velocity` is horizontal and
+in the API frame; `velocityOf` for a vehicle uses its own speed and yaw.
+
+`vehicle.apply_control` and `actor.set_target_velocity` on a vehicle require manual control (`autopilot` is
+`false`), otherwise the call fails with `autopilot`. `vehicle.set_autopilot(enabled: true)` fails with `off_road` when no
+lane is within 12 m. `vehicle.get_obstacle_ahead` returns the nearest road user in a corridor ahead of the front bumper;
+`kind` is `vehicle` or `walker`; `speed` is the other actor's speed.
+
+`spectator.follow` accepts a vehicle or walker; any other actor type is `wrong_actor_type`. The spectator stays where the
+follow left it when following stops.
+
+### Walker AI
+
+| Method | Params | Result |
+|---|---|---|
+| `walker_ai.start` | `id` | `{state}` |
+| `walker_ai.stop` | `id` | `{state}` |
+| `walker_ai.set_max_speed` | `id, speed` | `{max_speed}` |
+| `walker_ai.go_to_location` | `id, location, direct?` | `{state, length, path}` |
+| `walker_ai.get_state` | `id` | `{state}` |
+
+`id` is the controller's id, not the walker's. `set_max_speed` clamps to 0.1–6 m/s. `go_to_location` computes a route
+over sidewalk edges unless `direct` is true; failure is `no_route`. `state` is `stopped`, `idle`, `walking` or
+`arrived`. `path` is an array of API-frame locations on the ground.
+
+### Sensors
+
+| Method | Params | Result |
+|---|---|---|
+| `sensor.listen` | `id` | `{listening: true}` |
+| `sensor.stop` | `id` | `{listening: false}` |
+
+A sensor must be listening to push events. On the headless core with no renderer attached, `sensor.listen` fails with
+`needs_renderer`; sensors can still be spawned, attached and moved.
+
+### Map and geo
+
+| Method | Params | Result |
+|---|---|---|
+| `map.info` | none | `{name, geo_origin, frame, tiles_loaded}` |
+| `map.get_spawn_points` | `center?, radius?, spacing?` | transforms on lane centres |
+| `map.get_waypoint` | `location, heading?, max_distance?` | waypoint or `null` |
+| `map.waypoint_next` | `id, distance` | waypoints |
+| `map.get_junctions` | `center?, radius?` | `[{id, location, signalized, arms}]` |
+| `map.plan_walk_route` | `start, end` | `{length, path}` |
+| `map.get_surface` | `location` | `{height, kind, road}` |
+| `map.get_semantic_classes` | none | `[{id, name, rgb, isthing}]` |
+| `geo.to_location` | `lat, lon, alt?` | location |
+| `geo.to_geolocation` | `x, y, z` | `{lat, lon, alt}` |
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `map.get_spawn_points` `center` | location | the spectator | search centre |
+| `map.get_spawn_points` `radius` | number | `150` | m |
+| `map.get_spawn_points` `spacing` | number | `30` | m between points along a lane |
+| `map.get_waypoint` `max_distance` | number | `30` | m to the nearest lane |
+| `map.get_waypoint` `heading` | number | — | degrees; chooses the direction along the lane |
+| `map.waypoint_next` `distance` | number | `5` | m along the lane |
+| `map.get_junctions` `center` | location | the spectator | search centre |
+| `map.get_junctions` `radius` | number | `120` | m |
+
+A waypoint object:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string | `"<edge>:<dir>:<lane>:<s>"`; pass it to `map.waypoint_next` |
+| `road_id` | number | the lane-graph edge id |
+| `lane_id` | integer | `lane + 1` in the driving direction, negative against it |
+| `s` | number | metres along the edge |
+| `transform` | transform | API-frame pose on the lane centre |
+| `lane_width` | number | m, clamped to 3–3.4 |
+| `lanes` | number | lanes in this direction |
+| `is_junction` | boolean | inside a junction mouth |
+| `road_class` | string | the edge's class |
+| `oneway` | boolean | |
+| `speed_limit` | number | km/h |
+
+`map.waypoint_next` returns one waypoint within the same edge, or every onward arm at the node when `distance` passes the
+edge end. An id that is not on a loaded road is `no_such_waypoint`.
+
+A junction object: `id` (string key), `location` (API), `signalized` (boolean), `arms`
+(`[{road_id, heading, lanes, oneway, road_class}]`). Junctions with fewer than three arms are omitted.
+
+`map.get_surface` returns the ground height in metres, the surface kind (for example `asphalt`, `sidewalk`, `grass`) and
+whether it is a road; `kind` and `road` are `null` when no tile answers.
+
+`geo.to_location` returns the API location rounded to 4 decimals; `geo.to_geolocation` returns `lat`/`lon` rounded to 7
+decimals and `alt` to 3.
+
+## Sensor events
+
+A listening sensor pushes one event per captured frame:
+
+```json
+{"event": "sensor", "sensor": 110, "type_id": "sensor.camera.rgb", "frame": 42, "timestamp": 2.1,
+ "transform": {"location": {"x": 0, "y": 0, "z": 0}, "rotation": {"pitch": 0, "yaw": 0, "roll": 0}},
+ "width": 1280, "height": 720, "fov": 90, "format": "rgba8", "blobs": 1}
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `event` | string | `"sensor"` |
+| `sensor` | integer | the sensor's actor id |
+| `type_id` | string | the sensor blueprint |
+| `frame` | integer | the tick's frame |
+| `timestamp` | number | simulation time after the step |
+| `transform` | transform | the sensor's pose in the API frame |
+| `width`, `height` | integer | image size; the renderer may return a different size, reported here |
+| `fov` | number | horizontal field of view, degrees |
+| `format` | string | `rgba8`, `class_u8`, `instance_rgba8`, `depth_f32` or `labels` |
+| `labels` | object | present for `instance_rgba8` and `labels`; shape below |
+| `depth_max` | number | present for `depth_f32`; metres marking pixels with no geometry |
+| `blobs` | integer | number of binary frames that follow |
+
+| `format` | Blob |
+|---|---|
+| `rgba8` | RGBA, 8 bit per channel, `width * height * 4` bytes, rows top to bottom |
+| `class_u8` | one class id per pixel, `width * height` bytes |
+| `instance_rgba8` | RGBA; `code = r + g*256 + b*65536`; the [instance id](/reference/instance-codes) is `code * 5029001 mod 2^24`; 0 for background and stuff |
+| `depth_f32` | float32 little-endian per pixel, metres along the camera's view axis |
+| `labels` | no blob; the boxes are in `labels` |
+
+`labels` = `{camera, sensor_transform, instances, classes}`. `camera` is the renderer-facing camera block
+(`K`, `fov_y_deg`, `aspect`, `near`, `far`, `lonlat`, `pos`, `quat`, `yaw`, `pitch`, `roll`); `sensor_transform` is the
+camera's pose in the API frame; `classes` is the class table. Each instance row:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | integer | the renderer's instance id |
+| `class_id` | integer | class table id |
+| `class` | string | class name |
+| `actor_id` | integer | API actor id, `0` for background or a core-owned actor |
+| `bbox` | `[x, y, w, h]` | visible pixels, image coordinates |
+| `area` | integer | visible pixel count |
+| `truncated` | boolean | touches the image border |
+| `location` | location | world point on the ground below the object centre |
+| `yaw` | number | heading in degrees, CCW from east |
+| `extent` | `{x, y, z}` | half sizes: x along the heading, y across, z up |
+| `amodal_bbox`, `occlusion` | `[x, y, w, h]`, number | only when the sensor's `amodal > 0` |
+
+Vehicles carry `location`, `yaw` and `extent`; pedestrians carry `location` and `extent`; trees and street furniture
+carry `location` only; buildings carry none of them. `bbox` and `area` always describe visible pixels.
+
+## Frames, rotations and composition
+
+| Concept | Convention |
+|---|---|
+| world | ENU metres from 40.7831 N, 73.9712 W: x east, y north, z up |
+| rotation | `{pitch, yaw, roll}` degrees; yaw CCW from east, pitch nose-up, roll right-side-down |
+| transform | `{"location": {"x", "y", "z"}, "rotation": {"pitch", "yaw", "roll"}}` |
+| attached offset | a child's `location` is x forward, y left, z up; the offset turns with the parent's yaw and the yaw adds to the parent's; pitch and roll are the child's own |
+| renderer frame | tiles: metres, x east, y up, z south; `toThree(l) = (x, z, -y)` |
+
+Pose results round locations to 4 decimals, angles to 3 and velocities to 4; `map.get_surface` returns the unrounded height. The geo origin and the map's tile
+streaming are described in [World model](/explanation/world-model) and [Streaming](/explanation/streaming).
+
+## Errors
+
+| Code | When |
+|---|---|
+| `bad_request` | JSON object has no string `method` |
+| `bad_json` | a kind-1 frame is not JSON |
+| `unknown_method` | no handler for the method |
+| `unknown_blueprint` | the spawn blueprint is not loaded or has the wrong prefix |
+| `no_such_actor` | the id is not in the actor table |
+| `wrong_actor_type` | the id exists but is not the required kind (vehicle, walker, sensor, controller) |
+| `no_such_waypoint` | a waypoint id names an edge that is not loaded |
+| `not_synchronous` | `world.tick` while `synchronous_mode` is false |
+| `off_road` | autopilot requested where no lane is within 12 m |
+| `no_route` | no walkable route between the points |
+| `pool_full` | no free instance slot for that vehicle kind or the walker pool is full |
+| `autopilot` | manual control requested while the vehicle is on autopilot |
+| `bad_weather` | `time_of_day` is not `day`, `golden`, `dusk` or `night` |
+| `no_traffic` | vehicle spawn while the traffic simulation is absent |
+| `no_walkers` | walker spawn while the pedestrian simulation is absent |
+| `no_take` | `world.stop_take` with no take in progress |
+| `needs_renderer` | a sensor call on a core with no renderer client attached |
+| `internal` | any unexpected exception |
+
+A frame length below 1 or above 1,073,741,824 destroys the connection instead of producing an error response. A client
+disconnect stops that connection's listening sensors; its actors stay. `render.*` error codes (`bad_protocol`,
+`not_a_renderer`, `renderer_timeout`, `unsupported_output`) are on the [render protocol](/reference/render-protocol#errors)
+page.
+
+## Related
+
+- [Render protocol](/reference/render-protocol) — the renderer client's message set.
+- [Python API: Client and World](/reference/python-api/client-and-world) — the Python surface over these methods.
+- [Errors](/reference/errors) — client-visible error handling.
+- [Explanation: tick and time](/explanation/tick-and-time) and [ground truth](/explanation/ground-truth).

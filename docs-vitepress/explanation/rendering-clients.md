@@ -1,0 +1,167 @@
+---
+title: Rendering clients and the alternatives
+kind: explanation
+---
+
+# Rendering clients and the alternatives
+
+Valdrada separates a simulation from the thing that draws it. The core owns the city's state, the clock, the actor
+table and the Python API. A renderer client owns content and pixels. A script that stays within the outputs a renderer
+serves does not change when the renderer does, because the API is the invariant and the renderer is the replaceable
+half. This page explains why the repository ships several clients, what each is good at, what contract keeps them
+interchangeable, and which alternatives were rejected.
+
+## Why more than one renderer
+
+No single engine is good at every job the project has. The browser client is the authoring and reference
+implementation: it streams the whole compiled city, runs the simulation and draws the frame in WebGL2, all in one
+process. That is the right tool for inspecting a change to a building rule or a material, but it is not a headless
+production renderer and it cannot attach to `tools/core/serve.mjs`.
+
+Unreal is the production live renderer. It streams cells and chunks, draws with Nanite and Lumen, can path-trace an
+RGB camera on request, and serves instance segmentation and labels for road users today. Its costs are an engine
+install measured in tens of gigabytes and a first tick measured in seconds, but a live Python API with every sensor
+output is exactly its job.
+
+Omniverse exists for a different reason: the USD and Isaac Sim ecosystem. The city already exports to OpenUSD for
+offline work; a Kit-based client lets that same content answer the live API, gives the project a second implementation
+to check the protocol against, and opens NVIDIA's renderer, Fabric and synthetic-data tooling. It is deliberately
+narrower than Unreal: a static block, road users, three planes at M0/M1, and labels later.
+
+Blender Cycles is the offline quality path. It renders a recorded shot, not a live session, and it writes frames and
+depth to disk. There is no sensor event, no tick budget and no API — and for a hero shot that is the point.
+
+The four also spread risk. They disagree about materials, lighting, anti-aliasing, culling and label coverage, and
+those disagreements are how protocol assumptions get tested. A renderer that quietly returns a black frame instead of
+an error is caught by comparing it with another.
+
+## The contract that makes them interchangeable
+
+The live clients speak `valdrada.render/0`. Frames are `[u32 big-endian length][u8 kind][payload]` on the API port,
+kind 1 for JSON and kind 2 for a blob. A renderer opens with `render.hello`, naming itself, the outputs it can serve,
+its maximum image size, its tier and optional ground-class policy. The core answers with the class table, vehicle
+kinds, walker variants, train kinds, environment, view, load set and output formats.
+
+The core then remains the only authority. It decides which cells, chunks or tiles are resident, steps the simulation,
+sends `render.state` with the actor adds and removes plus an ATRK frame block, and sends one `render.capture` per sensor
+group with the camera. The renderer applies the adds and removes, writes exactly the poses it was sent, draws, and
+returns the planes in the order the capture named. It may keep its own culls, level-of-detail and temporal history. It
+may not move an actor, invent one or change a class.
+
+A few rules make the seam safe. A capture that requests an output the renderer did not announce is answered with
+`unsupported_output`, which the core turns into `needs_renderer`; the call fails, it does not hang or return a silent
+black frame. `world.wait_until_loaded()` returns only when every attached renderer reports `pending: 0` for the current
+load set. A capture times out after 180 s. Several renderers may be attached, and each capture goes to the one that
+serves the most of that group's outputs; a second sensor group at another size is a cost, not a protocol problem.
+
+```mermaid
+sequenceDiagram
+  participant P as Python client
+  participant C as core
+  participant R as renderer
+  R->>C: render.hello (outputs, size, tier)
+  C-->>R: classes, kinds, load, formats
+  C-->>R: render.load
+  R-->>C: render.loaded (pending)
+  P->>C: world.tick
+  C->>C: step the simulation
+  C-->>R: render.state + ATRK frame block
+  C-->>R: render.capture (one per sensor group)
+  R-->>C: render.result + planes
+  C-->>P: sensor events, tick answer
+```
+
+The split is not "core does logic, renderer does pixels" in a loose sense. The core groups cameras by size, FOV and
+sensor tick, enforces `amodal` and `min_pixels`, converts label rows into API form, attaches `actor_id`, the API-frame
+pose and the sensor transform, and owns `start_take`. The renderer supplies RGB, depth, semantic and instance pixels
+and the visibility part of labels. Map queries, spawn points, junctions, geolocation, weather decisions, autopilot and
+the traffic-light cycle stay in the core.
+
+## Who serves what
+
+The authoritative statement is Annex A.2 of `docs/specs/omniverse-renderer-proposal.md`, which lists every API surface
+against the side that serves it. In summary, the core serves the object model and the world: `Client`, `World.tick`,
+synchronous settings, `get_snapshot`, `wait_until_loaded`, spawn and destroy, actor transforms and controls, autopilot,
+the spectator, the map, `set_weather`, `set_ambient_traffic`, takes and the obstacle query. A renderer serves the five
+camera products — RGB, depth, semantic, instance and bounding boxes — and nothing else.
+
+Several CARLA surfaces are absent from the Valdrada API on every backend: lidar, radar, IMU, GNSS, collision and
+lane-invasion sensors, vehicle physics, the Traffic Manager, traffic lights as actors, other maps and OpenDRIVE,
+batch commands and the CARLA recorder. That absence is a scope decision, not a renderer gap; adding a lidar would need
+a protocol addition and a core request path first. The surfaces that exist but are not served by every renderer are
+narrower: instance and boxes until Omniverse M2, path-traced RGB on Omniverse, rain and lit signal lenses on the live
+clients, and more than one full-rate sensor group per tick on Omniverse.
+
+## What each client is good at
+
+**Browser three.js.** The full city in 512 m tiles, all five output planes, the reference behaviour for models,
+materials and the simulation. It is the place to author and debug, and the baseline the other clients are compared
+against. Its limit is structural: `client/src` has no `render.hello` or `render.state` handling, so it cannot be
+attached to the headless core. The Electron server exposes the page's own API over TCP; it is not a protocol renderer.
+
+**Unreal Engine 5.** The production live renderer, release 0.7.1. It streams cells and far chunks, draws at a chosen
+quality tier, serves RGB and depth always, semantic when its semantic material is present, and instance plus labels for
+road users; it also answers albedo and normal for an external denoiser. Its instance pass draws a copy of each road user
+that only the instance capture sees, and a pixel belongs to that road user where the copy's depth is not behind the
+scene. It lets the core fill unlabelled ground by default. The measured cost is a 2.4–2.5 s first tick with RGB and
+depth at 1280 × 720, then 0.14–0.26 s per tick. Known gaps are no rain, street lamps that cast no light at night, rigid
+trains and walkers without bags.
+
+**Omniverse / Isaac Sim.** A standalone Kit process that opens a static 24-tile USD block and answers captures with
+RGB, depth and semantic. It is the USD-ecosystem client and a second protocol implementation; its design is discussed
+in [Why the Omniverse backend is built this way](/explanation/omniverse-design). Today it serves one sensor group per
+capture at full rate, has no instance or label output until M2, and draws Rocketbox walkers only for licensing reasons.
+Its measured status is in [Omniverse status and open risks](/explanation/omniverse-status-and-risks).
+
+**Blender Cycles.** The highest-quality offline frames of a fixed shot, with depth, from a take's USD. It consumes the
+same export as Unreal's offline route but no API and no tick. The offline route has its own contract — the take folder
+and its USD — rather than `valdrada.render/0`; [USD scene layout](/reference/usd-scene-layout) describes the stages.
+
+## The offline route is a different contract
+
+The repository also has an offline route through OpenUSD: the three.js client authors and simulates a shot, the shot is
+harvested to a take's USD, and Blender Cycles and Unreal's Movie Render Queue render that take. The contract there is
+the take folder: geometry, materials, textures, lights, camera and per-frame movers. Every material
+carries a `UsdPreviewSurface`, so any USD renderer can draw something; a recognised material also carries a `bx` tag
+that lets Blender or Unreal rebuild it with a family-specific shader. A renderer may improve how something looks, never
+what exists or where.
+
+That is a deliberately weaker interchangeability than the live protocol. An offline renderer can be a day behind the
+client's look and still be correct, because the take is frozen. A live renderer cannot: its state must be the tick's
+state, and its capture must return within the tick budget or the core reports the failure.
+
+## Alternatives considered
+
+**One renderer for everything.** The simplest architecture, and the one the browser-only build started with. It fails
+on two hard constraints: a production install must be headless and scriptable, and the best offline look is not the
+best live look. It also gives no independent check on the protocol; a bug in the only renderer becomes the spec.
+
+**Attach the browser page to the headless core.** Tempting because the page already draws every plane and runs the
+simulation. It was not done: the page is built around its own in-process sims and has no `render.hello` / `render.state`
+path, and a browser's frame scheduling, GPU memory and windowing are a poor fit for a synchronous server renderer. The
+protocol's "three.js renderer client" remains a model for other clients, not a shipped attachable client.
+
+**Keep Omniverse as an export only.** This was the earlier route: convert the city, open `out/usd/scene.usda` in Isaac
+Sim and play a recording on the timeline. It is still useful for viewing and for offline work, but it has no API bridge,
+no per-tick state and no `render.hello`, so a Python script cannot drive it. The live client was built to close that gap
+rather than replace the export.
+
+**Drive Kit from an outside process.** A separate process could own the socket and push transforms into Kit through
+Nucleus live layers, Kit's remote script channel or a file-watch command channel. It was rejected because Kit exposes no
+out-of-process scene API fast enough for per-tick transforms; the latency is seconds, not milliseconds. The live client
+runs inside Kit and owns the main loop for that reason.
+
+**Cells and chunks instead of tiles.** The protocol's streaming units are 128 m cells and L4–L6 chunks, and Unreal uses
+them. The Omniverse client uses the 512 m tile export instead because the cell cache that feeds cells and chunks is not
+present on the build machine and a glTF-to-USD converter for cell packages would be a project of its own. The trade-off
+is coverage and streaming: tiles give a static block now, cells would give whole-city parity later. The design discussion
+is in [Why the Omniverse backend is built this way](/explanation/omniverse-design#content-tiles-before-cells).
+
+**Path tracing everywhere.** Only Unreal serves `render_mode=pathtrace` today. Path tracing multiplies capture cost and
+is not a label requirement; the Omniverse client keeps raster RGB and leaves path tracing to a later milestone. For
+offline quality, Cycles already provides it without a tick budget.
+
+The result is not four equivalent renderers. It is one protocol with four different cost and coverage profiles, chosen
+per job, and a rule that the differences are documented rather than smoothed over. [Ground truth](/explanation/ground-truth)
+explains which of those differences change labels; [Measurements](/reference/measurements) holds the numbers, and
+[Omniverse client modules](/reference/omniverse-client) maps the client's code.

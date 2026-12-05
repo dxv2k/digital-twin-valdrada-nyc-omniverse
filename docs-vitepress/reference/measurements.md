@@ -1,0 +1,325 @@
+---
+title: Measurements
+kind: reference
+---
+
+# Measurements
+
+Measured numbers from the Omniverse backend, the core's ground fill and the acceptance runs, with the condition and
+source of each. Unless a row says otherwise: one RTX 3090 24 GB, Kit 106.5 / Isaac Sim 4.5.0 in
+`valdrada-omniverse:4.5.0`, 1280 × 720 captures, AA off and DLSS 0, one Kit process at a time.
+
+::: info Conditions
+The rows come from different stages and settings (a synthetic spike stage, a single tile, the 24-tile block, 150 walkers,
+634 vehicles), and each row states its condition. `world.tick` includes the core's simulation step, state build,
+transport, renderer capture and reply; a capture row measures only the renderer's loop.
+:::
+
+## Environment
+
+| Item | Value |
+|---|---|
+| GPU | RTX 3090 24 GB |
+| CPU / RAM | Xeon or Ryzen 5 2600, 62 GB RAM (per report) |
+| Kit | Isaac Sim 4.5.0, Kit 106.5, `omni.replicator.core-1.11.35`, `omni.syntheticdata-0.6.10`, `usdrt 7.5.1` |
+| image | `valdrada-omniverse:4.5.0` |
+| stage | 24-tile Harlem block around W 120th St & Amsterdam Ave unless the row names a spike stage or one tile |
+
+## Tick latency
+
+| Run | Condition | Ticks | p50 | p95 | Date / source |
+|---|---|---:|---:|---:|---|
+| M0, renderer-labelled ground | 24 tiles, rgb + depth + semantic, `rt_subframes 2`, no actors | 100 | 176 ms | 221 ms | 2026-12-03, `check_m0.py`, `README_M0.md`, proposal §12 |
+| M0 + core ground fill | same scene, vehicles drawn, core fills ground, depth added to every semantic capture | 100 | 1,276 ms | 2,806 ms | 2026-12-04, `README_M0.md` |
+| M1 vehicles | one group, `rt_subframes 1`, AA off, 634 live / 467 parked, frustum cull on | 200 | 216 ms | 334 ms | 2026-12-04, `README_M1.md` |
+| M1 walkers | 150 ambient + one API walker, vehicles also on | 220 | 184.2 ms | 185.8 ms | 2026-12-04, `README_M1_walkers.md` |
+| S1 capture loop | spike stage, 300 vehicle refs, one product, AA off, `rt_subframes 2` | 100 | 123.9 ms | 131.1 ms | `s1_report.md` §2 |
+| S3 write loop | 2,650 Fabric Sets + step + RGB readback, no core | 1,000 | 94.7 ms | 97.8 ms | `s3_report.md` §9.2 |
+| S4 walker loop | 150 walkers, small stage, joint writes + step + readback | 600 | 105.6 ms | 113.9 ms | `s4_report.md` §4 |
+
+Acceptance tallies: M0 baseline **9/9**, M0 with core ground fill **8/9**, M1 vehicles **9/11**, M1 walkers **12/12**;
+host checks: M1 vehicles **15/15**, M1 walkers **20/20**. The failed M0 check is the 250 ms p95 bar; the two failed M1
+checks are the 250 ms p95 bar and the paint probe's pixel comparison.
+
+The M0 ground-fill row includes the fill: **1,504 ms for 530,740 filled pixels** on the first tick; the first tick was
+28,180 ms (its first capture step 14.5 s). After warm-up the renderer's capture was 157 ms (step 140 ms). The check's
+250 ms p95 bar fails in that configuration (8/9 checks pass; frame, class and depth assertions pass).
+
+M1 vehicles: the check's 250 ms p95 bar fails at 334 ms; the owner accepted 334 ms on 2026-12-04. A smaller core region
+(`VALDRADA_RENDER_RADIUS=120` requested, but the check exported a misspelt variable so the 300 m default applied; unverified, 60 ticks) left the actor set at 634 and the state block at 31.4 KiB, with tick p50 219 ms,
+p95 287 ms (not comparable with the 200-tick run).
+
+## Where an M1 vehicle tick goes
+
+200 measured ticks after 20 warm-up; `rt_subframes 1`, AA off, full stage.
+
+| Segment | p50 | p95 | Source |
+|---|---:|---:|---|
+| Capture total | 100.5 ms | — | `README_M1.md` |
+| — `rep.orchestrator.step` | 79.4 ms | — | `README_M1.md` |
+| — frustum cull | 1.5 ms | — | `README_M1.md` |
+| — annotator read | 4.2 ms | — | `README_M1.md` |
+| — plane conversion | 9.1 ms | — | `README_M1.md` |
+| Core / transport / state | 109 ms | 173 ms | `README_M1.md` |
+| Vehicle pool apply (`m1state`) | 7.65 ms | 19.62 ms | `README_M1.md` |
+| — writer | 3.55 ms | — | `README_M1.md` |
+| — change filter | 0.53 ms | — | `README_M1.md` |
+| — pose gather | 0.28 ms | — | `README_M1.md` |
+| ATRK state block | 31.1 KiB | — | `README_M1.md` |
+| Drawn / culled | 33 / 585 | — | `README_M1.md` |
+| Poses changed / skipped | 24 / 10 of 33 drawn | — | `README_M1.md`, 1 mm / 0.01° gate |
+| Pool prims | 816–832 slots | — | `README_M1.md`, no leak |
+
+Walker run split: walker `on_state` **23.5 / 23.9 ms** (p50 / p95) for 150+ live walkers, vehicle pose 2.8 ms, capture
+total 117.1 ms (step 97.2, read 3.7, convert 8.2), first tick 15.5 s, then 220–250 ms (`README_M1_walkers.md`).
+
+## Capture and render costs
+
+S1 measured the renderer's own loop at 1280 × 720 with RGB + depth + semantic, 100 ticks per configuration.
+
+| Setting | Step p50 | Total p50 | Total p95 | Note |
+|---|---:|---:|---:|---|
+| AA off, `k = 0` | 62.5 ms | 115.9 ms | 160.2 ms | p95 outliers, ghosting |
+| AA off, `k = 1` | 58.9 ms | 111.7 ms | 152.3 ms | ghost 0.15–0.28 |
+| AA off, `k = 2` | 69.8 ms | 123.9 ms | 131.1 ms | chosen; ghost 0.022 |
+| AA off, `k = 4` | 106.0 ms | 159.9 ms | 171.7 ms | ghost 0.006, over budget |
+| Kit TAA, `k = 2` | 83.6 ms | 138.4 ms | 143.7 ms | ghost 0.516, visible smear |
+| Kit TAA, `k = 4` | 118.2 ms | 172.6 ms | 178.6 ms | still smears |
+
+| Measurement | Value | Condition / source |
+|---|---:|---|
+| cost per extra subframe | ~18 ms | S1 §2 |
+| AA off saving | 8–18 ms of step time | S1 §2 |
+| DLSS `execMode` 1 / 2 cost | +28 / +60 ms per step | S1 §2 |
+| projection RMS | 0.334–0.357 px | 9 camera-facing probes, 900 samples per config, S1 §5 |
+| projection p95 | 0.51–0.54 px | edge quantisation of the probe, S1 §5 |
+| projection bias | −0.014 … +0.000 px | S1 §5 |
+| projection max | 0.6–1.45 px | S1 §5 |
+| ghost mean, TAA `k=2` | 0.516 | teleporting 3 m cube, S1 §4 |
+| ghost mean, AA off `k=2` | 0.022 | same |
+| instance-plane readback | 4.4 → 19.5 ms `get_data`, +1.4 ms conversion | adding `instance_id_segmentation` to the product at `k=1`, S1 §8 |
+
+### Second product, first captures and memory
+
+| Measurement | Value | Source |
+|---|---:|---|
+| first capture on a new render product | 1.260 s | S1 §2 |
+| second product's first capture | 0.551 s | S1 §2 |
+| product creation | 6.4 ms first, 20.1 ms second | S1 §2 |
+| GPU memory before any product | 3,276 MiB (device 4,191 MiB) | S1 §2 |
+| first product (rgb + depth + semantic) | +447 MiB | S1 §2 |
+| second product | +284 MiB | S1 §2 |
+| two products in one `step()`, `k=1` | 516.7 / 643.2 ms p50 total (two runs); step 443.2 / 562.7 ms | S1 §8 |
+| two products toggled with `set_updates_enabled(False)` | annotators empty for all 100 ticks; one product stayed empty | S1 §8 |
+| `SimulationApp` headless start | 9.6–15.4 s | S1 §2 |
+| open one tile + trees + furniture + 300 vehicle refs | 428–478 s | S1 §2 |
+| S3 anonymous stage build, 5,904 prims | 61.5 s | S3 §4 |
+| M0 cold PSO / MDL compile | ~13 min with a cold `omni-cache` | `README_M0.md` |
+
+## Pose write costs
+
+S3: 500 vehicles × 5 prims + 150 walkers (2,650 written prims), per-tick p50/p95, 100 ticks.
+
+| Method | Sets/tick | p50 | p95 | Usable |
+|---|---:|---:|---:|---|
+| plain USD `Sdf.ChangeBlock` | 5,300 | 128.19 ms | 137.99 ms | same-frame, ~13× over a 10 ms bar |
+| Fabric `_localMatrix` | 2,650 | 13.57 ms | 14.43 ms | stable, hierarchy-preserving |
+| Fabric `_worldPosition` + `_worldOrientation` | 5,300 | 14.13 ms | 15.99 ms | stable, absolute |
+| `XFormPrim.set_world_poses(usd=False)` (warp) | 6 launches | 1.51 ms | 1.79 ms | not usable: bare `app.update()` deadlocks, long `rep.orchestrator.step` loops SIGSEGV |
+| PointInstancer arrays | 14 | 1.10 ms | 1.40 ms | instances not drawn under the fast delegate |
+| Fabric Sets + PointInstancer | 1,308 | 4.70 ms | 5.14 ms | time passes, PI wheels invisible |
+
+| Measurement | Value | Condition / source |
+|---|---:|---|
+| shipping vehicle pool, Kit | 7.65 ms p50 / 19.62 ms p95 | 634 live, 33 drawn, Fabric, README_M1.md |
+| vehicle pool, host plain USD | 7.75 ms p50 / 13.48 ms p95 | 490 vehicles, README_M1.md summary |
+| vehicle pool, host phase split | gather 0.28 + filter 0.25 + writer 6.38 + lamps 0.30 ms | 197 states, README_M1.md |
+| first Fabric attach | 377–461 ms for 633 prims | README_M1.md; 101 ms on 5 attaches amortised |
+| 4500-Set wheel layout extrapolation | ~12 ms | 500 cars × 9 Sets, S3 §2 |
+| 400 in-radius vehicles extrapolation | ~9.6 ms | same layout |
+| per-attribute write, plain USD host run | 91,582 writes over 200 ticks | README_M1.md host check |
+
+## Walker skinning
+
+S4: 150 walkers, small in-memory stage, 60 paired ON/OFF ticks per method.
+
+| Method | Joint write p50 / p95 | Tick ON / OFF p50 | Added p50 / p95 |
+|---|---:|---:|---:|
+| Fabric `usdrt` arrays | 2.03 / 2.32 ms | 104.7 / 110.9 ms | −6.8 / −3.0 ms |
+| plain USD arrays | 15.32 / 16.61 ms | 97.2 / 91.6 ms | +7.3 / +38.3 ms |
+
+| Measurement | Value | Condition / source |
+|---|---:|---|
+| per-array Fabric cost | ~6.8 µs | 2.03 ms / 300 arrays, S4 §2 |
+| same-frame pose IoU at phase 0.375 | 0.670 vs 0.451 for 0.625 | semantic plane, S4 §3 |
+| same-frame pose IoU at phase 0.625 | 0.705 vs 0.452 for 0.375 | semantic plane, S4 §3 |
+| semantic pixels differing between the two poses | 2,476 | S4 §3 |
+| root-joint 1.5 m lift, crowd mask | 69,654 → 69,848 px; centroid 360.8 → 354.3 px; IoU 0.906 | S4 §3 |
+| Fabric joint arrays, 150 walkers | 2.03 / 2.32 ms | inside the 15 ms added-cost bar, S4 §2 |
+| walker pool, host plain USD, 534 walkers | 122.34 ms p50 / 162.79 ms p95 | `README_M1_walkers.md`, 530 ambient target |
+| walker pool, host phase | ~1,640 USD attribute writes per tick, two 66-element `Vt` arrays per walker | `README_M1_walkers.md` |
+
+Full-scene walker check (`check_m1_walkers.py`, 2026-12-04, 20 warm-up + 220 measured ticks, 150 ambient + one API
+walker, 12/12 checks):
+
+| Measurement | Value |
+|---|---:|
+| ticks with rgb + semantic + depth | 220 / 220 |
+| API walker's centre on a `pedestrian` pixel | 220 / 220 |
+| depth at that pixel within 0.6 m | 220 / 220, median error −0.142 m |
+| ambient pedestrian semantic share | 0.567 % of the image (car 0.00 %) |
+| walker slots / active | 20–157, measured window 156–157 |
+| RSS over 220 ticks | 16,414.72 → 16,414.72 MiB (+0.00 %) |
+| GPU over 220 ticks | 8,938 → 9,002 MiB (+0.72 %) |
+| `world.tick` | p50 184.2 / p95 185.8 ms |
+| walker `on_state` | p50 23.5 / p95 23.9 ms |
+| warm-up first tick | 15.5 s |
+
+Host walker check (`check_walkers_pool_host.py`, 2026-12-04, 100 ticks, 530 ambient, 20/20 checks): 534 live walkers, 534
+slots, 300 CARLA variant requests substituted (0 drawn), pose error max 0.006 cm, yaw max 0.000°, one joint bit-equal
+to `pose_at` (`dot 1.0`), stride 1.162 m vs expected 1.162 m (0.0 % over 6.03 cycles), lowest skinned point within
+0.1 cm of the record's ground, root scale error 6.7e-16, 4,900 procedural skins over all 49 bodies (counts 76–122, no
+substitution).
+
+## Geometry and label checks
+
+M1 vehicles, 200 measured ticks:
+
+| Check | Result |
+|---|---|
+| depth at the projected box centre within 0.5 m | 158 / 168 not-occluded ticks = 94.0 % (bar 90 %) |
+| depth error | median 0.200 m, p95 0.508 m, max 0.607 m |
+| occluded ticks | 32, all by `vegetation` |
+| blob centroid within 5 px (informational, not asserted) | 109 / 200 = 54.5 %; median 4.63 px, p95 14.14 px |
+| projected centre inside its own blob | 74 % |
+| ghost between consecutive ticks, AA off `k=1` | median 0.00 %, p95 0.13 %, max 19.4 % of the taxi area |
+| wheel rotation read-back | 85.63 rad over 217 changing steps; 24.3 m travel |
+| max steer | 0.600 rad |
+| paint probe | same-colour respawn reused one prim path; different colours used different prims; `stale=0`, `repaints=0`; pixel comparison failed (bodily patches 15–26 levels in deep shade) |
+
+The literal M1 5 px blob-centroid item is not met (54.5 %); the depth-geometry form is met at 94.0 %. The report treats
+the blob number as informational until M2 instance labels exist.
+
+Cross-cutting measured limitations:
+
+| Measurement | Result | Source |
+|---|---|---|
+| depth-annotator frame | the S4 rig returned the previous capture through `distance_to_image_plane` while rgb/semantic were current; pose checks use the semantic plane. The effect on the API depth plane was not tested. | `s4_report.md` §3 |
+| lamp re-tint after first draw | a primvar re-tint of a drawn prim did not refresh in RTX in S3's trials (1–2 frames); the first-draw lamp state is correct, later changes have no measured refresh path | `README_M1.md` |
+
+## Ground fill
+
+M0 full scene, 2026-12-04: 1,504 ms for 530,740 filled pixels on the first tick (spectator's 40 m oblique view). After
+that run the fill cache landed.
+
+`core/api/bench_ground_classes.mjs`, rerun 2026-12-05 on the same host, `--reps 2`, flat synthetic depth planes at
+1280 × 720. The reference is the pre-cache implementation; both match pixel for pixel.
+
+| View | Filled pixels | Core cold | Core warm p50 / p95 | Pre-cache cold | Pre-cache warm p50 / p95 | Differences |
+|---|---:|---:|---:|---:|---:|---:|
+| 3 m top-down | 921,600 | 181.2 ms | 65.7 / 65.7 ms | 1,031.3 ms | 967.5 / 967.5 ms | 0 |
+| 25 m top-down | 921,600 | 6,084.7 ms | 5,934.2 / 5,934.2 ms | 5,930.3 ms | 5,793 / 5,793 ms | 0 |
+| 80 m top-down | 858,051 | 8,210 ms | 8,510.5 / 8,510.5 ms | 8,168.6 ms | 8,338 / 8,338 ms | 0 |
+
+The bench's world build was 6.9 s for 17 tiles. Filled means pixels whose class was 0 and got a surface class; the
+top-down views are almost entirely ground, so nearly every pixel is filled. The 3 m view is the cached case; the 25 m
+and 80 m views are not helped because almost every pixel is a new 5 cm cell.
+
+| Measurement | Value | Source |
+|---|---:|---|
+| M0 ground field cost, 530,740 pixels | 1,504 ms | `README_M0.md` |
+| bench 3 m, pre-cache vs core warm | 967.5 → 65.7 ms | 2026-12-05 bench |
+| bench 25 m vs 80 m, core warm | 5,934.2 / 8,510.5 ms | 2026-12-05 bench |
+
+## Semantic instance budget
+
+M0/Kit stage accounting, `out/usd/scene.usda`:
+
+| Measurement | Value | Source |
+|---|---:|---|
+| Kit's semantic uid table | 65,533 (`0xfffd`) | README_M0.md |
+| full 24-tile stage instances | 137,774 (18,796 labelled prims + 118,978 PointInstancer instances) | README_M0.md |
+| roof_structure | 90,406 instances (314 prims) | README_M0.md |
+| after `fit_semantic_budget` | 47,368 instances | README_M0.md |
+| ground label release | 1,523 prims: road 1,452, grass 24, terrain 24, sidewalk 23 | README_M0.md |
+| full pass time | 11.6 s | README_M0.md |
+| synthetic stage, 70,000 prims, all labelled | uid error (reproduces the empty capture) | README_M0.md |
+| synthetic stage, 70,000 prims, 1,000 labelled | no uid error | README_M0.md |
+| semantic filters set to `class: * & !roof_structure` | still overflows: uids allocated before filters | README_M0.md |
+| M1 actors added | about 1,300 | performance-and-limits |
+
+## Long-run stability
+
+| Run | Duration | RSS | GPU | Prims / slots | Source |
+|---|---:|---|---|---|---|
+| S3 Fabric `_localMatrix` | 1,000 ticks | 14,037.8 → 14,099.0 MiB (+0.44 %); +0.004 % after tick 100 | 4,143 → 4,170 MiB (+0.65 %), then flat | 8,871 USD / 8,872 Fabric, constant | `s3_report.md` §9.2 |
+| S4 Fabric joints | 600 ticks | 16,037.12 → 16,037.36 MiB (+0.002 %) | 5,758 MiB, samples 5,731–5,758 | 6,085 USD / 6,086 Fabric, constant | `s4_report.md` §4 |
+| M1 vehicles | 200 measured ticks | not sampled per tick | not sampled | 816–832 slots, `stale=0`, `repaints=0` | README_M1.md |
+| M1 walkers | 220 ticks | 16,414.72 → 16,414.72 MiB (+0.00 %) | 8,938 → 9,002 MiB (+0.72 %) | 20–157 slots, active max 157 | README_M1_walkers.md |
+
+## Rendering quality and segmentation (S2)
+
+One tile `2_-6`, two 1280 × 720 cameras, five authoring layouts; reference masks from layout D (plain references) and a
+depth ground truth.
+
+| Layout | Roof clutter recall (29,058 px) | Trees recall (470,109 px) | Lamps recall (1,429 px) | Hydrants recall (199 px) |
+|---|---:|---:|---:|---:|
+| A — current export | 0.000 (not drawn) | 0.979 air / 0.998 street | 0.992 / 0.997 | 1.000 / 1.000 |
+| B — prototypes under instancer | 0.000 | 0.0001 (nothing drawn) | 0.000 | 0.000 |
+| C — native instancing | 0.010 (drawn, unlabelled) | 0.0155 air / 0.0076 street | 0.000 | 0.000 |
+| D — plain references | 1.0 by definition | 1.0 | 1.0 | 1.0 |
+| E — A with `def` prototypes | not rendered | — | — | — |
+
+| Measurement | Value | Source |
+|---|---:|---|
+| D depth ground truth, roof / trees air / trees street | 0.948 precision 0.913; 0.987 / 0.987; 0.999 / 0.999 | s2_report.md §4 |
+| frame time, two cameras, layouts A / B / C / D | 475 / 774 / 635 / 607 ms | s2_report.md §4 |
+| stage open + load, A / B / C / D | 5.6 / 5.5 / 7.7 / 6.6 s | s2_report.md §4 |
+| prims with proxies, A / C / D | 2,483 / 7,372 / 42,672 | s2_report.md §4 |
+| tile USD size, A / C / D | 0.50 MB / 3.77 MB / 3.59 MB text; 66 KB / 0.82 MB / 0.82 MB crate | s2_report.md §4 |
+| 24-tile block, A / C / D | ≈12 MB / ≈90 MB / ≈86 MB text; 1.6 / 20 / 20 MB crate | s2_report.md §4 |
+| tree instance ids, layout A | 90 ids resolving to 24 distinct props (ids name the prototype part) | s2_report.md §4 |
+| tree instance ids, layout C/D | 86/89 ids resolving to 37/36 distinct props (the instance prim is in the path) | s2_report.md §4 |
+
+## M0 acceptance and semantic shares
+
+2026-12-03 baseline (renderer-labelled ground): 9 of 9 checks; tick p50 176 ms, p95 221 ms; first-frame shares road
+49.8 %, building 32.5 %, vegetation 8.2 %, sidewalk 7.2 % of 921,600 pixels.
+
+2026-12-04 full-scene run with core ground fill: 8 of 9 checks (the 250 ms p95 bar fails); shares:
+
+| Class | Shares | M0 baseline |
+|---|---:|---:|
+| road | 46.89 % | 49.8 % |
+| building | 32.47 % | 32.5 % |
+| vegetation | 8.14 % | 8.2 % |
+| sidewalk | 7.57 % | 7.2 % |
+| gutter | 2.03 % | — |
+| curb | 1.15 % | — |
+| plaza | 0.84 % | — |
+| terrain | 0.25 % | — |
+| footpath | 0.01 % | — |
+| grass | 0.00 % | — |
+
+## Asset and stage counts
+
+| Item | Count | Source |
+|---|---:|---|
+| vehicle prototypes (`out/usd/vehicles/*.usda`) | 33 | `out/usd/vehicles/README.md` |
+| Rocketbox walker layers (`out/usd/walkers/*.usda`) | 49 | `out/usd/walkers/NOTICE.md` |
+| export tiles (`out/usd/city/*.usda` tile layers) | 24 | `city/city.usda` customLayerData: `tileCount 24` |
+| vehicle prototypes in the fleet manifest | 33 kinds, 1,587,891 triangles, 147 PNG textures, 69.4 MB | `out/usd/vehicles/README.md` |
+| walker variants in the hello | 86 (37 CARLA peds24 + 49 Rocketbox) | README_M1_walkers.md |
+| walker variants with the photoreal crowd | 86; procedural run: 1 blueprint | `core/api/session.mjs` |
+| vehicle kinds in the M1 hello run | 23 | README_M1.md host check |
+| semantic classes | 37 (18 things) | `segRender.js` |
+| out/usd size, city / vehicles / walkers | 259 MB / 227 MB / 290 MB | `du -sh` on this checkout |
+| near tiles / far tiles in the compiled city | 3,532 / 261 | `docs/specs/omniverse-renderer-proposal.md` |
+| M0 tile prims per tile (measured stage) | 254 buildings, 222 materials, 564 trees | s1_report.md fixture |
+
+## Related
+
+- [Render protocol](/reference/render-protocol) — the settings named here.
+- [Omniverse client modules](/reference/omniverse-client) — the checks and flags.
+- [USD scene layout](/reference/usd-scene-layout) — the stage these runs open.
+- [Explanation: Omniverse status and risks](/explanation/omniverse-status-and-risks).
