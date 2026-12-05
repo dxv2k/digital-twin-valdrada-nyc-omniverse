@@ -7,7 +7,7 @@
 Frames: ENU metres (x east, y north, z up) from 40.7831 N, 73.9712 W; Rotation(pitch, yaw, roll) in degrees with yaw
 counter-clockwise from east. Attachments: x forward, y left, z up. See docs/api/ for the full reference.
 """
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 from .geometry import BoundingBox, GeoLocation, Location, Rotation, Transform, Vector3D
 from .transport import ValdradaError, ConnectionClosed

@@ -1,6 +1,6 @@
-# `valdrada` Python API reference (0.1.0)
+# `valdrada` Python API reference (0.2.0)
 
-`pip install PythonAPI/dist/valdrada-0.1.0-py3-none-any.whl`. Pure Python 3.8+; numpy is optional (`to_numpy()`,
+`pip install PythonAPI/dist/valdrada-0.2.0-py3-none-any.whl`. Pure Python 3.8+; numpy is optional (`to_numpy()`,
 `instance_ids()`, `mask()`, depth as `.npy` or `.png`, `util.draw_boxes_rgb`). Modelled on CARLA's `carla` package: the
 same objects and verbs, where the NYC simulator has them. The
 [tutorials](https://mkturkcan.github.io/valdrada/tutorials/) show the API at work.
@@ -22,7 +22,7 @@ client.close()                          # also a context manager: `with valdrada
 | call | what it does |
 |---|---|
 | `get_settings()` / `apply_settings(WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))` | Synchronous mode (default) advances only on `tick()`. Asynchronous mode runs on real time. |
-| `tick(seconds=None) -> int` | One fixed step; returns the frame number. Every listening sensor that is due on this step has delivered its data before it returns. `seconds` bounds the wait for the answer (default: the client timeout). `world.last_tick["timing"]` breaks the milliseconds down. |
+| `tick(seconds=None, raise_on_sensor_error=False) -> int` | One fixed step; returns the frame number. Every listening sensor that is due on this step has delivered its data before it returns. `seconds` bounds the wait for the answer (default: the client timeout). `world.last_tick["timing"]` breaks the milliseconds down. By default raises `ValdradaError('needs_renderer')` when a sensor **this client** listens to needs outputs the renderer chosen for its group does not serve, after the tick's served sensors have delivered; `last_tick` keeps the diagnostics, and stopping the sensor lets the tick continue. Transient failures (`renderer_timeout`, `renderer_exiting`, `renderer_gone`, `internal`) do not raise by default: they stay in `last_tick` and log one throttled core warning. `raise_on_sensor_error=True` raises those too. |
 | `wait_until_loaded(timeout=180)` | Renders (time frozen) until the tiles and buildings around the spectator are in. |
 | `get_snapshot()` | Frame, timestamp, and every API actor's transform and velocity. |
 | `get_map()` | `Map` |
@@ -75,7 +75,7 @@ client.close()                          # also a context manager: `with valdrada
 | `Walker` | `apply_control(WalkerControl(direction, speed))`, with direction a world-frame vector and speed in m/s; it cancels an AI controller's route. Spawned with `role_name` `hero` (or `physics` `arcade`), it collides with buildings, street furniture and cars and steps up kerbs. |
 | `Spectator` | `follow(actor, mode=None)`: the view rides the play mode's camera on a vehicle (`"chase"`, `"bonnet"`) or a walker (`"third"`, `"first"`); the streaming centre and any camera attached to the spectator move with it on every tick. `unfollow()` leaves the spectator where the camera was. |
 | `WalkerAIController` | `start()`, `stop()`, `go_to_location(loc, direct=False) -> path` (`no_route` if there is none; `direct=True` walks a straight line), `set_max_speed(v)`, `get_state()` (`stopped`, `idle`, `walking`, `arrived`). Routes run over sidewalks and crosswalks; walkers wait at the kerb for a WALK long enough to cross and for no car in the way. |
-| `Sensor` | `listen(callback)` (the callback runs on the network thread, before `tick()` returns), `stop()`, `is_listening` |
+| `Sensor` | `listen(callback)` (the callback runs on the network thread, before `tick()` returns; a sensor whose outputs the renderer chosen for its capture does not serve makes the next `tick()` raise `needs_renderer` instead of waiting for a frame), `stop()`, `is_listening` |
 
 An attached actor follows its parent: its location offset (x forward, y left, z up) turns with the parent's yaw, its
 yaw adds to the parent's, and its pitch and roll are its own. `get_transform()` of a sensor returns its world pose;
@@ -105,6 +105,17 @@ yaw adds to the parent's, and its pitch and roll are its own. `get_transform()` 
   and buildings none of them.
 
 Every sensor event also carries `frame`, `timestamp`, `transform` (the sensor's world pose), `width`, `height` and `fov`.
+
+One renderer serves a sensor group: the attached renderer that announces the most of the group's outputs. An output
+that renderer does not announce is missing for the group even when another attached renderer could produce it — the
+hub never splits one capture across renderers. A sensor with a missing output delivers no event. By default
+`world.tick()` raises `ValdradaError('needs_renderer', ...)` for that deterministic gap, naming the sensor, the outputs
+it needed and what the chosen renderer serves; the sensors whose outputs *were* served in the same tick have already
+delivered when the exception is raised. A transient capture failure (`renderer_timeout`, `renderer_exiting`,
+`renderer_gone`, `internal`) does not raise by default: it stays in `last_tick["timing"]["sensors"]` and the core logs
+one throttled warning; `world.tick(raise_on_sensor_error=True)` raises for every failure of this client's sensors. In
+asynchronous mode there is no `tick()` to raise; the core logs every failure and the sensor stays silent until a
+renderer that serves it attaches (a failed capture is retried after its `sensor_tick`, or after 1 s when that is 0).
 
 ## Map
 

@@ -414,11 +414,29 @@ export function createRenderHub({ server, W, sky, weather, classes, walkerVarian
     }
     return bestN > 0 ? best : null;
   }
-  // a sensor group's capture (bridge.js runSensors): resolves with the planes in the protocol's formats
+  // every output any attached renderer serves, for the error a group no renderer can serve any of
+  function availableOutputs() {
+    const s = new Set();
+    for (const R of renderers.values()) for (const o of R.outputs) s.add(o);
+    return [...s].sort();
+  }
+  // a sensor group's capture (bridge.js runSensors): resolves with the planes in the protocol's formats. ONE renderer
+  // serves a group: the attached renderer that announces the most of its outputs (`serving`). The outputs that renderer
+  // does not announce are `unserved` even when another attached renderer could serve them; the hub never splits a
+  // capture across renderers. bridge.js reports the unserved sensors in the tick's timing (docs/specs/render-protocol.md
+  // 8). With no renderer serving any output, it rejects needs_renderer, carrying the outputs it could not serve and
+  // what the attached renderers do serve.
   function capture(g) {
     const R = serving(g.outputs);
-    if (!R) return Promise.reject(Object.assign(new Error('no attached renderer serves ' + g.outputs.join(', ')), { code: 'needs_renderer' }));
+    if (!R) {
+      const available = availableOutputs();
+      const message = `no attached renderer serves any of ${g.outputs.join(', ')}`
+        + (available.length ? ` (attached renderers serve ${available.join(', ')})` : ' (no renderer is attached)');
+      return Promise.reject(Object.assign(new Error(message), { code: 'needs_renderer', unserved: g.outputs.slice(), available, renderer: null }));
+    }
     const outputs = g.outputs.filter((o) => R.outputs.has(o));
+    const unserved = g.outputs.filter((o) => !R.outputs.has(o));
+    const available = [...R.outputs].sort();
     // (the ground's classes need the frame's depth: asked for with the semantic plane, dropped again unless wanted)
     const ground = groundFill(R, log) && outputs.includes('semantic') && R.outputs.has('depth') && !!W.streamer;
     const dropDepth = ground && !outputs.includes('depth');
@@ -433,8 +451,9 @@ export function createRenderHub({ server, W, sky, weather, classes, walkerVarian
     if (g.mode === 'pathtrace') { msg.mode = 'pathtrace'; msg.spp = Math.max(1, Math.min(4096, g.spp | 0 || 64)); }
     const limit = CAPTURE_TIMEOUT_MS + (msg.mode === 'pathtrace' ? msg.spp * 1000 : 0);
     return new Promise((res, rej) => {
-      const timer = setTimeout(() => { pending.delete(id); rej(Object.assign(new Error(`capture ${id}: no render.result in ${limit / 1000} s`), { code: 'renderer_timeout' })); }, limit);
-      pending.set(id, { cid: R.cid, res, rej, timer, outputs: msg.outputs, t0: performance.now(), ground, dropDepth, camera: msg.camera });
+      const timer = setTimeout(() => { pending.delete(id); rej(Object.assign(new Error(`capture ${id}: no render.result in ${limit / 1000} s`), { code: 'renderer_timeout', renderer: R.renderer, available })); }, limit);
+      pending.set(id, { cid: R.cid, res, rej, timer, outputs: msg.outputs, unserved, renderer: R.renderer, available,
+        t0: performance.now(), ground, dropDepth, camera: msg.camera });
       server.send(R.cid, msg);
     });
   }
@@ -443,7 +462,11 @@ export function createRenderHub({ server, W, sky, weather, classes, walkerVarian
     if (!P || P.cid !== cid) return { ok: false, reason: 'no such capture' };
     pending.delete(p.capture | 0);
     clearTimeout(P.timer);
-    if (p.error) { P.rej(Object.assign(new Error(`renderer: ${p.error.message || p.error.code}`), { code: p.error.code === 'unsupported_output' ? 'needs_renderer' : (p.error.code || 'internal') })); return { ok: true }; }
+    if (p.error) {
+      P.rej(Object.assign(new Error(`renderer: ${p.error.message || p.error.code}`),
+        { code: p.error.code === 'unsupported_output' ? 'needs_renderer' : (p.error.code || 'internal'), renderer: P.renderer, available: P.available }));
+      return { ok: true };
+    }
     const outs = p.outputs || P.outputs, planes = {};
     let b = 0;
     for (const o of outs) if (o !== 'labels') planes[o] = blobs[b++] || null;
@@ -454,7 +477,8 @@ export function createRenderHub({ server, W, sky, weather, classes, walkerVarian
       if (timing) { timing.ground_ms = +(performance.now() - t).toFixed(1); timing.ground_px = px; }
     }
     if (P.dropDepth) delete planes.depth;
-    P.res({ width: p.width, height: p.height, planes, labels: p.labels || null, depth_max: P.dropDepth ? null : (p.depth_max ?? null), timing, ms: +(performance.now() - P.t0).toFixed(1) });
+    P.res({ width: p.width, height: p.height, planes, labels: p.labels || null, depth_max: P.dropDepth ? null : (p.depth_max ?? null), timing,
+      ms: +(performance.now() - P.t0).toFixed(1), renderer: P.renderer, available: P.available, unserved: P.unserved });
     return { ok: true };
   }
 
@@ -501,7 +525,8 @@ export function createRenderHub({ server, W, sky, weather, classes, walkerVarian
     const R = renderers.get(cid);
     if (!R) return false;
     renderers.delete(cid);
-    for (const [id, P] of pending) if (P.cid === cid) { pending.delete(id); clearTimeout(P.timer); P.rej(Object.assign(new Error('the renderer went away'), { code: 'needs_renderer' })); }
+    // a disconnect is transient, not a capability gap: World.tick keeps it in last_tick by default (renderer_gone)
+    for (const [id, P] of pending) if (P.cid === cid) { pending.delete(id); clearTimeout(P.timer); P.rej(Object.assign(new Error('the renderer went away'), { code: 'renderer_gone', renderer: R.renderer, available: P.available })); }
     log(`renderer #${cid} (${R.renderer}) detached`);
     return true;
   }

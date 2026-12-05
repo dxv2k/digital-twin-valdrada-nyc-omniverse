@@ -90,6 +90,10 @@ class Transport:
     def remove_listener(self, sensor_id: int) -> None:
         self._listeners.pop(sensor_id, None)
 
+    def listening_ids(self) -> List[int]:
+        """The sensor ids with a listener on this connection (the sensors that deliver events to this client)."""
+        return list(self._listeners)
+
     # ------------------------------------------------------------------ reading
     def _recv_exact(self, n: int) -> memoryview:
         buf = bytearray(n)

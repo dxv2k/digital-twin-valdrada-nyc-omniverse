@@ -133,19 +133,45 @@ lonlat, pos, quat, yaw, pitch, roll; each instance: id, class_id, class, key, bb
 occlusion when measured, and pose {pos, yaw, dims} in the renderer's frame). The core turns them into the protocol's
 form (bridge.js `labelsOut`: `actor_id` from the key, `location`, `yaw`, `extent` in the API frame, `sensor_transform`),
 then emits one `sensor` event per sensor of the group to the client that owns it, every event of a tick before that
-tick's `world.tick` answer, and adds the timings to the tick's `timing.sensors`.
+tick's `world.tick` answer, and adds the timings to the tick's `timing.sensors`. A sensor whose outputs the answering
+renderer did not serve gets no event; section 8 says how the core reports it.
 
 ## 7. Asynchronous mode
 
 The core free-runs on real time and sends `render.state` at its own rate; sensors fire on their own `sensor_tick`
-clock (bridge.js `setAsync`). A renderer draws the latest state; captures carry the frame they were taken at.
+clock (bridge.js `setAsync`). A renderer draws the latest state; captures carry the frame they were taken at. A capture
+that fails is logged (at most one line per failure per 5 s) and retried after the sensor's `sensor_tick`, or after 1 s
+when that is 0.
 
 ## 8. Errors and versions
 
-A renderer that cannot serve an output answers `render.result` with `{"error": {"code": "unsupported_output"}}` for that
-capture; the core passes `needs_renderer` to the client when no attached renderer serves a sensor's outputs. Fields are
-added, never repurposed; a breaking change bumps `valdrada.render/<n>`, and the hello names the version both sides
-speak.
+One renderer serves a sensor group: the attached renderer that announces the most of the group's outputs
+(`core/api/render.mjs` `serving`). An output that renderer does not announce is missing for the group even when another
+attached renderer could produce it; the hub never splits one capture across renderers. A renderer that cannot serve an
+output answers `render.result` with `{"error": {"code": "unsupported_output"}}` for that capture; the core passes
+`needs_renderer` to the client for the group's sensors that needed it. Fields are added, never repurposed; a breaking
+change bumps `valdrada.render/<n>`, and the hello names the version both sides speak.
+
+A capture whose group the chosen renderer serves only in part still answers the outputs it serves; the capture result
+the core resolves names the rest in `unserved`. The core then emits the served sensors' events as section 6 says and
+records one entry per sensor that did not get its outputs in the tick's `timing.sensors`:
+
+```json
+{"sensors": [109], "type_id": "sensor.camera.instance_segmentation", "error": "needs_renderer",
+ "outputs": ["instance", "labels"], "renderer": "omniverse", "available": ["depth", "rgb", "semantic"],
+ "message": "renderer 'omniverse' serves depth, rgb, semantic but not instance, labels"}
+```
+
+`renderer` is the chosen renderer and `available` what it serves; `renderer` is `null` and `available` is the union of
+what the attached renderers serve only when no renderer serves any of the group's outputs. A renderer error or a capture
+timeout records its own code in the same shape; a disconnect records `renderer_gone`. The Python API's `World.tick`
+raises `ValdradaError` with that code and message when one of the tick's failures belongs to a sensor that client
+listens to, after the served sensors of the tick have delivered; `World.last_tick` keeps the answer. By default only
+`needs_renderer` raises (a deterministic capability gap); `renderer_timeout`, `renderer_exiting`, `renderer_gone` and
+`internal` stay in `last_tick` and log one throttled core warning. `World.tick(raise_on_sensor_error=True)` raises every
+one of them. A renderer that serves every output produces no such entry. In asynchronous mode there is no `tick` to
+raise from: the core writes every failure to its log, once per 5 s, and the sensor delivers no frame; a failed capture
+is retried after its `sensor_tick`, or after 1 s when that is 0.
 
 ## 9. Where each part lives today
 

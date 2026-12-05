@@ -20,9 +20,33 @@ helpers.
 ## Install
 
 ```sh
-pip install dist/valdrada-0.1.0-py3-none-any.whl      # from a release
+pip install dist/valdrada-0.2.0-py3-none-any.whl      # from a release
 pip install -e PythonAPI                                # from a source checkout
 ```
+
+## Release notes
+
+### 0.2.0
+
+`World.tick()` now raises `ValdradaError("needs_renderer", ...)` when a sensor this client listens to needs outputs the
+renderer chosen for its group does not serve (a deterministic capability gap, docs/specs/render-protocol.md 8). This is a
+behaviour change for scripts that listened to a camera their renderer could not serve and previously received no frame
+silently (or waited):
+
+- Omniverse before M2: `instance` and `labels` are not served, so an instance-segmentation or bounding-box camera now
+  fails its tick instead of staying silent.
+- Unreal when the `IdMat` or `SemanticMat` material fails to load: the same cameras fail their tick.
+- The browser page and a renderer that serves every output are unaffected; the served sensors deliver the same frame
+  before any exception.
+
+Transient capture failures (`renderer_timeout`, `renderer_exiting`, `renderer_gone`, `internal`) stay in
+`World.last_tick["timing"]["sensors"]` and log one throttled core warning instead of raising. Pass
+`World.tick(raise_on_sensor_error=True)` to raise for every capture failure of this client's listening sensors.
+
+Compatibility: a 0.2.0 client with a 0.1.0 core still raises the `needs_renderer` rows that core records (its
+`timing.sensors` entries carry no `outputs`/`type_id` details); transient rows from that core are not raised unless
+asked for. A 0.1.0 client with a 0.2.0 core never raises (it ignores the added rows), and asynchronous mode still only
+logs: there is no `tick()` to raise from.
 
 ## Five lines
 

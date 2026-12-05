@@ -349,7 +349,7 @@ export function initApi(ctx) {
         amodal: num(attrs.amodal, 0) | 0, min_pixels: num(attrs.min_pixels, 30) | 0,
         role_name: attrs.role_name || '',
       },
-      outputs: SENSORS[bpId].outputs, lastT: -1e9,
+      outputs: SENSORS[bpId].outputs, lastT: -1e9, lastErrorT: undefined,
     };
     if (bpId === 'sensor.camera.rgb') {
       // RGB renders through the full post chain at the window's resolution (the server's --res)
@@ -386,6 +386,7 @@ export function initApi(ctx) {
       peds.apiCount = Math.max(0, peds.apiCount - 1);
     }
     actors.delete(a.id);
+    forgetSensor(a.id);
     return true;
   }
 
@@ -618,6 +619,27 @@ export function initApi(ctx) {
   }
 
   // ---------------------------------------------------------------- stepping
+  // One line per failed sensor capture, throttled: the async loop and the synchronous tick share it. A row without
+  // `error` is a success timing row and never warns (asynchronous mode collects both kinds in one list).
+  // `all` also logs needs_renderer, which the async loop cannot raise; the synchronous tick leaves that deterministic
+  // gap to World.tick's exception instead.
+  const sensorWarnLog = new Map();        // 'sensor ids:error' -> {at, ids}
+  function warnSensorErrors(rows, { all = false } = {}) {
+    const now = performance.now();
+    for (const e of rows || []) {
+      if (!e || !e.error) continue;
+      if (!all && e.error === 'needs_renderer') continue;
+      const ids = [...new Set(e.sensors || [])];
+      const key = `${ids.join(',')}:${e.error}`;
+      const prev = sensorWarnLog.get(key);
+      if (prev && now - prev.at < 5000) continue;
+      sensorWarnLog.set(key, { at: now, ids: new Set(ids) });
+      console.warn(`[api] sensor ${ids.join(', ')} (${e.type_id || 'sensor'}): ${e.error}: ${e.message || ''}`);
+    }
+  }
+  function forgetSensor(id) {
+    for (const [key, v] of sensorWarnLog) if (v.ids.has(id)) sensorWarnLog.delete(key);
+  }
   const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
   // the RGBA of the next beauty frame the engine draws, read back in that frame's own task (core/engine.js _grab)
   // (a process that draws nothing, the headless core with its renderer gone: no image, the RGB sensor skips the tick)
@@ -632,7 +654,11 @@ export function initApi(ctx) {
     return Promise.race([done, window.__advance(dt)]).finally(() => { stepWait = null; });
   }
   // the listening sensors due at sim time t (sensor_tick 0: every tick)
-  const dueSensors = (t) => [...actors.values()].filter((a) => a.kind === 'sensor' && a.listening && t - a.lastT >= a.attributes.sensor_tick - 1e-6);
+  // A failed capture is not retried every 16 ms in asynchronous mode: the sensor waits out its sensor_tick, or 1 s
+  // when it fires every frame, before the next attempt (lastErrorT; a served frame updates lastT as before).
+  const dueSensors = (t) => [...actors.values()].filter((a) => a.kind === 'sensor' && a.listening
+    && t - a.lastT >= a.attributes.sensor_tick - 1e-6
+    && (!freeRun || a.lastErrorT === undefined || t - a.lastErrorT >= Math.max(a.attributes.sensor_tick, 1) - 1e-6));
   async function tick(params = {}) {
     need(settings.synchronous_mode, 'not_synchronous', 'world.tick needs synchronous mode (world.apply_settings)');
     const dt = num(params.dt, settings.fixed_delta_seconds);
@@ -651,6 +677,8 @@ export function initApi(ctx) {
       // where the tick's time went (ms): the step frame, then one entry per sensor group
       timing = { step_ms: +(performance.now() - t0).toFixed(1), sensors: [] };
       await runSensors(due, stepRgb, timing.sensors);
+      // transient capture failures stay in last_tick and warn once per 5 s; World.tick only raises needs_renderer
+      warnSensorErrors(timing.sensors);
       timing.total_ms = +(performance.now() - t0).toFixed(1);
     } finally { busy = false; engine._grab = null; }
     return { frame, timestamp: +simTime.toFixed(6), timing };
@@ -669,7 +697,14 @@ export function initApi(ctx) {
         simTime += Math.min(0.1, (now - last) / 1000); last = now;
         frame++;
         const due = dueSensors(simTime);
-        if (due.length) { busy = true; window.__FREERUN_ON = false; try { await runSensors(due, null); } finally { busy = false; window.__FREERUN_ON = freeRun; } }
+        if (due.length) {
+          busy = true; window.__FREERUN_ON = false;
+          // no world.tick in asynchronous mode: report a capture the renderer could not serve in the core's log
+          const errs = [];
+          try { await runSensors(due, null, errs); } finally { busy = false; window.__FREERUN_ON = freeRun; }
+          // no world.tick to raise here: log every failed capture, needs_renderer included, once per 5 s
+          warnSensorErrors(errs, { all: true });
+        }
       }, 16);
     } else if (!on && asyncLoop) { clearInterval(asyncLoop); asyncLoop = null; }
   }
@@ -735,6 +770,10 @@ export function initApi(ctx) {
   // The headless core with a renderer client attached (core/api/render.mjs, docs/specs/render-protocol.md): one
   // render.capture per group, the primary group first, each answered with its planes in the protocol's own formats (rows
   // top to bottom, class ids, metres), so nothing is converted here; labels go through labelsOut as the page's do.
+  // A group the attached renderer(s) cannot fully serve (needs_renderer, a renderer error or a timeout) records one
+  // error entry per affected sensor in the tick's timing, with the sensor's id, type and missing outputs: the Python
+  // client raises it from world.tick (World.tick), so a script fails with the documented error instead of waiting for
+  // a frame that will never arrive. Sensors whose outputs are served still get their frames.
   async function renderClientSensors(P, ordered, pr, tlog) {
     for (const [, g] of ordered) {
       const lead = g[0];
@@ -751,10 +790,28 @@ export function initApi(ctx) {
           // (render_mode 'pathtrace': the renderer's path tracer, samples_per_pixel samples, for a renderer that has one)
           ...(((x) => (x && x.attributes.render_mode === 'pathtrace' ? { mode: 'pathtrace', spp: x.attributes.samples_per_pixel || 64 } : {}))(g.find((a) => a.type_id === 'sensor.camera.rgb'))) });
       } catch (e) {
-        if (tlog) tlog.push({ sensors: g.map((a) => a.id), error: e.code || 'internal' });
+        // one entry per sensor: World.tick raises the deterministic ones by default (docs/specs/render-protocol.md 8)
+        const unserved = e.unserved || outs;
+        for (const a of g) {
+          const miss = a.outputs.filter((o) => unserved.includes(o));
+          if (!miss.length) continue;
+          a.lastErrorT = simTime;
+          if (tlog) tlog.push({ sensors: [a.id], type_id: a.type_id, error: e.code || 'internal', outputs: miss,
+            renderer: e.renderer ?? null, available: e.available ?? null, message: String(e.message || e) });
+        }
         continue;
       }
+      // what this renderer could not answer (a mixed group: the served planes are still delivered below)
+      const unserved = r.unserved || [];
       for (const a of g) {
+        const miss = a.outputs.filter((o) => unserved.includes(o));
+        if (miss.length) {
+          a.lastErrorT = simTime;
+          if (tlog) tlog.push({ sensors: [a.id], type_id: a.type_id, error: 'needs_renderer', outputs: miss,
+            renderer: r.renderer ?? null, available: r.available ?? null,
+            message: `${r.renderer ? `renderer '${r.renderer}'` : 'the attached renderer'} serves ${(r.available || []).join(', ') || 'other outputs'} but not ${miss.join(', ')}` });
+          continue;
+        }
         const meta = { event: 'sensor', sensor: a.id, type_id: a.type_id, frame, timestamp: +simTime.toFixed(6), transform: T, width: r.width || W, height: r.height || H, fov: a.attributes.fov };
         let blob = null;
         if (a.type_id === 'sensor.camera.rgb') { blob = r.planes.rgb; meta.format = 'rgba8'; }
@@ -764,9 +821,11 @@ export function initApi(ctx) {
         else if (a.type_id === 'sensor.camera.bounding_boxes') { meta.format = 'labels'; if (r.labels) meta.labels = labelsOut(r.labels, T); else continue; }
         if (a.type_id !== 'sensor.camera.bounding_boxes' && !blob) continue;
         a.lastT = simTime;
+        a.lastErrorT = undefined;
         emit(a.owner, meta, blob ? [blob] : []);
       }
-      if (tlog) tlog.push({ sensors: g.map((a) => a.id), switch: !g.includes(pr), render_ms: r.ms, renderer: r.timing || null, total_ms: +(performance.now() - t0).toFixed(1) });
+      if (tlog) tlog.push({ sensors: g.map((a) => a.id), switch: !g.includes(pr), render_ms: r.ms, renderer: r.timing || null, total_ms: +(performance.now() - t0).toFixed(1),
+        ...(unserved.length ? { unserved } : {}) });
     }
   }
   async function runSensors(live, stepRgb, tlog = null) {
@@ -783,6 +842,18 @@ export function initApi(ctx) {
     const primaryPose = viewPose();
     const ordered = [...groups.entries()].sort(([, g1], [, g2]) => (g2.includes(pr) ? 1 : 0) - (g1.includes(pr) ? 1 : 0));
     if (P && P.group) return renderClientSensors(P, ordered, pr, tlog);
+    // A headless core with no renderer client attached has no pixels: every group gets one needs_renderer entry, so an
+    // RGB-only camera fails like a label camera instead of skipping its frame silently, and no capture is attempted
+    // (window.__PERC.capture would throw for the label pass and the RGB pass would read back no image).
+    if (engine.headless) {
+      for (const [, g] of ordered) for (const a of g) {
+        a.lastErrorT = simTime;
+        if (tlog) tlog.push({ sensors: [a.id], type_id: a.type_id, error: 'needs_renderer', outputs: a.outputs.slice(),
+          renderer: null, available: [],
+          message: `${a.type_id} ${a.id}: no renderer is attached (the headless core has no pixels); needs ${a.outputs.join(', ')}` });
+      }
+      return;
+    }
     try {
       for (const [key, g] of ordered) {
         const lead = g[0];
@@ -840,6 +911,7 @@ export function initApi(ctx) {
             meta.labels = labelsOut(cap.labels, T);
           }
           a.lastT = simTime;
+          a.lastErrorT = undefined;
           emit(a.owner, meta, blob ? [blob] : []);
         }
         lap('encode_send_ms');
@@ -1288,7 +1360,7 @@ export function initApi(ctx) {
     },
     'walker_ai.get_state': (p) => ({ state: actorOf(p.id, 'controller').state }),
     'sensor.listen': (p, owner) => { const a = actorOf(p.id, 'sensor'); a.listening = true; a.owner = owner; return { listening: true }; },
-    'sensor.stop': (p) => { const a = actorOf(p.id, 'sensor'); a.listening = false; return { listening: false }; },
+    'sensor.stop': (p) => { const a = actorOf(p.id, 'sensor'); a.listening = false; a.lastErrorT = undefined; forgetSensor(a.id); return { listening: false }; },
     'map.info': () => ({ name: 'NYC', geo_origin: { lat: LAT0, lon: LON0 }, frame: 'ENU metres: x east, y north, z up', tiles_loaded: streamer.stats?.near ?? 0 }),
     'map.get_spawn_points': (p) => spawnPoints(p.center || fromThree(cam.center), num(p.radius, 150), num(p.spacing, 30)),
     'map.get_waypoint': (p) => {
@@ -1342,7 +1414,7 @@ export function initApi(ctx) {
     });
     host.onDisconnect?.((cid) => {
       // a client went away: its sensors stop streaming (actors stay, as in CARLA)
-      for (const a of actors.values()) if (a.kind === 'sensor' && a.owner === cid) a.listening = false;
+      for (const a of actors.values()) if (a.kind === 'sensor' && a.owner === cid) { a.listening = false; a.lastErrorT = undefined; forgetSensor(a.id); }
     });
     host.ready?.({ api_version: API_VERSION });
   }

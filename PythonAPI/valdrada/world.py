@@ -245,13 +245,41 @@ class World:
     def apply_settings(self, settings: WorldSettings) -> int:
         return self._call("world.apply_settings", synchronous_mode=settings.synchronous_mode, fixed_delta_seconds=settings.fixed_delta_seconds)["frame"]
 
-    def tick(self, seconds: Optional[float] = None) -> int:
+    def tick(self, seconds: Optional[float] = None, raise_on_sensor_error: bool = False) -> int:
         """Advance one fixed step (synchronous mode) and wait until every listening sensor has delivered it.
         Returns the frame number; `World.last_tick` keeps the whole answer, including `timing` (where the tick's
-        milliseconds went: the step frame, then each sensor group's switch / RGB / label passes)."""
+        milliseconds went: the step frame, then each sensor group's switch / RGB / label passes).
+
+        By default raises `ValdradaError('needs_renderer', ...)` when a sensor this client listens to needs outputs its
+        renderer does not serve: a deterministic capability gap that would otherwise wait for a frame that never
+        arrives. Transient capture failures (`renderer_timeout`, `renderer_exiting`, `renderer_gone`, `internal`) do
+        not raise; they stay in `last_tick["timing"]["sensors"]` and the core logs one throttled warning. Pass
+        `raise_on_sensor_error=True` to raise for every capture failure of this client's listening sensors. Either
+        way, the sensors that were served have delivered their frames by the time the exception is raised."""
         r = self._client._transport.call("world.tick", {}, timeout=seconds)
         self.last_tick = r
+        self._raise_sensor_errors(r.get("timing"), raise_on_sensor_error)
         return r["frame"]
+
+    def _raise_sensor_errors(self, timing: Optional[dict], all_errors: bool = False) -> None:
+        """Turn the tick's per-sensor capture failures into the documented error (docs/specs/render-protocol.md 8),
+        for this client's own listening sensors only; another client's sensor must not fail this tick. By default only
+        `needs_renderer` (a capability gap) raises; `all_errors` includes the transient codes."""
+        ids = set(self._client._transport.listening_ids())
+        if not ids:
+            return
+        failed = [e for e in (timing or {}).get("sensors") or []
+                  if e.get("error") and (all_errors or e.get("error") == "needs_renderer")
+                  and ids.intersection(e.get("sensors") or ())]
+        if not failed:
+            return
+        parts = []
+        for e in failed:
+            sensor = ", ".join(str(s) for s in e.get("sensors") or ())
+            kind = f" ({e['type_id']})" if e.get("type_id") else ""
+            todo = f" needs {', '.join(e['outputs'])}" if e.get("outputs") else ""
+            parts.append(f"sensor {sensor}{kind}{todo}: {e.get('message') or 'the capture failed'}")
+        raise ValdradaError(failed[0].get("error") or "needs_renderer", "; ".join(parts))
 
     def wait_until_loaded(self, timeout: float = 180.0) -> dict:
         """Render (without advancing time) until the tiles, buildings and landmarks around the spectator are in."""

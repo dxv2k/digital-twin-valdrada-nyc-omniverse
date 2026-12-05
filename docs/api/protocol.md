@@ -116,6 +116,24 @@ Answered by the simulation:
 | `geo.to_location` | `lat, lon, alt?` | location |
 | `geo.to_geolocation` | `x, y, z` | `{lat, lon, alt}` |
 
-Error codes: `needs_renderer` (a sensor call to a core with no renderer client attached; docs/specs/render-protocol.md), `unknown_method`, `unknown_blueprint`, `no_such_actor`, `wrong_actor_type`, `no_such_waypoint`,
-`not_synchronous`, `off_road` (autopilot requested away from any lane), `no_route`, `pool_full` (that vehicle kind has no
-free instance slot), `autopilot`, `bad_weather`, `no_traffic`, `no_walkers`, and `internal` for anything unexpected.
+Error codes: `needs_renderer` (a sensor call to a core with no renderer client attached, or a listening sensor whose
+outputs the renderer chosen for its group does not serve; docs/specs/render-protocol.md), `renderer_timeout` (the
+chosen renderer did not answer a capture within `VALDRADA_CAPTURE_TIMEOUT_MS`, plus `spp × 1000` ms for a path-trace
+capture), `renderer_gone` (the renderer disconnected with the capture pending), `renderer_exiting` (a renderer answered
+an outstanding capture while shutting down), `unknown_method`, `unknown_blueprint`, `no_such_actor`,
+`wrong_actor_type`, `no_such_waypoint`, `not_synchronous`, `off_road` (autopilot requested away from any lane),
+`no_route`, `pool_full` (that vehicle kind has no free instance slot), `autopilot`, `bad_weather`, `no_traffic`,
+`no_walkers`, and `internal` for anything unexpected.
+
+A `world.tick` answer whose sensor groups failed also carries one row per failed sensor in `timing.sensors`:
+
+```json
+{"sensors": [109], "type_id": "sensor.camera.instance_segmentation", "error": "needs_renderer",
+ "outputs": ["instance", "labels"], "renderer": "omniverse", "available": ["depth", "rgb", "semantic"],
+ "message": "renderer 'omniverse' serves depth, rgb, semantic but not instance, labels"}
+```
+
+`sensors` is the client's sensor id, `outputs` the outputs it needed, and `renderer`/`available` the group's chosen
+renderer and what it serves (`null`/`[]` when none is attached). The Python client raises `ValdradaError` with one
+message combining the `needs_renderer` rows that belong to sensors it listens to; the transient codes above stay in the
+rows and log one throttled warning unless `World.tick(raise_on_sensor_error=True)` is used.
