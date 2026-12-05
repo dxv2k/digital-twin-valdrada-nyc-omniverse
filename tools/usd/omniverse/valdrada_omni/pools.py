@@ -273,6 +273,10 @@ class VehiclePool:
     def active_paths(self) -> list[str]:
         return [s.path for s in self._active_slots()]
 
+    def active_actor_ids(self) -> list[int]:
+        """The actors currently owning a prim: the label builder walks these to snapshot keys, classes and poses."""
+        return list(self._by_actor)
+
     def pose_for(self, actor_id: int) -> dict | None:
         """The pose the pool last kept for an actor (the cull/writer input), or None for an actor without a slot."""
         slot = self._by_actor.get(int(actor_id))
@@ -493,8 +497,15 @@ class VehiclePool:
         prim = self.stage.GetPrimAtPath(path)
         if not prim:
             return
-        prim.CreateAttribute("valdrada:key", Sdf.ValueTypeNames.String).Set(self.key_for(rid, kind))
+        key = self.key_for(rid, kind)
+        prim.CreateAttribute("valdrada:key", Sdf.ValueTypeNames.String).Set(key)
         self._author_semantics(path, cls)
+        # The one-annotator label source: a second semantic type carries the stable key, so
+        # semantic_segmentation with ["class","valdrada_key"] gives every actor root its own id and its
+        # wheels/sub-parts inherit that id. It costs no extra annotator and no extra render pass.
+        prim.CreateAttribute("semantic:ValdradaKey:params:semanticType", Sdf.ValueTypeNames.String).Set("valdrada_key")
+        prim.CreateAttribute("semantic:ValdradaKey:params:semanticData", Sdf.ValueTypeNames.String).Set(key)
+        _ensure_api(prim, "SemanticsAPI:ValdradaKey")
         for name in ("metal", "grime", "rough"):
             if name in rec:
                 prim.CreateAttribute(f"valdrada:{name}", Sdf.ValueTypeNames.Float).Set(float(rec[name]))
@@ -600,6 +611,12 @@ class VehiclePool:
         self._pose_paths = active                        # the cull's alignment key: the cached list, by identity
         self._pose_pos, self._pose_quat = pos, quat
         self._pose_wheels = np.concatenate([spin, steer], axis=1)
+        # Keep every active slot's own pose current, visible or hidden: apply_cull may re-show a prim before this
+        # tick's write, and _write_shown/labels must not use the pose from the frame it was hidden in.
+        for j, slot in enumerate(active):
+            slot.pos = tuple(float(v) for v in pos[j])
+            slot.quat = tuple(float(v) for v in quat[j])
+            slot.wheels = tuple(float(v) for v in self._pose_wheels[j])
         t_gather = time.perf_counter()
 
         # A vehicle the cull has hidden cannot contribute a pixel, so only the visible ones are written; the hidden

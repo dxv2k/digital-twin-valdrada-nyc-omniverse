@@ -334,6 +334,19 @@ class WalkerPool:
     def active_paths(self) -> list[str]:
         return [s.path for s in self._active_slots()]
 
+    def active_actor_ids(self) -> list[int]:
+        """The walkers currently owning a prim (the label builder's snapshot)."""
+        return list(self._by_actor)
+
+    def pose_for(self, actor_id: int) -> dict | None:
+        """The pose the pool last kept for a walker: path, body, this tick's position/rotation and scale."""
+        slot = self._by_actor.get(int(actor_id))
+        if slot is None:
+            return None
+        return {"path": slot.path, "body": slot.body, "pos": slot.pos, "quat": slot.quat,
+                "scale": slot.scale, "gait": dict(slot.gait) if slot.gait is not None else None,
+                "visible": bool(slot.visible)}
+
     def path_for(self, actor_id: int) -> str | None:
         slot = self._by_actor.get(int(actor_id))
         return slot.path if slot is not None else None
@@ -478,12 +491,16 @@ class WalkerPool:
         prim = self.stage.GetPrimAtPath(path)
         if not prim:
             return
-        prim.CreateAttribute("valdrada:key", Sdf.ValueTypeNames.String).Set(self.key_for(rid))
+        key = self.key_for(rid)
+        prim.CreateAttribute("valdrada:key", Sdf.ValueTypeNames.String).Set(key)
         prim.CreateAttribute("semantic:%s:params:semanticType" % SEMANTIC_INSTANCE,
                              Sdf.ValueTypeNames.String).Set("class")
         prim.CreateAttribute("semantic:%s:params:semanticData" % SEMANTIC_INSTANCE,
                              Sdf.ValueTypeNames.String).Set(self.pedestrian_class)
         _ensure_api(prim, SEMANTIC_API)
+        prim.CreateAttribute("semantic:ValdradaKey:params:semanticType", Sdf.ValueTypeNames.String).Set("valdrada_key")
+        prim.CreateAttribute("semantic:ValdradaKey:params:semanticData", Sdf.ValueTypeNames.String).Set(key)
+        _ensure_api(prim, "SemanticsAPI:ValdradaKey")
 
     # ---------------------------------------------------------------- gait
     @staticmethod

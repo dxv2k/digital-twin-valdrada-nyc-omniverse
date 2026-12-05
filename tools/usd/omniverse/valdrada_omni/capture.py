@@ -1,4 +1,4 @@
-"""The capture half of the M0 renderer: one cached camera, one render product, one Replicator step per render.capture.
+"""The capture half of the renderer: one cached camera, one render product, one Replicator step per render.capture.
 
 Runs inside Kit only (`omni`, `pxr` imported inside the class methods; numpy at module level). The camera pose comes
 from the capture's `camera` block, already in this stage's frame (metres, x east, y up, z south); USD cameras look
@@ -7,8 +7,11 @@ become a focal length over a fixed horizontal aperture (S1 measured that RTX 4.5
 render product's aspect for the projection, and that square pixels, i.e. fy = fx, reproduce it).
 
 One render product is kept at the requested size and only re-created when the size changes; the conversion to the
-protocol planes is `rgba8`, `class_u8` and `<f4` depth with `depth_max`, rows top to bottom. A capture that asks for an
-output this milestone does not draw (`instance`, `labels`, `albedo`, `normal`) is answered with
+protocol planes is `rgba8`, `class_u8`, `instance_rgba8` and `<f4` depth with `depth_max`, rows top to bottom. The
+instance plane and labels come from Replicator's `instance_id_segmentation_fast` annotator (the GPU-reduction form of
+`instance_id_segmentation`) on the same product (labels.py);
+it is attached lazily, the first time a capture asks for `instance` or `labels`, so an RGB-only run keeps M0's cost.
+A capture that asks for an output this renderer does not draw (`albedo`, `normal`) is answered with
 `unsupported_output`.
 """
 from __future__ import annotations
@@ -21,10 +24,11 @@ from pathlib import Path
 import numpy as np
 
 from . import protocol
+from . import labels as labels_mod
 from .client import CaptureReply
 
-SERVED = ("rgb", "depth", "semantic")
-UNSUPPORTED = ("instance", "labels", "albedo", "normal")
+SERVED = ("rgb", "semantic", "instance", "depth", "labels")
+UNSUPPORTED = ("albedo", "normal")
 CLASSES_JSON = Path(__file__).resolve().parent.parent / "semantic_classes.json"
 
 H_APERTURE = 20.955          # mm; S1's camera (fov_y 55 deg on 1280x720 gave fx = 691.55 px with it)
@@ -61,7 +65,8 @@ class Capturer:
     """Replicator capture handler for RendererClient: callable with a protocol.CaptureRequest."""
 
     def __init__(self, *, log=print, rt_subframes: int = 2, class_table: Path | str = CLASSES_JSON,
-                 camera_path: str = "/Valdrada/Sensors/CaptureCam", max_size: tuple[int, int] = (3840, 2160)):
+                 camera_path: str = "/Valdrada/Sensors/CaptureCam", max_size: tuple[int, int] = (3840, 2160),
+                 label_source: str = "instance", amodal_enabled: bool = False):
         self.log = log
         self.rt_subframes = int(rt_subframes)
         self.camera_path = camera_path
@@ -75,6 +80,9 @@ class Capturer:
         self.rp = None
         self.rp_path = None
         self.annotators: dict = {}
+        self.labels = labels_mod.LabelState()
+        self.labels.amodal_enabled = bool(amodal_enabled)
+        self.label_source = str(label_source or "instance")
         self.width = 0
         self.height = 0
         self.new_product = False
@@ -120,13 +128,28 @@ class Capturer:
         self.rp_path = getattr(rp, "path", None) or str(rp)
         rgb = rep.AnnotatorRegistry.get_annotator("rgb")
         depth = rep.AnnotatorRegistry.get_annotator("distance_to_image_plane")
+        semantic_types = ["class"] + (["valdrada_key"] if self.label_source == "semantic" else [])
         semantic = rep.AnnotatorRegistry.get_annotator(
-            "semantic_segmentation", init_params={"colorize": False, "semanticTypes": ["class"]})
+            "semantic_segmentation", init_params={"colorize": False, "semanticTypes": semantic_types})
         self.annotators = {"rgb": rgb, "depth": depth, "semantic": semantic}
         for ann in self.annotators.values():
             ann.attach(rp)
         self.new_product = True
         self.log(f"capture    : render product {self.rp_path} at {self.width}x{self.height}")
+
+    def _ensure_instance_annotator(self) -> bool:
+        """Attach `instance_id_segmentation_fast` to the one cached product (lazily, on the first label capture)."""
+        import omni.replicator.core as rep
+
+        if "instance" in self.annotators:
+            return False
+        if self.rp is None:
+            raise RuntimeError("instance annotator needs a render product")
+        ann = rep.AnnotatorRegistry.get_annotator("instance_id_segmentation_fast", init_params={"colorize": False})
+        ann.attach(self.rp)
+        self.annotators["instance"] = ann
+        self.log(f"capture    : instance_id_segmentation_fast attached to {self.rp_path} (same render product)")
+        return True
 
     def _destroy_product(self) -> None:
         for ann in self.annotators.values():
@@ -240,18 +263,42 @@ class Capturer:
         self.xform_attr.Set(matrix)
         return near, far, fov_y, aspect, focal
 
-    def _read(self) -> dict:
-        data = {name: ann.get_data() for name, ann in self.annotators.items()}
-        if not _frame_ok(data):
-            # S1 pitfall: the first frames of a fresh product can be empty even though step() waits for the render
+    @staticmethod
+    def _instance_ok(data: dict) -> bool:
+        inst = data.get("instance")
+        try:
+            return isinstance(inst, dict) and np.asarray(inst.get("data")).size > 0
+        except Exception:                                          # noqa: BLE001 - missing keys read as empty
+            return False
+
+    def _read(self, need_instance: bool = False) -> dict:
+        names = ["rgb", "depth", "semantic"]
+        if need_instance and self.label_source == "instance" and "instance" in self.annotators:
+            names.append("instance")
+        data: dict = {}
+        per: dict[str, float] = {}
+        for name in names:
+            t = time.perf_counter()
+            data[name] = self.annotators[name].get_data()
+            per[name] = round((time.perf_counter() - t) * 1000.0, 2)
+        self.last_read_ms = per
+        ok = _frame_ok(data) and (not need_instance or self.label_source != "instance" or self._instance_ok(data))
+        if not ok:
             for _ in range(2):
                 self.log(f"capture    : empty frame; re-stepping {self.width}x{self.height}")
                 self._step()
-                data = {name: ann.get_data() for name, ann in self.annotators.items()}
-                if _frame_ok(data):
+                data, per = {}, {}
+                for name in names:
+                    t = time.perf_counter()
+                    data[name] = self.annotators[name].get_data()
+                    per[name] = round((time.perf_counter() - t) * 1000.0, 2)
+                self.last_read_ms = per
+                if _frame_ok(data) and (not need_instance or self.label_source != "instance" or self._instance_ok(data)):
                     break
         if not _frame_ok(data):
             raise RuntimeError("annotators returned no pixels (rgb, depth or semantic empty)")
+        if need_instance and self.label_source == "instance" and not self._instance_ok(data):
+            raise RuntimeError("instance_id_segmentation returned no pixels")
         return data
 
     # ---------------------------------------------------------------- conversions
@@ -288,10 +335,13 @@ class Capturer:
         if unsupported:
             return CaptureReply(protocol.error_result_params(
                 request.capture, "unsupported_output",
-                f"M0 serves {', '.join(SERVED)}; asked for {', '.join(unsupported)}", frame=request.frame), [])
+                f"this renderer serves {', '.join(SERVED)}; asked for {', '.join(unsupported)}", frame=request.frame), [])
         self._validate_size(int(request.width), int(request.height), f"capture {request.capture}")
 
+        need_instance = "instance" in outs or "labels" in outs
         self._ensure_product(int(request.width), int(request.height))
+        if need_instance and self.label_source == "instance":
+            self._ensure_instance_annotator()
         first = self.new_product
         if first:
             t0 = time.perf_counter()
@@ -313,7 +363,7 @@ class Capturer:
             step_ms = (time.perf_counter() - t_step0) * 1000.0
             t_read0 = time.perf_counter()
             try:
-                data = self._read()
+                data = self._read(need_instance=need_instance)
                 read_ms = (time.perf_counter() - t_read0) * 1000.0
                 t_conv0 = time.perf_counter()
                 rgb = np.ascontiguousarray(np.asarray(data["rgb"]))
@@ -333,6 +383,24 @@ class Capturer:
                     if prev is not None and prev.shape == raw_depth.shape:
                         depth_out = prev
                         depth_stale = True
+                instance_ids = None
+                labels = None
+                instance_ms = labels_ms = 0.0
+                if need_instance:
+                    t_inst0 = time.perf_counter()
+                    if self.label_source == "instance":
+                        inst = data.get("instance") or {}
+                        instance_ids, _ = self.labels.instance_ids(
+                            inst.get("data"), inst.get("info") or {}, self.width, self.height)
+                    else:
+                        sem = data.get("semantic") or {}
+                        instance_ids, _ = self.labels.instance_ids_from_semantic(
+                            sem.get("data"), sem.get("info") or {}, self.width, self.height)
+                    instance_ms = (time.perf_counter() - t_inst0) * 1000.0
+                    if "labels" in outs:
+                        t_lab0 = time.perf_counter()
+                        labels = self.labels.labels_block(request, instance_ids, self.width, self.height)
+                        labels_ms = (time.perf_counter() - t_lab0) * 1000.0
                 convert_ms = (time.perf_counter() - t_conv0) * 1000.0
             except Exception as exc:                          # noqa: BLE001 - retry the render, then propagate
                 last_exc = exc
@@ -346,15 +414,26 @@ class Capturer:
         if "depth" in outs:                       # the core's ground fill or a depth sensor asked for it
             planes["depth"] = protocol.depth_f32(np.where(np.isfinite(depth_out) & (depth_out < depth_max), depth_out,
                                                           np.float32(depth_max)).astype("<f4"))
+        if "instance" in outs:
+            if instance_ids is None:
+                raise RuntimeError("instance output requested without an instance plane")
+            planes["instance"] = protocol.instance_rgba8_from_ids(instance_ids, shape=(self.height, self.width))
         msg = {
             "step_ms": round(step_ms, 1), "read_ms": round(read_ms, 1), "convert_ms": round(convert_ms, 1),
             "subframes": self.rt_subframes, "first": bool(first),
             "fov_y_deg": round(fov_y, 3), "aspect": round(aspect, 4), "focal_mm": round(focal, 4),
             "near": near, "far": far,
         }
+        msg["read_ms_by"] = dict(getattr(self, "last_read_ms", {}))
+        if need_instance:
+            msg["instance_ms"] = round(instance_ms, 2)
+            msg["labels_ms"] = round(labels_ms, 2)
+            msg["instance_px"] = int(self.labels.last_stats.get("instance_px", 0))
+            if self.labels.last_stats.get("unmapped_uid_px"):
+                msg["instance_unknown_px"] = int(self.labels.last_stats["unmapped_uid_px"])
         if self.stale_depth_debug:
             msg["depth_stale"] = depth_stale
-        params, blobs = protocol.build_result(request, planes, depth_max=depth_max, timing=msg)
+        params, blobs = protocol.build_result(request, planes, labels=labels, depth_max=depth_max, timing=msg)
         elapsed = (time.perf_counter() - t_capture) * 1000.0
         self.captures += 1
         if first or self.first_capture_ms is None:

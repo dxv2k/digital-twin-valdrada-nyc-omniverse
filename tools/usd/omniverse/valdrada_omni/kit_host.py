@@ -45,7 +45,7 @@ from valdrada_omni import scene as scene_mod        # noqa: E402
 from valdrada_omni.client import RendererClient     # noqa: E402
 from valdrada_omni.actors import TRAIN_BYTES, VEHICLE_BYTES, WALKER_BYTES   # noqa: E402
 
-SERVED = ("rgb", "depth", "semantic")
+SERVED = capture_mod.SERVED              # rgb, semantic, instance, depth, labels (labels.py serves the last two)
 IDLE_UPDATE_S = 0.2          # Kit idle frame period: one discarded render product frame per ~200 ms
 
 
@@ -72,12 +72,18 @@ class Host:
         self.probe_id: int | None = None          # the newest API-spawned vehicle (the check's taxi)
         self.repaints = 0
         self.peak: dict = {}                      # per (kind, paint) bucket high-water (the pool's bound)
+        self.last_table = None
+        self._labels_dirty = True
 
     # ---------------------------------------------------------------- messages
     def on_hello(self, hello) -> None:
         self.hello = hello
         names = {int(row["id"]): str(row["name"]) for row in hello.classes if "id" in row and "name" in row}
         by_name = {name: cid for cid, name in names.items()}
+        if names:
+            self.capturer.by_id = dict(names)
+            self.capturer.by_name = dict(by_name)
+            self.capturer.sky_id = int(by_name.get("sky", self.capturer.sky_id))
         missing = [name for name in ("building", "road", "sidewalk") if name not in by_name]
         self.log(f"hello      : {hello.protocol} api {hello.api_version}; {len(names)} classes, "
                  f"{len(hello.vehicle_kinds)} vehicle kinds, {len(hello.walker_variants)} walker variants, "
@@ -94,6 +100,9 @@ class Host:
             self.walkers.set_variants(hello.walker_variants)
             self.log(f"walkers    : {len(hello.walker_variants)} walker variants registered "
                      f"({sum(1 for v in hello.walker_variants if str(v.get('body', '')).startswith('RB_'))} Rocketbox)")
+        self.capturer.labels.configure(hello)
+        self.log(f"labels     : {len(self.capturer.labels.kind_sizes)} vehicle kinds sized, "
+                 f"{len(self.capturer.labels.classes)} classes for the label block")
 
     def on_load(self, load) -> dict:
         self.loads += 1
@@ -109,6 +118,8 @@ class Host:
         moved = len(getattr(table.diff, "moved", ()) or ()) if table.diff is not None else 0
         frame = getattr(table.diff, "frame", 0)
         if self.pool is None:
+            self.last_table = table
+            self._labels_dirty = True
             if self.states == 1 or self.states % self.state_every == 0 or counts != self.last_counts:
                 self.last_counts = counts
                 self.log(f"state      : #{self.states} frame={frame} moved={moved} "
@@ -136,6 +147,8 @@ class Host:
             if wsync is not None:
                 wsync()                              # same build-then-attach rule for the walker fabric writer
             t_w1 = time.perf_counter()
+        self.last_table = table
+        self._labels_dirty = True
         elapsed = (time.perf_counter() - t0) * 1000.0
         block = getattr(table, "block", None)
         state_bytes = 0
@@ -288,6 +301,10 @@ class Host:
         return (time.perf_counter() - t0) * 1000.0
 
     def _on_capture(self, request):
+        outs = {str(o) for o in getattr(request, "outputs", ())}
+        if outs & {"instance", "labels"} and self._labels_dirty and self.last_table is not None:
+            self.capturer.labels.update(self.pool, self.walkers, self.last_table)
+            self._labels_dirty = False
         cull = None
         t_cull0 = time.perf_counter()
         wcull = None
@@ -313,6 +330,8 @@ class Host:
                      f"total_ms={(time.perf_counter() - t0) * 1000.0:.1f} cull_ms={cull_ms:.2f} "
                      f"settle={settle_ms:.1f} "
                      f"step={timing.get('step_ms')} read={timing.get('read_ms')} convert={timing.get('convert_ms')} "
+                     f"instance={timing.get('instance_ms')} labels={timing.get('labels_ms')} "
+                     f"instance_px={timing.get('instance_px')} "
                      f"ground_ms={timing.get('ground_ms')} subframes={timing.get('subframes')} "
                      f"drawn={cull['drawn']} culled={cull['culled']} changed={cull['changed']} "
                      f"tris={self.pool.drawn_triangles()}"
@@ -389,6 +408,11 @@ def parse_args(argv=None) -> argparse.Namespace:
     ap.add_argument("--renderer-ground-labels", action="store_true",
                     help="keep the renderer's own ground classes and tell the core (ground_classes: renderer), so the "
                          "core adds no depth and fills nothing; also $VALDADA_RENDERER_GROUND_LABELS=1")
+    ap.add_argument("--label-source", choices=("instance", "semantic"), default="instance",
+                    help="instance: instance_id_segmentation_fast (default); semantic: experimental one-annotator "
+                         "class+valdrada_key path")
+    ap.add_argument("--amodal-cuboid", action="store_true",
+                    help="opt in to the experimental projected-cuboid amodal fields (hello amodal:true)")
     ap.add_argument("--cull-frustum", action=argparse.BooleanOptionalAction, default=True,
                     help="hide vehicles whose bounding sphere is outside the capture camera's frustum (default on; "
                          "exact: a hidden prim has no projection in the image)")
@@ -478,7 +502,8 @@ def main(argv=None) -> int:
     elif not args.no_actors:
         _log("walkers    : disabled (--no-walkers)")
 
-    capturer = capture_mod.Capturer(log=_log, rt_subframes=args.subframes)
+    capturer = capture_mod.Capturer(log=_log, rt_subframes=args.subframes, label_source=args.label_source,
+                                    amodal_enabled=args.amodal_cuboid)
     capturer.attach_stage(stage)
     if args.no_scene or not capturer.pose_from_scene_camera():
         _log("capture    : no /Cam in the stage; warm-up from the capture camera's default pose")
@@ -489,7 +514,7 @@ def main(argv=None) -> int:
     host = Host(capturer, pool=pool, writer=writer, walkers=walkers, log=_log, state_every=args.state_every)
     _log_sim_inventory(stage, pool=pool, walkers=walkers)
     client = RendererClient(args.host, args.port, handlers=host, outputs=list(SERVED),
-                            renderer="omniverse", log=_log)
+                            renderer="omniverse", amodal=bool(args.amodal_cuboid), log=_log)
     if scene_mod.renderer_ground_labels():
         scene_mod.hello_with_renderer_ground_labels(client)
         _log("renderer   : --renderer-ground-labels: hello says ground_classes renderer (the core fills nothing)")
