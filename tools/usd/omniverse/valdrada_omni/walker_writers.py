@@ -568,6 +568,14 @@ class FabricSkelWriter(SkelWriter):
             self._replay_current()
         self.sync_ms = (time.perf_counter() - t0) * 1000.0
 
+    def attach_pending(self) -> bool:
+        """A new walker prim (or a Fabric fallback) is waiting for the attach `sync()` performs."""
+        return self._ustage is None or bool(self._pending_attach)
+
+    def needs_render(self) -> bool:
+        """True when the pending attach needs the new prims to go through one render first (S3's rule)."""
+        return self.attach_pending() and self._renders <= self._dirty_at
+
     def rendered(self) -> None:
         self._renders += 1
 

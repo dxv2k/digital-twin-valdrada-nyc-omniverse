@@ -127,7 +127,63 @@ def open_stage(ctx, simulation_app, path: Path, *, log=print, timeout: float = 1
         log(f"stage      : loads still reported after {timeout:.0f} s; continuing")
     log(f"stage      : open after {time.perf_counter() - t0:.1f} s "
         f"(loader waited at least 5 s, {quiet} quiet updates; {time.monotonic() - started:.1f} s)")
+    release_recorded_sim(stage, log=log)
     return stage
+
+# ---------------------------------------------------------------- the recorded take in /Sim
+SIM_PATH = "/Sim"
+RECORDED_CONTAINERS = ("Vehicles", "Pedestrians", "Signals", "Prototypes", "Trains", "Boats")
+
+def release_recorded_sim(stage, *, log=print) -> dict:
+    """Remove the recorded take from the live stage, keeping /Sim (and the pools' future roots) in place.
+
+    `out/usd/scene.usda` puts `prepend references = @./sim/sim.usda@` on /Sim: a recorded core run (vehicles and
+    pedestrians with per-frame timeSamples, signal spheres, the prototype library). The windows draw their own actors
+    into /Sim/Vehicles and /Sim/Walkers, so leaving that reference composed would draw the recording too — static or
+    looping recorded bodies on top of the pool's, and at the same `V<id>`/`P<id>` paths where the ids coincide.
+
+    The session layer gets an explicit empty `references` list op on /Sim. That is stronger than the root layer's
+    prepend, so the whole recorded subtree (with its timeSamples) leaves the composition while /Sim stays an empty
+    Xform for the pools to fill. Nothing is written to the read-only export, and no recorded prim is left to collide
+    with a pool prim. Must run before the pools create /Sim/Vehicles and /Sim/Walkers.
+
+    Returns {"recorded": {container: direct child count}, "cleared": bool, "removed": [paths that existed before]}.
+    """
+    from pxr import Sdf, Usd
+
+    sim = stage.GetPrimAtPath(SIM_PATH)
+    if not sim:
+        log("sim        : no /Sim prim; nothing recorded to release")
+        return {"recorded": {}, "cleared": False, "removed": []}
+    recorded = {child.GetName(): len(child.GetChildren()) for child in sim.GetChildren()}
+    removed = []
+    for name in RECORDED_CONTAINERS:
+        prim = stage.GetPrimAtPath(f"{SIM_PATH}/{name}")
+        if prim:
+            removed.append(f"{SIM_PATH}/{name}")
+    if not recorded:
+        log("sim        : /Sim is empty; nothing recorded to release")
+        return {"recorded": {}, "cleared": False, "removed": []}
+
+    session = stage.GetSessionLayer()
+    with Usd.EditContext(stage, session):
+        spec = Sdf.CreatePrimInLayer(session, SIM_PATH)
+        op = Sdf.ReferenceListOp()
+        op.explicit = True
+        op.explicitItems = []                            # USDA: references = None
+        spec.SetInfo("references", op)
+        if not sim.IsActive():
+            sim.SetActive(True)
+
+    # open_stage runs before the pools, so anything still under /Sim came from the recording.
+    leftovers = [f"{SIM_PATH}/{name}" for name in RECORDED_CONTAINERS
+                 if stage.GetPrimAtPath(f"{SIM_PATH}/{name}")]
+    if leftovers:
+        raise RuntimeError("the recorded /Sim take is still composed after clearing its reference: "
+                           + ", ".join(leftovers) + " — the pools would draw on top of it")
+    log(f"sim        : released the recorded /Sim reference; removed {', '.join(removed) or 'nothing'}; "
+        f"recorded children {recorded}; /Sim kept as the pools' root")
+    return {"recorded": recorded, "cleared": True, "removed": removed}
 
 # ---------------------------------------------------------------- the semantic uid budget
 SEMANTIC_UID_LIMIT = 0xFFFD      # omni.syntheticdata's SdStageSemanticInstanceMapping allocates uint16 uids up to this
@@ -162,7 +218,7 @@ def semantic_instances(stage) -> tuple[dict[str, int], dict[str, list]]:
     """class name -> semantic-instance count (labelled prims plus the instances of labelled PointInstancers).
 
     omni.syntheticdata's stage mapping needs one uid per semantic instance, so a labelled PointInstancer's whole
-    instance list counts, not just its own prim: the 24-tile scene spends 135,376 uids that way.
+    instance list counts, not just its own prim: the 24-tile scene spends 137,774 uids that way.
     """
     from pxr import UsdGeom
 

@@ -120,7 +120,7 @@ It
   `BACKGROUND` over no geometry → 1 `sky` and `UNLABELLED`/unknown → 0. `semanticTypes: ["class"]` is passed so the
   second `Roof` semantics instance is not merged into the class label.
 * **Semantic uid budget.** omni.syntheticdata 0.6.10's `SdStageSemanticInstanceMapping` numbers every semantic
-  instance with a uint16 uid (the table stops at `0xfffd`), stage-wide. The 24-tile stage has 135,376 semantic
+  instance with a uint16 uid (the table stops at `0xfffd`), stage-wide. The 24-tile stage has 137,774 semantic
   instances (18,796 labelled prims plus 118,978 PointInstancer instances), so the table overflows; the node then logs
   `number of semantics is greater than the maximum number of uids`, produces no label map, and the render product's
   OGN graph writes *nothing* — rgb, depth and semantic all come back empty. That was M0's empty-capture failure, not
@@ -128,7 +128,7 @@ It
   `scene.fit_semantic_budget()` walks the stage, counts the instances per class and releases the labels of the classes
   that do not fit, biggest first, by removing `SemanticsAPI` in the session layer (the exported stage is untouched).
   On this stage it releases `roof_structure`: 1,006 rooftop AC/vent point instancers, 90,092 instances, which then
-  render as class 0 (unlabelled); 45,284 instances remain, inside the 65,533-uid space. The semantic-filter API is not
+  render as class 0 (unlabelled); 47,368 instances remain, inside the 65,533-uid space. The semantic-filter API is not
   a workaround: with the instance-mapping *and* default predicates both set to `class: * & !roof_structure`, the table
   still overflowed (measured), because the uids are allocated before the filters apply.
 * **Ground classes from the core** (proposal section 4.3). The export labels `/World/Tiles/T*/Ground/Asphalt`

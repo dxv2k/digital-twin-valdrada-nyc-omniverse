@@ -437,6 +437,7 @@ class FabricWriter(PoseWriter):
         self._active: set[str] = set()
         self._pivots: dict[str, list[tuple[str, np.ndarray]]] = {}
         self._batches: list = []                   # pose batches buffered while Fabric has no handles, replayed in order
+        self._latest: dict[str, tuple] = {}        # newest pose per path, replayed for every active prim after an attach
         self._rehydrate: set[str] = set()          # re-shown prims to re-resolve without a full re-attach
         self.reuse_ok = 0                          # re-shown prims resolved in the current Fabric snapshot
         self.reuse_fallbacks = 0                   # re-shown prims Fabric had dropped -> full re-attach
@@ -512,7 +513,28 @@ class FabricWriter(PoseWriter):
                 batches, self._batches = self._batches, []
                 for batch in batches:             # in order: a later batch (a re-shown prim) wins over an older one
                     self._write_batch(*batch)
+            self._replay_latest()
         self.sync_ms = (time.perf_counter() - t0) * 1000.0
+
+    def _replay_latest(self) -> None:
+        """Write the newest pose of every active prim after an attach (fresh attributes start at their USD pose)."""
+        keys = [p for p in self._order if p in self._active and p in self._latest]
+        if not keys:
+            return
+        rows = [self._latest[p] for p in keys]
+        pos = np.array([r[0] for r in rows], dtype=np.float64).reshape(-1, 3)
+        quat = np.array([r[1] for r in rows], dtype=np.float64).reshape(-1, 4)
+        spin = np.array([r[2] for r in rows], dtype=np.float64).reshape(-1, 4)
+        steer = np.array([r[3] for r in rows], dtype=np.float64).reshape(-1, 2)
+        self._write_batch(keys, pos, quat, spin, steer)
+
+    def attach_pending(self) -> bool:
+        """A genuinely new prim is waiting for the re-attach `sync()` performs."""
+        return bool(self._pending_attach)
+
+    def needs_render(self) -> bool:
+        """True when the pending attach needs the new prims to go through one render first (S3's rule)."""
+        return bool(self._pending_attach) and self._renders <= self._dirty_at
 
     def rendered(self) -> None:
         """The host calls this after every rendered frame (a capture's step or an idle update)."""
@@ -622,6 +644,10 @@ class FabricWriter(PoseWriter):
         steer = np.asarray(wheel_steer, dtype=np.float64).reshape(-1, 2)
         if not (len(pos) == len(quat) == len(spin) == len(steer) == n):
             raise ValueError(f"{n} paths but pos {len(pos)}, quat {len(quat)}, spin {len(spin)}, steer {len(steer)}")
+        for j, key in enumerate(keys):
+            # A re-attach creates fresh Fabric attributes: sync() must replay the newest pose of EVERY active prim,
+            # not only this tick's changed batch, or a prim skipped as unchanged reverts to its USD pose.
+            self._latest[key] = (pos[j].copy(), quat[j].copy(), spin[j].copy(), steer[j].copy())
         if self._ustage is not None and self._rehydrate and not self._pending_attach:
             self._rehydrate_handles()
         if self._ustage is None or self._pending_attach:

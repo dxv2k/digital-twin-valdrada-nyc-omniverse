@@ -14,6 +14,7 @@ output this milestone does not draw (`instance`, `labels`, `albedo`, `normal`) i
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 
@@ -30,6 +31,10 @@ H_APERTURE = 20.955          # mm; S1's camera (fov_y 55 deg on 1280x720 gave fx
 DEFAULT_SIZE = (1280, 720)
 DEFAULT_NEAR = 0.1
 DEFAULT_FAR = 20000.0
+
+# Debug-only: serve the previous capture's depth buffer instead of the current one, so check_step0's negative
+# control can prove its classifier reports a lag (set inside the Kit host as VALDADA_DEBUG_STALE_DEPTH=1).
+STALE_DEPTH_ENV = "VALDADA_DEBUG_STALE_DEPTH"
 
 
 def _frame_ok(data: dict) -> bool:
@@ -76,6 +81,10 @@ class Capturer:
         self.warmup_ms: float | None = None
         self.first_capture_ms: float | None = None
         self.captures = 0
+        self.stale_depth_debug = os.environ.get(STALE_DEPTH_ENV, "").strip().lower() in ("1", "true", "yes", "on")
+        self._prev_depth: np.ndarray | None = None
+        if self.stale_depth_debug:
+            self.log(f"capture     : DEBUG {STALE_DEPTH_ENV}=1: depth is served one capture behind")
 
     # ---------------------------------------------------------------- Kit setup
     def attach_stage(self, stage) -> None:
@@ -90,6 +99,12 @@ class Capturer:
         op = cam.AddTransformOp()
         self.camera = cam
         self.xform_attr = op.GetAttr()
+
+    def _validate_size(self, width: int, height: int, label: str) -> None:
+        if width <= 0 or height <= 0:
+            raise ValueError(f"{label}: size {width}x{height}")
+        if width > self.max_size[0] or height > self.max_size[1]:
+            raise ValueError(f"{label}: {width}x{height} above max {self.max_size[0]}x{self.max_size[1]}")
 
     def _ensure_product(self, width: int, height: int) -> None:
         import omni.replicator.core as rep
@@ -168,6 +183,29 @@ class Capturer:
         return self.warmup_ms
 
     # ---------------------------------------------------------------- per-capture Kit calls
+    def settle(self, width: int, height: int) -> float:
+        """Render one throwaway frame so newly created prims have been through a render before Fabric attaches them.
+
+        `FabricWriter`/`FabricSkelWriter` only see prims that existed when `Usd.Stage.Attach` ran, and S3 requires
+        that attach after the prims have been rendered once. A capture's own step is the first render of a just-added
+        prim, so an attach after it cannot put the prim in that capture (the conformance run's one-frame miss). The
+        host calls this before the capture's own step, then `writer.rendered()` + `writer.sync()`; the attach replays
+        every active prim's newest pose, so the capture that follows draws the prim at the tick's pose. On a new
+        render product this is also its warm-up render, not an extra one.
+        """
+        t0 = time.perf_counter()
+        self._validate_size(int(width), int(height), "settle")
+        created = self.rp is None or (int(width), int(height)) != (self.width, self.height)
+        self._ensure_product(int(width), int(height))
+        if created:
+            self.new_product = False               # this step is the new product's warm-up; __call__ must not repeat
+        self._step()
+        ms = (time.perf_counter() - t0) * 1000.0
+        if created:
+            self.warmup_ms = ms
+            self.log(f"capture    : settle render on a new {self.width}x{self.height} product ({ms:.0f} ms)")
+        return ms
+
     def _step(self) -> None:
         import omni.replicator.core as rep
         rep.orchestrator.step(rt_subframes=self.rt_subframes, pause_timeline=True, delta_time=0.0)
@@ -251,11 +289,7 @@ class Capturer:
             return CaptureReply(protocol.error_result_params(
                 request.capture, "unsupported_output",
                 f"M0 serves {', '.join(SERVED)}; asked for {', '.join(unsupported)}", frame=request.frame), [])
-        if request.width <= 0 or request.height <= 0:
-            raise ValueError(f"capture {request.capture}: size {request.width}x{request.height}")
-        if request.width > self.max_size[0] or request.height > self.max_size[1]:
-            raise ValueError(f"capture {request.capture}: {request.width}x{request.height} above max "
-                             f"{self.max_size[0]}x{self.max_size[1]}")
+        self._validate_size(int(request.width), int(request.height), f"capture {request.capture}")
 
         self._ensure_product(int(request.width), int(request.height))
         first = self.new_product
@@ -292,6 +326,13 @@ class Capturer:
                 raw_depth = np.asarray(data["depth"], dtype=np.float32).reshape(self.height, self.width)
                 depth_max = float(far)
                 cls = self._class_plane(data["semantic"], raw_depth, depth_max)
+                depth_out = raw_depth
+                depth_stale = False
+                if self.stale_depth_debug:
+                    prev, self._prev_depth = self._prev_depth, raw_depth.copy()
+                    if prev is not None and prev.shape == raw_depth.shape:
+                        depth_out = prev
+                        depth_stale = True
                 convert_ms = (time.perf_counter() - t_conv0) * 1000.0
             except Exception as exc:                          # noqa: BLE001 - retry the render, then propagate
                 last_exc = exc
@@ -303,7 +344,7 @@ class Capturer:
             raise last_exc
         planes = {"rgb": protocol.rgba8(rgba), "semantic": protocol.class_u8(cls)}
         if "depth" in outs:                       # the core's ground fill or a depth sensor asked for it
-            planes["depth"] = protocol.depth_f32(np.where(np.isfinite(raw_depth) & (raw_depth < depth_max), raw_depth,
+            planes["depth"] = protocol.depth_f32(np.where(np.isfinite(depth_out) & (depth_out < depth_max), depth_out,
                                                           np.float32(depth_max)).astype("<f4"))
         msg = {
             "step_ms": round(step_ms, 1), "read_ms": round(read_ms, 1), "convert_ms": round(convert_ms, 1),
@@ -311,6 +352,8 @@ class Capturer:
             "fov_y_deg": round(fov_y, 3), "aspect": round(aspect, 4), "focal_mm": round(focal, 4),
             "near": near, "far": far,
         }
+        if self.stale_depth_debug:
+            msg["depth_stale"] = depth_stale
         params, blobs = protocol.build_result(request, planes, depth_max=depth_max, timing=msg)
         elapsed = (time.perf_counter() - t_capture) * 1000.0
         self.captures += 1

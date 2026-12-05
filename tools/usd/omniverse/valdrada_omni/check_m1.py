@@ -33,7 +33,7 @@ the hello says `ground_classes renderer`, so the core adds no depth and fills no
 proposal's default instead. `--aa` (default off) / `--dlss` (default 0) set the S1-measured RTX settings; the run
 also measures the moving taxi's RGB ghost trail between consecutive ticks (`--ghost` frames saved) to justify the AA
 choice. Saves rgb / semantic / depth / annotated / ghost PNGs under out/spikes/m1/ and stops the container and core.
-`--render-radius` sets the core's VALDADA_RENDER_RADIUS for the run (the M1 check itself is the default 300 m).
+`--render-radius` sets the core's VALDRADA_RENDER_RADIUS for the run (the M1 check itself is the default 300 m).
 
 The renderer runs with the pool's view cull (`--frustum-cull`, default on): a vehicle whose bounding sphere is entirely
 outside the capture camera's frustum is hidden (`visibility`) and skipped in the pose write, and re-shown with its kept
@@ -509,7 +509,7 @@ def main(argv=None) -> int:
                     help="the pool-write p50 bar this run is judged against (the proposal's S3 bar is 10 ms; printed "
                          "with the measured number, never silently relaxed)")
     ap.add_argument("--render-radius", type=float, default=0.0,
-                    help="the core's VALDADA_RENDER_RADIUS in metres (0 = the core's own 300 m default; a smaller "
+                    help="the core's VALDRADA_RENDER_RADIUS in metres (0 = the core's own 300 m default; a smaller "
                          "region is a lever for the core/transport share of the tick, measured and reported)")
     ap.add_argument("--renderer-arg", action="append", default=[],
                     help="extra kit_host argument (repeatable)")
@@ -583,12 +583,12 @@ def main(argv=None) -> int:
         env = os.environ.copy()
         env.pop("DISPLAY", None)
         if args.render_radius and args.render_radius > 0:
-            env["VALDADA_RENDER_RADIUS"] = f"{args.render_radius:g}"
+            env["VALDRADA_RENDER_RADIUS"] = f"{args.render_radius:g}"
         cmd = ["node", str(REPO / "tools/core/serve.mjs"), "--port", str(args.port), "--host", "127.0.0.1",
                "--start-lat", "40.80955", "--start-lon", "-73.95905", "--seed", "1", "--idle-fps", "0"]
         log("core       : " + " ".join(cmd)
-            + (f"  (VALDADA_RENDER_RADIUS={args.render_radius:g})" if args.render_radius else
-               "  (VALDADA_RENDER_RADIUS unset: the core's 300 m)"))
+            + (f"  (VALDRADA_RENDER_RADIUS={args.render_radius:g})" if args.render_radius else
+               "  (VALDRADA_RENDER_RADIUS unset: the core's 300 m)"))
         core = subprocess.Popen(cmd, cwd=str(REPO), stdout=logf, stderr=subprocess.STDOUT, env=env,
                                 start_new_session=True)
 
@@ -1175,7 +1175,7 @@ def main(argv=None) -> int:
         print()
         print("=== summary ===")
         print(f"{'core':<18}node tools/core/serve.mjs --port {args.port} --seed 1 --idle-fps 0"
-              + (f" (VALDADA_RENDER_RADIUS={args.render_radius:g} m)" if args.render_radius else ""))
+              + (f" (VALDRADA_RENDER_RADIUS={args.render_radius:g} m)" if args.render_radius else ""))
         print(f"{'renderer':<18}{json.dumps(renderer_info)}")
         print(f"{'settings':<18}aa {args.aa}, dlss {args.dlss}, rt_subframes {args.subframes}; cull frustum "
               f"{args.frustum_cull} distance {args.cull_distance:g} m; write bar {args.write_budget_ms:g} ms")

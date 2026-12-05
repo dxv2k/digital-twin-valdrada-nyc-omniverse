@@ -165,7 +165,7 @@ def main(argv=None) -> int:
         env = os.environ.copy()
         env.pop("DISPLAY", None)
         if args.render_radius and args.render_radius > 0:
-            env["VALDADA_RENDER_RADIUS"] = f"{args.render_radius:g}"
+            env["VALDRADA_RENDER_RADIUS"] = f"{args.render_radius:g}"
         cmd = ["node", str(REPO / "tools/core/serve.mjs"), "--port", str(args.port), "--host", "127.0.0.1",
                "--start-lat", "40.80955", "--start-lon", "-73.95905", "--seed", "1", "--idle-fps", "0",
                "--pedestrians", "photoreal"]

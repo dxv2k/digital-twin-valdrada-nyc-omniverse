@@ -255,6 +255,38 @@ class Host:
             self.log("capture failed:\n" + traceback.format_exc())
             raise
 
+    def _settle_attach(self, request) -> float:
+        """Render the just-added prims once and attach Fabric before the capture's own render (F3).
+
+        `FabricWriter`/`FabricSkelWriter` attach after the prims have been through one render (S3's crash-free
+        build-then-attach rule), and an attach only sees prims that existed when it ran. Without this, the capture of
+        the tick that added an actor is that first render, so it cannot contain the actor and the next tick can. One
+        throwaway render plus the attach here keeps the rule and puts the new prim in this tick's capture; the attach
+        replays every active prim's newest pose (a re-attach creates fresh Fabric attributes). Costs one render only
+        while a writer reports a pending new prim.
+        """
+        writers = [w for w in (self.writer, getattr(self.walkers, "writer", None)) if w is not None]
+        pending = [w for w in writers if getattr(w, "attach_pending", None) and w.attach_pending()]
+        if not pending:
+            return 0.0
+        t0 = time.perf_counter()
+        if any(getattr(w, "needs_render", None) and w.needs_render() for w in pending):
+            try:
+                settle = getattr(self.capturer, "settle", None)
+                if settle is not None:
+                    settle(int(request.width), int(request.height))
+            except Exception as exc:                     # noqa: BLE001 - a settle failure must not lose the capture
+                self.log(f"capture    : settle render failed ({exc!r}); capturing without the pre-attach")
+            else:
+                for w in writers:                        # every rendered frame is counted by every writer
+                    if hasattr(w, "rendered"):
+                        w.rendered()
+        for w in pending:
+            sync = getattr(w, "sync", None)
+            if sync is not None:
+                sync()
+        return (time.perf_counter() - t0) * 1000.0
+
     def _on_capture(self, request):
         cull = None
         t_cull0 = time.perf_counter()
@@ -267,6 +299,7 @@ class Host:
                 if self.walkers is not None:
                     wcull = self.walkers.apply_cull(getattr(request, "camera", None))
         cull_ms = (time.perf_counter() - t_cull0) * 1000.0
+        settle_ms = self._settle_attach(request)
         t0 = time.perf_counter()
         reply = self.capturer(request)
         if self.writer is not None and hasattr(self.writer, "rendered"):
@@ -278,6 +311,7 @@ class Host:
             timing = (reply.params or {}).get("timing") or {}
             self.log(f"m1capture frame={getattr(request, 'frame', 0)} capture={getattr(request, 'capture', 0)} "
                      f"total_ms={(time.perf_counter() - t0) * 1000.0:.1f} cull_ms={cull_ms:.2f} "
+                     f"settle={settle_ms:.1f} "
                      f"step={timing.get('step_ms')} read={timing.get('read_ms')} convert={timing.get('convert_ms')} "
                      f"ground_ms={timing.get('ground_ms')} subframes={timing.get('subframes')} "
                      f"drawn={cull['drawn']} culled={cull['culled']} changed={cull['changed']} "
@@ -310,6 +344,23 @@ class Host:
     def on_error(self, err) -> None:
         self.log(f"core error : {err.code}: {err.message or ''}")
 
+
+def _log_sim_inventory(stage, *, pool=None, walkers=None) -> None:
+    """One line of evidence that /Sim holds only the live pools (the recorded take is gone)."""
+    sim = stage.GetPrimAtPath("/Sim")
+    if not sim:
+        _log("sim        : /Sim absent (no pool root)")
+        return
+    parts = []
+    for child in sim.GetChildren():
+        active = sum(1 for grandchild in child.GetChildren() if grandchild.IsActive())
+        parts.append(f"{child.GetName()}({active} active children)")
+    recorded = [name for name in ("Pedestrians", "Signals", "Prototypes", "Trains", "Boats")
+                if stage.GetPrimAtPath(f"/Sim/{name}")]
+    _log("sim        : /Sim children " + (", ".join(parts) or "none")
+         + f"; recorded containers still composed: {recorded or 'none'}"
+         + (f"; vehicle root {pool.root_path}" if pool is not None else "")
+         + (f"; walker root {walkers.root_path}" if walkers is not None else ""))
 
 def parse_args(argv=None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -436,6 +487,7 @@ def main(argv=None) -> int:
     capturer.warmup(args.width, args.height)
 
     host = Host(capturer, pool=pool, writer=writer, walkers=walkers, log=_log, state_every=args.state_every)
+    _log_sim_inventory(stage, pool=pool, walkers=walkers)
     client = RendererClient(args.host, args.port, handlers=host, outputs=list(SERVED),
                             renderer="omniverse", log=_log)
     if scene_mod.renderer_ground_labels():

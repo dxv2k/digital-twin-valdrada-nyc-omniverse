@@ -17,6 +17,7 @@ Python 3.10, numpy and the standard library only. `tools/usd/omniverse/valdrada_
 | `client.py` | `RendererClient`: sends `render.hello`, answers `render.load` with `render.loaded` (echoing `seq`, pending from `on_load`, 0 by default), decodes `render.state` into the table and calls `on_state`, answers `render.capture` from `on_capture` with `render.result`; `SolidCapture` is the stub handler that returns synthetic planes. |
 | `__main__.py` | `python -m valdrada_omni --host 127.0.0.1 --port 2000` runs the client with the stub handler. |
 | `check_against_core.py` | starts the real headless core on port 2012, attaches this client, drives a taxi + RGB camera through the Python API and asserts hello, load, state and capture behaviour end to end. |
+| `check_unsupported_outputs.py` | starts the real headless core on port 2061 and checks the documented failure for an output the renderer does not serve: with rgb/depth/semantic only, `world.tick()` raises `needs_renderer` for instance/bounding-box sensors while the served sensors still deliver, and a renderer that serves everything is unchanged. |
 
 `handlers` may be a dict or an object with any of `on_hello`, `on_load`, `on_state`, `on_capture`, `on_error`.
 

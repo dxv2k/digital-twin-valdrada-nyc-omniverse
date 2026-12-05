@@ -467,7 +467,7 @@ distribution is still printed (and the frames annotated) as information; it is n
   +28/+60 ms for 1/2 and no class benefit.
 * **The other 109 ms is not the renderer.** It is the core's sim step (634 vehicles + 520 walkers), the state build
   and transport, the host's request/reply and the client's state decode; the ATRK blob is only 31 KiB, so the wire
-  size is not the cost. `VALDADA_RENDER_RADIUS=120` (60 ticks, same everything else) did not change the actor set or the transport: live max stayed **634**, the state block **31.4 KiB**, tick p50 **219** vs 216 ms (core/transport 106 vs 109, p95 151 vs 173); its p95 was 287 ms over 60 ticks, which is not comparable with the 200-tick 334 ms. The 467 parked vehicles are inside even the +50 m parked band and the block's moving traffic is already within the smaller region, so a smaller core region is **not** a lever for the M1 layout; the core default stays 300 m.
+  size is not the cost. `VALDADA_RENDER_RADIUS=120` [INVALID: the check exported a misspelt variable; the core reads `VALDRADA_RENDER_RADIUS`, so this run used the 300 m default and the conclusion below is unproven; spelling fixed 2026-12-05, not re-measured] (60 ticks, same everything else) did not change the actor set or the transport: live max stayed **634**, the state block **31.4 KiB**, tick p50 **219** vs 216 ms (core/transport 106 vs 109, p95 151 vs 173); its p95 was 287 ms over 60 ticks, which is not comparable with the 200-tick 334 ms. The 467 parked vehicles are inside even the +50 m parked band and the block's moving traffic is already within the smaller region, so a smaller core region is **not** a lever for the M1 layout; the core default stays 300 m.
 * **Tick p95 334 ms > 250 ms.** The 250 ms bar is M0's; M1 at this scene cannot meet it with the cheapest ghost-free
   setting: p50 216 ms is inside, but the core/transport tail (p95 173 ms) plus the capture tail push p95 over. k=2
   made it worse, not better.
@@ -516,3 +516,113 @@ Recommended settings for the Kit host: `--writer fabric`, `--subframes 1`, `--aa
 (distance 0), `VehiclePool(batch=4)` with the 1 mm / 0.01 deg pose gate, wheel ops in degrees, `FabricWriter.sync()`
 after the session-layer edit context, `--/omnihydra/useFastSceneDelegate=true`, and `--write-budget-ms 10` (the bar is
 printed with the measurement).
+
+## Step 0: depth frame identity and first capture after a spawn (2026-12-06)
+
+`check_step0.py` (new) starts the real core on 2060 and Kit in container `step0` (full `out/usd/scene.usda`, vehicle
+and walker pools on, `--renderer-ground-labels`, AA off, DLSS 0), drives the Python API, and stops both. It answers
+the two P1 Step-0 questions; the final runs pass 10/10 checks at both subframe counts.
+
+```bash
+cd /tmp
+~/.local/bin/uv run --no-config --no-project --with numpy python -u \
+    /media/ubuntu_data/self-project/valdrada/tools/usd/omniverse/valdrada_omni/check_step0.py --subframes 2
+# and once with --subframes 1
+# then the negative control: the check must FAIL the depth check and pass only when it reports LAGS
+~/.local/bin/uv run --no-config --no-project --with numpy python -u \
+    /media/ubuntu_data/self-project/valdrada/tools/usd/omniverse/valdrada_omni/check_step0.py \
+    --subframes 2 --negative-control
+```
+
+### (1) Depth is frame-exact through the Python API (parity test (c))
+
+The camera group (rgb + semantic + depth at one pose, so the core answers them with ONE render.capture) looks
+straight down from 55 m over Amsterdam's approach. An API taxi is teleported with `set_transform` around three
+non-collinear positions before each of 6 captures (B, C, A, B, C, A): B is 24 m ahead of A, and C is 12 m ahead and
+6 m to the side of A (13.4 m from both A and B). All three positions are in view, so a one- or two-capture lag lands
+the earlier capture's taxi outside the current position's crop. Per tick the check measures, in the crop around the
+CURRENT and the PREVIOUS projected position: semantic `car` pixels, depth pixels nearer than the road by 0.35 m,
+their overlap (`class_in_near`), and the RGB change inside the current semantic mask. The pass condition is strict:
+every requested tick must be captured (no dropped tick) and every verdict must be `depth=same`. `--negative-control`
+reruns the same measurement with `VALDADA_DEBUG_STALE_DEPTH=1` in the Kit host, which makes `capture.py` serve the
+previous capture's depth buffer; the control passes only when the check reports `depth=LAGS` on every tick. The
+renderer's own state read-back is compared too: the core sends `render.state` for frame N after capture N and before
+capture N+1 (the same offset as `m1add frame=1619` before `capture 1620` in `README_conformance.md`), so capture F
+must render state F-1.
+
+| rt_subframes | depth=same | depth lags | all planes lag | semantic current | class_in_near | rgb change (current / previous mask) |
+|---:|---:|---:|---:|---:|---:|---|
+| 2 | 6/6 | 0/6 | 0/6 | 6/6 | 0.99-1.00 every tick | 14.7-50.1 / 8.4-39.0 levels |
+| 1 | 6/6 | 0/6 | 0/6 | 6/6 | 0.99-1.00 every tick | 18.0-52.5 / 14.7-33.8 levels |
+
+`class_in_near = 0.99-1.00` is the decisive number: every semantic car pixel has a depth on the car's own surface.
+A depth plane one capture behind has road at that crop (the taxi moved 13.4-24 m), which the same check reports as
+0.0 and as a large near-mask in the previous crop. The state read-back agrees to **0.001 m** for all six ticks. So
+depth, semantic and rgb are from the same render/tick at both `rt_subframes` values, and the state block is current
+too (the only offset is the core's state/capture frame numbering above). Both runs also report 0 dropped ticks.
+
+**Negative control.** The same subframes-2 run with `VALDADA_DEBUG_STALE_DEPTH=1` (Kit serves the previous capture's
+depth buffer) reports depth=same 0/6, depth=LAGS 6/6, dropped 0/6 and `class_in_near` 0.00-0.03. The depth check
+therefore prints `[FAIL]` by design, the separate control check passes, and the run exits 0 with `RESULT: negative
+control passed — stale depth was reported as depth=LAGS on every tick` (6/7 checks passed). This proves the
+classifier flips on a one-capture lag instead of accepting whatever planes it is given.
+
+**Cause note / what was ruled out.** The S4 rig's "depth one capture late" does not reproduce on this capture path.
+`capture.py` already attaches rgb, `distance_to_image_plane` and `semantic_segmentation` to one render product, calls
+`rep.orchestrator.step(rt_subframes=k)` once per capture, and reads every plane after it; k=1 and k=2 both pass. No
+`app.update()`-first or extra-step workaround is needed, so `capture.py` keeps the one-step-per-capture path and its
+cost for depth. The annotator attach order was left as it was (`rgb`, `depth`, `semantic`); the S4 rig itself was
+not re-run, so the difference from that rig is inferred from this API-path result, not from a direct rig comparison.
+
+### (2) First capture after a spawn now contains the new actor (F3)
+
+The conformance run measured the failure on the old client: `quickstart`'s first saved frame lacks the spawned taxi
+and the next frame has it (`000287.png` / `000288.png`, F3 above). `check_step0.py` reproduces that scenario with a
+second `vehicle.taxi2` (a new pre-created prim path in the pool's batch: `m1add frame=15 actor=104
+path=/Sim/Vehicles/V104`, attach count 1 -> 2) and a `walker.pedestrian.0050`, both at a fixed point in front of the
+camera, and asserts the very next capture.
+
+Fix:
+
+* `capture.Capturer.settle(width, height)` renders one throwaway frame at the capture's product size. On a new
+  render product this is the warm-up render `__call__` would do anyway, not an extra one.
+* `kit_host.Host._settle_attach()` runs before the capture's own step. When a writer reports `attach_pending()` and
+  `needs_render()` (a genuinely new prim that has not been through a render), it settles, calls `rendered()` on every
+  writer (every rendered frame is counted), then `sync()`: the attach happens after the render (S3's build-then-attach
+  safety kept, outside the USD edit context). The capture's own step then draws the new prim at the tick's pose.
+* `writers.FabricWriter._latest` + `_replay_latest()`: an attach creates fresh Fabric attributes, so it replays the
+  newest pose of EVERY active prim, not only the tick's changed batch. Without this part, the spawn's re-attach reset
+  a parked, unchanged taxi's body matrix to `(0,0,0)` and it dropped out of later captures (measured: `bodypos` 0 at
+  frames 16-22 before this part, correct at frame 16+ after it). `walker_writers.FabricSkelWriter` already replays all
+  active walkers (its `_replay_current`); both Fabric writers gained the same `attach_pending()`/`needs_render()`
+  predicates for the host.
+
+Final result at both subframe counts: the new actor has the same pixels on the first and second tick (3621 px for the
+taxi2, 81-84 px for the walker), and the parked probe taxi keeps 3539 px across both spawns' re-attaches. Added cost,
+from the capture-side `settle=` field in `m1capture`:
+
+| rt_subframes | settle captures | settle p50 | settle max | spawn tick (vehicle / walker) | next tick |
+|---:|---:|---:|---:|---:|---:|
+| 2 | 3 | 640.9 ms | 5584.3 ms | 862 / 870 ms | 146 / 150 ms |
+| 1 | 3 | 671.7 ms | 5518.9 ms | 860 / 785 ms | 153 / 133 ms |
+
+The 5.5-5.6 s maximum is the session's first capture (cold PSO/MDL, the same cost as the old warm-up render); an
+actor spawn's settle is ~0.6 s. Normal captures have `settle=0.0` and keep their cost (capture total p50 129.8 ms at
+k=2, 106.4 ms at k=1).
+
+### (3) Tick regression
+
+`check_m1_walkers.py` (its defaults: real core with `--pedestrians photoreal`, 150 ambient walkers, 220 measured ticks
+after 20 warm-up, the full scene, both pools, `rt_subframes=2`):
+
+```bash
+cd /tmp
+~/.local/bin/uv run --no-config --no-project --with numpy python -u \
+    /media/ubuntu_data/self-project/valdrada/tools/usd/omniverse/valdrada_omni/check_m1_walkers.py
+```
+
+`12/12` checks passed. Tick **p50 180.0 ms / p95 181.1 ms** over 220 ticks (previous M1-walkers run 184.2 / 185.8);
+capture total p50 115.0 ms (step 94.1), walker `on_state` p50 23.2 ms; 220/220 rgb+semantic+depth frames, 220/220
+API-walker projection and depth hits, RSS/GPU unchanged, prim slots 156-157, no renderer errors. No settle render fell
+inside the measured window (all normal captures log `settle=0.0`), so the spawn-time cost above is not in the tick
+p50/p95.
