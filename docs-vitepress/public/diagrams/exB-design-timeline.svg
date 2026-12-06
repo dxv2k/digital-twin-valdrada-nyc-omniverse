@@ -1,0 +1,200 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 980" width="1120" height="980" role="img" aria-labelledby="title desc">
+  <title id="title">Omniverse client design decisions and the spike evidence behind them</title>
+  <desc id="desc">Eight decisions: standalone SimulationApp, one render product with AA off, direct Fabric pose writes, live UsdSkel walkers with a seeded clip clock, a static 24-tile block, colour-bucketed vehicle slots, core ground fill, and releasing roof labels to fit Kit's semantic uid table.</desc>
+  <rect width="1120" height="980" fill="#f6f8fa"/>
+  <text x="40" y="46" font-family="Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#1f2328">The proposal met Kit: eight decisions and the evidence that forced them</text>
+  <text x="40" y="74" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#57606a">Each card states what was chosen, what was rejected, and the measured outcome. Spike and milestone labels point at the reports.</text>
+
+  <!-- row 1 -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <!-- A -->
+    <rect x="40" y="98" width="254" height="402" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="40" y="98" width="254" height="30" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="52" y="119" font-size="14" font-weight="700" fill="#1f2328">A · Where the client runs</text>
+    <text x="52" y="150" font-size="13" font-weight="700" fill="#1a7f37">CHOSEN</text>
+    <rect x="52" y="158" width="230" height="96" rx="3" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="60" y="178" font-size="13" fill="#1f2328">Standalone SimulationApp with</text>
+    <text x="60" y="196" font-size="13" fill="#1f2328">its own main loop, headless.</text>
+    <text x="60" y="214" font-size="13" fill="#1f2328">create_new_stage=False; then</text>
+    <text x="60" y="238" font-size="13" fill="#57606a">new_stage(); connect when ready</text>
+    <text x="52" y="276" font-size="13" font-weight="700" fill="#cf222e">REJECTED</text>
+    <rect x="52" y="284" width="230" height="72" rx="3" fill="#ffebe9" stroke="#cf222e"/>
+    <text x="60" y="304" font-size="13" fill="#1f2328">Kit extension: asyncio coupling</text>
+    <text x="60" y="322" font-size="13" fill="#1f2328">(deferred for an artist window).</text>
+    <text x="60" y="340" font-size="13" fill="#1f2328">External driver: seconds latency.</text>
+    <text x="52" y="378" font-size="13" font-weight="700" fill="#8250df">EVIDENCE</text>
+    <rect x="52" y="386" width="230" height="100" rx="3" fill="#fbefff" stroke="#8250df"/>
+    <text x="60" y="406" font-size="13" fill="#1f2328">S1: headless start 9.6–15.4 s.</text>
+    <text x="60" y="424" font-size="13" fill="#1f2328">Default create_new_stage=True</text>
+    <text x="60" y="442" font-size="13" fill="#1f2328">hung &gt;20 min without a display,</text>
+    <text x="60" y="460" font-size="13" fill="#1f2328">with no log line.</text>
+    <text x="60" y="478" font-size="13" fill="#57606a">Source: s1_report.md</text>
+
+    <!-- B -->
+    <rect x="302" y="98" width="254" height="402" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="302" y="98" width="254" height="30" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="314" y="119" font-size="14" font-weight="700" fill="#1f2328">B · The capture product</text>
+    <text x="314" y="150" font-size="13" font-weight="700" fill="#1a7f37">CHOSEN</text>
+    <rect x="314" y="158" width="230" height="96" rx="3" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="322" y="178" font-size="13" fill="#1f2328">One render product: rgb, depth</text>
+    <text x="322" y="196" font-size="13" fill="#1f2328">and semantic annotators read</text>
+    <text x="322" y="214" font-size="13" fill="#1f2328">the same frame.</text>
+    <text x="322" y="238" font-size="13" fill="#57606a">AA off · rt_subframes = 2</text>
+    <text x="314" y="276" font-size="13" font-weight="700" fill="#cf222e">REJECTED</text>
+    <rect x="314" y="284" width="230" height="72" rx="3" fill="#ffebe9" stroke="#cf222e"/>
+    <text x="322" y="304" font-size="13" fill="#1f2328">Two products in one step:</text>
+    <text x="322" y="322" font-size="13" fill="#1f2328">+396 / +522 ms.</text>
+    <text x="322" y="340" font-size="13" fill="#1f2328">Pausing one starved annotators.</text>
+    <text x="314" y="378" font-size="13" font-weight="700" fill="#8250df">EVIDENCE</text>
+    <rect x="314" y="386" width="230" height="100" rx="3" fill="#fbefff" stroke="#8250df"/>
+    <text x="322" y="406" font-size="13" fill="#1f2328">S1: 123.9 / 131.1 ms p50/p95.</text>
+    <text x="322" y="424" font-size="13" fill="#1f2328">Ghost 0.022 with AA off,</text>
+    <text x="322" y="442" font-size="13" fill="#1f2328">0.516 with TAA k=2.</text>
+    <text x="322" y="460" font-size="13" fill="#1f2328">Projection RMS 0.336 px.</text>
+    <text x="322" y="478" font-size="13" fill="#57606a">Source: s1_report.md</text>
+
+    <!-- C -->
+    <rect x="564" y="98" width="254" height="402" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="564" y="98" width="254" height="30" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="576" y="119" font-size="14" font-weight="700" fill="#1f2328">C · Writing poses</text>
+    <text x="576" y="150" font-size="13" font-weight="700" fill="#1a7f37">CHOSEN</text>
+    <rect x="576" y="158" width="230" height="96" rx="3" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="584" y="178" font-size="13" fill="#1f2328">Direct Fabric Sets: one body</text>
+    <text x="584" y="196" font-size="13" fill="#1f2328">_localMatrix, two per wheel</text>
+    <text x="584" y="214" font-size="13" fill="#1f2328">(world position + orientation).</text>
+    <text x="584" y="238" font-size="13" fill="#57606a">9 Sets for a changed car</text>
+    <text x="576" y="276" font-size="13" font-weight="700" fill="#cf222e">REJECTED</text>
+    <rect x="576" y="284" width="230" height="72" rx="3" fill="#ffebe9" stroke="#cf222e"/>
+    <text x="584" y="304" font-size="13" fill="#1f2328">Plain USD: 128.2 ms, 13× over.</text>
+    <text x="584" y="322" font-size="13" fill="#1f2328">XFormPrim warp: 1.51 ms but</text>
+    <text x="584" y="340" font-size="13" fill="#1f2328">deadlock / SIGSEGV.</text>
+    <text x="576" y="378" font-size="13" font-weight="700" fill="#8250df">EVIDENCE</text>
+    <rect x="576" y="386" width="230" height="100" rx="3" fill="#fbefff" stroke="#8250df"/>
+    <text x="584" y="406" font-size="13" fill="#1f2328">S3: 13.57 / 14.43 ms for</text>
+    <text x="584" y="424" font-size="13" fill="#1f2328">2,650 Sets.</text>
+    <text x="584" y="442" font-size="13" fill="#1f2328">M1 pool: 7.65 / 19.62 ms for</text>
+    <text x="584" y="460" font-size="13" fill="#1f2328">634 live, 33 drawn, 585 culled.</text>
+    <text x="584" y="478" font-size="13" fill="#57606a">Source: s3_report.md, README_M1</text>
+
+    <!-- D -->
+    <rect x="826" y="98" width="254" height="402" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="826" y="98" width="254" height="30" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="838" y="119" font-size="14" font-weight="700" fill="#1f2328">D · Walker skinning</text>
+    <text x="838" y="150" font-size="13" font-weight="700" fill="#1a7f37">CHOSEN</text>
+    <rect x="838" y="158" width="230" height="96" rx="3" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="846" y="178" font-size="13" fill="#1f2328">Live UsdSkel; Fabric joint</text>
+    <text x="846" y="196" font-size="13" fill="#1f2328">arrays each tick.</text>
+    <text x="846" y="214" font-size="13" fill="#1f2328">Record phase seeds a clock.</text>
+    <text x="846" y="238" font-size="13" fill="#57606a">66 joints · Rocketbox bodies</text>
+    <text x="838" y="276" font-size="13" font-weight="700" fill="#cf222e">REJECTED</text>
+    <rect x="838" y="284" width="230" height="72" rx="3" fill="#ffebe9" stroke="#cf222e"/>
+    <text x="846" y="304" font-size="13" fill="#1f2328">Plain USD: 15.32 ms.</text>
+    <text x="846" y="322" font-size="13" fill="#1f2328">Pre-skinned phase bins:</text>
+    <text x="846" y="340" font-size="13" fill="#1f2328">fallback, not needed.</text>
+    <text x="838" y="378" font-size="13" font-weight="700" fill="#8250df">EVIDENCE</text>
+    <rect x="838" y="386" width="230" height="100" rx="3" fill="#fbefff" stroke="#8250df"/>
+    <text x="846" y="406" font-size="13" fill="#1f2328">S4: 2.03 / 2.32 ms for 150.</text>
+    <text x="846" y="424" font-size="13" fill="#1f2328">Stride 1.162 m vs 1.162 m,</text>
+    <text x="846" y="442" font-size="13" fill="#1f2328">0.0 % over 6.03 cycles.</text>
+    <text x="846" y="460" font-size="13" fill="#1f2328">Same-frame pose IoU 0.670 /</text>
+    <text x="846" y="478" font-size="13" fill="#1f2328">0.705 against 0.451 / 0.452.</text>
+  </g>
+
+  <!-- row 2 -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <!-- E -->
+    <rect x="40" y="520" width="254" height="402" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="40" y="520" width="254" height="30" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="52" y="541" font-size="14" font-weight="700" fill="#1f2328">E · Content unit</text>
+    <text x="52" y="572" font-size="13" font-weight="700" fill="#1a7f37">CHOSEN</text>
+    <rect x="52" y="580" width="230" height="96" rx="3" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="60" y="600" font-size="13" fill="#1f2328">Static 24-tile export: a 5×5</text>
+    <text x="60" y="618" font-size="13" fill="#1f2328">ring around W 120th St and</text>
+    <text x="60" y="636" font-size="13" fill="#1f2328">Amsterdam Ave, less one tile.</text>
+    <text x="60" y="660" font-size="13" fill="#57606a">24 tiles · far skyline</text>
+    <text x="52" y="698" font-size="13" font-weight="700" fill="#cf222e">REJECTED</text>
+    <rect x="52" y="706" width="230" height="72" rx="3" fill="#ffebe9" stroke="#cf222e"/>
+    <text x="60" y="726" font-size="13" fill="#1f2328">Cells and chunks: the cell cache</text>
+    <text x="60" y="744" font-size="13" fill="#1f2328">is absent; render.load has no</text>
+    <text x="60" y="762" font-size="13" fill="#1f2328">tiles array (M4).</text>
+    <text x="52" y="800" font-size="13" font-weight="700" fill="#8250df">EVIDENCE</text>
+    <rect x="52" y="808" width="230" height="100" rx="3" fill="#fbefff" stroke="#8250df"/>
+    <text x="60" y="828" font-size="13" fill="#1f2328">254 buildings and 564 trees</text>
+    <text x="60" y="846" font-size="13" fill="#1f2328">per tile (S1 fixture).</text>
+    <text x="60" y="864" font-size="13" fill="#1f2328">Citywide: 3,532 near + 261 far;</text>
+    <text x="60" y="882" font-size="13" fill="#1f2328">~38 GB .usda (~15 GB .usdc),</text>
+    <text x="60" y="900" font-size="13" fill="#1f2328">~29 h conversion.</text>
+
+    <!-- F -->
+    <rect x="302" y="520" width="254" height="402" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="302" y="520" width="254" height="30" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="314" y="541" font-size="14" font-weight="700" fill="#1f2328">F · Paint and wheel spin</text>
+    <text x="314" y="572" font-size="13" font-weight="700" fill="#1a7f37">CHOSEN</text>
+    <rect x="314" y="580" width="230" height="96" rx="3" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="322" y="600" font-size="13" fill="#1f2328">Vehicle slot per kind and</text>
+    <text x="322" y="618" font-size="13" fill="#1f2328">rounded linear paint; paint</text>
+    <text x="322" y="636" font-size="13" fill="#1f2328">authored before first draw.</text>
+    <text x="322" y="660" font-size="13" fill="#57606a">wheel: body ∘ pivot · Ry · Rx</text>
+    <text x="314" y="698" font-size="13" font-weight="700" fill="#cf222e">REJECTED</text>
+    <rect x="314" y="706" width="230" height="72" rx="3" fill="#ffebe9" stroke="#cf222e"/>
+    <text x="322" y="726" font-size="13" fill="#1f2328">Re-tinting a drawn prim:</text>
+    <text x="322" y="744" font-size="13" fill="#1f2328">no refresh in 1–2 frames;</text>
+    <text x="322" y="762" font-size="13" fill="#1f2328">one neighbour turned dark red.</text>
+    <text x="314" y="800" font-size="13" font-weight="700" fill="#8250df">EVIDENCE</text>
+    <rect x="314" y="808" width="230" height="100" rx="3" fill="#fbefff" stroke="#8250df"/>
+    <text x="322" y="828" font-size="13" fill="#1f2328">S3: first application visible;</text>
+    <text x="322" y="846" font-size="13" fill="#1f2328">re-tint not reliable.</text>
+    <text x="322" y="864" font-size="13" fill="#1f2328">M1: stale_paint = 0,</text>
+    <text x="322" y="882" font-size="13" fill="#1f2328">repaints = 0 by construction;</text>
+    <text x="322" y="900" font-size="13" fill="#1f2328">pool 816–832 slots, no leak.</text>
+
+    <!-- G -->
+    <rect x="564" y="520" width="254" height="402" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="564" y="520" width="254" height="30" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="576" y="541" font-size="14" font-weight="700" fill="#1f2328">G · Ground classes</text>
+    <text x="576" y="572" font-size="13" font-weight="700" fill="#1a7f37">CHOSEN</text>
+    <rect x="576" y="580" width="230" height="96" rx="3" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="584" y="600" font-size="13" fill="#1f2328">Release tile ground labels;</text>
+    <text x="584" y="618" font-size="13" fill="#1f2328">core fills class 0 from its</text>
+    <text x="584" y="636" font-size="13" fill="#1f2328">surface query.</text>
+    <text x="584" y="660" font-size="13" fill="#57606a">curb and paint stay labelled</text>
+    <text x="576" y="698" font-size="13" font-weight="700" fill="#cf222e">REJECTED</text>
+    <rect x="576" y="706" width="230" height="72" rx="3" fill="#ffebe9" stroke="#cf222e"/>
+    <text x="584" y="726" font-size="13" fill="#1f2328">Renderer labels alone: only</text>
+    <text x="584" y="744" font-size="13" fill="#1f2328">road / sidewalk / grass /</text>
+    <text x="584" y="762" font-size="13" fill="#1f2328">terrain; no gutter or plaza.</text>
+    <text x="576" y="800" font-size="13" font-weight="700" fill="#8250df">EVIDENCE</text>
+    <rect x="576" y="808" width="230" height="100" rx="3" fill="#fbefff" stroke="#8250df"/>
+    <text x="584" y="828" font-size="13" fill="#1f2328">M0: 1,523 prims released.</text>
+    <text x="584" y="846" font-size="13" fill="#1f2328">Fill 1,504 ms / 530,740 px</text>
+    <text x="584" y="864" font-size="13" fill="#1f2328">on the first tick.</text>
+    <text x="584" y="882" font-size="13" fill="#1f2328">road 46.89 · gutter 2.03 ·</text>
+    <text x="584" y="900" font-size="13" fill="#1f2328">plaza 0.84 · footpath 0.01 %.</text>
+
+    <!-- H -->
+    <rect x="826" y="520" width="254" height="402" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="826" y="520" width="254" height="30" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="838" y="541" font-size="14" font-weight="700" fill="#1f2328">H · Semantic uid budget</text>
+    <text x="838" y="572" font-size="13" font-weight="700" fill="#1a7f37">CHOSEN</text>
+    <rect x="838" y="580" width="230" height="96" rx="3" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="846" y="600" font-size="13" fill="#1f2328">Release roof_structure labels</text>
+    <text x="846" y="618" font-size="13" fill="#1f2328">in the session layer until the</text>
+    <text x="846" y="636" font-size="13" fill="#1f2328">stage fits; roof reads class 0.</text>
+    <text x="846" y="660" font-size="13" fill="#57606a">biggest class first</text>
+    <text x="838" y="698" font-size="13" font-weight="700" fill="#cf222e">REJECTED</text>
+    <rect x="838" y="706" width="230" height="72" rx="3" fill="#ffebe9" stroke="#cf222e"/>
+    <text x="846" y="726" font-size="13" fill="#1f2328">Semantic filters: uids are</text>
+    <text x="846" y="744" font-size="13" fill="#1f2328">allocated before filters,</text>
+    <text x="846" y="762" font-size="13" fill="#1f2328">so they do not fit the table.</text>
+    <text x="838" y="800" font-size="13" font-weight="700" fill="#8250df">EVIDENCE</text>
+    <rect x="838" y="808" width="230" height="100" rx="3" fill="#fbefff" stroke="#8250df"/>
+    <text x="846" y="828" font-size="13" fill="#1f2328">M0: 137,774 needed &gt; 65,533.</text>
+    <text x="846" y="846" font-size="13" fill="#1f2328">roof 90,406 instances →</text>
+    <text x="846" y="864" font-size="13" fill="#1f2328">stage 47,368; +4,096 actor</text>
+    <text x="846" y="882" font-size="13" fill="#1f2328">uids = 61,437.</text>
+    <text x="846" y="900" font-size="13" fill="#1f2328">Synthetic 70,000 reproduced.</text>
+  </g>
+
+  <text x="40" y="944" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">The decisions are build-specific: Kit 106.5 / Isaac Sim 4.5 on one RTX 3090. A move to 5.x starts with S1, S3 and S4 re-run.</text>
+  <text x="40" y="964" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">S2 also fixed the exporter: roof prototypes changed from abstract <tspan font-family="monospace">class</tspan> to <tspan font-family="monospace">def</tspan>; tree, lamp and hydrant recall reached 99–100 %.</text>
+</svg>

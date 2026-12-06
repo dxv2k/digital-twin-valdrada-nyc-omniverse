@@ -28,6 +28,12 @@ Valdrada takes a different starting point: build the city from records, simulate
 simulation's own actor table. The renderer then projects that state into pixels. When the image and the state disagree,
 the state wins.
 
+![Original project banner: one simulated frame split into RGB, semantic and depth](/img/exA/original-hero.jpg)
+
+*The original project's banner frame at W 125th St and Lenox Ave, cut into RGB, semantic and depth strips from one
+simulated frame. Notice that the three strips share the same geometry: the label planes are not a second photograph or
+a second scene. Composed by `tools/figures/compose.mjs`; source `docs/assets/figures/hero.jpg`.*
+
 ## The premise: state is the truth
 
 A vehicle at a tick has an id, a kind, a pose, a speed, wheel state and a lamp byte whether or not a camera sees it. A
@@ -40,6 +46,12 @@ and Omniverse; the visible pixel box and the occlusion ratio change, and some re
 others. It is also why the system can make statements that an image cannot: an actor that is completely hidden still
 exists, a label below the minimum pixel count is omitted rather than destroyed, and a depth plane that lags the colour
 frame changes the pixels but not the actor's pose.
+
+![One actor record projected by three renderers](/diagrams/exA-state-and-renderers.svg)
+
+*The actor table is the only place an actor's identity, class and pose exist. Each renderer receives the same state and
+adds visibility; the pixel box, occlusion ratio and depth are its observations, not new facts about the actor. Notice
+that the class table is owned once by the core, so a class id means the same thing in three.js, Unreal and Omniverse.*
 
 The premise has limits, and the documentation states them rather than hiding them. Visibility is renderer-dependent. A
 class can be supplied by the renderer or filled by the core from the simulation's ground surface, and those are not the
@@ -69,6 +81,14 @@ centerline is a compiler input, not a hand edit in a scene file. The cost is tha
 are missing or wrong, some lots have no useful height, and some areas need gap filling from OpenStreetMap or a
 hand-authored registry. Those compromises are documented in the world model and the data-sources register rather than
 papered over.
+
+![Six original project frames from one compiled city](/img/exA/original-gallery.jpg)
+
+*The original project's six-frame gallery: 5th Avenue at 42nd Street at golden hour, 125th Street and Lenox Avenue,
+Times Square at night, the brownstones of W 121st Street, rain under the elevated line in Williamsburg, and Low Library
+from College Walk. Notice that the streets, buildings and trees come from the compiled records while time of day,
+weather, traffic and pedestrians are simulated; this is one city, not six authored levels. Composed by
+`tools/figures/compose.mjs`; source `docs/assets/figures/gallery.jpg`.*
 
 ## Why not the obvious alternatives
 
@@ -109,10 +129,30 @@ The same city renders in three engines and exports to a fourth path. This is not
 bolted on. It is a simulation project whose renderers are replaceable. The core does not load a mesh or draw a frame;
 a renderer does not step the simulation or move an actor. The protocol between them is the contract.
 
+![Original ground-truth figure at W 120th St and Amsterdam Ave](/img/exA/original-sensors.jpg)
+
+*The original project's ground-truth figure at W 120th St and Amsterdam Ave: RGB, semantic, instance boxes and depth
+from one synchronous scene state, with a 17-class legend. Notice the solid boxes for visible extent and the dashed
+boxes for the amodal extent, including the occluded part. This is the premise drawn as a figure: the labels are
+rendered from the state, not annotated afterwards. Composed by `tools/figures/compose.mjs`; source `docs/assets/figures/sensors.jpg`.*
+
 That division is what makes a dataset portable. A frame recorded in Unreal can be checked against the same take
 rendered in Omniverse; the state and labels should agree, while the beauty frame may not. It also means a renderer can
 be added without changing the Python API, and a new sensor output can be added without teaching every renderer a new
 simulation rule.
+
+![Omniverse beauty frame at W 120th St and Amsterdam Ave](/img/exA/omni-rgb-1.jpg)
+
+*Our Omniverse client, showcase run 2026-12-05, view 1: street level 2.2 m above the centre line, 45 m south of the
+light, looking north; frame 6 at 0.3 s. The run used `valdrada_omni` 0.1.0 with 60 ambient vehicles and 120 ambient
+walkers. Notice the same junction as the original ground-truth figure above, but a different camera, renderer and
+moment; only the actor records are the common source.*
+
+![Semantic plane for the same Omniverse frame](/img/exA/omni-sem-1.jpg)
+
+*The semantic plane of the frame immediately above, same showcase run and view. Road is purple, sidewalk magenta, cars
+navy, pedestrians crimson, vegetation olive. The pixels differ from the original figure because the renderer
+and camera differ; the actor ids, classes and 3D poses behind both come from the core's actor table.*
 
 The split has a cost. Two hosts run the same simulation modules: the packaged Electron server runs them inside the
 page, and the headless core runs them without a page. Keeping those two hosts honest is ongoing work, and the parity

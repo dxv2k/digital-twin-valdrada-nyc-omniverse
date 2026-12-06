@@ -8,16 +8,24 @@ kind: explanation
 The Omniverse backend is partly built and honestly measured. This page separates what passed, what passed only under a
 condition, what the owner accepted as a deviation, and what does not exist yet. The milestone definitions are in
 section 8.2 of `docs/specs/omniverse-renderer-proposal.md`; the evidence is in
-`tools/usd/omniverse/valdrada_omni/README_M0.md`, `README_M1.md`, `README_M1_walkers.md` and the four spike reports in
+`tools/usd/omniverse/valdrada_omni/README_M0.md`, `README_M1.md`, `README_M1_walkers.md`, `README_M2.md` and the four
+spike reports in
 `tools/usd/omniverse/spikes/`. Numbers from different scenes are not ranked against each other; a row is useful for the
 cost or behaviour it isolates.
+
+![Milestones M0 to M4 and spikes S1 to S4 with pass, partial and open status](/diagrams/exB-status-board.svg)
+
+*The status board as of 2026-12-05. Green is a pass, amber is partial, grey is open. Look at the two different M1
+verdicts: walkers passed 12/12, while vehicles passed 3 of 4 acceptance items and 9 of 11 checks — the owner accepted
+its 334 ms p95 on 2026-12-04, which is a budget waiver, not a pass. S3 is amber for a scope reason: the synthetic
+500-vehicle layout missed the 10 ms criterion, while the shipping pool's p50 is 7.65 ms.*
 
 ## M0: link, load and three planes
 
 M0 passed 9 of 9 checks on 2026-12-03 with the renderer's own ground labels: hello, `render.load`,
 `world.wait_until_loaded`, 100 synchronous ticks, and RGB, depth and semantic planes at 1280 × 720. Tick p50 was 176 ms
-and p95 221 ms, inside the milestone's 250 ms bar. No actors were drawn; instance and labels were not served. The
-semantic shares were road 49.8 %, building 32.5 %, vegetation 8.2 % and sidewalk 7.2 %.
+and p95 221 ms, inside the milestone's 250 ms bar. No actors were drawn; at M0 (pre-M2) instance and labels were not
+served. The semantic shares were road 49.8 %, building 32.5 %, vegetation 8.2 % and sidewalk 7.2 %.
 
 The same check with the core's ground fill on 2026-12-04 passed 8 of 9. Every frame arrived and the class and depth
 assertions passed, and the plane gained gutter, plaza and footpath; road fell to 46.89 %, sidewalk rose to 7.57 %,
@@ -55,8 +63,9 @@ comparable with the 200-tick run.
 
 The literal 5 px blob-identity measure is informational, not an assertion: the driven taxi's projected centre was
 within 5 px on 54.5 % of ticks, median error 4.63 px. That measure is the distance from the projected centre to the
-nearest car-class blob, which conflates occlusion, merging and the junction's queued cars; instance labels (M2) are
-what would separate the taxi from another car. The depth-plane geometry check is the defensible measure until then.
+nearest car-class blob, which conflates occlusion, merging and the junction's queued cars; instance labels, served since
+M2, are what separate the taxi from another car, but this M1 run predates them. The depth-plane geometry check is the
+defensible measure for the M1 result.
 Against the four M1 acceptance items, appearance/geometry, wheels and no-leak are met and the tick budget is not
 (accepted by the owner); M1 is therefore partly met.
 
@@ -107,12 +116,13 @@ bar; the pose matched the sampled phase on the semantic plane, same frame, in bo
 and 600 ticks showed no leak. Plain USD cost 15.32 ms and is not the shipping path. S4 also found the depth annotator
 returning the previous capture in its rig, which is now a known caveat rather than a skinning defect.
 
-## What is not built
+## What is built and what is not
 
-M2, instance segmentation and bounding boxes, does not exist. `instance` and `labels` answer `unsupported_output`,
-which the core turns into `needs_renderer`. The instance code path, the per-actor `valdrada:key` and the semantic roots
-are already authored, so M2 is the packaging of the instance plane and the label rows, not a redesign; but until it
-lands, no dataset from this backend has object identity or boxes.
+M2, instance segmentation and bounding boxes, is built (`README_M2.md`). The hello advertises all five outputs
+(`capture.py:30`; `kit_host.py:48,526`), and `instance` and `labels` are produced from the same cached render product
+as RGB, depth and semantic, with `code = id × 3,635,641 mod 2^24`. The scope limit is identity: only pool actor roots
+get per-instance ids, so static scenery is class 0, and amodal fields are off unless the host runs `--amodal-cuboid`.
+The acceptance run passed 30 of 31 checks; the one failure is the +30 ms cost target.
 
 M3, environment, is not built. The client draws one look. There are no day, golden, dusk and night presets, no night
 emission of windows or lamps, no exposure modes, and no rain. The proposal's environment table and night spike S7 were
@@ -126,6 +136,14 @@ lenses are not lit; articulated-bus bend, wheel-accurate trains, livery material
 seated walker poses, bags, umbrellas and outfit bits are missing or approximated.
 
 ## Open risks
+
+![Likelihood and impact of the ten open risks](/diagrams/exB-risk-matrix.svg)
+
+*The risk register at a glance. Likelihood is the chance the risk bites before the MVP is accepted; impact is on a
+dataset or a product promise. Look at the top-right cell: far-camera ground fill and one-full-rate-group are both
+near-certain and high impact, because either can break a synchronous tick. The depth-lag risk (1) is the one most
+likely to produce a subtle dataset bug rather than a visible failure; licensing (9) is lower-likelihood only because
+the live client releases the recorded `/Sim` stage.*
 
 **The tick p95.** The owner accepted 334 ms, but the accepted figure is not a solved budget. The tail is the core and
 transport plus the capture; the renderer's own capture was ~100 ms p50. A second full-rate sensor group would add
@@ -197,8 +215,9 @@ recorded peds24 crowd with the live Rocketbox pool.
 
 ## What would change this status
 
-M2 passing its acceptance tests would close the largest functional gap: instance and label planes, boxes, amodal
-measurement and the label-key contract. A frame-exact depth investigation would either retire or confirm the depth
+M2 has landed: instance and label planes, boxes, amodal measurement and the label-key contract passed 30 of 31
+acceptance checks, and the +30 ms cost target is the remaining failure. A cheaper instance-segmentation source, not a
+re-export, is the lever for that cost. A frame-exact depth investigation would either retire or confirm the depth
 risk. A re-run of S2's fixed layout would replace the last extrapolation. M3 and M4 are the long poles for a product
 tier beyond the block, and a move to Isaac Sim 5.x would need S1, S3 and S4 repeated before any of these numbers can be
 reused.

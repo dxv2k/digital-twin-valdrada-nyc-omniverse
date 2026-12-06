@@ -78,6 +78,12 @@ linear RGB plus clear-coat parameters. A parked car uses its world position as t
 produces the same paint across runs. This is a small example of the larger rule: anything that can be derived
 deterministically is derived in the core, and the renderer only draws it.
 
+![A yellow taxi seen from behind on a city street, with walkers on the sidewalks](/img/exB/actors-taxi.jpg)
+
+*Showcase run 2026-12-05 (`valdrada_omni/showcase.py`, view 5), drawn by the Omniverse Kit client: 9 m behind a
+spawned `vehicle.taxi2` on autopilot, 3.4 m up. The taxi looks like any ambient car on the street; the difference is
+that this one has an API id a script can call. The same 52-byte vehicle record carries both.*
+
 Why not simulate vehicle dynamics? Because the dataset needs consistent labels and repeatable scenarios, not tyre
 slip. A kinematic model on a real lane graph gives poses, speeds and signal interactions that are stable and cheap. A
 physics model would add state that is hard to reproduce across builds and unnecessary for the perception labels the
@@ -90,10 +96,18 @@ Ambient walkers are crowd members drawn from instanced bodies. The headless rig 
 what a renderer needs to animate one: the walk phase and rate, the amplitude, a style mask, bag and umbrella tones,
 skin tone, and the speed the walker model chose.
 
+![Walkers approaching on a sidewalk at pedestrian height](/img/exB/actors-sidewalk.jpg)
+
+*Showcase run 2026-12-05 (`valdrada_omni/showcase.py`, view 2): 1.65 m above the west sidewalk, four API walkers
+walking toward the camera and the ambient crowd crossing the frame. Look at the feet: API and ambient bodies meet the
+pavement the same way, because both arrive in the same 44-byte walker record; only the API ones carry an id the script
+can address.*
+
 The gait is fixed-step and independent of frame rate. The phase is `t * rate + offset` radians, exported as a fraction
 of the cycle. The rate is `4.4 * speed * pace`, which means one cycle per 1.43 m walked at pace 1, whatever the speed.
 A walker slowed behind someone has `pace < 1` and covers less ground per cycle; when its pace changes, the offset
 shifts so the cycle does not jump. The record carries `phase`, `hz`, `amp`, `pace` and a seated pose id, not a skeleton.
+
 
 That design is a deliberate division of labour. The core owns the walker's path, speed and gait parameters; the
 renderer owns the body, the clip and the skinning. A renderer can therefore use its own clip library, as long as it
@@ -101,11 +115,25 @@ syncs the clip to the phase and rate. The Omniverse client goes one step further
 per-slot clip clock and advances that clock by `dt * clip.fps * rate * pace`, because its clips loop their own stride
 and using the core's phase directly made feet slide. The record is the contract; the animation is the renderer's.
 
+![Walker record phase and the Omniverse clip clock](/diagrams/exB-walker-clock.svg)
+
+*The record phase and the renderer's clip clock. The core's cycle is one per 1.43 m, fixed to the ground; the
+Omniverse client seeds a per-slot clip clock from `phase` and advances it by `dt · clip.fps · rate · pace`, sampling
+the clip's own stride. Look at the two timelines: they share a start point, not a rate. The measured stride was
+1.162 m against 1.162 m expected, 0.0 % over 6.03 cycles (host walker check, 2026-12-04).*
+
 API walkers add static fields: a variant, an outfit bit mask, bag and umbrella tones, an outerwear colour, a speed and
 a `phase0` seed. The variant indexes the crowd's weighted body pool. A walker can be controlled directly with a
 direction and speed, or given a `WalkerAIController` that walks the loaded sidewalk graph with crossing links. A
 manually controlled walker off the footway is reported to traffic, which stops cars for it. That interaction is part of
 the simulation, not a renderer trick.
+
+![A pedestrian silhouette tinted green on a black diagnostic frame, with a red cross at its centre](/img/exB/actors-walker-probe.png)
+
+*The M1 walker check's first saved probe frame, 2026-12-04 (`check_m1_walkers.py`): the API
+walker's pedestrian-class pixels are tinted green and the red cross marks the projected body centre. The rest of this
+save is nearly black, so read it as a mask check rather than a scene — what matters is that the silhouette and the
+cross land on the same pixel. The run measured 220/220 ticks with a `pedestrian` pixel at that centre.*
 
 ## The walker substitution and the licence
 
@@ -162,6 +190,13 @@ The header's `f0` and `f1` fields are the first and last frame an actor is recor
 to spawn at the right time and hide at the right time without replaying the simulation. In a live session the same
 knowledge is the `actors.add` and `actors.remove` stream. A parked vehicle is special: its record is sent once when it
 enters the parking region, with a little extra margin, and the frame block never contains it.
+
+![ATRK v1 file layout, frame block and the 52, 44 and 72 byte records](/diagrams/exB-atrk-layout.svg)
+
+*The ATRK v1 record layout. A file is a JSON header and an offset table followed by fixed blocks; each frame block
+holds 52-byte vehicles, 44-byte walkers, one signal byte per junction and 72-byte train cars. Look at the three record
+cards: every field is at a stated offset, so a reader in Node, Python or the browser parses the same bytes, and a new
+field must be added deliberately. The frame block is also the blob of a live `render.state`.*
 
 Coordinates are the tiles' frame: metres, x east, y up, z south. The API is ENU: x east, y north, z up. Unreal takes
 `(x, z, y) * 100` cm and a reordered quaternion. Those conversions are explicit because a silent axis change is a

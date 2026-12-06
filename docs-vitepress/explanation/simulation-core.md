@@ -60,6 +60,15 @@ This ownership list is the answer to a common confusion: the core is not "the se
 that happens to have a simulation inside. It is the authoritative state, and the API and the render protocol are two
 views of that state.
 
+![Module map of core and the data each module owns](/diagrams/exA-core-modules.svg)
+
+*The core's files grouped by what they own. `api/server.mjs` owns the TCP framing and per-connection order;
+`api/session.mjs` runs the page's `bridge.js` and owns API actors, sensors and cameras; `sim/world.mjs` owns `dt`,
+`W.frame` and simulation time; the fleet, rig and pathcam modules own vehicle motion state, gait phase and the take
+camera. On the right, `world/streamer.mjs` and `world/simTile.mjs` own tile residency and the lane graph,
+`streaming/stream.mjs` owns the load set, and `api/render.mjs` and the track modules own the two outward views. Notice
+that no box on the right owns a pixel.*
+
 ## Why headless
 
 A headless core can run on a machine with no GPU. That matters for dataset generation, where the expensive part is

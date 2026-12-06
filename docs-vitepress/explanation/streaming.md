@@ -23,6 +23,14 @@ flowchart LR
   ACT --> T["render.state and ATRK"]
 ```
 
+![The simulation ring, the draw set and the actor region to scale](/diagrams/exA-streaming-regions.svg)
+
+*The three regions around one camera position. The simulation ring loads 512 m tiles to 1,000 m and unloads past
+1,320 m; the draw set is a per-camera grid of 128 m cells (5 × 5 at Low through 11 × 11 at Cinematic) under the
+persistent L6 chunks and landmarks; the actor region is 300 m, with +50 m for parked vehicles and signals and +300 m
+for trains. Notice that the radii are different because the costs are different: tiles for the lane graph, cells for
+geometry, actors for per-tick transforms.*
+
 The simulation ring follows the spectator. The draw set follows the cameras. The actor region follows the view, the
 spectator when it is far from the view, and every listening camera. A renderer can hold a chunk 900 m away and receive
 no actors there. The simulation can know about a road whose cell has not been baked, and the load set reports it as
@@ -56,6 +64,14 @@ The repository states the ring radii as constants and measured behaviour; it doe
 or 1,320 m. They are operating points, not laws. The code records the margin and the load order, and those are
 the parts that affect correctness.
 :::
+
+![Omniverse aerial frame with its semantic overlay](/img/exA/omni-aerial-overlay-6.jpg)
+
+*Our Omniverse client, showcase run 2026-12-05, view 6: 55 m above a corner, frame 106 at 5.3 s, beauty frame blended
+with the semantic plane. Road is purple, sidewalk magenta, cars navy and lane paint white; the blend leaves much of the
+building and tree colour visible. Notice the four-way junction: it sits inside the static 24-tile stage, while the
+1,000 m simulation ring described here is the core's tile residency, larger than the four blocks in this frame and not
+the same as the renderer's draw set.*
 
 ## The draw set
 

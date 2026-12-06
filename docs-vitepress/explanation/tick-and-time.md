@@ -30,6 +30,12 @@ step; the API's `simTime` advances after the step. So a tick that steps from 76.
 `env.clock` is 76.05 and whose `timestamp` is 76.0. The renderer evaluates closed-form motion at `env.clock`, while
 labels and events are stamped at `timestamp`. Both are correct for their purpose.
 
+![Two clocks and the frame N minus one rule](/diagrams/exA-two-clocks.svg)
+
+*A single synchronous tick with both clocks. Notice that the state leaves the core labelled frame N−1 while carrying the
+poses the step has just produced; the capture and the tick answer that follow are labelled frame N. The off-by-one is a
+labelling convention, not a pose lag, and the wall clock never enters the state.*
+
 ## Synchronous mode
 
 Synchronous mode is the default. The world advances only when the client asks for a tick. `fixed_delta_seconds` is 0.05
@@ -50,6 +56,19 @@ The Python `World.tick(seconds=None)` argument is a call timeout, not a step ove
 per-call `dt`, but the Python wrapper does not send it. The step is changed through `fixed_delta_seconds`; the timeout
 exists for slow captures, not for changing time. This is a common source of confusion because the parameter name
 suggests otherwise.
+
+![Tutorial drive-and-record frame 000103](/img/exA/tutorial-frame-103.jpg)
+
+*Produced by `tools/usd/omniverse/valdrada_omni/tutorial_drive_record.py` into `out/tutorial-drive-record/`, the
+drive-and-record tutorial: 20 rgb frames over 191 ticks at `dt = 0.05`, with `sensor_tick = 0.5 s` so the cameras capture every tenth step. Frame `000103`: the
+yellow taxi is centred, seen from 6.5 m behind and 3 m up; a dark van waits at the zebra crossing ahead and pedestrians
+line the right sidewalk. Notice that the frame number is a simulation artefact, not a wall-clock time.*
+
+![Tutorial drive-and-record frame 000193](/img/exA/tutorial-frame-193.jpg)
+
+*The last frame of the same run, `000193`. The taxi has moved about 30 m from the first frame of the run and slowed to 0.1 m/s
+as it approaches the crossing; the van and the pedestrians are still there. The 191 ticks are 9.55 s of simulation;
+the recording took 114.7 s of wall time, which is exactly the distinction this page is about.*
 
 ## Asynchronous mode
 

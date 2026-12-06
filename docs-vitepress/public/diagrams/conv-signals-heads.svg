@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 860" width="1180" height="860" role="img" aria-labelledby="t d">
+  <title id="t">Signal hardware from tile furniture and the proxy the recorder writes</title>
+  <desc id="d">The compiled tile carries one 20-byte furniture record per mast and one per pedestrian head. The exporter builds a detailed mast, arm and two heads from them, while the recorder writes one coloured sphere per junction and axis. Each client then chooses a different subset.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3b434b"/>
+    </marker>
+    <marker id="red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#b62324"/>
+    </marker>
+  </defs>
+  <rect width="1180" height="860" fill="#f6f8fa"/>
+  <g font-family="Helvetica, Arial, sans-serif" fill="#1f2328">
+    <text x="40" y="44" font-size="26" font-weight="700">One hardware record, two conversions, four clients</text>
+    <text x="40" y="70" font-size="15" fill="#57606a">The mast is static geometry; the phase is a clock. Nothing in the pipeline ever joins them per head.</text>
+
+    <!-- ============ plan view ============ -->
+    <text x="40" y="108" font-size="17" font-weight="700">1. What the compiler placed at a signalised junction</text>
+    <rect x="40" y="122" width="520" height="330" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="41" y="233" width="518" height="108" fill="#5b6068"/>
+    <rect x="241" y="123" width="108" height="328" fill="#5b6068"/>
+    <line x1="41" y1="287" x2="241" y2="287" stroke="#e6c229" stroke-width="2" stroke-dasharray="12 8"/>
+    <line x1="349" y1="287" x2="559" y2="287" stroke="#e6c229" stroke-width="2" stroke-dasharray="12 8"/>
+    <line x1="295" y1="123" x2="295" y2="233" stroke="#e6c229" stroke-width="2" stroke-dasharray="12 8"/>
+    <line x1="295" y1="341" x2="295" y2="451" stroke="#e6c229" stroke-width="2" stroke-dasharray="12 8"/>
+    <g fill="#e8ebee">
+      <rect x="241" y="215" width="108" height="13"/><rect x="241" y="347" width="108" height="13"/>
+      <rect x="223" y="233" width="13" height="108"/><rect x="354" y="233" width="13" height="108"/>
+    </g>
+    <text x="295" y="150" text-anchor="middle" font-size="13" fill="#57606a">north</text>
+    <text x="295" y="432" text-anchor="middle" font-size="13" fill="#57606a">south</text>
+    <text x="490" y="270" font-size="13" fill="#ffffff">east</text>
+    <text x="74" y="270" font-size="13" fill="#ffffff">west</text>
+    <g stroke="#ffffff" stroke-width="4">
+      <line x1="250" y1="352" x2="290" y2="352"/><line x1="300" y1="222" x2="340" y2="222"/>
+      <line x1="218" y1="240" x2="218" y2="280"/><line x1="372" y1="294" x2="372" y2="334"/>
+    </g>
+    <g stroke="#3b434b" stroke-width="2" fill="#3b434b">
+      <path d="M 295 470 L 295 420" marker-end="url(#a)"/>
+      <path d="M 150 287 L 205 287" marker-end="url(#a)"/>
+    </g>
+    <!-- mast at NE corner -->
+    <circle cx="372" cy="222" r="5" fill="#1f2328"/>
+    <path d="M 372 222 L 372 190 L 300 190" stroke="#20362a" stroke-width="4" fill="none"/>
+    <circle cx="300" cy="190" r="8" fill="#dfa32e" stroke="#8a6417"/>
+    <circle cx="364" cy="198" r="8" fill="#dfa32e" stroke="#8a6417"/>
+    <text x="386" y="176" font-size="13" font-weight="700">mast + arm</text>
+    <text x="386" y="194" font-size="13" fill="#57606a">head on pole</text>
+    <text x="386" y="212" font-size="13" fill="#57606a">one per second approach</text>
+    <text x="106" y="182" font-size="13">head at arm tip</text>
+    <text x="106" y="204" font-size="13" fill="#b62324">aim.head</text>
+    <path d="M 302 180 L 302 150" stroke="#b62324" stroke-width="2" fill="none" marker-end="url(#red)"/>
+
+    <text x="40" y="476" font-size="13" fill="#57606a">A car travelling mostly along x is served by east-west; mostly along z by north-south (traffic.js stateFor).</text>
+
+    <!-- ============ record ============ -->
+    <text x="600" y="108" font-size="17" font-weight="700">2. The source record and the two conversions</text>
+
+    <g transform="translate(600,122)">
+      <rect x="0" y="0" width="540" height="86" rx="5" fill="#ddf4ff" stroke="#0969da"/>
+      <text x="14" y="22" font-size="14" font-weight="700">tile `furn` record: 20 bytes — k p0 p1 p2 x y z rot</text>
+      <text x="14" y="44" font-size="13">k = 5 SIGNAL_MAST: p0 = max crossed road width (m), rot = bisector + π</text>
+      <text x="14" y="63" font-size="13">a mast is emitted for every second approach: i % 2 == 0 (compile.mjs:3519)</text>
+      <text x="14" y="80" font-size="13" fill="#57606a">k = 6 SIGNAL_PED: 1.2 m off the corner, rot faces across the roadway</text>
+    </g>
+
+    <g transform="translate(600,222)">
+      <rect x="0" y="0" width="540" height="118" rx="5" fill="#dafbe1" stroke="#1a7f37"/>
+      <text x="14" y="22" font-size="14" font-weight="700">furniture_to_usd.py: the detailed static mast (export only)</text>
+      <text x="14" y="45" font-size="13">reach = clamp(1.8 + 0.30·p0, 3.6, 7.4) m; arm scaled in Z by reach / 4.6</text>
+      <text x="14" y="64" font-size="13">Pole + Arm + Head at arm tip (z 4.631, y 5.88) + Head on pole (z 0.42, y 5.30)</text>
+      <text x="14" y="83" font-size="13">head yaw from sg_arm_aim: 45° off the corner bisector, turned to face traffic</text>
+      <text x="14" y="102" font-size="13" fill="#57606a">one 0.152 m lens sphere per section; lens_red / lens_amber / lens_green diffuse only</text>
+    </g>
+
+    <g transform="translate(600,354)">
+      <rect x="0" y="0" width="540" height="98" rx="5" fill="#fff8c5" stroke="#9a6700"/>
+      <text x="14" y="22" font-size="14" font-weight="700">sim_to_usd.py: the recorded proxy (not the head geometry)</text>
+      <text x="14" y="45" font-size="13">one Sphere r = 0.32 m per (junction, axis): 2 per junction, 44 here</text>
+      <text x="14" y="64" font-size="13">at (jx ± 2, ground + 4, jz ± 2); −2 north-south, +2 east-west</text>
+      <text x="14" y="83" font-size="13">`junction`, `axis`, `state` (string) and displayColor, time-sampled at 20 Hz</text>
+    </g>
+
+    <path d="M 704 208 L 704 220" stroke="#57606a" stroke-width="1.4" marker-end="url(#a)"/>
+    <path d="M 704 340 L 704 352" stroke="#57606a" stroke-width="1.4" marker-end="url(#a)"/>
+
+    <!-- ============ clients ============ -->
+    <text x="40" y="510" font-size="17" font-weight="700">3. What each client actually does with the phase</text>
+
+    <g transform="translate(40,524)">
+      <rect x="0" y="0" width="262" height="196" rx="5" fill="#ffffff" stroke="#8c959f"/>
+      <text x="14" y="24" font-size="14" font-weight="700">Browser (reference)</text>
+      <text x="14" y="48" font-size="13">SignalController.update(dt)</text>
+      <text x="14" y="67" font-size="13">re-evaluates every 0.25 s</text>
+      <text x="14" y="86" font-size="13">lit lens scale 1; other two 0.001</text>
+      <text x="14" y="105" font-size="13">ped Hand / Man swapped</text>
+      <text x="14" y="124" font-size="13">servesEW = the head's aim</text>
+      <text x="14" y="143" font-size="13" fill="#57606a">signals.js:23-69</text>
+      <text x="14" y="168" font-size="13" fill="#b62324">head/lens pools never</text>
+      <text x="14" y="186" font-size="13" fill="#b62324">packaged in cells</text>
+    </g>
+
+    <g transform="translate(314,524)">
+      <rect x="0" y="0" width="262" height="196" rx="5" fill="#ffffff" stroke="#8c959f"/>
+      <text x="14" y="24" font-size="14" font-weight="700">Unreal 5 client</text>
+      <text x="14" y="48" font-size="13">reads NS, then skips the bytes:</text>
+      <text x="14" y="67" font-size="13">P += (NS + 3) &amp; ~3</text>
+      <text x="14" y="86" font-size="13">no signal prim or lens driven</text>
+      <text x="14" y="105" font-size="13">heads come from the built</text>
+      <text x="14" y="124" font-size="13">city levels, fixed state</text>
+      <text x="14" y="143" font-size="13" fill="#57606a">ValdradaActors.cpp:430</text>
+      <text x="14" y="168" font-size="13" fill="#b62324">M_client_lamp is vehicles</text>
+      <text x="14" y="186" font-size="13" fill="#b62324">the cycle is invisible</text>
+    </g>
+
+    <g transform="translate(588,524)">
+      <rect x="0" y="0" width="262" height="196" rx="5" fill="#ffffff" stroke="#8c959f"/>
+      <text x="14" y="24" font-size="14" font-weight="700">Recorded USD export</text>
+      <text x="14" y="48" font-size="13">the 44 spheres animate</text>
+      <text x="14" y="67" font-size="13">displayColor and `state`</text>
+      <text x="14" y="86" font-size="13">at 20 Hz, 1,200 time codes</text>
+      <text x="14" y="105" font-size="13">standing alone, a record</text>
+      <text x="14" y="124" font-size="13">of the cycle</text>
+      <text x="14" y="143" font-size="13" fill="#57606a">sim_to_usd.py:452-466</text>
+      <text x="14" y="168" font-size="13" fill="#b62324">not the head positions;</text>
+      <text x="14" y="186" font-size="13" fill="#b62324">cleared by the live client</text>
+    </g>
+
+    <g transform="translate(862,524)">
+      <rect x="0" y="0" width="278" height="196" rx="5" fill="#ffebe9" stroke="#b62324" stroke-width="2"/>
+      <text x="14" y="24" font-size="14" font-weight="700">Live Omniverse client</text>
+      <text x="14" y="48" font-size="13">signal bytes decoded,</text>
+      <text x="14" y="67" font-size="13">signal list reconciled</text>
+      <text x="14" y="86" font-size="13">signal_states() exposed</text>
+      <text x="14" y="105" font-size="13">release_recorded_sim()</text>
+      <text x="14" y="124" font-size="13">removes the recorded /Sim</text>
+      <text x="14" y="143" font-size="13">no pool, no prim, no lens</text>
+      <text x="14" y="162" font-size="13">only static tile heads draw</text>
+      <text x="14" y="181" font-size="13" fill="#b62324">the cycle is not in the image</text>
+    </g>
+
+    <text x="40" y="756" font-size="14" fill="#57606a">The live client's gap is exact: the state is decoded and the recorded proxies are deliberately removed, so neither a static nor an animated lens shows the phase.</text>
+    <text x="40" y="780" font-size="14" fill="#57606a">Pedestrian hardware is worse off: the export builds the housing and dark face, but the browser's lit hand / walking-person planes are not exported at all.</text>
+    <text x="40" y="818" font-size="13" fill="#8c959f">Sources: compile.mjs:3518-3521; furniture_to_usd.py:754-830,1382-1430,1476-1484;</text>
+    <text x="40" y="838" font-size="13" fill="#8c959f">sim_to_usd.py:452-466,796-806; client/src/world/assemble.js:3389-3440.</text>
+  </g>
+</svg>

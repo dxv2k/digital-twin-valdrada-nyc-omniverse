@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" font-family="Inter, system-ui, -apple-system, Segoe UI, sans-serif">
+  <rect width="1200" height="720" fill="#ffffff"/>
+  <text x="36" y="38" font-size="24" font-weight="700" fill="#16202b">Prim type distribution</text>
+  <text x="36" y="63" font-size="14" fill="#44505f">99,008 prims across 18 types; the log axis spans four orders of magnitude.</text>
+  <text x="1164" y="38" font-size="12.5" fill="#44505f" text-anchor="end">21,405 prims carry MaterialBindingAPI</text>
+  <text x="1164" y="57" font-size="12.5" fill="#44505f" text-anchor="end">18,796 carry a class SemanticsAPI</text>
+
+  <!-- grid -->
+  <g stroke="#e3e8ee" stroke-width="1">
+    <line x1="260" y1="88" x2="260" y2="632"/>
+    <line x1="428" y1="88" x2="428" y2="632"/>
+    <line x1="596" y1="88" x2="596" y2="632"/>
+    <line x1="764" y1="88" x2="764" y2="632"/>
+    <line x1="932" y1="88" x2="932" y2="632"/>
+    <line x1="1100" y1="88" x2="1100" y2="632"/>
+  </g>
+  <g font-size="12.5" fill="#6b7684" text-anchor="middle">
+    <text x="260" y="650">1</text>
+    <text x="428" y="650">10</text>
+    <text x="596" y="650">100</text>
+    <text x="764" y="650">1k</text>
+    <text x="932" y="650">10k</text>
+    <text x="1100" y="650">100k</text>
+  </g>
+  <text x="680" y="670" font-size="12.5" fill="#6b7684" text-anchor="middle">prims (log scale)</text>
+
+  <!-- bars -->
+  <g font-size="13.5">
+    <!-- Shader -->
+    <text x="240" y="112" text-anchor="end" fill="#16202b">Shader</text>
+    <rect x="260" y="99" width="797" height="18" rx="2" fill="#2f7f8f"/>
+    <text x="1164" y="112" text-anchor="end" fill="#16202b">55,601</text>
+    <!-- Mesh -->
+    <text x="240" y="142" text-anchor="end" fill="#16202b">Mesh</text>
+    <rect x="260" y="129" width="726" height="18" rx="2" fill="#3f6fb0"/>
+    <text x="1164" y="142" text-anchor="end" fill="#16202b">20,875</text>
+    <!-- Material -->
+    <text x="240" y="172" text-anchor="end" fill="#16202b">Material</text>
+    <rect x="260" y="159" width="711" height="18" rx="2" fill="#2f7f8f"/>
+    <text x="1164" y="172" text-anchor="end" fill="#16202b">17,124</text>
+    <!-- Xform -->
+    <text x="240" y="202" text-anchor="end" fill="#16202b">Xform</text>
+    <rect x="260" y="189" width="546" height="18" rx="2" fill="#6b7684"/>
+    <text x="1164" y="202" text-anchor="end" fill="#16202b">1,781</text>
+    <!-- Scope -->
+    <text x="240" y="232" text-anchor="end" fill="#16202b">Scope</text>
+    <rect x="260" y="219" width="540" height="18" rx="2" fill="#6b7684"/>
+    <text x="1164" y="232" text-anchor="end" fill="#16202b">1,628</text>
+    <!-- PI -->
+    <text x="240" y="262" text-anchor="end" fill="#16202b">PointInstancer</text>
+    <rect x="260" y="249" width="504" height="18" rx="2" fill="#7b5ea7"/>
+    <text x="1164" y="262" text-anchor="end" fill="#16202b">1,006</text>
+    <!-- GeomSubset -->
+    <text x="240" y="292" text-anchor="end" fill="#16202b">GeomSubset</text>
+    <rect x="260" y="279" width="411" height="18" rx="2" fill="#3f6fb0"/>
+    <text x="1164" y="292" text-anchor="end" fill="#16202b">281</text>
+    <!-- def -->
+    <text x="240" y="322" text-anchor="end" fill="#16202b">def (untyped)</text>
+    <rect x="260" y="309" width="399" height="18" rx="2" fill="#6b7684"/>
+    <text x="1164" y="322" text-anchor="end" fill="#16202b">236</text>
+    <!-- Cube -->
+    <text x="240" y="352" text-anchor="end" fill="#16202b">Cube</text>
+    <rect x="260" y="339" width="357" height="18" rx="2" fill="#3f6fb0"/>
+    <text x="1164" y="352" text-anchor="end" fill="#16202b">134</text>
+    <!-- Cylinder -->
+    <text x="240" y="382" text-anchor="end" fill="#16202b">Cylinder</text>
+    <rect x="260" y="369" width="330" height="18" rx="2" fill="#3f6fb0"/>
+    <text x="1164" y="382" text-anchor="end" fill="#16202b">92</text>
+    <!-- SkelRoot -->
+    <text x="240" y="412" text-anchor="end" fill="#16202b">SkelRoot</text>
+    <rect x="260" y="399" width="299" height="18" rx="2" fill="#b07a2a"/>
+    <text x="1164" y="412" text-anchor="end" fill="#16202b">60</text>
+    <!-- Skeleton -->
+    <text x="240" y="442" text-anchor="end" fill="#16202b">Skeleton</text>
+    <rect x="260" y="429" width="299" height="18" rx="2" fill="#b07a2a"/>
+    <text x="1164" y="442" text-anchor="end" fill="#16202b">60</text>
+    <!-- SkelAnimation -->
+    <text x="240" y="472" text-anchor="end" fill="#16202b">SkelAnimation</text>
+    <rect x="260" y="459" width="299" height="18" rx="2" fill="#b07a2a"/>
+    <text x="1164" y="472" text-anchor="end" fill="#16202b">60</text>
+    <!-- Sphere -->
+    <text x="240" y="502" text-anchor="end" fill="#16202b">Sphere</text>
+    <rect x="260" y="489" width="276" height="18" rx="2" fill="#3f6fb0"/>
+    <text x="1164" y="502" text-anchor="end" fill="#16202b">44</text>
+    <!-- Cone -->
+    <text x="240" y="532" text-anchor="end" fill="#16202b">Cone</text>
+    <rect x="260" y="519" width="229" height="18" rx="2" fill="#3f6fb0"/>
+    <text x="1164" y="532" text-anchor="end" fill="#16202b">23</text>
+    <!-- Camera -->
+    <text x="240" y="562" text-anchor="end" fill="#16202b">Camera</text>
+    <rect x="260" y="549" width="3" height="18" fill="#b05a3c"/>
+    <text x="1164" y="562" text-anchor="end" fill="#16202b">1</text>
+    <!-- DistantLight -->
+    <text x="240" y="592" text-anchor="end" fill="#16202b">DistantLight</text>
+    <rect x="260" y="579" width="3" height="18" fill="#b05a3c"/>
+    <text x="1164" y="592" text-anchor="end" fill="#16202b">1</text>
+    <!-- DomeLight -->
+    <text x="240" y="622" text-anchor="end" fill="#16202b">DomeLight</text>
+    <rect x="260" y="609" width="3" height="18" fill="#b05a3c"/>
+    <text x="1164" y="622" text-anchor="end" fill="#16202b">1</text>
+  </g>
+
+  <!-- legend -->
+  <g font-size="12.5" fill="#33404e">
+    <rect x="60" y="688" width="16" height="12" rx="2" fill="#2f7f8f"/><text x="84" y="699">looks (Shader, Material)</text>
+    <rect x="300" y="688" width="16" height="12" rx="2" fill="#3f6fb0"/><text x="324" y="699">geometry (Mesh, GeomSubset, primitives)</text>
+    <rect x="640" y="688" width="16" height="12" rx="2" fill="#7b5ea7"/><text x="664" y="699">instancing</text>
+    <rect x="800" y="688" width="16" height="12" rx="2" fill="#b07a2a"/><text x="824" y="699">skeletons (UsdSkel)</text>
+    <rect x="1000" y="688" width="16" height="12" rx="2" fill="#b05a3c"/><text x="1024" y="699">camera + lights</text>
+    <rect x="60" y="706" width="16" height="12" rx="2" fill="#6b7684"/><text x="84" y="717">grouping (Xform, Scope, untyped def)</text>
+  </g>
+</svg>

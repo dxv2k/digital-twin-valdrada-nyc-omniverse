@@ -13,6 +13,21 @@ message fields. For those, use the tutorials, the how-to guides and the referenc
 The four sections of this site follow the Divio documentation system. A tutorial teaches by doing; a how-to guide
 gets an experienced user to a result; a reference states what the code provides; an explanation discusses why.
 
+![Map of the explanation section and the diagrams on each page](/diagrams/exB-explanation-map.svg)
+
+*The section as a map: foundations, outputs and backends, and the three architecture deep dives added for this review.
+Look at the purple band: it holds those three pages. The boxes for Actors, Ground truth, Rendering clients, Omniverse
+design and Status name their new figures, so the map is also an index to the diagrams: ATRK layout and walker clock
+in Actors, label join and ground planes in Ground truth, who-serves-what in Rendering clients, the decision tree in
+Why the Omniverse backend is built this way, and the status board and risk matrix in Omniverse status and open risks.*
+
+The three deep dives are [Architecture of the original system](/explanation/original-architecture),
+[Architecture with Isaac Sim, Kit and Replicator](/explanation/omniverse-architecture) and
+[OpenUSD scene, primitives and labels](/explanation/openusd-and-labels). The first explains how the browser page and the
+Node core draw a frame without a protocol renderer; the second follows the live client inside Kit; the third follows a
+record into a prim and a semantic label. They are written to be read after the foundations and can be taken in any
+order.
+
 ## Reading order
 
 - [What Valdrada is and why](/explanation/what-and-why) — the labelling problem, the "simulator state is the truth"

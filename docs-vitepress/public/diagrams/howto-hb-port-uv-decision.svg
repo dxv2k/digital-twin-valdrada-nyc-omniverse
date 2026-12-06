@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 860" width="1100" height="860" role="img" aria-labelledby="t d">
+  <title id="t">Port, uv and docs-build errors: match the text, then fix it</title>
+  <desc id="d">Five environment failures that cost time on this workstation: a port held by an earlier run, a renderer that cannot reach the core, uv refusing to start under /media/ubuntu_data, an unreadable global uv config, and the VitePress build hitting the same filesystem entry.</desc>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2d3748"/>
+    </marker>
+    <style>
+      .h1 { font: 700 24px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .h2 { font: 700 15px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .h3 { font: 700 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #1a202c; }
+      .p { font: 13.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #2d3748; }
+      .s { font: 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5568; }
+      .mono { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #2d3748; }
+      .trig { fill: #fff5f5; stroke: #feb2b2; stroke-width: 1.2; }
+      .cause { fill: #fffff0; stroke: #d6b656; stroke-width: 1.2; }
+      .fix { fill: #f0fff4; stroke: #9ae6b4; stroke-width: 1.2; }
+      .root { fill: #e2e8f0; stroke: #a0aec0; stroke-width: 1.3; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1100" height="860" fill="#f6f8fa"/>
+  <text class="h1" x="30" y="38">Port, uv and docs-build failures: match the text, then fix it</text>
+  <text class="p" x="30" y="64">These are environment failures on this workstation, not client bugs. The first column is the text you see; do not guess from the tool name.</text>
+
+  <rect class="root" x="30" y="86" width="1040" height="46" rx="6"/>
+  <text class="h2" x="44" y="108">Start: which command failed?</text>
+  <text class="s" x="44" y="125">Find its text below. Each row is independent; rows 3 and 5 share one filesystem cause.</text>
+
+  <!-- spine -->
+  <line x1="52" y1="132" x2="52" y2="690" stroke="#a0aec0" stroke-width="1.4"/>
+
+  <!-- row 1 -->
+  <circle cx="52" cy="180" r="4" fill="#718096"/>
+  <rect class="trig" x="76" y="150" width="286" height="98" rx="6"/>
+  <text class="h3" x="88" y="172">EADDRINUSE / “already listens”</text>
+  <text class="mono" x="88" y="192">cannot listen on 127.0.0.1:2000</text>
+  <text class="mono" x="88" y="211">FATAL: something already listens</text>
+  <rect class="cause" x="392" y="150" width="272" height="98" rx="6"/>
+  <text class="s" x="404" y="172">A previous core or an interrupted</text>
+  <text class="s" x="404" y="191">check still holds the port and its</text>
+  <text class="s" x="404" y="210">container</text>
+  <rect class="fix" x="694" y="150" width="376" height="98" rx="6"/>
+  <text class="mono" x="706" y="172">ss -ltnp | grep -E ':2000|:201[0-9]'</text>
+  <text class="mono" x="706" y="191">pgrep -af "tools/core/serve.mjs"</text>
+  <text class="s" x="706" y="211">kill &lt;pid&gt;, or pass --port; also</text>
+  <text class="mono" x="706" y="230">docker rm -f m0host m1host m1walkers</text>
+  <line x1="362" y1="199" x2="386" y2="199" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="664" y1="199" x2="688" y2="199" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- row 2 -->
+  <circle cx="52" cy="300" r="4" fill="#718096"/>
+  <rect class="trig" x="76" y="270" width="286" height="98" rx="6"/>
+  <text class="h3" x="88" y="292">Renderer up, core never sees it</text>
+  <text class="mono" x="88" y="312">get_server_info()</text>
+  <text class="mono" x="88" y="331">["renderer"] == []</text>
+  <text class="s" x="88" y="350">container healthy, no render.hello</text>
+  <rect class="cause" x="392" y="270" width="272" height="98" rx="6"/>
+  <text class="s" x="404" y="292">The container cannot reach the</text>
+  <text class="s" x="404" y="311">core's loopback, or host/port do</text>
+  <text class="s" x="404" y="330">not match</text>
+  <rect class="fix" x="694" y="270" width="376" height="98" rx="6"/>
+  <text class="s" x="706" y="292">Compose already uses host networking;</text>
+  <text class="s" x="706" y="311">a direct run needs --network host.</text>
+  <text class="mono" x="706" y="331">VALDADA_CORE_HOST / VALDADA_CORE_PORT</text>
+  <text class="s" x="706" y="351">must match --host / --port on the core.</text>
+  <line x1="362" y1="319" x2="386" y2="319" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="664" y1="319" x2="688" y2="319" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- row 3 -->
+  <circle cx="52" cy="420" r="4" fill="#718096"/>
+  <rect class="trig" x="76" y="390" width="286" height="98" rx="6"/>
+  <text class="h3" x="88" y="412">uv fails before Python</text>
+  <text class="mono" x="88" y="432">failed to query metadata of</text>
+  <text class="mono" x="88" y="451">/media/ubuntu_data/.venv</text>
+  <text class="mono" x="88" y="470">Input/output error (os error 5)</text>
+  <rect class="cause" x="392" y="390" width="272" height="98" rx="6"/>
+  <text class="s" x="404" y="412">An unreadable ancestor entry;</text>
+  <text class="s" x="404" y="431">uv checks it before it starts, and</text>
+  <text class="s" x="404" y="450">nothing in the repo fixes it</text>
+  <rect class="fix" x="694" y="390" width="376" height="98" rx="6"/>
+  <text class="s" x="706" y="412">Start uv outside the tree, with an</text>
+  <text class="s" x="706" y="431">absolute script path: cd /tmp first.</text>
+  <text class="s" x="706" y="450">client/public exporters use /tmp/valrun.py,</text>
+  <text class="s" x="706" y="469">which changes directory after uv starts.</text>
+  <line x1="362" y1="439" x2="386" y2="439" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="664" y1="439" x2="688" y2="439" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- row 4 -->
+  <circle cx="52" cy="530" r="4" fill="#718096"/>
+  <rect class="trig" x="76" y="500" width="286" height="86" rx="6"/>
+  <text class="h3" x="88" y="522">uv aborts on global config</text>
+  <text class="s" x="88" y="542">I/O error before Python runs</text>
+  <text class="s" x="88" y="562">mentions uv.toml, not the repo</text>
+  <rect class="cause" x="392" y="500" width="272" height="86" rx="6"/>
+  <text class="s" x="404" y="522">A global uv.toml that uv</text>
+  <text class="s" x="404" y="541">cannot read</text>
+  <rect class="fix" x="694" y="500" width="376" height="86" rx="6"/>
+  <text class="mono" x="706" y="522">uv run --no-config --no-project</text>
+  <text class="mono" x="706" y="541">UV_NO_CONFIG=1 uv run --no-project</text>
+  <text class="s" x="706" y="562">install.sh already exports UV_NO_CONFIG=1.</text>
+  <line x1="362" y1="543" x2="386" y2="543" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="664" y1="543" x2="688" y2="543" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- row 5 -->
+  <circle cx="52" cy="628" r="4" fill="#718096"/>
+  <rect class="trig" x="76" y="598" width="286" height="86" rx="6"/>
+  <text class="h3" x="88" y="620">vitepress build fails</text>
+  <text class="mono" x="88" y="640">Cannot read directory "../../.."</text>
+  <text class="mono" x="88" y="659">Could not resolve config.mjs</text>
+  <rect class="cause" x="392" y="598" width="272" height="86" rx="6"/>
+  <text class="s" x="404" y="620">esbuild walks up from the site and</text>
+  <text class="s" x="404" y="639">hits the same broken entry as uv</text>
+  <rect class="fix" x="694" y="598" width="376" height="86" rx="6"/>
+  <text class="mono" x="706" y="620">cp -a docs-vitepress /tmp/vitepress</text>
+  <text class="mono" x="706" y="639">cd /tmp/vitepress &amp;&amp; npm run build</text>
+  <text class="s" x="706" y="659">copy keeps node_modules; dist/ is the output.</text>
+  <line x1="362" y1="641" x2="386" y2="641" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="664" y1="641" x2="688" y2="641" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <rect x="30" y="716" width="1040" height="54" fill="#edf2f7" stroke="#a0aec0" stroke-width="1.2" rx="6"/>
+  <text class="h2" x="44" y="738">Node is not affected</text>
+  <text class="s" x="44" y="758">node tools/core/serve.mjs runs from the repository; only the Python tooling and esbuild walk into the broken symlink.</text>
+
+  <text class="s" x="30" y="802">No uv flag skips the ancestor check: --isolated, --no-sync and --frozen were tested; removing the symlink fixes every command.</text>
+  <text class="s" x="30" y="826">Port defaults: 2000 API, 2011 recording, 2012 M0/M1/against-core, 2013 walkers, 2014 vehicle pool, 2015 ground classes, 2016 walker pool.</text>
+</svg>

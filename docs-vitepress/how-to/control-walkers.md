@@ -8,6 +8,14 @@ kind: how-to
 Goal: spawn a pedestrian, walk it to a point along sidewalks and crosswalks with the AI controller, and switch it to
 direct control when you need an exact heading and speed.
 
+![Four API walkers approaching on a west sidewalk at pedestrian height, with ambient pedestrians and a fire hydrant](/img/howto/walkers-showcase.jpg)
+
+*The goal from the Omniverse showcase run, view 2 ("Sidewalk, pedestrian height"), frame 18. Four API walkers are
+walking toward the camera; the ambient crowd and the man standing by the wall are not under script control. Look at the
+feet: API and ambient walkers meet the pavement the same way, because they arrive in the same walker record. Kit draws
+these bodies from the Rocketbox set, not the photoreal peds24 bodies. Only the API ones carry an actor id a script can
+call.*
+
 ## 1. Spawn on a corner
 
 ```python
@@ -56,6 +64,19 @@ print("state", ai.get_state(), "at", walker.get_location())
 `get_state()` is `stopped`, `idle`, `walking` or `arrived`. After 200 ticks (10 simulated seconds) the walker is
 usually still en route; loop until `arrived` if you need the destination. At each crossing it waits at the kerb until
 the walk signal leaves enough time and no car is in the way.
+
+![A top-down corner: a walker route from the start corner along the sidewalk, across the crosswalk, and east to the target corner; boxes for the controller, state and direct control](/diagrams/howto-walkers-route.svg)
+
+*The shape of `go_to_location`: plan on the sidewalk, cross at the crosswalk, continue on the far sidewalk. The planner
+is the separate `controller.ai.walker` actor; direct `WalkerControl` replaces its route and sets the state to
+`stopped`.*
+
+![The original project's top-down path drawing: green and pink pedestrian routes on sidewalks and through a crosswalk, with yellow and blue vehicle paths](/img/howto/walkers-paths.jpg)
+
+*The original project's path drawing (`docs/assets/tutorials/actors_paths.jpg`), not this run. The green and pink lines
+are pedestrian routes over the same sidewalk-and-crosswalk graph; the yellow and blue lines are vehicle paths. Look at
+the green crossing: that is the kind of leg `go_to_location` plans, while a `direct=True` walk would cut straight
+across.*
 
 ## 3. Re-route when it arrives
 

@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 960" width="1120" height="960" role="img" aria-labelledby="t d">
+  <title id="t">Startup sequence of the headless Omniverse renderer</title>
+  <desc id="d">Three-lane startup: the Node core on 127.0.0.1:2000, the Isaac Sim container that opens the USD stage, and the Python API script that ticks and captures. The container spends most of its first start loading the 24-tile stage and compiling shaders before it sends render.hello.</desc>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2d3748"/>
+    </marker>
+    <marker id="arg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2b6cb0"/>
+    </marker>
+    <style>
+      .h1 { font: 700 24px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .h2 { font: 700 15px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .h3 { font: 700 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #1a202c; }
+      .p { font: 13.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #2d3748; }
+      .s { font: 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5568; }
+      .mono { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #2d3748; }
+      .t { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #718096; }
+      .blue { fill: #ebf8ff; stroke: #90cdf4; stroke-width: 1.3; }
+      .green { fill: #f0fff4; stroke: #9ae6b4; stroke-width: 1.3; }
+      .amber { fill: #fffff0; stroke: #d6b656; stroke-width: 1.3; }
+      .violet { fill: #faf5ff; stroke: #d6bcfa; stroke-width: 1.3; }
+      .grey { fill: #edf2f7; stroke: #a0aec0; stroke-width: 1.3; }
+      .lane { fill: #e2e8f0; stroke: #cbd5e0; stroke-width: 1.2; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1120" height="960" fill="#f6f8fa"/>
+  <text class="h1" x="30" y="38">What happens between `up renderer` and the first frame</text>
+  <text class="p" x="30" y="64">The container opens the whole stage before it says hello, so <tspan font-family="ui-monospace, Menlo, monospace">render.hello</tspan> is truthful: the core never lists a renderer that cannot draw.</text>
+
+  <!-- lane headers -->
+  <rect class="lane" x="112" y="88" width="300" height="30" rx="5"/>
+  <text class="h2" x="126" y="108">Node core · 127.0.0.1:2000</text>
+  <rect class="lane" x="452" y="88" width="330" height="30" rx="5"/>
+  <text class="h2" x="466" y="108">Container · Isaac Sim 4.5 / Kit 106.5</text>
+  <rect class="lane" x="822" y="88" width="268" height="30" rx="5"/>
+  <text class="h2" x="836" y="108">Python API script</text>
+
+  <!-- time axis -->
+  <line x1="86" y1="130" x2="86" y2="900" stroke="#cbd5e0" stroke-width="1.4"/>
+  <text class="t" x="30" y="150">0:00</text>
+  <text class="t" x="30" y="300">0:30</text>
+  <text class="t" x="24" y="470">~9:40</text>
+  <text class="t" x="18" y="706">~10:10</text>
+
+  <!-- core lane -->
+  <rect class="green" x="112" y="130" width="300" height="76" rx="6"/>
+  <text class="h3" x="126" y="152">node tools/core/serve.mjs</text>
+  <text class="mono" x="126" y="172">--port 2000 --host 127.0.0.1</text>
+  <text class="s" x="126" y="192">waits for “world ready in … s”</text>
+
+  <rect class="green" x="112" y="222" width="300" height="44" rx="6"/>
+  <text class="mono" x="126" y="249">[core-api] world ready in … s</text>
+
+  <!-- container lane -->
+  <rect class="blue" x="452" y="130" width="330" height="84" rx="6"/>
+  <text class="h3" x="466" y="152">docker compose … up renderer</text>
+  <text class="mono" x="466" y="172">network_mode: host · no display</text>
+  <text class="s" x="466" y="192">entrypoint sets OMNI_KIT_ACCEPT_EULA;</text>
+  <text class="s" x="466" y="208">runs kit_host.py --host 127.0.0.1 --port 2000</text>
+
+  <rect class="blue" x="452" y="230" width="330" height="44" rx="6"/>
+  <text class="mono" x="466" y="257">SimulationApp ready in 12.0 s</text>
+
+  <rect class="amber" x="452" y="290" width="330" height="118" rx="6"/>
+  <text class="h3" x="466" y="312">stage: opening scene.usda</text>
+  <text class="mono" x="466" y="332">parsed in 17.5 s</text>
+  <text class="mono" x="466" y="352">loader reports 6/10 … assets loading</text>
+  <text class="mono" x="466" y="372">loads still reported after 300 s</text>
+  <text class="mono" x="466" y="392">open after 579.0 s (≈ 9.6 min)</text>
+
+  <rect class="violet" x="452" y="424" width="330" height="66" rx="6"/>
+  <text class="h3" x="466" y="446">semantic: fit the uid table</text>
+  <text class="mono" x="466" y="466">releasing roof_structure (90,406)</text>
+  <text class="mono" x="466" y="484">→ 47,368 instances (budget 61,437)</text>
+
+  <rect class="violet" x="452" y="506" width="330" height="66" rx="6"/>
+  <text class="h3" x="466" y="528">ground: release or keep labels</text>
+  <text class="mono" x="466" y="548">released road, sidewalk, grass,</text>
+  <text class="mono" x="466" y="566">terrain; the core fills those pixels</text>
+
+  <rect class="blue" x="452" y="588" width="330" height="66" rx="6"/>
+  <text class="h3" x="466" y="610">look and warm-up</text>
+  <text class="mono" x="466" y="630">sun=/Sun sky=… aa=0 dlss=0</text>
+  <text class="mono" x="466" y="648">warm-up step 13,423 ms (cold PSO)</text>
+
+  <rect class="green" x="452" y="670" width="330" height="62" rx="6"/>
+  <text class="h3" x="466" y="692">ready, attaching to 127.0.0.1:2000</text>
+  <text class="mono" x="466" y="712">render.hello → rgb, depth, semantic</text>
+  <text class="mono" x="466" y="728">tier high · ground: core | renderer</text>
+
+  <!-- core ready line -->
+  <rect class="green" x="112" y="740" width="300" height="62" rx="6"/>
+  <text class="h3" x="126" y="762">core logs the attach</text>
+  <text class="mono" x="126" y="782">renderer #1: omniverse …</text>
+  <text class="mono" x="126" y="798">(rgb, depth, semantic; tier high)</text>
+
+  <!-- API lane -->
+  <rect class="violet" x="822" y="230" width="268" height="120" rx="6"/>
+  <text class="h3" x="836" y="252">valdrada.Client(...)</text>
+  <text class="mono" x="836" y="272">get_world()</text>
+  <text class="mono" x="836" y="290">apply_settings(sync, 0.05)</text>
+  <text class="mono" x="836" y="308">spawn sensor.camera.rgb</text>
+  <text class="mono" x="836" y="326">for _ in range(5): tick()</text>
+  <text class="s" x="836" y="344">talks to 127.0.0.1:2000</text>
+
+  <rect class="violet" x="822" y="760" width="268" height="88" rx="6"/>
+  <text class="h3" x="836" y="782">image = frames[-1]</text>
+  <text class="mono" x="836" y="802">image.save_to_disk(</text>
+  <text class="mono" x="836" y="820">  "/tmp/omni_frame.png")</text>
+  <text class="s" x="836" y="840">depth / semantic: swap blueprint</text>
+
+  <!-- dependency arrows -->
+  <line x1="262" y1="206" x2="262" y2="218" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="616" y1="214" x2="616" y2="226" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="616" y1="274" x2="616" y2="286" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="616" y1="408" x2="616" y2="420" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="616" y1="490" x2="616" y2="502" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="616" y1="572" x2="616" y2="584" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="616" y1="654" x2="616" y2="666" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- hello to core -->
+  <line x1="452" y1="700" x2="416" y2="760" stroke="#2b6cb0" stroke-width="2" marker-end="url(#arg)"/>
+  <text class="s" x="330" y="726" fill="#2b6cb0">render.hello</text>
+
+  <!-- first capture -->
+  <rect class="green" x="112" y="812" width="300" height="46" rx="6"/>
+  <text class="mono" x="126" y="840">captures: rgb, depth, semantic</text>
+  <line x1="412" y1="830" x2="818" y2="804" stroke="#2b6cb0" stroke-width="2" marker-end="url(#arg)"/>
+  <text class="s" x="540" y="848" fill="#2b6cb0">rgb, depth, semantic</text>
+  <line x1="956" y1="350" x2="956" y2="752" stroke="#90cdf4" stroke-width="1.6" stroke-dasharray="5 5" marker-end="url(#arg)"/>
+  <text class="s" x="966" y="552" fill="#2b6cb0">tick() → frames</text>
+
+  <!-- footer note -->
+  <rect class="grey" x="30" y="878" width="1060" height="58" rx="6"/>
+  <text class="h2" x="44" y="900">The line to wait for</text>
+  <text class="mono" x="44" y="922">[m0] renderer   : ready, attaching to 127.0.0.1:2000 (outputs rgb, depth, semantic)</text>
+
+  <text class="s" x="30" y="58" opacity="0">spacer</text>
+</svg>

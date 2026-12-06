@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" font-family="Inter, system-ui, -apple-system, Segoe UI, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#44505f"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="760" fill="#ffffff"/>
+  <text x="36" y="38" font-size="24" font-weight="700" fill="#16202b">How one pixel gets a class and, for an actor, an instance id</text>
+  <text x="36" y="63" font-size="14" fill="#44505f">From an authored SemanticsAPI attribute to the five protocol planes; the semantic and instance annotators share one render step.</text>
+
+  <!-- 1 -->
+  <rect x="30" y="90" width="220" height="250" rx="8" fill="#eef2f7" stroke="#5b6b7f" stroke-width="1.5"/>
+  <text x="44" y="116" font-size="16" font-weight="700" fill="#16202b">1 · Authored label</text>
+  <text x="44" y="140" font-size="12.5" fill="#33404e">/World/Tiles/T0_n4/</text>
+  <text x="44" y="157" font-size="12.5" fill="#33404e">  Buildings/B0000</text>
+  <text x="44" y="181" font-size="12.5" fill="#33404e">apiSchemas:</text>
+  <text x="44" y="198" font-size="12.5" fill="#33404e">  MaterialBindingAPI</text>
+  <text x="44" y="215" font-size="12.5" fill="#33404e">  SemanticsAPI:Semantics</text>
+  <text x="44" y="239" font-size="12.5" fill="#33404e">semanticType = "class"</text>
+  <text x="44" y="256" font-size="12.5" fill="#33404e">semanticData = "building"</text>
+  <text x="44" y="280" font-size="12" fill="#6b7684">18,796 prims carry this</text>
+  <text x="44" y="297" font-size="12" fill="#6b7684">instance; 467 also carry Roof</text>
+  <text x="44" y="320" font-size="12" fill="#6b7684">(a second semanticType)</text>
+
+  <!-- 2 -->
+  <rect x="280" y="90" width="230" height="250" rx="8" fill="#eaf0fa" stroke="#4e6392" stroke-width="1.5"/>
+  <text x="294" y="116" font-size="16" font-weight="700" fill="#16202b">2 · Replicator step</text>
+  <text x="294" y="140" font-size="12.5" fill="#33404e">semantic_segmentation</text>
+  <text x="294" y="157" font-size="12.5" fill="#33404e">  semanticTypes ["class"]</text>
+  <text x="294" y="181" font-size="12.5" fill="#33404e">instance_id_segmentation_fast</text>
+  <text x="294" y="205" font-size="12.5" fill="#33404e">1280 × 720 · 2 subframes</text>
+  <text x="294" y="222" font-size="12.5" fill="#33404e">AA off · DLSS off</text>
+  <text x="294" y="246" font-size="12.5" fill="#33404e">uid → prim path in</text>
+  <text x="294" y="263" font-size="12.5" fill="#33404e">  info.idToLabels</text>
+  <text x="294" y="287" font-size="12" fill="#6b7684">one cached product per size</text>
+  <text x="294" y="304" font-size="12" fill="#6b7684">rgb, depth, semantic and</text>
+  <text x="294" y="321" font-size="12" fill="#6b7684">instance read the same step</text>
+
+  <!-- 3 -->
+  <rect x="540" y="90" width="220" height="250" rx="8" fill="#f2edf8" stroke="#6b5b8c" stroke-width="1.5"/>
+  <text x="554" y="116" font-size="16" font-weight="700" fill="#16202b">3 · Planes and ids</text>
+  <text x="554" y="140" font-size="12.5" fill="#33404e">class_u8 · 1 byte / pixel</text>
+  <text x="554" y="157" font-size="12.5" fill="#33404e">  921,600 B at 1280×720</text>
+  <text x="554" y="181" font-size="12.5" fill="#33404e">instance_rgba8:</text>
+  <text x="554" y="198" font-size="12.5" fill="#33404e">  code = r + g·256 + b·65536</text>
+  <text x="554" y="215" font-size="12.5" fill="#33404e">  id = code·5,029,001</text>
+  <text x="554" y="232" font-size="12.5" fill="#33404e">       mod 2²⁴</text>
+  <text x="554" y="256" font-size="12.5" fill="#33404e">name → class id</text>
+  <text x="554" y="273" font-size="12.5" fill="#33404e">  background → 1 sky</text>
+  <text x="554" y="290" font-size="12.5" fill="#33404e">  unknown → 0</text>
+  <text x="554" y="316" font-size="12" fill="#6b7684">37 rows from the class table</text>
+
+  <!-- 4 -->
+  <rect x="790" y="90" width="380" height="250" rx="8" fill="#fdf1e8" stroke="#9a6a3c" stroke-width="1.5"/>
+  <text x="804" y="116" font-size="16" font-weight="700" fill="#16202b">4 · Labels block</text>
+  <text x="804" y="140" font-size="12.5" fill="#33404e">classes: 37 rows</text>
+  <text x="804" y="158" font-size="12.5" fill="#33404e">instance_encoding:</text>
+  <text x="804" y="175" font-size="12.5" fill="#33404e">  mul 3,635,641 · inv 5,029,001 · mod 2²⁴</text>
+  <text x="804" y="199" font-size="12.5" fill="#33404e">instances[] one row per visible actor:</text>
+  <text x="804" y="216" font-size="12.5" fill="#33404e">  id · code · class_id · class · key</text>
+  <text x="804" y="233" font-size="12.5" fill="#33404e">  bbox · area · truncated</text>
+  <text x="804" y="257" font-size="12.5" fill="#33404e">keys: veh:&lt;kind&gt;:api&lt;id&gt; / ped:api&lt;id&gt;</text>
+  <text x="804" y="280" font-size="12" fill="#6b7684">static scenery stays instance 0:</text>
+  <text x="804" y="297" font-size="12" fill="#6b7684">a class per pixel, no per-object id</text>
+  <text x="804" y="320" font-size="12" fill="#6b7684">rows need ≥ 30 visible pixels</text>
+
+  <!-- arrows row 1 -->
+  <line x1="250" y1="215" x2="275" y2="215" stroke="#44505f" stroke-width="1.8" marker-end="url(#a)"/>
+  <line x1="510" y1="215" x2="535" y2="215" stroke="#44505f" stroke-width="1.8" marker-end="url(#a)"/>
+  <line x1="760" y1="215" x2="785" y2="215" stroke="#44505f" stroke-width="1.8" marker-end="url(#a)"/>
+  <text x="252" y="207" font-size="11.5" fill="#44505f">API</text>
+
+  <!-- core fill -->
+  <rect x="30" y="380" width="540" height="130" rx="8" fill="#f3f7ec" stroke="#7d9a62" stroke-width="1.5"/>
+  <text x="44" y="406" font-size="15.5" font-weight="700" fill="#16202b">Core ground fill — only where class is 0</text>
+  <text x="44" y="428" font-size="12.5" fill="#33404e">Reads the simulation's surface at the pixel; never overwrites a non-zero class.</text>
+  <text x="44" y="451" font-size="12.5" fill="#33404e">asphalt→3 road · busred→10 bus_lane · gutter→11 · brick/plaza→13</text>
+  <text x="44" y="470" font-size="12.5" fill="#33404e">path/gravel→14 footpath · grass→16 · measured terrain→15</text>
+  <text x="44" y="494" font-size="12" fill="#6b7684">Curb and paint keep their export labels (not in the surface query).</text>
+
+  <!-- labels to rows -->
+  <rect x="590" y="380" width="580" height="130" rx="8" fill="#f7f3e8" stroke="#a08b52" stroke-width="1.5"/>
+  <text x="604" y="406" font-size="15.5" font-weight="700" fill="#16202b">Labels → ObjectLabel rows</text>
+  <text x="604" y="428" font-size="12.5" fill="#33404e">The hub parses api&lt;id&gt; to ObjectLabel.actor_id; the camera sensor returns the rows.</text>
+  <text x="604" y="447" font-size="12.5" fill="#33404e">the rows with the labels block. A static prim contributes no row: its pixels remain class-only.</text>
+  <text x="604" y="470" font-size="12.5" fill="#33404e">The same block carries camera, classes, instance_encoding and counts.unlabeled_id_px.</text>
+  <text x="604" y="494" font-size="12" fill="#6b7684">Row id is session-sequential and stable per key, as in the Unreal client's convention.</text>
+
+  <!-- arrows row 2 -->
+  <path d="M650 340 V360 H200 V375" fill="none" stroke="#44505f" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M980 340 V360 H700 V375" fill="none" stroke="#44505f" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="350" y="360" font-size="11.5" fill="#44505f">class plane</text>
+  <text x="830" y="360" font-size="11.5" fill="#44505f">ids + labels</text>
+
+  <!-- api surface -->
+  <rect x="30" y="540" width="1140" height="105" rx="8" fill="#eef2f7" stroke="#5b6b7f" stroke-width="1.5"/>
+  <text x="44" y="566" font-size="15.5" font-weight="700" fill="#16202b">Python API surface</text>
+  <text x="44" y="590" font-size="12.5" fill="#33404e">sensor.camera.semantic_segmentation → class_u8, ids 0–36; sensor.camera.instance_segmentation → the code plane;</text>
+  <text x="44" y="609" font-size="12.5" fill="#33404e">sensor.camera.bounding_boxes → ObjectLabel rows (actor id, class, visible box, area); render.result.params carries classes, instance_encoding and counts.</text>
+  <text x="44" y="632" font-size="12" fill="#6b7684">The palette is presentation only: the contract is the class id in semantic_classes.json / CLASS_ROWS.</text>
+
+  <!-- guarantees -->
+  <rect x="30" y="660" width="1140" height="82" rx="8" fill="#f7f8fa" stroke="#9aa6b4" stroke-width="1.4"/>
+  <text x="44" y="684" font-size="14.5" font-weight="700" fill="#16202b">What the design guarantees, and what it deliberately does not</text>
+  <text x="44" y="706" font-size="12.5" fill="#33404e">• Same frame: rgb, depth, semantic and instance come from one cached product and one step; a second full-rate product costs +396–522 ms.</text>
+  <text x="44" y="725" font-size="12.5" fill="#33404e">• Class identity is exact (name → id). Object identity is actor-only: pool roots get a key and an id; static scenery is class-only by the uid budget.</text>
+</svg>

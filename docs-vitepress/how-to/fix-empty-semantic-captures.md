@@ -58,6 +58,12 @@ If the `fit` line says the stage is under budget, the uid table is not your caus
 Do **not** try the semantic-filter API as a workaround: the uids are allocated before the filters apply, and the
 measured result was that the table still overflowed (`README_M0.md`). Reducing semantic instances is the fix.
 
+![Bar chart of semantic uid counts: 137,774 exported, 65,533 cap, 47,368 after roof release, 45,845 after ground release](/diagrams/howto-hb-uid-budget.svg)
+
+*The budget behind the fix, from `README_M0.md` and `tools/usd/omniverse/usd_census.md`. The exported stage needs
+137,774 uids against Kit's 65,533; releasing `roof_structure` (90,406) leaves 47,368, and the default ground release
+takes it to 45,845. The host budgets to 61,437 so 4,096 uids stay free for actor pools.*
+
 ## 3. Fix a semantic plane that is empty but not failing
 
 If RGB and depth arrive and the semantic plane is all class 0, the geometry has no class labels. `city_to_usd.py`
@@ -93,6 +99,13 @@ uv run --no-config --no-project --with numpy python \
 The checks to watch are `every tick delivered rgb, semantic and depth frames`, `semantic contains building`, `road`
 and `sidewalk`, and `depth finite and in 0.3..1000 m for most pixels`. The renderer log should show the semantic budget
 line, the ground release line and then real captures.
+
+![A working semantic capture: buildings grey, roads purple, sidewalks magenta, trees olive, markings white](/img/howto/hb-semantic-fixed.png)
+
+*What a recovered capture looks like: `out/tutorial-frame/semantic.png` from a working run. Buildings are the grey
+`building` class, roads purple, sidewalks magenta, trees olive and markings white — not the all-zero buffer of the
+overflow. No PNG of the failing frame survives: the overflowing OGN graph wrote no buffers at all, so the evidence for
+that failure is the two log lines in step 2, not an image.*
 
 If captures are still empty and the log has no uid error, this page does not cover it; collect the renderer log and
 the capture traceback and see [Omniverse status and risks](/explanation/omniverse-status-and-risks).

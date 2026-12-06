@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 950" width="1200" height="950" role="img" aria-labelledby="t d">
+  <title id="t">The features section mapped to the three renderers</title>
+  <desc id="d">Nineteen capability pages against the browser three.js client, the Unreal 5 ValdradaRender plugin and the Omniverse Kit client. A filled mark is served end to end, a half mark is partial or conditional, an open mark is not served and a dash is not applicable.</desc>
+  <rect width="1200" height="950" fill="#f6f8fa"/>
+
+  <text x="40" y="44" font-family="Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#1f2328">Nineteen capabilities, three renderers</text>
+  <text x="40" y="70" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#57606a">What a Python script gets from each client end to end — not what the code merely contains.</text>
+
+  <g font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">
+    <text x="40" y="104" font-size="17" fill="#1a7f37">●</text><text x="62" y="104">served end to end</text>
+    <text x="220" y="104" font-size="17" fill="#bf8700">◐</text><text x="242" y="104">partial or conditional</text>
+    <text x="440" y="104" font-size="17" fill="#8c959f">○</text><text x="462" y="104">not served</text>
+    <text x="590" y="104" font-size="17" fill="#afb8c1">—</text><text x="612" y="104">not applicable</text>
+  </g>
+
+  <g font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#57606a">
+    <text x="40" y="138">FEATURE</text>
+    <text x="740" y="128" text-anchor="middle">Browser</text><text x="740" y="143" text-anchor="middle" font-weight="400">three.js</text>
+    <text x="856" y="128" text-anchor="middle">Unreal 5</text><text x="856" y="143" text-anchor="middle" font-weight="400">plugin</text>
+    <text x="950" y="128" text-anchor="middle">Omniverse</text><text x="950" y="143" text-anchor="middle" font-weight="400">Kit client</text>
+    <text x="1000" y="138">NOTE</text>
+  </g>
+  <line x1="40" y1="150" x2="1192" y2="150" stroke="#d0d7de"/>
+
+  <!-- row backgrounds -->
+  <g fill="#ffffff" opacity="0.6">
+    <rect x="32" y="168" width="1160" height="30"/><rect x="32" y="202" width="1160" height="30"/>
+    <rect x="32" y="236" width="1160" height="30"/><rect x="32" y="270" width="1160" height="30"/>
+    <rect x="32" y="304" width="1160" height="30"/><rect x="32" y="338" width="1160" height="30"/>
+    <rect x="32" y="396" width="1160" height="30"/><rect x="32" y="430" width="1160" height="30"/>
+    <rect x="32" y="464" width="1160" height="30"/><rect x="32" y="498" width="1160" height="30"/>
+    <rect x="32" y="532" width="1160" height="30"/><rect x="32" y="566" width="1160" height="30"/>
+    <rect x="32" y="624" width="1160" height="30"/><rect x="32" y="658" width="1160" height="30"/>
+    <rect x="32" y="692" width="1160" height="30"/><rect x="32" y="750" width="1160" height="30"/>
+    <rect x="32" y="784" width="1160" height="30"/><rect x="32" y="842" width="1160" height="30"/>
+    <rect x="32" y="876" width="1160" height="30"/>
+  </g>
+
+  <text x="40" y="164" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#57606a">WORLD AND THE MAP</text>
+
+  <g font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">
+    <text x="40" y="186">World and coverage</text>
+    <text x="40" y="220">Map and routing</text>
+    <text x="40" y="254">Traffic</text>
+    <text x="40" y="288">Pedestrians</text>
+    <text x="40" y="322">Traffic signals</text>
+    <text x="40" y="356">Weather and time of day</text>
+  </g>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="17" text-anchor="middle">
+    <text x="740" y="186" fill="#1a7f37">●</text><text x="856" y="186" fill="#1a7f37">●</text><text x="950" y="186" fill="#bf8700">◐</text>
+    <text x="740" y="220" fill="#1a7f37">●</text><text x="856" y="220" fill="#1a7f37">●</text><text x="950" y="220" fill="#1a7f37">●</text>
+    <text x="740" y="254" fill="#1a7f37">●</text><text x="856" y="254" fill="#1a7f37">●</text><text x="950" y="254" fill="#bf8700">◐</text>
+    <text x="740" y="288" fill="#1a7f37">●</text><text x="856" y="288" fill="#1a7f37">●</text><text x="950" y="288" fill="#bf8700">◐</text>
+    <text x="740" y="322" fill="#1a7f37">●</text><text x="856" y="322" fill="#bf8700">◐</text><text x="950" y="322" fill="#bf8700">◐</text>
+    <text x="740" y="356" fill="#1a7f37">●</text><text x="856" y="356" fill="#bf8700">◐</text><text x="950" y="356" fill="#8c959f">○</text>
+  </g>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">
+    <text x="1000" y="186">24-tile static block only</text>
+    <text x="1000" y="220">core-side on every client</text>
+    <text x="1000" y="254">no trains; rigid buses</text>
+    <text x="1000" y="288">Rocketbox bodies only</text>
+    <text x="1000" y="322">cycle yes; lenses unlit</text>
+    <text x="1000" y="356">presets yes; rain not drawn</text>
+  </g>
+
+  <text x="40" y="388" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#57606a">SENSORS AND LABELS</text>
+
+  <g font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">
+    <text x="40" y="414">Cameras and sensors</text>
+    <text x="40" y="448">Depth</text>
+    <text x="40" y="482">Semantic segmentation</text>
+    <text x="40" y="516">Instance segmentation and object labels</text>
+    <text x="40" y="550">Bounding boxes</text>
+    <text x="40" y="584">Ground classes</text>
+  </g>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="17" text-anchor="middle">
+    <text x="740" y="414" fill="#1a7f37">●</text><text x="856" y="414" fill="#1a7f37">●</text><text x="950" y="414" fill="#bf8700">◐</text>
+    <text x="740" y="448" fill="#1a7f37">●</text><text x="856" y="448" fill="#1a7f37">●</text><text x="950" y="448" fill="#1a7f37">●</text>
+    <text x="740" y="482" fill="#1a7f37">●</text><text x="856" y="482" fill="#1a7f37">●</text><text x="950" y="482" fill="#bf8700">◐</text>
+    <text x="740" y="516" fill="#1a7f37">●</text><text x="856" y="516" fill="#1a7f37">●</text><text x="950" y="516" fill="#1a7f37">●</text>
+    <text x="740" y="550" fill="#1a7f37">●</text><text x="856" y="550" fill="#1a7f37">●</text><text x="950" y="550" fill="#1a7f37">●</text>
+    <text x="740" y="584" fill="#afb8c1">—</text><text x="856" y="584" fill="#1a7f37">●</text><text x="950" y="584" fill="#1a7f37">●</text>
+  </g>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">
+    <text x="1000" y="414">all five; exposure ignored</text>
+    <text x="1000" y="448">served; lag check exists</text>
+    <text x="1000" y="482">class rules differ</text>
+    <text x="1000" y="516">M2; +78 ms step</text>
+    <text x="1000" y="550">M2 labels path</text>
+    <text x="1000" y="584">core fill; Omni can opt out</text>
+  </g>
+
+  <text x="40" y="616" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#57606a">TIME, CONTROL AND DATA</text>
+
+  <g font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">
+    <text x="40" y="642">Synchronous mode and ticks</text>
+    <text x="40" y="676">Spectator and camera control</text>
+    <text x="40" y="710">Recording takes and datasets</text>
+  </g>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="17" text-anchor="middle">
+    <text x="740" y="642" fill="#1a7f37">●</text><text x="856" y="642" fill="#1a7f37">●</text><text x="950" y="642" fill="#1a7f37">●</text>
+    <text x="740" y="676" fill="#1a7f37">●</text><text x="856" y="676" fill="#1a7f37">●</text><text x="950" y="676" fill="#bf8700">◐</text>
+    <text x="740" y="710" fill="#1a7f37">●</text><text x="856" y="710" fill="#1a7f37">●</text><text x="950" y="710" fill="#1a7f37">●</text>
+  </g>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">
+    <text x="1000" y="642">same protocol everywhere</text>
+    <text x="1000" y="676">no window view</text>
+    <text x="1000" y="710">core-side; Omni replay M5</text>
+  </g>
+
+  <text x="40" y="742" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#57606a">RENDERERS</text>
+
+  <g font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">
+    <text x="40" y="768">Renderer backends</text>
+    <text x="40" y="802">The Omniverse renderer</text>
+  </g>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="17" text-anchor="middle">
+    <text x="740" y="768" fill="#1a7f37">●</text><text x="856" y="768" fill="#1a7f37">●</text><text x="950" y="768" fill="#1a7f37">●</text>
+    <text x="740" y="802" fill="#8c959f">○</text><text x="856" y="802" fill="#8c959f">○</text><text x="950" y="802" fill="#1a7f37">●</text>
+  </g>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">
+    <text x="1000" y="768">the choice itself</text>
+    <text x="1000" y="802">Kit client only</text>
+  </g>
+
+  <text x="40" y="834" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#57606a">OPERATING THE SIMULATOR</text>
+
+  <g font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">
+    <text x="40" y="860">Diagnostics and timing</text>
+    <text x="40" y="894">Configuration: flags and environment</text>
+  </g>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="17" text-anchor="middle">
+    <text x="740" y="860" fill="#1a7f37">●</text><text x="856" y="860" fill="#1a7f37">●</text><text x="950" y="860" fill="#1a7f37">●</text>
+    <text x="740" y="894" fill="#1a7f37">●</text><text x="856" y="894" fill="#1a7f37">●</text><text x="950" y="894" fill="#1a7f37">●</text>
+  </g>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">
+    <text x="1000" y="860">field names differ</text>
+    <text x="1000" y="894">VALDADA vs VALDRADA</text>
+  </g>
+
+  <text x="40" y="930" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">Marks follow the code and the measured M0–M2 runs. Evidence: docs/specs/omniverse-ue5-parity.md; instance and labels follow README_M2.</text>
+</svg>

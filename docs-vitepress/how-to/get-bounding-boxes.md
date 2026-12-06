@@ -8,6 +8,13 @@ kind: how-to
 Goal: a frame's labels — visible and amodal boxes, occlusion, 3D pose — filtered to the objects you care about, and
 exported as JSON, COCO or KITTI.
 
+![A real label run: nine boxes on a city frame, numbered 1 to 9, with a legend naming class, instance id, actor id and pixel area](/img/howto/boxes-2d-labels.jpg)
+
+*Drawn for this page from the M2 label run's `labels.json` on its own `rgb.png`. The boxes are the visible extents; the
+numbers are the legend rows. Five cars, one truck and three pedestrians. What to look for: boxes 2–4 are the spawned
+API cars with actor ids 103–105, while boxes 1, 5 and 6 have actor id 0 and belong to the city. The foreground parked
+car has no row in this file.*
+
 ## 1. Spawn the label camera beside the RGB camera
 
 ```python
@@ -49,6 +56,11 @@ box_cam.listen(lambda data: latest.update(boxes=data))
 
 Same pose and field of view means one capture serves both cameras, so the boxes register with the RGB frame.
 
+![The label pipeline: two cameras at one pose, label rows with visible and amodal boxes plus 3D pose, filters, then JSON, COCO, KITTI and a projected 3D box](/diagrams/howto-boxes-flow.svg)
+
+*What each step hands to the next. The labels are simulation state, not image analysis: the visible box is the rendered
+extent, `amodal` adds the measured whole object, and the 3D pose is projected only when you ask for it.*
+
 ## 2. Tick, then read the labels
 
 ```python
@@ -85,6 +97,12 @@ for label in users:
 
 Without `amodal`, both fields are `None`. Each measured object costs about 5 ms, so measure only what you need.
 
+![The original project's 2D box example: solid boxes on pedestrians and cars, and one dashed wider box around a partly hidden car at the left](/img/howto/boxes-original.jpg)
+
+*The original project's box drawing (`docs/assets/tutorials/boxes_2d.jpg`), not this run. The dashed box at the left is
+wider than the solid box inside it; it reads as the visible-versus-amodal distinction that the API exposes as `bbox` and
+`amodal_bbox`. Treat the figure as a convention, not as this run's measured values; the tutorial image has no legend.*
+
 ## 4. Project the 3D box into the image
 
 ```python
@@ -103,6 +121,12 @@ for label in users:
 `location` is the ground point under the object's centre, `extent` the half sizes (x along the heading, y across,
 z up) and `yaw` the heading in degrees counter-clockwise from east. A label can lack a 3D pose or a yaw; do not
 require a heading for pedestrians.
+
+![Six 3D wireframe cuboids on the same M2 label frame: five yellow car boxes and one cyan truck box](/img/howto/boxes-3d-run.jpg)
+
+*The M2 run's own `boxes_3d.png`, same frame as the labels above. Five yellow cuboids are cars and the cyan one is the
+truck. What to look for: the cuboid edges follow each vehicle's yaw, and the distant boxes are small because the objects
+are far away, not because the projection is wrong. The foreground car has no cuboid in this file.*
 
 ## 5. Export COCO or KITTI
 

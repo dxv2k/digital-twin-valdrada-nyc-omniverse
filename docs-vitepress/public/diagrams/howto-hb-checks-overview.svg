@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 780" width="1160" height="780" role="img" aria-labelledby="t d">
+  <title id="t">What each Omniverse check proves and how it scored</title>
+  <desc id="d">Seven checks in three groups: Kit checks that start a core and a renderer container, checks against the real core with a stub renderer, and host usd-core pool checks. Each row gives the script, the behaviour it asserts, and the latest recorded tally.</desc>
+  <defs>
+    <style>
+      .h1 { font: 700 24px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .h2 { font: 700 14px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .h3 { font: 700 13.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #1a202c; }
+      .p { font: 13.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #2d3748; }
+      .s { font: 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5568; }
+      .ok { font: 700 14px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #22543d; }
+      .warn { font: 700 14px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #8a4b08; }
+      .head { fill: #e2e8f0; stroke: #cbd5e0; stroke-width: 1.2; }
+      .r1 { fill: #ffffff; stroke: #cbd5e0; stroke-width: 1; }
+      .r2 { fill: #f7fafc; stroke: #cbd5e0; stroke-width: 1; }
+      .group { fill: #edf2f7; stroke: #cbd5e0; stroke-width: 1; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1160" height="780" fill="#f6f8fa"/>
+  <text class="h1" x="30" y="38">What each check proves, and how it scored</text>
+  <text class="p" x="30" y="64">Kit checks start their own core and renderer container; the last four rows need no image and no GPU. Tallies are the latest recorded runs.</text>
+
+  <rect class="head" x="30" y="84" width="340" height="34" rx="4"/>
+  <text class="h2" x="42" y="106">Check · script</text>
+  <rect class="head" x="376" y="84" width="586" height="34" rx="4"/>
+  <text class="h2" x="388" y="106">What it proves</text>
+  <rect class="head" x="968" y="84" width="162" height="34" rx="4"/>
+  <text class="h2" x="980" y="106">Latest tally</text>
+
+  <!-- group 1 -->
+  <rect class="group" x="30" y="124" width="1100" height="24"/>
+  <text class="s" x="42" y="141">Kit: starts a core and a renderer container, drives the Python API, writes out/spikes/</text>
+
+  <rect class="r1" x="30" y="152" width="1100" height="92"/>
+  <text class="h3" x="42" y="174">M0 · check_m0.py</text>
+  <text class="s" x="42" y="194">port 2012 · full stage or --scene tile</text>
+  <text class="s" x="388" y="174">Link and load: 100 synchronous ticks at 1280×720, all three planes on every tick,</text>
+  <text class="s" x="388" y="194">rgb not black or constant, semantic has building / road / sidewalk, depth finite</text>
+  <text class="s" x="388" y="214">and in range, tick p95 against 250 ms.</text>
+  <text class="ok" x="980" y="174">9/9</text>
+  <text class="s" x="1020" y="174">renderer labels</text>
+  <text class="warn" x="980" y="193">8/9</text>
+  <text class="s" x="1020" y="193">core fill (p95)</text>
+
+  <rect class="r2" x="30" y="244" width="1100" height="92"/>
+  <text class="h3" x="42" y="266">M1 vehicles · check_m1.py</text>
+  <text class="s" x="42" y="286">port 2012 · taxi on autopilot</text>
+  <text class="s" x="388" y="266">The vehicle budget: 200 measured ticks after 20 warm-up, no prim leak or stale paint,</text>
+  <text class="s" x="388" y="286">wheels turn, depth at the projected taxi centre within 0.5 m on ≥90% of unoccluded</text>
+  <text class="s" x="388" y="306">ticks, pool write p50 against 10 ms, tick p95 against 250 ms.</text>
+  <text class="warn" x="980" y="266">9/11</text>
+  <text class="s" x="980" y="285">p95 334 ms accepted</text>
+  <text class="s" x="980" y="304">paint probe failed</text>
+
+  <rect class="r1" x="30" y="336" width="1100" height="92"/>
+  <text class="h3" x="42" y="358">M1 walkers · check_m1_walkers.py</text>
+  <text class="s" x="42" y="378">port 2013 · 150 ambient + 1 API</text>
+  <text class="s" x="388" y="358">The walker pool: 220 ticks, pool prim count equals live walkers, ambient pedestrians</text>
+  <text class="s" x="388" y="378">drawn, the API walker at its projected position and depth, no prim or memory leak,</text>
+  <text class="s" x="388" y="398">one state per core state. Passes --renderer-ground-labels.</text>
+  <text class="ok" x="980" y="358">12/12</text>
+
+  <!-- group 2 -->
+  <rect class="group" x="30" y="428" width="1100" height="24"/>
+  <text class="s" x="42" y="445">Host: a real core with a stub renderer, no image, no GPU</text>
+
+  <rect class="r2" x="30" y="456" width="1100" height="76"/>
+  <text class="h3" x="42" y="478">Protocol · check_against_core.py</text>
+  <text class="s" x="42" y="498">port 2012 · 20 ticks</text>
+  <text class="s" x="388" y="478">Transport and state: hello accepted, the core lists the renderer, load/state/capture</text>
+  <text class="s" x="388" y="498">per tick, pose within 1 cm, camera block fields, listen frames, no core errors.</text>
+  <text class="s" x="980" y="478">11 checks</text>
+  <text class="s" x="980" y="497">no tally archived</text>
+
+  <rect class="r1" x="30" y="532" width="1100" height="76"/>
+  <text class="h3" x="42" y="554">Vehicle pool · check_pools_host.py</text>
+  <text class="s" x="42" y="574">port 2014 · usd-core stage</text>
+  <text class="s" x="388" y="554">Pool vs live vehicles: active prims equal the ActorTable, pose within 1 cm and yaw</text>
+  <text class="s" x="388" y="574">within 0.5°, wheels steer, prototypes exist, slots stay flat and are reused.</text>
+  <text class="ok" x="980" y="554">15/15</text>
+
+  <rect class="r2" x="30" y="608" width="1100" height="76"/>
+  <text class="h3" x="42" y="630">Walker pool · check_walkers_pool_host.py</text>
+  <text class="s" x="42" y="650">port 2016 · usd-core stage</text>
+  <text class="s" x="388" y="630">Pool vs live walkers: slots bounded and reused, root pose within 1 cm, joints animate,</text>
+  <text class="s" x="388" y="650">feet on the ground, 4,900 skins over 49 Rocketbox bodies, no peds24 body referenced.</text>
+  <text class="ok" x="980" y="630">20/20</text>
+
+  <rect class="r1" x="30" y="684" width="1100" height="60"/>
+  <text class="h3" x="42" y="706">Ground classes · check_ground_classes.py</text>
+  <text class="s" x="42" y="726">port 2015 · no Kit</text>
+  <text class="s" x="388" y="706">10 hello cases + one disabled run: depth requested or not, fill on or off,</text>
+  <text class="s" x="388" y="726">unknown values warn, sky stays class 0, the stub's own labels are kept.</text>
+  <text class="s" x="980" y="706">prints N/M</text>
+  <text class="s" x="980" y="725">10 cases + off</text>
+
+  <text class="s" x="30" y="766">Checks serialise on a free Kit slot (up to 2,400 s) and write core.log, renderer.log and sample PNGs under out/spikes/&lt;name&gt;/.</text>
+</svg>

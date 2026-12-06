@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 858" width="1140" height="858" role="img" aria-labelledby="t d">
+  <title id="t">The capture graph: one render product, four annotators, one labels block</title>
+  <desc id="d">A render.capture request poses one camera and one cached render product; rgb, depth, semantic and instance annotators read the same frame; conversion produces rgba8, depth_f32, class_u8, instance codes and the labels block, while the core fills ground classes from depth.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#57606a"/></marker>
+    <marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#6d28d9"/></marker>
+  </defs>
+  <rect width="1140" height="858" fill="#f6f8fa"/>
+  <text x="28" y="32" font-family="Helvetica Neue, Arial, sans-serif" font-size="22" font-weight="700" fill="#1f2328">One capture, one render, five outputs</text>
+  <text x="28" y="54" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" fill="#57606a">The client never renders a plane twice: every annotator reads the same Replicator product, and the labels block is arithmetic over the instance plane.</text>
+
+  <!-- request -->
+  <rect x="28" y="72" width="1084" height="62" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="42" y="94" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700" fill="#1e3a8a">render.capture — one sensor group at a time</text>
+  <text x="42" y="114" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">camera {pos, quat, fov_y_deg, aspect, near, far} · width × height · outputs · min_pixels · amodal</text>
+
+  <!-- camera + product -->
+  <line x1="180" y1="134" x2="180" y2="156" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="28" y="160" width="302" height="126" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="42" y="182" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700" fill="#166534">one camera prim</text>
+  <text x="42" y="202" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">/Valdrada/Sensors/CaptureCam</text>
+  <text x="42" y="222" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">pos/quat applied as-is: metres,</text>
+  <text x="42" y="240" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">x east, y up, z south; looks down -Z</text>
+  <text x="42" y="260" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">fov_y + aspect → focal over 20.955 mm</text>
+  <text x="42" y="278" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">near/far → clipping; S1: 0.336 px RMS</text>
+
+  <line x1="330" y1="223" x2="354" y2="223" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="358" y="160" width="332" height="126" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="372" y="182" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700" fill="#92400e">one cached render product</text>
+  <text x="372" y="202" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">created at the capture's size, kept</text>
+  <text x="372" y="220" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">recreated only on a size change,</text>
+  <text x="372" y="238" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">with one warm-up step</text>
+  <text x="372" y="258" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">never set_updates_enabled(False)</text>
+  <text x="372" y="276" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">max declared size 3840 × 2160</text>
+
+  <!-- bus -->
+  <line x1="524" y1="286" x2="524" y2="304" stroke="#6d28d9" stroke-width="1.5" marker-end="url(#ap)"/>
+  <line x1="157" y1="306" x2="978" y2="306" stroke="#6d28d9" stroke-width="1.5"/>
+  <line x1="157" y1="306" x2="157" y2="316" stroke="#6d28d9" stroke-width="1.5" marker-end="url(#ap)"/>
+  <line x1="429" y1="306" x2="429" y2="316" stroke="#6d28d9" stroke-width="1.5" marker-end="url(#ap)"/>
+  <line x1="701" y1="306" x2="701" y2="316" stroke="#6d28d9" stroke-width="1.5" marker-end="url(#ap)"/>
+  <line x1="978" y1="306" x2="978" y2="316" stroke="#6d28d9" stroke-width="1.5" marker-end="url(#ap)"/>
+  <text x="536" y="300" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#6d28d9">one product, four annotators</text>
+
+  <!-- annotators -->
+  <rect x="28" y="320" width="258" height="112" rx="6" fill="#ffe4e6" stroke="#be123c" stroke-width="1.5"/>
+  <text x="40" y="342" font-family="Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#9f1239">rgb</text>
+  <text x="40" y="362" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">uint8 RGBA</text>
+  <text x="40" y="380" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">1280 × 720 × 4</text>
+  <text x="40" y="398" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">attached at creation</text>
+  <text x="40" y="416" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">read 1.0 ms</text>
+
+  <rect x="300" y="320" width="258" height="112" rx="6" fill="#ffe4e6" stroke="#be123c" stroke-width="1.5"/>
+  <text x="312" y="342" font-family="Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#9f1239">distance_to_image_plane</text>
+  <text x="312" y="362" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">float32 metres along</text>
+  <text x="312" y="380" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">the view axis</text>
+  <text x="312" y="398" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">attached at creation</text>
+  <text x="312" y="416" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">read 1.1 ms</text>
+
+  <rect x="572" y="320" width="258" height="112" rx="6" fill="#ffe4e6" stroke="#be123c" stroke-width="1.5"/>
+  <text x="584" y="342" font-family="Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#9f1239">semantic_segmentation</text>
+  <text x="584" y="362" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">colorize false</text>
+  <text x="584" y="380" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">semanticTypes ["class"]</text>
+  <text x="584" y="398" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">attached at creation</text>
+  <text x="584" y="416" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">read 1.8 ms</text>
+
+  <rect x="844" y="320" width="268" height="112" rx="6" fill="#ffe4e6" stroke="#be123c" stroke-width="1.5"/>
+  <text x="856" y="342" font-family="Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#9f1239">instance_id_segmentation_fast</text>
+  <text x="856" y="362" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">lazy attach on first use</text>
+  <text x="856" y="380" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">uint32 uid plane</text>
+  <text x="856" y="398" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">AnnotatorCache / idToLabels</text>
+  <text x="856" y="416" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">read 0.8 ms (fast)</text>
+
+  <!-- annotator -> conversion -->
+  <line x1="157" y1="432" x2="157" y2="464" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="429" y1="432" x2="429" y2="464" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="701" y1="432" x2="701" y2="464" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="978" y1="432" x2="978" y2="464" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <!-- conversions -->
+  <rect x="28" y="468" width="258" height="86" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.2"/>
+  <text x="40" y="488" font-family="Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#24292f">rgba8</text>
+  <text x="40" y="507" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">copy; alpha forced to 255</text>
+  <text x="40" y="525" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">rows top to bottom</text>
+  <text x="40" y="543" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">1.0 ms read</text>
+
+  <rect x="300" y="468" width="258" height="86" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.2"/>
+  <text x="312" y="488" font-family="Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#24292f">depth_f32</text>
+  <text x="312" y="507" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">finite and &lt; far kept,</text>
+  <text x="312" y="525" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">else depth_max = far</text>
+  <text x="312" y="543" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">little-endian; 1.1 ms</text>
+
+  <rect x="572" y="468" width="258" height="86" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.2"/>
+  <text x="584" y="488" font-family="Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#24292f">class_u8</text>
+  <text x="584" y="507" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">id → label name → 37 classes</text>
+  <text x="584" y="525" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">BACKGROUND → sky 1</text>
+  <text x="584" y="543" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">over geometry → 0; 1.8 ms</text>
+
+  <rect x="844" y="468" width="268" height="86" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.2"/>
+  <text x="856" y="488" font-family="Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#24292f">instance_rgba8</text>
+  <text x="856" y="507" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">uid → prim path → actor root</text>
+  <text x="856" y="525" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">code = id × 3,635,641 % 2^24</text>
+  <text x="856" y="543" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">static → 0; 0.8 ms</text>
+
+  <!-- labels + ground -->
+  <path d="M 978 554 L 978 580" fill="none" stroke="#6d28d9" stroke-width="1.5" marker-end="url(#ap)"/>
+  <path d="M 429 554 L 429 580" fill="none" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M 701 554 L 701 570 L 540 570 L 540 580" fill="none" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <rect x="590" y="584" width="522" height="170" rx="7" fill="#f5f3ff" stroke="#6d28d9" stroke-width="1.5"/>
+  <text x="604" y="606" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700" fill="#4c1d95">labels block — labels.py, no blob</text>
+  <text x="604" y="626" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">snapshot from table.latest: pose, key, class, speed, moving</text>
+  <text x="604" y="645" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">visible pixels; largest first; min_pixels; bbox, area, truncated</text>
+  <text x="604" y="664" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">key veh:&lt;kind&gt;:api&lt;id&gt; / ped:api&lt;id&gt;; pose pos/yaw/dims</text>
+  <text x="604" y="683" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">camera block: pos/quat, yaw/pitch/roll, fov, K, lonlat; classes</text>
+  <text x="604" y="702" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">instance_encoding {mul 3635641, inv 5029001, mod 2^24}</text>
+  <text x="604" y="721" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">amodal off by default; --amodal-cuboid projects the kind box</text>
+  <text x="604" y="740" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">(geometric; no occluder-free pass like Unreal's hidden copy)</text>
+
+  <rect x="28" y="584" width="532" height="170" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="42" y="606" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700" fill="#1e3a8a">core ground fill — depth + semantic</text>
+  <text x="42" y="626" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">hello omits ground_classes → core adds depth to semantic captures</text>
+  <text x="42" y="645" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">the client releases 1,523 ground prim labels in the session layer</text>
+  <text x="42" y="664" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">(road, sidewalk, grass, terrain) so those pixels reach class 0</text>
+  <text x="42" y="683" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">core: depth → ray → surface → gutter / bus lane / plaza / footpath</text>
+  <text x="42" y="702" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">1,504 ms for 530,740 px first tick; 72 ms near, 6–8 s far</text>
+  <text x="42" y="721" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">depth is dropped again unless the capture asked for it</text>
+  <text x="42" y="740" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">--renderer-ground-labels: hello says renderer; no depth, no fill</text>
+
+  <!-- unsupported -->
+  <rect x="28" y="762" width="1084" height="46" rx="7" fill="#fff7ed" stroke="#c2410c" stroke-width="1.5"/>
+  <text x="42" y="782" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700" fill="#9a3412">Unsupported is explicit</text>
+  <text x="42" y="800" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">albedo and normal → unsupported_output error; the core turns that into needs_renderer. Never a silent black plane.</text>
+
+  <text x="28" y="828" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">The instance annotator attaches only when asked for. A second full-rate product cost +396 to +522 ms, so groups are sequential.</text>
+  <text x="28" y="848" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Sources: valdrada_omni/capture.py, labels.py, scene.py, protocol.py; README_M0/M2; spikes/s1_report.md; core/api/render.mjs.</text>
+</svg>

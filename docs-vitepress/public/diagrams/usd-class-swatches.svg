@@ -1,0 +1,208 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1040" font-family="Inter, system-ui, -apple-system, Segoe UI, sans-serif">
+  <rect width="1200" height="1040" fill="#ffffff"/>
+  <text x="36" y="38" font-size="24" font-weight="700" fill="#16202b">The 37-class semantic table, by where its labels come from</text>
+  <text x="36" y="63" font-size="14" fill="#44505f">Colours are the table's own rgb values. Counts are semantic uids in the composed stage: labelled prims plus PointInstancer instances.</text>
+
+  <!-- renderer panel -->
+  <rect x="36" y="84" width="1128" height="520" rx="9" fill="#f5f9fd" stroke="#6c88a8" stroke-width="1.5"/>
+  <text x="54" y="112" font-size="17" font-weight="700" fill="#16202b">Static USD labels — the Replicator semantic plane</text>
+  <text x="1146" y="112" font-size="13" fill="#44505f" text-anchor="end">21 classes · 137,774 uids as exported</text>
+  <text x="54" y="132" font-size="12.5" fill="#6b7684">roof_structure is labelled on disk but released by the live host; road, sidewalk, terrain and grass are released for the core fill.</text>
+
+  <!-- row 0 -->
+  <g>
+    <rect x="52" y="142" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="62" y="152" width="34" height="34" rx="4" fill="rgb(120,160,210)" stroke="#9aa6b4"/>
+    <text x="106" y="172" font-size="14" font-weight="700" fill="#16202b">roof_structure</text>
+    <text x="398" y="172" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">90,406</text>
+    <text x="106" y="190" font-size="11.5" fill="#6b5a36">uids · released at load (class 0)</text>
+
+    <rect x="424" y="142" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="434" y="152" width="34" height="34" rx="4" fill="rgb(70,70,70)" stroke="#9aa6b4"/>
+    <text x="478" y="172" font-size="14" font-weight="700" fill="#16202b">building</text>
+    <text x="770" y="172" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">14,728</text>
+    <text x="478" y="190" font-size="11.5" fill="#6b7684">uids · thing</text>
+
+    <rect x="796" y="142" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="806" y="152" width="34" height="34" rx="4" fill="rgb(107,142,35)" stroke="#9aa6b4"/>
+    <text x="850" y="172" font-size="14" font-weight="700" fill="#16202b">vegetation</text>
+    <text x="1142" y="172" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">11,296</text>
+    <text x="850" y="190" font-size="11.5" fill="#6b7684">uids · thing</text>
+  </g>
+  <!-- row 1 -->
+  <g>
+    <rect x="52" y="208" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="62" y="218" width="34" height="34" rx="4" fill="rgb(120,70,0)" stroke="#9aa6b4"/>
+    <text x="106" y="238" font-size="14" font-weight="700" fill="#16202b">building_appurtenance</text>
+    <text x="398" y="238" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">8,166</text>
+    <text x="106" y="256" font-size="11.5" fill="#6b7684">uids · thing</text>
+
+    <rect x="424" y="208" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="434" y="218" width="34" height="34" rx="4" fill="rgb(250,170,30)" stroke="#9aa6b4"/>
+    <text x="478" y="238" font-size="14" font-weight="700" fill="#16202b">traffic_signal</text>
+    <text x="770" y="238" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">3,056</text>
+    <text x="478" y="256" font-size="11.5" fill="#6b7684">uids · thing</text>
+
+    <rect x="796" y="208" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="806" y="218" width="34" height="34" rx="4" fill="rgb(153,153,153)" stroke="#9aa6b4"/>
+    <text x="850" y="238" font-size="14" font-weight="700" fill="#16202b">street_light</text>
+    <text x="1142" y="238" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">2,774</text>
+    <text x="850" y="256" font-size="11.5" fill="#6b7684">uids · thing</text>
+  </g>
+  <!-- row 2 -->
+  <g>
+    <rect x="52" y="274" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="62" y="284" width="34" height="34" rx="4" fill="rgb(140,100,250)" stroke="#9aa6b4"/>
+    <text x="106" y="304" font-size="14" font-weight="700" fill="#16202b">street_furniture</text>
+    <text x="398" y="304" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">1,852</text>
+    <text x="106" y="322" font-size="11.5" fill="#6b7684">uids · thing</text>
+
+    <rect x="424" y="274" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="434" y="284" width="34" height="34" rx="4" fill="rgb(220,220,0)" stroke="#9aa6b4"/>
+    <text x="478" y="304" font-size="14" font-weight="700" fill="#16202b">street_sign</text>
+    <text x="770" y="304" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">1,769</text>
+    <text x="478" y="322" font-size="11.5" fill="#6b7684">uids · thing</text>
+
+    <rect x="796" y="274" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="806" y="284" width="34" height="34" rx="4" fill="rgb(230,110,80)" stroke="#9aa6b4"/>
+    <text x="850" y="304" font-size="14" font-weight="700" fill="#16202b">hydrant</text>
+    <text x="1142" y="304" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">1,475</text>
+    <text x="850" y="322" font-size="11.5" fill="#6b7684">uids · thing</text>
+  </g>
+  <!-- row 3 -->
+  <g>
+    <rect x="52" y="340" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="62" y="350" width="34" height="34" rx="4" fill="rgb(128,64,128)" stroke="#9aa6b4"/>
+    <text x="106" y="370" font-size="14" font-weight="700" fill="#16202b">road</text>
+    <text x="398" y="370" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">1,452</text>
+    <text x="106" y="388" font-size="11.5" fill="#6b5a36">uids · released, core fills it</text>
+
+    <rect x="424" y="340" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="434" y="350" width="34" height="34" rx="4" fill="rgb(210,180,90)" stroke="#9aa6b4"/>
+    <text x="478" y="370" font-size="14" font-weight="700" fill="#16202b">scaffold</text>
+    <text x="770" y="370" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">222</text>
+    <text x="478" y="388" font-size="11.5" fill="#6b7684">uids · thing</text>
+
+    <rect x="796" y="340" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="806" y="350" width="34" height="34" rx="4" fill="rgb(90,220,220)" stroke="#9aa6b4"/>
+    <text x="850" y="370" font-size="14" font-weight="700" fill="#16202b">bus_shelter</text>
+    <text x="1142" y="370" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">165</text>
+    <text x="850" y="388" font-size="11.5" fill="#6b7684">uids · thing</text>
+  </g>
+  <!-- row 4 -->
+  <g>
+    <rect x="52" y="406" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="62" y="416" width="34" height="34" rx="4" fill="rgb(210,90,190)" stroke="#9aa6b4"/>
+    <text x="106" y="436" font-size="14" font-weight="700" fill="#16202b">pedestrian_signal</text>
+    <text x="398" y="436" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">110</text>
+    <text x="106" y="454" font-size="11.5" fill="#6b7684">uids · thing</text>
+
+    <rect x="424" y="406" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="434" y="416" width="34" height="34" rx="4" fill="rgb(110,0,250)" stroke="#9aa6b4"/>
+    <text x="478" y="436" font-size="14" font-weight="700" fill="#16202b">subway_entrance</text>
+    <text x="770" y="436" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">85</text>
+    <text x="478" y="454" font-size="11.5" fill="#6b7684">uids · thing</text>
+
+    <rect x="796" y="406" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="806" y="416" width="34" height="34" rx="4" fill="rgb(152,251,152)" stroke="#9aa6b4"/>
+    <text x="850" y="436" font-size="14" font-weight="700" fill="#16202b">terrain</text>
+    <text x="1142" y="436" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">68</text>
+    <text x="850" y="454" font-size="11.5" fill="#6b5a36">uids · tile part released</text>
+  </g>
+  <!-- row 5 -->
+  <g>
+    <rect x="52" y="472" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="62" y="482" width="34" height="34" rx="4" fill="rgb(30,80,160)" stroke="#9aa6b4"/>
+    <text x="106" y="502" font-size="14" font-weight="700" fill="#16202b">water</text>
+    <text x="398" y="502" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">33</text>
+    <text x="106" y="520" font-size="11.5" fill="#6b7684">uids · far ring only</text>
+
+    <rect x="424" y="472" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="434" y="482" width="34" height="34" rx="4" fill="rgb(170,0,180)" stroke="#9aa6b4"/>
+    <text x="478" y="502" font-size="14" font-weight="700" fill="#16202b">curb</text>
+    <text x="770" y="502" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">24</text>
+    <text x="478" y="520" font-size="11.5" fill="#6b7684">uids · kept labelled</text>
+
+    <rect x="796" y="472" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="806" y="482" width="34" height="34" rx="4" fill="rgb(40,180,10)" stroke="#9aa6b4"/>
+    <text x="850" y="502" font-size="14" font-weight="700" fill="#16202b">grass</text>
+    <text x="1142" y="502" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">24</text>
+    <text x="850" y="520" font-size="11.5" fill="#6b5a36">uids · released, core fills it</text>
+  </g>
+  <!-- row 6 -->
+  <g>
+    <rect x="52" y="538" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="62" y="548" width="34" height="34" rx="4" fill="rgb(244,35,232)" stroke="#9aa6b4"/>
+    <text x="106" y="568" font-size="14" font-weight="700" fill="#16202b">sidewalk</text>
+    <text x="398" y="568" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">23</text>
+    <text x="106" y="586" font-size="11.5" fill="#6b5a36">uids · released, core fills it</text>
+
+    <rect x="424" y="538" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="434" y="548" width="34" height="34" rx="4" fill="rgb(255,255,255)" stroke="#9aa6b4"/>
+    <text x="478" y="568" font-size="14" font-weight="700" fill="#16202b">road_marking</text>
+    <text x="770" y="568" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">23</text>
+    <text x="478" y="586" font-size="11.5" fill="#6b7684">uids · kept labelled</text>
+
+    <rect x="796" y="538" width="360" height="56" rx="6" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="806" y="548" width="34" height="34" rx="4" fill="rgb(250,255,100)" stroke="#9aa6b4"/>
+    <text x="850" y="568" font-size="14" font-weight="700" fill="#16202b">lane_marking_yellow</text>
+    <text x="1142" y="568" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">23</text>
+    <text x="850" y="586" font-size="11.5" fill="#6b7684">uids · kept labelled</text>
+  </g>
+
+  <!-- core fill panel -->
+  <rect x="36" y="618" width="548" height="188" rx="8" fill="#f3f7ec" stroke="#7d9a62" stroke-width="1.5"/>
+  <text x="54" y="646" font-size="16" font-weight="700" fill="#16202b">Core ground fill — no stage uids</text>
+  <text x="54" y="665" font-size="12.5" fill="#44505f">Written only into class-0 pixels after the release; 4 classes.</text>
+  <g>
+    <rect x="52" y="676" width="252" height="54" rx="5" fill="#ffffff" stroke="#c7d6bb"/>
+    <rect x="62" y="686" width="30" height="30" rx="4" fill="rgb(60,20,190)" stroke="#9aa6b4"/><text x="102" y="704" font-size="13.5" font-weight="700">gutter</text><text x="102" y="721" font-size="11.5" fill="#6b7684">core fill · 0 uids</text>
+    <rect x="316" y="676" width="252" height="54" rx="5" fill="#ffffff" stroke="#c7d6bb"/>
+    <rect x="326" y="686" width="30" height="30" rx="4" fill="rgb(180,80,20)" stroke="#9aa6b4"/><text x="366" y="704" font-size="13.5" font-weight="700">bus_lane</text><text x="366" y="721" font-size="11.5" fill="#6b7684">core fill · 0 uids</text>
+    <rect x="52" y="738" width="252" height="54" rx="5" fill="#ffffff" stroke="#c7d6bb"/>
+    <rect x="62" y="748" width="30" height="30" rx="4" fill="rgb(170,150,70)" stroke="#9aa6b4"/><text x="102" y="766" font-size="13.5" font-weight="700">plaza</text><text x="102" y="783" font-size="11.5" fill="#6b7684">core fill · 0 uids</text>
+    <rect x="316" y="738" width="252" height="54" rx="5" fill="#ffffff" stroke="#c7d6bb"/>
+    <rect x="326" y="748" width="30" height="30" rx="4" fill="rgb(230,200,180)" stroke="#9aa6b4"/><text x="366" y="766" font-size="13.5" font-weight="700">footpath</text><text x="366" y="783" font-size="11.5" fill="#6b7684">core fill · 0 uids</text>
+  </g>
+
+  <!-- pools panel -->
+  <rect x="596" y="618" width="568" height="188" rx="8" fill="#fdf7f0" stroke="#b08a5e" stroke-width="1.5"/>
+  <text x="614" y="646" font-size="16" font-weight="700" fill="#16202b">Actor pools — one uid per live root</text>
+  <text x="614" y="665" font-size="12.5" fill="#44505f">VehiclePool and WalkerPool author one SemanticsAPI per actor; 800 + 200 slots.</text>
+  <g>
+    <rect x="612" y="676" width="262" height="54" rx="5" fill="#ffffff" stroke="#e0cdb8"/>
+    <rect x="622" y="686" width="30" height="30" rx="4" fill="rgb(0,0,142)" stroke="#9aa6b4"/><text x="662" y="704" font-size="13.5" font-weight="700">car</text><text x="662" y="721" font-size="11.5" fill="#6b7684">classifyVehicle → car</text>
+    <rect x="886" y="676" width="262" height="54" rx="5" fill="#ffffff" stroke="#e0cdb8"/>
+    <rect x="896" y="686" width="30" height="30" rx="4" fill="rgb(0,60,100)" stroke="#9aa6b4"/><text x="936" y="704" font-size="13.5" font-weight="700">bus</text><text x="936" y="721" font-size="11.5" fill="#6b7684">literal bus / minibus</text>
+    <rect x="612" y="738" width="262" height="54" rx="5" fill="#ffffff" stroke="#e0cdb8"/>
+    <rect x="622" y="748" width="30" height="30" rx="4" fill="rgb(0,0,70)" stroke="#9aa6b4"/><text x="662" y="766" font-size="13.5" font-weight="700">truck</text><text x="662" y="783" font-size="11.5" fill="#6b7684">van/truck name rule</text>
+    <rect x="886" y="738" width="262" height="54" rx="5" fill="#ffffff" stroke="#e0cdb8"/>
+    <rect x="896" y="748" width="30" height="30" rx="4" fill="rgb(220,20,60)" stroke="#9aa6b4"/><text x="936" y="766" font-size="13.5" font-weight="700">pedestrian</text><text x="936" y="783" font-size="11.5" fill="#6b7684">WalkerPool root</text>
+  </g>
+
+  <!-- never panel -->
+  <rect x="36" y="818" width="1128" height="184" rx="8" fill="#f7f8fa" stroke="#9aa6b4" stroke-width="1.5"/>
+  <text x="54" y="846" font-size="16" font-weight="700" fill="#16202b">No USD label — 8 table rows</text>
+  <text x="1146" y="846" font-size="12.5" fill="#6b7684" text-anchor="end">0 and 1 come from the conversion; six never occur in this block</text>
+  <g>
+    <rect x="52" y="860" width="266" height="52" rx="5" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="62" y="870" width="30" height="30" rx="4" fill="rgb(0,0,0)" stroke="#9aa6b4"/><text x="102" y="888" font-size="13.5" font-weight="700">unlabeled</text><text x="102" y="905" font-size="11.5" fill="#6b7684">id 0 · conversion writes it</text>
+    <rect x="330" y="860" width="266" height="52" rx="5" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="340" y="870" width="30" height="30" rx="4" fill="rgb(70,130,180)" stroke="#9aa6b4"/><text x="380" y="888" font-size="13.5" font-weight="700">sky</text><text x="380" y="905" font-size="11.5" fill="#6b7684">id 1 · conversion writes it</text>
+    <rect x="608" y="860" width="266" height="52" rx="5" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="618" y="870" width="30" height="30" rx="4" fill="rgb(0,250,250)" stroke="#9aa6b4"/><text x="658" y="888" font-size="13.5" font-weight="700">crosswalk</text><text x="658" y="905" font-size="11.5" fill="#6b7684">export keeps PaintWhite</text>
+    <rect x="886" y="860" width="266" height="52" rx="5" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="896" y="870" width="30" height="30" rx="4" fill="rgb(0,230,60)" stroke="#9aa6b4"/><text x="936" y="888" font-size="13.5" font-weight="700">bike_lane</text><text x="936" y="905" font-size="11.5" fill="#6b7684">three.js paint only</text>
+
+    <rect x="52" y="924" width="266" height="52" rx="5" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="62" y="934" width="30" height="30" rx="4" fill="rgb(200,140,0)" stroke="#9aa6b4"/><text x="102" y="952" font-size="13.5" font-weight="700">detectable_warning</text><text x="102" y="969" font-size="11.5" fill="#6b7684">dome plates, not exported</text>
+    <rect x="330" y="924" width="266" height="52" rx="5" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="340" y="934" width="30" height="30" rx="4" fill="rgb(119,11,32)" stroke="#9aa6b4"/><text x="380" y="952" font-size="13.5" font-weight="700">bicycle</text><text x="380" y="969" font-size="11.5" fill="#6b7684">no bicycle geometry</text>
+    <rect x="608" y="924" width="266" height="52" rx="5" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="618" y="934" width="30" height="30" rx="4" fill="rgb(20,170,120)" stroke="#9aa6b4"/><text x="658" y="952" font-size="13.5" font-weight="700">bridge</text><text x="658" y="969" font-size="11.5" fill="#6b7684">not in this block</text>
+    <rect x="886" y="924" width="266" height="52" rx="5" fill="#ffffff" stroke="#d5dde6"/>
+    <rect x="896" y="934" width="30" height="30" rx="4" fill="rgb(230,150,140)" stroke="#9aa6b4"/><text x="936" y="952" font-size="13.5" font-weight="700">rail_track</text><text x="936" y="969" font-size="11.5" fill="#6b7684">not in this block</text>
+  </g>
+
+  <text x="36" y="1023" font-size="12" fill="#6b7684">Counts from usd_census; "Thing" marks the table's isthing flag. Core-fill classes have no stage uid; actor-pool classes are budgeted at 1,000 uids.</text>
+</svg>

@@ -7,6 +7,11 @@ kind: how-to
 
 Goal: run the client and server from a checkout, change them, and produce a release folder and the Python wheel.
 
+![The build graph: npm toolchain and city banks feed the development stack; the same checkout feeds the release folder, the Python wheel and the static package](/diagrams/howto-build-graph.svg)
+
+*What each command produces. The two inputs at the top are the ones people skip: without the city banks the server is
+useless, and without Electron's runtime the server exits at once. The three outputs on the right are independent.*
+
 ## 1. Install the toolchain
 
 You need Node.js 22.12 or later with npm, Python 3.8 or later, a WebGL2 GPU (Vulkan on Linux), and disk for the
@@ -55,6 +60,12 @@ pip install -e PythonAPI && python PythonAPI/examples/data_collection/first_fram
 
 `npm run dev` in `server/` passes `--dev-url=http://127.0.0.1:5219`. On a headless Linux box use the explicit form;
 the `=` is required or Chromium opens the URL as a page and the server window shows the wrong thing.
+
+![The browser three.js reference frame: a loaded W 120th St and Amsterdam Ave intersection with crosswalks, traffic and pedestrians](/img/howto/build-dev-frame.jpg)
+
+*The original project's browser reference frame (`docs/assets/guide/first_frame.jpg`), not a capture from this build.
+Use it as the shape of a correct development stack: a full intersection, textures and shadows present, no missing tiles
+or black meshes. A blank or half-loaded frame means the `Content/` banks are not where the server expects them.*
 
 ```bash
 cd server

@@ -3,8 +3,11 @@ layout: home
 hero:
   name: Valdrada
   text: Developer docs
-  tagline: Four kinds of documentation, each for a different need.
+  tagline: 'Features, tutorials, how-to guides, reference and explanation: five kinds of documentation, each for a different need.'
 features:
+  - title: Features
+    details: "What Valdrada can do: each capability, its controls, defaults, limits and where it works."
+    link: /features/
   - title: Tutorials
     details: "I am new. Take me by the hand and let me do something that works."
     link: /tutorials/

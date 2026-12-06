@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="800" fill="#f6f8fa"/>
+<text x="28" y="40" font-size="23" font-weight="700" fill="#1f2328">Spectator, attached cameras and the two kinds of camera path</text>
+<text x="28" y="66" font-size="13" fill="#4b5563">The spectator is actor 1: the window's viewpoint and the centre the city streams around. A sensor camera is a separate actor.</text>
+<rect x="24" y="94" width="360" height="360" rx="9" fill="#ffffff" stroke="#c7cdd4" stroke-width="1.5"/>
+<text x="40" y="120" font-size="16" font-weight="700" fill="#111827">The body frame</text>
+<text x="40" y="142" font-size="13" fill="#374151">Actor and sensor frames: x forward,</text>
+<text x="40" y="160" font-size="13" fill="#374151">y left, z up. A camera looks along +x.</text>
+<circle cx="170" cy="255" r="5" fill="#111827"/>
+<line x1="170" y1="255" x2="300" y2="255" stroke="#dc2626" stroke-width="3"/><polygon points="300,255 289,250 289,260" fill="#dc2626"/>
+<text x="232" y="278" font-size="13" font-weight="700" fill="#dc2626">+x forward</text>
+<line x1="170" y1="255" x2="98" y2="200" stroke="#16a34a" stroke-width="3"/><polygon points="98,200 111,202 104,211" fill="#16a34a"/>
+<text x="62" y="193" font-size="13" font-weight="700" fill="#16a34a">+y left</text>
+<line x1="170" y1="255" x2="170" y2="178" stroke="#2563eb" stroke-width="3"/><polygon points="170,178 165,189 175,189" fill="#2563eb"/>
+<text x="182" y="190" font-size="13" font-weight="700" fill="#2563eb">+z up</text>
+<rect x="40" y="308" width="328" height="126" rx="7" fill="#f8fafc" stroke="#d1d5db"/>
+<text x="56" y="330" font-size="13" font-weight="700" fill="#111827">attached camera offset</text>
+<text x="56" y="350" font-size="13" fill="#374151">Location(-7, 0, 3) is 7 m behind and</text>
+<text x="56" y="368" font-size="13" fill="#374151">3 m up. Negative x is behind.</text>
+<text x="56" y="386" font-size="13" fill="#374151">The offset yaw adds to the parent's</text>
+<text x="56" y="404" font-size="13" fill="#374151">yaw; parent pitch/roll are not.</text>
+
+<rect x="400" y="94" width="360" height="360" rx="9" fill="#eef2ff" stroke="#93a4d8" stroke-width="1.5"/>
+<text x="416" y="120" font-size="16" font-weight="700" fill="#1e3a8a">spectator.follow()</text>
+<text x="416" y="143" font-size="13" fill="#374151">Vehicle modes: chase (default) · bonnet</text>
+<text x="416" y="161" font-size="13" fill="#374151">Walker modes: third (default) · first</text>
+<text x="416" y="185" font-size="13" fill="#374151">The view, the streaming centre and</text>
+<text x="416" y="203" font-size="13" fill="#374151">any camera attached to the spectator</text>
+<text x="416" y="221" font-size="13" fill="#374151">move with the actor every tick.</text>
+<text x="416" y="245" font-size="13" fill="#374151">unfollow() stops; the spectator stays</text>
+<text x="416" y="263" font-size="13" fill="#374151">where the follow left it.</text>
+<text x="416" y="289" font-size="13" fill="#7c2d12">Only a vehicle or a walker can be</text>
+<text x="416" y="307" font-size="13" fill="#7c2d12">followed (wrong_actor_type otherwise).</text>
+<text x="416" y="325" font-size="13" fill="#7c2d12">A follow on an actor that is destroyed</text>
+<text x="416" y="343" font-size="13" fill="#7c2d12">stops moving.</text>
+<text x="416" y="369" font-size="13" fill="#374151">set_transform() on the spectator sets</text>
+<text x="416" y="387" font-size="13" fill="#374151">the viewpoint; partial location and</text>
+<text x="416" y="405" font-size="13" fill="#374151">rotation merge.</text>
+
+<rect x="776" y="94" width="400" height="360" rx="9" fill="#fff7ed" stroke="#e8b27a" stroke-width="1.5"/>
+<text x="792" y="120" font-size="16" font-weight="700" fill="#9a3412">camera paths (pathcam)</text>
+<text x="792" y="143" font-size="13" fill="#374151">Browser page: PathCam in client/src/main.js.</text>
+<text x="792" y="161" font-size="13" fill="#374151">window.__SET_PATH(path) installs keys in</text>
+<text x="792" y="179" font-size="13" fill="#374151">lon/lat/alt with look points; Catmull-Rom,</text>
+<text x="792" y="197" font-size="13" fill="#374151">fov, tension, easeEnds, terrain-following.</text>
+<text x="792" y="221" font-size="13" fill="#374151">Headless core: core/sim/pathcam.mjs is the</text>
+<text x="792" y="239" font-size="13" fill="#374151">same camera for takes and load-set tools.</text>
+<text x="792" y="263" font-size="13" fill="#374151">Python API: there is no path object. A</text>
+<text x="792" y="281" font-size="13" fill="#374151">script moves the camera or the spectator</text>
+<text x="792" y="299" font-size="13" fill="#374151">every tick.</text>
+<text x="792" y="325" font-size="13" fill="#7c2d12">A path is not a renderer feature: every</text>
+<text x="792" y="343" font-size="13" fill="#7c2d12">live renderer receives only the pose for a</text>
+<text x="792" y="361" font-size="13" fill="#7c2d12">capture, so the same motion works on all.</text>
+
+<rect x="24" y="474" width="1152" height="294" rx="9" fill="#ffffff" stroke="#c7cdd4" stroke-width="1.5"/>
+<text x="40" y="500" font-size="16" font-weight="700" fill="#111827">Who owns the view, per backend</text>
+<text x="40" y="526" font-size="13" font-weight="700" fill="#1e3a8a">Browser three.js</text>
+<text x="40" y="545" font-size="13" fill="#374151">The page camera is the spectator; ?api=1</text>
+<text x="40" y="563" font-size="13" fill="#374151">makes it the server window. Free-fly and</text>
+<text x="40" y="581" font-size="13" fill="#374151">first-person are keyboard, not API. Attached</text>
+<text x="40" y="599" font-size="13" fill="#374151">cameras are separate poses.</text>
+<text x="40" y="625" font-size="13" font-weight="700" fill="#065f46">Unreal 5</text>
+<text x="40" y="644" font-size="13" fill="#374151">render.state's view moves the server window</text>
+<text x="40" y="662" font-size="13" fill="#374151">only; a sensor capture uses the capture's own</text>
+<text x="40" y="680" font-size="13" fill="#374151">camera block.</text>
+<text x="40" y="706" font-size="13" font-weight="700" fill="#9a3412">Omniverse Kit</text>
+<text x="40" y="725" font-size="13" fill="#374151">Headless, no window; the view message is</text>
+<text x="40" y="743" font-size="13" fill="#374151">ignored. The capture camera is the only one.</text>
+
+<text x="612" y="500" font-size="16" font-weight="700" fill="#111827">The rule that keeps scripts portable</text>
+<text x="612" y="526" font-size="13" fill="#374151">A camera is an actor. Its pose is in every</text>
+<text x="612" y="545" font-size="13" fill="#374151">capture request; a renderer draws that pose,</text>
+<text x="612" y="563" font-size="13" fill="#374151">whatever its own window shows. The spectator</text>
+<text x="612" y="581" font-size="13" fill="#374151">only decides where the core streams and what</text>
+<text x="612" y="599" font-size="13" fill="#374151">the page displays. Moving a scripted camera</text>
+<text x="612" y="617" font-size="13" fill="#374151">without the spectator can leave the city</text>
+<text x="612" y="635" font-size="13" fill="#374151">behind: move the spectator too, or call</text>
+<text x="612" y="653" font-size="13" fill="#374151">wait_until_loaded() at the end.</text>
+<text x="612" y="681" font-size="13" fill="#7c2d12">Errors: wrong_actor_type, needs_renderer.</text>
+<text x="612" y="699" font-size="13" fill="#7c2d12">A spectator transform is not a sensor transform.</text>
+</svg>

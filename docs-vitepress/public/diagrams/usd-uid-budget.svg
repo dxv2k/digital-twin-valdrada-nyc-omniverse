@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" font-family="Inter, system-ui, -apple-system, Segoe UI, sans-serif">
+  <rect width="1200" height="700" fill="#ffffff"/>
+  <text x="36" y="38" font-size="24" font-weight="700" fill="#16202b">The semantic uid budget</text>
+  <text x="36" y="63" font-size="14" fill="#44505f">Kit's stage mapping numbers every semantic instance with a uint16 uid and stops at 0xFFFD = 65,533. The exported block needs more than twice that.</text>
+
+  <!-- axis grid -->
+  <g stroke="#e3e8ee" stroke-width="1">
+    <line x1="260" y1="88" x2="260" y2="405"/>
+    <line x1="412" y1="88" x2="412" y2="405"/>
+    <line x1="563" y1="88" x2="563" y2="405"/>
+    <line x1="715" y1="88" x2="715" y2="405"/>
+    <line x1="867" y1="88" x2="867" y2="405"/>
+    <line x1="1019" y1="88" x2="1019" y2="405"/>
+    <line x1="1140" y1="88" x2="1140" y2="405"/>
+  </g>
+  <g font-size="12" fill="#6b7684" text-anchor="middle">
+    <text x="260" y="423">0</text>
+    <text x="412" y="423">25k</text>
+    <text x="563" y="423">50k</text>
+    <text x="715" y="423">75k</text>
+    <text x="867" y="423">100k</text>
+    <text x="1019" y="423">125k</text>
+    <text x="1140" y="423">145k</text>
+  </g>
+
+  <!-- limit lines -->
+  <line x1="658" y1="88" x2="658" y2="405" stroke="#c0392b" stroke-width="2" stroke-dasharray="7 5"/>
+  <text x="664" y="96" font-size="12.5" font-weight="700" fill="#a33">65,533 hard cap</text>
+  <line x1="624" y1="88" x2="624" y2="405" stroke="#b07a2a" stroke-width="1.5" stroke-dasharray="3 4"/>
+  <text x="618" y="82" font-size="11.5" fill="#8a5a10" text-anchor="end">60,000 design target</text>
+
+  <!-- bars -->
+  <!-- as exported -->
+  <text x="246" y="127" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">as exported</text>
+  <rect x="260" y="102" width="114" height="40" fill="#3f6fb0"/>
+  <rect x="374" y="102" width="722" height="40" fill="#7b5ea7"/>
+  <text x="268" y="127" font-size="12" font-weight="700" fill="#ffffff">18,796</text>
+  <text x="384" y="127" font-size="12" font-weight="700" fill="#ffffff">118,978 PointInstancer instances</text>
+  <text x="1106" y="127" font-size="14" font-weight="700" fill="#a33">137,774</text>
+
+  <!-- roof released -->
+  <text x="246" y="207" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">roof released</text>
+  <rect x="260" y="182" width="112" height="40" fill="#3f6fb0"/>
+  <rect x="372" y="182" width="175" height="40" fill="#7b5ea7"/>
+  <text x="268" y="207" font-size="12" font-weight="700" fill="#ffffff">18,482</text>
+  <text x="380" y="207" font-size="12" font-weight="700" fill="#ffffff">28,886 inst.</text>
+  <text x="557" y="207" font-size="14" font-weight="700" fill="#16202b">47,368</text>
+
+  <!-- ground released -->
+  <text x="246" y="287" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">ground released</text>
+  <rect x="260" y="262" width="103" height="40" fill="#3f6fb0"/>
+  <rect x="363" y="262" width="175" height="40" fill="#7b5ea7"/>
+  <text x="268" y="287" font-size="12" font-weight="700" fill="#ffffff">16,959</text>
+  <text x="371" y="287" font-size="12" font-weight="700" fill="#ffffff">28,886 inst.</text>
+  <text x="548" y="287" font-size="14" font-weight="700" fill="#16202b">45,845</text>
+
+  <!-- actor pools -->
+  <text x="246" y="367" font-size="13.5" font-weight="700" fill="#16202b" text-anchor="end">+ actor pools</text>
+  <rect x="260" y="342" width="103" height="40" fill="#3f6fb0"/>
+  <rect x="363" y="342" width="175" height="40" fill="#7b5ea7"/>
+  <rect x="538" y="342" width="6" height="40" fill="#c0392b"/>
+  <text x="268" y="367" font-size="12" font-weight="700" fill="#ffffff">16,959</text>
+  <text x="371" y="367" font-size="12" font-weight="700" fill="#ffffff">28,886 inst.</text>
+  <text x="550" y="367" font-size="14" font-weight="700" fill="#16202b">46,845</text>
+  <text x="260" y="400" font-size="11.5" fill="#6b5a36">45,845 + 1,000 actor roots</text>
+
+
+  <!-- legend -->
+  <g font-size="12.5" fill="#33404e">
+    <rect x="60" y="444" width="14" height="12" rx="2" fill="#3f6fb0"/><text x="80" y="455">labelled prims (one uid each)</text>
+    <rect x="300" y="444" width="14" height="12" rx="2" fill="#7b5ea7"/><text x="320" y="455">PointInstancer instances (one uid per protoIndex)</text>
+    <rect x="690" y="444" width="14" height="12" rx="2" fill="#c0392b"/><text x="710" y="455">actor roots (800 vehicle + 200 walker slots)</text>
+  </g>
+
+  <!-- notes -->
+  <rect x="36" y="478" width="554" height="190" rx="8" fill="#f5f9fd" stroke="#6c88a8" stroke-width="1.4"/>
+  <text x="52" y="504" font-size="15" font-weight="700" fill="#16202b">Why the exported number is 137,774</text>
+  <text x="52" y="528" font-size="12.5" fill="#33404e">• 18,796 prims carry a class SemanticsAPI; each is one uid.</text>
+  <text x="52" y="550" font-size="12.5" fill="#33404e">• 1,006 labelled PointInstancers add one uid per protoIndex — 118,978 in</text>
+  <text x="64" y="568" font-size="12.5" fill="#33404e">total — even though the label is authored once per instancer.</text>
+  <text x="52" y="592" font-size="12.5" fill="#33404e">• roof_structure alone is 90,406 uids: 314 carriers + 90,092 instances.</text>
+  <text x="52" y="616" font-size="12.5" fill="#33404e">• building is 14,728; vegetation 11,296; building_appurtenance 8,166.</text>
+  <text x="52" y="646" font-size="12" fill="#6b7684">The row is not a prim count: a PointInstancer's whole instance list is charged.</text>
+
+  <rect x="610" y="478" width="554" height="190" rx="8" fill="#fbf7ec" stroke="#a08b52" stroke-width="1.4"/>
+  <text x="626" y="504" font-size="15" font-weight="700" fill="#16202b">What the live host releases</text>
+  <text x="626" y="528" font-size="12.5" fill="#33404e">• roof_structure: 90,406 uids → the stage fits at 47,368.</text>
+  <text x="626" y="550" font-size="12.5" fill="#33404e">• ground classes: 1,523 labels (road 1,452, terrain 24, grass 24,</text>
+  <text x="638" y="568" font-size="12.5" fill="#33404e">sidewalk 23) → 45,845. Far-ring terrain keeps its 44 labels.</text>
+  <text x="626" y="592" font-size="12.5" fill="#33404e">• actor pools: budgeted 1,000 labelled roots → 46,845.</text>
+  <text x="626" y="616" font-size="12.5" fill="#33404e">• headroom under the cap after pools: 18,688 uids.</text>
+  <text x="626" y="646" font-size="12" fill="#6b5a36">Overflow is not partial: Kit logs a uid error and writes no annotator data at all (M0).</text>
+
+  <text x="36" y="690" font-size="12" fill="#6b7684">Counts from usd_census on out/usd/scene.usda; no Kit run. The limit 0xFFFD and the empty-capture symptom are quoted from omni.syntheticdata 0.6.10 / Kit 106.5.</text>
+</svg>

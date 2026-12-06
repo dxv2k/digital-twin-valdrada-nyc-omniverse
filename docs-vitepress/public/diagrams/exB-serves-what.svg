@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 900" width="1120" height="900" role="img" aria-labelledby="title desc">
+  <title id="title">Who serves what between the core and a renderer</title>
+  <desc id="desc">The Node core serves the object model, world, actors, map, weather decisions, takes and obstacle query. A renderer serves only the five camera products. Annex A.2 of the Omniverse proposal lists every API surface against its server.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect width="1120" height="900" fill="#f6f8fa"/>
+  <text x="40" y="46" font-family="Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#1f2328">Who serves what: the core owns the world, a renderer owns five camera products</text>
+  <text x="40" y="74" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#57606a">Summary of Annex A.2 in <tspan font-family="monospace">docs/specs/omniverse-renderer-proposal.md</tspan>. The seam is <tspan font-family="monospace">valdrada.render/0</tspan>.</text>
+
+  <!-- core -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="102" width="480" height="418" rx="6" fill="#ffffff" stroke="#0969da"/>
+    <rect x="40" y="102" width="480" height="38" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="54" y="127" font-size="16" font-weight="700" fill="#1f2328">Node core — simulation and API</text>
+    <g font-size="13">
+      <rect x="54" y="150" width="452" height="46" rx="3" fill="#f6f8fa" stroke="#d0d7de"/>
+      <text x="64" y="168" font-weight="700" fill="#1f2328">Object model and world</text>
+      <text x="64" y="188" fill="#57606a">Client · World.tick · apply_settings · get_snapshot · wait_until_loaded</text>
+
+      <rect x="54" y="204" width="452" height="62" rx="3" fill="#f6f8fa" stroke="#d0d7de"/>
+      <text x="64" y="222" font-weight="700" fill="#1f2328">Actors, simulation and controls</text>
+      <text x="64" y="242" fill="#57606a">spawn_actor · Actor · Vehicle.apply_control · set_autopilot</text>
+      <text x="64" y="258" fill="#57606a">Walker · WalkerAIController · blueprints · Spectator</text>
+
+      <rect x="54" y="274" width="452" height="62" rx="3" fill="#f6f8fa" stroke="#d0d7de"/>
+      <text x="64" y="292" font-weight="700" fill="#1f2328">Map and fixed world facts</text>
+      <text x="64" y="312" fill="#57606a">spawn points · waypoint · junctions · plan_walk_route</text>
+      <text x="64" y="328" fill="#57606a">get_surface · geolocation · get_traffic_light_state (40 s cycle)</text>
+
+      <rect x="54" y="344" width="452" height="78" rx="3" fill="#f6f8fa" stroke="#d0d7de"/>
+      <text x="64" y="362" font-weight="700" fill="#1f2328">Decisions and records</text>
+      <text x="64" y="382" fill="#57606a">set_weather (time_of_day, rain) decides; the renderer draws</text>
+      <text x="64" y="398" fill="#57606a">set_ambient_traffic · start_take / stop_take · obstacle query</text>
+      <text x="64" y="414" fill="#57606a">traffic model, signals, walkers, autopilot</text>
+
+      <rect x="54" y="430" width="452" height="76" rx="3" fill="#fbefff" stroke="#8250df"/>
+      <text x="64" y="448" font-weight="700" fill="#1f2328">Protocol arbitration (the seam's referee)</text>
+      <text x="64" y="468" fill="#57606a">groups cameras by size, FOV and sensor tick</text>
+      <text x="64" y="484" fill="#57606a">enforces min_pixels and amodal; label rows → API form</text>
+      <text x="64" y="500" fill="#57606a">attaches actor_id and the API-frame pose</text>
+    </g>
+  </g>
+
+  <!-- renderer -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="600" y="102" width="480" height="418" rx="6" fill="#ffffff" stroke="#1a7f37"/>
+    <rect x="600" y="102" width="480" height="38" rx="6" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="614" y="127" font-size="16" font-weight="700" fill="#1f2328">Renderer client — content and pixels</text>
+    <g font-size="13">
+      <rect x="614" y="150" width="452" height="160" rx="3" fill="#f6f8fa" stroke="#d0d7de"/>
+      <text x="624" y="170" font-weight="700" fill="#1f2328">The five camera products (and nothing else)</text>
+      <text x="624" y="194" fill="#1f2328">sensor.camera.rgb  →  rgba8 RGB</text>
+      <text x="624" y="216" fill="#1f2328">sensor.camera.depth  →  float32, view-axis metres</text>
+      <text x="624" y="238" fill="#1f2328">sensor.camera.semantic_segmentation  →  class ids</text>
+      <text x="624" y="260" fill="#1f2328">sensor.camera.instance_segmentation  →  RGBA8 code</text>
+      <text x="624" y="282" fill="#1f2328">sensor.camera.bounding_boxes  →  visible / amodal rows</text>
+      <text x="624" y="302" fill="#57606a">A missing output is unsupported_output, never a black frame.</text>
+
+      <rect x="614" y="322" width="452" height="72" rx="3" fill="#f6f8fa" stroke="#d0d7de"/>
+      <text x="624" y="340" font-weight="700" fill="#1f2328">Per capture it honours</text>
+      <text x="624" y="360" fill="#57606a">camera pose · fov_y · image size · exposure · amodal N</text>
+      <text x="624" y="378" fill="#57606a">sensor_tick timing stays in the core</text>
+
+      <rect x="614" y="406" width="452" height="100" rx="3" fill="#f6f8fa" stroke="#d0d7de"/>
+      <text x="624" y="424" font-weight="700" fill="#1f2328">What it must not do</text>
+      <text x="624" y="444" fill="#57606a">move an actor, invent one, rename it or change its class</text>
+      <text x="624" y="462" fill="#57606a">answer a capture it cannot serve with a silent frame</text>
+      <text x="624" y="480" fill="#57606a">list itself ready while pending &gt; 0</text>
+      <text x="624" y="498" fill="#57606a">It may keep its own culls, LOD and temporal history.</text>
+    </g>
+  </g>
+
+  <!-- seam -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <line x1="560" y1="102" x2="560" y2="520" stroke="#8c959f" stroke-width="1.4" stroke-dasharray="5 4"/>
+    <text x="552" y="330" font-size="13" fill="#57606a" text-anchor="end" transform="rotate(-90 552 330)">valdrada.render/0</text>
+    <path d="M 520 186 L 596 186" stroke="#57606a" stroke-width="1.4" marker-end="url(#arrow)"/>
+    <path d="M 600 214 L 524 214" stroke="#57606a" stroke-width="1.4" marker-end="url(#arrow)"/>
+  </g>
+
+  <!-- protocol strip -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="538" width="1040" height="60" rx="4" fill="#ffffff" stroke="#d0d7de"/>
+    <g font-size="13">
+      <text x="54" y="562" font-weight="700" fill="#1f2328">Wire:</text>
+      <text x="110" y="562" fill="#1f2328">hello</text>
+      <path d="M 155 558 L 183 558" stroke="#57606a" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <text x="190" y="562" fill="#57606a">classes, kinds, load, formats</text>
+      <path d="M 366 558 L 390 558" stroke="#57606a" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <text x="396" y="562" fill="#1f2328">load / loaded</text>
+      <path d="M 488 558 L 512 558" stroke="#57606a" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <text x="518" y="562" fill="#1f2328">state + ATRK</text>
+      <path d="M 606 558 L 630 558" stroke="#57606a" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <text x="636" y="562" fill="#1f2328">capture</text>
+      <path d="M 692 558 L 716 558" stroke="#57606a" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <text x="722" y="562" fill="#57606a">result + planes</text>
+      <text x="54" y="586" fill="#57606a">Frames are length + kind + payload (kind 1 JSON, 2 blob). A capture times out at 180 s; <tspan font-family="monospace">wait_until_loaded</tspan> needs every renderer at <tspan font-family="monospace">pending: 0</tspan>.</text>
+    </g>
+  </g>
+
+  <!-- absent band -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="618" width="1040" height="92" rx="4" fill="#ffebe9" stroke="#cf222e"/>
+    <text x="54" y="642" font-size="14" font-weight="700" fill="#1f2328">Absent from the Valdrada API on every backend — a scope decision, not a renderer gap</text>
+    <text x="54" y="666" font-size="13" fill="#1f2328">lidar · radar · IMU · GNSS · collision and lane invasion · vehicle physics · Traffic Manager</text>
+    <text x="54" y="686" font-size="13" fill="#1f2328">traffic lights as actors · other maps and OpenDRIVE · BatchCommand · the CARLA recorder</text>
+    <text x="54" y="700" font-size="13" fill="#57606a">Adding a lidar would need a protocol addition and a core request path first.</text>
+  </g>
+
+  <!-- not on omni band -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="726" width="1040" height="116" rx="4" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="54" y="750" font-size="14" font-weight="700" fill="#1f2328">In the API, but not served by the Omniverse client at the MVP</text>
+    <text x="54" y="774" font-size="13" fill="#1f2328">instance and bounding_boxes: unsupported_output → needs_renderer until M2</text>
+    <text x="54" y="794" font-size="13" fill="#1f2328">render_mode=pathtrace · rain and lit signal lenses · wheel-accurate trains · seated walkers</text>
+    <text x="54" y="814" font-size="13" fill="#1f2328">more than one full-rate sensor group per tick: a second product cost +396 to +522 ms in S1</text>
+    <text x="54" y="832" font-size="13" fill="#57606a">Unreal and the browser serve more today; the core records the capability difference.</text>
+  </g>
+
+  <text x="40" y="874" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">Source: Annex A.2 and A.3 of the Omniverse renderer proposal; the live conformance rule is “fail with the documented error, never hang or return a silent black frame”.</text>
+</svg>

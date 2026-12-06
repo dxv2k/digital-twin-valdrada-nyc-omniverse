@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 790" width="1120" height="790" role="img" aria-labelledby="title desc">
+  <title id="title">Risk matrix for the Omniverse renderer</title>
+  <desc id="desc">Ten open risks plotted by likelihood and impact: depth lag, lamp refresh, far-camera ground fill, whole-city uid budget, cold start, one sensor group, tick p95, build-specific Fabric behaviour, licensing and the S2 extrapolation.</desc>
+  <rect width="1120" height="790" fill="#f6f8fa"/>
+  <text x="40" y="46" font-family="Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#1f2328">Open risks: what could still make the Omniverse backend wrong or late</text>
+  <text x="40" y="74" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#57606a">Impact is on a dataset or a product promise; likelihood is the chance the risk bites before the MVP is accepted.</text>
+
+  <!-- matrix background -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <!-- cells: x=90..640 (5*110), y=120..620 (5*100) -->
+    <g>
+      <!-- row I=5 y=120 -->
+      <rect x="90" y="120" width="110" height="100" fill="#dafbe1"/>
+      <rect x="200" y="120" width="110" height="100" fill="#fff8c5"/>
+      <rect x="310" y="120" width="110" height="100" fill="#ffebe9"/>
+      <rect x="420" y="120" width="110" height="100" fill="#ffebe9"/>
+      <rect x="530" y="120" width="110" height="100" fill="#ffebe9"/>
+      <!-- row I=4 y=220 -->
+      <rect x="90" y="220" width="110" height="100" fill="#dafbe1"/>
+      <rect x="200" y="220" width="110" height="100" fill="#fff8c5"/>
+      <rect x="310" y="220" width="110" height="100" fill="#fff8c5"/>
+      <rect x="420" y="220" width="110" height="100" fill="#ffebe9"/>
+      <rect x="530" y="220" width="110" height="100" fill="#ffebe9"/>
+      <!-- row I=3 y=320 -->
+      <rect x="90" y="320" width="110" height="100" fill="#dafbe1"/>
+      <rect x="200" y="320" width="110" height="100" fill="#dafbe1"/>
+      <rect x="310" y="320" width="110" height="100" fill="#fff8c5"/>
+      <rect x="420" y="320" width="110" height="100" fill="#fff8c5"/>
+      <rect x="530" y="320" width="110" height="100" fill="#ffebe9"/>
+      <!-- row I=2 y=420 -->
+      <rect x="90" y="420" width="110" height="100" fill="#dafbe1"/>
+      <rect x="200" y="420" width="110" height="100" fill="#dafbe1"/>
+      <rect x="310" y="420" width="110" height="100" fill="#dafbe1"/>
+      <rect x="420" y="420" width="110" height="100" fill="#fff8c5"/>
+      <rect x="530" y="420" width="110" height="100" fill="#fff8c5"/>
+      <!-- row I=1 y=520 -->
+      <rect x="90" y="520" width="110" height="100" fill="#dafbe1"/>
+      <rect x="200" y="520" width="110" height="100" fill="#dafbe1"/>
+      <rect x="310" y="520" width="110" height="100" fill="#dafbe1"/>
+      <rect x="420" y="520" width="110" height="100" fill="#dafbe1"/>
+      <rect x="530" y="520" width="110" height="100" fill="#dafbe1"/>
+    </g>
+    <g stroke="#8c959f" stroke-width="1">
+      <line x1="90" y1="120" x2="640" y2="120"/><line x1="90" y1="220" x2="640" y2="220"/>
+      <line x1="90" y1="320" x2="640" y2="320"/><line x1="90" y1="420" x2="640" y2="420"/>
+      <line x1="90" y1="520" x2="640" y2="520"/><line x1="90" y1="620" x2="640" y2="620"/>
+      <line x1="90" y1="120" x2="90" y2="620"/><line x1="200" y1="120" x2="200" y2="620"/>
+      <line x1="310" y1="120" x2="310" y2="620"/><line x1="420" y1="120" x2="420" y2="620"/>
+      <line x1="530" y1="120" x2="530" y2="620"/><line x1="640" y1="120" x2="640" y2="620"/>
+    </g>
+    <text x="145" y="642" font-size="13" fill="#57606a" text-anchor="middle">1 rare</text>
+    <text x="255" y="642" font-size="13" fill="#57606a" text-anchor="middle">2</text>
+    <text x="365" y="642" font-size="13" fill="#57606a" text-anchor="middle">3</text>
+    <text x="475" y="642" font-size="13" fill="#57606a" text-anchor="middle">4</text>
+    <text x="585" y="642" font-size="13" fill="#57606a" text-anchor="middle">5 near-certain</text>
+    <text x="365" y="672" font-size="14" font-weight="700" fill="#1f2328" text-anchor="middle">Likelihood →</text>
+    <text x="44" y="370" font-size="14" font-weight="700" fill="#1f2328" text-anchor="middle" transform="rotate(-90 44 370)">Impact →</text>
+    <text x="82" y="175" font-size="13" fill="#57606a" text-anchor="end">5</text>
+    <text x="82" y="275" font-size="13" fill="#57606a" text-anchor="end">4</text>
+    <text x="82" y="375" font-size="13" fill="#57606a" text-anchor="end">3</text>
+    <text x="82" y="475" font-size="13" fill="#57606a" text-anchor="end">2</text>
+    <text x="82" y="575" font-size="13" fill="#57606a" text-anchor="end">1</text>
+    
+    <text x="90" y="690" font-size="13" fill="#57606a">impact 5 = dataset-breaking · 1 = minor</text>
+  </g>
+
+  <!-- chips -->
+  <g font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" text-anchor="middle">
+    <!-- 1 L3 I5: x=310,y=120 -->
+    <circle cx="365" cy="170" r="16" fill="#ffffff" stroke="#cf222e" stroke-width="2"/><text x="365" y="175" fill="#1f2328">1</text>
+    <!-- 9 L2 I5 -->
+    <circle cx="255" cy="170" r="16" fill="#ffffff" stroke="#9a6700" stroke-width="2"/><text x="255" y="175" fill="#1f2328">9</text>
+    <!-- 3 L5 I5 -->
+    <circle cx="585" cy="170" r="16" fill="#ffffff" stroke="#cf222e" stroke-width="2"/><text x="585" y="175" fill="#1f2328">3</text>
+    <!-- 6 L5 I4 -->
+    <circle cx="585" cy="270" r="16" fill="#ffffff" stroke="#cf222e" stroke-width="2"/><text x="585" y="275" fill="#1f2328">6</text>
+    <!-- 4 L4 I5 -->
+    <circle cx="475" cy="170" r="16" fill="#ffffff" stroke="#cf222e" stroke-width="2"/><text x="475" y="175" fill="#1f2328">4</text>
+    <!-- 8 L3 I4 -->
+    <circle cx="365" cy="270" r="16" fill="#ffffff" stroke="#9a6700" stroke-width="2"/><text x="365" y="275" fill="#1f2328">8</text>
+    <!-- 2 L4 I3 -->
+    <circle cx="450" cy="348" r="16" fill="#ffffff" stroke="#9a6700" stroke-width="2"/><text x="450" y="353" fill="#1f2328">2</text>
+    <!-- 7 L4 I3 -->
+    <circle cx="505" cy="388" r="16" fill="#ffffff" stroke="#9a6700" stroke-width="2"/><text x="505" y="393" fill="#1f2328">7</text>
+    <!-- 5 L4 I2 -->
+    <circle cx="475" cy="470" r="16" fill="#ffffff" stroke="#9a6700" stroke-width="2"/><text x="475" y="475" fill="#1f2328">5</text>
+    <!-- 10 L2 I2 -->
+    <circle cx="255" cy="470" r="16" fill="#ffffff" stroke="#1a7f37" stroke-width="2"/><text x="255" y="475" fill="#1f2328">10</text>
+  </g>
+
+  <!-- legend -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="668" y="104" width="412" height="648" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <text x="682" y="128" font-size="15" font-weight="700" fill="#1f2328">The register</text>
+    <g font-size="13">
+      <text x="684" y="158" font-weight="700" fill="#cf222e">1 · Depth may be one capture late</text>
+      <text x="684" y="176" fill="#57606a">S4 rig returned the previous capture; API effect unmeasured.</text>
+      <text x="684" y="200" font-weight="700" fill="#9a6700">2 · Lamps after first draw</text>
+      <text x="684" y="218" fill="#57606a">First draw correct; re-tint has no measured refresh path.</text>
+      <text x="684" y="242" font-weight="700" fill="#cf222e">3 · Far-camera ground fill</text>
+      <text x="684" y="260" fill="#57606a">6.0–8.3 s at 25–80 m; a tick cannot pay it.</text>
+      <text x="684" y="284" font-weight="700" fill="#cf222e">4 · Whole-city uid table</text>
+      <text x="684" y="302" fill="#57606a">65,533 ceiling; citywide labelling needs stage split or merge.</text>
+      <text x="684" y="326" font-weight="700" fill="#9a6700">5 · Cold start</text>
+      <text x="684" y="344" fill="#57606a">~7.3 to ~13 min PSO/MDL compile; CPU busy, GPU idle.</text>
+      <text x="684" y="368" font-weight="700" fill="#cf222e">6 · One full-rate sensor group</text>
+      <text x="684" y="386" fill="#57606a">A second product cost +396 to +522 ms; no sharing design.</text>
+      <text x="684" y="410" font-weight="700" fill="#9a6700">7 · Tick p95</text>
+      <text x="684" y="428" fill="#57606a">334 ms accepted on 2026-12-04; not a solved budget.</text>
+      <text x="684" y="452" font-weight="700" fill="#9a6700">8 · Build-specific Fabric/USD behaviour</text>
+      <text x="684" y="470" fill="#57606a">Deadlocks, invisible instances, ignored matrices: re-run on 5.x.</text>
+      <text x="684" y="494" font-weight="700" fill="#9a6700">9 · Licensing / recorded <tspan font-family="monospace">/Sim</tspan></text>
+      <text x="684" y="512" fill="#57606a">Live client releases it; an export that leaves it composed does not.</text>
+      <text x="684" y="536" font-weight="700" fill="#1a7f37">10 · S2 fixed-layout extrapolation</text>
+      <text x="684" y="554" fill="#57606a">91–95 % roof class is composed, not rendered.</text>
+    </g>
+    <line x1="684" y1="578" x2="1066" y2="578" stroke="#d0d7de"/>
+    <text x="684" y="602" font-size="13" font-weight="700" fill="#1f2328">Colour is a prompt, not a probability</text>
+    <g font-size="13">
+      <rect x="684" y="614" width="16" height="16" fill="#ffebe9" stroke="#cf222e"/><text x="708" y="627" fill="#57606a">score ≥ 15: resolve before a dataset is called done</text>
+      <rect x="684" y="638" width="16" height="16" fill="#fff8c5" stroke="#9a6700"/><text x="708" y="651" fill="#57606a">score 8–14: document and watch</text>
+      <rect x="684" y="662" width="16" height="16" fill="#dafbe1" stroke="#1a7f37"/><text x="708" y="675" fill="#57606a">score ≤ 7: accept for the MVP</text>
+    </g>
+    <text x="684" y="712" fill="#57606a" font-size="13">Standing decisions: accept 334 ms; Rocketbox only —</text>
+    <text x="684" y="730" fill="#57606a" font-size="13">remove a budget argument but not the underlying measurement.</text>
+  </g>
+</svg>

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="900" fill="#f6f8fa"/>
+<text x="28" y="40" font-size="23" font-weight="700" fill="#1f2328">One core, four renderers: the seam and the served outputs</text>
+<text x="28" y="66" font-size="13" fill="#4b5563">The simulation lives once; a renderer is the replaceable half. Several may attach to one core.</text>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b7280"/></marker></defs>
+<rect x="24" y="96" width="320" height="420" rx="10" fill="#ffffff" stroke="#c7cdd4" stroke-width="1.5"/>
+<text x="40" y="122" font-size="16" font-weight="700" fill="#111827">headless core</text>
+<text x="40" y="143" font-size="13" fill="#4b5563">tools/core/serve.mjs, or the</text>
+<text x="40" y="161" font-size="13" fill="#4b5563">Electron page in ?api=1 mode</text>
+<text x="40" y="191" font-size="14" font-weight="700" fill="#111827">It owns</text>
+<text x="40" y="212" font-size="13" fill="#374151">the clock, synchronous mode</text>
+<text x="40" y="232" font-size="13" fill="#374151">traffic, walkers, signals, trains</text>
+<text x="40" y="252" font-size="13" fill="#374151">the actor table and API ids</text>
+<text x="40" y="272" font-size="13" fill="#374151">the map, weather and takes</text>
+<text x="40" y="304" font-size="14" font-weight="700" fill="#111827">render hub</text>
+<text x="40" y="325" font-size="13" fill="#374151">core/api/render.mjs</text>
+<text x="40" y="345" font-size="13" fill="#374151">groups cameras, picks one</text>
+<text x="40" y="365" font-size="13" fill="#374151">renderer per group, fills</text>
+<text x="40" y="385" font-size="13" fill="#374151">the ground classes</text>
+<text x="40" y="417" font-size="13" fill="#1d4ed8">hello answers with the class</text>
+<text x="40" y="435" font-size="13" fill="#1d4ed8">table, fleet kinds and load set</text>
+<text x="40" y="466" font-size="13" fill="#7c2d12">a capture timeout is 180 s</text>
+<text x="40" y="484" font-size="13" fill="#7c2d12">one group is never split</text>
+<line x1="344" y1="240" x2="372" y2="330" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="344" y1="290" x2="372" y2="500" stroke="#6b7280" stroke-width="2" marker-end="url(#a)"/>
+<line x1="344" y1="340" x2="372" y2="670" stroke="#6b7280" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#a)"/>
+
+<rect x="378" y="88" width="798" height="144" rx="9" fill="#eef2ff" stroke="#93a4d8" stroke-width="1.4"/>
+<text x="394" y="114" font-size="16" font-weight="700" fill="#1e3a8a">Browser three.js</text>
+<text x="394" y="136" font-size="13" fill="#374151">client/ · npm run dev · WebGL2 · all five outputs at the window size</text>
+<text x="394" y="157" font-size="13" fill="#1f2937">RGB · depth · semantic · instance · labels</text>
+<text x="394" y="181" font-size="13" fill="#7c2d12">Reference and authoring client. No render.hello path, so it cannot attach to the headless core; the Electron server</text>
+<text x="394" y="200" font-size="13" fill="#7c2d12">exposes its own in-process API instead.</text>
+
+<rect x="378" y="258" width="798" height="144" rx="9" fill="#ecfdf5" stroke="#7fc7a4" stroke-width="1.4"/>
+<text x="394" y="284" font-size="16" font-weight="700" fill="#065f46">Unreal Engine 5</text>
+<text x="394" y="306" font-size="13" fill="#374151">./ValdradaUE.sh · release 0.7.1 · RGB and depth always; semantic; instance and labels for road users</text>
+<text x="394" y="327" font-size="13" fill="#1f2937">path-traced RGB on request; albedo and normal exist but are unannounced</text>
+<text x="394" y="351" font-size="13" fill="#065f46">Production live renderer: cells and chunks, Nanite and Lumen. Declares 3840×2160 and accepts requests up to</text>
+<text x="394" y="370" font-size="13" fill="#065f46">8192×8192; the larger ceiling is reachable only by non-RGB cameras.</text>
+
+<rect x="378" y="428" width="798" height="144" rx="9" fill="#fff7ed" stroke="#e8b27a" stroke-width="1.4"/>
+<text x="394" y="454" font-size="16" font-weight="700" fill="#9a3412">Omniverse Kit</text>
+<text x="394" y="476" font-size="13" fill="#374151">kit_host.py · Isaac Sim 4.5, headless · RGB · depth · semantic · instance · labels</text>
+<text x="394" y="497" font-size="13" fill="#1f2937">one sensor group per capture; one cached render product</text>
+<text x="394" y="521" font-size="13" fill="#9a3412">Second protocol implementation and USD client: a static 24-tile block, Rocketbox walkers, no streaming and no</text>
+<text x="394" y="540" font-size="13" fill="#9a3412">environment presets yet. Its GUI viewing path is a separate product and does not attach to the core.</text>
+
+<rect x="378" y="598" width="798" height="144" rx="9" fill="#f5f3ff" stroke="#b9a5e3" stroke-width="1.4"/>
+<text x="394" y="624" font-size="16" font-weight="700" fill="#5b21b6">Blender Cycles</text>
+<text x="394" y="646" font-size="13" fill="#374151">harvest → USD → blender -b · RGB JPEG and depth, per frame; no labels and no instance plane</text>
+<text x="394" y="667" font-size="13" fill="#1f2937">the offline quality path</text>
+<text x="394" y="691" font-size="13" fill="#5b21b6">It renders a frozen take from its USD, not a live session: no tick, no sensor event and no API. The dashed link is a</text>
+<text x="394" y="710" font-size="13" fill="#5b21b6">file on disk, not a socket.</text>
+
+<rect x="24" y="770" width="1152" height="106" rx="9" fill="#ffffff" stroke="#c7cdd4" stroke-width="1.4"/>
+<text x="40" y="794" font-size="14" font-weight="700" fill="#111827">valdrada.render/0 over the API port</text>
+<text x="40" y="815" font-size="13" fill="#374151">render.hello → render.load → render.loaded → render.state + ATRK → render.capture → render.result</text>
+<text x="40" y="836" font-size="13" fill="#1d4ed8">A group is never split: it goes to the attached renderer announcing the most of its outputs. The rest fail as needs_renderer.</text>
+<text x="40" y="856" font-size="13" fill="#1d4ed8">world.wait_until_loaded() waits for every renderer to report pending = 0; ties go to the first attached.</text>
+</svg>

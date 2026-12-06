@@ -43,6 +43,14 @@ flowchart LR
   S --> L
 ```
 
+![Four panels from the same camera: RGB, semantic classes, tinted overlay and grayscale depth](/img/exB/ground-truth-planes.jpg)
+
+*Showcase run 2026-12-05 (`valdrada_omni/showcase.py`, view 4: `out/showcase/rgb_4.png`, `sem_4.png`,
+`overlay_4.png`, `depth_4.png`), assembled from the same camera at 1280 × 720. Left to right, top to bottom: RGB,
+semantic class colours, the semantic tint over RGB, and depth in metres (near is light, the sky is black). Look at the
+alignment: the pedestrian, the truck and the bin occupy the same pixels in all four. The semantic plane is complete over the image, a label row is one object, and the
+depth plane carries geometry but no identity.*
+
 **Semantic segmentation** is a per-pixel class for drawn geometry. It comes from the 37-class table (ids 0–36) that the
 core sends in `render.hello` and serves through `map.get_semantic_classes()`. The table is defined once in
 `client/src/perception/segRender.js`; Omniverse reads a verbatim export of it. A semantic plane is complete over the
@@ -63,6 +71,14 @@ exists per object with at least `min_pixels` visible pixels: id, class, `actor_i
 `truncated`, and — from the state — `location`, `yaw` and `extent` where known. The visible box bounds only the pixels
 the renderer drew. This is why boxes are renderer-dependent while identity is not: a cull, a far plane or a missing
 instance pass changes `area`, never the actor.
+
+![Label rows are a join of core state, camera projection and renderer visibility](/diagrams/exB-label-join.svg)
+
+*The label join in detail. The core supplies identity, class, pose and extent; the camera supplies the projection and
+the `min_pixels` threshold; the renderer supplies only the pixels it drew, from which the visible box, area,
+truncation and occlusion come. Look at the four rules at the bottom: a sub-threshold object is omitted but not
+deleted, an ambient actor reports `actor_id: 0`, and a missing output is `unsupported_output`, never a guessed
+label. The state row is not optional: it is where `actor_id`, the class and the API-frame pose come from.*
 
 **Depth** is one little-endian float32 per pixel, in metres along the camera's view axis rather than Euclidean range.
 Pixels whose ray meets no geometry carry `depth_max`, sent per capture; the Python class falls back to 1000 m only when
@@ -92,6 +108,14 @@ footpath, but the export's curb and paint classes come from the meshes. The fill
 `ground_px`: on the 2026-12-04 M0 run it paid 1,504 ms for 530,740 filled pixels on the first tick, and close views are
 cheap while high or far views are not.
 
+![Which ground pixels the renderer labels and which the core fills](/diagrams/exB-ground-planes.svg)
+
+*Which plane is filled by whom. The renderer labels the ground meshes it draws; the core casts a camera ray into its
+0.5 m surface lattice and fills only pixels the renderer left as class 0, and only when the hit is within 0.3 m of the
+surface. Look at the asymmetry: gutter, bus lane, plaza and footpath are filled because the tile soups merge them;
+curb and paint stay renderer-labelled because the surface query has no such class. The cost box is the warning: the
+fill tracks new 5 cm cells, not pixels, so a 25 m or 80 m view is seconds, not milliseconds.*
+
 The philosophical point is that a filled pixel is an inference, not a measurement: "this point is within 0.3 m of the
 simulation's surface, and that surface is a road". It is a good inference because it uses the same surface query that
 places actors, but it is weaker than a material the renderer drew. If a dataset must distinguish paint from asphalt, or
@@ -103,14 +127,16 @@ for every renderer, and the how-to on
 
 A visible box is always available: it bounds the pixels of that object that survive occlusion and culling. An amodal box
 is the object's full extent including the parts another object hides. Valdrada does not infer amodal geometry from the
-visible silhouette. `amodal = N` on the camera asks the renderer to measure the N largest objects in view by rendering
-each one alone and comparing areas; `occlusion` is then `1 - visible area / amodal area`.
+visible silhouette. On the browser and Unreal, `amodal = N` on the camera asks the renderer to measure the N largest
+objects in view by rendering each one alone and comparing areas; `occlusion` is then
+`1 - visible area / amodal area`.
 
 That design has three consequences worth knowing. The N largest objects are counted across all classes, so buildings and
 trees often consume slots before cars and pedestrians do. The work is not free — the browser build spends about 5 ms per
 amodal object per capture. And the result is renderer-specific: Unreal's occlusion ignores other road users, while
-Omniverse's planned M2 path uses Replicator's loose and tight boxes, which would account for any occluder and is a truer
-amodal measurement. Neither is wrong about identity; they measure different visibility.
+Omniverse's M2 path adds no second render; under `--amodal-cuboid` it unions the visible-pixel box with the projected
+3D cuboid, so `occlusion` is geometric and approximate (`README_M2.md`). Neither is wrong about identity; they measure
+different visibility.
 
 ## What changes between renderers, and why
 
@@ -120,9 +146,11 @@ The contract fixes what a renderer may say, not how it draws. The label-relevant
   labels to the core too, by default, after opening the stage; the browser page labels its own ground in-process. The
   filled classes are finer than the tile soups, but curb and paint stay renderer-labelled in the Omniverse path.
 - **Instance and label coverage.** Unreal serves instance and labels for road users, with buildings, trees and street
-  furniture returning class only. Omniverse answers `unsupported_output` for both until M2; the core maps that to
-  `needs_renderer`, delivers the sensors of a mixed group that it did serve, and makes `world.tick()` raise for the
-  label sensor instead of leaving it silently without a frame. A transient capture failure (a timeout, a renderer error
+  furniture returning class only. Omniverse also serves all five planes since M2 (`capture.py:30`), but only pool
+  actor roots get per-instance ids; its static scenery is class 0. When a renderer cannot serve an output, the
+  core maps that to `needs_renderer`, delivers the sensors of a mixed group that it did serve, and makes
+  `world.tick()` raise for the label sensor instead of leaving it silently without a frame. A transient capture
+  failure (a timeout, a renderer error
   or a disconnect) is not a capability gap: it stays in `last_tick` and the core log, and only
   `tick(raise_on_sensor_error=True)` raises it. A capture is rejected rather than guessed.
 - **Rooftop clutter.** Omniverse releases the `roof_structure` labels (about 90,000 point instances) to fit Kit's
@@ -135,6 +163,21 @@ The contract fixes what a renderer may say, not how it draws. The label-relevant
   0.5 m over 94 % of not-occluded ticks; the effect on an API consumer's depth is not characterised.
 - **Look.** Night lighting, rain, lamp illumination and path tracing differ by renderer. These change the RGB a human
   would compare against, not the labels, unless a renderer's visibility pass changes with them.
+
+The two clients that bracket the range are the browser page and the Omniverse client. They are not two settings of one
+renderer; the differences below are the ones a dataset consumer can observe.
+
+| Surface | Browser three.js | Omniverse Kit |
+|---|---|---|
+| Ground classes | labels its own ground meshes in-process | releases the tile ground labels and takes the core fill by default; curb and paint stay renderer-labelled |
+| Instance and labels | all five planes, including instance and boxes | all five since M2; instance ids only for pool road users, static scenery class 0; amodal off by default |
+| Rooftop clutter | `roof_structure` remains labelled | released in the session layer to fit 65,533 uids; reads as class 0 |
+| Walkers | the photoreal crowd, including the CARLA-derived bodies | Rocketbox bodies only; a CARLA variant is substituted, never drawn |
+| Depth | in-process; the S4 depth finding is specific to the Kit rig | the S4 rig returned the previous capture while RGB and semantic were current; the API effect is unmeasured |
+| Look and attachability | WebGL2 authoring tool; no `render.hello`/`render.state`, so it cannot attach to the headless core | Kit RTX; a live protocol renderer, one sensor group at a time, static 24-tile block |
+
+The table is a difference list, not a ranking. The browser page is the reference for materials and the simulation; the
+Omniverse client is the narrower USD-ecosystem implementation, and its gaps are stated rather than smoothed over.
 
 Annex A.2 of `docs/specs/omniverse-renderer-proposal.md` is the authoritative per-surface coverage list. Its conformance
 rule matters more than any individual row: a call a renderer cannot serve must fail with the documented error, never

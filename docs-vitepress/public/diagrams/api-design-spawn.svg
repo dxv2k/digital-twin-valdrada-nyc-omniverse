@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="687" viewBox="0 0 1160 687" role="img" aria-labelledby="t">
+<title id="t">spawn_actor: the core makes an actor, the renderer gets an add record</title>
+<defs>
+<marker id="arrowCall" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0969da"/></marker>
+<marker id="arrowRet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8250df"/></marker>
+</defs>
+<rect x="0" y="0" width="1160" height="687" fill="#f6f8fa"/>
+<text x="30" y="30" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#1f2328">spawn_actor: the core makes an actor, the renderer gets an add record</text>
+<text x="30" y="50" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">Vehicles and walkers go on the ground under the requested location; sensors and controllers keep a relative offset.</text>
+<line x1="90.0" y1="106" x2="90.0" y2="521.0" stroke="#d0d7de" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="325.0" y1="106" x2="325.0" y2="521.0" stroke="#d0d7de" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="560.0" y1="106" x2="560.0" y2="521.0" stroke="#d0d7de" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="795.0" y1="106" x2="795.0" y2="521.0" stroke="#d0d7de" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="1030.0" y1="106" x2="1030.0" y2="521.0" stroke="#d0d7de" stroke-width="1.2" stroke-dasharray="4 4"/>
+<rect x="32.0" y="58" width="116.0" height="34" rx="7" fill="#ffffff" stroke="#d0d7de"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="90.0" y="79.5" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">your script</text>
+<rect x="253.8" y="58" width="142.4" height="34" rx="7" fill="#ffffff" stroke="#d0d7de"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="325.0" y="79.5" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">valdrada package</text>
+<rect x="488.8" y="58" width="142.4" height="34" rx="7" fill="#ffffff" stroke="#d0d7de"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="560.0" y="79.5" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">core / bridge.js</text>
+<rect x="737.0" y="58" width="116.0" height="34" rx="7" fill="#ffffff" stroke="#d0d7de"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="795.0" y="79.5" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">render hub</text>
+<rect x="962.4" y="58" width="135.2" height="34" rx="7" fill="#ffffff" stroke="#d0d7de"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="1030.0" y="79.5" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">renderer client</text>
+<rect x="28.0" y="107.0" width="359.2" height="22" fill="#f6f8fa"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="207.6" y="120.0" text-anchor="middle" font-size="13" fill="#1f2328">world.spawn_actor(bp, transform, attach_to=None)</text>
+<line x1="90.0" y1="132.0" x2="325.0" y2="132.0" stroke="#0969da" stroke-width="1.7" marker-end="url(#arrowCall)"/>
+<rect x="205.7" y="145.0" width="473.6" height="22" fill="#f6f8fa"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="442.5" y="158.0" text-anchor="middle" font-size="13" fill="#1f2328">world.spawn_actor {blueprint, transform, attributes, attach_to?}</text>
+<line x1="325.0" y1="170.0" x2="560.0" y2="170.0" stroke="#0969da" stroke-width="1.7" marker-end="url(#arrowCall)"/>
+<rect x="570.0" y="194.0" width="476.5" height="80" rx="5" fill="#fff8c5" stroke="#d4a72c"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="582.0" y="212.0" font-size="13" fill="#1f2328">branch on the blueprint id: vehicle.* / walker.pedestrian.* /</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="582.0" y="229.0" font-size="13" fill="#1f2328">sensor.* / controller.*; a pool beyond its cap fails pool_full;</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="582.0" y="246.0" font-size="13" fill="#1f2328">an ambient car under the spawn is removed and the actor is</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="582.0" y="263.0" font-size="13" fill="#1f2328">snapped to the nearest lane within 12 m</text>
+<rect x="212.8" y="279.0" width="459.3" height="38" fill="#f6f8fa"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="442.5" y="292.0" text-anchor="middle" font-size="13" fill="#1f2328">actor description {id, type_id, parent, attributes, transform,</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="442.5" y="308.0" text-anchor="middle" font-size="13" fill="#1f2328">velocity,...}</text>
+<line x1="560.0" y1="320.0" x2="325.0" y2="320.0" stroke="#8250df" stroke-width="1.7" stroke-dasharray="7 5" marker-end="url(#arrowRet)"/>
+<rect x="335.0" y="344.0" width="519.4" height="29" rx="5" fill="#fff8c5" stroke="#d4a72c"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="347.0" y="362.0" font-size="13" fill="#1f2328">make_actor() chooses the Vehicle / Walker / Sensor / Spectator handle</text>
+<rect x="494.3" y="378.0" width="366.4" height="22" fill="#f6f8fa"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="677.5" y="391.0" text-anchor="middle" font-size="13" fill="#1f2328">next dt &gt; 0 step: the actor is in the frame block</text>
+<line x1="560.0" y1="403.0" x2="795.0" y2="403.0" stroke="#0969da" stroke-width="1.7" marker-end="url(#arrowCall)"/>
+<rect x="658.4" y="416.0" width="473.6" height="22" fill="#f6f8fa"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="895.2" y="429.0" text-anchor="middle" font-size="13" fill="#1f2328">render.state {actors.add: static fields, blob: ATRK frame block}</text>
+<line x1="795.0" y1="441.0" x2="1030.0" y2="441.0" stroke="#0969da" stroke-width="1.7" marker-end="url(#arrowCall)"/>
+<rect x="536.4" y="465.0" width="483.6" height="46" rx="5" fill="#fff8c5" stroke="#d4a72c"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="548.4" y="483.0" font-size="13" fill="#1f2328">bind a free pool slot to the id, make it visible, write the pose</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="548.4" y="500.0" font-size="13" fill="#1f2328">(no per-actor object is created or destroyed)</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="30" y="545" font-size="13" font-weight="700" fill="#57606a">What the two renderers do differently</text>
+<rect x="30" y="553" width="540" height="108" rx="8" fill="#ffffff" stroke="#0969da"/>
+<rect x="590" y="553" width="540" height="108" rx="8" fill="#ffffff" stroke="#1a7f37"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="48" y="575" font-size="13" font-weight="700" fill="#0969da">Unreal Engine 5 plugin (reference client 0.7)</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="575" font-size="13" font-weight="700" fill="#1a7f37">Omniverse Kit client</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="48" y="595" font-size="13" fill="#1f2328">instanced mesh per kind from the fleet package</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="48" y="613" font-size="13" fill="#1f2328">a kind with no model falls back to a box</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="48" y="631" font-size="13" fill="#1f2328">photoreal peds24 walkers by default; id copies for labels</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="48" y="649" font-size="13" fill="#1f2328">paint is the kind&#x27;s baked livery</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="595" font-size="13" fill="#1f2328">pooled USD prototypes per kind under /Valdrada/Actors</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="613" font-size="13" fill="#1f2328">a kind with no prototype is skipped: the actor is invisible</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="631" font-size="13" fill="#1f2328">never draws MetaHuman-derived peds24; Rocketbox/procedural only</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="649" font-size="13" fill="#1f2328">per-actor paint from the add record&#x27;s colour</text>
+</svg>

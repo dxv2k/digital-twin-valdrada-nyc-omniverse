@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 700" width="1120" height="700" role="img" aria-labelledby="t d">
+  <title id="t">Camera attachment offsets in the parent vehicle frame</title>
+  <desc id="d">An attached camera uses the parent's frame: x forward, y left, z up. A chase camera sits at minus 7, 0, 3 with pitch minus 12 and fov 90; a dashboard camera at 0.9, 0, 1.55 with pitch minus 3 and fov 100. The offset yaw adds to the parent yaw; parent pitch and roll are not composed.</desc>
+  <defs>
+    <marker id="aca" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f2328"/></marker>
+  </defs>
+  <rect width="1120" height="700" fill="#f6f8fa"/>
+  <text x="28" y="34" font-family="Helvetica Neue, Arial, sans-serif" font-size="23" font-weight="700" fill="#1f2328">Attachment offsets live in the parent's frame</text>
+  <text x="28" y="57" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" fill="#57606a">x is forward, y is left, z is up. Negative x is behind the car. The world pose is recomposed at capture time, every tick.</text>
+
+  <!-- top-down -->
+  <text x="48" y="104" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#334155">Top-down: x forward, y left</text>
+  <rect x="48" y="116" width="500" height="246" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <rect x="359" y="205" width="62" height="30" rx="7" fill="#f5c518" stroke="#1f2328" stroke-width="2"/>
+    <!-- axes at the parent origin -->
+  <line x1="390" y1="220" x2="470" y2="220" stroke="#b45309" stroke-width="2" marker-end="url(#aca)"/>
+  <text x="430" y="208" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#b45309">x forward</text>
+  <line x1="390" y1="205" x2="390" y2="155" stroke="#b45309" stroke-width="2" marker-end="url(#aca)"/>
+  <text x="398" y="170" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#b45309">y left</text>
+  <!-- chase at -7 m, looking forward -->
+  <line x1="292" y1="220" x2="359" y2="220" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="4 4"/>
+  <circle cx="292" cy="220" r="7" fill="#2563eb"/>
+  <path d="M292 220 L372 140 M292 220 L372 300" fill="none" stroke="#2563eb" stroke-width="1.2" stroke-dasharray="4 4"/>
+  <text x="142" y="178" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e3a8a">chase</text>
+  <text x="142" y="196" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">(-7, 0, 3)</text>
+  <text x="142" y="214" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">pitch -12, fov 90</text>
+  <!-- dash at +0.9 m, inside the front -->
+  <circle cx="403" cy="220" r="7" fill="#be123c"/>
+  <path d="M403 220 L483 125 M403 220 L483 315" fill="none" stroke="#be123c" stroke-width="1.2" stroke-dasharray="4 4"/>
+  <text x="414" y="320" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#9f1239">dash</text>
+  <text x="414" y="338" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">(0.9, 0, 1.55)</text>
+  <text x="414" y="352" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">pitch -3, fov 100</text>
+
+  <!-- side view -->
+  <text x="580" y="104" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#334155">Side view: z up, heights to scale</text>
+  <rect x="580" y="116" width="492" height="254" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <line x1="600" y1="340" x2="1050" y2="340" stroke="#a8a29e" stroke-width="2"/>
+  <text x="600" y="132" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">50 px per metre</text>
+  <rect x="760" y="285" width="140" height="55" rx="7" fill="#f5c518" stroke="#1f2328" stroke-width="2"/>
+  <text x="812" y="317" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">taxi</text>
+  <line x1="690" y1="340" x2="690" y2="190" stroke="#2563eb" stroke-width="1.4" stroke-dasharray="4 4"/>
+  <circle cx="690" cy="190" r="7" fill="#2563eb"/>
+  <text x="600" y="178" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e3a8a">chase z=3.0</text>
+  <text x="600" y="196" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">7 m behind</text>
+  <line x1="848" y1="340" x2="848" y2="262" stroke="#be123c" stroke-width="1.4" stroke-dasharray="4 4"/>
+  <circle cx="848" cy="262" r="7" fill="#be123c"/>
+  <text x="862" y="250" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#9f1239">dash z=1.55</text>
+  <text x="862" y="268" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">0.9 m ahead</text>
+  <line x1="1040" y1="340" x2="1040" y2="160" stroke="#b45309" stroke-width="1.8" marker-end="url(#aca)"/>
+  <text x="1004" y="174" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#b45309">z up</text>
+  <text x="600" y="358" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">each camera keeps its own pitch; parent pitch and roll are not composed.</text>
+
+  <rect x="48" y="390" width="500" height="186" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="62" y="414" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#166534">What set_transform means while attached</text>
+  <text x="62" y="438" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">get_transform() returns the composed world pose.</text>
+  <text x="62" y="460" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">set_transform(offset) sets the offset, not a world pose.</text>
+  <text x="62" y="482" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">The offset location turns with the parent's yaw.</text>
+  <text x="62" y="504" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">The offset yaw adds to the parent's yaw.</text>
+  <text x="62" y="526" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Spawn with no attach_to for a fixed world pose.</text>
+
+  <rect x="580" y="390" width="492" height="186" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="594" y="414" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#92400e">The two example mounts</text>
+  <text x="594" y="438" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">chase: (-7.0, 0.0, 3.0), pitch -12, fov 90</text>
+  <text x="594" y="460" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">dash:  (0.9, 0.0, 1.55), pitch -3, fov 100</text>
+  <text x="594" y="482" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Both follow the taxi every tick without extra calls.</text>
+  <text x="594" y="504" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">FOV is horizontal degrees; RGB ignores image_size_x/y.</text>
+  <text x="594" y="526" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">The spectator follows with mode "chase" or "bonnet".</text>
+
+  <rect x="48" y="574" width="1024" height="70" rx="7" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="62" y="598" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#334155">Keep the streaming centre with the camera</text>
+  <text x="62" y="622" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">When a scripted camera flies, move the spectator too; tiles unload around a spectator left behind and the frame loses the city.</text>
+  <text x="62" y="638" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">wait_until_loaded() only loads near the spectator.</text>
+
+  <text x="28" y="674" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Sources: how-to/move-camera-and-attach.md; PythonAPI spawn_actor(attach_to=...), set_transform, spectator.follow; original project chase and dashcam examples.</text>
+</svg>

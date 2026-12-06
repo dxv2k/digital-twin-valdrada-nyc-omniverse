@@ -5,9 +5,9 @@ kind: reference
 
 # Command lines and environment
 
-Every flag and environment variable read by the server, the headless core, the Omniverse client tools and the
-container scripts. Defaults are the values in the source. Options accept `--name value` and `--name=value`; a URL uses
-the `=` form.
+Every flag and environment variable read by the server, the headless core, the Omniverse client tools, the Unreal
+launcher and the container scripts. Defaults are the values in the source. Options accept `--name value` and
+`--name=value`; a URL uses the `=` form.
 
 ## Electron server — `server/main.js`
 
@@ -91,12 +91,43 @@ stage, attaches to the core as a renderer client and serves captures.
 | `--no-walkers` | flag | off | Draw vehicles but not walkers; skips the walker pool |
 | `--writer` | `fabric`\|`usd` | `fabric` | Pose writer when actors are drawn |
 | `--renderer-ground-labels` | flag | off | Keep the renderer's own ground classes and tell the core not to fill; also `$VALDADA_RENDERER_GROUND_LABELS` |
+| `--label-source` | `instance`\|`semantic` | `instance` | `instance` uses `instance_id_segmentation_fast`; `semantic` uses the experimental one-annotator class+`valdrada_key` path. No environment variable |
+| `--instance-readout` | `fast`\|`legacy` | `fast` | `fast` reads the raw uint32 uid plane and a cached uid→path map; `legacy` calls Replicator's `get_data()`, which rebuilds the stage-wide `idToLabels` dict every capture |
+| `--instance-label-budget` | `full`\|`instancers`\|`static` | `full` | Static-scenery label budget: `instancers` releases tree/furniture PointInstancer labels, `static` releases every class outside `/Sim` (simulates a merged class-only export); also `$VALDADA_INSTANCE_LABEL_BUDGET`, flag wins |
+| `--amodal-cuboid` | flag | off | Opt in to the experimental projected-cuboid amodal fields |
 | `--cull-frustum` / `--no-cull-frustum` | flag | on | Hide vehicles outside the capture camera's frustum |
 | `--cull-distance` | `float` | `0.0` | Also hide vehicles farther than this from the camera, metres; 0 off |
 | `--cull-margin` | `float` | `0.0` | Extra metres added to each frustum half-space |
 
 The host logs `sim` state and exits non-zero if the core or stage cannot be reached. It never writes to the
 repository; the stage and assets are read-only.
+
+## Unreal launcher — `ValdradaUE.sh`
+
+The packaged UE client's launcher starts the core and the renderer together; `ValdradaUE.bat` is the Windows form.
+Options are `--name value` only; anything after `--` goes to Unreal unchanged.
+
+| Flag | Type | Default | Effect |
+|---|---|---|---|
+| `--port` | `int` | `2000` | API port; the renderer connects to the same port |
+| `--host` | `str` | `127.0.0.1` | Core bind address; `0.0.0.0` accepts other machines |
+| `--core-host` | `str` | `127.0.0.1` | With `--renderer-only`: the core to connect to |
+| `--res` | `WxH` | `1280x720` | Window size and default RGB camera size |
+| `--quality` | `low`\|`medium`\|`high`\|`cinematic` | `high` | Renderer graphics tier and core crowd detail |
+| `--offscreen` | flag | off | Render without a window (Unreal's `-RenderOffScreen`) |
+| `--fullscreen` | flag | off | Full-screen window instead of a framed one |
+| `--gpu` | `int` | unset | GPU index for the renderer (`-graphicsadapter=N`, 0 = first) |
+| `--time` | `str` | `day` | `day`, `golden`, `dusk` or `night` |
+| `--start-lat`, `--start-lon` | `float` | `40.80955`, `-73.95905` | Where the city streams in first |
+| `--seed` | `int` | `1` | Simulation random seed |
+| `--pedestrians` | `str` | `photoreal` | `procedural` for the built-in variants |
+| `--core-only` | flag | off | Start only the core |
+| `--renderer-only` | flag | off | Start only the renderer; use `--core-host` to name the core |
+| `--log-dir` | path | `logs/` beside the script | Where `core.log`, `renderer.out` and (Development builds) `renderer.log` go |
+| `--verbose` | flag | off | Log every API request in `core.log` |
+| `-- <arguments>` | — | none | Passed to Unreal unchanged |
+
+There is no environment fallback for these flags.
 
 ## Omniverse checks
 
@@ -160,6 +191,53 @@ open, and run the core with `DISPLAY` removed. `check_m0.py` writes `out/spikes/
 
 The run always passes `--renderer-ground-labels` and `VALDADA_RENDERER_GROUND_LABELS=1`.
 
+### `check_m2.py`
+
+The M2 acceptance run: instance and label sensors on the real Kit client, a baseline without them, and the three
+PythonAPI tutorials.
+
+| Flag | Type | Default | Effect |
+|---|---|---|---|
+| `--port` | `int` | `2080` | Core/renderer port |
+| `--container` | `str` | `p1a` | Renderer container |
+| `--ticks` | `int` | `8` | Measured ticks after the instance sensors are added |
+| `--warmup` | `int` | `6` | Unmeasured ticks after the instance sensors are added |
+| `--baseline` | `int` | `8` | Ticks of the same view without instance/label sensors |
+| `--core-timeout` | `float` | `900.0` | Core build budget |
+| `--renderer-timeout` | `float` | `3600.0` | Kit budget |
+| `--load-timeout` | `float` | `300.0` | `world.wait_until_loaded` budget |
+| `--subframes` | `int` | `2` | Replicator subframes |
+| `--aa` | `default`\|`off`\|`taa` | `off` | Anti-aliasing |
+| `--dlss` | `0`\|`1`\|`2` | `0` | DLSS |
+| `--scene` | path | renderer default | Stage; must be inside the repository |
+| `--renderer-arg` | str, repeatable | `[]` | Extra `kit_host.py` argument |
+| `--no-tutorials` | flag | off | Skip the three PythonAPI tutorial runs |
+| `--tutorial-timeout` | `float` | `900.0` | Seconds per tutorial run |
+
+### `check_step0.py`
+
+The first-capture and depth-identity check: six teleports, a vehicle and a walker spawned after the first capture, and
+the optional stale-depth negative control.
+
+| Flag | Type | Default | Effect |
+|---|---|---|---|
+| `--port` | `int` | `2060` | Core/renderer port |
+| `--container` | `str` | `step0` | Renderer container |
+| `--subframes` | `int` | `2` | Replicator subframes |
+| `--warmup` | `int` | `8` | Unmeasured ticks after the stage loads |
+| `--teleports` | `int` | `6` | Teleport steps |
+| `--core-timeout` | `float` | `900.0` | Core build budget |
+| `--renderer-timeout` | `float` | `3600.0` | Kit budget |
+| `--load-timeout` | `float` | `300.0` | Load budget |
+| `--scene` | path | renderer default | Stage; must be inside the repository |
+| `--renderer-arg` | str, repeatable | `[]` | Extra `kit_host.py` argument |
+| `--env` | `KEY=VALUE`, repeatable | `[]` | Extra environment for the Kit host (for example `VALDADA_DEBUG_STALE_DEPTH=1`) |
+| `--skip-first-capture` | flag | off | Do not run the first-capture case |
+| `--negative-control` | flag | off | Run with `VALDADA_DEBUG_STALE_DEPTH=1` and pass only when `depth=LAGS` is reported; it also skips the first-capture case |
+
+The host-only checks — `check_against_core.py`, `check_ground_classes.py`, `check_unsupported_outputs.py`,
+`check_pools_host.py`, `check_walkers_pool_host.py` — start their own core on their own `--port` and need no Kit.
+
 ### `showcase.py`
 
 Runs the full showcase: core, renderer and `showcase_client.py`, then builds `out/showcase/index.html`.
@@ -216,6 +294,11 @@ A library module, not a command: `scene.py` has no argument parser. It reads:
 | `VALDADA_REPO` | the file's repository | Repository root when no explicit `--repo` is passed |
 | `VALDADA_SCENE` | `<repo>/out/usd/scene.usda` | Stage when no explicit `--scene` is passed |
 | `VALDADA_RENDERER_GROUND_LABELS` | unset | `1`/`true`/`yes`/`on` keeps the renderer's ground classes and tells the core not to fill |
+| `VALDADA_INSTANCE_LABEL_BUDGET` | `full` | `full`, `instancers` or `static`; the host's `--instance-label-budget` wins when both are set |
+
+`capture.py` also reads `VALDADA_DEBUG_STALE_DEPTH` (`1`/`true`/`yes`/`on`): it serves the previous capture's depth
+buffer, for `check_step0.py --negative-control`. `--label-source` and `--instance-readout` have no environment
+variables.
 
 ## Docker helper scripts
 
@@ -260,18 +343,24 @@ It writes `/opt/ov/config/omniverse.toml` and sets `OMNI_CONFIG_PATH=/opt/ov/con
 |---|---|---|
 | `APT_MIRROR` | `https://mirrors.edge.kernel.org/ubuntu` | Ubuntu mirror for the image build |
 | `DISPLAY` | `:0` | X display for the viewing service |
-| `VALDRADA_SCENE` | `/workspace/valdrada/out/usd/scene.usda` | Stage for both services |
+| `VALDRADA_SCENE` | `/workspace/valdrada/out/usd/scene.usda` | Stage for the viewing service |
 | `VALDADA_SCENE` | same | Stage read by `kit_host.py` in renderer mode |
 | `VALDRADA_KIT_DIR` | `/tmp/valdrada-kit` | Live command-channel mount |
 | `VALDADA_CORE_HOST` | `127.0.0.1` | Renderer's core host |
 | `VALDADA_CORE_PORT` | `2000` | Renderer's core port |
-| `VALDRADA_REPO` | `/workspace/valdrada` (renderer service) | Repository root |
+| `VALDADA_REPO` | `/workspace/valdrada` (renderer service) | Repository root read by `scene.py` |
 | `OMNI_KIT_ACCEPT_EULA` | `YES` | Accepts NVIDIA's Omniverse licence in the container |
 | `OMNI_KIT_ALLOW_ROOT` | `1` | Lets Kit run as root |
 | `NVIDIA_VISIBLE_DEVICES`, `NVIDIA_DRIVER_CAPABILITIES` | `all` | GPU access through the NVIDIA runtime |
 
 The viewing service mounts the repository read-only at `/workspace/valdrada`, `/tmp/.X11-unix`, and the `omni-cache`
 volume at `/opt/ov`. The renderer service uses `network_mode: host` so it can reach a core on `127.0.0.1`.
+
+::: info Renderer repository path
+The renderer service sets `VALDADA_REPO=/workspace/valdrada`, the name `scene.py` reads. Fixed on 2026-12-06: before
+that the file set `VALDRADA_REPO`, which `scene.py` ignored; it then fell back to its own repository path, identical in
+the container, so the shipped stage opened anyway.
+:::
 
 ## Core environment
 
@@ -302,5 +391,7 @@ They are different prefixes and are not aliases.
 ## Related
 
 - [Errors](/reference/errors) for the codes a failed command line produces.
+- [Configuration: flags and environment](/features/configuration) for precedence, the two prefixes and where each
+  component reads its settings.
 - [Install and start the simulator](/how-to/install-and-start) for the supported startup path.
 - [Run the Omniverse checks](/how-to/run-omniverse-checks) for the check scripts in context.

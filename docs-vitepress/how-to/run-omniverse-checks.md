@@ -9,6 +9,12 @@ The checks are the acceptance evidence for the Omniverse backend. The Kit checks
 container, drive the real Python API, assert on the frames, write PNGs under `out/spikes/`, and stop what they started.
 The host checks need no GPU.
 
+![Table of seven checks with the script, what it proves and the latest pass tally](/diagrams/howto-hb-checks-overview.svg)
+
+*The check map. Kit rows start a core and a container; host rows use a stub renderer or a host `usd-core` stage. A tally
+is the latest recorded run, not a promise: M0 scores 9/9 with the renderer's own ground labels but 8/9 on the core-fill
+default, and M1 vehicles passes 9/11 with its 334 ms p95 accepted by the owner.*
+
 ## Before you start
 
 - The image `valdrada-omniverse:4.5.0`, or the Kit checks stop with
@@ -68,6 +74,13 @@ Useful variations:
 - `--subframes 1` for the capture cost the M1 measurements used.
 - `--warmup 20` changes how many unmeasured ticks absorb first-sight prim creation and shader compiles.
 - `--renderer-arg <flag>` passes one extra `kit_host.py` flag, repeatable.
+
+![Street-level M1 frame with a white crosshair on a yellow taxi under a tree, ringed and labelled by this figure](/img/howto/hb-check-projected.jpg)
+
+*What the depth assertion looks at: `out/spikes/m1/rgb_projected.png` from the M1 vehicle check. The white crosshair is
+the taxi's projected centre; the check reads depth there and requires agreement within 0.5 m on at least 90 % of
+unoccluded ticks. The taxi sits partly under the tree, so the occluded ticks are excluded — that is why the image is
+kept with the run.*
 
 ## 3. M1 walkers
 

@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 720" width="1160" height="720" role="img" aria-labelledby="t d">
+  <title id="t">Render capture call graph: one product, four annotators, five outputs</title>
+  <desc id="d">a render.capture passes through the host's label refresh, cull and settle attach, then Capturer poses the one cached render product, steps Replicator once, reads rgb, distance to image plane, semantic segmentation and instance id segmentation fast, converts them to protocol planes and builds the labels block with LabelState before protocol.build_result returns params and blobs.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#57606a"/></marker>
+  </defs>
+  <rect width="1160" height="720" fill="#f6f8fa"/>
+  <text x="28" y="34" font-family="Helvetica Neue, Arial, sans-serif" font-size="22" font-weight="700" fill="#1f2328">One render.capture, one step, five outputs</text>
+  <text x="28" y="57" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" fill="#57606a">Every annotator reads the same cached render product, so a capture never renders the scene twice.</text>
+
+  <!-- top chain -->
+  <rect x="28" y="84" width="178" height="60" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="117" y="108" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#1e3a8a">render.capture</text>
+  <text x="117" y="130" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">CaptureRequest</text>
+  <line x1="206" y1="114" x2="236" y2="114" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <rect x="240" y="84" width="238" height="60" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="359" y="108" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#166534">Host._on_capture</text>
+  <text x="359" y="130" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">labels · cull · settle</text>
+  <line x1="478" y1="114" x2="508" y2="114" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <rect x="512" y="84" width="250" height="60" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="637" y="108" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#166534">Capturer.__call__(request)</text>
+  <text x="637" y="130" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">serves ∩ request.outputs</text>
+  <line x1="762" y1="114" x2="792" y2="114" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <rect x="796" y="84" width="336" height="60" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="964" y="108" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#92400e">protocol.build_result</text>
+  <text x="964" y="130" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">(params, blobs) → CaptureReply</text>
+
+  <line x1="637" y1="144" x2="637" y2="176" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <!-- product / camera -->
+  <rect x="28" y="180" width="300" height="112" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="178" y="204" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#166534">_ensure_product(w, h)</text>
+  <text x="42" y="227" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">one product at capture size</text>
+  <text x="42" y="246" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">recreated only on a size change</text>
+  <text x="42" y="265" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">warm-up step; max 3840 × 2160</text>
+  <text x="42" y="284" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">/Valdrada/Sensors/CaptureCam</text>
+
+  <rect x="352" y="180" width="300" height="112" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="502" y="204" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#166534">_pose(request)</text>
+  <text x="366" y="227" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">pos metres, quat xyzw (renderer frame)</text>
+  <text x="366" y="246" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">focal = 10.4775 / (tan·aspect) mm</text>
+  <text x="366" y="265" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">aperture 20.955 mm</text>
+  <text x="366" y="284" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">defaults 0.1 m / 20000 m</text>
+
+  <rect x="676" y="180" width="456" height="112" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="904" y="204" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#92400e">rep.orchestrator.step(rt_subframes, ...)</text>
+  <text x="690" y="227" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">one Replicator step per capture</text>
+  <text x="690" y="246" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">the host settles first on a pending attach</text>
+  <text x="690" y="265" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">a failed read re-steps, then raises</text>
+  <text x="690" y="284" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">a new product's own step is its warm-up</text>
+
+  <line x1="637" y1="292" x2="637" y2="324" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <!-- annotators -->
+  <rect x="28" y="328" width="255" height="104" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="155" y="352" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#1e3a8a">rgb</text>
+  <text x="42" y="375" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">AnnotatorRegistry "rgb"</text>
+  <text x="42" y="394" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">RGBA, rows top to bottom</text>
+  <text x="42" y="413" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">→ protocol.rgba8</text>
+
+  <rect x="299" y="328" width="270" height="104" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="434" y="352" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#1e3a8a">distance_to_image_plane</text>
+  <text x="313" y="375" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">float32 metres, view axis</text>
+  <text x="313" y="394" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">non-finite or ≥ far → depth_max (far)</text>
+  <text x="313" y="413" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">→ protocol.depth_f32</text>
+
+  <rect x="585" y="328" width="255" height="104" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="712" y="352" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#1e3a8a">semantic_segmentation</text>
+  <text x="599" y="375" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">colorize false</text>
+  <text x="599" y="394" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">semanticTypes: class</text>
+  <text x="599" y="413" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">name → id; class_u8</text>
+
+  <rect x="856" y="328" width="276" height="104" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="994" y="352" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#1e3a8a">instance_id_segmentation_fast</text>
+  <text x="870" y="375" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">attached lazily on first ask</text>
+  <text x="870" y="394" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">fast: uint32 plane + uid map</text>
+  <text x="870" y="413" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">legacy: get_data() + labels</text>
+
+  <line x1="712" y1="432" x2="712" y2="464" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <!-- label conversion -->
+  <rect x="470" y="468" width="484" height="118" rx="7" fill="#f5f3ff" stroke="#6d28d9" stroke-width="1.5"/>
+  <text x="712" y="492" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#4c1d95">LabelState.instance_ids → labels_block</text>
+  <text x="484" y="515" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">uid → actor root (sub-parts inherit), else 0</text>
+  <text x="484" y="534" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">row: id, code, class, key, bbox, area, pose</text>
+  <text x="484" y="553" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">amodal: visible bbox ∪ projected cuboid</text>
+  <text x="484" y="572" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">instance plane = code_for_id(label) → instance_rgba8_from_ids</text>
+
+  <rect x="28" y="468" width="414" height="118" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="235" y="492" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#166534">_class_plane(semantic, depth, depth_max)</text>
+  <text x="42" y="515" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">semantic ids → label names from idToLabels</text>
+  <text x="42" y="534" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">BACKGROUND → sky (1) only without geometry, else 0</text>
+  <text x="42" y="553" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">UNLABELLED or unknown → 0; first name in "a,b" wins</text>
+  <text x="42" y="572" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">depth finite &amp; &lt; far defines geometry</text>
+
+  <!-- timing -->
+  <rect x="28" y="612" width="1104" height="82" rx="7" fill="#ffffff" stroke="#cbd5e0" stroke-width="1.2"/>
+  <text x="42" y="635" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700" fill="#1f2328">timing keys in render.result.params.timing</text>
+  <text x="42" y="658" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">step_ms · read_ms · convert_ms · subframes · first · fov_y_deg · aspect · focal_mm · near · far · read_ms_by</text>
+  <text x="42" y="680" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">instance_ms · labels_ms · instance_px · instance_unknown_px (when instance/labels) · depth_stale (debug only)</text>
+</svg>

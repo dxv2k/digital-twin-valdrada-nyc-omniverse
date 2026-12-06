@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 840" width="1120" height="840" role="img" aria-labelledby="t d">
+  <title id="t">Who labels the ground, and what each mode adds</title>
+  <desc id="d">The USD export carries ground labels. In the default mode the renderer releases road, sidewalk, grass and tile terrain in its session layer and the core fills those pixels from the simulation surface, adding gutter, bus_lane, plaza and footpath. In renderer-labels mode nothing is released or filled.</desc>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2d3748"/>
+    </marker>
+    <style>
+      .h1 { font: 700 24px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .h2 { font: 700 15px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .h3 { font: 700 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #1a202c; }
+      .p { font: 13.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #2d3748; }
+      .s { font: 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5568; }
+      .mono { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #2d3748; }
+      .src { fill: #edf2f7; stroke: #a0aec0; stroke-width: 1.3; }
+      .a { fill: #ebf8ff; stroke: #90cdf4; stroke-width: 1.3; }
+      .b { fill: #fffff0; stroke: #d6b656; stroke-width: 1.3; }
+      .head { fill: #e2e8f0; stroke: #cbd5e0; stroke-width: 1.1; }
+      .yes { fill: #f0fff4; stroke: #cbd5e0; stroke-width: 1; }
+      .no { fill: #ffffff; stroke: #cbd5e0; stroke-width: 1; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1120" height="840" fill="#f6f8fa"/>
+  <text class="h1" x="30" y="38">Who labels the ground: the export, or the core</text>
+  <text class="p" x="30" y="64">Only the ground changes between the two modes. Buildings, vegetation, furniture and actors keep the same labels.</text>
+
+  <!-- source -->
+  <rect class="src" x="30" y="100" width="300" height="254" rx="7"/>
+  <text class="h2" x="44" y="124">USD export</text>
+  <text class="s" x="44" y="144">label_semantics.py writes SemanticsAPI</text>
+  <text class="s" x="44" y="163">attributes into the city / trees / furn / far</text>
+  <text class="s" x="44" y="182">layers. Ground classes present:</text>
+  <text class="mono" x="44" y="206">road ×1,452</text>
+  <text class="mono" x="44" y="224">terrain ×68</text>
+  <text class="mono" x="44" y="242">grass ×24</text>
+  <text class="mono" x="44" y="260">sidewalk ×23</text>
+  <text class="mono" x="44" y="278">curb ×24</text>
+  <text class="mono" x="44" y="296">road_marking ×23</text>
+  <text class="mono" x="44" y="314">lane_marking_yellow ×23</text>
+  <text class="s" x="44" y="338">1,523 ground prims are released.</text>
+
+  <!-- arrows to modes -->
+  <path d="M330 150 L396 150" fill="none" stroke="#2d3748" stroke-width="1.6" marker-end="url(#ar)"/>
+  <path d="M200 100 L200 90 L890 90 L890 98" fill="none" stroke="#2d3748" stroke-width="1.6" marker-end="url(#ar)"/>
+
+  <!-- mode A -->
+  <rect class="a" x="400" y="100" width="340" height="300" rx="7"/>
+  <text class="h2" x="414" y="124">A · Core fill — the default</text>
+  <text class="s" x="414" y="146">kit_host.py, right after the stage opens:</text>
+  <text class="mono" x="414" y="168">session layer only: release</text>
+  <text class="mono" x="414" y="186">  road, sidewalk, grass, terrain</text>
+  <text class="mono" x="414" y="204">  on 1,523/1,523 ground prims</text>
+  <text class="mono" x="414" y="222">  (far-ring terrain ×44 stays)</text>
+  <text class="s" x="414" y="246">hello carries no ground_classes;</text>
+  <text class="s" x="414" y="265">the core asks for a depth plane with</text>
+  <text class="s" x="414" y="284">every semantic capture, then fills the</text>
+  <text class="s" x="414" y="303">released pixels from the surface query.</text>
+  <text class="s" x="414" y="327">Adds: gutter · bus_lane · plaza · footpath</text>
+  <text class="s" x="414" y="349">Keeps: curb · road_marking ·</text>
+  <text class="s" x="414" y="366">lane_marking_yellow</text>
+  <text class="s" x="414" y="388">Cost: ~1.5 s on the first tick.</text>
+
+  <!-- mode B -->
+  <rect class="b" x="780" y="100" width="310" height="300" rx="7"/>
+  <text class="h2" x="794" y="124">B · Renderer labels</text>
+  <text class="mono" x="794" y="146">--renderer-ground-labels</text>
+  <text class="s" x="794" y="168">or the environment variable</text>
+  <text class="mono" x="794" y="186">VALDADA_RENDERER_GROUND_LABELS=1</text>
+  <text class="s" x="794" y="210">kit_host.py keeps every export label:</text>
+  <text class="s" x="794" y="229">nothing is released from the session</text>
+  <text class="s" x="794" y="248">layer and nothing is filled.</text>
+  <text class="s" x="794" y="272">hello carries</text>
+  <text class="mono" x="794" y="291">ground_classes: "renderer"</text>
+  <text class="s" x="794" y="315">so the core adds no depth plane and</text>
+  <text class="s" x="794" y="334">runs no fill.</text>
+  <text class="s" x="794" y="358">Ground = road · sidewalk · grass · terrain</text>
+  <text class="s" x="794" y="377">+ curb and markings from the export.</text>
+
+  <!-- matrix -->
+  <rect class="head" x="30" y="408" width="330" height="30" rx="4"/>
+  <text class="h2" x="42" y="428">Class or behaviour</text>
+  <rect class="head" x="366" y="408" width="350" height="30" rx="4"/>
+  <text class="h2" x="378" y="428">A · Core fill (default)</text>
+  <rect class="head" x="722" y="408" width="368" height="30" rx="4"/>
+  <text class="h2" x="734" y="428">B · Renderer labels</text>
+
+  <rect class="yes" x="30" y="440" width="330" height="46"/>
+  <text class="mono" x="42" y="469">road · sidewalk · grass · terrain</text>
+  <rect class="yes" x="366" y="440" width="350" height="46"/>
+  <text class="s" x="378" y="460">released, then re-filled from the map</text>
+  <text class="s" x="378" y="478">(finer classes replace the coarse ones)</text>
+  <rect class="no" x="722" y="440" width="368" height="46"/>
+  <text class="s" x="734" y="469">kept exactly as exported</text>
+
+  <rect class="yes" x="30" y="488" width="330" height="46"/>
+  <text class="mono" x="42" y="509">curb · road_marking</text>
+  <text class="mono" x="42" y="527">lane_marking_yellow</text>
+  <rect class="yes" x="366" y="488" width="350" height="46"/>
+  <text class="s" x="378" y="517">kept (never released)</text>
+  <rect class="no" x="722" y="488" width="368" height="46"/>
+  <text class="s" x="734" y="517">kept</text>
+
+  <rect class="yes" x="30" y="536" width="330" height="46"/>
+  <text class="mono" x="42" y="565">gutter · bus_lane · plaza · footpath</text>
+  <rect class="yes" x="366" y="536" width="350" height="46"/>
+  <text class="s" x="378" y="565">added by the core fill</text>
+  <rect class="no" x="722" y="536" width="368" height="46"/>
+  <text class="s" x="734" y="565">absent — the export never had them</text>
+
+  <rect class="yes" x="30" y="584" width="330" height="46"/>
+  <text class="s" x="42" y="613">depth plane per semantic capture</text>
+  <rect class="yes" x="366" y="584" width="350" height="46"/>
+  <text class="s" x="378" y="613">requested (the fill needs it)</text>
+  <rect class="no" x="722" y="584" width="368" height="46"/>
+  <text class="s" x="734" y="613">not requested</text>
+
+  <rect class="yes" x="30" y="632" width="330" height="46"/>
+  <text class="s" x="42" y="661">first-tick cost / M0 tally</text>
+  <rect class="yes" x="366" y="632" width="350" height="46"/>
+  <text class="s" x="378" y="652">~1.5 s; 8/9 checks (p95 fails)</text>
+  <text class="s" x="378" y="670">the M1 vehicle check measures the fill separately</text>
+  <rect class="no" x="722" y="632" width="368" height="46"/>
+  <text class="s" x="734" y="652">M1 default; M0 scores 9/9</text>
+  <text class="s" x="734" y="670">isolates the vehicle budget from the fill</text>
+
+  <rect x="30" y="700" width="1060" height="76" fill="#fffff0" stroke="#d6b656" stroke-width="1.2" rx="6"/>
+  <text class="h2" x="44" y="724">The core master switch wins over both modes</text>
+  <text class="mono" x="44" y="746">VALDRADA_GROUND_CLASSES=0 node tools/core/serve.mjs …</text>
+  <text class="s" x="460" y="746">never fills, whatever the hello declares. With it, mode A captures lose the fine ground classes.</text>
+  <text class="s" x="44" y="766">Prefer the renderer flag when only this backend should change; check_ground_classes.py exercises every hello value without Kit.</text>
+
+  <text class="s" x="30" y="808">Ground truth and the surface mapping: explanation/ground-truth. Hello field and class table: reference/omniverse-client, reference/semantic-classes.</text>
+</svg>

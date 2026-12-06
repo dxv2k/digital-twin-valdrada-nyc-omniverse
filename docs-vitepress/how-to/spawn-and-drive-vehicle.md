@@ -34,6 +34,12 @@ if not points:
 `get_spawn_points` returns transforms on lane centres, facing the direction of travel. `get_waypoint(location,
 heading=...)` gives one lane at a point when you need a specific road.
 
+![A top-down lane diagram: a car on the eastbound lane centre, x forward and y left, and a left-turn route north up a side street; below, the manual, brake and autopilot timeline](/diagrams/howto-spawn-lane.svg)
+
+*The frame the spawn pose uses: x is forward along the lane, y is left, and yaw is the heading. The route in step 4 is a
+left turn at the junction, so the plan is a direction, not a waypoint list. The timeline is the three control modes in
+order: manual throttle, brake, then the traffic simulation.*
+
 ## 2. Choose and configure the blueprint
 
 ```python
@@ -85,6 +91,13 @@ print("autopilot", round(taxi.get_speed(), 2), "m/s at", taxi.get_location())
 
 `route` lists the turns to take at the next junctions (`"left"`, `"straight"`, `"right"`). At a junction without the
 planned turn the car chooses its own way and keeps the plan for later.
+
+![A chase view behind a yellow taxi on a city street, the taxi in its lane with traffic ahead](/img/howto/drive-chase.jpg)
+
+*The autopilot result from the Omniverse `tutorial_drive_record.py` run, frame 73. The script spawns `vehicle.taxi2` at a
+lane pose, calls `set_autopilot(True, route=["straight", "right"])`, and records from a chase camera 6.5 m behind and 3 m
+above. Look at the lane position: the car is centred in its lane and the dark vehicle ahead is traffic, not part of
+the ego car. This is the handoff in step 4, not a manual throttle frame.*
 
 ## 5. Clean up
 

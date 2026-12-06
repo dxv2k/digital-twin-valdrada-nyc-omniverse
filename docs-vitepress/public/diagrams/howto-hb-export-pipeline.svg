@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 940" width="1160" height="940" role="img" aria-labelledby="t d">
+  <title id="t">What the USD export writes, in order</title>
+  <desc id="d">Four export stages: geometry and textures, semantic labelling, the recorded traffic take and actor prototypes, then composition into scene.usda. Each card names the script, its output path and the size on disk; the footer gives the stage census and the semantic uid budget.</desc>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2d3748"/>
+    </marker>
+    <style>
+      .h1 { font: 700 24px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .h2 { font: 700 15px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .h3 { font: 700 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #1a202c; }
+      .p { font: 13.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #2d3748; }
+      .s { font: 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5568; }
+      .mono { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #2d3748; }
+      .card { fill: #ffffff; stroke: #a0aec0; stroke-width: 1.2; }
+      .blue { fill: #ebf8ff; stroke: #90cdf4; stroke-width: 1.2; }
+      .green { fill: #f0fff4; stroke: #9ae6b4; stroke-width: 1.2; }
+      .amber { fill: #fffff0; stroke: #d6b656; stroke-width: 1.2; }
+      .grey { fill: #edf2f7; stroke: #a0aec0; stroke-width: 1.2; }
+      .stage { fill: #e2e8f0; stroke: #cbd5e0; stroke-width: 1.2; }
+      .stat { fill: #ffffff; stroke: #cbd5e0; stroke-width: 1.2; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1160" height="940" fill="#f6f8fa"/>
+  <text class="h1" x="30" y="40">The export pipeline: four stages, one stage file</text>
+  <text class="p" x="30" y="66">Run the steps in order. Each card names the script, what it writes, and the size that output occupies on this tree.</text>
+
+  <rect class="amber" x="30" y="82" width="1100" height="34" rx="5"/>
+  <text class="s" x="44" y="104">Before you start: compiled tiles and textures, node 22+, uv, 1–2 GB free under out/usd/, about 15 minutes. No GPU, Kit or Docker.</text>
+
+  <!-- stage headers -->
+  <rect class="stage" x="30" y="130" width="250" height="30" rx="5"/>
+  <text class="h2" x="42" y="150">1 · Geometry and textures</text>
+  <rect class="stage" x="326" y="130" width="250" height="30" rx="5"/>
+  <text class="h2" x="338" y="150">2 · Label the layers</text>
+  <rect class="stage" x="622" y="130" width="250" height="30" rx="5"/>
+  <text class="h2" x="634" y="150">3 · Actors and recording</text>
+  <rect class="stage" x="918" y="130" width="212" height="30" rx="5"/>
+  <text class="h2" x="930" y="150">4 · Compose</text>
+  <line x1="280" y1="145" x2="320" y2="145" stroke="#2d3748" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="576" y1="145" x2="616" y2="145" stroke="#2d3748" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="872" y1="145" x2="912" y2="145" stroke="#2d3748" stroke-width="1.6" marker-end="url(#ar)"/>
+
+  <!-- stage 1 cards -->
+  <rect class="blue" x="30" y="172" width="250" height="112" rx="6"/>
+  <text class="h3" x="42" y="194">1  hdr_to_exr.py</text>
+  <text class="s" x="42" y="216">HDR → EXR for the dome light</text>
+  <text class="mono" x="42" y="238">out/usd/sky/</text>
+  <text class="mono" x="42" y="256">  partly_cloudy_clamped.exr</text>
+  <text class="s" x="42" y="276">6.5 MB</text>
+
+  <rect class="blue" x="30" y="296" width="250" height="130" rx="6"/>
+  <text class="h3" x="42" y="318">2  city_to_usd.py</text>
+  <text class="s" x="42" y="340">24 tiles, --no-furniture</text>
+  <text class="s" x="42" y="359">about 12 minutes</text>
+  <text class="mono" x="42" y="381">out/usd/city/city.usda</text>
+  <text class="s" x="42" y="400">+ 25 layers, shared textures</text>
+  <text class="s" x="42" y="419">258 MB</text>
+
+  <rect class="blue" x="30" y="438" width="250" height="150" rx="6"/>
+  <text class="h3" x="42" y="460">3  trees / furniture / far</text>
+  <text class="mono" x="42" y="482">trees_to_usd.py</text>
+  <text class="mono" x="42" y="500">furniture_to_usd.py</text>
+  <text class="mono" x="42" y="518">far_to_usd.py --radius-m 8000</text>
+  <text class="mono" x="42" y="542">out/usd/trees/   44 MB</text>
+  <text class="mono" x="42" y="560">out/usd/furn/   4.7 MB</text>
+  <text class="mono" x="42" y="578">out/usd/far/    181 MB</text>
+
+  <line x1="155" y1="284" x2="155" y2="292" stroke="#2d3748" stroke-width="1.4" marker-end="url(#ar)"/>
+  <line x1="155" y1="426" x2="155" y2="434" stroke="#2d3748" stroke-width="1.4" marker-end="url(#ar)"/>
+
+  <!-- stage 2 -->
+  <rect class="green" x="326" y="172" width="250" height="186" rx="6"/>
+  <text class="h3" x="338" y="194">4  label_semantics.py</text>
+  <text class="s" x="338" y="216">Tags the layers in place; writes</text>
+  <text class="mono" x="338" y="236">tools/usd/omniverse/</text>
+  <text class="mono" x="338" y="254">  semantic_classes.json</text>
+  <text class="s" x="338" y="278">18,796 labelled prims, e.g.</text>
+  <text class="mono" x="338" y="298">building ×14,728</text>
+  <text class="mono" x="338" y="316">roof_structure ×314</text>
+  <text class="mono" x="338" y="334">road ×1,452</text>
+  <text class="mono" x="338" y="352">vegetation ×920</text>
+
+  <rect class="amber" x="326" y="370" width="250" height="118" rx="6"/>
+  <text class="h2" x="338" y="392">Rerun after steps 2–3</text>
+  <text class="s" x="338" y="414">A rerun of any export overwrites</text>
+  <text class="s" x="338" y="433">the labels. Check with:</text>
+  <text class="mono" x="338" y="455">label_semantics.py --dry-run</text>
+  <text class="s" x="338" y="476">“0 would change” means labelled.</text>
+
+  <!-- stage 3 -->
+  <rect class="blue" x="622" y="172" width="250" height="112" rx="6"/>
+  <text class="h3" x="634" y="194">5  record the 60 s take</text>
+  <text class="mono" x="634" y="216">serve.mjs --port 2011</text>
+  <text class="mono" x="634" y="234">sim_to_usd.py</text>
+  <text class="mono" x="634" y="254">out/usd/sim/sim_recording.npz</text>
+  <text class="s" x="634" y="274">then --from-npz → sim.usda</text>
+
+  <rect class="blue" x="622" y="296" width="250" height="100" rx="6"/>
+  <text class="h3" x="634" y="318">5b  glb_to_usd.py</text>
+  <text class="mono" x="634" y="340">out/usd/models/models.json</text>
+  <text class="s" x="634" y="360">17 recorded kinds, vehicle + peds</text>
+  <text class="s" x="634" y="379">385 MB</text>
+
+  <rect class="blue" x="622" y="408" width="250" height="200" rx="6"/>
+  <text class="h3" x="634" y="430">6  live-renderer prototypes</text>
+  <text class="mono" x="634" y="452">vehicles_to_usd.py</text>
+  <text class="mono" x="634" y="470">out/usd/vehicles/</text>
+  <text class="mono" x="634" y="488">  vehicles.json · 226 MB</text>
+  <text class="mono" x="634" y="510">walkers_to_usd.py</text>
+  <text class="mono" x="634" y="528">out/usd/walkers/</text>
+  <text class="mono" x="634" y="546">  manifest.json · 289 MB</text>
+  <text class="s" x="634" y="568">--force rebuilds every layer;</text>
+  <text class="s" x="634" y="586">unchanged layers are reused</text>
+
+  <line x1="747" y1="284" x2="747" y2="292" stroke="#2d3748" stroke-width="1.4" marker-end="url(#ar)"/>
+  <line x1="747" y1="396" x2="747" y2="404" stroke="#2d3748" stroke-width="1.4" marker-end="url(#ar)"/>
+
+  <!-- stage 4 -->
+  <rect class="green" x="918" y="172" width="212" height="280" rx="6"/>
+  <text class="h3" x="930" y="194">7  compose_scene.py</text>
+  <text class="s" x="930" y="216">Writes the root stage:</text>
+  <text class="mono" x="930" y="238">out/usd/scene.usda</text>
+  <text class="s" x="930" y="258">18.0 KB</text>
+  <text class="s" x="930" y="282">References:</text>
+  <text class="mono" x="930" y="302">city ×24 · far ×44</text>
+  <text class="mono" x="930" y="320">trees ×24 · furn ×24</text>
+  <text class="mono" x="930" y="338">sim ×1 (/Sim take)</text>
+  <text class="s" x="930" y="362">Adds /Sun, /Sky and /Cam;</text>
+  <text class="s" x="930" y="381">prints the node counts, e.g.</text>
+  <text class="mono" x="930" y="401">{'trees': 24,</text>
+  <text class="mono" x="930" y="419"> 'furn': 24, 'far': 44}</text>
+
+  <!-- footer census -->
+  <rect class="grey" x="30" y="620" width="1100" height="290" rx="8"/>
+  <text class="h2" x="46" y="648">What the composed stage contains, before Kit opens it (tools/usd/omniverse/usd_census.md)</text>
+
+  <rect class="stat" x="46" y="664" width="252" height="76" rx="5"/>
+  <text class="h1" x="60" y="694">99,008</text>
+  <text class="s" x="60" y="718">18 prim types; 1,781 Xforms</text>
+
+  <rect class="stat" x="314" y="664" width="252" height="76" rx="5"/>
+  <text class="h1" x="328" y="694">20,875</text>
+  <text class="s" x="328" y="718">meshes; 16.46M triangles</text>
+
+  <rect class="stat" x="582" y="664" width="252" height="76" rx="5"/>
+  <text class="h1" x="596" y="694">118,978</text>
+  <text class="s" x="596" y="718">118,978 instances on 1,006 prims</text>
+
+  <rect class="stat" x="850" y="664" width="264" height="76" rx="5"/>
+  <text class="h1" x="864" y="694">137,774</text>
+  <text class="s" x="864" y="718">semantic uids; the cap is 65,533</text>
+
+  <text class="s" x="46" y="772">The uid table overflows before the first capture. At startup kit_host.py releases roof_structure (90,406 uids), leaving 47,368 —</text>
+  <text class="s" x="46" y="794">under the 65,533 cap and inside its own 61,437 budget after 4,096 uids are reserved for actor pools.</text>
+
+  <rect class="amber" x="46" y="812" width="1068" height="46" rx="5"/>
+  <text class="h2" x="60" y="832">Before starting Kit: all three must exist</text>
+  <text class="mono" x="60" y="851">out/usd/scene.usda   out/usd/vehicles/vehicles.json   out/usd/walkers/manifest.json</text>
+
+  <text class="s" x="46" y="886">Sizes are du -sh on this checkout; texture assets under out/usd total 1,400 files / 445.9 MB. Total out/usd: 1.5 GB.</text>
+</svg>

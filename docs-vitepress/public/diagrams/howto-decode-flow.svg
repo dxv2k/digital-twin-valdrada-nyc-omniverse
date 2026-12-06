@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 700" width="1120" height="700" role="img" aria-labelledby="t d">
+  <title id="t">Decode paths from saved semantic and instance planes</title>
+  <desc id="d">A saved semantic id image is read as uint8 ids and compared with the class table to make boolean masks and class counts. A saved instance PNG packs a 24-bit code in RGB; multiply by 5029001 modulo 2 to the 24 recovers the instance id, which is then filtered and masked. The palette image is never used for training.</desc>
+  <defs>
+    <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#57606a"/></marker>
+  </defs>
+  <rect width="1120" height="700" fill="#f6f8fa"/>
+  <text x="28" y="34" font-family="Helvetica Neue, Arial, sans-serif" font-size="23" font-weight="700" fill="#1f2328">Two decode paths, one rule per file type</text>
+  <text x="28" y="57" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" fill="#57606a">Semantic ids are already labels. Instance codes need the inverse multiplier before they are labels.</text>
+
+  <rect x="28" y="82" width="516" height="54" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="42" y="106" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e3a8a">Semantic path — semantic_ids.png</text>
+  <text x="42" y="126" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">one uint8 class id per pixel</text>
+
+  <line x1="286" y1="136" x2="286" y2="164" stroke="#57606a" stroke-width="1.6" marker-end="url(#ad)"/>
+
+  <rect x="28" y="168" width="516" height="100" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="42" y="192" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#166534">Read the class table at runtime</text>
+  <text x="42" y="216" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">classes = world.get_semantic_classes()</text>
+  <text x="42" y="236" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">by_name = {c["name"]: c for c in classes}</text>
+  <text x="42" y="254" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">ids are data from the core and can change between releases</text>
+
+  <line x1="286" y1="268" x2="286" y2="290" stroke="#57606a" stroke-width="1.6" marker-end="url(#ad)"/>
+  <rect x="28" y="292" width="516" height="100" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="42" y="316" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#92400e">Mask and count</text>
+  <text x="42" y="340" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">ids = np.asarray(Image.open("semantic_ids.png"))</text>
+  <text x="42" y="360" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">road = ids == by_name["road"]["id"]</text>
+  <text x="42" y="380" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">counts = np.bincount(ids.ravel(), minlength=256)</text>
+
+  <line x1="286" y1="392" x2="286" y2="418" stroke="#57606a" stroke-width="1.6" marker-end="url(#ad)"/>
+  <rect x="28" y="420" width="516" height="106" rx="7" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.5"/>
+  <text x="42" y="444" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#6b21a8">Outputs</text>
+  <text x="42" y="468" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">a boolean mask per class; class shares from counts</text>
+  <text x="42" y="490" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">train on the mask, never on the palette colour</text>
+  <text x="42" y="512" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">all class 0 unlabeled means an empty capture, not a decode bug</text>
+
+  <rect x="576" y="82" width="516" height="54" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="590" y="106" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e3a8a">Instance path — instance.png</text>
+  <text x="590" y="126" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">24-bit code packed into R, G and B</text>
+
+  <line x1="834" y1="136" x2="834" y2="164" stroke="#57606a" stroke-width="1.6" marker-end="url(#ad)"/>
+
+  <rect x="576" y="168" width="516" height="100" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="590" y="192" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#166534">Unpack, then invert the multiplier</text>
+  <text x="590" y="216" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">code = R | (G &lt;&lt; 8) | (B &lt;&lt; 16)</text>
+  <text x="590" y="236" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">iid = code * 5029001 % (1 &lt;&lt; 24)</text>
+  <text x="590" y="254" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">forward multiplier 3635641; 0 = background or stuff</text>
+
+  <line x1="834" y1="268" x2="834" y2="290" stroke="#57606a" stroke-width="1.6" marker-end="url(#ad)"/>
+  <rect x="576" y="292" width="516" height="100" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="590" y="316" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#92400e">Filter labels, then mask ids</text>
+  <text x="590" y="340" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">for label in inst.filter(classes=("car",), min_area=150):</text>
+  <text x="590" y="360" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">    mask = iid == label.id</text>
+  <text x="590" y="380" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">label.id is the instance/track id; label.actor_id is your actor</text>
+
+  <line x1="834" y1="392" x2="834" y2="418" stroke="#57606a" stroke-width="1.6" marker-end="url(#ad)"/>
+  <rect x="576" y="420" width="516" height="106" rx="7" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.5"/>
+  <text x="590" y="444" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#6b21a8">Outputs</text>
+  <text x="590" y="468" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">one mask per object; visible pixel counts; a colour preview</text>
+  <text x="590" y="490" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">save instance.json beside the PNG to decode later</text>
+  <text x="590" y="512" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">an id in the image but not in labels is normal: min_pixels filtered it</text>
+
+  <rect x="28" y="550" width="1064" height="78" rx="7" fill="#ffe4e6" stroke="#be123c" stroke-width="1.5"/>
+  <text x="42" y="574" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#9f1239">The two files that are easy to confuse</text>
+  <text x="42" y="598" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">semantic.png is palette colours for people. semantic_ids.png is the label image. Decoding the palette back to ids is not the contract.</text>
+  <text x="42" y="618" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">For instance masks, do not read the displayed RGB as an id: always apply the inverse multiplier first.</text>
+
+  <text x="28" y="666" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Sources: how-to/decode-segmentation.md; PythonAPI/sensor_data.py (ID_MUL 3635641, ID_INV 5029001, ID_MOD 2**24).</text>
+  <text x="28" y="688" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Result images: img/howto/decode-class-masks.png from out/showcase/sem_3.png; img/howto/decode-instance-masks.png from the M2 record_dataset run.</text>
+</svg>

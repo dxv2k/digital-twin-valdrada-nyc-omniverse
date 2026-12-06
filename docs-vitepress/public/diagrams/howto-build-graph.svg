@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 760" width="1140" height="760" role="img" aria-labelledby="t d">
+  <title id="t">Build graph from a source checkout</title>
+  <desc id="d">A checkout needs the three npm installs and the city banks in client/public before the development stack can show a frame. The same checkout feeds three outputs: the release folder from server/build.mjs, the Python wheel from uv build, and the static package from tools/package.mjs.</desc>
+  <defs>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#57606a"/></marker>
+  </defs>
+  <rect width="1140" height="760" fill="#f6f8fa"/>
+  <text x="28" y="34" font-family="Helvetica Neue, Arial, sans-serif" font-size="23" font-weight="700" fill="#1f2328">From checkout to running stack and release</text>
+  <text x="28" y="57" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" fill="#57606a">Two inputs unlock everything: the npm toolchains and the city banks. Three separate outputs come out of the same tree.</text>
+
+  <rect x="28" y="82" width="330" height="118" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="42" y="106" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e3a8a">1. Checkout + toolchain</text>
+  <text x="42" y="130" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">npm install</text>
+  <text x="42" y="148" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">(cd client &amp;&amp; npm install)</text>
+  <text x="42" y="166" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">(cd server &amp;&amp; npm install)</text>
+  <text x="42" y="188" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Node 22.12+, Python 3.8+, WebGL2/Vulkan GPU</text>
+
+  <line x1="193" y1="200" x2="193" y2="228" stroke="#57606a" stroke-width="1.6" marker-end="url(#ab)"/>
+
+  <rect x="28" y="232" width="330" height="112" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="42" y="256" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#92400e">2. City banks (3.1 GB, not in git)</text>
+  <text x="42" y="280" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">hf download ... --revision v0.7.1</text>
+  <text x="42" y="298" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">  --include "Content/*"</text>
+  <text x="42" y="316" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">move tiles, models, textures into</text>
+  <text x="42" y="334" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">client/public/</text>
+
+  <line x1="358" y1="288" x2="402" y2="288" stroke="#57606a" stroke-width="1.6" marker-end="url(#ab)"/>
+
+  <rect x="406" y="232" width="330" height="112" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="420" y="256" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#166534">3. Development stack</text>
+  <text x="420" y="280" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">client: npm run dev   :5219</text>
+  <text x="420" y="298" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">server: npm run dev   :2000</text>
+  <text x="420" y="316" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">--dev-url=http://127.0.0.1:5219</text>
+  <text x="420" y="334" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">headless: --headless, --ozone-platform=headless</text>
+
+  <line x1="571" y1="344" x2="571" y2="376" stroke="#57606a" stroke-width="1.6" marker-end="url(#ab)"/>
+
+  <rect x="406" y="380" width="330" height="82" rx="7" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.5"/>
+  <text x="420" y="404" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#6b21a8">Result: a live first frame</text>
+  <text x="420" y="428" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">python PythonAPI/examples/data_collection/</text>
+  <text x="420" y="446" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">  first_frame.py -&gt; _out/rgb.png</text>
+
+  <line x1="358" y1="140" x2="770" y2="140" stroke="#57606a" stroke-width="1.6"/>
+  <line x1="770" y1="140" x2="770" y2="420" stroke="#57606a" stroke-width="1.6"/>
+  <line x1="770" y1="146" x2="782" y2="146" stroke="#57606a" stroke-width="1.6" marker-end="url(#ab)"/>
+  <line x1="770" y1="288" x2="782" y2="288" stroke="#57606a" stroke-width="1.6" marker-end="url(#ab)"/>
+  <line x1="770" y1="420" x2="782" y2="420" stroke="#57606a" stroke-width="1.6" marker-end="url(#ab)"/>
+  <text x="620" y="132" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">same tree, three outputs</text>
+
+  <rect x="784" y="82" width="328" height="146" rx="7" fill="#ffe4e6" stroke="#be123c" stroke-width="1.5"/>
+  <text x="798" y="106" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#9f1239">4a. Release folder</text>
+  <text x="798" y="130" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">node server/build.mjs --platform win32</text>
+  <text x="798" y="148" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">  --link --zip</text>
+  <text x="798" y="170" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">-&gt; release/Valdrada_&lt;version&gt;_win64/</text>
+  <text x="798" y="188" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Content, PythonAPI wheel, Docs, launchers</text>
+  <text x="798" y="204" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">--link needs one volume</text>
+  <text x="798" y="218" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">--skip-content reuses Content</text>
+
+  <rect x="784" y="232" width="328" height="112" rx="7" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+  <text x="798" y="256" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#075985">4b. Python wheel</text>
+  <text x="798" y="280" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">uv build --wheel PythonAPI</text>
+  <text x="798" y="302" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">-&gt; PythonAPI/dist/valdrada-*.whl</text>
+  <text x="798" y="324" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">without uv: pip install -e PythonAPI</text>
+
+  <rect x="784" y="364" width="328" height="112" rx="7" fill="#ecfccb" stroke="#4d7c0f" stroke-width="1.5"/>
+  <text x="798" y="388" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#3f6212">4c. Static package</text>
+  <text x="798" y="412" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">node tools/package.mjs --zip --verify</text>
+  <text x="798" y="434" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">-&gt; dist-package/ + one frame shot</text>
+  <text x="798" y="456" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">serve at a root; fetches /settings/graphics.json</text>
+
+  <rect x="28" y="500" width="1084" height="152" rx="7" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="42" y="524" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#334155">Optional: rebuild the city tiles instead of downloading them</text>
+  <text x="42" y="550" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">cd client</text>
+  <text x="42" y="570" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">npm run fetch -- --boro 1,2,3,4,5    # NYC and NY State open data -&gt; data/raw/</text>
+  <text x="42" y="590" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">npm run compile -- --boro 1,2,3,4,5  # -&gt; public/tiles/, public/textures/cityao.*</text>
+  <text x="42" y="614" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">3,532 near tiles and 261 far tiles; peak 17.7 GB resident; the npm script already sets a 24 GB heap.</text>
+  <text x="42" y="636" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Optional inputs (OSM footprints, bus lanes, water tanks, roof solar, park elevation) come from client/data/raw/ when present.</text>
+
+  <text x="28" y="694" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">A release build needs no GPU, only the Electron runtime; running the server does need WebGL2/Vulkan.</text>
+  <text x="28" y="716" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Sources: how-to/build-from-source.md; server/build.mjs; tools/package.mjs; client/package.json.</text>
+  <text x="28" y="740" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">The first-frame result image is the original project's browser frame, docs/assets/guide/first_frame.jpg.</text>
+</svg>

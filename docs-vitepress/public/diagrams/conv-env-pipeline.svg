@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 860" width="1180" height="860" role="img" aria-labelledby="t d">
+  <title id="t">Environment: four presets, one env message, two clients</title>
+  <desc id="d">The browser has four time-of-day presets plus rain and night factors. The core sends them to renderers as a small env object with every state. Unreal applies them to its sky, sun, film and night materials; the Omniverse client parses and stores them and never applies them, so its image comes from one fixed dome, one fixed sun and one ACES look.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect width="1180" height="860" fill="#f6f8fa"/>
+  <g font-family="Helvetica, Arial, sans-serif" fill="#1f2328">
+    <text x="40" y="44" font-size="26" font-weight="700">The environment is four numbers and one message</text>
+    <text x="40" y="70" font-size="15" fill="#57606a">Time of day, night factor, rain and the simulation clock. Everything else is the renderer's own look.</text>
+
+    <!-- preset table -->
+    <text x="40" y="108" font-size="17" font-weight="700">1. The source presets (world/sky.js PRESETS)</text>
+    <g font-size="13">
+      <rect x="40" y="122" width="530" height="34" fill="#eaeef2"/>
+      <text x="52" y="144" font-weight="700">preset</text>
+      <text x="140" y="144" font-weight="700">elev°</text>
+      <text x="208" y="144" font-weight="700">azim°</text>
+      <text x="278" y="144" font-weight="700">expo</text>
+      <text x="342" y="144" font-weight="700">night</text>
+      <text x="402" y="144" font-weight="700">sun ×</text>
+      <text x="470" y="144" font-weight="700">env</text>
+
+      <text x="52" y="178">day</text><text x="140" y="178">42</text><text x="208" y="178">128</text><text x="278" y="178">0.62</text><text x="342" y="178">0</text><text x="402" y="178">2.5</text><text x="470" y="178">0.14</text>
+      <text x="52" y="204">golden</text><text x="140" y="204">15</text><text x="208" y="204">205</text><text x="278" y="204">0.76</text><text x="342" y="204">0.05</text><text x="402" y="204">4.0</text><text x="470" y="204">0.20</text>
+      <text x="52" y="230">dusk</text><text x="140" y="230">−3</text><text x="208" y="230">262</text><text x="278" y="230">0.74</text><text x="342" y="230">0.55</text><text x="402" y="230">1.0</text><text x="470" y="230">0.16</text>
+      <text x="52" y="256">night</text><text x="140" y="256">−14</text><text x="208" y="256">280</text><text x="278" y="256">0.95</text><text x="342" y="256">1</text><text x="402" y="256">1.0</text><text x="470" y="256">0.08</text>
+    </g>
+    <text x="40" y="290" font-size="13" fill="#57606a">key = 3.4·√sin(elev)·sun; night above 0.35 lights lamps and windows</text>
+    <text x="40" y="312" font-size="13" fill="#57606a">weather GFX: 46k rain streaks, 30k snow flakes; API rain 0..1</text>
+
+    <!-- env message -->
+    <rect x="610" y="96" width="530" height="200" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="626" y="122" font-size="15" font-weight="700">2. What the core sends a renderer</text>
+    <text x="626" y="150" font-size="14" font-family="monospace">{ time_of_day, night, rain, clock }</text>
+    <text x="626" y="176" font-size="13">in render.hello and in every render.state (render.mjs:349-351)</text>
+    <text x="626" y="200" font-size="13">time_of_day: day | golden | dusk | night — validated by world.set_weather</text>
+    <text x="626" y="222" font-size="13">night: 0..1, the presets' factor; rain: the API's 0..1</text>
+    <text x="626" y="244" font-size="13">clock: the simulation time, for anything that animates on it</text>
+    <text x="626" y="272" font-size="13" fill="#57606a">no sky texture, sun vector, exposure or fog travels with it</text>
+
+    <path d="M 875 296 L 875 336" stroke="#57606a" stroke-width="1.4" marker-end="url(#a)"/>
+
+    <!-- UE -->
+    <rect x="40" y="340" width="540" height="310" rx="6" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="56" y="366" font-size="15" font-weight="700">Unreal 5: ApplyEnv applies it</text>
+    <text x="56" y="392" font-size="13">its own four-row table matches the presets: day 42/128 ×2.5 expo 1.0,</text>
+    <text x="56" y="411" font-size="13">golden 15/205 ×4.0, dusk −3/262 ×1.0, night −14/280 ×1.0</text>
+    <text x="56" y="437" font-size="13">sun direction = (cos el · sin az, sin el, −cos el · cos az),</text>
+    <text x="56" y="456" font-size="13">the light travels the opposite way; sun below −1° swaps to the moon</text>
+    <text x="56" y="482" font-size="13">intensity = 3.4 · √sin(el) · SunK; colour warmed at golden</text>
+    <text x="56" y="508" font-size="13">night factor → MPC_r1c.Night: lit windows, lamps, headlamps</text>
+    <text x="56" y="534" font-size="13">fixed actors: SkyAtmosphere, volumetric clouds, real-time sky light,</text>
+    <text x="56" y="553" font-size="13">film post (manual exposure, M_bx_film, Lumen quality)</text>
+    <text x="56" y="579" font-size="13">take replay env adds sun / film / fog / atmosphere / aerial</text>
+    <text x="56" y="605" font-size="13" fill="#b62324">rain and the browser's HDRI choice are not drawn</text>
+    <text x="56" y="630" font-size="13" fill="#57606a">ValdradaClient.cpp:42-55,303-380,391-433</text>
+
+    <!-- Omni -->
+    <rect x="600" y="340" width="540" height="310" rx="6" fill="#ffebe9" stroke="#b62324" stroke-width="2"/>
+    <text x="616" y="366" font-size="15" font-weight="700">Omniverse: parsed, stored, never applied (M3)</text>
+    <text x="616" y="392" font-size="13">ActorTable stores env; the host logs time_of_day,</text>
+    <text x="616" y="411" font-size="13">night and rain once (actors.py:384-389; kit_host.py:87-89)</text>
+    <text x="616" y="437" font-size="13">scene.setup_look runs once, before the first state (scene.py:499-567):</text>
+    <text x="616" y="459" font-size="13">· deactivates /Sky (the usd-core dome RTX ignores)</text>
+    <text x="616" y="478" font-size="13">· creates /Env DomeLight 1500 + the clamped 2048×1024 EXR</text>
+    <text x="616" y="497" font-size="13">· /Sun: intensity 3, exposure 8.3, angle 1.2°, warm colour</text>
+    <text x="616" y="516" font-size="13">· ACES tonemap, AO 150 m, fog off, AA 0, DLSS 0</text>
+    <text x="616" y="542" font-size="13" fill="#b62324">day, golden, dusk, night and rain produce the same image</text>
+    <text x="616" y="563" font-size="13" fill="#b62324">night never reaches the materials: no night layer is exported</text>
+    <text x="616" y="589" font-size="13" fill="#57606a">the sky EXR is one Poly Haven HDR, sun disc clamped to 20</text>
+    <text x="616" y="610" font-size="13" fill="#57606a">hdr_to_exr.py:19-29; compose_scene.py:54-56</text>
+
+    <text x="40" y="694" font-size="17" font-weight="700">3. The image the live client actually gets</text>
+    <g transform="translate(40,708)" font-size="13">
+      <rect x="0" y="0" width="240" height="78" rx="4" fill="#ffffff" stroke="#8c959f"/>
+      <text x="14" y="24" font-weight="700">one sky</text>
+      <text x="14" y="46" fill="#57606a">kloofendal partly cloudy EXR</text>
+      <text x="14" y="64" fill="#57606a">latlong, colour (1, 0.93, 0.82)</text>
+      <rect x="256" y="0" width="240" height="78" rx="4" fill="#ffffff" stroke="#8c959f"/>
+      <text x="270" y="24" font-weight="700">one sun</text>
+      <text x="270" y="46" fill="#57606a">fixed rotation, intensity, angle</text>
+      <text x="270" y="64" fill="#57606a">no moon, no cloud shadows</text>
+      <rect x="512" y="0" width="240" height="78" rx="4" fill="#ffffff" stroke="#8c959f"/>
+      <text x="526" y="24" font-weight="700">one grade</text>
+      <text x="526" y="46" fill="#57606a">ACES, AO on, fog off</text>
+      <text x="526" y="64" fill="#57606a">no exposure control from the API</text>
+      <rect x="768" y="0" width="372" height="78" rx="4" fill="#ffffff" stroke="#8c959f"/>
+      <text x="782" y="24" font-weight="700">what still changes</text>
+      <text x="782" y="46" fill="#57606a">actor motion, head/tail lamps at spawn, the camera</text>
+      <text x="782" y="64" fill="#57606a">and the frame's own content — not the light</text>
+    </g>
+
+    <text x="40" y="816" font-size="13" fill="#8c959f">Sources: sky.js:84-130,307-390; weather.js:31,168-260; core/api/render.mjs:349-351;</text>
+    <text x="40" y="836" font-size="13" fill="#8c959f">ValdradaClient.cpp:391-433; valdrada_omni/scene.py:499-567.</text>
+  </g>
+</svg>

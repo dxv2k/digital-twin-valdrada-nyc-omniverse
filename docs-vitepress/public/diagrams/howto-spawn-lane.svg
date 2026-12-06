@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 700" width="1120" height="700" role="img" aria-labelledby="t d">
+  <title id="t">A vehicle's spawn pose, lane frame and control timeline</title>
+  <desc id="d">A top-down lane diagram shows a spawn point on the centre of the eastbound lane, with x forward and y left, and a left turn up a side street. Below, a timeline runs from manual throttle through braking to autopilot with a planned left turn, with the off-road and autopilot error rules beside it.</desc>
+  <defs>
+    <marker id="as" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1f2328"/></marker>
+    <marker id="asy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b45309"/></marker>
+  </defs>
+  <rect width="1120" height="700" fill="#f6f8fa"/>
+  <text x="28" y="34" font-family="Helvetica Neue, Arial, sans-serif" font-size="23" font-weight="700" fill="#1f2328">A spawn point is a lane pose, not a point in space</text>
+  <text x="28" y="57" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" fill="#57606a">get_spawn_points returns transforms on lane centres, facing the direction of travel; the yaw sets heading and the ground is under the location.</text>
+
+  <!-- roads -->
+  <rect x="48" y="140" width="732" height="180" fill="#d6d3d1" stroke="#a8a29e" stroke-width="1.5"/>
+  <rect x="480" y="60" width="120" height="260" fill="#d6d3d1" stroke="#a8a29e" stroke-width="1.5"/>
+  <line x1="48" y1="230" x2="480" y2="230" stroke="#fbbf24" stroke-width="3" stroke-dasharray="24 14"/>
+  <line x1="600" y1="230" x2="780" y2="230" stroke="#fbbf24" stroke-width="3" stroke-dasharray="24 14"/>
+  <line x1="540" y1="60" x2="540" y2="140" stroke="#fbbf24" stroke-width="3" stroke-dasharray="20 12"/>
+  <text x="410" y="120" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57534e">side street</text>
+  <text x="486" y="252" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57534e">junction</text>
+
+  <!-- car on lane centre -->
+  <rect x="220" y="260" width="58" height="30" rx="5" fill="#f5c518" stroke="#1f2328" stroke-width="2"/>
+  <text x="223" y="282" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">car</text>
+  <line x1="278" y1="275" x2="338" y2="275" stroke="#1f2328" stroke-width="2" marker-end="url(#as)"/>
+  <text x="286" y="298" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">x forward</text>
+  <line x1="249" y1="260" x2="249" y2="215" stroke="#b45309" stroke-width="1.8" marker-end="url(#asy)"/>
+  <text x="256" y="206" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#b45309">y left</text>
+  <line x1="249" y1="300" x2="249" y2="325" stroke="#57606a" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <text x="206" y="342" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">points[0]</text>
+  <text x="206" y="360" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">on the lane centre; yaw = travel</text>
+
+  <!-- left turn route -->
+  <path d="M278 275 L570 275 L570 90" fill="none" stroke="#7e22ce" stroke-width="3" stroke-dasharray="9 7" marker-end="url(#as)"/>
+  <text x="610" y="188" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#6b21a8">route=["left"]:</text>
+  <text x="610" y="206" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#6b21a8">north on the side street</text>
+
+  <!-- timeline -->
+  <text x="60" y="398" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328">Control timeline</text>
+  <rect x="60" y="416" width="260" height="100" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="74" y="440" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700" fill="#92400e">manual: 40 ticks</text>
+  <text x="74" y="464" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">apply_control(throttle=0.6)</text>
+  <text x="74" y="484" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">speed builds; no lane following</text>
+  <text x="74" y="502" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">get_obstacle_ahead(40) reads ahead</text>
+
+  <line x1="320" y1="462" x2="344" y2="462" stroke="#57606a" stroke-width="1.6" marker-end="url(#as)"/>
+
+  <rect x="348" y="416" width="230" height="100" rx="7" fill="#ffe4e6" stroke="#be123c" stroke-width="1.5"/>
+  <text x="362" y="440" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700" fill="#9f1239">brake: 20 ticks</text>
+  <text x="362" y="464" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">apply_control(brake=1.0)</text>
+  <text x="362" y="484" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">speed falls toward 0 m/s</text>
+  <text x="362" y="502" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">control stays until replaced</text>
+
+  <line x1="578" y1="462" x2="602" y2="462" stroke="#57606a" stroke-width="1.6" marker-end="url(#as)"/>
+
+  <rect x="606" y="416" width="240" height="100" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="620" y="440" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700" fill="#166534">autopilot: 80 ticks</text>
+  <text x="620" y="464" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">set_autopilot(True)</text>
+  <text x="620" y="484" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">route=["left"]; simulation drives</text>
+  <text x="620" y="502" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">plan holds if a junction lacks it</text>
+
+  <!-- rules -->
+  <rect x="60" y="536" width="786" height="118" rx="7" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="74" y="560" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#334155">Two ways to lose control</text>
+  <text x="74" y="584" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">apply_control on an autopilot car raises ValdradaError with code autopilot.</text>
+  <text x="74" y="604" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Call set_autopilot(False) first; it returns a zeroed VehicleControl.</text>
+  <text x="74" y="624" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">set_autopilot(True) fails with off_road beyond 12 m from a drivable lane; the car stays manual.</text>
+  <text x="74" y="644" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">A spawn beyond the blueprint's capacity fails with pool_full; try_spawn_actor returns None instead.</text>
+
+  <rect x="866" y="140" width="206" height="180" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="880" y="164" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700" fill="#1e3a8a">Pose fields</text>
+  <text x="880" y="188" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">location</text>
+  <text x="880" y="206" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">ground under the car</text>
+  <text x="880" y="230" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">rotation.yaw</text>
+  <text x="880" y="248" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">heading, deg CCW from east</text>
+  <text x="880" y="272" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Manhattan avenues run</text>
+  <text x="880" y="290" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">uptown at about yaw 61.</text>
+  <text x="880" y="310" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">spacing=20 keeps points apart.</text>
+
+  <text x="28" y="674" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Sources: how-to/spawn-and-drive-vehicle.md; PythonAPI world.spawn_actor, get_spawn_points, VehicleControl, set_autopilot.</text>
+  <text x="28" y="694" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Result image: img/howto/drive-chase.jpg from the tutorial_drive_record.py run, an autopilot taxi with a chase camera.</text>
+</svg>

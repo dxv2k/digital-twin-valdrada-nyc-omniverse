@@ -9,6 +9,11 @@ Goal: a server listening on `127.0.0.1:2000` with the city loaded, and a Python 
 gets you there on Windows from the release and on Linux from a source checkout. For a first image after this, go to
 [How to capture RGB, semantic and depth](/how-to/capture-rgb-semantic-depth).
 
+![What runs where after the start recipe: the start command, the server process with the core API on port 2000, the Python client, the three readiness checks and the first frame](/diagrams/howto-install-start.svg)
+
+*What runs where: one server process owns the API and the renderer; the Python client is a separate process. The three
+checks in the middle are the gate between "the process is up" and "the simulator is usable".*
+
 ## 1. Start the server
 
 ### Windows release
@@ -93,6 +98,13 @@ print(here, junctions[0] if junctions else "no junction loaded yet")
 
 `get_world()` waits for `server.status.ready`; up to 300 s on a cold start. If it returns and the junction list is
 empty, the city around the spectator has not loaded: move the spectator and call `world.wait_until_loaded()`.
+
+![A loaded first frame: an elevated view of W 120th St and Amsterdam Ave with crosswalks, buildings, a white box truck and pedestrians](/img/howto/install-first-frame.jpg)
+
+*The frame the goal looks like. `tutorial_frame.py` wrote it through the Python API against a headless core and the
+Omniverse renderer, not against the Windows release, but it is the same readiness test: the tiles around the camera are
+loaded and the junction is present. Look for the four zebra crossings and the white box truck; a blank sky where
+buildings should be means the tiles around the spectator have not streamed in.*
 
 ## Adapt it
 

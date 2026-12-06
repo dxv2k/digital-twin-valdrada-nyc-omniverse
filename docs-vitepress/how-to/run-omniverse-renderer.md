@@ -9,6 +9,13 @@ This starts the headless Isaac Sim client that answers the core's captures, so t
 same port gets real RGB, depth and semantic frames from Omniverse. It draws the live vehicles and walkers from the
 core's state; it does not replay the recorded take.
 
+![Startup sequence in three lanes: Node core, Isaac Sim container and Python API, ending in render.hello and the first capture](/diagrams/howto-hb-renderer-startup.svg)
+
+*What the two processes do before the first frame. The container opens the full stage first — `SimulationApp` 12.0 s,
+parse 17.5 s, `stage open after 579.0 s` — then fits the semantic table, applies the look and warms a render product
+(`warm-up step 13423 ms`) before `render.hello`. Timings are `out/spikes/m0/renderer.log` on a cold cache; the last line
+is the one to wait for.*
+
 ## Before you start
 
 - The image `valdrada-omniverse:4.5.0`, built once (see [Open the city in the Omniverse GUI](/how-to/open-in-omniverse-gui)).
@@ -115,6 +122,13 @@ PYTHONPATH=/media/ubuntu_data/self-project/valdrada/PythonAPI \
 It prints the frame count, the size and the last frame number, and writes the image. Swap the blueprint for
 `sensor.camera.depth` or `sensor.camera.semantic_segmentation` to get the other two planes; the sensor details are in
 [Capture RGB, semantic and depth](/how-to/capture-rgb-semantic-depth).
+
+![The same intersection as an RGB render above and its semantic segmentation below, with a colour legend](/img/howto/hb-render-rgb-semantic.jpg)
+
+*One pose, two planes: `out/tutorial-frame/rgb.png` and `semantic.png`, captured through the Python API from the
+headless renderer. The semantic is a class-colour image, not a shaded render — building grey, road purple, sidewalk
+magenta, vegetation olive, sky blue, road markings white. The geometry must line up with the RGB: compare the crosswalk,
+the `ONLY` arrow and the traffic lights. The blue-violet strips are `gutter`, added by the core's ground fill.*
 
 ## 5. Know what is served
 

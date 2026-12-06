@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 730" width="1120" height="730" role="img" aria-labelledby="title desc">
+  <title id="title">The record phase and the Omniverse clip clock</title>
+  <desc id="desc">The core exports a gait phase as a fraction of its 1.43 metre walk cycle. The Omniverse client uses that phase only to seed a per-slot clip clock, then advances the clock with the clip's own frame rate, speed, gait scale and pace, sampling the clip's own phase.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect width="1120" height="730" fill="#f6f8fa"/>
+  <text x="40" y="46" font-family="Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#1f2328">One gait, two clocks: the record phase is a seed, not the timeline</text>
+  <text x="40" y="74" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#57606a">The core owns the distance walked; the renderer owns the clip that moves the legs. Reading one as the other slides the feet.</text>
+
+  <!-- left record -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="102" width="350" height="172" rx="6" fill="#ffffff" stroke="#0969da"/>
+    <rect x="40" y="102" width="350" height="34" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="52" y="124" font-size="15" font-weight="700" fill="#1f2328">Core: the 44-byte walker record</text>
+    <g font-size="13.5">
+      <text x="54" y="158" fill="#1f2328"><tspan font-family="monospace">phase</tspan>  fraction [0, 1) of the core cycle</text>
+      <text x="54" y="182" fill="#1f2328"><tspan font-family="monospace">hz</tspan>  walk cycles per second at this frame</text>
+      <text x="54" y="206" fill="#1f2328"><tspan font-family="monospace">pace</tspan>  rate factor ×10000 (u16)</text>
+      <text x="54" y="230" fill="#1f2328"><tspan font-family="monospace">v</tspan>  ground speed, m/s</text>
+      <text x="54" y="254" fill="#57606a">rate = 4.4 · v · pace rad/s → 1 cycle / 1.43 m</text>
+    </g>
+  </g>
+
+  <!-- arrow seed -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <path d="M 390 188 L 436 188" stroke="#57606a" stroke-width="1.6" marker-end="url(#arrow)"/>
+    <text x="396" y="206" font-size="13" fill="#57606a">seed</text>
+  </g>
+
+  <!-- right clip clock -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="440" y="102" width="640" height="172" rx="6" fill="#ffffff" stroke="#1a7f37"/>
+    <rect x="440" y="102" width="640" height="34" rx="6" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="452" y="124" font-size="15" font-weight="700" fill="#1f2328">Omniverse: one clip clock per walker slot (<tspan font-family="monospace">walker_pool.py</tspan>)</text>
+    <g font-size="13.5">
+      <text x="454" y="158" fill="#1f2328">on first sight:  <tspan font-family="monospace">clock = (phase · 13.7 % 1) · clip.frames</tspan></text>
+      <text x="454" y="182" fill="#1f2328">each state:  <tspan font-family="monospace">clock += dt · clip.fps · rate · pace</tspan></text>
+      <text x="454" y="206" fill="#1f2328"><tspan font-family="monospace">rate = clamp(v / (clip.speed · gait), 0.5, 2.3)</tspan></text>
+      <text x="454" y="230" fill="#1f2328"><tspan font-family="monospace">gait = body.hipsH / 1.05008 · sy</tspan>  ·  sampled phase = <tspan font-family="monospace">(clock % frames) / frames</tspan></text>
+      <text x="454" y="254" fill="#57606a">A clip change or a reused slot resets the clock; idle clips seed from the variant.</text>
+    </g>
+  </g>
+
+  <!-- core timeline -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <text x="40" y="320" font-size="16" font-weight="700" fill="#1f2328">The core cycle: fixed to the ground, 1.43 m at pace 1</text>
+    <line x1="70" y1="366" x2="1050" y2="366" stroke="#0969da" stroke-width="3"/>
+    <g stroke="#0969da" stroke-width="2">
+      <line x1="70" y1="358" x2="70" y2="374"/><line x1="315" y1="358" x2="315" y2="374"/>
+      <line x1="560" y1="358" x2="560" y2="374"/><line x1="805" y1="358" x2="805" y2="374"/>
+      <line x1="1050" y1="358" x2="1050" y2="374"/>
+    </g>
+    <g font-size="13" fill="#57606a">
+      <text x="64" y="392">0</text><text x="305" y="392">0.25</text><text x="550" y="392">0.50</text><text x="795" y="392">0.75</text><text x="1036" y="392">1.0</text>
+    </g>
+    <g font-size="13" fill="#1f2328">
+      <text x="70" y="418">walked 0 m</text><text x="520" y="418">0.715 m</text><text x="1004" y="418">1.43 m</text>
+    </g>
+    <rect x="70" y="430" width="980" height="30" rx="3" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="80" y="450" font-size="13" fill="#1f2328">phase advances with distance, so a walker slowed behind someone keeps its identity but covers less ground per cycle.</text>
+  </g>
+
+  <!-- clip timeline -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <text x="40" y="502" font-size="16" font-weight="700" fill="#1f2328">The clip clock: fixed to the clip's own stride</text>
+    <line x1="70" y1="548" x2="1000" y2="548" stroke="#1a7f37" stroke-width="3"/>
+    <g stroke="#1a7f37" stroke-width="2">
+      <line x1="70" y1="540" x2="70" y2="556"/><line x1="256" y1="540" x2="256" y2="556"/>
+      <line x1="442" y1="540" x2="442" y2="556"/><line x1="628" y1="540" x2="628" y2="556"/>
+      <line x1="814" y1="540" x2="814" y2="556"/><line x1="1000" y1="540" x2="1000" y2="556"/>
+    </g>
+    <g font-size="13" fill="#57606a">
+      <text x="64" y="572">frame 0</text><text x="244" y="572">…</text><text x="424" y="572">…</text><text x="610" y="572">…</text><text x="796" y="572">…</text><text x="976" y="572">frame N</text>
+    </g>
+    <text x="70" y="598" font-size="13" fill="#1f2328">dt · clip.fps · rate · pace frames per state; the sample is the clip's own phase, not the core's.</text>
+    <rect x="70" y="610" width="980" height="30" rx="3" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="80" y="630" font-size="13" fill="#1f2328">Measured: 1.162 m walked per clip loop against 1.162 m expected, 0.0 % over 6.03 cycles (host walker check, 2026-12-04).</text>
+  </g>
+
+  <!-- why box -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="648" width="1040" height="62" rx="4" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="52" y="670" font-size="13" fill="#1f2328">Why: the core's cycle is one per 1.43 m; the 100STYLE clips loop their own stride, so feeding <tspan font-family="monospace">phase</tspan> straight into the clip slides the feet.</text>
+    <text x="52" y="694" font-size="13" fill="#1f2328">The client re-times the clip against the record's speed and pace, and uses the record phase only as a start point.</text>
+  </g>
+</svg>

@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 800" width="1160" height="800" font-family="DejaVu Sans, Verdana, sans-serif" font-size="13">
+  <rect x="0" y="0" width="1160" height="800" fill="#f6f8fa"/>
+  <text x="24" y="30" font-size="19" font-weight="bold" fill="#1f2328">What each record becomes: tile bytes to prims (top), ATRK bytes to live prims (bottom)</text>
+  <text x="24" y="50" font-size="13" fill="#4a5058">Field names are the numpy dtypes in tile_to_usd.py:118-138 and actors.py:37-66; prim paths are those the writers author.</text>
+
+  <!-- ================= top ================= -->
+  <rect x="24" y="66" width="244" height="364" rx="8" fill="#ffffff" stroke="#b8c0c8"/>
+  <text x="36" y="88" font-weight="bold" fill="#1f2328">t_&lt;tx&gt;_&lt;tz&gt;.bin (CTL1)</text>
+  <rect x="36" y="98" width="220" height="124" rx="5" fill="#eef3f7" stroke="#9aa8b4"/>
+  <text x="44" y="116" font-weight="bold">header JSON (8 + H)</text>
+  <text x="44" y="133">v=1, tx, tz, origin [x,z]</text>
+  <text x="44" y="150">names[], nodes[], res</text>
+  <text x="44" y="167">sections[]: name, type,</text>
+  <text x="44" y="184">offset, bytes, length</text>
+  <text x="44" y="201">4-aligned end (197-211)</text>
+  <text x="44" y="218" fill="#5a626a">offsets from the header end</text>
+
+  <rect x="36" y="238" width="220" height="184" rx="5" fill="#f2f6ee" stroke="#9db88e"/>
+  <text x="44" y="257" font-weight="bold">Sections read</text>
+  <text x="44" y="274">bldg      44-B records</text>
+  <text x="44" y="290">bldgXZ    f32 rings</text>
+  <text x="44" y="306">bholes    12-B holes</text>
+  <text x="44" y="322">roads     24-B records</text>
+  <text x="44" y="338">roadVerts f32 x,y,z</text>
+  <text x="44" y="354">furn      20-B records</text>
+  <text x="44" y="370">terrain   (res+1)^2 f32</text>
+  <text x="44" y="386">asphalt sidewalk curb</text>
+  <text x="44" y="402">paintW paintY grass</text>
+  <text x="44" y="418" fill="#8a4a4a">8 more skipped</text>
+
+  <rect x="280" y="66" width="250" height="364" rx="8" fill="#ffffff" stroke="#b8c0c8"/>
+  <text x="294" y="88" font-weight="bold" fill="#1f2328">Mapper</text>
+  <rect x="294" y="98" width="222" height="104" rx="5" fill="#f6f0f0" stroke="#c49a9a"/>
+  <text x="302" y="117" font-weight="bold">tile_to_usd.Builder.building</text>
+  <text x="302" y="134">palette -&gt; wall tint bucket</text>
+  <text x="302" y="151">style -&gt; wall family (8)</text>
+  <text x="302" y="168">roofKind/flags -&gt; roof rule</text>
+  <text x="302" y="185">ring + holes -&gt; triangles</text>
+  <text x="302" y="199" fill="#5a626a">(1174-1634)</text>
+  <rect x="294" y="212" width="222" height="72" rx="5" fill="#f6f0f0" stroke="#c49a9a"/>
+  <text x="302" y="231" font-weight="bold">road / furniture</text>
+  <text x="302" y="248">road quads at y+0.02</text>
+  <text x="302" y="265">furn kind -&gt; prototype + PI</text>
+  <text x="302" y="279" fill="#5a626a">(1706-1810)</text>
+  <rect x="294" y="294" width="222" height="72" rx="5" fill="#f6f0f0" stroke="#c49a9a"/>
+  <text x="302" y="313" font-weight="bold">ground / terrain</text>
+  <text x="302" y="330">soup weld (1e-4) + planar st</text>
+  <text x="302" y="347">terrain 2 tris per cell</text>
+  <text x="302" y="361" fill="#5a626a">(803-895, 1880-1925)</text>
+  <rect x="294" y="376" width="222" height="30" rx="5" fill="#fff8e8" stroke="#c9b277"/>
+  <text x="302" y="396">customLayerData counts</text>
+
+  <rect x="542" y="66" width="594" height="364" rx="8" fill="#ffffff" stroke="#b8c0c8"/>
+  <text x="556" y="88" font-weight="bold" fill="#1f2328">/Tile layer (defaultPrim, identity; origin on the master)</text>
+  <g font-size="13">
+    <text x="556" y="110" font-family="DejaVu Sans Mono, monospace">/Tile/Buildings/B0007</text>
+    <text x="860" y="110" fill="#5a626a">Mesh, one per building</text>
+    <text x="556" y="128" font-family="DejaVu Sans Mono, monospace">  .buildingId .style ...</text>
+    <text x="860" y="128" fill="#5a626a">19 custom attrs</text>
+    <text x="556" y="146" font-family="DejaVu Sans Mono, monospace">/Tile/Buildings/B0007_Store</text>
+    <text x="860" y="146" fill="#5a626a">Mesh, storefront band</text>
+    <text x="556" y="164" font-family="DejaVu Sans Mono, monospace">/Tile/Buildings/Roof_&lt;m&gt;</text>
+    <text x="860" y="164" fill="#5a626a">one merged Mesh/membrane</text>
+    <text x="556" y="182" font-family="DejaVu Sans Mono, monospace">/Tile/Roads/R0004</text>
+    <text x="860" y="182" fill="#5a626a">Mesh, road attributes</text>
+    <text x="556" y="200" font-family="DejaVu Sans Mono, monospace">/Tile/Ground/&lt;Label&gt;</text>
+    <text x="860" y="200" fill="#5a626a">Mesh per ground section</text>
+    <text x="556" y="218" font-family="DejaVu Sans Mono, monospace">/Tile/Furniture/K02_Lamp...</text>
+    <text x="860" y="218" fill="#5a626a">PointInstancer + kindId</text>
+    <text x="556" y="236" font-family="DejaVu Sans Mono, monospace">/Tile/_Prototypes/P02_...</text>
+    <text x="860" y="236" fill="#5a626a">class prim + /Geo</text>
+    <text x="556" y="254" font-family="DejaVu Sans Mono, monospace">/Tile/RoofClutter/I_&lt;Class&gt;</text>
+    <text x="860" y="254" fill="#5a626a">PI + clutterClass</text>
+    <text x="556" y="272" font-family="DejaVu Sans Mono, monospace">/Tile/_Prototypes/P_&lt;Class&gt;</text>
+    <text x="860" y="272" fill="#5a626a">def Xform, prototypes</text>
+    <text x="556" y="290" font-family="DejaVu Sans Mono, monospace">/Tile/Looks/W_* S_* R_* G_*</text>
+    <text x="860" y="290" fill="#5a626a">materials + textures</text>
+  </g>
+  <rect x="556" y="304" width="564" height="104" rx="5" fill="#eef3f7" stroke="#9aa8b4"/>
+  <text x="564" y="323" font-weight="bold">Master /World/Tiles/T&lt;tx&gt;_n&lt;tz&gt;</text>
+  <text x="564" y="340">one xformOp:translate = (originX, 0, originZ)</text>
+  <text x="564" y="357">payload @./&lt;tx&gt;_&lt;tz&gt;.usda@, relative path</text>
+  <text x="564" y="374">customData tile, originX/Z, tileLayer, triangleCount</text>
+  <text x="564" y="391" fill="#8a4a4a">negative component becomes nN: 2_-6 -> T2_n6</text>
+
+  <line x1="24" y1="442" x2="1136" y2="442" stroke="#b8c0c8"/>
+
+  <!-- ================= bottom ================= -->
+  <rect x="24" y="454" width="244" height="326" rx="8" fill="#ffffff" stroke="#b8c0c8"/>
+  <text x="36" y="476" font-weight="bold" fill="#1f2328">ATRK v1 frame block</text>
+  <rect x="36" y="486" width="220" height="108" rx="5" fill="#eef3f7" stroke="#9aa8b4"/>
+  <text x="44" y="505">u16 V, P, S, C</text>
+  <text x="44" y="522">V x 52 B vehicles</text>
+  <text x="44" y="539">P x 44 B walkers</text>
+  <text x="44" y="556">S bytes, padded to 4</text>
+  <text x="44" y="573">C x 72 B train cars</text>
+  <text x="44" y="588" fill="#5a626a">little-endian, metres</text>
+  <rect x="36" y="604" width="220" height="166" rx="5" fill="#f2f6ee" stroke="#9db88e"/>
+  <text x="44" y="623" font-weight="bold">actors.add / remove</text>
+  <text x="44" y="641">vehicle: kind, col, metal,</text>
+  <text x="44" y="658">grime, rough, seed</text>
+  <text x="44" y="675">walker: variant (skin 0..1)</text>
+  <text x="44" y="692">parked: x,y,z,q,kind</text>
+  <text x="44" y="709">remove: hide + freelist</text>
+  <text x="44" y="726">latest merges static + row</text>
+  <text x="44" y="743" fill="#5a626a">diff: adds, removes, moved</text>
+
+  <rect x="280" y="454" width="310" height="326" rx="8" fill="#ffffff" stroke="#b8c0c8"/>
+  <text x="292" y="476" font-weight="bold" fill="#1f2328">Vehicle: live pool (M1)</text>
+  <g font-size="13">
+    <text x="292" y="498" font-family="DejaVu Sans Mono, monospace">x,y,z</text>
+    <text x="420" y="498">translate (double3)</text>
+    <text x="292" y="516" font-family="DejaVu Sans Mono, monospace">qx,qy,qz,qw</text>
+    <text x="420" y="516">orient (quatd), no turn</text>
+    <text x="292" y="534" font-family="DejaVu Sans Mono, monospace">spin</text>
+    <text x="420" y="534">Wheel W_* rotateX, deg</text>
+    <text x="292" y="552" font-family="DejaVu Sans Mono, monospace">steer</text>
+    <text x="420" y="552">W_FL/W_FR rotateY, deg</text>
+    <text x="292" y="570" font-family="DejaVu Sans Mono, monospace">lamps</text>
+    <text x="420" y="570">Lamps displayColor</text>
+    <text x="292" y="588" font-family="DejaVu Sans Mono, monospace">bend,v,flags</text>
+    <text x="420" y="588">not drawn (labels only)</text>
+    <text x="292" y="606" font-family="DejaVu Sans Mono, monospace">kind index</text>
+    <text x="420" y="606">@vehicles/&lt;kind&gt;.usda@</text>
+    <text x="292" y="624" font-family="DejaVu Sans Mono, monospace">add col</text>
+    <text x="420" y="624">Body displayColor</text>
+    <text x="292" y="642" font-family="DejaVu Sans Mono, monospace">metal/grime/rough</text>
+    <text x="420" y="642">valdrada:* floats only</text>
+    <text x="292" y="660" font-family="DejaVu Sans Mono, monospace">id</text>
+    <text x="420" y="660">V&lt;id&gt;[_N], valdrada:key</text>
+    <text x="292" y="678" font-family="DejaVu Sans Mono, monospace">kind name</text>
+    <text x="420" y="678">semantics car/bus/truck</text>
+    <text x="292" y="696" font-family="DejaVu Sans Mono, monospace">moved?</text>
+    <text x="420" y="696">skip &lt;1 mm / 0.01 deg</text>
+    <text x="292" y="714" font-family="DejaVu Sans Mono, monospace">static sim</text>
+    <text x="420" y="714">translate + rotateY</text>
+    <text x="292" y="736" fill="#8a4a4a">bend: bus not split</text>
+  </g>
+
+  <rect x="602" y="454" width="300" height="326" rx="8" fill="#ffffff" stroke="#b8c0c8"/>
+  <text x="614" y="476" font-weight="bold" fill="#1f2328">Walker: live pool (M1)</text>
+  <g font-size="13">
+    <text x="614" y="498" font-family="DejaVu Sans Mono, monospace">x,y,z</text>
+    <text x="724" y="498">translate (feet)</text>
+    <text x="614" y="516" font-family="DejaVu Sans Mono, monospace">yaw</text>
+    <text x="724" y="516">orient R_y(yaw-90)</text>
+    <text x="614" y="534" font-family="DejaVu Sans Mono, monospace">sxz,sy</text>
+    <text x="724" y="534">scale (sxz,sy,sxz)</text>
+    <text x="614" y="552" font-family="DejaVu Sans Mono, monospace">amp</text>
+    <text x="724" y="552">walk if &gt;0.5; blend w</text>
+    <text x="614" y="570" font-family="DejaVu Sans Mono, monospace">phase</text>
+    <text x="724" y="570">seeds clip clock only</text>
+    <text x="614" y="588" font-family="DejaVu Sans Mono, monospace">v</text>
+    <text x="724" y="588">rate clamp 0.5..2.3</text>
+    <text x="614" y="606" font-family="DejaVu Sans Mono, monospace">pace</text>
+    <text x="724" y="606">pace/10000 x clock</text>
+    <text x="614" y="624" font-family="DejaVu Sans Mono, monospace">hz, pose</text>
+    <text x="724" y="624">not used</text>
+    <text x="614" y="642" font-family="DejaVu Sans Mono, monospace">variant</text>
+    <text x="724" y="642">body, CARLA substituted</text>
+    <text x="614" y="660" font-family="DejaVu Sans Mono, monospace">id</text>
+    <text x="724" y="660">W&lt;id&gt;[_N], valdrada:key</text>
+    <text x="614" y="678" font-family="DejaVu Sans Mono, monospace">-</text>
+    <text x="724" y="678">Anim 66 joints/tick</text>
+    <text x="614" y="696" font-family="DejaVu Sans Mono, monospace">-</text>
+    <text x="724" y="696">pedestrian + key label</text>
+    <text x="614" y="718" fill="#8a4a4a">pose byte dropped</text>
+  </g>
+
+  <rect x="914" y="454" width="222" height="326" rx="8" fill="#ffffff" stroke="#b8c0c8"/>
+  <text x="926" y="476" font-weight="bold" fill="#1f2328">Signal byte</text>
+  <rect x="926" y="486" width="198" height="82" rx="5" fill="#eef3f7" stroke="#9aa8b4"/>
+  <text x="934" y="505">bits 0-1 NS: 0R 1A 2G</text>
+  <text x="934" y="522">bits 2-3 EW: same</text>
+  <text x="934" y="539">one byte per junction</text>
+  <text x="934" y="556">order = hello signal list</text>
+  <rect x="926" y="580" width="198" height="114" rx="5" fill="#f2f6ee" stroke="#9db88e"/>
+  <text x="934" y="599" font-weight="bold">Static sim.usda only</text>
+  <text x="934" y="616">/Sim/Signals/S### Sphere</text>
+  <text x="934" y="633">radius 0.32 m</text>
+  <text x="934" y="650">axis 0 at (jx-2,jy+4,jz-2)</text>
+  <text x="934" y="667">axis 1 at (jx+2,jy+4,jz+2)</text>
+  <text x="934" y="684">displayColor + state/tick</text>
+  <rect x="926" y="698" width="198" height="60" rx="5" fill="#f6f0f0" stroke="#c49a9a"/>
+  <text x="934" y="717" fill="#8a4a4a">Live renderer decodes,</text>
+  <text x="934" y="734" fill="#8a4a4a">draws no signal state</text>
+</svg>

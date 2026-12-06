@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 780" width="1120" height="780" role="img" aria-labelledby="title desc">
+  <title id="title">Map of the explanation section and where each new diagram lives</title>
+  <desc id="desc">Three rows: foundations, outputs and backends, and the three architecture deep dives. Boxes name the new diagrams: ATRK layout and walker clock in actors; label join and ground planes in ground truth; who serves what in rendering clients; decision tree in Omniverse design; status board and risk matrix in status and risks.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect width="1120" height="780" fill="#f6f8fa"/>
+  <text x="40" y="46" font-family="Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#1f2328">The explanation section as a map</text>
+  <text x="40" y="74" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#57606a">Read down for the argument, across for the backend. Every new figure is named in the box for the page that carries it.</text>
+
+  <!-- row 1 -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <text x="40" y="112" font-size="15" font-weight="700" fill="#1f2328">Foundations · what the system is and how it keeps time</text>
+    <g>
+      <rect x="40" y="122" width="165" height="112" rx="5" fill="#ffffff" stroke="#0969da"/>
+      <text x="50" y="146" font-size="13.5" font-weight="700" fill="#1f2328">What Valdrada is</text>
+      <text x="50" y="166" font-size="13" fill="#1f2328">and why</text>
+      <text x="50" y="192" font-size="13" fill="#57606a">the labelling problem;</text>
+      <text x="50" y="210" font-size="13" fill="#57606a">state is the truth</text>
+
+      <rect x="215" y="122" width="165" height="112" rx="5" fill="#ffffff" stroke="#0969da"/>
+      <text x="225" y="146" font-size="13.5" font-weight="700" fill="#1f2328">The world model</text>
+      <text x="225" y="170" font-size="13" fill="#57606a">tiles and 0.5 m cells;</text>
+      <text x="225" y="190" font-size="13" fill="#57606a">compiled vs generated</text>
+      <text x="225" y="210" font-size="13" fill="#57606a">city</text>
+
+      <rect x="390" y="122" width="165" height="112" rx="5" fill="#ffffff" stroke="#0969da"/>
+      <text x="400" y="146" font-size="13.5" font-weight="700" fill="#1f2328">The simulation core</text>
+      <text x="400" y="170" font-size="13" fill="#57606a">headless Node process;</text>
+      <text x="400" y="190" font-size="13" fill="#57606a">state and determinism</text>
+
+      <rect x="565" y="122" width="165" height="112" rx="5" fill="#ffffff" stroke="#0969da"/>
+      <text x="575" y="146" font-size="13.5" font-weight="700" fill="#1f2328">Ticks and time</text>
+      <text x="575" y="170" font-size="13" fill="#57606a">two clocks; sync vs</text>
+      <text x="575" y="190" font-size="13" fill="#57606a">async; one frame behind</text>
+
+      <rect x="740" y="122" width="165" height="112" rx="5" fill="#ffffff" stroke="#1a7f37"/>
+      <text x="750" y="146" font-size="13.5" font-weight="700" fill="#1f2328">Actors</text>
+      <text x="750" y="170" font-size="13" fill="#57606a">ATRK records; walkers</text>
+      <text x="750" y="190" font-size="13" fill="#57606a">and vehicles</text>
+      <text x="750" y="214" font-size="13" fill="#1a7f37">figures: ATRK layout,</text>
+      <text x="750" y="228" font-size="13" fill="#1a7f37">walker clock</text>
+
+      <rect x="915" y="122" width="165" height="112" rx="5" fill="#ffffff" stroke="#0969da"/>
+      <text x="925" y="146" font-size="13.5" font-weight="700" fill="#1f2328">Streaming and regions</text>
+      <text x="925" y="170" font-size="13" fill="#57606a">three regions, three</text>
+      <text x="925" y="190" font-size="13" fill="#57606a">radii</text>
+    </g>
+  </g>
+
+  <!-- arrows -->
+  <path d="M 560 236 L 560 260" stroke="#57606a" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- row 2 -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <text x="40" y="280" font-size="15" font-weight="700" fill="#1f2328">Outputs and backends · what is promised, and by whom</text>
+    <g>
+      <rect x="40" y="290" width="250" height="112" rx="5" fill="#ffffff" stroke="#1a7f37"/>
+      <text x="50" y="314" font-size="13.5" font-weight="700" fill="#1f2328">Ground truth</text>
+      <text x="50" y="338" font-size="13" fill="#57606a">state vs visibility; four</text>
+      <text x="50" y="358" font-size="13" fill="#57606a">planes; ground fill</text>
+      <text x="50" y="380" font-size="13" fill="#1a7f37">figures: label join,</text>
+      <text x="50" y="394" font-size="13" fill="#1a7f37">ground planes</text>
+
+      <rect x="303" y="290" width="250" height="112" rx="5" fill="#ffffff" stroke="#1a7f37"/>
+      <text x="313" y="314" font-size="13.5" font-weight="700" fill="#1f2328">Rendering clients</text>
+      <text x="313" y="338" font-size="13" fill="#57606a">four clients; the contract;</text>
+      <text x="313" y="358" font-size="13" fill="#57606a">rejected alternatives</text>
+      <text x="313" y="384" font-size="13" fill="#1a7f37">figure: who serves what</text>
+
+      <rect x="566" y="290" width="250" height="112" rx="5" fill="#ffffff" stroke="#1a7f37"/>
+      <text x="576" y="314" font-size="13.5" font-weight="700" fill="#1f2328">Omniverse design</text>
+      <text x="576" y="338" font-size="13" fill="#57606a">placement, product, pools,</text>
+      <text x="576" y="358" font-size="13" fill="#57606a">walkers, ground, uids</text>
+      <text x="576" y="384" font-size="13" fill="#1a7f37">figure: decision tree</text>
+
+      <rect x="829" y="290" width="251" height="112" rx="5" fill="#ffffff" stroke="#1a7f37"/>
+      <text x="839" y="314" font-size="13.5" font-weight="700" fill="#1f2328">Status and open risks</text>
+      <text x="839" y="338" font-size="13" fill="#57606a">M0–M4, S1–S4, the</text>
+      <text x="839" y="358" font-size="13" fill="#57606a">register and decisions</text>
+      <text x="839" y="380" font-size="13" fill="#1a7f37">figures: status board,</text>
+      <text x="839" y="394" font-size="13" fill="#1a7f37">risk matrix</text>
+    </g>
+  </g>
+
+  <path d="M 560 404 L 560 428" stroke="#57606a" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- row 3 -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="438" width="1040" height="256" rx="6" fill="#fbefff" stroke="#8250df"/>
+    <text x="56" y="466" font-size="15" font-weight="700" fill="#8250df">Architecture deep dives · the three pages added for this review</text>
+    <g>
+      <rect x="56" y="480" width="320" height="180" rx="5" fill="#ffffff" stroke="#8250df"/>
+      <text x="68" y="506" font-size="14" font-weight="700" fill="#1f2328">Original architecture</text>
+      <text x="68" y="530" font-size="13" fill="#57606a">the browser page, the Node core,</text>
+      <text x="68" y="550" font-size="13" fill="#57606a">and the two-process split</text>
+      <text x="68" y="580" font-size="13" fill="#57606a">How the original system draws a</text>
+      <text x="68" y="600" font-size="13" fill="#57606a">frame without a protocol renderer.</text>
+      <text x="68" y="630" font-size="13" fill="#8250df">its own diagrams</text>
+
+      <rect x="399" y="480" width="320" height="180" rx="5" fill="#ffffff" stroke="#8250df"/>
+      <text x="411" y="506" font-size="14" font-weight="700" fill="#1f2328">Isaac Sim, Kit and Replicator</text>
+      <text x="411" y="530" font-size="13" fill="#57606a">the live client inside Kit; one</text>
+      <text x="411" y="550" font-size="13" fill="#57606a">product, three annotators, Fabric</text>
+      <text x="411" y="580" font-size="13" fill="#57606a">Why the capture loop is shaped by</text>
+      <text x="411" y="600" font-size="13" fill="#57606a">what Kit actually does.</text>
+      <text x="411" y="630" font-size="13" fill="#8250df">its own diagrams</text>
+
+      <rect x="742" y="480" width="322" height="180" rx="5" fill="#ffffff" stroke="#8250df"/>
+      <text x="754" y="506" font-size="14" font-weight="700" fill="#1f2328">OpenUSD scene and labels</text>
+      <text x="754" y="530" font-size="13" fill="#57606a">prims, prototypes, semantics and</text>
+      <text x="754" y="550" font-size="13" fill="#57606a">the uid table</text>
+      <text x="754" y="580" font-size="13" fill="#57606a">How a record becomes a drawable,</text>
+      <text x="754" y="600" font-size="13" fill="#57606a">labelled prim without a second sim.</text>
+      <text x="754" y="630" font-size="13" fill="#8250df">its own diagrams</text>
+    </g>
+    <text x="56" y="684" font-size="13" fill="#57606a">These pages are the deep dives behind the smaller decisions on this map; they do not repeat the reference layouts.</text>
+  </g>
+
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="704" width="1040" height="52" rx="4" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="54" y="726" font-size="13" fill="#1f2328">Reading path: foundations → outputs → one backend deep dive. The three deep dives can be read in any order; each assumes the vocabulary of the foundations.</text>
+    <text x="54" y="746" font-size="13" fill="#57606a">Figure names on this map are the SVG files in <tspan font-family="monospace">public/diagrams/exB-*</tspan>.</text>
+  </g>
+</svg>

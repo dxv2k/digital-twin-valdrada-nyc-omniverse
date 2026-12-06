@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 640" width="1160" height="640" role="img" aria-labelledby="t d">
+  <title id="t">Render state call graph: decode, table, pools, writers</title>
+  <desc id="d">a render.state is parsed to a StateEvent, the ActorTable applies adds, removes and the ATRK frame block and returns an ActorDiff; the VehiclePool and WalkerPool consume that diff and call the USD or Fabric writers, while the capture path refreshes the LabelState snapshot from the pools and the table.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#57606a"/></marker>
+    <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#6d28d9"/></marker>
+  </defs>
+  <rect width="1160" height="640" fill="#f6f8fa"/>
+  <text x="28" y="34" font-family="Helvetica Neue, Arial, sans-serif" font-size="22" font-weight="700" fill="#1f2328">render.state → ActorTable → pools → writers</text>
+  <text x="28" y="57" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" fill="#57606a">Every step after parse_state runs on the dispatch thread; the pools map actors to prims, the writers only write.</text>
+
+  <!-- row 1 -->
+  <rect x="28" y="84" width="190" height="62" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="123" y="108" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#1e3a8a">render.state</text>
+  <text x="123" y="130" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">env, view, adds, removes, blob</text>
+
+  <line x1="218" y1="115" x2="252" y2="115" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <rect x="256" y="84" width="210" height="62" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="361" y="108" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#166534">protocol.parse_state</text>
+  <text x="361" y="130" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">StateEvent(adds, removes, blobs)</text>
+
+  <line x1="466" y1="115" x2="500" y2="115" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <rect x="504" y="84" width="230" height="62" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="619" y="108" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#166534">RendererClient._on_state</text>
+  <text x="619" y="130" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">table.apply_state(state)</text>
+
+  <line x1="734" y1="115" x2="768" y2="115" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <rect x="772" y="84" width="360" height="62" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="952" y="108" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#92400e">ActorTable.apply_state</text>
+  <text x="952" y="130" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">adds → static/latest; removes; signals; env; view</text>
+
+  <line x1="952" y1="146" x2="952" y2="178" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <!-- row 2: frame block -->
+  <rect x="772" y="182" width="360" height="86" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="952" y="205" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#92400e">parse_frame_block(blobs[0])</text>
+  <text x="786" y="228" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">8-byte header: nv, nw, ns, nt</text>
+  <text x="786" y="247" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">52 B vehicle · 44 B walker · 72 B train</text>
+
+  <line x1="772" y1="225" x2="738" y2="225" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <rect x="504" y="182" width="230" height="86" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="619" y="205" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#92400e">ActorTable.apply_frame</text>
+  <text x="518" y="228" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">merge static + row into latest</text>
+  <text x="518" y="247" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">diff by 1e-6 m / rad change</text>
+
+  <line x1="504" y1="225" x2="470" y2="225" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <rect x="256" y="182" width="210" height="86" rx="7" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.5"/>
+  <text x="361" y="205" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#4c1d95">ActorDiff</text>
+  <text x="270" y="228" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">adds, removes, moved_vehicles,</text>
+  <text x="270" y="247" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">moved_walkers, moved_trains, block</text>
+
+  <line x1="361" y1="268" x2="361" y2="300" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="361" y1="300" x2="184" y2="300" stroke="#57606a" stroke-width="1.5"/>
+  <line x1="361" y1="300" x2="542" y2="300" stroke="#57606a" stroke-width="1.5"/>
+  <line x1="184" y1="300" x2="184" y2="322" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="542" y1="300" x2="542" y2="322" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <!-- row 3 pools -->
+  <rect x="28" y="326" width="312" height="92" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="184" y="350" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#166534">VehiclePool.update(table, diff)</text>
+  <text x="42" y="373" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">add/remove slots per (kind, paint)</text>
+  <text x="42" y="392" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">gather poses; write only visible changed rows</text>
+
+  <rect x="386" y="326" width="312" height="92" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="542" y="350" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#166534">WalkerPool.update(table, diff)</text>
+  <text x="400" y="373" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">add/remove slots per Rocketbox body</text>
+  <text x="400" y="392" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">clip clock → 66-joint pose, root, scale</text>
+
+  <line x1="184" y1="418" x2="184" y2="450" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="542" y1="418" x2="542" y2="450" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+
+  <!-- row 4 writers -->
+  <rect x="28" y="454" width="312" height="86" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="184" y="478" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#92400e">PoseWriter</text>
+  <text x="42" y="501" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">UsdWriter: translate/orient, rotateX/Y degrees</text>
+  <text x="42" y="520" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">FabricWriter: _localMatrix + wheel world poses</text>
+
+  <rect x="386" y="454" width="312" height="86" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="542" y="478" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#92400e">SkelWriter</text>
+  <text x="400" y="501" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">UsdSkelWriter: root ops + /Anim arrays</text>
+  <text x="400" y="520" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">FabricSkelWriter: _localMatrix + joint arrays</text>
+
+  <!-- capture-time label refresh -->
+  <rect x="772" y="326" width="360" height="214" rx="7" fill="#f5f3ff" stroke="#6d28d9" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="952" y="350" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#4c1d95">capture time, not state time</text>
+  <text x="786" y="375" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Host._on_capture, if _labels_dirty:</text>
+  <text x="786" y="396" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">LabelState.update(pool, walkers, table)</text>
+  <text x="786" y="419" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">reads pool.active_actor_ids() and table.latest</text>
+  <text x="786" y="440" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">snapshots Actor rows, allocates label ids by key,</text>
+  <text x="786" y="461" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">bumps generation when the root set changes</text>
+  <text x="786" y="484" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">dirty: true at start, set by every state</text>
+  <text x="786" y="507" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">labels_block() then runs per capture that asks</text>
+
+  <text x="28" y="585" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">The frame block is the tiles' frame (metres, x east, y up, z south), the same frame as the exported USD stages and the capture camera.</text>
+  <text x="28" y="608" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">A capture that arrives before its state uses the previous table and the previous diff; the pools never wait for a state.</text>
+</svg>

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 480" width="1000" height="480" role="img" aria-label="Sensor actors, capture groups and one capture per group">
+  <rect width="1000" height="480" fill="#f6f8fa"/>
+  <style>
+    .t { font-family: 'DejaVu Sans', Arial, sans-serif; fill: #1b2430; }
+    .h { font-family: 'DejaVu Sans', Arial, sans-serif; font-weight: bold; fill: #1b2430; }
+    .m { font-family: 'DejaVu Sans Mono', monospace; fill: #24303d; }
+    .box { fill: #ffffff; stroke: #5b6b7d; stroke-width: 1.5; }
+    .accent { fill: #e8f0fb; stroke: #2f5f9e; stroke-width: 1.5; }
+    .warn { fill: #fff4e5; stroke: #b26a00; stroke-width: 1.5; }
+    .arrow { stroke: #2f5f9e; stroke-width: 2; fill: none; marker-end: url(#a); }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2f5f9e"/>
+    </marker>
+  </defs>
+  <text class="h" x="30" y="34" font-size="21">One capture per sensor group</text>
+  <text class="t" x="30" y="57" font-size="14">Due sensors that share a parent, relative transform, fov and image size are captured together.</text>
+
+  <rect class="box" x="26" y="80" width="280" height="288" rx="8"/>
+  <text class="h" x="44" y="108" font-size="16">Sensor actors</text>
+  <text class="t" x="44" y="132" font-size="13">world.spawn_actor(blueprint, pose)</text>
+  <text class="m" x="44" y="160" font-size="13">sensor.camera.rgb</text>
+  <text class="m" x="44" y="186" font-size="13">sensor.camera.</text>
+  <text class="m" x="44" y="204" font-size="13">  semantic_segmentation</text>
+  <text class="m" x="44" y="230" font-size="13">sensor.camera.</text>
+  <text class="m" x="44" y="248" font-size="13">  instance_segmentation</text>
+  <text class="m" x="44" y="274" font-size="13">sensor.camera.depth</text>
+  <text class="m" x="44" y="300" font-size="13">sensor.camera.bounding_boxes</text>
+  <text class="t" x="44" y="330" font-size="13">Each actor has its own attributes;</text>
+  <text class="t" x="44" y="350" font-size="13">listen() starts delivery.</text>
+
+  <rect class="accent" x="338" y="110" width="292" height="232" rx="8"/>
+  <text class="h" x="356" y="138" font-size="16">Group key</text>
+  <text class="m" x="356" y="166" font-size="13">[parent, rel, fov,</text>
+  <text class="m" x="356" y="186" font-size="13"> image_size_x, image_size_y]</text>
+  <text class="t" x="356" y="216" font-size="14">Same key → one render.capture</text>
+  <text class="t" x="356" y="238" font-size="14">per tick. The group's outputs</text>
+  <text class="t" x="356" y="258" font-size="14">are the union of its sensors'.</text>
+  <text class="t" x="356" y="286" font-size="14">amodal = max of the group.</text>
+  <text class="t" x="356" y="306" font-size="14">min_pixels = min of the group.</text>
+  <text class="t" x="356" y="330" font-size="13">One renderer serves the group.</text>
+
+  <rect class="box" x="664" y="80" width="310" height="288" rx="8"/>
+  <text class="h" x="682" y="108" font-size="16">Planes returned</text>
+  <text class="m" x="682" y="136" font-size="13">rgb        rgba8</text>
+  <text class="m" x="682" y="160" font-size="13">semantic   class_u8</text>
+  <text class="m" x="682" y="184" font-size="13">instance   instance_rgba8</text>
+  <text class="m" x="682" y="208" font-size="13">depth      depth_f32</text>
+  <text class="m" x="682" y="232" font-size="13">labels     JSON block</text>
+  <text class="t" x="682" y="266" font-size="13">The core stamps every sensor with</text>
+  <text class="t" x="682" y="286" font-size="13">the capture's frame and timestamp</text>
+  <text class="t" x="682" y="306" font-size="13">and delivers one sensor event per</text>
+  <text class="t" x="682" y="326" font-size="13">listening sensor in the group.</text>
+
+  <rect class="warn" x="26" y="384" width="948" height="78" rx="8"/>
+  <text class="h" x="44" y="406" font-size="15">Primary camera</text>
+  <text class="t" x="44" y="426" font-size="14">First listening RGB camera, else first listening camera, else first RGB camera, else the spectator.</text>
+  <text class="t" x="44" y="446" font-size="14">Its group goes first and its RGB is the tick's own frame; every other pose is a camera switch.</text>
+
+  <path class="arrow" d="M306,190 L336,190"/>
+  <path class="arrow" d="M630,190 L662,190"/>
+  <path class="arrow" d="M306,300 L336,300"/>
+  <path class="arrow" d="M630,300 L662,300"/>
+</svg>

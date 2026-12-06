@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 780" width="1120" height="780" role="img" aria-labelledby="title desc">
+  <title id="title">How a label row is joined from core state and renderer visibility</title>
+  <desc id="desc">The core supplies identity, class and pose. The camera projection places the actor in the image. The renderer supplies which pixels it drew. The label row joins them, and the state wins when they disagree.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect width="1120" height="780" fill="#f6f8fa"/>
+  <text x="40" y="46" font-family="Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#1f2328">A label is a join: the core knows the object, the renderer knows the pixels</text>
+  <text x="40" y="74" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#57606a">One row per object with at least <tspan font-family="monospace">min_pixels</tspan> visible pixels. Identity, class and 3D pose are not the renderer's to change.</text>
+
+  <!-- core state -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="106" width="300" height="262" rx="6" fill="#ffffff" stroke="#0969da"/>
+    <rect x="40" y="106" width="300" height="36" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="52" y="130" font-size="15" font-weight="700" fill="#1f2328">Core actor table (authoritative)</text>
+    <g font-size="13.5">
+      <text x="54" y="166" fill="#1f2328"><tspan font-family="monospace">id</tspan>  stable for the actor's lifetime</text>
+      <text x="54" y="190" fill="#1f2328"><tspan font-family="monospace">kind</tspan>  name-based class</text>
+      <text x="54" y="214" fill="#1f2328"><tspan font-family="monospace">x y z · quaternion</tspan>  tick pose</text>
+      <text x="54" y="238" fill="#1f2328"><tspan font-family="monospace">extent</tspan>  half sizes, m</text>
+      <text x="54" y="262" fill="#1f2328"><tspan font-family="monospace">v · spin · steer · bend</tspan></text>
+      <text x="54" y="286" fill="#1f2328"><tspan font-family="monospace">lamps · flags</tspan></text>
+      <text x="54" y="310" fill="#1f2328"><tspan font-family="monospace">f0 · f1</tspan>  recorded frame range</text>
+    </g>
+    <text x="54" y="340" font-size="13" fill="#57606a">An occluded actor stays in the table.</text>
+    <text x="54" y="358" font-size="13" fill="#57606a">API id, or 0 for an ambient actor.</text>
+  </g>
+
+  <!-- projection -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="368" y="106" width="292" height="262" rx="6" fill="#ffffff" stroke="#8250df"/>
+    <rect x="368" y="106" width="292" height="36" rx="6" fill="#fbefff" stroke="#8250df"/>
+    <text x="380" y="130" font-size="15" font-weight="700" fill="#1f2328">Camera and projection</text>
+    <g font-size="13.5">
+      <text x="382" y="166" fill="#1f2328">position + rotation quaternion</text>
+      <text x="382" y="190" fill="#1f2328">vertical FOV, width × height</text>
+      <text x="382" y="214" fill="#1f2328">pinhole intrinsics K</text>
+      <text x="382" y="238" fill="#1f2328"><tspan font-family="monospace">min_pixels</tspan> = 30 by default</text>
+      <text x="382" y="262" fill="#1f2328"><tspan font-family="monospace">amodal</tspan> = N, optional</text>
+      <text x="382" y="286" fill="#1f2328"><tspan font-family="monospace">sensor_tick</tspan>, output group</text>
+    </g>
+    <text x="382" y="316" font-size="13" fill="#57606a">The core groups cameras and enforces the</text>
+    <text x="382" y="334" font-size="13" fill="#57606a">threshold; the renderer draws the camera.</text>
+    <text x="382" y="356" font-size="13" fill="#57606a">Projection maps the pose into pixel space.</text>
+  </g>
+
+  <!-- renderer -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="688" y="106" width="392" height="262" rx="6" fill="#ffffff" stroke="#1a7f37"/>
+    <rect x="688" y="106" width="392" height="36" rx="6" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="700" y="130" font-size="15" font-weight="700" fill="#1f2328">Renderer frame (visibility only)</text>
+    <g font-size="13.5">
+      <text x="702" y="166" fill="#1f2328">planes: RGB · semantic · instance · depth</text>
+      <text x="702" y="190" fill="#1f2328">which pixels this object actually drew</text>
+      <text x="702" y="214" fill="#1f2328">visible <tspan font-family="monospace">bbox [x, y, w, h]</tspan></text>
+      <text x="702" y="238" fill="#1f2328"><tspan font-family="monospace">area</tspan>  visible pixel count</text>
+      <text x="702" y="262" fill="#1f2328"><tspan font-family="monospace">truncated</tspan>  box touches an image border</text>
+      <text x="702" y="286" fill="#1f2328"><tspan font-family="monospace">amodal_bbox · amodal_area</tspan></text>
+      <text x="702" y="310" fill="#1f2328"><tspan font-family="monospace">occlusion = 1 − visible / amodal</tspan></text>
+    </g>
+    <text x="702" y="340" font-size="13" fill="#57606a">A cull, a far plane or a missing instance pass changes</text>
+    <text x="702" y="358" font-size="13" fill="#57606a"><tspan font-family="monospace">area</tspan>, never the actor. A missing output is an error.</text>
+  </g>
+
+  <!-- arrows down -->
+  <path d="M 190 368 L 190 416" stroke="#57606a" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 514 368 L 514 416" stroke="#57606a" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 884 368 L 884 416" stroke="#57606a" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- label row -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="424" width="1040" height="216" rx="6" fill="#ffffff" stroke="#0969da"/>
+    <rect x="40" y="424" width="1040" height="38" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="54" y="449" font-size="16" font-weight="700" fill="#1f2328">ObjectLabel / label row</text>
+    <text x="1066" y="449" font-size="13" fill="#57606a" text-anchor="end">one row per object</text>
+    <g font-size="13.5">
+      <text x="56" y="486" fill="#1f2328"><tspan font-family="monospace">id</tspan>  instance / label id</text>
+      <text x="56" y="510" fill="#1f2328"><tspan font-family="monospace">class_id</tspan>, <tspan font-family="monospace">class</tspan>  from the 37-class table</text>
+      <text x="56" y="534" fill="#1f2328"><tspan font-family="monospace">actor_id</tspan>  parsed from the key</text>
+      <text x="56" y="558" fill="#1f2328"><tspan font-family="monospace">key</tspan>  veh:&lt;kind&gt;:api&lt;id&gt; / ped:api&lt;id&gt;</text>
+      <text x="56" y="582" fill="#1f2328"><tspan font-family="monospace">bbox</tspan>  visible pixels, top-left origin</text>
+      <text x="56" y="606" fill="#1f2328"><tspan font-family="monospace">area</tspan>  visible pixels</text>
+      <text x="56" y="630" fill="#1f2328"><tspan font-family="monospace">truncated</tspan>  bool</text>
+
+      <text x="522" y="486" fill="#1f2328"><tspan font-family="monospace">location</tspan>  world point below the centre</text>
+      <text x="522" y="510" fill="#1f2328"><tspan font-family="monospace">yaw</tspan>  heading</text>
+      <text x="522" y="534" fill="#1f2328"><tspan font-family="monospace">extent</tspan>  half sizes, x along heading</text>
+      <text x="522" y="558" fill="#1f2328"><tspan font-family="monospace">amodal_bbox</tspan>, <tspan font-family="monospace">occlusion</tspan>  if amodal &gt; 0</text>
+      <text x="522" y="582" fill="#57606a">Identity, class, pose and extent come from the state.</text>
+      <text x="522" y="606" fill="#57606a">Box, area, truncation and occlusion come from pixels.</text>
+      <text x="522" y="630" fill="#57606a">The renderer may not add, remove, rename or reclassify.</text>
+    </g>
+  </g>
+
+  <!-- rules -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="660" width="1040" height="100" rx="4" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="54" y="684" font-size="14" font-weight="700" fill="#1f2328">The four edge cases</text>
+    <text x="54" y="708" font-size="13" fill="#1f2328">Below <tspan font-family="monospace">min_pixels</tspan>: omitted from the labels, not deleted from the world.   ·   Occluded: no visible pixels, still in the state.</text>
+    <text x="54" y="728" font-size="13" fill="#1f2328">Ambient actor: <tspan font-family="monospace">actor_id: 0</tspan>, measurable but not addressable.   ·   Output not served: <tspan font-family="monospace">unsupported_output</tspan> → <tspan font-family="monospace">needs_renderer</tspan>; never a guessed label.</text>
+    <text x="54" y="746" font-size="13" fill="#57606a">When the image and the state disagree, the state wins: the pose is the tick's pose, not the antialiased smear.</text>
+  </g>
+</svg>

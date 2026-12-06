@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 550" width="1000" height="550" role="img" aria-label="Depth plane, depth_max and PNG encoding, and back-projection to points">
+  <rect width="1000" height="550" fill="#f6f8fa"/>
+  <style>
+    .t { font-family: 'DejaVu Sans', Arial, sans-serif; fill: #1b2430; }
+    .h { font-family: 'DejaVu Sans', Arial, sans-serif; font-weight: bold; fill: #1b2430; }
+    .m { font-family: 'DejaVu Sans Mono', monospace; fill: #24303d; }
+    .box { fill: #ffffff; stroke: #5b6b7d; stroke-width: 1.5; }
+    .accent { fill: #e8f0fb; stroke: #2f5f9e; stroke-width: 1.5; }
+    .warn { fill: #fff4e5; stroke: #b26a00; stroke-width: 1.5; }
+    .arrow { stroke: #2f5f9e; stroke-width: 2; fill: none; marker-end: url(#a); }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2f5f9e"/>
+    </marker>
+  </defs>
+  <text class="h" x="30" y="34" font-size="21">Depth: metres along the view axis</text>
+  <text class="t" x="30" y="57" font-size="14">One float32 plane, metres, rows top to bottom; no geometry (sky) is stored as depth_max.</text>
+
+  <rect class="box" x="26" y="80" width="216" height="130" rx="8"/>
+  <text class="h" x="44" y="108" font-size="15">Renderer buffer</text>
+  <text class="t" x="44" y="134" font-size="13">distance along the camera</text>
+  <text class="t" x="44" y="154" font-size="13">view axis, in metres</text>
+  <text class="m" x="44" y="182" font-size="13">depth_f32</text>
+
+  <rect class="accent" x="268" y="80" width="228" height="130" rx="8"/>
+  <text class="h" x="286" y="108" font-size="15">render.result</text>
+  <text class="m" x="286" y="132" font-size="13">depth_max</text>
+  <text class="t" x="286" y="154" font-size="13">no hit, or at/over depth_max,</text>
+  <text class="t" x="286" y="174" font-size="13">is stored as depth_max</text>
+
+  <rect class="box" x="522" y="80" width="200" height="130" rx="8"/>
+  <text class="h" x="540" y="108" font-size="15">DepthImage</text>
+  <text class="m" x="540" y="134" font-size="13">.to_numpy()</text>
+  <text class="m" x="540" y="156" font-size="13">.to_array()</text>
+  <text class="m" x="540" y="178" font-size="13">.depth_max</text>
+
+  <rect class="box" x="748" y="80" width="226" height="130" rx="8"/>
+  <text class="h" x="766" y="108" font-size="15">save_to_disk</text>
+  <text class="t" x="766" y="132" font-size="13">.npy / .pfm — exact float32</text>
+  <text class="t" x="766" y="154" font-size="13">.png — 16-bit millimetres,</text>
+  <text class="t" x="766" y="174" font-size="13">clipped at 65.535 m</text>
+  <text class="t" x="766" y="194" font-size="13">(needs numpy)</text>
+
+  <path class="arrow" d="M242,145 L266,145"/>
+  <path class="arrow" d="M496,145 L520,145"/>
+  <path class="arrow" d="M722,145 L746,145"/>
+
+  <rect class="box" x="26" y="238" width="466" height="292" rx="8"/>
+  <text class="h" x="46" y="268" font-size="16">Pixel → world point</text>
+  <text class="t" x="46" y="294" font-size="13">K comes from labels.camera["K"]; d is depth at (u, v).</text>
+  <text class="m" x="46" y="322" font-size="13">fx = K[0][0];  fy = K[1][1]</text>
+  <text class="m" x="46" y="348" font-size="13">cx = K[0][2];  cy = K[1][2];  x = d</text>
+  <text class="m" x="46" y="372" font-size="13">y  = -(u - cx) * d / fx    # left</text>
+  <text class="m" x="46" y="396" font-size="13">z  = -(v - cy) * d / fy    # up</text>
+  <text class="m" x="46" y="424" font-size="13">p = Vector3D(x, y, z)</text>
+  <text class="m" x="46" y="448" font-size="13">world = sensor.transform.transform_point(p)</text>
+  <text class="t" x="46" y="476" font-size="13">Use the sensor's own transform, not the spectator's:</text>
+  <text class="t" x="46" y="496" font-size="13">points lie in the frame the capture was rendered in.</text>
+
+  <rect class="warn" x="514" y="238" width="460" height="292" rx="8"/>
+  <text class="h" x="534" y="268" font-size="16">Sky is not geometry</text>
+  <text class="t" x="534" y="294" font-size="13">A depth value equal to depth_max means "no hit":</text>
+  <text class="t" x="534" y="314" font-size="13">sky, or a surface at or beyond the far plane. It is</text>
+  <text class="t" x="534" y="334" font-size="13">not a measured distance and must not be turned</text>
+  <text class="t" x="534" y="354" font-size="13">into a point cloud point.</text>
+  <text class="h" x="534" y="388" font-size="14">depth_max differs by backend</text>
+  <text class="t" x="534" y="410" font-size="13">browser page: 1000 m</text>
+  <text class="t" x="534" y="430" font-size="13">Unreal: min(far, 1000 m)</text>
+  <text class="t" x="534" y="450" font-size="13">Omniverse: the camera's far (20000 m)</text>
+  <text class="t" x="534" y="478" font-size="13">Read DepthImage.depth_max; do not assume 1000.</text>
+</svg>

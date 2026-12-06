@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 620" font-family="DejaVu Sans, Arial, sans-serif">
+  <rect width="1100" height="620" fill="#f6f8fa"/>
+  <text x="28" y="38" font-size="24" font-weight="700" fill="#1f2328">One signal state byte, three renderers</text>
+  <text x="28" y="62" font-size="15" fill="#57606a">The core computes one byte per signalized junction per tick; whether a lens is driven is the renderer's decision.</text>
+
+  <!-- top pipeline -->
+  <g transform="translate(28,92)">
+    <rect x="0" y="0" width="330" height="118" rx="7" fill="#ffffff" stroke="#c9d1d9"/>
+    <text x="14" y="24" font-size="15" font-weight="700" fill="#1f2328">The clock</text>
+    <text x="14" y="46" font-size="13" fill="#57606a">40 s cycle, shared by every junction</text>
+    <text x="14" y="66" font-size="13" fill="#57606a">NS green 0–15, amber 15–18, all-red 18–20</text>
+    <text x="14" y="86" font-size="13" fill="#57606a">EW green 20–35, amber 35–38, all-red 38–40</text>
+    <text x="14" y="106" font-size="13" fill="#57606a">amber is "yellow" in the API</text>
+  </g>
+
+  <g transform="translate(380,92)">
+    <rect x="0" y="0" width="320" height="118" rx="7" fill="#ffffff" stroke="#1f2328"/>
+    <text x="14" y="24" font-size="15" font-weight="700" fill="#1f2328">The state byte</text>
+    <text x="14" y="46" font-size="13" fill="#57606a">bits 0–1: north–south phase</text>
+    <text x="14" y="66" font-size="13" fill="#57606a">bits 2–3: east–west phase</text>
+    <text x="14" y="86" font-size="13" fill="#57606a">bits 4–7: zero</text>
+    <text x="14" y="106" font-size="13" fill="#57606a">0 red · 1 amber · 2 green · 3 unused</text>
+  </g>
+
+  <g transform="translate(732,92)">
+    <rect x="0" y="0" width="340" height="118" rx="7" fill="#ffffff" stroke="#1f2328"/>
+    <text x="14" y="24" font-size="15" font-weight="700" fill="#1f2328">render.state</text>
+    <text x="14" y="46" font-size="13" fill="#57606a">one byte per signalized junction, in</text>
+    <text x="14" y="66" font-size="13" fill="#57606a">the same frame block as vehicles and</text>
+    <text x="14" y="86" font-size="13" fill="#57606a">walkers, every tick</text>
+    <text x="14" y="106" font-size="13" fill="#57606a">the API does not expose the byte</text>
+  </g>
+  <path d="M358 151 L376 151" stroke="#8c959f" stroke-width="2" marker-end="url(#m)"/>
+  <path d="M702 151 L728 151" stroke="#8c959f" stroke-width="2" marker-end="url(#m)"/>
+  <defs><marker id="m" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#8c959f"/></marker></defs>
+
+  <!-- fan out -->
+  <line x1="902" y1="210" x2="902" y2="224" stroke="#8c959f" stroke-width="2"/>
+  <line x1="193" y1="224" x2="902" y2="224" stroke="#8c959f" stroke-width="2"/>
+  <line x1="193" y1="224" x2="193" y2="238" stroke="#8c959f" stroke-width="2" marker-end="url(#m)"/>
+  <line x1="551" y1="224" x2="551" y2="238" stroke="#8c959f" stroke-width="2" marker-end="url(#m)"/>
+  <line x1="902" y1="224" x2="902" y2="238" stroke="#8c959f" stroke-width="2" marker-end="url(#m)"/>
+
+  <!-- browser -->
+  <g transform="translate(28,240)">
+    <rect x="0" y="0" width="330" height="250" rx="7" fill="#ffffff" stroke="#0369a1" stroke-width="2"/>
+    <text x="14" y="26" font-size="16" font-weight="700" fill="#0c4a6e">Browser / three.js: live</text>
+    <text x="14" y="52" font-size="13" fill="#57606a">SignalController drives one R/A/G lens</text>
+    <text x="14" y="72" font-size="13" fill="#57606a">instance per head, every 0.25 s.</text>
+    <text x="14" y="98" font-size="13" fill="#57606a">A mast owns two aimed heads; the axis</text>
+    <text x="14" y="118" font-size="13" fill="#57606a">comes from the direction they face.</text>
+    <text x="14" y="144" font-size="13" fill="#57606a">Pedestrian heads show WALK parallel to</text>
+    <text x="14" y="164" font-size="13" fill="#57606a">a green street, HAND otherwise.</text>
+    <text x="14" y="200" font-size="14" font-weight="700" fill="#166534">The only backend that</text>
+    <text x="14" y="220" font-size="14" font-weight="700" fill="#166534">shows the cycle.</text>
+  </g>
+
+  <!-- ue -->
+  <g transform="translate(386,240)">
+    <rect x="0" y="0" width="330" height="250" rx="7" fill="#ffffff" stroke="#b45309" stroke-width="2"/>
+    <text x="14" y="26" font-size="16" font-weight="700" fill="#7c2d12">Unreal 5: static housings</text>
+    <text x="14" y="52" font-size="13" fill="#57606a">The signal bytes are read only far</text>
+    <text x="14" y="72" font-size="13" fill="#57606a">enough to skip them; no lens is lit.</text>
+    <text x="14" y="98" font-size="13" fill="#57606a">The tile's signal heads are drawn with</text>
+    <text x="14" y="118" font-size="13" fill="#57606a">their exported materials, so the</text>
+    <text x="14" y="138" font-size="13" fill="#57606a">housing is present and its colour does</text>
+    <text x="14" y="158" font-size="13" fill="#57606a">not follow the clock.</text>
+    <text x="14" y="200" font-size="14" font-weight="700" fill="#991b1b">Shared gap with Omniverse.</text>
+  </g>
+
+  <!-- omniverse -->
+  <g transform="translate(744,240)">
+    <rect x="0" y="0" width="328" height="250" rx="7" fill="#ffffff" stroke="#2e7d32" stroke-width="2"/>
+    <text x="14" y="26" font-size="16" font-weight="700" fill="#166534">Omniverse: decoded, not drawn</text>
+    <text x="14" y="52" font-size="13" fill="#57606a">signal_states() decodes the byte and</text>
+    <text x="14" y="72" font-size="13" fill="#57606a">the junction list, but no prim is driven.</text>
+    <text x="14" y="98" font-size="13" fill="#57606a">The live host removes the /Sim</text>
+    <text x="14" y="118" font-size="13" fill="#57606a">recorded-take reference; that take had</text>
+    <text x="14" y="138" font-size="13" fill="#57606a">44 signal proxies, 1,200 frames of</text>
+    <text x="14" y="158" font-size="13" fill="#57606a">time samples.</text>
+    <text x="14" y="200" font-size="14" font-weight="700" fill="#991b1b">No lens state reaches a</text>
+    <text x="14" y="220" font-size="14" font-weight="700" fill="#991b1b">live frame.</text>
+  </g>
+
+  <rect x="28" y="516" width="1044" height="88" rx="7" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="44" y="540" font-size="14" font-weight="700" fill="#1e3a8a">What the API gives you</text>
+  <text x="44" y="561" font-size="13" fill="#1e3a8a">world.get_traffic_light_state(heading) returns state ('green' | 'yellow' | 'red'), time_left, cycle = 40 and axis ('north_south' | 'east_west').</text>
+  <text x="44" y="580" font-size="13" fill="#1e3a8a">heading is the yaw of travel in degrees, counter-clockwise from east; yaw 0 selects the east–west phase, yaw 90 the north–south phase.</text>
+  <text x="44" y="598" font-size="13" fill="#1e3a8a">There is no setter and no per-junction offset: every signalized junction shares the same clock.</text>
+</svg>

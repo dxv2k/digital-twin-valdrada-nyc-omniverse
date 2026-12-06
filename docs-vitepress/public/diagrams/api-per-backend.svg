@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 620" width="1120" height="620" role="img" aria-labelledby="title desc">
+  <title id="title">Where a Valdrada Python API call is answered</title>
+  <desc id="desc">The Python client sends every call over TCP to bridge.js. World, map, actor and take calls are answered by that one bridge in all three deployments. Sensor captures branch: the browser page renders in-process with three.js, while the headless core forwards render.capture to the Unreal Engine 5 plugin or the Omniverse Kit client.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1120" height="620" fill="#f6f8fa"/>
+  <text x="28" y="36" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="700" fill="#111827">One Python API, three renderer backends</text>
+  <text x="28" y="60" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" fill="#334155">Every call travels the same TCP API and the same bridge.js handlers; only sensor capture reaches a backend.</text>
+
+  <rect x="28" y="92" width="210" height="112" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="44" y="120" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#111827">Python script</text>
+  <text x="44" y="144" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">valdrada 0.2.0</text>
+  <text x="44" y="165" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">Client &#8594; World</text>
+  <text x="44" y="185" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">actors, map, sensors, takes</text>
+
+  <line x1="238" y1="148" x2="292" y2="148" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <rect x="296" y="82" width="252" height="134" rx="10" fill="#eef2ff" stroke="#6366f1" stroke-width="1.7"/>
+  <text x="312" y="110" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#111827">bridge.js</text>
+  <text x="312" y="133" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">the same handler table in both hosts</text>
+  <text x="312" y="156" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">world.* &#183; actor.* &#183; sensor.* &#183; map.*</text>
+  <text x="312" y="179" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">spawn, settings, weather, takes</text>
+  <text x="312" y="202" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">groups listening cameras per tick</text>
+
+  <line x1="548" y1="126" x2="626" y2="126" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="566" y="116" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#475569">capture</text>
+
+  <polyline points="422,216 422,258 700,258 700,296" fill="none" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="470" y="248" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#475569">headless core</text>
+
+  <rect x="630" y="78" width="462" height="144" rx="10" fill="#fff7ed" stroke="#f97316" stroke-width="1.7"/>
+  <text x="648" y="104" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#111827">Browser / Electron backend</text>
+  <text x="648" y="127" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">simulation and renderer in one page process</text>
+  <text x="648" y="149" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">capture: client/src/perception/segRender.js (three.js)</text>
+  <text x="648" y="171" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">no render.hello; all five outputs in process</text>
+  <text x="648" y="193" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">depth_max 1000 m; labels include static things</text>
+  <text x="648" y="212" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">server_version 0.6.1; no renderer key in server.info</text>
+
+  <rect x="630" y="300" width="222" height="120" rx="10" fill="#ecfeff" stroke="#0891b2" stroke-width="1.7"/>
+  <text x="646" y="326" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#111827">Headless core</text>
+  <text x="646" y="348" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">core/api/session.mjs</text>
+  <text x="646" y="369" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">core/api/render.mjs hub</text>
+  <text x="646" y="390" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">render.load / state / capture</text>
+  <text x="646" y="411" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">server_version 0.1.0</text>
+
+  <line x1="852" y1="318" x2="892" y2="318" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="852" y1="390" x2="892" y2="450" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <rect x="896" y="282" width="196" height="104" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.7"/>
+  <text x="910" y="307" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#111827">Unreal Engine 5</text>
+  <text x="910" y="329" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">ValdradaRender 0.2</text>
+  <text x="910" y="350" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">Lumen, TSR, path tracer</text>
+  <text x="910" y="371" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">up to 8192&#215;8192</text>
+
+  <rect x="896" y="400" width="196" height="104" rx="10" fill="#fdf2f8" stroke="#db2777" stroke-width="1.7"/>
+  <text x="910" y="425" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#111827">Omniverse</text>
+  <text x="910" y="447" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">valdrada_omni 0.1.0</text>
+  <text x="910" y="468" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">Kit 106.5, Replicator</text>
+  <text x="910" y="489" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">&#8804; 3840&#215;2160</text>
+
+  <rect x="28" y="524" width="1064" height="76" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3"/>
+  <text x="46" y="549" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#111827">The world half is one implementation, not three.</text>
+  <text x="46" y="572" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">Client, World, Map, actors, controls, takes and weather state answer identically. Differences begin at the camera:</text>
+  <text x="46" y="592" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" fill="#1f2937">declarations, output limits, depth range, label row set, environment application and timing.</text>
+</svg>

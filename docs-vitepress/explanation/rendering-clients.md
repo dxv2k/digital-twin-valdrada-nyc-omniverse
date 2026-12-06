@@ -35,6 +35,15 @@ The four also spread risk. They disagree about materials, lighting, anti-aliasin
 those disagreements are how protocol assumptions get tested. A renderer that quietly returns a black frame instead of
 an error is caught by comparing it with another.
 
+![Browser, Unreal and Omniverse frames stacked for comparison](/img/exB/renderers-compare.jpg)
+
+*Top to bottom: the browser three.js reference frame from the quickstart (`docs/assets/guide/first_frame.jpg`), an
+Unreal Engine 5.8 Movie Render Queue take of `t7ArchSoffit` (`docs/assets/guide/unreal_frame.jpg`, described in
+`docs/unreal.md`), and our Omniverse Kit capture (showcase 2026-12-05, view 4, `out/showcase/rgb_4.png`;
+`valdrada_omni/showcase.py`). These are different cameras and paths; the Unreal image is a different scene and an offline
+cinematic, not a live tick. Compare the material and lighting treatment, not pixels. The empty foreground and sparse traffic
+in the first and third frames are the chosen camera, not a renderer failure.*
+
 ## The contract that makes them interchangeable
 
 The live clients speak `valdrada.render/0`. Frames are `[u32 big-endian length][u8 kind][payload]` on the API port,
@@ -84,6 +93,14 @@ against the side that serves it. In summary, the core serves the object model an
 synchronous settings, `get_snapshot`, `wait_until_loaded`, spawn and destroy, actor transforms and controls, autopilot,
 the spectator, the map, `set_weather`, `set_ambient_traffic`, takes and the obstacle query. A renderer serves the five
 camera products — RGB, depth, semantic, instance and bounding boxes — and nothing else.
+
+![The core and a renderer divided by which API surfaces each serves](/diagrams/exB-serves-what.svg)
+
+*Who serves what, from Annex A.2. The core owns the object model, world, actors, map, weather decisions, takes and
+the obstacle query; a renderer serves only the five camera products. Look at the seam: `render.hello`, `load`,
+`state` and `capture` are the whole coupling, and the core keeps the grouping, `min_pixels`, `amodal` and
+`actor_id`. The red band is the scope that exists on no backend; the yellow band is what exists in the API but not
+yet on Omniverse.*
 
 Several CARLA surfaces are absent from the Valdrada API on every backend: lidar, radar, IMU, GNSS, collision and
 lane-invasion sensors, vehicle physics, the Traffic Manager, traffic lights as actors, other maps and OpenDRIVE,

@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 640" width="1100" height="640" role="img" aria-labelledby="t d">
+  <title id="t">One pose, three cameras, one synchronized capture</title>
+  <desc id="d">A single transform and field of view feed three camera blueprints: rgb, semantic_segmentation and depth. The server renders one capture and derives the three planes, which are saved as rgb.png, semantic.png, semantic_ids.png and depth.npy with one frame number.</desc>
+  <defs>
+    <marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#57606a"/></marker>
+  </defs>
+  <rect width="1100" height="640" fill="#f6f8fa"/>
+  <text x="28" y="34" font-family="Helvetica Neue, Arial, sans-serif" font-size="23" font-weight="700" fill="#1f2328">One pose, three cameras, one frame number</text>
+  <text x="28" y="57" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" fill="#57606a">The pose, the field of view and the image size are the contract: same values mean the server can serve all three planes from one capture.</text>
+
+  <rect x="28" y="82" width="250" height="150" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="42" y="106" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e3a8a">1. Pick one pose</text>
+  <text x="42" y="130" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">junction + offset, e.g.</text>
+  <text x="42" y="150" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">Location(-24,-22,9)</text>
+  <text x="42" y="168" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">Rotation(pitch=-12,yaw=45)</text>
+  <text x="42" y="190" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">fov = 70 (horizontal degrees)</text>
+  <text x="42" y="212" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">junction height clears the street</text>
+
+  <line x1="278" y1="156" x2="316" y2="156" stroke="#57606a" stroke-width="1.6" marker-end="url(#ac)"/>
+
+  <rect x="320" y="82" width="250" height="150" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="334" y="106" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#92400e">2. Spawn the three</text>
+  <text x="334" y="130" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">sensor.camera.rgb</text>
+  <text x="334" y="150" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">sensor.camera.semantic_</text>
+  <text x="334" y="168" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">  segmentation</text>
+  <text x="334" y="188" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">sensor.camera.depth</text>
+  <text x="334" y="210" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">same parent (none), pose, fov and size</text>
+
+  <line x1="570" y1="156" x2="608" y2="156" stroke="#57606a" stroke-width="1.6" marker-end="url(#ac)"/>
+
+  <rect x="612" y="82" width="220" height="150" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="626" y="106" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#166534">3. One capture</text>
+  <text x="626" y="130" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">world.tick() advances</text>
+  <text x="626" y="150" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">the server once</text>
+  <text x="626" y="172" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">all three data events</text>
+  <text x="626" y="190" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">carry the same frame</text>
+  <text x="626" y="212" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">all three .frame values agree</text>
+
+  <line x1="832" y1="156" x2="870" y2="156" stroke="#57606a" stroke-width="1.6" marker-end="url(#ac)"/>
+
+  <rect x="874" y="82" width="198" height="150" rx="7" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.5"/>
+  <text x="888" y="106" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#6b21a8">4. Write four files</text>
+  <text x="888" y="130" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">rgb.png</text>
+  <text x="888" y="150" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">semantic.png</text>
+  <text x="888" y="170" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">semantic_ids.png</text>
+  <text x="888" y="190" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">depth.npy</text>
+  <text x="888" y="212" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">all named by the server frame</text>
+
+  <rect x="28" y="270" width="514" height="176" rx="7" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="42" y="294" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#334155">What each file is for</text>
+  <text x="42" y="320" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">rgb.png — beauty frame, 8-bit RGB</text>
+  <text x="42" y="342" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">semantic.png — class colours, readable, not an id image</text>
+  <text x="42" y="364" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">semantic_ids.png — 8-bit grey, one class id per pixel</text>
+  <text x="42" y="386" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">depth.npy — float32 metres along the view axis</text>
+  <text x="42" y="410" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Train on the ids; the palette is for eyes.</text>
+  <text x="42" y="430" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Use .pfm without numpy; .png is 16-bit mm, clipped at 65.535 m.</text>
+
+  <rect x="558" y="270" width="514" height="176" rx="7" fill="#ffe4e6" stroke="#be123c" stroke-width="1.5"/>
+  <text x="572" y="294" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#9f1239">Things that break the group</text>
+  <text x="572" y="320" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">different fov or image size on one camera — no shared capture</text>
+  <text x="572" y="342" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">different parent or pose — planes no longer register</text>
+  <text x="572" y="364" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">RGB camera with image_size_x/y — ignored; server --res wins</text>
+  <text x="572" y="386" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">no renderer attached — camera.listen() raises needs_renderer</text>
+  <text x="572" y="412" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">A label rig costs more than a bare step: the label and depth passes are extra work.</text>
+  <text x="572" y="434" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">If world.tick() times out, raise client.set_timeout().</text>
+
+  <rect x="28" y="472" width="1044" height="104" rx="7" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="42" y="496" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#334155">The result frame, all three planes</text>
+  <text x="42" y="522" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">out/showcase view 3, frame 30: the beauty frame, the class palette, and depth with near surfaces bright.</text>
+  <text x="42" y="544" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Look for the same four crosswalks and the same truck in all three panels; that is what registration means in practice.</text>
+  <text x="42" y="566" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">The captured frame itself is shown in img/howto/capture-planes.png.</text>
+
+  <text x="28" y="612" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Sources: how-to/capture-rgb-semantic-depth.md; PythonAPI sensor_data.py; showcase run 2026-12-05 (valdrada_omni/showcase.py, view 3).</text>
+  <text x="28" y="632" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">The file layout follows the recipe's finally block, not the tutorial script.</text>
+</svg>

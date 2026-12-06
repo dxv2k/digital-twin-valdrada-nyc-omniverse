@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 640" font-family="DejaVu Sans, Arial, sans-serif">
+  <rect width="1100" height="640" fill="#f6f8fa"/>
+  <text x="28" y="38" font-size="24" font-weight="700" fill="#1f2328">One crowd simulation, three body banks</text>
+  <text x="28" y="62" font-size="15" fill="#57606a">The core picks a variant and drives a 66-joint skeleton; each renderer substitutes the bodies it ships.</text>
+
+  <!-- core -->
+  <rect x="330" y="84" width="440" height="92" rx="8" fill="#ffffff" stroke="#1f2328"/>
+  <text x="550" y="110" font-size="15" font-weight="700" text-anchor="middle" fill="#1f2328">Core: 86 walker variants in render.hello</text>
+  <text x="550" y="132" font-size="13" text-anchor="middle" fill="#57606a">37 from the CARLA peds24 bank, then 49 Rocketbox bodies</text>
+  <text x="550" y="152" font-size="13" text-anchor="middle" fill="#57606a">a row carries variant ∈ [0,1), phase, speed, amp, scale</text>
+  <text x="550" y="170" font-size="13" text-anchor="middle" fill="#57606a">ambient 1.05–1.50 m/s; a controller walk 0.1–6 m/s</text>
+  <line x1="550" y1="176" x2="210" y2="232" stroke="#8c959f" stroke-width="2"/>
+  <line x1="550" y1="176" x2="550" y2="232" stroke="#8c959f" stroke-width="2"/>
+  <line x1="550" y1="176" x2="890" y2="232" stroke="#8c959f" stroke-width="2"/>
+
+  <!-- browser -->
+  <g transform="translate(36,232)">
+    <rect x="0" y="0" width="348" height="250" rx="8" fill="#ffffff" stroke="#0369a1" stroke-width="2"/>
+    <text x="16" y="26" font-size="16" font-weight="700" fill="#0c4a6e">Browser / three.js</text>
+    <text x="16" y="50" font-size="13" fill="#1f2328">peds24 and Rocketbox, 86 variants</text>
+    <text x="16" y="70" font-size="13" fill="#57606a">?rb27=0 removes the Rocketbox bank</text>
+    <text x="16" y="90" font-size="13" fill="#57606a">?crowd=0 swaps in the mannequins</text>
+    <text x="16" y="118" font-size="13" font-weight="700" fill="#1f2328">Licences</text>
+    <text x="16" y="138" font-size="13" fill="#57606a">peds24: CC BY 4.0 + MetaHuman</text>
+    <text x="16" y="158" font-size="13" fill="#57606a">Rocketbox: MIT; clips: CC BY 4.0</text>
+    <text x="16" y="178" font-size="13" fill="#57606a">mannequins: MIT</text>
+    <rect x="16" y="196" width="316" height="38" rx="5" fill="#fef2f2" stroke="#fca5a5"/>
+    <text x="26" y="212" font-size="13" fill="#991b1b">peds24 bodies may not build or</text>
+    <text x="26" y="227" font-size="13" fill="#991b1b">test a dataset; run ?crowd=0.</text>
+  </g>
+
+  <!-- ue -->
+  <g transform="translate(408,232)">
+    <rect x="0" y="0" width="284" height="250" rx="8" fill="#ffffff" stroke="#b45309" stroke-width="2"/>
+    <text x="16" y="26" font-size="16" font-weight="700" fill="#7c2d12">Unreal 5 client</text>
+    <text x="16" y="50" font-size="13" fill="#1f2328">Default: peds24 photoreal crowd</text>
+    <text x="16" y="70" font-size="13" fill="#57606a">37 variants, three LODs, two</text>
+    <text x="16" y="90" font-size="13" fill="#57606a">skinning primitives per LOD</text>
+    <text x="16" y="118" font-size="13" font-weight="700" fill="#1f2328">Alternative</text>
+    <text x="16" y="138" font-size="13" fill="#57606a">--pedestrians procedural: built-in</text>
+    <text x="16" y="158" font-size="13" fill="#57606a">mannequins, one blueprint</text>
+    <rect x="16" y="180" width="260" height="56" rx="5" fill="#fef2f2" stroke="#fca5a5"/>
+    <text x="26" y="198" font-size="13" fill="#991b1b">Default peds24 bodies carry</text>
+    <text x="26" y="214" font-size="13" fill="#991b1b">MetaHuman terms. For a dataset,</text>
+    <text x="26" y="229" font-size="13" fill="#991b1b">use procedural (or UE policy).</text>
+  </g>
+
+  <!-- omniverse -->
+  <g transform="translate(716,232)">
+    <rect x="0" y="0" width="348" height="250" rx="8" fill="#ffffff" stroke="#2e7d32" stroke-width="2"/>
+    <text x="16" y="26" font-size="16" font-weight="700" fill="#166534">Omniverse client</text>
+    <text x="16" y="50" font-size="13" fill="#1f2328">Rocketbox bodies only</text>
+    <text x="16" y="70" font-size="13" fill="#57606a">49 UsdSkel bodies, 66 joints, walk + idle</text>
+    <text x="16" y="90" font-size="13" fill="#57606a">a CARLA variant is substituted by</text>
+    <text x="16" y="110" font-size="13" fill="#57606a">gender/age and its index; no peds24</text>
+    <text x="16" y="130" font-size="13" fill="#57606a">mesh is loaded</text>
+    <text x="16" y="158" font-size="13" font-weight="700" fill="#1f2328">Licence</text>
+    <text x="16" y="178" font-size="13" fill="#57606a">Rocketbox: MIT; clips: CC BY 4.0</text>
+    <text x="16" y="204" font-size="13" fill="#57606a">A missing body layer skips the walker;</text>
+    <text x="16" y="224" font-size="13" fill="#57606a">there is no capsule fallback here.</text>
+  </g>
+
+  <rect x="36" y="502" width="1028" height="112" rx="8" fill="#fff7ed" stroke="#b45309"/>
+  <text x="52" y="526" font-size="15" font-weight="700" fill="#7c2d12">The rule that matters for datasets</text>
+  <text x="52" y="548" font-size="13" fill="#57606a">peds24 is CC BY 4.0 plus Epic's MetaHuman licence: the bodies or their animation curves may not build, train or test AI models.</text>
+  <text x="52" y="568" font-size="13" fill="#57606a">Exploration, stills and video are allowed with attribution. Rocketbox is MIT; the 100STYLE clips are CC BY 4.0.</text>
+  <text x="52" y="588" font-size="13" fill="#57606a">For a dataset run the core with --pedestrians procedural; in the browser use ?crowd=0, the MIT mannequin bank.</text>
+  <text x="52" y="607" font-size="13" fill="#57606a">Labels identify class 23 and the key ped:api&lt;id&gt; (API walker) or ped:&lt;id&gt; (ambient).</text>
+</svg>

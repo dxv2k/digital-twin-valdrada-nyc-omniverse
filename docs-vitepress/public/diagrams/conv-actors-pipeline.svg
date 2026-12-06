@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 900" width="1180" height="900" role="img" aria-labelledby="t d">
+  <title id="t">One ATRK record, three drawings: recorded USD, live Omniverse and Unreal</title>
+  <desc id="d">The core writes 52-byte vehicle, 44-byte walker and 72-byte train-car records. The recorded export keys poses on a USD timeline, the live Omniverse client writes pooled prims every state through Fabric, and Unreal writes instanced meshes. Each keeps a different subset of the fields.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect width="1180" height="900" fill="#f6f8fa"/>
+  <g font-family="Helvetica, Arial, sans-serif" fill="#1f2328">
+    <text x="40" y="44" font-size="26" font-weight="700">One record, three drawings</text>
+    <text x="40" y="70" font-size="15" fill="#57606a">The record is the invariant. What a client does with its fields is not.</text>
+
+    <!-- source -->
+    <rect x="40" y="96" width="270" height="342" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="56" y="122" font-size="15" font-weight="700">Source: ATRK v1 frame block</text>
+    <text x="56" y="144" font-size="13" fill="#57606a">one blob per render.state;</text>
+    <text x="56" y="162" font-size="13" fill="#57606a">the same block in the file</text>
+
+    <text x="56" y="190" font-size="13" font-weight="700">vehicle, 52 B</text>
+    <text x="56" y="207" font-size="13">id 0 · xyz 4 · quat 16</text>
+    <text x="56" y="224" font-size="13">v 32 · spin 36 · steer 40</text>
+    <text x="56" y="241" font-size="13">bend 44 · lamps 48</text>
+    <text x="56" y="258" font-size="13">flags 49 · kind 50</text>
+
+    <text x="56" y="282" font-size="13" font-weight="700">walker, 44 B</text>
+    <text x="56" y="299" font-size="13">id · xyz · yaw 16 · v 20</text>
+    <text x="56" y="316" font-size="13">phase 24 · hz 28 · sxz 32</text>
+    <text x="56" y="333" font-size="13">sy 36 · amp 40 · pose 41</text>
+    <text x="56" y="350" font-size="13">pace 42</text>
+
+    <text x="56" y="374" font-size="13" font-weight="700">train car, 72 B</text>
+    <text x="56" y="391" font-size="13">id · xyz · yaw · trucks A/B</text>
+    <text x="56" y="408" font-size="13">roll · doors · v · kind</text>
+    <text x="56" y="424" font-size="13" fill="#57606a">add: kind, seed, col, variant</text>
+
+    <path d="M 310 150 L 338 150" stroke="#57606a" stroke-width="1.4" marker-end="url(#a)"/>
+    <path d="M 310 260 L 338 260" stroke="#57606a" stroke-width="1.4" marker-end="url(#a)"/>
+    <path d="M 310 370 L 338 370" stroke="#57606a" stroke-width="1.4" marker-end="url(#a)"/>
+
+    <!-- recorded -->
+    <rect x="340" y="96" width="268" height="342" rx="6" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="356" y="122" font-size="15" font-weight="700">Recorded USD export</text>
+    <text x="356" y="142" font-size="13" fill="#57606a">sim_to_usd + prototypes</text>
+    <text x="356" y="168" font-size="13">/Sim/Vehicles/V&lt;id&gt;</text>
+    <text x="356" y="185" font-size="13">/Sim/Pedestrians/P&lt;id&gt;</text>
+    <text x="356" y="202" font-size="13">translate + rotateY, 20 Hz</text>
+    <text x="356" y="219" font-size="13">1,200 samples (60 s)</text>
+    <text x="356" y="242" font-size="13">prototype ref; scale =</text>
+    <text x="356" y="259" font-size="13">recorded length / model</text>
+    <text x="356" y="276" font-size="13">length; width/height bbox</text>
+    <text x="356" y="293" font-size="13">paint per colour bucket</text>
+    <text x="356" y="316" font-size="13">walker body + walk/idle</text>
+    <text x="356" y="333" font-size="13">value clips from speed</text>
+    <text x="356" y="356" font-size="13" fill="#b62324">dropped: spin, steer, bend,</text>
+    <text x="356" y="373" font-size="13" fill="#b62324">lamps, sxz/sy; no trains</text>
+    <text x="356" y="392" font-size="13" fill="#57606a">7,158 prims, 18.4 MB</text>
+    <text x="356" y="408" font-size="13" fill="#57606a">100 vehicles, 60 walkers</text>
+    <text x="356" y="424" font-size="13" fill="#57606a">21 prototypes, 50 paints</text>
+
+    <!-- live -->
+    <rect x="620" y="96" width="268" height="342" rx="6" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="636" y="122" font-size="15" font-weight="700">Live Omniverse client</text>
+    <text x="636" y="142" font-size="13" fill="#57606a">actors.py → pools → Fabric</text>
+    <text x="636" y="168" font-size="13">/Sim/Vehicles/V&lt;id&gt; per</text>
+    <text x="636" y="185" font-size="13">kind + paint bucket</text>
+    <text x="636" y="202" font-size="13">/Sim/Walkers/W&lt;id&gt; per</text>
+    <text x="636" y="219" font-size="13">Rocketbox body</text>
+    <text x="636" y="242" font-size="13">xyz + quaternion, as is</text>
+    <text x="636" y="259" font-size="13">spin on every wheel;</text>
+    <text x="636" y="276" font-size="13">steer on W_FL / W_FR</text>
+    <text x="636" y="293" font-size="13">lamps → emissive colour</text>
+    <text x="636" y="310" font-size="13">66 joints; per-slot clip</text>
+    <text x="636" y="327" font-size="13">clock; sxz/sy each tick</text>
+    <text x="636" y="344" font-size="13">pose gate 1 mm / 0.01°</text>
+    <text x="636" y="367" font-size="13" fill="#b62324">dropped: bend; no trains;</text>
+    <text x="636" y="384" font-size="13" fill="#b62324">lamp change after first draw</text>
+    <text x="636" y="404" font-size="13" fill="#57606a">pool p50 7.75–8.8 ms</text>
+    <text x="636" y="420" font-size="13" fill="#57606a">joints 2.03 vs 15.3 ms</text>
+
+    <!-- UE -->
+    <rect x="900" y="96" width="240" height="342" rx="6" fill="#ffffff" stroke="#8c959f"/>
+    <text x="916" y="122" font-size="15" font-weight="700">Unreal 5 client</text>
+    <text x="916" y="142" font-size="13" fill="#57606a">ValdradaActors.cpp</text>
+    <text x="916" y="168" font-size="13">one instanced mesh per kind</text>
+    <text x="916" y="185" font-size="13">a slot per actor</text>
+    <text x="916" y="208" font-size="13">wheels: own meshes</text>
+    <text x="916" y="225" font-size="13">spin x, steer y</text>
+    <text x="916" y="248" font-size="13">lamp mask in instance</text>
+    <text x="916" y="265" font-size="13">M_client_lamp flashes</text>
+    <text x="916" y="288" font-size="13">photoreal crowd walkers</text>
+    <text x="916" y="305" font-size="13">trains: meshes or boxes</text>
+    <text x="916" y="328" font-size="13" fill="#b62324">dropped: bend; per-actor</text>
+    <text x="916" y="345" font-size="13" fill="#b62324">paint; signals skipped</text>
+    <text x="916" y="368" font-size="13">kinds from fleet.json,</text>
+    <text x="916" y="385" font-size="13">box fallback per kind</text>
+
+    <!-- fate table -->
+    <text x="40" y="474" font-size="17" font-weight="700">What happens to each field</text>
+
+    <g font-size="13">
+      <rect x="40" y="490" width="1100" height="34" fill="#eaeef2"/>
+      <text x="52" y="512" font-weight="700">record field</text>
+      <text x="270" y="512" font-weight="700">recorded USD</text>
+      <text x="560" y="512" font-weight="700">live Omniverse</text>
+      <text x="870" y="512" font-weight="700">Unreal 5</text>
+
+      <text x="52" y="550">x, y, z</text>
+      <text x="270" y="550">translate time sample, rounded 3 dp</text>
+      <text x="560" y="550">prim translate (Fabric/USD)</text>
+      <text x="870" y="550">instance transform</text>
+
+      <text x="52" y="578">quaternion</text>
+      <text x="270" y="578">rotateY = yaw only (2 dp)</text>
+      <text x="560" y="578">full quaternion, no turn</text>
+      <text x="870" y="578">full quaternion</text>
+
+      <text x="52" y="606">spin</text>
+      <text x="270" y="606" fill="#b62324">not drawn</text>
+      <text x="560" y="606">rotateX of each wheel, absolute angle</text>
+      <text x="870" y="606">wheel mesh rotated by spin</text>
+
+      <text x="52" y="634">steer</text>
+      <text x="270" y="634" fill="#b62324">not drawn</text>
+      <text x="560" y="634">rotateY of W_FL / W_FR</text>
+      <text x="870" y="634">front wheels steered</text>
+
+      <text x="52" y="662">bend</text>
+      <text x="270" y="662" fill="#b62324">not drawn</text>
+      <text x="560" y="662" fill="#b62324">not drawn (rigid body)</text>
+      <text x="870" y="662" fill="#b62324">not drawn</text>
+
+      <text x="52" y="690">lamps</text>
+      <text x="270" y="690" fill="#b62324">not drawn</text>
+      <text x="560" y="690">emissive roles, 1.5 / 2.3 Hz flash</text>
+      <text x="870" y="690">M_client_lamp per role</text>
+
+      <text x="52" y="718">flags / kind</text>
+      <text x="270" y="718">kind picks prototype + palette</text>
+      <text x="560" y="718">kind resolves the prototype layer</text>
+      <text x="870" y="718">kind picks the mesh and class</text>
+
+      <text x="52" y="746">walker sxz / sy</text>
+      <text x="270" y="746" fill="#b62324">not applied per actor</text>
+      <text x="560" y="746">root xformOp:scale every tick</text>
+      <text x="870" y="746">capsule scale; crowd body height</text>
+
+      <text x="52" y="774">train car record</text>
+      <text x="270" y="774" fill="#b62324">no prim</text>
+      <text x="560" y="774" fill="#b62324">no prim (block size only)</text>
+      <text x="870" y="774">rigid car mesh or box</text>
+    </g>
+    <line x1="40" y1="788" x2="1140" y2="788" stroke="#d0d7de"/>
+
+    <text x="40" y="818" font-size="14" fill="#57606a">The three drawings disagree about wheels and lamps: the recorded export freezes them, the live client animates them, and Unreal animates them in a material.</text>
+    <text x="40" y="842" font-size="14" fill="#57606a">They agree about the body pose and the actor identity: same ids, same kind table, same tile frame.</text>
+    <text x="40" y="878" font-size="13" fill="#8c959f">Sources: docs/specs/actor-tracks.md; core/tracks/format.mjs:35-68; tools/usd/sim_to_usd.py:392-452; tools/usd/omniverse/valdrada_omni/pools.py:583-720; ValdradaActors.cpp:387-429.</text>
+  </g>
+</svg>

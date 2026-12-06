@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 930" width="1140" height="930" role="img" aria-labelledby="t d">
+  <title id="t">One synchronous tick through the Omniverse renderer, with measured stage costs</title>
+  <desc id="d">Sequence from the core step through render.state, the reader queue, pool writes, render.capture, one Replicator step, annotator reads, plane conversion and render.result, with p50 milliseconds from the M1 and M2 runs.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#57606a"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1d4ed8"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#15803d"/></marker>
+  </defs>
+  <rect width="1140" height="930" fill="#f6f8fa"/>
+  <text x="28" y="32" font-family="Helvetica Neue, Arial, sans-serif" font-size="22" font-weight="700" fill="#1f2328">One synchronous tick, stage by stage</text>
+  <text x="28" y="54" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" fill="#57606a">1280 × 720 · RTX 3090 · Kit 106.5 · p50 milliseconds from the M1 vehicle run (200 measured ticks, k=1, AA off), the M1 walker run and the M2 readout.</text>
+  <text x="28" y="76" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#9f1239">The state labelled F carries step F+1's poses and precedes capture F+1 in the same tick (check_step0, 0.001 m);</text>
+  <text x="28" y="94" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#9f1239">capture F+1 draws that state; rgb/semantic are same-frame, the depth annotator is the caveat.</text>
+
+  <!-- lanes -->
+  <g stroke="#b1b8c0" stroke-width="1" stroke-dasharray="4 5">
+    <line x1="100" y1="118" x2="100" y2="900"/>
+    <line x1="290" y1="118" x2="290" y2="900"/>
+    <line x1="500" y1="118" x2="500" y2="900"/>
+    <line x1="720" y1="118" x2="720" y2="900"/>
+    <line x1="940" y1="118" x2="940" y2="900"/>
+  </g>
+  <g font-family="Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700" fill="#24292f" text-anchor="middle">
+    <text x="100" y="116">Node core</text>
+    <text x="290" y="116">link reader</text>
+    <text x="500" y="116">Kit main</text>
+    <text x="720" y="116">Replicator / RTX</text>
+    <text x="940" y="116">planes &amp; reply</text>
+  </g>
+
+  <!-- 1 core step -->
+  <rect x="38" y="142" width="124" height="42" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="100" y="159" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e3a8a" text-anchor="middle">core step</text>
+  <text x="100" y="176" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328" text-anchor="middle">dt = 0.05 s</text>
+
+  <!-- state -->
+  <line x1="100" y1="215" x2="286" y2="215" stroke="#1d4ed8" stroke-width="2" marker-end="url(#ab)"/>
+  <text x="106" y="201" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1e3a8a">render.state F</text>
+  <text x="106" y="232" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">ATRK blob 31.1 KiB</text>
+
+  <rect x="188" y="242" width="204" height="50" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="200" y="262" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#92400e">reader thread</text>
+  <text x="200" y="280" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">parse → queue Message</text>
+
+  <!-- pump -->
+  <line x1="290" y1="315" x2="496" y2="315" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="298" y="303" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">pump(0.05) drains</text>
+
+  <!-- pools -->
+  <rect x="388" y="330" width="324" height="72" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="400" y="350" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#166534">on_state → pools</text>
+  <text x="400" y="369" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">gather → 1 mm / 0.01° gate → write</text>
+  <text x="400" y="388" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">7.65 ms (veh) · 23.5 ms (walkers)</text>
+
+  <!-- capture request -->
+  <line x1="100" y1="438" x2="496" y2="438" stroke="#1d4ed8" stroke-width="2" marker-end="url(#ab)"/>
+  <rect x="104" y="400" width="272" height="32" fill="#f6f8fa"/>
+  <text x="106" y="414" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1e3a8a">render.capture F+1: camera, fov,</text>
+  <text x="106" y="429" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1e3a8a">1280 × 720, outputs in order</text>
+
+  <rect x="388" y="454" width="324" height="50" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="400" y="474" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#166534">on_capture</text>
+  <text x="400" y="492" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">frustum cull 1.5 ms · settle only on attach</text>
+
+  <!-- step -->
+  <line x1="500" y1="530" x2="712" y2="530" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="508" y="518" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">one step</text>
+
+  <rect x="586" y="548" width="268" height="86" rx="6" fill="#ffe4e6" stroke="#be123c" stroke-width="1.5"/>
+  <text x="598" y="568" font-family="Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#9f1239">rep.orchestrator.step(</text>
+  <text x="598" y="588" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">rt_subframes=k,</text>
+  <text x="598" y="606" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">pause_timeline=True, dt=0)</text>
+  <text x="598" y="626" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">79.4 ms p50 (k=1, AA off)</text>
+
+  <!-- read -->
+  <line x1="720" y1="662" x2="936" y2="662" stroke="#15803d" stroke-width="1.5" marker-end="url(#ag)"/>
+  <text x="728" y="650" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#166534">read annotators</text>
+
+  <rect x="832" y="676" width="272" height="92" rx="6" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.5"/>
+  <text x="844" y="696" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#4c1d95">AnnotatorCache / get_data</text>
+  <text x="844" y="715" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">M2 reads: rgb 1.0 · depth 1.1 · semantic 1.8</text>
+  <text x="844" y="733" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">instance 0.8 ms (legacy 364.7)</text>
+  <text x="844" y="751" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">read total 4.2 ms in M1 (no instance pass)</text>
+
+  <rect x="832" y="784" width="272" height="44" rx="6" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.5"/>
+  <text x="844" y="803" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#4c1d95">convert 9.1 ms: planes + codes</text>
+  <text x="844" y="820" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">rgba8 · depth_f32 · class_u8</text>
+
+  <!-- result -->
+  <line x1="940" y1="855" x2="104" y2="855" stroke="#1d4ed8" stroke-width="2" marker-end="url(#ab)"/>
+  <rect x="108" y="827" width="720" height="18" fill="#f6f8fa"/>
+  <text x="110" y="841" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1e3a8a">render.result: blobs in outputs order; labels in params; error only for an unserved output</text>
+
+  <rect x="38" y="866" width="330" height="44" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="50" y="884" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e3a8a">core: ground fill → world.tick returns</text>
+  <text x="50" y="901" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">fill 72 ms near / 6–8 s far (open risk)</text>
+
+  <rect x="388" y="866" width="716" height="44" rx="6" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.2"/>
+  <text x="400" y="884" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">capture 100.5 ms ≈ step 79.4 + cull 1.5 + read 4.2 + convert 9.1 + camera</text>
+  <text x="400" y="901" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">world.tick p50 216 / p95 334 ms (vehicles); 184.2 / 185.8 (walkers); labels +116 ms</text>
+</svg>

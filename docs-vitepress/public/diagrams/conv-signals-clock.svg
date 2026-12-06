@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 720" width="1180" height="720" role="img" aria-labelledby="t d">
+  <title id="t">The 40-second signal clock and the one byte it produces</title>
+  <desc id="d">A closed-form 40 s cycle on traffic.time gives each axis one of red, amber or green; the two states pack into four bits of a single byte per junction, and that byte is the only signal state a renderer receives each frame.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect width="1180" height="720" fill="#f6f8fa"/>
+  <g font-family="Helvetica, Arial, sans-serif" fill="#1f2328">
+    <text x="40" y="44" font-size="26" font-weight="700">A traffic signal is a clock, not a state machine</text>
+    <text x="40" y="70" font-size="15" fill="#57606a">signalState(t, servesEW) in client/src/sim/signals.js:1-17. No per-head state exists anywhere.</text>
+
+    <text x="40" y="108" font-size="17" font-weight="700">1. The cycle on the simulation clock (t = traffic.time, seconds)</text>
+
+    <!-- axis labels -->
+    <text x="40" y="150" font-size="14" font-weight="700">north-south</text>
+    <text x="40" y="170" font-size="13" fill="#57606a">servesEW = false</text>
+    <text x="40" y="242" font-size="14" font-weight="700">east-west</text>
+    <text x="40" y="262" font-size="13" fill="#57606a">servesEW = true</text>
+
+    <!-- time axis -->
+    <line x1="170" y1="300" x2="1100" y2="300" stroke="#8c959f" stroke-width="1.2"/>
+    <g font-size="13" fill="#57606a">
+      <text x="170" y="322" text-anchor="middle">0</text>
+      <text x="286" y="322" text-anchor="middle">5</text>
+      <text x="402" y="322" text-anchor="middle">10</text>
+      <text x="518" y="322" text-anchor="middle">15</text>
+      <text x="588" y="322" text-anchor="middle">18</text>
+      <text x="634" y="322" text-anchor="middle">20</text>
+      <text x="750" y="322" text-anchor="middle">25</text>
+      <text x="866" y="322" text-anchor="middle">30</text>
+      <text x="982" y="322" text-anchor="middle">35</text>
+      <text x="1052" y="322" text-anchor="middle">38</text>
+      <text x="1100" y="322" text-anchor="middle">40</text>
+    </g>
+    <g stroke="#8c959f" stroke-width="1">
+      <line x1="170" y1="294" x2="170" y2="306"/><line x1="286" y1="294" x2="286" y2="306"/>
+      <line x1="402" y1="294" x2="402" y2="306"/><line x1="518" y1="294" x2="518" y2="306"/>
+      <line x1="588" y1="294" x2="588" y2="306"/><line x1="634" y1="294" x2="634" y2="306"/>
+      <line x1="750" y1="294" x2="750" y2="306"/><line x1="866" y1="294" x2="866" y2="306"/>
+      <line x1="982" y1="294" x2="982" y2="306"/><line x1="1052" y1="294" x2="1052" y2="306"/>
+      <line x1="1100" y1="294" x2="1100" y2="306"/>
+    </g>
+
+    <!-- NS row: green 0-15, amber 15-18, red 18-40 -->
+    <rect x="170" y="128" width="348" height="30" rx="3" fill="#1a7f37" fill-opacity="0.85"/>
+    <text x="344" y="148" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">GREEN 0–15</text>
+    <rect x="518" y="128" width="70" height="30" rx="3" fill="#9a6700" fill-opacity="0.9"/>
+    <text x="553" y="148" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">AMBER</text>
+    <rect x="588" y="128" width="512" height="30" rx="3" fill="#b62324" fill-opacity="0.85"/>
+    <text x="844" y="148" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">RED 18–40</text>
+
+    <!-- EW row: red 0-20, green 20-35, amber 35-38, red 38-40 -->
+    <rect x="170" y="222" width="464" height="30" rx="3" fill="#b62324" fill-opacity="0.85"/>
+    <text x="402" y="242" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">RED 0–20</text>
+    <rect x="634" y="222" width="348" height="30" rx="3" fill="#1a7f37" fill-opacity="0.85"/>
+    <text x="808" y="242" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">GREEN 20–35</text>
+    <rect x="982" y="222" width="70" height="30" rx="3" fill="#9a6700" fill-opacity="0.9"/>
+    <text x="1017" y="242" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">AMBER</text>
+    <rect x="1052" y="222" width="48" height="30" rx="3" fill="#b62324" fill-opacity="0.85"/>
+
+    <text x="40" y="300" font-size="13" fill="#57606a">all-red</text>
+    <text x="40" y="316" font-size="13" fill="#57606a">18–20, 38–40</text>
+
+    <text x="40" y="366" font-size="17" font-weight="700">2. The state packed into one byte per signalised junction</text>
+
+    <!-- byte layout -->
+    <g transform="translate(40,384)">
+      <rect x="0" y="0" width="300" height="70" rx="4" fill="#ddf4ff" stroke="#0969da"/>
+      <rect x="0" y="0" width="75" height="70" fill="#ddf4ff" stroke="#0969da"/>
+      <rect x="75" y="0" width="75" height="70" fill="#ddf4ff" stroke="#0969da"/>
+      <rect x="150" y="0" width="150" height="70" fill="#f6f8fa" stroke="#8c959f"/>
+      <text x="37" y="26" text-anchor="middle" font-size="13" font-weight="700">bits 0–1</text>
+      <text x="37" y="47" text-anchor="middle" font-size="13">north-south</text>
+      <text x="37" y="62" text-anchor="middle" font-size="13" fill="#57606a">0R 1A 2G</text>
+      <text x="112" y="26" text-anchor="middle" font-size="13" font-weight="700">bits 2–3</text>
+      <text x="112" y="47" text-anchor="middle" font-size="13">east-west</text>
+      <text x="112" y="62" text-anchor="middle" font-size="13" fill="#57606a">0R 1A 2G</text>
+      <text x="225" y="32" text-anchor="middle" font-size="13" font-weight="700">bits 4–7</text>
+      <text x="225" y="52" text-anchor="middle" font-size="13" fill="#57606a">unused (0)</text>
+    </g>
+
+    <!-- examples -->
+    <g transform="translate(380,384)" font-family="Helvetica, Arial, sans-serif">
+      <rect x="0" y="0" width="330" height="70" rx="4" fill="#fff8c5" stroke="#9a6700"/>
+      <text x="14" y="24" font-size="13" font-weight="700">t = 10 s: NS G, EW R</text>
+      <text x="14" y="45" font-size="13">byte = 2 | (0 &lt;&lt; 2) = 0x02</text>
+      <text x="14" y="63" font-size="13" fill="#57606a">NS green, east-west stopped</text>
+      <rect x="350" y="0" width="330" height="70" rx="4" fill="#fff8c5" stroke="#9a6700"/>
+      <text x="364" y="24" font-size="13" font-weight="700">t = 25 s: NS R, EW G</text>
+      <text x="364" y="45" font-size="13">byte = 0 | (2 &lt;&lt; 2) = 0x08</text>
+      <text x="364" y="63" font-size="13" fill="#57606a">the other axis is served</text>
+    </g>
+
+    <path d="M 340 419 L 376 419" stroke="#57606a" stroke-width="1.4" marker-end="url(#a)"/>
+
+    <text x="40" y="506" font-size="17" font-weight="700">3. Where that byte lives in an ATRK frame block / render.state blob</text>
+    <g transform="translate(40,524)" font-family="Helvetica, Arial, sans-serif">
+      <rect x="0" y="0" width="120" height="56" rx="4" fill="#f6f8fa" stroke="#8c959f"/>
+      <text x="60" y="22" text-anchor="middle" font-size="13" font-weight="700">header</text>
+      <text x="60" y="41" text-anchor="middle" font-size="13" fill="#57606a">8 B: V P S C</text>
+      <rect x="126" y="0" width="150" height="56" rx="4" fill="#f6f8fa" stroke="#8c959f"/>
+      <text x="201" y="22" text-anchor="middle" font-size="13" font-weight="700">vehicles</text>
+      <text x="201" y="41" text-anchor="middle" font-size="13" fill="#57606a">V × 52 B</text>
+      <rect x="282" y="0" width="150" height="56" rx="4" fill="#f6f8fa" stroke="#8c959f"/>
+      <text x="357" y="22" text-anchor="middle" font-size="13" font-weight="700">walkers</text>
+      <text x="357" y="41" text-anchor="middle" font-size="13" fill="#57606a">P × 44 B</text>
+      <rect x="438" y="0" width="300" height="56" rx="4" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/>
+      <text x="588" y="22" text-anchor="middle" font-size="13" font-weight="700">signal bytes</text>
+      <text x="588" y="41" text-anchor="middle" font-size="13" fill="#57606a">S B, padded to 4 — order of header.signals.list</text>
+      <rect x="744" y="0" width="150" height="56" rx="4" fill="#f6f8fa" stroke="#8c959f"/>
+      <text x="819" y="22" text-anchor="middle" font-size="13" font-weight="700">train cars</text>
+      <text x="819" y="41" text-anchor="middle" font-size="13" fill="#57606a">C × 72 B</text>
+      <rect x="900" y="0" width="200" height="56" rx="4" fill="#ffffff" stroke="#8c959f" stroke-dasharray="4 3"/>
+      <text x="1000" y="22" text-anchor="middle" font-size="13" font-weight="700">one per listed junction</text>
+      <text x="1000" y="41" text-anchor="middle" font-size="13" fill="#57606a">S grows with the camera's range</text>
+    </g>
+
+    <text x="40" y="622" font-size="14" fill="#57606a">The byte says which phase is active, not which lens is lit: a renderer flashes blinkers and pedestrian countdowns itself.</text>
+    <text x="40" y="646" font-size="14" fill="#57606a">Pedestrian WALK follows the parallel axis: walkTimeLeft(t, servesEW) is &gt; 0 only while that axis is green.</text>
+    <text x="40" y="682" font-size="13" fill="#8c959f">Sources: client/src/sim/signals.js:1-22; client/src/sim/traffic.js:1014-1016, 2196-2201; core/tracks/format.mjs:36-57,100-104; core/tracks/recorder.mjs:121-123.</text>
+  </g>
+</svg>

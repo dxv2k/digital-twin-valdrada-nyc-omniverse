@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 900" width="1180" height="900" role="img" aria-labelledby="t d">
+  <title id="t">Semantic labels: the class mapping and the uid budget it has to fit</title>
+  <desc id="d">label_semantics.py writes one of 37 browser classes onto tile, tree, furniture and far prims through the SemanticsAPI, with a second Roof instance. The exported stage needs 137,774 semantic uids against a 65,533 limit; the live host releases roof_structure and the ground labels to fit, and the actor pools add their own labelled roots.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect width="1180" height="900" fill="#f6f8fa"/>
+  <g font-family="Helvetica, Arial, sans-serif" fill="#1f2328">
+    <text x="40" y="44" font-size="26" font-weight="700">Labels are a mapping and a budget</text>
+    <text x="40" y="70" font-size="15" fill="#57606a">The mapping is a pure function of the prim path. The budget is a property of how many instances Kit charges for.</text>
+
+    <!-- mapping -->
+    <text x="40" y="108" font-size="17" font-weight="700">1. The mapping (label_semantics.py)</text>
+
+    <rect x="40" y="122" width="660" height="196" rx="5" fill="#ffffff" stroke="#d0d7de"/>
+    <text x="56" y="146" font-size="14" font-weight="700">/World/Tiles/T*/ — the city layer</text>
+    <text x="56" y="170" font-size="13">Buildings/B#### and B####_Store → building</text>
+    <text x="56" y="188" font-size="13">Roof_* → building, plus the Roof instance</text>
+    <text x="56" y="208" font-size="13">Roads/R#### → road; Ground/Asphalt → road; Sidewalk → sidewalk; Curb → curb</text>
+    <text x="56" y="226" font-size="13">PaintWhite → road_marking; PaintYellow → lane_marking_yellow</text>
+    <text x="56" y="244" font-size="13">Grass → grass; Terrain → terrain</text>
+    <text x="56" y="262" font-size="13">RoofClutter/I_* and its prototypes → roof_structure (+ Roof rooftop_equipment)</text>
+    <text x="56" y="282" font-size="13" fill="#57606a">no crosswalk split: the tile paint soup is one white marking</text>
+    <text x="56" y="300" font-size="13" fill="#57606a">every child not matched is reported as an unknown path</text>
+
+    <rect x="40" y="330" width="660" height="150" rx="5" fill="#ffffff" stroke="#d0d7de"/>
+    <text x="56" y="354" font-size="14" font-weight="700">/World/Tiles/T*/Trees and Furniture — the pool tables</text>
+    <text x="56" y="378" font-size="13">trees: every instancer and prototype → vegetation</text>
+    <text x="56" y="398" font-size="13">furniture kind (name before “_”) → the browser's pool class, e.g.</text>
+    <text x="56" y="418" font-size="13">signalmast → traffic_signal; signalped → pedestrian_signal; lampcobra → street_light</text>
+    <text x="56" y="438" font-size="13">signpole / streetsign → street_sign; hydrant → hydrant; busshelter / foodcart → bus_shelter</text>
+    <text x="56" y="458" font-size="13">scaffold / viaductpier → scaffold; awning / stoop / fireescape / standpipe → building_appurtenance</text>
+
+    <rect x="40" y="492" width="660" height="128" rx="5" fill="#ffffff" stroke="#d0d7de"/>
+    <text x="56" y="516" font-size="14" font-weight="700">/World/Far — the skyline and the water</text>
+    <text x="56" y="540" font-size="13">Walls/* → building; Roofs/* → building; Terrain/* → terrain; Water/* → water</text>
+    <text x="56" y="562" font-size="13">all other furniture kinds → street_furniture (the fallback)</text>
+    <text x="56" y="584" font-size="13" fill="#57606a">the same name table the browser's segRender.js uses for its pools</text>
+    <text x="56" y="606" font-size="13" fill="#57606a">actor classes (car, bus, truck, pedestrian) come from the live pools, not this pass</text>
+
+    <!-- uid budget -->
+    <text x="740" y="108" font-size="17" font-weight="700">2. The uid budget</text>
+    <rect x="720" y="122" width="420" height="360" rx="5" fill="#ffffff" stroke="#d0d7de"/>
+    <text x="736" y="146" font-size="13" fill="#57606a">Kit's uid table stops at 65,533 (0xFFFD)</text>
+    <line x1="899" y1="168" x2="899" y2="430" stroke="#0969da" stroke-width="2" stroke-dasharray="6 4"/>
+
+    <!-- bars: 0..140k over 340 px from x=740 -->
+    <line x1="740" y1="170" x2="740" y2="452" stroke="#8c959f"/>
+    <text x="740" y="470" font-size="13" fill="#8c959f">0</text>
+    <text x="910" y="470" text-anchor="middle" font-size="13" fill="#8c959f">70k</text>
+    <text x="1080" y="470" text-anchor="middle" font-size="13" fill="#8c959f">140k</text>
+
+    <rect x="740" y="180" width="334" height="26" fill="#b62324" fill-opacity="0.85"/>
+    <text x="750" y="198" font-size="13" font-weight="700" fill="#ffffff">137,774 as exported</text>
+
+    <rect x="740" y="238" width="115" height="26" fill="#9a6700" fill-opacity="0.9"/>
+    <text x="740" y="232" font-size="13">47,368 after roof</text>
+
+    <rect x="740" y="296" width="111" height="26" fill="#9a6700" fill-opacity="0.9"/>
+    <text x="740" y="290" font-size="13">45,845 after ground</text>
+
+    <rect x="740" y="354" width="113" height="26" fill="#1a7f37" fill-opacity="0.9"/>
+    <text x="740" y="348" font-size="13">46,845 with pools</text>
+
+    <!-- limit line at 65,533 -> 159 px -->
+    <text x="906" y="424" font-size="13" fill="#0969da">65,533</text>
+
+    <text x="736" y="494" font-size="13">composition of the first bar:</text>
+    <text x="736" y="514" font-size="13">18,796 labelled prims + 118,978 PointInstancer instances</text>
+    <text x="736" y="534" font-size="13" fill="#b62324">roof_structure alone = 90,406 uids (314 prims)</text>
+    <text x="736" y="554" font-size="13" fill="#57606a">the live host releases it biggest-first; a prim that resists is deactivated</text>
+
+    <!-- pipeline -->
+    <text x="40" y="672" font-size="17" font-weight="700">3. Where the labels come from and where they are taken away</text>
+    <g transform="translate(40,688)" font-size="13">
+      <rect x="0" y="0" width="250" height="96" rx="4" fill="#ddf4ff" stroke="#0969da"/>
+      <text x="14" y="24" font-weight="700">source table</text>
+      <text x="14" y="46" fill="#57606a">37 CLASS_ROWS (segRender.js)</text>
+      <text x="14" y="66" fill="#57606a">exported verbatim to</text>
+      <text x="14" y="84" fill="#57606a">semantic_classes.json</text>
+
+      <rect x="270" y="0" width="240" height="96" rx="4" fill="#dafbe1" stroke="#1a7f37"/>
+      <text x="284" y="24" font-weight="700">authoring</text>
+      <text x="284" y="46" fill="#57606a">SemanticsAPI:Semantics</text>
+      <text x="284" y="66" fill="#57606a">semanticType “class”</text>
+      <text x="284" y="84" fill="#57606a">+ Roof instance on rooftops</text>
+
+      <rect x="540" y="0" width="240" height="96" rx="4" fill="#fff8c5" stroke="#9a6700"/>
+      <text x="554" y="24" font-weight="700">live budget fit</text>
+      <text x="554" y="46" fill="#57606a">release roof_structure</text>
+      <text x="554" y="66" fill="#57606a">then tile ground labels</text>
+      <text x="554" y="84" fill="#57606a">session layer only</text>
+
+      <rect x="810" y="0" width="320" height="96" rx="4" fill="#ffffff" stroke="#8c959f"/>
+      <text x="824" y="24" font-weight="700">result</text>
+      <text x="824" y="46" fill="#57606a">21 of 37 classes labelled in this stage</text>
+      <text x="824" y="66" fill="#57606a">ground filled by the core from the tiles</text>
+      <text x="824" y="84" fill="#57606a">actor classes added by the pools</text>
+    </g>
+    <path d="M 284 736 L 306 736" stroke="#57606a" stroke-width="1.4" marker-end="url(#a)"/>
+    <path d="M 554 736 L 576 736" stroke="#57606a" stroke-width="1.4" marker-end="url(#a)"/>
+    <path d="M 824 736 L 846 736" stroke="#57606a" stroke-width="1.4" marker-end="url(#a)"/>
+
+    <text x="40" y="834" font-size="14" fill="#57606a">The released labels are not lost geometry: they render as class 0, and the core's ground fill re-labels those pixels from the simulation's surface query.</text>
+    <text x="40" y="858" font-size="14" fill="#57606a">Curb, PaintWhite and PaintYellow keep their labels: the core's surface query has no class for them.</text>
+    <text x="40" y="888" font-size="13" fill="#8c959f">Sources: tools/usd/label_semantics.py:74-130,246-330; tools/usd/omniverse/scene.py:189-215,275-368,440-497; usd_census.md sections 4-6; uid_census.md.</text>
+  </g>
+</svg>

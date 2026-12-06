@@ -8,6 +8,13 @@ kind: how-to
 This writes the OpenUSD content both Omniverse paths read: `out/usd/scene.usda` for the GUI, plus the prototype layers
 the live renderer draws actors from. Run the steps in order; each writes files the next one reads.
 
+![Four export stages, from the sky texture and city tiles through labels and actor prototypes to the composed scene.usda](/diagrams/howto-hb-export-pipeline.svg)
+
+*The whole run at a glance. Sizes are `du -sh` on this checkout: city 258 MB, trees 44 MB, furniture 4.7 MB, far 181 MB,
+models 385 MB, vehicles 226 MB, walkers 289 MB; `scene.usda` itself is 18 KB because it references them. The footer is the
+census of the composed stage (`tools/usd/omniverse/usd_census.md`), including the 137,774 semantic uids that overflow
+Kit's table at startup.*
+
 ## Before you start
 
 - Node.js 22+, `uv`, and `npm install` at the repository root and in `client/`.
@@ -155,6 +162,12 @@ aerial `/Cam`. The command prints the counts it wrote, for example:
 ```text
 composed /media/ubuntu_data/self-project/valdrada/out/usd/scene.usda {'trees': 24, 'furn': 24, 'far': 44}
 ```
+
+![Aerial view of the composed block in Isaac Sim: textured facades, flat roofs, a green park strip and streets with vehicles](/img/howto/hb-exported-block.jpg)
+
+*What the composed stage looks like once Kit opens it: an aerial viewport capture from the Omniverse GUI session, camera
+`/Cam` (`f_Cam.png`). Textured facades, the park strip, streets and traffic are all present; this frame is the proof that
+steps 2–7 and the labelling produced a drawable block. It is a viewing-path capture, not an API frame.*
 
 ## 8. Check what exists before starting Kit
 

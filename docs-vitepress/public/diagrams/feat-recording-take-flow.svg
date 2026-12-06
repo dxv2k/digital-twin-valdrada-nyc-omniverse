@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 800" width="1100" height="800" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+<rect x="0" y="0" width="1100" height="800" fill="#f6f8fa"/>
+<text x="28" y="38" font-size="21" font-weight="bold" fill="#1f2328">Recording: two files, two consumers, one gap</text>
+<text x="28" y="62" font-size="14" fill="#57606a">A take freezes a camera and a body; a dataset freezes synchronized sensor planes. They are separate features with separate outputs</text>
+<defs><marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#8c959f"/></marker></defs>
+<rect x="28" y="86" width="500" height="196" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.5"/>
+<text x="42" y="110" font-size="15" font-weight="bold" fill="#1f2328">Take: World.start_take(actor) → stop_take(path)</text>
+<text x="42" y="132" font-size="13" fill="#1f2328">records a vehicle or walker; wrong_actor_type otherwise</text>
+<text x="42" y="152" font-size="13" fill="#1f2328">samples every dt &gt; 0 frame: camera pose + body pose</text>
+<text x="42" y="172" font-size="13" fill="#1f2328">stop_take resamples to 30 fps and returns JSON</text>
+<text x="42" y="192" font-size="13" fill="#1f2328">cam [x,y,z,qx,qy,qz,qw,fov_y], body [x,y,z,heading,speed,flags]</text>
+<text x="42" y="212" font-size="13" fill="#1f2328">written only when path is given; &lt; 2 samples → {frames: 0}</text>
+<rect x="560" y="86" width="512" height="196" rx="6" fill="#e8eef4" stroke="#8c959f" stroke-width="1.5"/>
+<text x="574" y="110" font-size="15" font-weight="bold" fill="#1f2328">Consumers of the take JSON</text>
+<text x="574" y="132" font-size="13" fill="#1f2328">page replay: client/src/game/control.js createReplay</text>
+<text x="574" y="152" font-size="13" fill="#1f2328">tools/ad/takes.mjs → tools/ad/record.mjs, export harvest</text>
+<text x="574" y="172" font-size="13" fill="#1f2328">tools/core/replay.mjs → Unreal renderer client</text>
+<text x="574" y="192" font-size="13" fill="#1f2328">Unreal Movie Render Queue / Blender Cycles offline</text>
+<text x="574" y="212" font-size="13" fill="#1f2328">Omniverse live replay: not served yet (M5)</text>
+<line x1="528" y1="184" x2="558" y2="184" stroke="#8c959f" stroke-width="2" marker-end="url(#a)"/>
+<rect x="28" y="312" width="500" height="210" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.5"/>
+<text x="42" y="336" font-size="15" font-weight="bold" fill="#1f2328">Dataset: PythonAPI/examples/data_collection</text>
+<text x="42" y="358" font-size="13" fill="#1f2328">sensor cameras listen(); world.tick() delivers the step</text>
+<text x="42" y="378" font-size="13" fill="#1f2328">record_sequence.py: RGB, depth, semantic, instance, labels</text>
+<text x="42" y="398" font-size="13" fill="#1f2328">one rig pose and one fov: the planes register pixel for pixel</text>
+<text x="42" y="418" font-size="13" fill="#1f2328">instance ids are stable while the object exists → track ids</text>
+<text x="42" y="438" font-size="13" fill="#1f2328">writes poses.jsonl, tracks.json, coco.json</text>
+<rect x="560" y="312" width="512" height="210" rx="6" fill="#e8eef4" stroke="#8c959f" stroke-width="1.5"/>
+<text x="574" y="336" font-size="15" font-weight="bold" fill="#1f2328">What lands on disk (record_sequence.py)</text>
+<text x="574" y="358" font-size="13" fill="#1f2328">rgb/000000.png      depth/000000.npy</text>
+<text x="574" y="378" font-size="13" fill="#1f2328">semantic/000000.png   instance/000000.png</text>
+<text x="574" y="398" font-size="13" fill="#1f2328">labels/000000.json   poses.jsonl</text>
+<text x="574" y="418" font-size="13" fill="#1f2328">tracks.json   coco.json</text>
+<text x="574" y="438" font-size="13" fill="#1f2328">The frame number is the join key, not 0..N-1.</text>
+<text x="574" y="458" font-size="13" fill="#1f2328">A real 20-frame Omniverse run:</text>
+<text x="574" y="478" font-size="13" fill="#1f2328">out/tutorial-drive-record/{rgb,semantic}/</text>
+<line x1="528" y1="410" x2="558" y2="410" stroke="#8c959f" stroke-width="2" marker-end="url(#a)"/>
+<rect x="28" y="556" width="1044" height="126" rx="6" fill="#ffffff" stroke="#8c959f" stroke-width="1.5"/>
+<text x="42" y="580" font-size="15" font-weight="bold" fill="#1f2328">Availability</text>
+<text x="42" y="602" font-size="13" fill="#1f2328">three.js/browser, Unreal 5 and Omniverse (M2) serve all five API cameras; Omniverse amodal is opt-in (--amodal-cuboid).</text>
+<text x="42" y="622" font-size="13" fill="#1f2328">Takes record in every backend because the core owns the recorder. Omniverse cannot replay a take live yet (M5); the Unreal replay tool</text>
+<text x="42" y="642" font-size="13" fill="#1f2328">and the offline export can.</text>
+<text x="28" y="769" font-size="13" fill="#57606a">Sources: PythonAPI/valdrada/world.py start_take/stop_take; client/src/api/bridge.js world.start_take/stop_take; client/src/game/control.js</text>
+<text x="28" y="786" font-size="13" fill="#57606a">TakeRecorder/createReplay; tools/core/replay.mjs; docs/specs/omniverse-renderer-proposal.md M5.</text>
+</svg>

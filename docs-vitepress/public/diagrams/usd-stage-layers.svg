@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" font-family="Inter, system-ui, -apple-system, Segoe UI, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#44505f"/>
+    </marker>
+    <marker id="arrow-dash" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#7a6a4a"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="820" fill="#ffffff"/>
+  <text x="36" y="38" font-size="24" font-weight="700" fill="#16202b">The composed OpenUSD stage</text>
+  <text x="36" y="64" font-size="14" fill="#44505f">One root layer, 24 tile payloads, four overlay/reference groups, a recorded take, and shared asset libraries.</text>
+
+  <!-- root -->
+  <rect x="30" y="100" width="210" height="140" rx="8" fill="#eef2f7" stroke="#5b6b7f" stroke-width="1.5"/>
+  <text x="45" y="128" font-size="18" font-weight="700" fill="#16202b">scene.usda</text>
+  <text x="45" y="151" font-size="13" fill="#33404e">root layer · 18.0 KB</text>
+  <text x="45" y="173" font-size="13" fill="#33404e">defaultPrim = /World</text>
+  <text x="45" y="195" font-size="13" fill="#33404e">/Cam · /Sun · /Sky</text>
+  <text x="45" y="217" font-size="13" fill="#33404e">start 0 · end 1199 · 20 fps</text>
+
+  <!-- city master -->
+  <rect x="310" y="100" width="260" height="100" rx="8" fill="#eaf4ea" stroke="#4d7a52" stroke-width="1.5"/>
+  <text x="324" y="126" font-size="17" font-weight="700" fill="#16202b">city/city.usda</text>
+  <text x="324" y="148" font-size="13" fill="#33404e">tile master · 13.7 KB</text>
+  <text x="324" y="169" font-size="13" fill="#33404e">24 payload arcs · 5×5 radius 2</text>
+  <text x="324" y="190" font-size="13" fill="#33404e">one translate per /World/Tiles/T*</text>
+
+  <!-- tile layers -->
+  <rect x="630" y="100" width="270" height="200" rx="8" fill="#eaf0fa" stroke="#4e6392" stroke-width="1.5"/>
+  <text x="645" y="126" font-size="17" font-weight="700" fill="#16202b">24 tile layers</text>
+  <text x="645" y="149" font-size="13" fill="#33404e">city/&lt;tx&gt;_&lt;tz&gt;.usda</text>
+  <text x="645" y="171" font-size="13" fill="#33404e">3.9–17.1 MB each · 258.4 MB</text>
+  <text x="645" y="197" font-size="13" fill="#33404e">/Tile → Buildings</text>
+  <text x="645" y="218" font-size="13" fill="#33404e">/Tile → Roads · Ground</text>
+  <text x="645" y="239" font-size="13" fill="#33404e">/Tile → RoofClutter · _Prototypes</text>
+  <text x="645" y="260" font-size="13" fill="#33404e">/Tile → Looks · Furniture</text>
+  <text x="645" y="283" font-size="12.5" fill="#6b4f2a">payload, not reference: unloadable</text>
+
+  <!-- overlays -->
+  <rect x="310" y="250" width="260" height="58" rx="7" fill="#f2edf8" stroke="#6b5b8c" stroke-width="1.4"/>
+  <text x="322" y="272" font-size="14.5" font-weight="700" fill="#16202b">Trees · overlay</text>
+  <text x="322" y="294" font-size="13" fill="#33404e">24 refs · 1.3 MB (+35.2 MB models)</text>
+
+  <rect x="310" y="316" width="260" height="58" rx="7" fill="#f2edf8" stroke="#6b5b8c" stroke-width="1.4"/>
+  <text x="322" y="338" font-size="14.5" font-weight="700" fill="#16202b">Furniture · overlay</text>
+  <text x="322" y="360" font-size="13" fill="#33404e">24 refs · 1.8 MB (+2.6 MB models)</text>
+
+  <rect x="310" y="382" width="260" height="70" rx="7" fill="#fdf1e8" stroke="#9a6a3c" stroke-width="1.4"/>
+  <text x="322" y="404" font-size="14.5" font-weight="700" fill="#16202b">Far · /World/Far/F&lt;key&gt;</text>
+  <text x="322" y="425" font-size="13" fill="#33404e">44 references · 180.7 MB</text>
+  <text x="322" y="441" font-size="13" fill="#33404e">Walls · Roofs · Terrain · Water</text>
+
+  <rect x="310" y="460" width="260" height="70" rx="7" fill="#fdf1e8" stroke="#9a6a3c" stroke-width="1.4"/>
+  <text x="322" y="482" font-size="14.5" font-weight="700" fill="#16202b">Sim · /Sim</text>
+  <text x="322" y="503" font-size="13" fill="#33404e">sim.usda · 18.4 MB · 1,200 frames</text>
+  <text x="322" y="519" font-size="13" fill="#33404e">100 vehicles · 60 peds · 44 signals</text>
+
+  <!-- links root -->
+  <line x1="240" y1="140" x2="305" y2="140" stroke="#44505f" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="240" y="124" font-size="12.5" fill="#44505f">references</text>
+
+  <path d="M240 170 H275 V495" fill="none" stroke="#44505f" stroke-width="1.6"/>
+  <path d="M275 279 H305" fill="none" stroke="#44505f" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M275 345 H305" fill="none" stroke="#44505f" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M275 417 H305" fill="none" stroke="#44505f" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M275 495 H305" fill="none" stroke="#44505f" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="279" y="218" font-size="12.5" fill="#44505f">refs ×4</text>
+
+  <!-- city to tiles -->
+  <line x1="570" y1="150" x2="625" y2="150" stroke="#44505f" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="575" y="142" font-size="12.5" fill="#44505f">payload</text>
+
+  <!-- overlays onto tiles -->
+  <line x1="570" y1="279" x2="628" y2="185" stroke="#7a6a4a" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#arrow-dash)"/>
+  <line x1="570" y1="345" x2="628" y2="205" stroke="#7a6a4a" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#arrow-dash)"/>
+
+  <!-- sim to models -->
+
+
+
+  <!-- asset libraries -->
+  <rect x="630" y="330" width="540" height="200" rx="8" fill="#f6f8fa" stroke="#9aa6b4" stroke-width="1.4"/>
+  <text x="645" y="356" font-size="16" font-weight="700" fill="#16202b">Shared asset libraries</text>
+  <text x="645" y="376" font-size="12.5" fill="#44505f">Sim references 17 vehicle + 42 pedestrian layers; live pools reuse them.</text>
+
+  <rect x="648" y="390" width="248" height="58" rx="6" fill="#ffffff" stroke="#b8c2ce"/>
+  <text x="660" y="412" font-size="13.5" font-weight="700" fill="#16202b">models/ · 385.4 MB</text>
+  <text x="660" y="433" font-size="12.5" fill="#33404e">144 layers · vehicles, peds, props</text>
+
+  <rect x="908" y="390" width="248" height="58" rx="6" fill="#ffffff" stroke="#b8c2ce"/>
+  <text x="920" y="412" font-size="13.5" font-weight="700" fill="#16202b">vehicles/ · 226.3 MB</text>
+  <text x="920" y="433" font-size="12.5" fill="#33404e">33 prototypes · /Vehicle · wheels</text>
+
+  <rect x="648" y="460" width="248" height="58" rx="6" fill="#ffffff" stroke="#b8c2ce"/>
+  <text x="660" y="482" font-size="13.5" font-weight="700" fill="#16202b">walkers/ · 289.2 MB</text>
+  <text x="660" y="503" font-size="12.5" fill="#33404e">49 Rocketbox UsdSkel layers</text>
+
+  <rect x="908" y="460" width="248" height="58" rx="6" fill="#ffffff" stroke="#b8c2ce"/>
+  <text x="920" y="482" font-size="13.5" font-weight="700" fill="#16202b">textures/ · 77.4 MB</text>
+  <text x="920" y="503" font-size="12.5" fill="#33404e">477 shared tile images</text>
+
+  <path d="M570 500 H605 V419 H648" fill="none" stroke="#44505f" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+  <text x="578" y="482" font-size="12" fill="#44505f">models</text>
+
+  <line x1="36" y1="568" x2="76" y2="568" stroke="#44505f" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="84" y="572" font-size="12.5" fill="#44505f">dashed = overlay or prototype reference, not a direct composition arc of the root stage</text>
+
+  <!-- live host -->
+  <rect x="30" y="590" width="1140" height="180" rx="8" fill="#fbf7ec" stroke="#a08b52" stroke-width="1.5"/>
+  <text x="46" y="618" font-size="17" font-weight="700" fill="#16202b">The live host edits only the session layer</text>
+  <text x="46" y="644" font-size="13.5" fill="#33404e">• release_recorded_sim() writes an explicit empty references list on /Sim; the recorded 100 vehicles, 60 pedestrians and 44 signals leave composition.</text>
+  <text x="46" y="666" font-size="13.5" fill="#33404e">• fit_semantic_budget() removes the roof_structure labels: 137,774 → 47,368 semantic uids.</text>
+  <text x="46" y="688" font-size="13.5" fill="#33404e">• release_ground_labels() removes road, sidewalk, grass and tile-terrain labels: 47,368 → 45,845 uids; the core fills those pixels from the simulation surface.</text>
+  <text x="46" y="710" font-size="13.5" fill="#33404e">• The pools then create /Sim/Vehicles and /Sim/Walkers beside the empty /Sim, each actor root one labelled uid (budgeted 800 + 200).</text>
+  <text x="46" y="738" font-size="13" fill="#6b5a36">Exported layers are unchanged: every release is a session-layer opinion. Re-open the files and the full 137,774-uid stage returns.</text>
+
+  <text x="36" y="800" font-size="12.5" fill="#6b7684">Measured with usd-core 0.26.11 on 2026-12-06. Sizes are bytes on disk (1 MB = 1,048,576 B); tile range is min–max of the 24 payloads.</text>
+</svg>

@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 660" width="1160" height="660" role="img" aria-labelledby="t d">
+  <title id="t">One simulation state, three renderers</title>
+  <desc id="d">The core actor table is projected by three renderers into pixels and labels; identity and pose come from the core, visibility from the renderer.</desc>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2d3748"/>
+    </marker>
+    <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2b6cb0"/>
+    </marker>
+    <style>
+      .bg { fill: #ffffff; }
+      .panel { fill: #f7fafc; stroke: #cbd5e0; stroke-width: 1.4; }
+      .card { fill: #ffffff; stroke: #cbd5e0; stroke-width: 1.2; }
+      .core { fill: #ebf8ff; stroke: #90cdf4; stroke-width: 1.2; }
+      .out { fill: #fffff0; stroke: #e2c275; stroke-width: 1.2; }
+      .h1 { font: 700 25px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .h2 { font: 700 16px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .h3 { font: 700 14px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .p { font: 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #2d3748; }
+      .s { font: 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5568; }
+      .mono { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #2d3748; }
+      .lab { font: 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5568; }
+      .white { fill: #ffffff; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1160" height="660"/>
+  <text class="h1" x="32" y="40">One record, three pictures</text>
+  <text class="p" x="32" y="66">The core decides what exists, where it is and what class it has. A renderer adds visibility, never identity.</text>
+
+  <!-- core panel -->
+  <rect class="panel" x="32" y="92" width="330" height="470" rx="10"/>
+  <text class="h2" x="52" y="120">Core actor table</text>
+  <text class="s" x="52" y="140">authoritative state, no pixels</text>
+
+  <rect class="core" x="50" y="158" width="294" height="110" rx="6"/>
+  <text class="h3" x="62" y="180">vehicle id 104 · vehicle.taxi2</text>
+  <text class="s" x="62" y="201">pose x, y, z + quaternion q</text>
+  <text class="s" x="62" y="220">speed 5.7 m/s · wheel spin, steer</text>
+  <text class="s" x="62" y="239">lamp byte: head, tail, brake, blinkers</text>
+
+  <rect class="core" x="50" y="280" width="294" height="110" rx="6"/>
+  <text class="h3" x="62" y="302">walker id 233 · Rocketbox body</text>
+  <text class="s" x="62" y="323">gait phase 0.37 cycle · 1.4 m/s</text>
+  <text class="s" x="62" y="342">scale sxz, sy · pose indices</text>
+  <text class="s" x="62" y="361">body and gait exist when hidden</text>
+
+  <rect class="core" x="50" y="402" width="294" height="82" rx="6"/>
+  <text class="h3" x="62" y="424">junction signal</text>
+  <text class="s" x="62" y="445">red / amber / green = f(traffic.time)</text>
+  <text class="s" x="62" y="464">not a stored per-signal object</text>
+
+  <text class="s" x="52" y="516">Actor ids survive a renderer swap.</text>
+  <text class="s" x="52" y="536">A hidden actor still has a record.</text>
+
+  <!-- renderers -->
+  <rect class="panel" x="424" y="92" width="356" height="470" rx="10"/>
+  <text class="h2" x="444" y="120">Renderer clients</text>
+  <text class="s" x="444" y="140">receives render.state frame N−1 + ATRK blob</text>
+
+  <rect class="card" x="442" y="158" width="320" height="92" rx="6"/>
+  <text class="h3" x="456" y="181">three.js browser client</text>
+  <text class="s" x="456" y="201">WebGL2 · page and packaged Electron host</text>
+  <text class="s" x="456" y="221">streams 512 m tiles and 128 m cells</text>
+
+  <rect class="card" x="442" y="266" width="320" height="92" rx="6"/>
+  <text class="h3" x="456" y="289">Unreal Engine 5</text>
+  <text class="s" x="456" y="309">ue_client plugin · the release renderer</text>
+  <text class="s" x="456" y="329">draws its resident city and actor slots</text>
+
+  <rect class="card" x="442" y="374" width="320" height="92" rx="6"/>
+  <text class="h3" x="456" y="397">NVIDIA Omniverse</text>
+  <text class="s" x="456" y="417">Isaac Sim 4.5 · Kit 106.5 · RTX</text>
+  <text class="s" x="456" y="437">static 24-tile USD block + far ring</text>
+
+  <rect class="card" x="442" y="482" width="320" height="72" rx="6"/>
+  <text class="mono" x="456" y="505">valdrada.render/0</text>
+  <text class="s" x="456" y="525">all three speak one framed protocol</text>
+
+  <!-- outputs -->
+  <rect class="panel" x="812" y="92" width="316" height="470" rx="10"/>
+  <text class="h2" x="832" y="120">Outputs per capture</text>
+  <text class="s" x="832" y="140">render.capture in; pixels + labels out</text>
+
+  <rect class="out" x="830" y="158" width="280" height="46" rx="5"/>
+  <text class="h3" x="842" y="178">rgb</text><text class="s" x="930" y="178">rgba8 beauty frame</text>
+  <rect class="out" x="830" y="212" width="280" height="46" rx="5"/>
+  <text class="h3" x="842" y="232">semantic</text><text class="s" x="930" y="232">class_u8 · one id per pixel</text>
+  <rect class="out" x="830" y="266" width="280" height="46" rx="5"/>
+  <text class="h3" x="842" y="286">instance</text><text class="s" x="930" y="286">rgba8 · encoded id</text>
+  <rect class="out" x="830" y="320" width="280" height="46" rx="5"/>
+  <text class="h3" x="842" y="340">depth</text><text class="s" x="930" y="340">depth_f32, metres</text>
+  <rect class="out" x="830" y="374" width="280" height="46" rx="5"/>
+  <text class="h3" x="842" y="394">labels</text><text class="s" x="930" y="394">boxes, keys, occlusion</text>
+
+  <text class="s" x="832" y="446">Visibility is a renderer observation:</text>
+  <text class="s" x="832" y="466">pixel extent, occlusion ratio, depth.</text>
+  <text class="s" x="832" y="486">Identity, class and 3D pose are core facts.</text>
+  <text class="s" x="832" y="506">No renderer → needs_renderer, not black.</text>
+  <text class="s" x="832" y="528">Class ids: one table, owned by the core.</text>
+  <text class="s" x="832" y="546">client/src/perception/segRender.js</text>
+
+  <!-- arrows -->
+  <line x1="362" y1="320" x2="420" y2="320" stroke="#2d3748" stroke-width="2.2" marker-end="url(#ar)"/>
+  <circle cx="392" cy="298" r="10" fill="#2d3748"/><text x="392" y="302" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif">1</text>
+
+  <line x1="780" y1="320" x2="808" y2="320" stroke="#2b6cb0" stroke-width="2.2" marker-end="url(#arb)"/>
+  <circle cx="795" cy="298" r="10" fill="#2b6cb0"/><text x="795" y="302" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif">2</text>
+
+  <!-- bottom band -->
+  <rect x="32" y="580" width="1096" height="58" rx="8" fill="#f0fff4" stroke="#9ae6b4" stroke-width="1.2"/>
+  <text class="h3" x="50" y="604">Core facts</text>
+  <text class="s" x="50" y="624">id, kind, class, 3D pose, speed, signal state</text>
+  <text class="h3" x="430" y="604">Renderer facts</text>
+  <text class="s" x="430" y="624">pixels, pixel box, occlusion, depth plane</text>
+  <text class="h3" x="800" y="604">When they disagree</text>
+  <text class="s" x="800" y="624">state wins; the image is a projection.</text>
+</svg>

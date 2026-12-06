@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 620" width="1120" height="620" role="img" aria-labelledby="t d">
+  <title id="t">What is running after the install and start recipe</title>
+  <desc id="d">A release executable or an Electron command starts one server process that hosts the core API on 127.0.0.1:2000 and renders the city; a Python client connects to that API. Three checks gate the first frame: the listening line, the world-ready line, and a real GPU name, then a client query returns a loaded junction and the first camera frame.</desc>
+  <defs>
+    <marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#57606a"/></marker>
+  </defs>
+  <rect width="1120" height="620" fill="#f6f8fa"/>
+  <text x="28" y="34" font-family="Helvetica Neue, Arial, sans-serif" font-size="23" font-weight="700" fill="#1f2328">What is running after step 1</text>
+  <text x="28" y="57" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" fill="#57606a">One process serves the API and renders the city; the Python client is a separate process that only talks to the API.</text>
+
+  <rect x="28" y="78" width="300" height="164" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="42" y="102" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e3a8a">Start command</text>
+  <text x="42" y="126" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">Valdrada.exe --port 2000</text>
+  <text x="42" y="144" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">  --res 1280x720</text>
+  <text x="42" y="162" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">  --pedestrians procedural</text>
+  <text x="42" y="186" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Linux source checkout:</text>
+  <text x="42" y="208" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">npx electron . --content ../Content</text>
+  <text x="42" y="228" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">without a display add --headless and Vulkan</text>
+
+  <line x1="328" y1="148" x2="366" y2="148" stroke="#57606a" stroke-width="1.6" marker-end="url(#ai)"/>
+
+  <rect x="370" y="78" width="360" height="164" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="384" y="102" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#166534">Server process</text>
+  <text x="384" y="126" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">core API  127.0.0.1:2000</text>
+  <text x="384" y="146" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Electron page + WebGL2/Vulkan renderer</text>
+  <text x="384" y="168" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">log line 1: listening on 127.0.0.1:2000</text>
+  <text x="384" y="188" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">log line 2: world ready in N s (api 0.1.0)</text>
+  <text x="384" y="210" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">first start compiles shaders for a minute or two</text>
+
+  <line x1="730" y1="148" x2="768" y2="148" stroke="#57606a" stroke-width="1.6" marker-end="url(#ai)"/>
+
+  <rect x="772" y="78" width="320" height="164" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="786" y="102" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#92400e">Python client</text>
+  <text x="786" y="126" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">pip install valdrada-0.1.0...whl numpy</text>
+  <text x="786" y="146" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">Client("127.0.0.1", 2000)</text>
+  <text x="786" y="166" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">.get_world()  # waits ready</text>
+  <text x="786" y="190" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">separate process; pure Python</text>
+  <text x="786" y="210" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">numpy is optional, but decode and draw need it</text>
+
+  <line x1="560" y1="242" x2="560" y2="286" stroke="#57606a" stroke-width="1.6" marker-end="url(#ai)"/>
+  <text x="572" y="272" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">after the process is up, run three checks</text>
+
+  <rect x="28" y="292" width="1064" height="126" rx="7" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.5"/>
+  <text x="42" y="316" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#6b21a8">Readiness gate: all three checks, in this order</text>
+  <text x="42" y="342" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">1. log says listening on 127.0.0.1:2000, then world ready in N s (api 0.1.0)</text>
+  <text x="42" y="364" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">2. get_server_info()["gpu"] names a real GPU; SwiftShader means software rendering</text>
+  <text x="42" y="386" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">3. map.geolocation_to_location(40.80955, -73.95905) plus get_junctions returns a junction</text>
+  <text x="42" y="406" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">an empty junction list is not an error: move the spectator and call wait_until_loaded()</text>
+
+  <line x1="560" y1="418" x2="560" y2="444" stroke="#57606a" stroke-width="1.6" marker-end="url(#ai)"/>
+
+  <rect x="28" y="450" width="1064" height="112" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="42" y="474" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#166534">First frame: the goal of this recipe</text>
+  <text x="42" y="500" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">a camera at a junction pose returns one frame; the tutorial script writes rgb.png and semantic.png</text>
+  <text x="42" y="522" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">look for loaded tiles around the camera: no missing road, no blank sky where buildings should be</text>
+  <text x="42" y="544" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">API-only core (tools/core/serve.mjs): sensors answer needs_renderer; map and actor calls still work</text>
+
+  <text x="28" y="596" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Sources: how-to/install-and-start.md; server/package.json; core API bridge; screenshot out/tutorial-frame/rgb.png from tutorial_frame.py.</text>
+</svg>

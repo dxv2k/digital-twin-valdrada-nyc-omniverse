@@ -9,8 +9,96 @@ export default withMermaid(defineConfig({
   cleanUrls: true,
   themeConfig: {
     search: { provider: 'local' },
-    nav: [{"text": "Tutorials", "link": "/tutorials/"}, {"text": "How-to guides", "link": "/how-to/"}, {"text": "Reference", "link": "/reference/"}, {"text": "Explanation", "link": "/explanation/"}],
+    nav: [{"text": "Features", "link": "/features/"}, {"text": "Tutorials", "link": "/tutorials/"}, {"text": "How-to guides", "link": "/how-to/"}, {"text": "Reference", "link": "/reference/"}, {"text": "Explanation", "link": "/explanation/"}],
     sidebar: {
+ "/features/": [
+ {
+  "text": "Features",
+  "items": [
+   {
+    "text": "Features",
+    "link": "/features/"
+   },
+   {
+    "text": "World and coverage",
+    "link": "/features/world-and-coverage"
+   },
+   {
+    "text": "Traffic",
+    "link": "/features/traffic"
+   },
+   {
+    "text": "Pedestrians",
+    "link": "/features/pedestrians"
+   },
+   {
+    "text": "Traffic signals",
+    "link": "/features/traffic-signals"
+   },
+   {
+    "text": "Cameras and sensors",
+    "link": "/features/cameras-and-sensors"
+   },
+   {
+    "text": "Depth",
+    "link": "/features/depth"
+   },
+   {
+    "text": "Semantic segmentation",
+    "link": "/features/semantic-segmentation"
+   },
+   {
+    "text": "Instance segmentation and object labels",
+    "link": "/features/instance-segmentation-and-labels"
+   },
+   {
+    "text": "Bounding boxes",
+    "link": "/features/bounding-boxes"
+   },
+   {
+    "text": "Weather and time of day",
+    "link": "/features/weather-and-time-of-day"
+   },
+   {
+    "text": "Map and routing",
+    "link": "/features/map-and-routing"
+   },
+   {
+    "text": "Synchronous mode and ticks",
+    "link": "/features/synchronous-mode-and-ticks"
+   },
+   {
+    "text": "Recording takes and datasets",
+    "link": "/features/recording"
+   },
+   {
+    "text": "Renderer backends",
+    "link": "/features/renderer-backends"
+   },
+   {
+    "text": "The Omniverse renderer",
+    "link": "/features/omniverse-renderer"
+   },
+   {
+    "text": "Ground classes",
+    "link": "/features/ground-classes"
+   },
+   {
+    "text": "Spectator and camera control",
+    "link": "/features/spectator-and-camera-control"
+   },
+   {
+    "text": "Diagnostics and timing",
+    "link": "/features/diagnostics-and-timing"
+   },
+   {
+    "text": "Configuration: flags and environment",
+    "link": "/features/configuration"
+   }
+  ]
+ }
+],
+
  "/tutorials/": [
   {
    "text": "Tutorials",
@@ -49,6 +137,10 @@ export default withMermaid(defineConfig({
     {
      "text": "Install and start the simulator",
      "link": "/how-to/install-and-start"
+    },
+    {
+     "text": "How to port a CARLA script to Valdrada",
+     "link": "/how-to/port-a-carla-script"
     },
     {
      "text": "Capture rgb, semantic and depth",
@@ -192,6 +284,22 @@ export default withMermaid(defineConfig({
     {
      "text": "Glossary",
      "link": "/reference/glossary"
+    },
+    {
+     "text": "Conversion tables",
+     "link": "/reference/conversion-tables"
+    },
+    {
+     "text": "CARLA and Valdrada API compared",
+     "link": "/reference/carla-vs-valdrada"
+    },
+    {
+     "text": "API behaviour per backend",
+     "link": "/reference/api-per-backend"
+    },
+    {
+     "text": "Omniverse client Python API",
+     "link": "/reference/omniverse-client-api"
     }
    ]
   }
@@ -207,6 +315,50 @@ export default withMermaid(defineConfig({
     {
      "text": "What Valdrada is and why",
      "link": "/explanation/what-and-why"
+    },
+    {
+     "text": "Architecture of the original system",
+     "link": "/explanation/original-architecture"
+    },
+    {
+     "text": "Architecture with Isaac Sim, Kit and Replicator",
+     "link": "/explanation/omniverse-architecture"
+    },
+    {
+     "text": "OpenUSD scene, primitives and labels",
+     "link": "/explanation/openusd-and-labels"
+    },
+    {
+     "text": "The Python API: design and call flows",
+     "link": "/explanation/api-design"
+    },
+    {
+     "text": "Conversion: From Valdrada to USD: overview",
+     "link": "/explanation/conversion/overview"
+    },
+    {
+     "text": "Conversion: Coordinate frames and units",
+     "link": "/explanation/conversion/coordinate-frames"
+    },
+    {
+     "text": "Conversion: Tile translation",
+     "link": "/explanation/conversion/tiles"
+    },
+    {
+     "text": "Conversion: Asset translation",
+     "link": "/explanation/conversion/assets"
+    },
+    {
+     "text": "Conversion: Traffic signals",
+     "link": "/explanation/conversion/traffic-signals"
+    },
+    {
+     "text": "Conversion: Actors",
+     "link": "/explanation/conversion/actors"
+    },
+    {
+     "text": "Conversion: Environment, materials and labels",
+     "link": "/explanation/conversion/environment-and-labels"
     },
     {
      "text": "The world model",

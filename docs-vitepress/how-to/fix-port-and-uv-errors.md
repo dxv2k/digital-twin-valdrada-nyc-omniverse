@@ -8,6 +8,12 @@ kind: how-to
 Three environment failures account for most lost time on this workstation: a port already held by an earlier run,
 `uv` refusing to start inside the repository, and the docs build failing on the same filesystem. Each has a short fix.
 
+![Decision flow for five environment errors, each mapped from the exact text to its cause and fix](/diagrams/howto-hb-port-uv-decision.svg)
+
+*Match the error text, not the tool name. The first two rows are runtime/network; rows 3 and 5 are the broken
+`/media/ubuntu_data/.venv` ancestor (`uv` and esbuild both walk into it before any project code runs); row 4 is a
+separate unreadable global `uv.toml`.*
+
 ## A port is already in use
 
 The checks refuse to share a core:

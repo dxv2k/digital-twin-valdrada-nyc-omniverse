@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" width="1000" height="500" role="img" aria-label="Semantic class plane, renderer labels, core ground fill and palette">
+  <rect width="1000" height="500" fill="#f6f8fa"/>
+  <style>
+    .t { font-family: 'DejaVu Sans', Arial, sans-serif; fill: #1b2430; }
+    .h { font-family: 'DejaVu Sans', Arial, sans-serif; font-weight: bold; fill: #1b2430; }
+    .m { font-family: 'DejaVu Sans Mono', monospace; fill: #24303d; }
+    .box { fill: #ffffff; stroke: #5b6b7d; stroke-width: 1.5; rx: 8; }
+    .accent { fill: #e8f0fb; stroke: #2f5f9e; stroke-width: 1.5; rx: 8; }
+    .warn { fill: #fff4e5; stroke: #b26a00; stroke-width: 1.5; rx: 8; }
+    .arrow { stroke: #2f5f9e; stroke-width: 2; fill: none; marker-end: url(#a); }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2f5f9e"/>
+    </marker>
+  </defs>
+  <text class="h" x="30" y="34" font-size="21">A semantic pixel is one class id</text>
+  <text class="t" x="30" y="57" font-size="14">The plane is uint8, 0–36, not a colour image; colour is a palette applied for people.</text>
+
+  <rect class="box" x="26" y="76" width="250" height="170"/>
+  <text class="h" x="44" y="104" font-size="15">Renderer</text>
+  <text class="t" x="44" y="130" font-size="13">Draws a class byte per pixel for</text>
+  <text class="t" x="44" y="150" font-size="13">what it labelled: things and any</text>
+  <text class="t" x="44" y="170" font-size="13">ground it kept. Pixels it did not</text>
+  <text class="t" x="44" y="190" font-size="13">label are 0 (unlabeled).</text>
+  <text class="m" x="44" y="220" font-size="13">class_u8</text>
+
+  <rect class="accent" x="300" y="76" width="330" height="170"/>
+  <text class="h" x="318" y="104" font-size="15">Core ground fill (when opted in)</text>
+  <text class="t" x="318" y="130" font-size="13">Reads only pixels whose class is 0,</text>
+  <text class="t" x="318" y="150" font-size="13">projects each through the frame's depth</text>
+  <text class="t" x="318" y="170" font-size="13">onto the simulation's surface, and writes</text>
+  <text class="t" x="318" y="190" font-size="13">the surface kind: asphalt → road, etc.</text>
+  <text class="t" x="318" y="216" font-size="13">Roofs, ledges and sky stay 0.</text>
+  <text class="t" x="318" y="236" font-size="13">Never overwrites a renderer's label.</text>
+
+  <rect class="box" x="654" y="76" width="320" height="170"/>
+  <text class="h" x="672" y="104" font-size="15">Client</text>
+  <text class="m" x="672" y="130" font-size="13">sem = image.to_numpy()  # uint8</text>
+  <text class="t" x="672" y="156" font-size="13">Read ids, count shares, or call</text>
+  <text class="m" x="672" y="178" font-size="13">colorize(classes)</text>
+  <text class="t" x="672" y="202" font-size="13">with the table from</text>
+  <text class="m" x="672" y="224" font-size="13">world.get_semantic_classes()</text>
+
+  <path class="arrow" d="M276,150 L298,150"/>
+  <path class="arrow" d="M630,150 L652,150"/>
+
+  <rect class="box" x="26" y="270" width="948" height="206"/>
+  <text class="h" x="46" y="300" font-size="16">What the classes mean</text>
+  <text class="t" x="46" y="326" font-size="14">Things (18 ids) get instance codes and labels: building, vegetation, car, bus, truck, bicycle, pedestrian, traffic_signal,</text>
+  <text class="t" x="46" y="346" font-size="14">pedestrian_signal, street_sign, street_light, hydrant, street_furniture, bus_shelter, subway_entrance, scaffold,</text>
+  <text class="t" x="46" y="366" font-size="14">building_appurtenance, roof_structure. Stuff classes (road, sidewalk, terrain, …) have no instance id.</text>
+  <text class="t" x="46" y="394" font-size="14">0 = unlabeled: no renderer label and no ground answer, or a label the renderer released (for example roof_structure</text>
+  <text class="t" x="46" y="414" font-size="14">on Omniverse's 24-tile stage, which exceeds the semantic uid budget). 1 = sky: background with no geometry behind it.</text>
+  <text class="t" x="46" y="442" font-size="14">Class ids are Cityscapes-compatible where the class is shared; the full 37-row table and each class's owner are in the</text>
+  <text class="t" x="46" y="462" font-size="14">reference, not here.</text>
+</svg>

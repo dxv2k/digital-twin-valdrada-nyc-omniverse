@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" font-family="Inter, system-ui, -apple-system, Segoe UI, sans-serif">
+  <rect width="1200" height="900" fill="#ffffff"/>
+  <text x="36" y="38" font-size="24" font-weight="700" fill="#16202b">The prim hierarchy</text>
+  <text x="36" y="63" font-size="14" fill="#44505f">Descendant counts in the composed stage, with the prim type that carries each node. Four levels explain almost all of it.</text>
+
+  <!-- connector spine -->
+  <line x1="20" y1="105" x2="20" y2="778" stroke="#9aa6b4" stroke-width="1.5"/>
+  <line x1="20" y1="105" x2="36" y2="105" stroke="#9aa6b4" stroke-width="1.5"/>
+  <line x1="20" y1="145" x2="36" y2="145" stroke="#9aa6b4" stroke-width="1.5"/>
+  <line x1="20" y1="480" x2="36" y2="480" stroke="#9aa6b4" stroke-width="1.5"/>
+  <line x1="20" y1="650" x2="36" y2="650" stroke="#9aa6b4" stroke-width="1.5"/>
+
+  <!-- world -->
+  <rect x="36" y="78" width="1128" height="54" rx="7" fill="#eef2f7" stroke="#5b6b7f" stroke-width="1.5"/>
+  <text x="52" y="101" font-size="18" font-weight="700" fill="#16202b">/World</text>
+  <text x="130" y="101" font-size="14" fill="#33404e">Xform</text>
+  <text x="1134" y="101" font-size="17" font-weight="700" fill="#16202b" text-anchor="end">91,847</text>
+  <text x="52" y="121" font-size="12.5" fill="#44505f">defaultPrim · references city/city.usda · /Sim, /Cam, /Sun and /Sky are siblings of /World, not children</text>
+
+  <!-- tiles -->
+  <rect x="36" y="145" width="1128" height="325" rx="8" fill="#f5f9fd" stroke="#6c88a8" stroke-width="1.5"/>
+  <text x="54" y="173" font-size="17" font-weight="700" fill="#16202b">/World/Tiles</text>
+  <text x="178" y="173" font-size="13.5" fill="#33404e">Xform · 24 payloads · tile origin translate · 54,812 prims</text>
+
+  <!-- 24 tile cells -->
+  <g font-size="12.5" fill="#16202b">
+    <g>
+      <rect x="54" y="188" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="64" y="204" font-weight="700">T0_n7</text><text x="216" y="204" text-anchor="end" fill="#44505f">200</text><text x="64" y="219" font-size="11.5" fill="#6b7684">empty corner</text>
+      <rect x="234" y="188" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="244" y="204" font-weight="700">T0_n6</text><text x="396" y="204" text-anchor="end" fill="#44505f">1,106</text><text x="244" y="219" font-size="11.5" fill="#6b7684">inner block</text>
+      <rect x="414" y="188" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="424" y="204" font-weight="700">T0_n5</text><text x="576" y="204" text-anchor="end" fill="#44505f">2,206</text><text x="424" y="219" font-size="11.5" fill="#6b7684">street wall</text>
+      <rect x="594" y="188" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="604" y="204" font-weight="700">T0_n4</text><text x="756" y="204" text-anchor="end" fill="#44505f">2,726</text><text x="604" y="219" font-size="11.5" fill="#6b7684">corner block</text>
+      <rect x="774" y="188" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="784" y="204" font-weight="700">T1_n8</text><text x="936" y="204" text-anchor="end" fill="#44505f">820</text><text x="784" y="219" font-size="11.5" fill="#6b7684">edge tile</text>
+      <rect x="954" y="188" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="964" y="204" font-weight="700">T1_n7</text><text x="1116" y="204" text-anchor="end" fill="#44505f">1,427</text><text x="964" y="219" font-size="11.5" fill="#6b7684">edge tile</text>
+    </g>
+    <g>
+      <rect x="54" y="232" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="64" y="248" font-weight="700">T1_n6</text><text x="216" y="248" text-anchor="end" fill="#44505f">1,530</text><text x="64" y="263" font-size="11.5" fill="#6b7684">inner block</text>
+      <rect x="234" y="232" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="244" y="248" font-weight="700">T1_n5</text><text x="396" y="248" text-anchor="end" fill="#44505f">1,878</text><text x="244" y="263" font-size="11.5" fill="#6b7684">street wall</text>
+      <rect x="414" y="232" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="424" y="248" font-weight="700">T1_n4</text><text x="576" y="248" text-anchor="end" fill="#44505f">2,825</text><text x="424" y="263" font-size="11.5" fill="#6b7684">corner block</text>
+      <rect x="594" y="232" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="604" y="248" font-weight="700">T2_n8</text><text x="756" y="248" text-anchor="end" fill="#44505f">2,015</text><text x="604" y="263" font-size="11.5" fill="#6b7684">edge tile</text>
+      <rect x="774" y="232" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="784" y="248" font-weight="700">T2_n7</text><text x="936" y="248" text-anchor="end" fill="#44505f">2,182</text><text x="784" y="263" font-size="11.5" fill="#6b7684">edge tile</text>
+      <rect x="954" y="232" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="964" y="248" font-weight="700">T2_n6</text><text x="1116" y="248" text-anchor="end" fill="#44505f">2,485</text><text x="964" y="263" font-size="11.5" fill="#6b7684">centre of block</text>
+    </g>
+    <g>
+      <rect x="54" y="276" width="172" height="38" rx="4" fill="#f3f7ec" stroke="#9aac86"/><text x="64" y="292" font-weight="700">T2_n5</text><text x="216" y="292" text-anchor="end" fill="#44505f">2,976</text><text x="64" y="307" font-size="11.5" fill="#6b7684">largest uid tile</text>
+      <rect x="234" y="276" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="244" y="292" font-weight="700">T2_n4</text><text x="396" y="292" text-anchor="end" fill="#44505f">1,754</text><text x="244" y="307" font-size="11.5" fill="#6b7684">corner block</text>
+      <rect x="414" y="276" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="424" y="292" font-weight="700">T3_n8</text><text x="576" y="292" text-anchor="end" fill="#44505f">1,460</text><text x="424" y="307" font-size="11.5" fill="#6b7684">edge tile</text>
+      <rect x="594" y="276" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="604" y="292" font-weight="700">T3_n7</text><text x="756" y="292" text-anchor="end" fill="#44505f">2,545</text><text x="604" y="307" font-size="11.5" fill="#6b7684">edge tile</text>
+      <rect x="774" y="276" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="784" y="292" font-weight="700">T3_n6</text><text x="936" y="292" text-anchor="end" fill="#44505f">3,284</text><text x="784" y="307" font-size="11.5" fill="#6b7684">inner block</text>
+      <rect x="954" y="276" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="964" y="292" font-weight="700">T3_n5</text><text x="1116" y="292" text-anchor="end" fill="#44505f">3,244</text><text x="964" y="307" font-size="11.5" fill="#6b7684">street wall</text>
+    </g>
+    <g>
+      <rect x="54" y="320" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="64" y="336" font-weight="700">T3_n4</text><text x="216" y="336" text-anchor="end" fill="#44505f">1,721</text><text x="64" y="351" font-size="11.5" fill="#6b7684">corner block</text>
+      <rect x="234" y="320" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="244" y="336" font-weight="700">T4_n8</text><text x="396" y="336" text-anchor="end" fill="#44505f">4,196</text><text x="244" y="351" font-size="11.5" fill="#6b7684">largest tile</text>
+      <rect x="414" y="320" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="424" y="336" font-weight="700">T4_n7</text><text x="576" y="336" text-anchor="end" fill="#44505f">3,314</text><text x="424" y="351" font-size="11.5" fill="#6b7684">edge tile</text>
+      <rect x="594" y="320" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="604" y="336" font-weight="700">T4_n6</text><text x="756" y="336" text-anchor="end" fill="#44505f">3,597</text><text x="604" y="351" font-size="11.5" fill="#6b7684">inner block</text>
+      <rect x="774" y="320" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="784" y="336" font-weight="700">T4_n5</text><text x="936" y="336" text-anchor="end" fill="#44505f">2,626</text><text x="784" y="351" font-size="11.5" fill="#6b7684">inner block</text>
+      <rect x="954" y="320" width="172" height="38" rx="4" fill="#ffffff" stroke="#c3cfdb"/><text x="964" y="336" font-weight="700">T4_n4</text><text x="1116" y="336" text-anchor="end" fill="#44505f">2,694</text><text x="964" y="351" font-size="11.5" fill="#6b7684">corner block</text>
+    </g>
+  </g>
+
+  <!-- tile groups -->
+  <text x="54" y="382" font-size="13" font-weight="700" fill="#44505f">One tile's group nodes (summed over all 24 tiles):</text>
+  <g>
+    <rect x="54" y="392" width="128" height="56" rx="5" fill="#ffffff" stroke="#b8c8d8"/><text x="62" y="409" font-size="12.5" font-weight="700">Buildings</text><text x="62" y="424" font-size="11.5" fill="#6b7684">Xform · Mesh</text><text x="174" y="440" font-size="15" font-weight="700" text-anchor="end">7,408</text>
+    <rect x="190" y="392" width="128" height="56" rx="5" fill="#ffffff" stroke="#b8c8d8"/><text x="198" y="409" font-size="12.5" font-weight="700">Ground</text><text x="198" y="424" font-size="11.5" fill="#6b7684">Xform · Mesh</text><text x="310" y="440" font-size="15" font-weight="700" text-anchor="end">165</text>
+    <rect x="326" y="392" width="128" height="56" rx="5" fill="#ffffff" stroke="#b8c8d8"/><text x="334" y="409" font-size="12.5" font-weight="700">Roads</text><text x="334" y="424" font-size="11.5" fill="#6b7684">Xform · Mesh</text><text x="446" y="440" font-size="15" font-weight="700" text-anchor="end">1,428</text>
+    <rect x="462" y="392" width="128" height="56" rx="5" fill="#ffffff" stroke="#b8c8d8"/><text x="470" y="409" font-size="12.5" font-weight="700">Trees</text><text x="470" y="424" font-size="11.5" fill="#6b7684">PointInstancer</text><text x="582" y="440" font-size="15" font-weight="700" text-anchor="end">6,004</text>
+    <rect x="598" y="392" width="128" height="56" rx="5" fill="#ffffff" stroke="#b8c8d8"/><text x="606" y="409" font-size="12.5" font-weight="700">Furniture</text><text x="606" y="424" font-size="11.5" fill="#6b7684">PointInstancer</text><text x="718" y="440" font-size="15" font-weight="700" text-anchor="end">10,347</text>
+    <rect x="734" y="392" width="128" height="56" rx="5" fill="#ffffff" stroke="#b8c8d8"/><text x="742" y="409" font-size="12.5" font-weight="700">RoofClutter</text><text x="742" y="424" font-size="11.5" fill="#6b7684">PointInstancer</text><text x="854" y="440" font-size="15" font-weight="700" text-anchor="end">157</text>
+    <rect x="870" y="392" width="128" height="56" rx="5" fill="#ffffff" stroke="#b8c8d8"/><text x="878" y="409" font-size="12.5" font-weight="700">_Prototypes</text><text x="878" y="424" font-size="11.5" fill="#6b7684">Cube · Cylinder</text><text x="990" y="440" font-size="15" font-weight="700" text-anchor="end">406</text>
+    <rect x="1006" y="392" width="140" height="56" rx="5" fill="#ffffff" stroke="#b8c8d8"/><text x="1014" y="409" font-size="12.5" font-weight="700">Looks</text><text x="1014" y="424" font-size="11.5" fill="#6b7684">Scope · Material</text><text x="1138" y="440" font-size="15" font-weight="700" text-anchor="end">28,682</text>
+  </g>
+  <text x="54" y="462" font-size="11.5" fill="#6b7684">Group sum 54,597; the remaining 215 prims are the 24 tile roots and direct children. Each tile payloads its own layer.</text>
+
+  <!-- far -->
+  <rect x="36" y="482" width="1128" height="155" rx="8" fill="#fdf7f0" stroke="#b08a5e" stroke-width="1.5"/>
+  <text x="54" y="510" font-size="17" font-weight="700" fill="#16202b">/World/Far</text>
+  <text x="170" y="510" font-size="13.5" fill="#33404e">Xform · 44 referenced F&lt;key&gt; nodes · 2,048 m tiles · 37,034 prims</text>
+  <text x="1134" y="510" font-size="12.5" fill="#6b5a36" text-anchor="end">reference, not payload</text>
+  <g>
+    <rect x="54" y="528" width="198" height="74" rx="5" fill="#ffffff" stroke="#d0b693"/><text x="64" y="550" font-size="13.5" font-weight="700">Walls</text><text x="64" y="570" font-size="12" fill="#6b7684">Xform · Mesh</text><text x="240" y="590" font-size="17" font-weight="700" text-anchor="end">7,277</text>
+    <rect x="262" y="528" width="198" height="74" rx="5" fill="#ffffff" stroke="#d0b693"/><text x="272" y="550" font-size="13.5" font-weight="700">Roofs</text><text x="272" y="570" font-size="12" fill="#6b7684">Mesh</text><text x="448" y="590" font-size="17" font-weight="700" text-anchor="end">43</text>
+    <rect x="470" y="528" width="198" height="74" rx="5" fill="#ffffff" stroke="#d0b693"/><text x="480" y="550" font-size="13.5" font-weight="700">Terrain</text><text x="480" y="570" font-size="12" fill="#6b7684">Mesh</text><text x="656" y="590" font-size="17" font-weight="700" text-anchor="end">44</text>
+    <rect x="678" y="528" width="198" height="74" rx="5" fill="#ffffff" stroke="#d0b693"/><text x="688" y="550" font-size="13.5" font-weight="700">Water</text><text x="688" y="570" font-size="12" fill="#6b7684">Mesh</text><text x="864" y="590" font-size="17" font-weight="700" text-anchor="end">33</text>
+    <rect x="886" y="528" width="260" height="74" rx="5" fill="#ffffff" stroke="#d0b693"/><text x="896" y="550" font-size="13.5" font-weight="700">Looks</text><text x="896" y="570" font-size="12" fill="#6b7684">Scope · Material</text><text x="1134" y="590" font-size="17" font-weight="700" text-anchor="end">29,372</text>
+  </g>
+  <text x="54" y="622" font-size="11.5" fill="#6b7684">Far groups sum 36,769; the remaining 265 prims are the 44 F* roots and their direct children. The ring is 44 layers, 180.7 MB on disk.</text>
+
+  <!-- sim -->
+  <rect x="36" y="652" width="1128" height="128" rx="8" fill="#f3f7ec" stroke="#7d9a62" stroke-width="1.5"/>
+  <text x="54" y="679" font-size="17" font-weight="700" fill="#16202b">/Sim</text>
+  <text x="120" y="679" font-size="13.5" fill="#33404e">Xform · recorded take, 0–1199 at 20 Hz · 7,158 prims</text>
+  <text x="1134" y="679" font-size="12.5" fill="#4d6b36" text-anchor="end">live host empties this reference</text>
+  <g>
+    <rect x="54" y="694" width="206" height="62" rx="5" fill="#ffffff" stroke="#b3c7a0"/><text x="64" y="715" font-size="13" font-weight="700">Vehicles</text><text x="64" y="734" font-size="11.5" fill="#6b7684">Xform · 100 actors</text><text x="248" y="748" font-size="16" font-weight="700" text-anchor="end">3,461</text>
+    <rect x="272" y="694" width="206" height="62" rx="5" fill="#ffffff" stroke="#b3c7a0"/><text x="282" y="715" font-size="13" font-weight="700">Pedestrians</text><text x="282" y="734" font-size="11.5" fill="#6b7684">SkelRoot · 60 actors</text><text x="466" y="748" font-size="16" font-weight="700" text-anchor="end">2,771</text>
+    <rect x="490" y="694" width="206" height="62" rx="5" fill="#ffffff" stroke="#b3c7a0"/><text x="500" y="715" font-size="13" font-weight="700">Prototypes</text><text x="500" y="734" font-size="11.5" fill="#6b7684">Xform · 21 prototypes</text><text x="684" y="748" font-size="16" font-weight="700" text-anchor="end">763</text>
+    <rect x="708" y="694" width="206" height="62" rx="5" fill="#ffffff" stroke="#b3c7a0"/><text x="718" y="715" font-size="13" font-weight="700">Signals</text><text x="718" y="734" font-size="11.5" fill="#6b7684">Sphere · 44 heads</text><text x="902" y="748" font-size="16" font-weight="700" text-anchor="end">45</text>
+    <rect x="926" y="694" width="220" height="62" rx="5" fill="#ffffff" stroke="#b3c7a0"/><text x="936" y="715" font-size="13" font-weight="700">Materials</text><text x="936" y="734" font-size="11.5" fill="#6b7684">Material · Shader</text><text x="1134" y="748" font-size="16" font-weight="700" text-anchor="end">117</text>
+  </g>
+
+  <!-- lights and camera -->
+  <rect x="36" y="798" width="360" height="46" rx="6" fill="#eef2f7" stroke="#5b6b7f" stroke-width="1.4"/>
+  <text x="50" y="818" font-size="14" font-weight="700">/Cam</text><text x="112" y="818" font-size="13">Camera · 18 mm · 0.5–20,000 m</text><text x="382" y="818" font-size="13" font-weight="700" text-anchor="end">1</text>
+  <rect x="408" y="798" width="360" height="46" rx="6" fill="#fdf1e8" stroke="#b0804e" stroke-width="1.4"/>
+  <text x="422" y="818" font-size="14" font-weight="700">/Sun</text><text x="484" y="818" font-size="13">DistantLight · I 3.0 · EV 8.3</text><text x="754" y="818" font-size="13" font-weight="700" text-anchor="end">1</text>
+  <rect x="780" y="798" width="384" height="46" rx="6" fill="#eef4fb" stroke="#6c88a8" stroke-width="1.4"/>
+  <text x="794" y="818" font-size="14" font-weight="700">/Sky</text><text x="856" y="818" font-size="13">DomeLight · intensity 600</text><text x="1150" y="818" font-size="13" font-weight="700" text-anchor="end">1</text>
+
+  <text x="36" y="875" font-size="12.5" fill="#6b7684">Leaf types: Mesh 20,875 · Shader 55,601 · Material 17,124 · PointInstancer 1,006 · GeomSubset 281 · skeletons 60 each · lights/camera 1 each.</text>
+</svg>

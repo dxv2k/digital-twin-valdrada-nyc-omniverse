@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 800" width="1160" height="800" role="img" aria-labelledby="t d">
+  <title id="t">Where an Omniverse tick's milliseconds go</title>
+  <desc id="d">Three measured breakdowns: the renderer's capture loop for M1 vehicles and M1 walkers, world.tick p50 for M0, M1 vehicles and M1 walkers, and the cost the instance and label outputs add in M2. Values come from README_M1.md, README_M1_walkers.md and README_M2.md.</desc>
+  <rect width="1160" height="800" fill="#f6f8fa"/>
+
+  <text x="40" y="44" font-family="Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#1f2328">Where an Omniverse tick's milliseconds go</text>
+  <text x="40" y="70" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#57606a">Measured 1280 × 720, RTX 3090, AA off, 24-tile stage. Sources: README_M1.md, README_M1_walkers.md, README_M2.md.</text>
+
+  <text x="40" y="108" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#1f2328">1 · The renderer's own capture loop, p50</text>
+  <text x="40" y="128" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">One rgb + depth + semantic capture. The core waits for this inside the tick.</text>
+
+  <text x="40" y="154" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328">M1 vehicles</text>
+  <text x="40" y="171" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">634 live, 467 parked, cull on</text>
+  <rect x="340" y="136" width="223.8" height="26" fill="#0969da"/>
+  <rect x="563.8" y="136" width="4.2" height="26" fill="#1b7f79"/>
+  <rect x="568" y="136" width="11.8" height="26" fill="#bf8700"/>
+  <rect x="579.8" y="136" width="25.6" height="26" fill="#8250df"/>
+  <rect x="605.4" y="136" width="17.8" height="26" fill="#8c959f"/>
+  <text x="451.9" y="154" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#ffffff">step 79.4</text>
+  <text x="631" y="154" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1f2328">100.5 ms</text>
+
+  <text x="40" y="190" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328">M1 walkers</text>
+  <text x="40" y="207" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">150 ambient + one API walker</text>
+  <rect x="340" y="172" width="273.9" height="26" fill="#0969da"/>
+  <rect x="613.9" y="172" width="10.4" height="26" fill="#bf8700"/>
+  <rect x="624.3" y="172" width="23.1" height="26" fill="#8250df"/>
+  <rect x="647.4" y="172" width="22.5" height="26" fill="#8c959f"/>
+  <text x="476.9" y="190" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#ffffff">step 97.2</text>
+  <text x="677" y="190" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1f2328">117.1 ms</text>
+
+  <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1f2328">
+    <rect x="340" y="218" width="13" height="13" fill="#0969da"/><text x="359" y="230">rep.orchestrator.step</text>
+    <rect x="520" y="218" width="13" height="13" fill="#1b7f79"/><text x="539" y="230">frustum cull</text>
+    <rect x="665" y="218" width="13" height="13" fill="#bf8700"/><text x="684" y="230">annotator read</text>
+    <rect x="810" y="218" width="13" height="13" fill="#8250df"/><text x="829" y="230">plane convert</text>
+    <rect x="955" y="218" width="13" height="13" fill="#8c959f"/><text x="974" y="230">other</text>
+  </g>
+
+  <text x="40" y="268" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#1f2328">2 · world.tick, p50 at the Python client</text>
+  <text x="40" y="290" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">Capture plus the core's step and state build, TCP transport, client decode and sensor encode.</text>
+
+  <text x="40" y="318" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">M0, no actors, renderer ground labels</text>
+  <rect x="340" y="300" width="454.7" height="26" fill="#54aeff"/>
+  <text x="801" y="318" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1f2328">176 ms</text>
+
+  <text x="40" y="352" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">M1 vehicles</text>
+  <rect x="340" y="334" width="558" height="26" fill="#0969da"/>
+  <text x="904" y="352" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1f2328">216 ms</text>
+
+  <text x="40" y="386" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">M1 walkers</text>
+  <rect x="340" y="368" width="475.9" height="26" fill="#1b7f79"/>
+  <text x="822" y="386" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1f2328">184.2 ms</text>
+
+  <text x="40" y="416" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">p95: M0 221 ms · M1 vehicles 334 ms (owner-accepted, over the 250 ms bar) · M1 walkers 185.8 ms.</text>
+
+  <text x="40" y="446" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#1f2328">3 · What the instance and label outputs add (M2)</text>
+  <text x="40" y="466" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">Same view and settings, p50 capture without and with instance + label sensors.</text>
+
+  <text x="40" y="492" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">rgb + depth + semantic</text>
+  <rect x="340" y="474" width="259.8" height="26" fill="#8c959f"/>
+  <text x="606" y="492" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1f2328">92.2 ms</text>
+
+  <text x="40" y="526" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">plus instance + labels</text>
+  <rect x="340" y="508" width="444.7" height="26" fill="#0969da"/>
+  <rect x="784.7" y="508" width="92.2" height="26" fill="#8250df"/>
+  <rect x="876.9" y="508" width="13.2" height="26" fill="#bf8700"/>
+  <rect x="890.1" y="508" width="36.9" height="26" fill="#8c959f"/>
+  <text x="562" y="526" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#ffffff">step 157.8</text>
+  <text x="830" y="526" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#ffffff">decode 32.7</text>
+  <text x="933" y="526" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1f2328">208.3 ms</text>
+
+  <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1f2328">
+    <text x="40" y="562">Delta p50 +116.2 ms: the instance AOV pass adds +77.8 ms to the step, plane decode and label rows +32.7 ms,</text>
+    <text x="40" y="582">the fast instance readout +0.8 ms (it replaced a 364.7 ms get_data path), the rest +4.9 ms.</text>
+    <text x="40" y="606" fill="#57606a">Read_ms p50 after the fast path: instance 0.8, rgb 1.0, depth 1.1, semantic 1.8 ms. The step segment is that run's p95;</text>
+    <text x="40" y="626" fill="#57606a">its capture p50 and p95 were 208.3 / 208.4 ms, so the stack describes the stable cost.</text>
+  </g>
+
+  <line x1="40" y1="654" x2="1120" y2="654" stroke="#d0d7de"/>
+  <text x="40" y="680" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">The tick is not the capture: a tick adds the core's state build (~31 KiB ATRK block), TCP transport, the client's</text>
+  <text x="40" y="700" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">encode and send, and any camera switch. M1's breakdown puts the core, transport and state at 109 ms p50 / 173 ms p95.</text>
+  <text x="40" y="724" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">M0 with the core's ground fill is not plotted: 1,276 ms p50 / 2,806 ms p95 on the same scene (README_M0).</text>
+  <text x="40" y="756" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">Each panel has its own scale and colours; scenes and actor mixes differ, so the rows are not a league table.</text>
+</svg>

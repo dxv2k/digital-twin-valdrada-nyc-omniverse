@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 610" role="img" aria-labelledby="title desc">
+  <title id="title">Order of work when porting a CARLA script to Valdrada</title>
+  <desc id="desc">Seven steps: inventory the CARLA surfaces, connect and configure the world, translate blueprint ids and poses, rebuild the sensor rig, rewire the callbacks, run and inspect the tick loop, then verify against the shipped examples.</desc>
+  <defs>
+    <marker id="flow-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#0b5cad"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1160" height="610" fill="#f6f8fa"/>
+  <text x="48" y="50" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="26" font-weight="700" fill="#1f2328">Porting a CARLA script: order of work</text>
+  <text x="48" y="80" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="16" fill="#57606a">Change one layer at a time; each box is one step of the how-to guide.</text>
+
+  <!-- row 1 -->
+  <rect x="40" y="112" width="320" height="128" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+  <circle cx="70" cy="142" r="16" fill="#0b5cad"/>
+  <text x="70" y="148" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#ffffff">1</text>
+  <text x="98" y="148" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="700" fill="#1f2328">Inventory the script</text>
+  <text x="60" y="180" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">List every carla.* class, blueprint id,</text>
+  <text x="60" y="202" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">sensor output and command it uses.</text>
+  <text x="60" y="224" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#57606a">Mark each against the comparison page.</text>
+
+  <line x1="364" y1="176" x2="408" y2="176" stroke="#0b5cad" stroke-width="2.5" marker-end="url(#flow-arrow)"/>
+
+  <rect x="416" y="112" width="320" height="128" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+  <circle cx="446" cy="142" r="16" fill="#0b5cad"/>
+  <text x="446" y="148" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#ffffff">2</text>
+  <text x="474" y="148" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="700" fill="#1f2328">Connect and configure</text>
+  <text x="436" y="180" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">valdrada.Client(host, port), get_world(),</text>
+  <text x="436" y="202" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">WorldSettings(synchronous_mode=True,</text>
+  <text x="436" y="224" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">fixed_delta_seconds=0.05).</text>
+
+  <line x1="740" y1="176" x2="784" y2="176" stroke="#0b5cad" stroke-width="2.5" marker-end="url(#flow-arrow)"/>
+
+  <rect x="792" y="112" width="328" height="128" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+  <circle cx="822" cy="142" r="16" fill="#0b5cad"/>
+  <text x="822" y="148" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#ffffff">3</text>
+  <text x="850" y="148" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="700" fill="#1f2328">Translate ids and poses</text>
+  <text x="812" y="180" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">Replace vehicle.* / walker.* kinds,</text>
+  <text x="812" y="202" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">spawn from Map.get_spawn_points(),</text>
+  <text x="812" y="224" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#57606a">mirror y, negate yaw and roll.</text>
+
+  <!-- connector row 1 -> row 2 -->
+  <path d="M 956 244 L 956 272 L 210 272 L 210 300" fill="none" stroke="#0b5cad" stroke-width="2.5" marker-end="url(#flow-arrow)"/>
+
+  <!-- row 2 -->
+  <rect x="40" y="308" width="320" height="136" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+  <circle cx="70" cy="338" r="16" fill="#0b5cad"/>
+  <text x="70" y="344" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#ffffff">4</text>
+  <text x="98" y="344" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="700" fill="#1f2328">Rebuild the sensor rig</text>
+  <text x="60" y="376" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">Only five cameras exist: rgb, depth,</text>
+  <text x="60" y="398" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">semantic_segmentation,</text>
+  <text x="60" y="420" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">instance_segmentation, bounding_boxes.</text>
+
+  <line x1="364" y1="376" x2="408" y2="376" stroke="#0b5cad" stroke-width="2.5" marker-end="url(#flow-arrow)"/>
+
+  <rect x="416" y="308" width="320" height="136" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+  <circle cx="446" cy="338" r="16" fill="#0b5cad"/>
+  <text x="446" y="344" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#ffffff">5</text>
+  <text x="474" y="344" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="700" fill="#1f2328">Rewire the callbacks</text>
+  <text x="436" y="376" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">listen(callback) still delivers one object</text>
+  <text x="436" y="398" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">per sensor per tick; replace</text>
+  <text x="436" y="420" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">ColorConverter with save_to_disk flags.</text>
+
+  <line x1="740" y1="376" x2="784" y2="376" stroke="#0b5cad" stroke-width="2.5" marker-end="url(#flow-arrow)"/>
+
+  <rect x="792" y="308" width="328" height="136" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+  <circle cx="822" cy="338" r="16" fill="#0b5cad"/>
+  <text x="822" y="344" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#ffffff">6</text>
+  <text x="850" y="344" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="700" fill="#1f2328">Run and inspect</text>
+  <text x="812" y="376" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">world.tick() returns the frame; check</text>
+  <text x="812" y="398" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">every delivery has that frame and</text>
+  <text x="812" y="420" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">last_tick["timing"] has no failure row.</text>
+
+  <path d="M 956 448 L 956 484 L 210 484 L 210 512" fill="none" stroke="#0b5cad" stroke-width="2.5" marker-end="url(#flow-arrow)"/>
+
+  <!-- verification band -->
+  <rect x="40" y="520" width="1080" height="66" rx="12" fill="#eef4fb" stroke="#b6cff0" stroke-width="1.5"/>
+  <circle cx="70" cy="553" r="16" fill="#1a7f37"/>
+  <text x="70" y="559" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#ffffff">7</text>
+  <text x="98" y="549" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="700" fill="#1f2328">Verify the port against the shipped examples</text>
+  <text x="98" y="573" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">Run PythonAPI/examples/data_collection/record_sequence.py and sensor_suite.py, then compare frames, shapes, class ids and errors.</text>
+</svg>

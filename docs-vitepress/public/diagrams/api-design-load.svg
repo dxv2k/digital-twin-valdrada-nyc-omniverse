@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="625" viewBox="0 0 1160 625" role="img" aria-labelledby="t">
+<title id="t">wait_until_loaded: render.load out, render.loaded back</title>
+<defs>
+<marker id="arrowCall" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0969da"/></marker>
+<marker id="arrowRet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8250df"/></marker>
+</defs>
+<rect x="0" y="0" width="1160" height="625" fill="#f6f8fa"/>
+<text x="30" y="30" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#1f2328">wait_until_loaded: render.load out, render.loaded back</text>
+<text x="30" y="50" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">Time is frozen: the core keeps rendering dt = 0 frames until the ring is quiet and every attached renderer reports pending 0.</text>
+<line x1="90.0" y1="106" x2="90.0" y2="459.0" stroke="#d0d7de" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="403.3" y1="106" x2="403.3" y2="459.0" stroke="#d0d7de" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="716.7" y1="106" x2="716.7" y2="459.0" stroke="#d0d7de" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="1030.0" y1="106" x2="1030.0" y2="459.0" stroke="#d0d7de" stroke-width="1.2" stroke-dasharray="4 4"/>
+<rect x="32.0" y="58" width="116.0" height="48" rx="7" fill="#ffffff" stroke="#d0d7de"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="90.0" y="86.5" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">your script</text>
+<rect x="332.1" y="58" width="142.4" height="48" rx="7" fill="#ffffff" stroke="#d0d7de"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="403.3" y="86.5" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">valdrada package</text>
+<rect x="645.5" y="58" width="142.4" height="48" rx="7" fill="#ffffff" stroke="#d0d7de"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="716.7" y="78" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">core / bridge.js</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="716.7" y="95" text-anchor="middle" font-size="13" fill="#57606a">+ render hub</text>
+<rect x="962.4" y="58" width="135.2" height="48" rx="7" fill="#ffffff" stroke="#d0d7de"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="1030.0" y="86.5" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">renderer client</text>
+<rect x="110.0" y="107.0" width="273.4" height="22" fill="#f6f8fa"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="246.7" y="120.0" text-anchor="middle" font-size="13" fill="#1f2328">world.wait_until_loaded(timeout=180)</text>
+<line x1="90.0" y1="132.0" x2="403.3" y2="132.0" stroke="#0969da" stroke-width="1.7" marker-end="url(#arrowCall)"/>
+<rect x="333.9" y="145.0" width="452.2" height="22" fill="#f6f8fa"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="560.0" y="158.0" text-anchor="middle" font-size="13" fill="#1f2328">world.wait_until_loaded {timeout}  (transport timeout + 30 s)</text>
+<line x1="403.3" y1="170.0" x2="716.7" y2="170.0" stroke="#0969da" stroke-width="1.7" marker-end="url(#arrowCall)"/>
+<rect x="657.5" y="194.0" width="476.5" height="29" rx="5" fill="#fff8c5" stroke="#d4a72c"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="669.5" y="212.0" font-size="13" fill="#1f2328">loop on dt = 0 frames: the streamer advances, sim time does not</text>
+<rect x="618.7" y="228.0" width="509.4" height="38" fill="#f6f8fa"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="873.3" y="241.0" text-anchor="middle" font-size="13" fill="#1f2328">render.load {seq, centre, tier, cells, chunks, fading, landmarks} (on</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="873.3" y="257.0" text-anchor="middle" font-size="13" fill="#1f2328">change)</text>
+<line x1="716.7" y1="269.0" x2="1030.0" y2="269.0" stroke="#0969da" stroke-width="1.7" marker-end="url(#arrowCall)"/>
+<rect x="704.5" y="282.0" width="337.8" height="22" fill="#f6f8fa"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="873.3" y="295.0" text-anchor="middle" font-size="13" fill="#1f2328">render.loaded {frame, seq, pending, resident}</text>
+<line x1="1030.0" y1="307.0" x2="716.7" y2="307.0" stroke="#8250df" stroke-width="1.7" stroke-dasharray="7 5" marker-end="url(#arrowRet)"/>
+<rect x="650.4" y="331.0" width="483.6" height="80" rx="5" fill="#fff8c5" stroke="#d4a72c"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="662.4" y="349.0" font-size="13" fill="#1f2328">a loaded answer with the wrong seq is ignored (stale);</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="662.4" y="366.0" font-size="13" fill="#1f2328">the quiet counter needs 10 frames: ring idle, dress queue empty,</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="662.4" y="383.0" font-size="13" fill="#1f2328">ring unchanged; hub.idle() also needs every renderer at</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="662.4" y="400.0" font-size="13" fill="#1f2328">loadedFrame &gt;= loadFrame and pending = 0</text>
+<rect x="441.2" y="416.0" width="237.7" height="22" fill="#f6f8fa"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="560.0" y="429.0" text-anchor="middle" font-size="13" fill="#1f2328">{loaded, seconds, tiles, macro}</text>
+<line x1="716.7" y1="441.0" x2="403.3" y2="441.0" stroke="#8250df" stroke-width="1.7" stroke-dasharray="7 5" marker-end="url(#arrowRet)"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="30" y="483" font-size="13" font-weight="700" fill="#57606a">What the two renderers do differently</text>
+<rect x="30" y="491" width="540" height="108" rx="8" fill="#ffffff" stroke="#0969da"/>
+<rect x="590" y="491" width="540" height="108" rx="8" fill="#ffffff" stroke="#1a7f37"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="48" y="513" font-size="13" font-weight="700" fill="#0969da">Unreal Engine 5 plugin (reference client 0.7)</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="513" font-size="13" font-weight="700" fill="#1a7f37">Omniverse Kit client</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="48" y="533" font-size="13" fill="#1f2328">really streams cells, chunks, levels and landmarks</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="48" y="551" font-size="13" fill="#1f2328">pending counts levels, cell tables, PSOs and shader jobs</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="48" y="569" font-size="13" fill="#1f2328">resident reports levels, cells and pending work</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="533" font-size="13" fill="#1f2328">the 24-tile stage is already open; render.load is logged</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="551" font-size="13" fill="#1f2328">answers pending 0 and resident {tiles, cells, chunks}</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="569" font-size="13" fill="#1f2328">wait returns truthfully for pending, but cannot reflect texture,</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="587" font-size="13" fill="#1f2328">PSO or MDL compilation; no new geography loads (M4)</text>
+</svg>

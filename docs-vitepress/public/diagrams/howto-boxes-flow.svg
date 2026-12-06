@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 700" width="1120" height="700" role="img" aria-labelledby="t d">
+  <title id="t">From a bounding-box camera to JSON, COCO and KITTI</title>
+  <desc id="d">An RGB camera and a bounding_boxes camera at one pose share a capture. The labels carry a visible bbox, an optional amodal bbox and occlusion, and a 3D pose. Filters choose the rows, then the rows go to labels.json, COCO, KITTI and drawn RGB; the 3D box is projected to pixels with label_vertices and project_point.</desc>
+  <defs>
+    <marker id="ax" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#57606a"/></marker>
+  </defs>
+  <rect width="1120" height="700" fill="#f6f8fa"/>
+  <text x="28" y="34" font-family="Helvetica Neue, Arial, sans-serif" font-size="23" font-weight="700" fill="#1f2328">One pose, two cameras, one set of label rows</text>
+  <text x="28" y="57" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" fill="#57606a">The bounding_boxes camera returns labels without an image; the RGB camera is only there so a human can see what the rows mean.</text>
+
+  <rect x="28" y="82" width="300" height="118" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="42" y="106" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e3a8a">1. Two cameras, one pose</text>
+  <text x="42" y="130" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">sensor.camera.rgb</text>
+  <text x="42" y="150" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">sensor.camera.bounding_boxes</text>
+  <text x="42" y="172" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">same transform and fov = boxes register</text>
+
+  <line x1="328" y1="137" x2="366" y2="137" stroke="#57606a" stroke-width="1.6" marker-end="url(#ax)"/>
+
+  <rect x="370" y="82" width="330" height="118" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="384" y="106" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#92400e">2. Label rows</text>
+  <text x="384" y="130" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">bbox [x, y, w, h]  # visible pixels</text>
+  <text x="384" y="150" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">amodal_bbox, occlusion  # amodal=N</text>
+  <text x="384" y="170" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">location, extent, yaw  # 3D pose</text>
+  <text x="384" y="186" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">actor_id 0 is a city object</text>
+
+  <line x1="700" y1="137" x2="738" y2="137" stroke="#57606a" stroke-width="1.6" marker-end="url(#ax)"/>
+
+  <rect x="742" y="82" width="350" height="118" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="756" y="106" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#166534">3. Filter to what you need</text>
+  <text x="756" y="130" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">boxes.filter(classes=(...), min_area=150)</text>
+  <text x="756" y="150" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">boxes.filter(actors_only=True)</text>
+  <text x="756" y="170" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">drop amodal to halve the label cost</text>
+  <text x="756" y="186" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">amodal N re-renders up to N objects, ~5 ms each</text>
+
+  <line x1="178" y1="200" x2="178" y2="220" stroke="#57606a" stroke-width="1.6" marker-end="url(#ax)"/>
+  <line x1="535" y1="200" x2="535" y2="220" stroke="#57606a" stroke-width="1.6" marker-end="url(#ax)"/>
+  <line x1="917" y1="200" x2="917" y2="220" stroke="#57606a" stroke-width="1.6" marker-end="url(#ax)"/>
+  <rect x="28" y="222" width="330" height="146" rx="7" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.5"/>
+  <text x="42" y="246" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#6b21a8">4. Save the rows</text>
+  <text x="42" y="270" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">boxes.save_to_disk("labels.json")</text>
+  <text x="42" y="292" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">CocoWriter.add(...); save(...)</text>
+  <text x="42" y="314" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">kitti_object(label, transform)</text>
+  <text x="42" y="336" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">COCO keeps the visible bbox; extras ride along</text>
+  <text x="42" y="356" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">KITTI writes occluded = 3 when not measured</text>
+
+  <line x1="358" y1="295" x2="380" y2="295" stroke="#57606a" stroke-width="1.6" marker-end="url(#ax)"/>
+  <rect x="382" y="222" width="330" height="146" rx="7" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+  <text x="396" y="246" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#075985">5. Project the 3D box</text>
+  <text x="396" y="270" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">corners = label_vertices(label)</text>
+  <text x="396" y="292" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">pts = [project_point(p, transform,</text>
+  <text x="396" y="310" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">        width, height, fov) for p in corners]</text>
+  <text x="396" y="332" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">location is the ground point; extent is half size</text>
+  <text x="396" y="352" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">some labels have no 3D pose or yaw</text>
+
+  <line x1="712" y1="295" x2="734" y2="295" stroke="#57606a" stroke-width="1.6" marker-end="url(#ax)"/>
+  <rect x="736" y="222" width="356" height="146" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="750" y="246" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#92400e">6. Check the result</text>
+  <text x="750" y="270" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">draw_boxes_rgb(rgb, users, color_of=...)</text>
+  <text x="750" y="292" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">print class_name, bbox, area, truncated</text>
+  <text x="750" y="312" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">print actor_id, occlusion, amodal_bbox</text>
+  <text x="750" y="334" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">truncated: box touches the image border</text>
+  <text x="750" y="354" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">an unboxed car can be static scenery</text>
+
+  <rect x="28" y="400" width="1064" height="126" rx="7" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="42" y="424" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#334155">What the M2 label run wrote</text>
+  <text x="42" y="448" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">out/spikes/m2_labels/bounding_boxes/</text>
+  <text x="42" y="468" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">  rgb.png          the frame the boxes were drawn on</text>
+  <text x="42" y="488" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">  labels.json      9 rows: 5 car, 1 truck, 3 pedestrian</text>
+  <text x="42" y="508" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">  boxes_2d.png     visible boxes,  boxes_3d.png  projected cuboids</text>
+  <text x="596" y="468" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">The 2D figure in the recipe is drawn by this doc from that labels.json;</text>
+  <text x="596" y="488" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">the 3D figure is the run's own boxes_3d.png.</text>
+  <text x="596" y="510" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Compare the box row to the pixel: a small thin pedestrian box is normal at distance.</text>
+
+  <text x="28" y="566" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Sources: how-to/get-bounding-boxes.md; PythonAPI/util (draw_boxes_rgb, CocoWriter, kitti_object, label_vertices, project_point); M2 label run.</text>
+  <text x="28" y="588" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Renderer coverage differs: the three.js server labels every drawn thing, Unreal labels road users, the Omniverse client answers needs_renderer until M2.</text>
+  <text x="28" y="610" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Occlusion is measured differently across backends, so do not compare its values between renderers.</text>
+</svg>

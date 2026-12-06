@@ -12,6 +12,14 @@ planes. The simulation, the actor table, `world.tick`, `spawn_actor` and the map
 not change; the decisions below were forced by what Kit actually does, measured on one RTX 3090 in Docker, and several
 proposal assumptions turned out to be wrong.
 
+![Eight design decisions with the spike evidence behind them](/diagrams/exB-design-timeline.svg)
+
+*The decision tree the client actually followed. Each card pairs the shipped choice (green) with the rejected
+alternative (red) and the measurement (purple). Read the labels: S1 fixed the one-product capture and AA setting, S2
+fixed the roof-prototype export, S3 fixed the Fabric pose and colour-bucket design, S4 fixed live UsdSkel and the
+seeded clip clock, and M0 exposed the uid ceiling and fixed the release. The numbers are the ones in the reports;
+they are not a general Kit benchmark.*
+
 ## One program inside Kit
 
 Three placements were considered. The client could be a standalone Kit application that creates
@@ -184,6 +192,13 @@ One gait decision looks like a protocol violation: the record's `phase` only see
 advances in frames with the clip's own fps and the actor's speed. Using the core's phase as clip time made feet slide,
 because the core's 1.43 m gait cycle and the clips' own stride differ; with the clip clock the recorded stride was
 1.162 m against the clip's 1.162 m expectation, 0.0 % over six cycles. The phase is a seed, not the timeline.
+
+![S4 walker probe: green pedestrian-class masks over the RGB stage](/img/exB/s4-pose-probe.jpg)
+
+*S4's extreme-pose probe, 2026-12-04 (`spikes/s4_walker_skinning.py`;
+`out/spikes/s4/extreme_usdrt_lifted_annotated.png`): pedestrian-class pixels are tinted green over the RGB probe, and the near walker is the extreme lifted variant. It is also much closer to the
+camera, so its size is not the measurement; between the normal and lifted probes the mask grew from 1,796 to 2,740 px and its centroid rose 44.7 px. This is a
+diagnostic of the Fabric joint write, not a beauty frame: the lift is measurable even where a still does not read as a raised arm.*
 
 ## The semantic instance budget
 

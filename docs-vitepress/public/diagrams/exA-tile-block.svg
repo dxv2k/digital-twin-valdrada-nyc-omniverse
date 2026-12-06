@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 810" width="1180" height="810" role="img" aria-labelledby="t d">
+  <title id="t">The 24-tile Harlem block</title>
+  <desc id="d">A 5 by 5 ring of 512 metre tiles around W 120th Street and Amsterdam Avenue, with the missing corner tile 0_-8, the 4 by 4 cells inside a tile, and the 8 kilometre far skyline ring.</desc>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2d3748"/>
+    </marker>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="8" fill="#fff5f5"/>
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#fc8181" stroke-width="2"/>
+    </pattern>
+    <style>
+      .bg { fill: #ffffff; }
+      .panel { fill: #f7fafc; stroke: #cbd5e0; stroke-width: 1.4; }
+      .tile { fill: #ffffff; stroke: #a0aec0; stroke-width: 1; }
+      .tilemid { fill: #ebf8ff; stroke: #2b6cb0; stroke-width: 2; }
+      .h1 { font: 700 25px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .h2 { font: 700 16px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .h3 { font: 700 14px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .p { font: 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #2d3748; }
+      .s { font: 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5568; }
+      .key { font: 700 15px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #2d3748; }
+      .mono { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #2d3748; }
+      .ax { font: 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #718096; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1180" height="810"/>
+  <text class="h1" x="32" y="40">The static 24-tile block</text>
+  <text class="p" x="32" y="66">A 5 × 5 ring of 512 m tiles around W 120th St and Amsterdam Ave — 25 positions, one tile absent from the compiled city.</text>
+
+  <!-- left map panel -->
+  <rect class="panel" x="28" y="88" width="650" height="700" rx="10"/>
+  <text class="h2" x="48" y="116">Tile grid, north up</text>
+
+  <!-- axes -->
+  <line x1="60" y1="168" x2="60" y2="128" stroke="#2d3748" stroke-width="1.6" marker-end="url(#ar)"/>
+  <text class="ax" x="70" y="137">north (−z)</text>
+  <line x1="70" y1="700" x2="120" y2="700" stroke="#2d3748" stroke-width="1.6" marker-end="url(#ar)"/>
+  <text class="ax" x="128" y="704">east (+x)</text>
+
+  <!-- column labels -->
+  <g class="ax" text-anchor="middle">
+    <text x="145" y="156">x = 0</text>
+    <text x="245" y="156">1</text>
+    <text x="345" y="156">2</text>
+    <text x="445" y="156">3</text>
+    <text x="545" y="156">4</text>
+  </g>
+  <!-- row labels -->
+  <g class="ax" text-anchor="end">
+    <text x="88" y="214">z = −8</text>
+    <text x="88" y="314">−7</text>
+    <text x="88" y="414">−6</text>
+    <text x="88" y="514">−5</text>
+    <text x="88" y="614">−4</text>
+  </g>
+
+  <!-- 5x5 grid; cell 100 px, origin 95,160 -->
+  <g>
+    <!-- row z=-8 -->
+    <rect x="95" y="160" width="100" height="100" fill="url(#hatch)" stroke="#a0aec0" stroke-width="1"/>
+    <text class="key" x="145" y="202" text-anchor="middle">0_-8</text>
+    <text class="s" x="145" y="222" text-anchor="middle">missing</text>
+    <rect class="tile" x="195" y="160" width="100" height="100"/>
+    <text class="key" x="245" y="214" text-anchor="middle">1_-8</text>
+    <rect class="tile" x="295" y="160" width="100" height="100"/>
+    <text class="key" x="345" y="214" text-anchor="middle">2_-8</text>
+    <rect class="tile" x="395" y="160" width="100" height="100"/>
+    <text class="key" x="445" y="214" text-anchor="middle">3_-8</text>
+    <rect class="tile" x="495" y="160" width="100" height="100"/>
+    <text class="key" x="545" y="214" text-anchor="middle">4_-8</text>
+
+    <!-- row z=-7 -->
+    <rect class="tile" x="95" y="260" width="100" height="100"/>
+    <text class="key" x="145" y="314" text-anchor="middle">0_-7</text>
+    <rect class="tile" x="195" y="260" width="100" height="100"/>
+    <text class="key" x="245" y="314" text-anchor="middle">1_-7</text>
+    <rect class="tile" x="295" y="260" width="100" height="100"/>
+    <text class="key" x="345" y="314" text-anchor="middle">2_-7</text>
+    <rect class="tile" x="395" y="260" width="100" height="100"/>
+    <text class="key" x="445" y="314" text-anchor="middle">3_-7</text>
+    <rect class="tile" x="495" y="260" width="100" height="100"/>
+    <text class="key" x="545" y="314" text-anchor="middle">4_-7</text>
+
+    <!-- row z=-6 -->
+    <rect class="tile" x="95" y="360" width="100" height="100"/>
+    <text class="key" x="145" y="414" text-anchor="middle">0_-6</text>
+    <rect class="tile" x="195" y="360" width="100" height="100"/>
+    <text class="key" x="245" y="414" text-anchor="middle">1_-6</text>
+    <rect class="tilemid" x="295" y="360" width="100" height="100"/>
+    <text class="key" x="345" y="414" text-anchor="middle">2_-6</text>
+    <text class="s" x="345" y="434" text-anchor="middle">centre tile</text>
+    <rect class="tile" x="395" y="360" width="100" height="100"/>
+    <text class="key" x="445" y="414" text-anchor="middle">3_-6</text>
+    <rect class="tile" x="495" y="360" width="100" height="100"/>
+    <text class="key" x="545" y="414" text-anchor="middle">4_-6</text>
+
+    <!-- row z=-5 -->
+    <rect class="tile" x="95" y="460" width="100" height="100"/>
+    <text class="key" x="145" y="514" text-anchor="middle">0_-5</text>
+    <rect class="tile" x="195" y="460" width="100" height="100"/>
+    <text class="key" x="245" y="514" text-anchor="middle">1_-5</text>
+    <rect class="tile" x="295" y="460" width="100" height="100"/>
+    <text class="key" x="345" y="514" text-anchor="middle">2_-5</text>
+    <rect class="tile" x="395" y="460" width="100" height="100"/>
+    <text class="key" x="445" y="514" text-anchor="middle">3_-5</text>
+    <rect class="tile" x="495" y="460" width="100" height="100"/>
+    <text class="key" x="545" y="514" text-anchor="middle">4_-5</text>
+
+    <!-- row z=-4 -->
+    <rect class="tile" x="95" y="560" width="100" height="100"/>
+    <text class="key" x="145" y="614" text-anchor="middle">0_-4</text>
+    <rect class="tile" x="195" y="560" width="100" height="100"/>
+    <text class="key" x="245" y="614" text-anchor="middle">1_-4</text>
+    <rect class="tile" x="295" y="560" width="100" height="100"/>
+    <text class="key" x="345" y="614" text-anchor="middle">2_-4</text>
+    <rect class="tile" x="395" y="560" width="100" height="100"/>
+    <text class="key" x="445" y="614" text-anchor="middle">3_-4</text>
+    <rect class="tile" x="495" y="560" width="100" height="100"/>
+    <text class="key" x="545" y="614" text-anchor="middle">4_-4</text>
+  </g>
+
+  <!-- junction dot and leader -->
+  <circle cx="296" cy="386" r="5.5" fill="#c53030" stroke="#ffffff" stroke-width="2"/>
+  <polyline points="296,386 288,420 288,688 360,688" fill="none" stroke="#c53030" stroke-width="1.3" stroke-dasharray="5 3"/>
+  <rect x="360" y="668" width="298" height="42" rx="5" fill="#ffffff" stroke="#fc8181" stroke-width="1.2"/>
+  <text class="h3" x="370" y="686">W 120th St &amp; Amsterdam Ave</text>
+  <text class="s" x="370" y="703">x 1024.2 · z −2939.6 · 0.2 m into 2_-6</text>
+
+  <text class="s" x="48" y="742">Row keys are z; north is negative z. A 512 m tile is the compiler, streamer and map-query unit.</text>
+  <text class="s" x="48" y="762">The 24 tiles are the static USD stage: 25 positions minus 0_-8.</text>
+
+  <!-- right: far ring -->
+  <rect class="panel" x="700" y="88" width="452" height="262" rx="10"/>
+  <text class="h2" x="720" y="116">Far skyline ring</text>
+  <!-- schematic: not to scale; centre 930,215; ring r95 -->
+  <circle cx="930" cy="232" r="84" fill="#ebf8ff" fill-opacity="0.35" stroke="#3182ce" stroke-width="1.6" stroke-dasharray="7 5"/>
+  <rect x="716" y="122" width="252" height="20" fill="#f7fafc"/>
+  <text class="s" x="720" y="136">beyond the static block, within 8 km</text>
+  <rect x="916.7" y="218.7" width="26.6" height="26.6" fill="#ffffff" stroke="#2b6cb0" stroke-width="2"/>
+  <circle cx="930" cy="232" r="3.5" fill="#c53030"/>
+  <text class="s" x="1022" y="224">24-tile block</text>
+  <text class="s" x="1022" y="242">2.56 km across</text>
+  <text class="s" x="1032" y="160">8 km</text>
+  <text class="s" x="1032" y="176">radius</text>
+  <text class="s" x="930" y="338" text-anchor="middle">261 far tiles of 2,048 m: shells + coarse terrain</text>
+
+  <!-- right: cells -->
+  <rect class="panel" x="700" y="366" width="452" height="240" rx="10"/>
+  <text class="h2" x="720" y="394">Inside one 512 m tile</text>
+  <g>
+    <!-- 4x4 cells 34px: origin 730,420 -->
+    <rect x="730" y="412" width="136" height="136" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.6"/>
+    <g stroke="#a0aec0" stroke-width="1">
+      <line x1="764" y1="412" x2="764" y2="548"/><line x1="798" y1="412" x2="798" y2="548"/><line x1="832" y1="412" x2="832" y2="548"/>
+      <line x1="730" y1="446" x2="866" y2="446"/><line x1="730" y1="480" x2="866" y2="480"/><line x1="730" y1="514" x2="866" y2="514"/>
+    </g>
+    <rect x="764" y="446" width="34" height="34" fill="#bee3f8" fill-opacity="0.65"/>
+    <text class="s" x="798" y="568" text-anchor="middle">4 × 4 cells of 128 m</text>
+  </g>
+  <text class="p" x="890" y="432">cell = glTF package</text>
+  <text class="p" x="890" y="452">+ JSON sidecar</text>
+  <text class="s" x="890" y="476">merged meshes,</text>
+  <text class="s" x="890" y="494">instanced prototypes,</text>
+  <text class="s" x="890" y="512">material keys</text>
+  <text class="s" x="890" y="538">content-addressed by</text>
+  <text class="s" x="890" y="556">schema + inputs + hashes</text>
+  <text class="s" x="720" y="598">The 128 m grid nests exactly: 4 × 4 cells per 512 m tile.</text>
+
+  <!-- right: facts -->
+  <rect class="panel" x="700" y="614" width="452" height="174" rx="10"/>
+  <text class="h2" x="720" y="642">What the numbers mean</text>
+  <text class="p" x="720" y="666">3,532 near tiles · 1,085,937 buildings · five boroughs</text>
+  <text class="p" x="720" y="688">261 far tiles at 2,048 m · skyline shells, not simulation</text>
+  <text class="p" x="720" y="710">LOD chunks L4–L6 · L6 and every landmark always resident</text>
+  <text class="p" x="720" y="732">Refine only when all four children are resident and SSE</text>
+  <text class="p" x="720" y="750">exceeds Low 3 / Medium 2 / High 1 / Cinematic 1 px.</text>
+  <text class="p" x="720" y="772">A refined chunk returns below 0.8 × its threshold.</text>
+</svg>

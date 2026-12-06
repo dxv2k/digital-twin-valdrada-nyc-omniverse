@@ -31,6 +31,32 @@ host checks. `tools/usd/omniverse/` also holds the Docker image, the GUI scene s
 modules import them. Handlers may be a dict or an object with any of `on_hello(hello)`, `on_load(load) -> pending`,
 `on_state(table)`, `on_capture(request)`, `on_error(err)`.
 
+## Annotators and the labels block
+
+`capture.py` attaches four annotators to the one cached render product. Init parameters and the read path:
+
+| Annotator | Init parameters | Read |
+|---|---|---|
+| `rgb` | none | RGBA uint8 |
+| `distance_to_image_plane` | none | float32 metres along the view axis |
+| `semantic_segmentation` | `{"colorize": false, "semanticTypes": ["class"]}` (plus `"valdrada_key"` with `--label-source semantic`) | uint32 semantic id per pixel; `idToLabels` maps id → a dict whose `class` key is the label name |
+| `instance_id_segmentation_fast` | `{"colorize": false}` | uint32 synthetic-data uid per pixel; `idToLabels` maps uid → prim path; attached on the first `instance` or `labels` capture |
+
+The three sensor annotators attach to the product at creation; the instance annotator attaches on first use. The
+instance readout reads the node's raw uint32 buffer through `AnnotatorCache` (1.2 ms) instead of calling `get_data()`,
+and caches the uid → prim-path table keyed on the label-state generation and the node's `inputs:sdIMMinInstanceIndex` /
+`inputs:sdIMNumInstances`. The map and pixels are verified against `get_data()` on the first capture; on a mismatch the
+fast path falls back permanently. `get_data()` rebuilt a 205,427-entry dict on every capture and cost 370.8 ms p50.
+
+The labels block (params of `render.result`) carries `frame`, `camera` (`pos`, `quat`, `yaw`, `pitch`, `roll`,
+`fov_y_deg`, `aspect`, `near`, `far`, `K`, `lonlat`), `instances`, `classes`, `instance_encoding {mul, inv, mod}` and
+`counts {instances, unlabeled_id_px}`. Rows are sorted by `area` descending and filtered by `min_pixels` (default 30);
+each row carries `id`, `code`, `class_id`, `class`, `key`, `bbox` as `[x, y, w, h]`, `area`, `truncated` and
+`pose {pos, yaw, dims, speed_mps, moving, kind}`, with optional `amodal_bbox`, `amodal_area` and `occlusion`.
+
+Keys are `veh:<kind>:api<id>` and `ped:api<id>` for API actors, `veh:<kind>:<id>` and `ped:<id>` otherwise. The page's
+API half, `bridge.js`, parses the `api<id>` suffix back into `ObjectLabel.actor_id` (`labelActor()`).
+
 ## Host entry points
 
 | Command | What runs |

@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 540" width="1040" height="540" role="img" aria-labelledby="t d">
+  <title id="t">The semantic uid table: 137,774 instances against a 65,533 cap</title>
+  <desc id="d">Horizontal bars compare the exported stage's 137,774 semantic instances, Kit's 65,533-uid uint16 cap, the 47,368 instances left after releasing roof_structure, and the 45,845 after the ground release. The host keeps a 4,096-uid reserve for actors inside the cap.</desc>
+  <defs>
+    <style>
+      .h1 { font: 700 24px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .p { font: 13.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #2d3748; }
+      .s { font: 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5568; }
+      .lab { font: 700 14px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .val { font: 700 15px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #1a202c; }
+      .tick { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #718096; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1040" height="540" fill="#f6f8fa"/>
+  <text class="h1" x="30" y="40">Why the full stage captured nothing: 137,774 uids, cap 65,533</text>
+  <text class="p" x="30" y="66">Kit spends one uint16 uid per semantic instance; past 65,533 it logs an overflow and writes no label map.</text>
+
+  <!-- scale: x0=230, 740 px for 137,774; cap 65,533 -> 582; 61,437 -> 560; 47,368 -> 484; 45,845 -> 476 -->
+  <text class="s" x="440" y="366">4,096 reserved →</text>
+
+  <text class="lab" x="592" y="104" fill="#9b2c2c">65,533 uid cap</text>
+  <text class="s" x="592" y="121">the uint16 table stops here</text>
+
+  <!-- bar 1 -->
+  <text class="lab" x="30" y="150">As exported</text>
+  <text class="s" x="30" y="168">18,796 labelled prims +</text>
+  <text class="s" x="30" y="186">118,978 instancers</text>
+  <rect x="230" y="132" width="740" height="46" rx="4" fill="#feb2b2" stroke="#c53030" stroke-width="1.2"/>
+  <rect x="582" y="132" width="388" height="46" fill="#fc8181" opacity="0.55"/>
+  <text class="val" x="244" y="161" fill="#742a2a">137,774</text>
+  <text class="s" x="700" y="161" fill="#742a2a">over by 72,241 → no label map</text>
+
+  <!-- bar 2 -->
+  <text class="lab" x="30" y="230">Roof structure released</text>
+  <text class="s" x="30" y="248">90,406 instances released</text>
+  <rect x="230" y="212" width="254" height="40" rx="4" fill="#9ae6b4" stroke="#2f855a" stroke-width="1.2"/>
+  <text class="val" x="244" y="238">47,368</text>
+  <text class="s" x="496" y="238">fits</text>
+
+  <!-- bar 3 -->
+  <text class="lab" x="30" y="302">Also release the ground</text>
+  <text class="s" x="30" y="320">1,523 prims: road, sidewalk,</text>
+  <text class="s" x="30" y="338">grass, tile terrain</text>
+  <rect x="230" y="284" width="246" height="40" rx="4" fill="#9ae6b4" stroke="#2f855a" stroke-width="1.2"/>
+  <text class="val" x="244" y="310">45,845</text>
+  <text class="s" x="496" y="310">fits</text>
+
+  <!-- reserve band and cap line over the bars -->
+  <rect x="560" y="100" width="22" height="280" fill="#f6e05e" opacity="0.35"/>
+  <line x1="582" y1="100" x2="582" y2="380" stroke="#ffffff" stroke-width="5"/>
+  <line x1="582" y1="100" x2="582" y2="380" stroke="#742a2a" stroke-width="2" stroke-dasharray="6 5"/>
+
+  <!-- axis -->
+  <line x1="230" y1="380" x2="970" y2="380" stroke="#a0aec0" stroke-width="1.4"/>
+  <line x1="230" y1="376" x2="230" y2="384" stroke="#a0aec0" stroke-width="1.4"/>
+  <text class="tick" x="230" y="400" text-anchor="middle">0</text>
+  <line x1="582" y1="376" x2="582" y2="384" stroke="#a0aec0" stroke-width="1.4"/>
+  <text class="tick" x="582" y="400" text-anchor="middle">65,533</text>
+  <line x1="970" y1="376" x2="970" y2="384" stroke="#a0aec0" stroke-width="1.4"/>
+  <text class="tick" x="970" y="400" text-anchor="middle">137,774</text>
+
+  <!-- notes -->
+  <rect x="30" y="418" width="980" height="64" fill="#fffff0" stroke="#d6b656" stroke-width="1.2" rx="6"/>
+  <text class="s" x="44" y="440">The host does not spend the whole cap: it keeps 4,096 uids for actor pools and budgets to 61,437. With 1,000 pool roots the live stage</text>
+  <text class="s" x="44" y="460">reaches 46,845 uids. The core also fills the released ground pixels. Released roof geometry still renders, as class 0.</text>
+
+  <text class="s" x="30" y="506">Sources: README_M0.md, usd_census.md · fix: scene.fit_semantic_budget(stage) right after the stage opens.</text>
+</svg>

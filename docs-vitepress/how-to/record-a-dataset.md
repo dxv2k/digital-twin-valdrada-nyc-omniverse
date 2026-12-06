@@ -8,6 +8,13 @@ kind: how-to
 Goal: a folder of synchronized frames — RGB, semantic, depth and boxes — with one file per plane per frame and an
 index that joins them, recorded at a fixed cadence while the traffic keeps moving.
 
+![A 5 by 4 contact sheet of 20 recorded chase-camera frames, each labelled with its server frame number](/img/howto/record-contact-sheet.jpg)
+
+*`tutorial_drive_record.py` wrote these 20 RGB frames to `out/tutorial-drive-record/rgb`, one capture every 0.5 s of
+simulation. This is an Omniverse run with a chase camera 6.5 m behind and 3 m above the taxi. Look at the frame
+numbers: they run 3, 13, 23 … 193, not 0–19. That number is the join key, and the same number names the semantic file in
+the next folder. The recipe's own default cadence is 1.0 s, so a run of your own will step differently.*
+
 ## 1. Start the server for data collection
 
 Use the procedural pedestrian body. The photoreal walkers contain MetaHuman-derived components whose licence forbids
@@ -53,6 +60,18 @@ _out/record_dataset/
 ```
 
 Every file is named by the server's frame number, not by `0..N-1`; that number is the join key.
+
+![The dataset tree on the left and the cadence rule on the right: every plane under one frame number, every twentieth 0.05 s step recorded](/diagrams/howto-record-tree.svg)
+
+*The folder is the dataset. The cadence is the other half of the contract: `EVERY = 20`, `sensor_tick = 1.0`, and a
+step where the rig is not due writes nothing. A run of your own also writes `frames.jsonl` and `manifest.json`.*
+
+![Four synchronized planes of one recorded M2 frame: RGB, semantic palette, instance codes and depth, all named 000114](/img/howto/record-frame-planes.jpg)
+
+*A real recorded frame from the M2 `record_dataset` run. The four panels are the same frame number and the same camera;
+what changes is the plane. Look at the white box truck: it is a white shape in RGB, a navy truck in the semantic plane,
+a cyan blob in the instance plane and a mid-grey silhouette in depth. That is how you check that the four files belong
+together before training on them.*
 
 ## 4. Write your own loop
 

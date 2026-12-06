@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 660" width="1140" height="660" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1140" height="660" fill="#f6f8fa"/>
+<text x="30" y="40" font-size="23" font-weight="700" fill="#1f2328">Who labels the ground: the renderer's meshes or the core's fill</text>
+<text x="30" y="66" font-size="14" fill="#4b5563">The fill writes only into pixels the renderer left at class 0, and only where the point under the pixel lies on the simulation's surface.</text>
+<defs><marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/></marker></defs>
+<rect x="28" y="95" width="270" height="200" rx="9" fill="#ffffff" stroke="#c7cdd4" stroke-width="1.5"/>
+<text x="44" y="122" font-size="16" font-weight="700" fill="#111827">a renderer capture</text>
+<text x="44" y="146" font-size="13" fill="#374151">semantic plane: class 0 on the</text>
+<text x="44" y="164" font-size="13" fill="#374151">ground meshes it released</text>
+<text x="44" y="188" font-size="13" fill="#374151">depth plane: metres along the</text>
+<text x="44" y="206" font-size="13" fill="#374151">view axis, one float per pixel</text>
+<text x="44" y="230" font-size="13" fill="#1d4ed8">the fill needs both: if depth was</text>
+<text x="44" y="247" font-size="13" fill="#1d4ed8">not requested it is added to the</text>
+<text x="44" y="264" font-size="13" fill="#1d4ed8">capture and dropped again</text>
+<line x1="298" y1="195" x2="356" y2="195" stroke="#4b5563" stroke-width="2" marker-end="url(#g)"/>
+<rect x="362" y="92" width="330" height="290" rx="9" fill="#eef2ff" stroke="#93a4d8" stroke-width="1.6"/>
+<text x="378" y="118" font-size="16" font-weight="700" fill="#1e3a8a">core groundClasses()</text>
+<text x="378" y="140" font-size="13" fill="#374151">core/api/render.mjs, inside the capture</text>
+<text x="378" y="166" font-size="13" fill="#374151">for each class-0 pixel:</text>
+<text x="378" y="186" font-size="13" fill="#374151">back-project with camera and depth</text>
+<text x="378" y="206" font-size="13" fill="#374151">ask the streamer's surface query</text>
+<text x="378" y="226" font-size="13" fill="#374151">accept within 0.3 m of that surface</text>
+<text x="378" y="246" font-size="13" fill="#374151">else try measured terrain, else leave</text>
+<text x="378" y="272" font-size="13" font-weight="700" fill="#111827">cost control</text>
+<text x="378" y="291" font-size="13" fill="#374151">5 cm cell cache, keyed to the tile set;</text>
+<text x="378" y="309" font-size="13" fill="#374151">a clean cell answers a whole pixel run.</text>
+<text x="378" y="333" font-size="13" fill="#7c2d12">The cost tracks new cells, not pixels:</text>
+<text x="378" y="350" font-size="13" fill="#7c2d12">65.7 ms at 3 m top-down, 5.9 s at 25 m,</text>
+<text x="378" y="367" font-size="13" fill="#7c2d12">8.5 s at 80 m (bench, 2026-12-05).</text>
+<line x1="692" y1="195" x2="748" y2="195" stroke="#4b5563" stroke-width="2" marker-end="url(#g)"/>
+<rect x="754" y="92" width="358" height="290" rx="9" fill="#ffffff" stroke="#c7cdd4" stroke-width="1.5"/>
+<text x="770" y="118" font-size="16" font-weight="700" fill="#111827">the class_u8 plane</text>
+<text x="770" y="146" font-size="13" fill="#1f2937">road 3 · sidewalk 4 · bus lane 10 ·</text>
+<text x="770" y="164" font-size="13" fill="#1f2937">gutter 11 · plaza 13 · footpath 14 ·</text>
+<text x="770" y="182" font-size="13" fill="#1f2937">grass 16 · terrain 15 (fallback)</text>
+<text x="770" y="210" font-size="13" fill="#374151">The renderer's own curb, white and yellow</text>
+<text x="770" y="228" font-size="13" fill="#374151">paint keep their ids; the fill never writes</text>
+<text x="770" y="246" font-size="13" fill="#374151">and never overwrites a non-zero pixel.</text>
+<text x="770" y="274" font-size="13" fill="#1d4ed8">brick and plaza both map to 13;</text>
+<text x="770" y="291" font-size="13" fill="#1d4ed8">path and gravel both map to 14;</text>
+<text x="770" y="308" font-size="13" fill="#1d4ed8">grass and grassU both map to 16.</text>
+<text x="770" y="336" font-size="13" fill="#7c2d12">Class 0 remains unlabelled (roof clutter</text>
+<text x="770" y="353" font-size="13" fill="#7c2d12">released on the Omniverse stage, for one).</text>
+
+<rect x="28" y="410" width="532" height="230" rx="9" fill="#fff7ed" stroke="#e8b27a" stroke-width="1.5"/>
+<text x="44" y="436" font-size="16" font-weight="700" fill="#9a3412">Who decides</text>
+<text x="44" y="460" font-size="13" fill="#374151">The renderer's hello may say</text>
+<text x="44" y="479" font-size="13" font-family="monospace" fill="#1f2937">ground_classes: "core" | "renderer"</text>
+<text x="44" y="500" font-size="13" fill="#374151">or true / false. With no field, Unreal and</text>
+<text x="44" y="518" font-size="13" fill="#374151">Omniverse default to the core; the page</text>
+<text x="44" y="536" font-size="13" fill="#374151">has no protocol seam and labels its own.</text>
+<text x="44" y="563" font-size="13" fill="#7c2d12">--renderer-ground-labels (Kit) or</text>
+<text x="44" y="581" font-size="13" fill="#7c2d12">VALDADA_RENDERER_GROUND_LABELS=1 keeps</text>
+<text x="44" y="599" font-size="13" fill="#7c2d12">the export's classes and sends "renderer".</text>
+<text x="44" y="618" font-size="13" fill="#7c2d12">VALDRADA_GROUND_CLASSES=0 is the master switch: no fill.</text>
+
+<rect x="580" y="410" width="532" height="230" rx="9" fill="#ecfdf5" stroke="#7fc7a4" stroke-width="1.5"/>
+<text x="596" y="436" font-size="16" font-weight="700" fill="#065f46">What the user sees</text>
+<text x="596" y="460" font-size="13" fill="#374151">A semantic camera's histogram gains gutter,</text>
+<text x="596" y="478" font-size="13" fill="#374151">bus lane, plaza and footpath; road and</text>
+<text x="596" y="496" font-size="13" fill="#374151">sidewalk shrink slightly. On the measured M0</text>
+<text x="596" y="514" font-size="13" fill="#374151">view road fell 49.80% → 46.89%, sidewalk rose</text>
+<text x="596" y="532" font-size="13" fill="#374151">7.20% → 7.57%, gutter appeared at 2.03%,</text>
+<text x="596" y="550" font-size="13" fill="#374151">plaza at 0.84%, footpath at 0.01%.</text>
+<text x="596" y="577" font-size="13" fill="#7c2d12">With --renderer-ground-labels the same frame</text>
+<text x="596" y="595" font-size="13" fill="#7c2d12">keeps road, sidewalk, grass and terrain only,</text>
+<text x="596" y="613" font-size="13" fill="#7c2d12">plus curb and paint; no depth is requested.</text>
+</svg>

@@ -83,6 +83,24 @@ Trees and furniture layers hold `/Trees/<prototype>` or `/Furniture/<kind>` Poin
 `/Trees/Prototypes/*`, `/Furniture/Prototypes/*` prims; the prototype prims are `def` Xforms referencing model layers,
 which is what lets RTX draw and label them.
 
+## Prim types
+
+`usd_census.py` counts 99,008 prims in 18 types on the composed stage (`out/usd/scene.usda`, 2026-12-06):
+
+| Type | Prims | Type | Prims |
+|---|---:|---|---:|
+| `Shader` | 55,601 | `GeomSubset` | 281 |
+| `Mesh` | 20,875 | untyped `def` | 236 |
+| `Material` | 17,124 | `Cube` | 134 |
+| `Xform` | 1,781 | `Cylinder` | 92 |
+| `Scope` | 1,628 | `SkelRoot` / `Skeleton` / `SkelAnimation` | 60 each |
+| `PointInstancer` | 1,006 | `Sphere` | 44 |
+| `Cone` | 23 | `Camera` / `DistantLight` / `DomeLight` | 1 each |
+
+The 20,875 meshes hold 16,461,032 triangles; the 1,006 PointInstancers hold 118,978 instances. No prim is authored
+`instanceable` and no native USD instance exists, so repeating trees and furniture are instances of prototypes rather
+than prims. The live actor prims the pools create at run time are not in this table; they are in the sections below.
+
 ## Semantic labels
 
 Static layers are labelled by `tools/usd/label_semantics.py` with the Omniverse SemanticsAPI. One instance is named

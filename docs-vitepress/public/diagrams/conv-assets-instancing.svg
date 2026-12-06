@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 820" width="1160" height="820" role="img" aria-labelledby="title desc">
+  <title id="title">From a 20-byte furn record to a prototype plus PointInstancer</title>
+  <desc id="desc">A tile furn record gives kind, three parameters, position and yaw. Trees and furniture writers resolve a prototype, write one layer per prototype, and one tile layer holding a PointInstancer with positions, orientations, scales, protoIndices and a prototypes relationship. Far tiles take a different path: triangle soup to buckets, not instancing.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect width="1160" height="820" fill="#f6f8fa"/>
+
+  <text x="40" y="40" font-family="Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#1f2328">The smallest source record becomes a prototype and an instance array</text>
+  <text x="40" y="68" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#57606a">Trees and street furniture are placed by 20-byte records, not by model references. The model is chosen by a rule, then instanced.</text>
+
+  <!-- left: record -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="92" width="330" height="575" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="40" y="92" width="330" height="40" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="54" y="118" font-size="16" font-weight="700" fill="#1f2328">1. The tile record</text>
+
+    <text x="54" y="152" font-size="13" fill="#57606a">tile section furn, 20 bytes per record</text>
+
+    <g font-family="monospace" font-size="13">
+      <rect x="54" y="168" width="26" height="40" fill="#ddf4ff" stroke="#0969da"/>
+      <text x="60" y="193" fill="#1f2328">k</text>
+      <rect x="80" y="168" width="26" height="40" fill="#ddf4ff" stroke="#0969da"/>
+      <text x="86" y="193" fill="#1f2328">p0</text>
+      <rect x="106" y="168" width="26" height="40" fill="#ddf4ff" stroke="#0969da"/>
+      <text x="112" y="193" fill="#1f2328">p1</text>
+      <rect x="132" y="168" width="26" height="40" fill="#ddf4ff" stroke="#0969da"/>
+      <text x="138" y="193" fill="#1f2328">p2</text>
+      <rect x="158" y="168" width="48" height="40" fill="#dafbe1" stroke="#1a7f37"/>
+      <text x="164" y="193" fill="#1f2328">x f32</text>
+      <rect x="206" y="168" width="48" height="40" fill="#dafbe1" stroke="#1a7f37"/>
+      <text x="212" y="193" fill="#1f2328">y f32</text>
+      <rect x="254" y="168" width="48" height="40" fill="#dafbe1" stroke="#1a7f37"/>
+      <text x="260" y="193" fill="#1f2328">z f32</text>
+      <rect x="302" y="168" width="60" height="40" fill="#fff8c5" stroke="#9a6700"/>
+      <text x="305" y="193" fill="#1f2328">rot f32</text>
+    </g>
+
+    <text x="54" y="234" font-size="13" fill="#1f2328">k = 1 tree; 2-39 and 72 furniture</text>
+    <text x="54" y="254" font-size="13" fill="#57606a">p0 species class (tree) or variant param</text>
+    <text x="54" y="274" font-size="13" fill="#57606a">p1 DBH inches (tree) or size param</text>
+    <text x="54" y="294" font-size="13" fill="#57606a">p2 flags: census/sapling, rear yard, median</text>
+    <text x="54" y="314" font-size="13" fill="#57606a">x/z tile-local metres; y absolute datum</text>
+    <text x="54" y="334" font-size="13" fill="#57606a">rot is the three.js yaw about +Y</text>
+
+    <rect x="54" y="354" width="302" height="108" rx="4" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="64" y="374" font-size="13" font-weight="700" fill="#1f2328">Tree fixes before placement</text>
+    <text x="64" y="394" font-size="13" fill="#57606a">forestry inventory 0.5 m, then 5 m</text>
+    <text x="64" y="412" font-size="13" fill="#57606a">unmatched street tree dropped</text>
+    <text x="64" y="430" font-size="13" fill="#57606a">overlay rows within 1.5 m world</text>
+    <text x="64" y="448" font-size="13" fill="#57606a">species extra within 0.35 m</text>
+
+    <rect x="54" y="478" width="302" height="70" rx="4" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="64" y="498" font-size="13" font-weight="700" fill="#1f2328">Tree allometry</text>
+    <text x="64" y="518" font-size="13" fill="#57606a">h = 0.46 + 0.80 sqrt(dbh/24), then species</text>
+    <text x="64" y="536" font-size="13" fill="#57606a">stature; median and rear-yard caps</text>
+
+    <rect x="54" y="564" width="302" height="72" rx="4" fill="#fbefff" stroke="#8250df"/>
+    <text x="64" y="584" font-size="13" font-weight="700" fill="#1f2328">Far tiles are not instanced</text>
+    <text x="64" y="604" font-size="13" fill="#57606a">pos int16 1/8 m + col uint8 RGBA soup</text>
+    <text x="64" y="622" font-size="13" fill="#57606a">terr float32 33x33; no building records</text>
+  </g>
+
+  <!-- middle: prototype + instancer -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="400" y="92" width="340" height="575" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="400" y="92" width="340" height="40" rx="6" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="414" y="118" font-size="16" font-weight="700" fill="#1f2328">2. Prototype layer + instance layer</text>
+
+    <text x="414" y="152" font-size="13" font-weight="700" fill="#1f2328">prototype (once per form or kind)</text>
+    <g font-family="monospace" font-size="13" fill="#1f2328">
+      <text x="414" y="174">models/&lt;id&gt;.usda</text>
+      <text x="414" y="194">  /Tree or /Model/&lt;Variant&gt;</text>
+      <text x="414" y="214">    Leaves / Bark  Mesh</text>
+      <text x="414" y="234">    Materials/*    UsdPreviewSurface</text>
+    </g>
+
+    <text x="414" y="268" font-size="13" font-weight="700" fill="#1f2328">tile layer (once per tile)</text>
+    <g font-family="monospace" font-size="13" fill="#1f2328">
+      <text x="414" y="290">&lt;tx&gt;_&lt;tz&gt;.usda</text>
+      <text x="414" y="310">  /Trees/Prototypes/&lt;id&gt;</text>
+      <text x="414" y="328">    references ./models/&lt;id&gt;.usda</text>
+      <text x="414" y="348">  /Trees/&lt;id&gt;  PointInstancer</text>
+      <text x="414" y="368">    positions    float3[N]</text>
+      <text x="414" y="386">    orientations quath[N]</text>
+      <text x="414" y="404">    scales       float3[N]</text>
+      <text x="414" y="422">    protoIndices int[N]</text>
+      <text x="414" y="440">    prototypes   rel</text>
+    </g>
+
+    <rect x="414" y="460" width="312" height="86" rx="4" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="424" y="480" font-size="13" font-weight="700" fill="#1f2328">Instance composition</text>
+    <text x="424" y="500" font-size="13" fill="#57606a">p_world = T(tile origin) * [ translate(x,y,z)</text>
+    <text x="424" y="518" font-size="13" fill="#57606a">* rotateY(rot) * scale(sx, sy, sx) ] * p_proto</text>
+    <text x="424" y="538" font-size="13" fill="#57606a">furniture uses per-kind sx/sy/sz and variants</text>
+
+    <text x="414" y="576" font-size="13" fill="#57606a">A prototype is referenced, never copied. The</text>
+    <text x="414" y="594" font-size="13" fill="#57606a">tile origin is applied by the master, so the</text>
+    <text x="414" y="612" font-size="13" fill="#57606a">tile layer stays tile-local and reusable.</text>
+    <text x="414" y="634" font-size="13" fill="#57606a">Furniture writes one PI per kind, with the</text>
+    <text x="414" y="652" font-size="13" fill="#57606a">kind's variants as several prototypes.</text>
+  </g>
+
+  <!-- right: counts -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="760" y="92" width="360" height="322" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="760" y="92" width="360" height="40" rx="6" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="774" y="118" font-size="16" font-weight="700" fill="#1f2328">3. Measured on this block</text>
+
+    <text x="774" y="152" font-size="13" font-weight="700" fill="#1f2328">Trees</text>
+    <text x="774" y="172" font-size="13" fill="#57606a">21 prototypes, 10,376 instances</text>
+    <text x="774" y="190" font-size="13" fill="#57606a">254,812 unique prototype triangles</text>
+    <text x="774" y="208" font-size="13" fill="#57606a">127,027,980 expanded triangles</text>
+    <text x="774" y="226" font-size="13" fill="#57606a">46 MB (37 MB models, 7.9 MB textures)</text>
+
+    <text x="774" y="254" font-size="13" font-weight="700" fill="#1f2328">Street furniture</text>
+    <text x="774" y="274" font-size="13" fill="#57606a">26 prototype layers, 18,510 instances</text>
+    <text x="774" y="292" font-size="13" fill="#57606a">6,990,660 expanded triangles</text>
+    <text x="774" y="310" font-size="13" fill="#57606a">4.9 MB, 7 face textures</text>
+
+    <text x="774" y="338" font-size="13" font-weight="700" fill="#1f2328">Far city (no instancing)</text>
+    <text x="774" y="358" font-size="13" fill="#57606a">45 tiles, 129,301 buildings kept</text>
+    <text x="774" y="376" font-size="13" fill="#57606a">1,844,968 triangles, 189 MB</text>
+    <text x="774" y="394" font-size="13" fill="#57606a">7,397 meshes, 37,045 prims</text>
+  </g>
+
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="760" y="430" width="360" height="237" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="760" y="430" width="360" height="40" rx="6" fill="#fbefff" stroke="#8250df"/>
+    <text x="774" y="456" font-size="16" font-weight="700" fill="#1f2328">Far tile: soup to buckets</text>
+    <text x="774" y="490" font-size="13" fill="#57606a">walls: n quads per building, merged by</text>
+    <text x="774" y="508" font-size="13" fill="#57606a">tint bucket into /Far/Walls/W_&lt;bucket&gt;</text>
+    <text x="774" y="526" font-size="13" fill="#57606a">roofs: ear-clipped footprint, flat colour</text>
+    <text x="774" y="544" font-size="13" fill="#57606a">terrain: 33x33 grid, dropped in near rect</text>
+    <text x="774" y="562" font-size="13" fill="#57606a">water: y=0 quads where a corner is &lt; 0</text>
+    <text x="774" y="580" font-size="13" fill="#57606a">UV: u = perimeter / 12 m, v = y / 15.2 m</text>
+    <text x="774" y="604" font-size="13" fill="#57606a">No crown pass, no LF39 boxes, no xz pull.</text>
+    <text x="774" y="626" font-size="13" fill="#57606a">The near rect is dropped, not converted.</text>
+  </g>
+
+  <rect x="40" y="676" width="1080" height="128" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+  <text x="54" y="702" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1f2328">Why prototype plus instance, and why the far city is the exception</text>
+  <text x="54" y="726" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">A tree form is reused hundreds of times per tile and across tiles; storing it once and writing four arrays per tile</text>
+  <text x="54" y="746" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">keeps the geometry auditable and the layer small. A far tile is a unique low-detail shell of one place, with</text>
+  <text x="54" y="766" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">no repeated asset and no per-building record, so instancing would add a prototype used only once. The same decision</text>
+  <text x="54" y="786" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">explains the vehicle layers: 33 prototypes for thousands of live vehicles, instanced by the client, not by a PointInstancer.</text>
+</svg>

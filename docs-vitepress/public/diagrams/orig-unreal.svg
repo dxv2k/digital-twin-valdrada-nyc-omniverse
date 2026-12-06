@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" role="img" aria-labelledby="t d">
+  <title id="t">Inside the Unreal renderer client</title>
+  <desc id="d">The ValdradaRender plugin runs a socket thread, registers with render.hello, streams the city from render.load, draws the ATRK state, renders six scene captures, builds the instance plane and labels from road-user copies, and returns render.result.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+    </marker>
+    <style>
+      .bg { fill: #f6f8fa; }
+      .panel { fill: #ffffff; stroke: #c7d2de; stroke-width: 1.2; }
+      .link { fill: #eaf2fb; stroke: #8fb3d9; stroke-width: 1.2; }
+      .hello { fill: #f5f0fb; stroke: #b394cf; stroke-width: 1.2; }
+      .load { fill: #fff6e5; stroke: #d3a95c; stroke-width: 1.2; }
+      .state { fill: #edf7f6; stroke: #85b8b1; stroke-width: 1.2; }
+      .capture { fill: #fdeeee; stroke: #cf8f8f; stroke-width: 1.2; }
+      .result { fill: #eef6ee; stroke: #8fbf9b; stroke-width: 1.2; }
+      .row { fill: #ffffff; stroke: #e2e8f0; stroke-width: 0.8; }
+      .rowalt { fill: #fbfcfe; stroke: #e2e8f0; stroke-width: 0.8; }
+      .h1 { font: 700 25px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #16202c; }
+      .sub { font: 14px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5868; }
+      .h2 { font: 700 16px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #16202c; }
+      .h3 { font: 700 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #16202c; }
+      .b { font: 13.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #26364a; }
+      .m { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #26364a; }
+      .k { font: 700 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #26364a; }
+      .cap { font: italic 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5868; }
+      .flow { stroke: #334155; stroke-width: 1.6; fill: none; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1200" height="900"/>
+  <text class="h1" x="40" y="42">Inside the Unreal client</text>
+  <text class="sub" x="40" y="68">ValdradaRender is one actor in a UE 5 world: a socket thread, a city of level and cell packages, a state decoder, and six render targets per sensor group.</text>
+
+  <!-- link -->
+  <rect class="link" x="40" y="88" width="1120" height="82" rx="8"/>
+  <text class="h2" x="58" y="114">FValdradaLink · background socket thread</text>
+  <text class="b" x="58" y="137">TCP :2000 · one frame = [u32 BE length][u8 kind][N − 1 bytes] · kind 1 JSON, kind 2 blob · reconnects and re-sends hello</text>
+  <text class="b" x="58" y="158">the game thread drains up to 4,096 messages per tick, then StepStreaming() and StepCaptures(); a capture pauses message dispatch until answered</text>
+
+
+  <!-- flow -->
+  <path class="flow" d="M 220 172 L 220 186" marker-end="url(#a)"/>
+  <path class="flow" d="M 600 172 L 600 186" marker-end="url(#a)"/>
+  <path class="flow" d="M 980 172 L 980 186" marker-end="url(#a)"/>
+  <path class="flow" d="M 600 418 L 600 434" marker-end="url(#a)"/>
+  <path class="flow" d="M 985 418 L 985 434" marker-end="url(#a)"/>
+  <!-- hello -->
+  <rect class="hello" x="40" y="190" width="350" height="226" rx="8"/>
+  <text class="h2" x="56" y="216">render.hello</text>
+  <text class="b" x="56" y="240">protocol valdrada.render/0</text>
+  <text class="b" x="56" y="261">renderer “unreal” · ValdradaRender 0.2</text>
+  <text class="b" x="56" y="282">outputs: rgb, depth, semantic,</text>
+  <text class="b" x="56" y="303">instance, labels (albedo, normal optional)</text>
+  <text class="b" x="56" y="324">semantic needs M_client_semantic shaders;</text>
+  <text class="b" x="56" y="345">instance/labels need M_client_id</text>
+  <text class="b" x="56" y="366">max 3840 × 2160 · tier from ValdradaTier</text>
+  <text class="b" x="56" y="387">answer: classes, kinds, variants, env, load</text>
+
+  <!-- load -->
+  <rect class="load" x="410" y="190" width="380" height="226" rx="8"/>
+  <text class="h2" x="426" y="216">render.load → city.json</text>
+  <text class="b" x="426" y="240">near: 1 km blocks + 128 m cell tables</text>
+  <text class="b" x="426" y="261">far: chunks L1–L6 · B_ blocks · W_ water</text>
+  <text class="b" x="426" y="282">GB_ ground · LMBR_ bridges · LM_ landmarks</text>
+  <text class="b" x="426" y="303">R_ edge packages · a chunk switches at half alpha</text>
+  <text class="b" x="426" y="324">VCEL v1 table: mesh path, materials, flags,</text>
+  <text class="b" x="426" y="345">12 floats per instance, optional custom floats</text>
+  <text class="b" x="426" y="366">near block level + cell tables; far cut disjoint</text>
+  <text class="b" x="426" y="387">render.loaded reports pending; the core waits</text>
+
+  <!-- state -->
+  <rect class="state" x="810" y="190" width="350" height="226" rx="8"/>
+  <text class="h2" x="826" y="216">render.state → actors</text>
+  <text class="b" x="826" y="240">ATRK v1 blob: 52 B vehicle · 44 B walker</text>
+  <text class="b" x="826" y="261">1 B signal · 72 B train car · add/remove</text>
+  <text class="b" x="826" y="282">vehicles: one instanced mesh per kind, plus</text>
+  <text class="b" x="826" y="303">four wheel meshes; spin, steer, bend</text>
+  <text class="b" x="826" y="324">walkers: skeletal crowd from Data/crowd.json,</text>
+  <text class="b" x="826" y="345">idle/walk/run clips at the web crowd's rate</text>
+  <text class="b" x="826" y="366">lamps: M_client_lamp, mask in custom data</text>
+  <text class="b" x="826" y="387">trains: rigid boxes; no class and no id copy</text>
+
+  <!-- capture panel -->
+  <rect class="panel" x="40" y="438" width="1120" height="330" rx="10"/>
+  <text class="h2" x="58" y="464">render.capture → six scene captures</text>
+  <text class="cap" x="58" y="483">Each sensor group (same pose, FOV and size) owns its captures; the RGB capture keeps Lumen and TSR history between frames.</text>
+
+  <!-- table header -->
+  <rect class="row" x="58" y="494" width="680" height="28" rx="4"/>
+  <text class="k" x="70" y="513">output</text>
+  <text class="k" x="150" y="513">capture source</text>
+  <text class="k" x="330" y="513">format</text>
+  <text class="k" x="470" y="513">what it is for</text>
+
+  <rect class="row" x="58" y="524" width="680" height="32"/>
+  <text class="h3" x="70" y="545">rgb</text>
+  <text class="m" x="150" y="545">SCS_FinalColorLDR</text>
+  <text class="m" x="330" y="545">B8G8R8A8</text>
+  <text class="b" x="470" y="545">Lumen, film look, exposure</text>
+
+  <rect class="rowalt" x="58" y="556" width="680" height="32"/>
+  <text class="h3" x="70" y="577">depth</text>
+  <text class="m" x="150" y="577">SCS_SceneDepth</text>
+  <text class="m" x="330" y="577">A32B32G32R32F</text>
+  <text class="b" x="470" y="577">cm → m; far for sky</text>
+
+  <rect class="row" x="58" y="588" width="680" height="32"/>
+  <text class="h3" x="70" y="609">semantic</text>
+  <text class="m" x="150" y="609">M_client_semantic</text>
+  <text class="m" x="330" y="609">B8G8R8A8</text>
+  <text class="b" x="470" y="609">class id as colour; AA off</text>
+
+  <rect class="rowalt" x="58" y="620" width="680" height="32"/>
+  <text class="h3" x="70" y="641">albedo</text>
+  <text class="m" x="150" y="641">SCS_BaseColor</text>
+  <text class="m" x="330" y="641">B8G8R8A8</text>
+  <text class="b" x="470" y="641">denoiser guide, no temporal jitter</text>
+
+  <rect class="row" x="58" y="652" width="680" height="32"/>
+  <text class="h3" x="70" y="673">normal</text>
+  <text class="m" x="150" y="673">SCS_Normal</text>
+  <text class="m" x="330" y="673">FloatRGBA</text>
+  <text class="b" x="470" y="673">denoiser guide, no temporal jitter</text>
+
+  <rect class="rowalt" x="58" y="684" width="680" height="32"/>
+  <text class="h3" x="70" y="705">instance</text>
+  <text class="m" x="150" y="705">SceneColorSceneDepth</text>
+  <text class="m" x="330" y="705">A32B32G32R32F</text>
+  <text class="b" x="470" y="705">code in RGB, depth in alpha</text>
+
+  <!-- instance/labels -->
+  <rect class="capture" x="754" y="494" width="390" height="222" rx="8"/>
+  <text class="h3" x="768" y="517">instance pass → labels</text>
+  <text class="b" x="768" y="538">the capture draws the road users' copies in</text>
+  <text class="b" x="768" y="558">M_client_id, alone: code as colour, depth in alpha</text>
+  <text class="b" x="768" y="578">a copy's pixel is visible where its depth is</text>
+  <text class="b" x="768" y="598">not behind the full scene:</text>
+  <text class="m" x="768" y="618">Did ≤ Ds + max(0.03, 0.003 · Ds)</text>
+  <text class="b" x="768" y="638">visible box from surviving pixels; amodal box</text>
+  <text class="b" x="768" y="658">from every copy of that code; pose from state</text>
+  <text class="b" x="768" y="678">labels JSON: bbox, area, truncated, pose, speed</text>
+  <text class="b" x="768" y="698">the plane is the same pixels as RGBA8</text>
+
+  <!-- result -->
+  <rect class="result" x="58" y="724" width="1084" height="36" rx="5"/>
+  <text class="b" x="70" y="748">render.result: one blob per requested output, in order · labels JSON · per-pass timing · the capture is cached per sensor group, size and mode</text>
+
+  <!-- timing -->
+  <rect class="panel" x="40" y="786" width="1120" height="86" rx="8"/>
+  <text class="h2" x="58" y="811">Measured, RTX 6000 Ada · 1280 × 720 · RGB + depth · low tier</text>
+  <text class="b" x="58" y="834">first tick 2.4–2.5 s · following ticks 0.14–0.26 s · renderer attaches about 15 s after launch</text>
+  <text class="b" x="58" y="855">world.wait_until_loaded returns 3.8 s after the camera is placed · core ready in 3.8 s</text>
+</svg>

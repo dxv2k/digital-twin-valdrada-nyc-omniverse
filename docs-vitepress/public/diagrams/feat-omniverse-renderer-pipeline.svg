@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="760" fill="#f6f8fa"/>
+<text x="26" y="40" font-size="23" font-weight="700" fill="#1f2328">The Omniverse renderer: one product, one stage, five outputs</text>
+<text x="26" y="65" font-size="13" fill="#4b5563">A headless Kit process owns the stage and the capture loop; the core owns the simulation and routes a sensor group to it.</text>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4b5563"/></marker>
+<marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d4ed8"/></marker></defs>
+<rect x="24" y="92" width="250" height="300" rx="9" fill="#ffffff" stroke="#c7cdd4" stroke-width="1.5"/>
+<text x="40" y="118" font-size="16" font-weight="700" fill="#111827">headless core</text>
+<text x="40" y="139" font-size="13" fill="#4b5563">tools/core/serve.mjs</text>
+<text x="40" y="165" font-size="13" fill="#374151">simulation, clock, actors, map</text>
+<text x="40" y="185" font-size="13" fill="#374151">render hub: groups cameras,</text>
+<text x="40" y="203" font-size="13" fill="#374151">picks the renderer, fills</text>
+<text x="40" y="221" font-size="13" fill="#374151">ground classes</text>
+<text x="40" y="247" font-size="13" fill="#374151">render protocol on the API</text>
+<text x="40" y="265" font-size="13" fill="#374151">port</text>
+<text x="40" y="295" font-size="13" fill="#1d4ed8">hello advertises five outputs:</text>
+<text x="40" y="313" font-size="13" fill="#1d4ed8">rgb, semantic, instance,</text>
+<text x="40" y="331" font-size="13" fill="#1d4ed8">depth and labels</text>
+<text x="40" y="361" font-size="13" fill="#7c2d12">capture timeout 180 s</text>
+<text x="40" y="379" font-size="13" fill="#7c2d12">one group at a time</text>
+<line x1="274" y1="220" x2="296" y2="220" stroke="#4b5563" stroke-width="2" marker-end="url(#ar)"/>
+<line x1="296" y1="250" x2="274" y2="250" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arb)"/>
+
+<rect x="302" y="88" width="310" height="420" rx="9" fill="#fff7ed" stroke="#e8b27a" stroke-width="1.6"/>
+<text x="318" y="114" font-size="16" font-weight="700" fill="#9a3412">kit_host.py (in Kit)</text>
+<text x="318" y="135" font-size="13" fill="#7c2d12">Isaac Sim 4.5 · Kit 106.5</text>
+<text x="318" y="153" font-size="13" fill="#7c2d12">headless SimulationApp</text>
+<line x1="318" y1="164" x2="596" y2="164" stroke="#e8b27a"/>
+<text x="318" y="186" font-size="13" font-weight="700" fill="#111827">open the stage</text>
+<text x="318" y="204" font-size="13" fill="#374151">scene.usda, 24 tiles</text>
+<text x="318" y="222" font-size="13" fill="#374151">release /Sim and roofs</text>
+<text x="318" y="244" font-size="13" font-weight="700" fill="#111827">actor pools</text>
+<text x="318" y="262" font-size="13" fill="#374151">vehicles: pooled prims</text>
+<text x="318" y="280" font-size="13" fill="#374151">walkers: Rocketbox rb27</text>
+<text x="318" y="298" font-size="13" fill="#374151">pose: Fabric or USD</text>
+<text x="318" y="320" font-size="13" font-weight="700" fill="#111827">one cached product</text>
+<text x="318" y="338" font-size="13" fill="#374151">rgb, depth, semantic,</text>
+<text x="318" y="356" font-size="13" fill="#374151">instance when asked</text>
+<text x="318" y="374" font-size="13" fill="#374151">never a second product</text>
+<text x="318" y="396" font-size="13" font-weight="700" fill="#111827">labels.py</text>
+<text x="318" y="414" font-size="13" fill="#374151">uid → path → actor root</text>
+<text x="318" y="432" font-size="13" fill="#374151">code, bbox, area, pose</text>
+<text x="318" y="450" font-size="13" fill="#374151">amodal is opt-in</text>
+<text x="318" y="478" font-size="13" fill="#9a3412">one capture at a time</text>
+<text x="318" y="496" font-size="13" fill="#9a3412">in the shipping default</text>
+
+<line x1="616" y1="220" x2="634" y2="220" stroke="#4b5563" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="640" y="88" width="536" height="420" rx="9" fill="#ffffff" stroke="#c7cdd4" stroke-width="1.5"/>
+<text x="656" y="114" font-size="16" font-weight="700" fill="#111827">outputs the core can hand a sensor</text>
+<text x="656" y="142" font-size="13" font-weight="700" fill="#1e3a8a">rgb · rgba8</text>
+<text x="656" y="160" font-size="13" fill="#374151">RTX raster, alpha forced opaque; the same product as depth and semantic</text>
+<text x="656" y="184" font-size="13" font-weight="700" fill="#1e3a8a">depth · depth_f32</text>
+<text x="656" y="202" font-size="13" fill="#374151">distance_to_image_plane, metres; depth_max is far (20,000 by default)</text>
+<text x="656" y="226" font-size="13" font-weight="700" fill="#1e3a8a">semantic · class_u8</text>
+<text x="656" y="244" font-size="13" fill="#374151">Replicator semantic ids → class table; ground may be released to the core</text>
+<text x="656" y="268" font-size="13" font-weight="700" fill="#1e3a8a">instance · instance_rgba8</text>
+<text x="656" y="286" font-size="13" fill="#374151">actor roots only; static scenery is code 0; wheels carry the vehicle's code</text>
+<text x="656" y="310" font-size="13" font-weight="700" fill="#1e3a8a">labels · JSON block</text>
+<text x="656" y="328" font-size="13" fill="#374151">visible bbox, area, truncated, pose and key; optional projected-cuboid amodal</text>
+<text x="656" y="358" font-size="13" fill="#7c2d12">not served: albedo, normal</text>
+<text x="656" y="378" font-size="13" fill="#7c2d12">not drawn yet: trains, lit signal lenses, rain, day/night presets,</text>
+<text x="656" y="396" font-size="13" fill="#7c2d12">streaming beyond the 24-tile block</text>
+<text x="656" y="422" font-size="13" fill="#1d4ed8">max declared size 3840×2160; larger requests fail the group</text>
+<text x="656" y="442" font-size="13" fill="#1d4ed8">the renderer is chosen per group, never per plane</text>
+<text x="656" y="472" font-size="13" fill="#065f46">five outputs from one cached product: no second render target</text>
+<text x="656" y="492" font-size="13" fill="#065f46">and no second camera are created for a group</text>
+
+<rect x="24" y="540" width="1152" height="196" rx="9" fill="#f5f3ff" stroke="#b9a5e3" stroke-width="1.5"/>
+<text x="40" y="566" font-size="16" font-weight="700" fill="#5b21b6">The viewing path is a different product</text>
+<text x="40" y="588" font-size="13" fill="#374151">run.sh (container) or launch.sh (host) opens the same stage in a Kit window; it plays the recorded 60 s /Sim take.</text>
+<text x="40" y="610" font-size="13" fill="#374151">load_scene.py: sun, Kit-made sky dome, ACES, AO, fog off; cameras /Cam (aerial) and /Cam2 (street).</text>
+<text x="40" y="632" font-size="13" fill="#374151">The live command channel runs a changed file: highlight_roofs.py toggles orange roofs and cyan equipment;</text>
+<text x="40" y="650" font-size="13" fill="#374151">load_drone.py adds the animated quadcopter and its chase camera.</text>
+<text x="40" y="678" font-size="13" font-weight="700" fill="#7c2d12">The GUI does not attach to the core and its crowd is peds24; do not build datasets from its frames.</text>
+<text x="40" y="700" font-size="13" fill="#374151">A live renderer releases that recorded reference, so a live capture contains Rocketbox walkers only.</text>
+<text x="40" y="722" font-size="13" fill="#6b7280">M0 rgb/depth/semantic · M1 vehicles and walkers · M2 instance and labels · M3 environment and M4 streaming are not built.</text>
+</svg>

@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 860" width="1200" height="860" role="img" aria-labelledby="t d">
+  <title id="t">Where each setting lives</title>
+  <desc id="d">Four columns: the Electron server, the headless core, the Omniverse renderer and the Docker and check scripts, with the flags and environment variables each reads, and a warning that VALDRADA_ and VALDADA_ are different prefixes.</desc>
+  <rect width="1200" height="860" fill="#f6f8fa"/>
+
+  <text x="40" y="44" font-family="Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#1f2328">Where each setting lives</text>
+  <text x="40" y="70" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#57606a">One process per column. Flags come first; the environment is a fallback only where the code reads it.</text>
+
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="96" width="250" height="34" rx="5" fill="#0969da"/>
+    <text x="54" y="118" font-size="15" font-weight="700" fill="#ffffff">Electron server</text>
+    <text x="54" y="150" font-size="13" fill="#57606a" font-family="monospace">server/main.js</text>
+
+    <text x="44" y="180" font-size="13" font-weight="700" fill="#57606a">FLAGS</text>
+    <g font-size="13" fill="#1f2328" font-family="monospace">
+      <text x="44" y="200">--port 2000</text>
+      <text x="44" y="221">--host 127.0.0.1</text>
+      <text x="44" y="242">--res 1280x720</text>
+      <text x="44" y="263">--headless, --verbose</text>
+      <text x="44" y="284">--dev-url=URL</text>
+      <text x="44" y="305">--content DIR</text>
+      <text x="44" y="326">--start-lat / --start-lon</text>
+      <text x="44" y="347">--time day|golden|dusk|night</text>
+      <text x="44" y="368">--quality high|medium</text>
+      <text x="44" y="389">--pedestrians photoreal|</text>
+      <text x="58" y="405">procedural</text>
+      <text x="44" y="426">--log FILE</text>
+    </g>
+
+    <text x="44" y="456" font-size="13" font-weight="700" fill="#57606a">ENVIRONMENT</text>
+    <g font-size="13" fill="#1f2328" font-family="monospace">
+      <text x="44" y="476">VALDRADA_&lt;OPTION&gt;</text>
+      <text x="44" y="497">BOUNDLESS_&lt;OPTION&gt; fallback</text>
+      <text x="44" y="518">booleans: only the exact "1"</text>
+    </g>
+    <g font-size="13" fill="#57606a">
+      <text x="44" y="548">Command line wins over the</text>
+      <text x="44" y="568">environment. No --map flag:</text>
+      <text x="44" y="588">the server always loads NYC.</text>
+      <text x="44" y="608">--res is both the window and</text>
+      <text x="44" y="628">the default RGB capture size.</text>
+    </g>
+  </g>
+
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="330" y="96" width="250" height="34" rx="5" fill="#0969da"/>
+    <text x="344" y="118" font-size="15" font-weight="700" fill="#ffffff">Headless core</text>
+    <text x="344" y="150" font-size="13" fill="#57606a" font-family="monospace">tools/core/serve.mjs</text>
+
+    <text x="334" y="180" font-size="13" font-weight="700" fill="#57606a">FLAGS</text>
+    <g font-size="13" fill="#1f2328" font-family="monospace">
+      <text x="334" y="200">--port 2000</text>
+      <text x="334" y="221">--host 127.0.0.1</text>
+      <text x="334" y="242">--start-lat / --start-lon</text>
+      <text x="334" y="263">--time day|golden|dusk|night</text>
+      <text x="334" y="284">--res 1280x720</text>
+      <text x="334" y="305">--quality high|medium</text>
+      <text x="334" y="326">--pedestrians photoreal|</text>
+      <text x="348" y="342">procedural</text>
+      <text x="334" y="363">--seed 1</text>
+      <text x="334" y="384">--idle-fps 0</text>
+      <text x="334" y="405">--verbose, --log FILE</text>
+    </g>
+
+    <text x="334" y="435" font-size="13" font-weight="700" fill="#57606a">ENVIRONMENT (CORE MODULES)</text>
+    <g font-size="13" fill="#1f2328" font-family="monospace">
+      <text x="334" y="455">VALDRADA_RENDER_RADIUS 300</text>
+      <text x="334" y="476">VALDRADA_CAPTURE_TIMEOUT_MS</text>
+      <text x="348" y="492">180000</text>
+      <text x="334" y="513">VALDRADA_GROUND_CLASSES</text>
+      <text x="334" y="534">VALDRADA_TILES</text>
+      <text x="334" y="555">VALDRADA_TILE_CACHE[_WRITE]</text>
+      <text x="334" y="576">VALDRADA_CELLCACHE</text>
+    </g>
+    <g font-size="13" fill="#57606a">
+      <text x="334" y="606">serve.mjs reads no env for its</text>
+      <text x="334" y="626">own flags; the modules it loads</text>
+      <text x="334" y="646">read these at import time.</text>
+    </g>
+  </g>
+
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="620" y="96" width="250" height="34" rx="5" fill="#0969da"/>
+    <text x="634" y="118" font-size="15" font-weight="700" fill="#ffffff">Omniverse renderer</text>
+    <text x="634" y="150" font-size="13" fill="#57606a" font-family="monospace">kit_host.py · scene.py</text>
+
+    <text x="624" y="180" font-size="13" font-weight="700" fill="#57606a">FLAGS</text>
+    <g font-size="13" fill="#1f2328" font-family="monospace">
+      <text x="624" y="200">--host / --port 2000</text>
+      <text x="624" y="221">--scene / --repo</text>
+      <text x="624" y="242">--width / --height 1280x720</text>
+      <text x="624" y="263">--subframes 2</text>
+      <text x="624" y="284">--aa default|off|taa</text>
+      <text x="624" y="305">--dlss 0|1|2</text>
+      <text x="624" y="326">--state-every 100</text>
+      <text x="624" y="347">--load-timeout 300</text>
+      <text x="624" y="368">--no-scene --no-actors</text>
+      <text x="624" y="389">--no-walkers</text>
+      <text x="624" y="410">--writer fabric|usd</text>
+      <text x="624" y="431">--renderer-ground-labels</text>
+      <text x="624" y="452">--label-source instance|</text>
+      <text x="638" y="468">semantic</text>
+      <text x="624" y="489">--instance-readout fast|legacy</text>
+      <text x="624" y="510">--instance-label-budget</text>
+      <text x="624" y="531">--amodal-cuboid</text>
+      <text x="624" y="552">--cull-frustum</text>
+      <text x="624" y="573">--cull-distance / --cull-margin</text>
+    </g>
+
+    <text x="624" y="603" font-size="13" font-weight="700" fill="#57606a">ENVIRONMENT</text>
+    <g font-size="13" fill="#1f2328" font-family="monospace">
+      <text x="624" y="623">VALDADA_SCENE</text>
+      <text x="624" y="644">VALDADA_REPO</text>
+      <text x="624" y="665">VALDADA_RENDERER_GROUND_LABELS</text>
+      <text x="624" y="686">VALDADA_INSTANCE_LABEL_BUDGET</text>
+      <text x="624" y="707">VALDADA_DEBUG_STALE_DEPTH</text>
+    </g>
+  </g>
+
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="910" y="96" width="250" height="34" rx="5" fill="#57606a"/>
+    <text x="924" y="118" font-size="15" font-weight="700" fill="#ffffff">Docker and checks</text>
+    <text x="924" y="150" font-size="13" fill="#57606a" font-family="monospace">run.sh · entrypoint · compose</text>
+
+    <text x="914" y="180" font-size="13" font-weight="700" fill="#57606a">RUN.SH</text>
+    <g font-size="13" fill="#1f2328" font-family="monospace">
+      <text x="914" y="200">--build, --shell, &lt;scene&gt;</text>
+      <text x="914" y="221">DISPLAY (:0)</text>
+      <text x="914" y="242">VALDRADA_KIT_DIR</text>
+    </g>
+
+    <text x="914" y="270" font-size="13" font-weight="700" fill="#57606a">ENTRYPOINT.SH</text>
+    <g font-size="13" fill="#1f2328" font-family="monospace">
+      <text x="914" y="290">VALDADA_CORE_HOST / _PORT</text>
+      <text x="914" y="311">VALDRADA_SCENE (viewing)</text>
+      <text x="914" y="332">VALDRADA_SKY, VALDRADA_CMD</text>
+    </g>
+
+    <text x="914" y="360" font-size="13" font-weight="700" fill="#57606a">COMPOSE</text>
+    <g font-size="13" fill="#1f2328" font-family="monospace">
+      <text x="914" y="380">APT_MIRROR</text>
+      <text x="914" y="401">OMNI_KIT_ACCEPT_EULA=YES</text>
+      <text x="914" y="422">OMNI_KIT_ALLOW_ROOT=1</text>
+      <text x="914" y="443">NVIDIA_VISIBLE_DEVICES=all</text>
+      <text x="914" y="464">VALDADA_SCENE (renderer)</text>
+    </g>
+
+    <text x="914" y="492" font-size="13" font-weight="700" fill="#57606a">CHECKS</text>
+    <g font-size="13" fill="#1f2328" font-family="monospace">
+      <text x="914" y="512">--port, --ticks, --container</text>
+      <text x="914" y="533">--warmup, --scene</text>
+      <text x="914" y="554">--subframes / --aa / --dlss</text>
+      <text x="914" y="575">--write-budget-ms</text>
+      <text x="914" y="596">--render-radius</text>
+      <text x="914" y="617">--renderer-arg (repeatable)</text>
+    </g>
+    <text x="914" y="646" font-size="13" fill="#57606a">Defaults differ per check;</text>
+    <text x="914" y="666" font-size="13" fill="#57606a">the reference tables list each.</text>
+  </g>
+
+  <rect x="40" y="730" width="1120" height="108" rx="6" fill="#fff1f0" stroke="#cf222e"/>
+  <text x="56" y="754" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#cf222e">Two prefixes, one letter apart</text>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1f2328">
+    <text x="56" y="778">VALDRADA_ (two R) is read by the Node server and core. VALDADA_ (one R) is read by the Omniverse tools. They are not aliases.</text>
+    <text x="56" y="798">VALDRADA_SCENE is the viewing container's stage; VALDADA_SCENE is kit_host.py's stage. VALDRADA_RENDER_RADIUS has no VALDADA_ twin.</text>
+    <text x="56" y="818">A misspelt name is silently ignored: one M1 radius run used the wrong R count and got the 300 m default.</text>
+  </g>
+</svg>

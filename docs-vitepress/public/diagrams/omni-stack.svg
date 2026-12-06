@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 900" width="1100" height="900" role="img" aria-labelledby="t d">
+  <title id="t">The Omniverse renderer software stack and who talks to whom</title>
+  <desc id="d">Node core on the host, connected over TCP to one Docker container running the valdrada_omni client on Isaac Sim 4.5.0 and Kit 106.5, with Replicator, syntheticdata, USD, Fabric and the RTX renderer.</desc>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/>
+    </marker>
+    <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#1d4ed8"/>
+    </marker>
+  </defs>
+  <rect width="1100" height="900" fill="#f6f8fa"/>
+  <text x="30" y="34" font-family="Helvetica Neue, Arial, sans-serif" font-size="22" font-weight="700" fill="#1f2328">The Omniverse renderer: one process, one GPU, a stack of libraries</text>
+  <text x="30" y="57" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" fill="#57606a">Exact versions are the ones in tools/usd/omniverse/docker/Dockerfile and the measured container logs.</text>
+
+  <!-- core -->
+  <rect x="30" y="72" width="1040" height="88" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="46" y="98" font-family="Helvetica Neue, Arial, sans-serif" font-size="16" font-weight="700" fill="#1e3a8a">Node core — host process, not in the container</text>
+  <text x="46" y="120" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">tools/core/serve.mjs · Node 22.16.0 · 127.0.0.1:2000 (checks use 2012–2090)</text>
+  <text x="46" y="139" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Owns simulation, actor table, camera groups, ground fill and the Python API. It never draws.</text>
+  <text x="690" y="120" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">protocol valdrada.render/0</text>
+  <text x="690" y="139" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">frame = [u32 BE N][u8 kind][N-1 bytes]</text>
+
+  <!-- wire -->
+  <line x1="550" y1="160" x2="550" y2="208" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arb)"/>
+  <text x="566" y="181" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1e3a8a">TCP · kind 1 JSON, kind 2 blob</text>
+  <text x="566" y="199" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1e3a8a">ATRK block: 31.1 KiB p50 per tick · peak 634 live vehicles</text>
+
+  <!-- container -->
+  <rect x="30" y="212" width="1040" height="548" rx="10" fill="none" stroke="#8c959f" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <text x="44" y="234" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#57606a">Docker container valdrada-omniverse:4.5.0 · network_mode: host · ipc: host · shm 8 GB · repository read-only · /opt/ov cache</text>
+
+  <!-- our code -->
+  <rect x="50" y="242" width="1000" height="112" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="64" y="266" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#166534">valdrada_omni 0.1.0 — our renderer client (Python 3.10, numpy)</text>
+  <text x="64" y="289" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">kit_host.py  Host: on_hello / on_load / on_state / on_capture; pump(timeout=0.05) on the Kit main thread</text>
+  <text x="64" y="308" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">link.py · protocol.py · actors.py · client.py</text>
+  <text x="64" y="327" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">pools.py · writers.py · walker_pool.py · walker_writers.py · capture.py · labels.py · scene.py</text>
+  <text x="64" y="344" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">It speaks the wire, writes Fabric, poses the camera and builds the planes; it never simulates.</text>
+
+  <!-- isaac -->
+  <line x1="550" y1="356" x2="550" y2="366" stroke="#57606a" stroke-width="1.5" marker-end="url(#ar)"/>
+  <rect x="50" y="368" width="1000" height="54" rx="7" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.5"/>
+  <text x="64" y="390" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#4c1d95">Isaac Sim 4.5.0 — packaging and bootstrap only</text>
+  <text x="64" y="410" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">pip isaacsim[all,extscache]==4.5.0.0 · SimulationApp headless · isaacsim.exp.base.python.kit · no physics used</text>
+
+  <!-- kit -->
+  <line x1="550" y1="426" x2="550" y2="434" stroke="#57606a" stroke-width="1.5" marker-end="url(#ar)"/>
+  <rect x="50" y="438" width="1000" height="56" rx="7" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+  <text x="64" y="461" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#075985">Kit 106.5 — the application</text>
+  <text x="64" y="481" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">main loop · USD 22.11 stage · carb settings · OmniHydra · RTX plugin · Python 3.10 (/opt/isaac/bin/python)</text>
+
+  <!-- components -->
+  <line x1="550" y1="498" x2="550" y2="510" stroke="#57606a" stroke-width="1.5" marker-end="url(#ar)"/>
+  <g font-family="Helvetica Neue, Arial, sans-serif">
+    <rect x="50" y="514" width="186" height="158" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+    <text x="62" y="536" font-size="14" font-weight="700" fill="#92400e">RTX renderer</text>
+    <text x="62" y="557" font-size="13" fill="#1f2328">Hybrid ray tracing,</text>
+    <text x="62" y="575" font-size="13" fill="#1f2328">Vulkan, RTX 3090</text>
+    <text x="62" y="593" font-size="13" fill="#1f2328">AA off (aa/op = 0)</text>
+    <text x="62" y="611" font-size="13" fill="#1f2328">DLSS execMode 0</text>
+    <text x="62" y="629" font-size="13" fill="#1f2328">default rendermode</text>
+    <text x="62" y="647" font-size="13" fill="#1f2328">no path tracer wired</text>
+  </g>
+  <g font-family="Helvetica Neue, Arial, sans-serif">
+    <rect x="250" y="514" width="186" height="158" rx="7" fill="#ffe4e6" stroke="#be123c" stroke-width="1.5"/>
+    <text x="262" y="536" font-size="14" font-weight="700" fill="#9f1239">Replicator</text>
+    <text x="262" y="557" font-size="13" fill="#1f2328">omni.replicator.core</text>
+    <text x="262" y="575" font-size="13" fill="#1f2328">1.11.35</text>
+    <text x="262" y="593" font-size="13" fill="#1f2328">render_product()</text>
+    <text x="262" y="611" font-size="13" fill="#1f2328">AnnotatorRegistry</text>
+    <text x="262" y="629" font-size="13" fill="#1f2328">orchestrator.step()</text>
+    <text x="262" y="647" font-size="13" fill="#1f2328">no Writers/triggers</text>
+  </g>
+  <g font-family="Helvetica Neue, Arial, sans-serif">
+    <rect x="450" y="514" width="186" height="158" rx="7" fill="#fce7f3" stroke="#a21caf" stroke-width="1.5"/>
+    <text x="462" y="536" font-size="14" font-weight="700" fill="#86198f">omni.syntheticdata</text>
+    <text x="462" y="557" font-size="13" fill="#1f2328">0.6.10</text>
+    <text x="462" y="575" font-size="13" fill="#1f2328">OmniGraph nodes that</text>
+    <text x="462" y="593" font-size="13" fill="#1f2328">read RTX render vars</text>
+    <text x="462" y="611" font-size="13" fill="#1f2328">semantic + instance</text>
+    <text x="462" y="629" font-size="13" fill="#1f2328">uid tables</text>
+    <text x="462" y="647" font-size="13" fill="#1f2328">uint16 cap 65,533</text>
+  </g>
+  <g font-family="Helvetica Neue, Arial, sans-serif">
+    <rect x="650" y="514" width="186" height="158" rx="7" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.5"/>
+    <text x="662" y="536" font-size="14" font-weight="700" fill="#3730a3">USD</text>
+    <text x="662" y="557" font-size="13" fill="#1f2328">nv-usd 22.11 in Kit</text>
+    <text x="662" y="575" font-size="13" fill="#1f2328">scene.usda: 24 tiles</text>
+    <text x="662" y="593" font-size="13" fill="#1f2328">vehicle prototypes</text>
+    <text x="662" y="611" font-size="13" fill="#1f2328">49 Rocketbox bodies</text>
+    <text x="662" y="629" font-size="13" fill="#1f2328">camera / semantics</text>
+    <text x="662" y="647" font-size="13" fill="#1f2328">UsdSkel 66 joints</text>
+  </g>
+  <g font-family="Helvetica Neue, Arial, sans-serif">
+    <rect x="850" y="514" width="200" height="158" rx="7" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+    <text x="862" y="536" font-size="14" font-weight="700" fill="#115e59">Fabric / USDRT</text>
+    <text x="862" y="557" font-size="13" fill="#1f2328">usdrt 7.5.1</text>
+    <text x="862" y="575" font-size="13" fill="#1f2328">OmniHydra fast scene</text>
+    <text x="862" y="593" font-size="13" fill="#1f2328">delegate enabled with</text>
+    <text x="862" y="611" font-size="13" fill="#1f2328">--/omnihydra/</text>
+    <text x="862" y="629" font-size="13" fill="#1f2328">useFastSceneDelegate</text>
+    <text x="862" y="647" font-size="13" fill="#1f2328">=true</text>
+  </g>
+
+  <!-- runtime OS -->
+  <line x1="143" y1="674" x2="950" y2="674" stroke="#57606a" stroke-width="1.5"/>
+  <line x1="550" y1="674" x2="550" y2="678" stroke="#57606a" stroke-width="1.5" marker-end="url(#ar)"/>
+  <rect x="50" y="680" width="1000" height="56" rx="7" fill="#eaeef2" stroke="#57606a" stroke-width="1.5"/>
+  <text x="64" y="702" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#24292f">Runtime below Kit</text>
+  <text x="64" y="723" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">Ubuntu 22.04.4 LTS · Python 3.10 venv at /opt/isaac · CUDA 12.4.1 base nvidia/cuda:12.4.1-runtime-ubuntu22.04</text>
+
+  <!-- gpu -->
+  <line x1="550" y1="740" x2="550" y2="776" stroke="#57606a" stroke-width="1.5" marker-end="url(#ar)"/>
+  <rect x="30" y="780" width="1040" height="76" rx="8" fill="#e5e7eb" stroke="#374151" stroke-width="1.5"/>
+  <text x="46" y="804" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#111827">Host GPU and driver, injected by the NVIDIA Container Toolkit</text>
+  <text x="46" y="826" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">NVIDIA GeForce RTX 3090 24 GB · driver 555.42.06 · Vulkan · NVIDIA_DRIVER_CAPABILITIES=all · one Kit process per GPU</text>
+  <text x="46" y="844" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">The RTX renderer and Fabric live above this line; the Node core can be on the same host or another, but the container must reach its port.</text>
+
+  <text x="30" y="884" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Sources: docker/Dockerfile, docker/docker-compose.yml, README_M0/M1/M2, docs-vitepress/reference/measurements.md, out/showcase/renderer.log.</text>
+</svg>

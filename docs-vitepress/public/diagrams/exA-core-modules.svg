@@ -1,0 +1,187 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 980" width="1240" height="980" role="img" aria-labelledby="t d">
+  <title id="t">What the core modules own</title>
+  <desc id="d">Module map of core/: transport and API, the fixed step and actor state, the city streamer and load set, the render hub and actor tracks, and the browser shim beneath all of them.</desc>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2d3748"/>
+    </marker>
+    <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2b6cb0"/>
+    </marker>
+    <style>
+      .bg { fill: #ffffff; }
+      .panel { fill: #f7fafc; stroke: #cbd5e0; stroke-width: 1.4; }
+      .card { fill: #ffffff; stroke: #a0aec0; stroke-width: 1.1; }
+      .blue { fill: #ebf8ff; stroke: #90cdf4; stroke-width: 1.1; }
+      .green { fill: #f0fff4; stroke: #9ae6b4; stroke-width: 1.1; }
+      .amber { fill: #fffff0; stroke: #e2c275; stroke-width: 1.1; }
+      .h1 { font: 700 25px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .h2 { font: 700 16px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .h3 { font: 700 13.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #1a202c; }
+      .p { font: 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #2d3748; }
+      .s { font: 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5568; }
+      .mono { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #2d3748; }
+      .lab { font: 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5568; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1240" height="980"/>
+  <text class="h1" x="30" y="40">What each core module owns</text>
+  <text class="p" x="30" y="66">The core is the page's simulation in a headless host. Each box names the file and the state it is authoritative for.</text>
+
+  <!-- transport panel -->
+  <rect class="panel" x="28" y="88" width="300" height="800" rx="10"/>
+  <text class="h2" x="46" y="116">Transport and API</text>
+  <text class="s" x="46" y="136">one TCP port, one page API</text>
+
+  <rect class="blue" x="44" y="154" width="268" height="154" rx="6"/>
+  <text class="h3" x="56" y="176">api/server.mjs</text>
+  <text class="s" x="56" y="199">TCP :2000 · one connection per client</text>
+  <text class="s" x="56" y="220">[u32 BE length][u8 kind][payload]</text>
+  <text class="s" x="56" y="241">kind 1 JSON · kind 2 binary blob</text>
+  <text class="s" x="56" y="262">requests in per-connection order</text>
+  <text class="s" x="56" y="283">status and ping answer while loading</text>
+
+  <rect class="blue" x="44" y="324" width="268" height="194" rx="6"/>
+  <text class="h3" x="56" y="346">api/session.mjs</text>
+  <text class="s" x="56" y="369">runs bridge.js unchanged</text>
+  <text class="s" x="56" y="390">owns: client ids, API actors, sensors,</text>
+  <text class="s" x="56" y="411">cameras, blueprints, map queries</text>
+  <text class="s" x="56" y="432">sensor due times are simulation time</text>
+  <text class="s" x="56" y="453">no pixels: listen → needs_renderer</text>
+  <text class="s" x="56" y="474">events and answers route back here</text>
+  <text class="s" x="56" y="495">answers the JSON half of the protocol</text>
+
+  <rect class="card" x="44" y="536" width="268" height="92" rx="6"/>
+  <text class="h3" x="56" y="558">one port per core</text>
+  <text class="s" x="56" y="579">JSON requests: {id, method, params}</text>
+  <text class="s" x="56" y="600">answers: {id, result} or {id, error}</text>
+  <text class="s" x="56" y="621">binary blobs carry ATRK and planes</text>
+
+  <rect class="card" x="44" y="646" width="268" height="96" rx="6"/>
+  <text class="h3" x="56" y="668">env/shim.mjs</text>
+  <text class="s" x="56" y="689">fetch reads client/public/ from disk</text>
+  <text class="s" x="56" y="710">canvas is inert; no WebGL context</text>
+  <text class="s" x="56" y="731">Math.random is the seeded generator</text>
+
+  <rect class="card" x="44" y="750" width="268" height="116" rx="6"/>
+  <text class="h3" x="56" y="772">the two hosts</text>
+  <text class="s" x="56" y="793">Electron: requestAnimationFrame</text>
+  <text class="s" x="56" y="814">standalone: queued frames,</text>
+  <text class="s" x="56" y="835">--idle-fps pump</text>
+  <text class="s" x="56" y="856">shared models, query and API module</text>
+
+  <!-- step panel -->
+  <rect class="panel" x="360" y="88" width="390" height="800" rx="10"/>
+  <text class="h2" x="378" y="116">The step and actor state</text>
+  <text class="s" x="378" y="136">fixed dt; no drawing</text>
+
+  <rect class="green" x="378" y="154" width="354" height="72" rx="6"/>
+  <text class="h3" x="390" y="176">imported page modules</text>
+  <text class="s" x="390" y="197">traffic.js · peds.js · signals.js · spawnGuard.js</text>
+  <text class="s" x="390" y="216">one implementation for page and core</text>
+
+  <rect class="green" x="378" y="242" width="354" height="198" rx="6"/>
+  <text class="h3" x="390" y="264">sim/world.mjs</text>
+  <text class="s" x="390" y="285">owns dt, W.frame and simulation time</text>
+  <text class="s" x="390" y="305">frame order: ENV clock → preStep → camera</text>
+  <text class="s" x="390" y="325">→ guards → streamer → traffic → walkers</text>
+  <text class="s" x="390" y="345">→ postStep (render hub) → frame++</text>
+  <text class="s" x="390" y="365">dt 0.05 s default; settings clamp 0.001–0.5</text>
+  <text class="s" x="390" y="385">population targets and time of day live here</text>
+  <text class="s" x="390" y="405">the streamer load is synchronous inside a step</text>
+  <text class="s" x="390" y="425">a step is atomic with respect to tile residency</text>
+
+  <rect class="green" x="378" y="456" width="354" height="140" rx="6"/>
+  <text class="h3" x="390" y="478">sim/fleet.mjs + fleetState.mjs</text>
+  <text class="s" x="390" y="501">23 kinds in the showcase run, from GLB JSON</text>
+  <text class="s" x="390" y="522">size, hubs, wheelbase, plan box — no buffer read</text>
+  <text class="s" x="390" y="543">per-slot spin, steer, brake, blinkers</text>
+  <text class="s" x="390" y="564">articulated rear body about the turntable</text>
+  <text class="s" x="390" y="585">the traffic model reads this state back</text>
+
+  <rect class="green" x="378" y="604" width="354" height="78" rx="6"/>
+  <text class="h3" x="390" y="626">sim/rig.mjs</text>
+  <text class="s" x="390" y="648">gait phase = t · rate + offset</text>
+  <text class="s" x="390" y="669">rate = speed · 4.4 (one cycle per 1.43 m)</text>
+
+  <rect class="green" x="378" y="698" width="354" height="78" rx="6"/>
+  <text class="h3" x="390" y="720">sim/pathcam.mjs</text>
+  <text class="s" x="390" y="742">take camera path in lon / lat / altitude</text>
+  <text class="s" x="390" y="763">camera pose for spawn and view guards</text>
+
+  <rect class="card" x="378" y="792" width="354" height="74" rx="6"/>
+  <text class="h3" x="390" y="814">determinism</text>
+  <text class="s" x="390" y="835">same tiles + code + seed + step count</text>
+  <text class="s" x="390" y="855">→ byte-identical tracks.atrk, same build</text>
+
+  <!-- right panel -->
+  <rect class="panel" x="782" y="88" width="430" height="800" rx="10"/>
+  <text class="h2" x="800" y="116">City data, load set, outputs</text>
+  <text class="s" x="800" y="136">records in, framed messages and files out</text>
+
+  <rect class="amber" x="800" y="154" width="394" height="126" rx="6"/>
+  <text class="h3" x="812" y="176">world/streamer.mjs</text>
+  <text class="s" x="812" y="199">near ring 1,000 m; unload beyond 1,320 m</text>
+  <text class="s" x="812" y="220">both radii + 0.7-tile margin (~358 m)</text>
+  <text class="s" x="812" y="241">nearest first, then tile key</text>
+  <text class="s" x="812" y="262">synchronous within a step</text>
+
+  <rect class="amber" x="800" y="296" width="394" height="120" rx="6"/>
+  <text class="h3" x="812" y="318">world/simTile.mjs</text>
+  <text class="s" x="812" y="341">one 512 m CTL1 tile → simulation view</text>
+  <text class="s" x="812" y="362">lane graph, surface kind, building colliders</text>
+  <text class="s" x="812" y="383">parsed records only; no mesh</text>
+  <text class="s" x="812" y="404">the prototype of a cell sidecar's navigation part</text>
+
+  <rect class="amber" x="800" y="427" width="394" height="145" rx="6"/>
+  <text class="h3" x="812" y="449">streaming/stream.mjs</text>
+  <text class="s" x="812" y="472">load set: 128 m cells, 5×5 to 11×11 per camera</text>
+  <text class="s" x="812" y="493">L0 cells + L1–L6 chunks + landmarks + masks</text>
+  <text class="s" x="812" y="514">L6 and landmarks persistent; SSE 3 / 2 / 1 / 1 px</text>
+  <text class="s" x="812" y="535">refine with four resident children; return below 0.8×</text>
+  <text class="s" x="812" y="556">0.45 s fades; evict after 4 s invisible</text>
+
+  <rect class="blue" x="800" y="590" width="394" height="140" rx="6"/>
+  <text class="h3" x="812" y="612">api/render.mjs</text>
+  <text class="s" x="812" y="635">attached renderers, per-tick state, capture dispatch</text>
+  <text class="s" x="812" y="656">render.hello / load / state / capture</text>
+  <text class="s" x="812" y="677">state frame N−1 carries this tick's post-step poses</text>
+  <text class="s" x="812" y="698">one capture is answered by one renderer</text>
+  <text class="s" x="812" y="719">class table: client/src/perception/segRender.js</text>
+
+  <rect class="blue" x="800" y="748" width="394" height="118" rx="6"/>
+  <text class="h3" x="812" y="770">tracks/format + recorder + stats</text>
+  <text class="s" x="812" y="793">ATRK v1, little-endian, magic 0x4B525441</text>
+  <text class="s" x="812" y="814">52 B vehicle · 44 B walker · 72 B train car</text>
+  <text class="s" x="812" y="835">stable ids, lamp bits, take radius, lens stats</text>
+  <text class="s" x="812" y="856">the take is a frozen, replayable state sequence</text>
+
+  <!-- arrows -->
+  <line x1="312" y1="402" x2="356" y2="402" stroke="#2d3748" stroke-width="2" marker-start="url(#ar)" marker-end="url(#ar)"/>
+  <circle cx="344" cy="402" r="9" fill="#2d3748"/><text x="344" y="406" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif">1</text>
+
+  <line x1="732" y1="210" x2="796" y2="210" stroke="#2d3748" stroke-width="2" marker-end="url(#ar)"/>
+  <circle cx="764" cy="210" r="9" fill="#2d3748"/><text x="764" y="214" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif">2</text>
+
+  <polyline points="732,330 772,330 772,660 796,660" fill="none" stroke="#2b6cb0" stroke-width="2" marker-end="url(#arb)"/>
+  <circle cx="772" cy="520" r="8" fill="#2b6cb0"/><text x="772" y="524" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif">3</text>
+
+  <polyline points="732,360 760,360 760,806 796,806" fill="none" stroke="#2d3748" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+  <circle cx="760" cy="740" r="8" fill="#4a5568"/><text x="760" y="744" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif">4</text>
+
+  <line x1="997" y1="280" x2="997" y2="292" stroke="#2d3748" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="997" y1="417" x2="997" y2="426" stroke="#2d3748" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="997" y1="572" x2="997" y2="586" stroke="#2d3748" stroke-width="1.6" marker-end="url(#ar)"/>
+
+  <line x1="555" y1="226" x2="555" y2="238" stroke="#2d3748" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="555" y1="440" x2="555" y2="452" stroke="#2d3748" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="555" y1="597" x2="555" y2="603" stroke="#2d3748" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="555" y1="682" x2="555" y2="694" stroke="#2d3748" stroke-width="1.6" marker-end="url(#ar)"/>
+
+  <!-- bottom band -->
+  <rect x="28" y="900" width="1184" height="68" rx="8" fill="#f0fff4" stroke="#9ae6b4" stroke-width="1.2"/>
+  <text class="s" x="46" y="922">The split is not free: a live session pays one transport hop per state and per capture, and the core must serialize enough state for a renderer to draw.</text>
+  <text class="s" x="46" y="942">Measured M1: core + transport + state p50 109 ms / p95 173 ms, next to a 100.5 ms capture, for 634 vehicles and 520 walkers.</text>
+  <text class="s" x="46" y="962">Flow: ① requests and tick answers · ② tile reads · ③ state and captures · ④ take records</text>
+</svg>

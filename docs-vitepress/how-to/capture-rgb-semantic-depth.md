@@ -9,6 +9,12 @@ Goal: one capture at one camera pose, with the beauty frame, the class-id image 
 all three taken from the same simulation step. This rig also runs on the Omniverse client, which serves these three
 outputs today.
 
+![One showcase capture split into RGB, semantic palette and depth; the same intersection and the same frame in all three panels](/img/howto/capture-planes.png)
+
+*A real capture from `showcase.py`, view 3 ("25 m oblique"), frame 30, drawn by Omniverse Kit. The three panels are the
+three outputs of one sensor group. Look for the same four crosswalks and the same white box truck in each: that is what
+"registered" means. The depth panel uses bright = near, so the right-hand building wall is the brightest surface.*
+
 ## 1. Connect and load the area
 
 ```python
@@ -64,6 +70,11 @@ All three share the parent (none), the transform, the field of view and the imag
 capture and derives the three planes from it. RGB ignores `image_size_x`/`image_size_y` and always renders at the
 server's `--res`.
 
+![The capture rig: one pose and field of view feed rgb, semantic_segmentation and depth cameras, one world tick produces one capture, and four files are written with one frame number](/diagrams/howto-capture-rig.svg)
+
+*The contract is the pose, the field of view and the size. What to check in your own script: the three `.frame` values
+agree, and the two label planes are written as ids, not only as the palette image.*
+
 ## 4. Step once the rig has settled, then save
 
 ```python
@@ -97,6 +108,19 @@ _out/capture/
   semantic_ids.png  8-bit grey: the class id
   depth.npy         float32 metres along the view axis
 ```
+
+![A grayscale depth plane of the same intersection: the near building wall and foreground road are bright, the far end of the street is dark](/img/howto/capture-depth.jpg)
+
+*The depth plane alone, from the same showcase capture. Bright means near. Look at the smooth gradient on the road and
+the bright wall on the right; the far end of the avenue fades to black. This is a preview of `depth.png`; the metric
+values are in `depth.npy` (float32 metres).*
+
+![The original project's guide image: a two by two grid of RGB, semantic, instance and depth outputs from a city scene](/img/howto/capture-sensors-original.jpg)
+
+*The original project's output family (`docs/assets/guide/sensors.jpg`), not this run. Top-left is RGB, top-right
+semantic classes, bottom-left instance colours and bottom-right depth. Use it to see what the fourth camera,
+`instance_segmentation`, adds; the panels are illustrative and may not all be one frame, so do not use them to check
+registration.*
 
 A label rig costs more than a bare step because of the label and depth passes. If `world.tick()` times out, raise
 `client.set_timeout()`.

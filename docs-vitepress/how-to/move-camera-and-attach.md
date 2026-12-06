@@ -91,6 +91,24 @@ dash = world.spawn_actor(dash_bp,
 attached; it is not a world pose. The offset location turns with the parent's yaw and the offset yaw adds to the
 parent's yaw; the parent's pitch and roll are not composed, so an attached camera keeps its own pitch.
 
+![Two views of the attached camera geometry: top-down offsets with x forward and y left, and a side view with the 3.0 m chase height and 1.55 m dash height](/diagrams/howto-camera-attach.svg)
+
+*The two mounts this recipe uses, drawn in the parent frame. Top-down: the chase camera is 7 m behind the taxi and the
+dash camera is 0.9 m ahead of the origin, inside the body. Side view: the heights are to scale, and the note matters —
+an attached camera keeps its own pitch; the parent's pitch and roll are not composed.*
+
+![The original project's chase-camera example: a dark car seen from above and behind, following a yellow taxi down a multi-lane street](/img/howto/camera-chase.jpg)
+
+*The original project's chase camera (`docs/assets/tutorials/cameras_chase_1.jpg`), not this run. It is the shape the
+`(-7, 0, 3)` offset produces: the parent car is in the lower frame and the road ahead is visible over its roof. Use it
+to judge your offset: too far back shows mostly road; too high loses the car.*
+
+![The original project's dashcam example: a yellow hood at the bottom of the frame, looking down a turn lane toward a black car and a crosswalk](/img/howto/camera-dashcam.jpg)
+
+*The original project's dash camera (`docs/assets/tutorials/cameras_dashcam.jpg`), not this run. It is the shape of the
+`(0.9, 0, 1.55)` offset with a 100° field of view: the hood is visible, the horizon is high, and the lane markings stay
+readable. A dash camera that shows no hood is mounted too far forward.*
+
 The pose is recomposed at capture time, so a chase camera follows the taxi every tick without extra calls.
 
 ## 4. Make the server window follow an actor

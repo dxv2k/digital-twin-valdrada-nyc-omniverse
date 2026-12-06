@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" width="1200" height="820" role="img" aria-labelledby="t d">
+  <title id="t">The two paths that produce ground truth</title>
+  <desc id="d">The browser page produces labels with an in-process material override pass and a readback. The headless core produces them by joining its actor table with the visibility a renderer client returns over the render protocol. Both share the class table, the instance encoding and the plane formats.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+    </marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2b5f9e"/>
+    </marker>
+    <style>
+      .bg { fill: #f6f8fa; }
+      .premise { fill: #eaf2fb; stroke: #8fb3d9; stroke-width: 1.2; }
+      .panelA { fill: #f7f1fb; stroke: #b394cf; stroke-width: 1.2; }
+      .panelB { fill: #eef6f5; stroke: #85b8b1; stroke-width: 1.2; }
+      .cardA { fill: #ffffff; stroke: #c3a9db; stroke-width: 1.1; }
+      .cardB { fill: #ffffff; stroke: #9ac9c2; stroke-width: 1.1; }
+      .shared { fill: #ffffff; stroke: #c7d2de; stroke-width: 1.2; }
+      .chip { fill: #f8fafc; stroke: #cbd5e1; stroke-width: 1; }
+      .h1 { font: 700 25px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #16202c; }
+      .sub { font: 14px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5868; }
+      .prem { font: 700 14px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1e3a5f; }
+      .h2 { font: 700 17px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #16202c; }
+      .tag { font: 700 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5868; letter-spacing: 1.1px; }
+      .h3 { font: 700 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #16202c; }
+      .b { font: 13.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #26364a; }
+      .m { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #26364a; }
+      .cap { font: italic 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5868; }
+      .flow { stroke: #334155; stroke-width: 1.6; fill: none; }
+      .flowb { stroke: #2b5f9e; stroke-width: 1.6; fill: none; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1200" height="820"/>
+  <text class="h1" x="40" y="42">Two ways to the same label</text>
+  <text class="sub" x="40" y="68">The state supplies identity and pose. A renderer supplies visibility. The page does both in one process; the core and a renderer client do it over a socket.</text>
+
+  <rect class="premise" x="40" y="88" width="1120" height="38" rx="6"/>
+  <text class="prem" x="56" y="113">Identity, class and 3D pose come from the actor table. Visible pixels, boxes and occlusion come from the renderer.</text>
+
+  <!-- Path A -->
+  <rect class="panelA" x="40" y="146" width="550" height="474" rx="10"/>
+  <text class="tag" x="58" y="170">PATH A · INSIDE THE PAGE</text>
+  <text class="h2" x="58" y="194">three.js override pass</text>
+
+  <rect class="cardA" x="58" y="208" width="514" height="78" rx="6"/>
+  <text class="h3" x="72" y="230">scene graph + instance storage</text>
+  <text class="b" x="72" y="253">ground matId · facade aBid · pool slots · crowd instances</text>
+  <text class="b" x="72" y="274">everything the frame draws already carries its identity</text>
+
+  <path class="flow" d="M 315 286 L 315 300" marker-end="url(#a)"/>
+
+  <rect class="cardA" x="58" y="302" width="514" height="78" rx="6"/>
+  <text class="h3" x="72" y="324">material override pass</text>
+  <text class="b" x="72" y="347">each mesh gets a flat-id ShaderMaterial for the capture</text>
+  <text class="b" x="72" y="368">post-processing bypassed, so byte / 255 lands on the exact byte</text>
+
+  <path class="flow" d="M 315 380 L 315 394" marker-end="url(#a)"/>
+
+  <rect class="cardA" x="58" y="396" width="514" height="78" rx="6"/>
+  <text class="h3" x="72" y="418">instance readback</text>
+  <text class="b" x="72" y="441">code per pixel → id = code × 5029001 mod 2^24</text>
+  <text class="b" x="72" y="462">one pass over the buffer gives area and bbox per id</text>
+
+  <path class="flow" d="M 315 474 L 315 488" marker-end="url(#a)"/>
+
+  <rect class="cardA" x="58" y="490" width="514" height="78" rx="6"/>
+  <text class="h3" x="72" y="512">labels + planes</text>
+  <text class="b" x="72" y="535">visible box, area, truncated, pose; min_pixels 30 by default</text>
+  <text class="b" x="72" y="556">solo pass measures amodal boxes, about 5 ms per object</text>
+
+  <text class="cap" x="58" y="598">No transport and no render.hello: the page is simulation and renderer at once.</text>
+
+  <!-- Path B -->
+  <rect class="panelB" x="610" y="146" width="550" height="474" rx="10"/>
+  <text class="tag" x="628" y="170">PATH B · CORE + RENDERER CLIENT</text>
+  <text class="h2" x="628" y="194">state joined with visibility</text>
+
+  <rect class="cardB" x="628" y="208" width="514" height="78" rx="6"/>
+  <text class="h3" x="642" y="230">core actor table</text>
+  <text class="b" x="642" y="253">id · kind · pose · speed · wheel spin · lamps</text>
+  <text class="b" x="642" y="274">one ATRK frame: 52 B vehicle, 44 B walker, 72 B train car</text>
+
+  <path class="flow" d="M 885 286 L 885 300" marker-end="url(#a)"/>
+
+  <rect class="cardB" x="628" y="302" width="514" height="78" rx="6"/>
+  <text class="h3" x="642" y="324">render.state → renderer</text>
+  <text class="b" x="642" y="347">state labelled frame N − 1, poses already the tick's post-step poses</text>
+  <text class="b" x="642" y="368">then render.capture: camera, size, outputs, mode</text>
+
+  <path class="flow" d="M 885 380 L 885 394" marker-end="url(#a)"/>
+
+  <rect class="cardB" x="628" y="396" width="514" height="78" rx="6"/>
+  <text class="h3" x="642" y="418">renderer planes</text>
+  <text class="b" x="642" y="441">RGB · semantic · instance · depth, plus the renderer's label rows</text>
+  <text class="b" x="642" y="462">instance is a road-user copy whose depth is tested against the scene</text>
+
+  <path class="flow" d="M 885 474 L 885 488" marker-end="url(#a)"/>
+
+  <rect class="cardB" x="628" y="490" width="514" height="78" rx="6"/>
+  <text class="h3" x="642" y="512">hub join</text>
+  <text class="b" x="642" y="535">project through the camera; add visible box, area, occlusion</text>
+  <text class="b" x="642" y="556">attach actor_id and API-frame pose; fill class 0 ground from depth</text>
+
+  <text class="cap" x="628" y="598">A missing output is an error, not a black frame.</text>
+
+  <!-- shared contracts -->
+  <rect class="shared" x="40" y="646" width="1120" height="150" rx="10"/>
+  <text class="h2" x="58" y="672">The contracts both paths share</text>
+
+  <rect class="chip" x="58" y="688" width="348" height="76" rx="6"/>
+  <text class="h3" x="72" y="711">class table</text>
+  <text class="b" x="72" y="733">37 ids, 18 of them things</text>
+  <text class="m" x="72" y="753">client/src/perception/segRender.js</text>
+
+  <rect class="chip" x="426" y="688" width="348" height="76" rx="6"/>
+  <text class="h3" x="440" y="711">instance code</text>
+  <text class="b" x="440" y="733">code = id × 3635641 mod 2^24</text>
+  <text class="b" x="440" y="753">inverse = 5029001 · 0 = background</text>
+
+  <rect class="chip" x="794" y="688" width="348" height="76" rx="6"/>
+  <text class="h3" x="808" y="711">plane formats</text>
+  <text class="b" x="808" y="733">rgba8 · class_u8 · instance_rgba8</text>
+  <text class="b" x="808" y="753">depth_f32 · labels JSON</text>
+
+  <text class="cap" x="58" y="782">The shared contracts are why a label can be compared across the page, Unreal and Omniverse.</text>
+
+  <path class="flowb" d="M 315 620 L 315 642" marker-end="url(#ab)"/>
+  <path class="flowb" d="M 885 620 L 885 642" marker-end="url(#ab)"/>
+</svg>

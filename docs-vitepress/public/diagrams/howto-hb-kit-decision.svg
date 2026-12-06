@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 960" width="1100" height="960" role="img" aria-labelledby="t d">
+  <title id="t">Kit and renderer failures: symptom, cause, fix</title>
+  <desc id="d">Eight observed failure modes of the Omniverse path, each mapped from the symptom an operator sees to its cause and the command or setting that fixes it. Most are not client bugs: cold shader compilation, a missing export, or a second Kit process.</desc>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2d3748"/>
+    </marker>
+    <style>
+      .h1 { font: 700 24px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .h2 { font: 700 15px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #1a202c; }
+      .h3 { font: 700 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #1a202c; }
+      .p { font: 13.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #2d3748; }
+      .s { font: 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5568; }
+      .mono { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #2d3748; }
+      .sym { fill: #fff5f5; stroke: #feb2b2; stroke-width: 1.2; }
+      .cause { fill: #fffff0; stroke: #d6b656; stroke-width: 1.2; }
+      .fix { fill: #f0fff4; stroke: #9ae6b4; stroke-width: 1.2; }
+      .head { fill: #e2e8f0; stroke: #cbd5e0; stroke-width: 1.1; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1100" height="960" fill="#f6f8fa"/>
+  <text class="h1" x="30" y="38">Kit hangs, crashes and blanks: symptom → cause → fix</text>
+  <text class="p" x="30" y="64">Most of these are not client bugs. Find the row that matches what you see; the log line or command in the last column is the test.</text>
+
+  <rect class="head" x="30" y="84" width="330" height="30" rx="4"/>
+  <text class="h2" x="42" y="104">Symptom</text>
+  <rect class="head" x="396" y="84" width="290" height="30" rx="4"/>
+  <text class="h2" x="408" y="104">Cause</text>
+  <rect class="head" x="722" y="84" width="348" height="30" rx="4"/>
+  <text class="h2" x="734" y="104">Fix or next test</text>
+
+  <!-- row 1 -->
+  <rect class="sym" x="30" y="122" width="330" height="84" rx="6"/>
+  <text class="h3" x="42" y="144">Viewport black at 0 FPS</text>
+  <text class="s" x="42" y="164">CPU high, GPU idle, no error</text>
+  <text class="s" x="42" y="183">in the log</text>
+  <rect class="cause" x="396" y="122" width="290" height="84" rx="6"/>
+  <text class="s" x="408" y="144">Cold shader / PSO / MDL compile</text>
+  <text class="s" x="408" y="164">into the cache volume</text>
+  <rect class="fix" x="722" y="122" width="348" height="84" rx="6"/>
+  <text class="s" x="734" y="144">Wait 5–10 min once; do not restart.</text>
+  <text class="s" x="734" y="164">Later starts reuse omni-cache</text>
+  <text class="s" x="734" y="183">(container) or $OMNI_DIR/.ov/cache.</text>
+  <line x1="360" y1="164" x2="390" y2="164" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="686" y1="164" x2="716" y2="164" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- row 2 -->
+  <rect class="sym" x="30" y="214" width="330" height="84" rx="6"/>
+  <text class="h3" x="42" y="236">rtx::psodb::Context failed</text>
+  <text class="s" x="42" y="256">“Failed to initialize” in the log,</text>
+  <text class="s" x="42" y="275">still 0 FPS</text>
+  <rect class="cause" x="396" y="214" width="290" height="84" rx="6"/>
+  <text class="s" x="408" y="236">Cache path is not writable</text>
+  <rect class="fix" x="722" y="214" width="348" height="84" rx="6"/>
+  <text class="s" x="734" y="236">Container: mount omni-cache at</text>
+  <text class="mono" x="734" y="255">/opt/ov</text>
+  <text class="s" x="734" y="275">Host: rerun install.sh (rewrites config).</text>
+  <line x1="360" y1="256" x2="390" y2="256" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="686" y1="256" x2="716" y2="256" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- row 3 -->
+  <rect class="sym" x="30" y="306" width="330" height="96" rx="6"/>
+  <text class="h3" x="42" y="328">Container is “exited”;</text>
+  <text class="s" x="42" y="348">no render.hello; the check prints</text>
+  <text class="s" x="42" y="367">FATAL: renderer container is 'exited'</text>
+  <rect class="cause" x="396" y="306" width="290" height="96" rx="6"/>
+  <text class="s" x="408" y="328">Missing stage or manifest,</text>
+  <text class="s" x="408" y="348">root without the flag, bad image</text>
+  <rect class="fix" x="722" y="306" width="348" height="96" rx="6"/>
+  <text class="s" x="734" y="328">Read docker logs. MISSING scene →</text>
+  <text class="mono" x="734" y="347">compose_scene.py</text>
+  <text class="s" x="734" y="367">FileNotFoundError pools → export, or</text>
+  <text class="mono" x="734" y="386">--no-actors</text>
+  <line x1="360" y1="354" x2="390" y2="354" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="686" y1="354" x2="716" y2="354" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- row 4 -->
+  <rect class="sym" x="30" y="410" width="330" height="84" rx="6"/>
+  <text class="h3" x="42" y="432">Whole machine unusably slow</text>
+  <rect class="cause" x="396" y="410" width="290" height="84" rx="6"/>
+  <text class="s" x="408" y="432">More than one Kit / Isaac process</text>
+  <text class="s" x="408" y="452">is running</text>
+  <rect class="fix" x="722" y="410" width="348" height="84" rx="6"/>
+  <text class="s" x="734" y="432">docker ps; docker stop &lt;extra&gt;.</text>
+  <text class="s" x="734" y="452">Run one Kit at a time; checks wait</text>
+  <text class="s" x="734" y="471">for a slot up to 2,400 s.</text>
+  <line x1="360" y1="452" x2="390" y2="452" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="686" y1="452" x2="716" y2="452" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- row 5 -->
+  <rect class="sym" x="30" y="502" width="330" height="84" rx="6"/>
+  <text class="h3" x="42" y="524">Check never gets a renderer</text>
+  <rect class="cause" x="396" y="502" width="290" height="84" rx="6"/>
+  <text class="s" x="408" y="524">No image, a busy port, or a</text>
+  <text class="s" x="408" y="544">cold-cache timeout</text>
+  <rect class="fix" x="722" y="502" width="348" height="84" rx="6"/>
+  <text class="s" x="734" y="524">docker images valdrada-omniverse:4.5.0;</text>
+  <text class="s" x="734" y="544">pass --port; pre-warm or raise</text>
+  <text class="mono" x="734" y="563">--renderer-timeout</text>
+  <line x1="360" y1="544" x2="390" y2="544" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="686" y1="544" x2="716" y2="544" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- row 6 -->
+  <rect class="sym" x="30" y="594" width="330" height="84" rx="6"/>
+  <text class="h3" x="42" y="616">Ctrl-C does not end it</text>
+  <rect class="cause" x="396" y="594" width="290" height="84" rx="6"/>
+  <text class="s" x="408" y="616">Kit's own teardown can deadlock</text>
+  <rect class="fix" x="722" y="594" width="348" height="84" rx="6"/>
+  <text class="s" x="734" y="616">kit_host.py answers captures with</text>
+  <text class="mono" x="734" y="635">renderer_exiting</text>
+  <text class="s" x="734" y="655">then os._exit(0) after 15 s; or docker stop.</text>
+  <line x1="360" y1="636" x2="390" y2="636" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="686" y1="636" x2="716" y2="636" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- row 7 -->
+  <rect class="sym" x="30" y="686" width="330" height="84" rx="6"/>
+  <text class="h3" x="42" y="708">Image build cannot reach</text>
+  <text class="mono" x="42" y="727">archive.ubuntu.com</text>
+  <rect class="cause" x="396" y="686" width="290" height="84" rx="6"/>
+  <text class="s" x="408" y="708">Default Ubuntu mirror unreachable</text>
+  <text class="s" x="408" y="728">from this network</text>
+  <rect class="fix" x="722" y="686" width="348" height="84" rx="6"/>
+  <text class="mono" x="734" y="708">APT_MIRROR=https://&lt;mirror&gt;/ubuntu</text>
+  <text class="s" x="734" y="728">then the same docker compose build.</text>
+  <line x1="360" y1="728" x2="390" y2="728" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="686" y1="728" x2="716" y2="728" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <!-- row 8 -->
+  <rect class="sym" x="30" y="778" width="330" height="84" rx="6"/>
+  <text class="h3" x="42" y="800">Requests fail with</text>
+  <text class="mono" x="42" y="819">ERR_NETWORK_CHANGED</text>
+  <rect class="cause" x="396" y="778" width="290" height="84" rx="6"/>
+  <text class="s" x="408" y="800">A crash-looping container recreates</text>
+  <text class="s" x="408" y="820">network interfaces</text>
+  <rect class="fix" x="722" y="778" width="348" height="84" rx="6"/>
+  <text class="s" x="734" y="800">docker ps -a; stop the loop. Documented</text>
+  <text class="s" x="734" y="820">for the web client; not reproduced on</text>
+  <text class="s" x="734" y="839">this path.</text>
+  <line x1="360" y1="820" x2="390" y2="820" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+  <line x1="686" y1="820" x2="716" y2="820" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
+
+  <rect x="30" y="880" width="1040" height="58" fill="#edf2f7" stroke="#a0c0d8" stroke-width="1.2" rx="6"/>
+  <text class="h2" x="44" y="902">Keep the evidence</text>
+  <text class="s" x="44" y="922">The renderer log records the stage open, the semantic budget, the ground release and the failing capture; copy it before stopping the container.</text>
+</svg>

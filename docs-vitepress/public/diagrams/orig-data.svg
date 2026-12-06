@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 840" width="1200" height="840" role="img" aria-labelledby="t d">
+  <title id="t">What the original system stores and sends</title>
+  <desc id="d">The public datasets, the compiled tile and asset banks, the CTL1 section layout of a 512 metre tile, and the per-tick sizes of the ATRK state block, camera planes and protocol frames.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+    </marker>
+    <style>
+      .bg { fill: #f6f8fa; }
+      .src { fill: #eef4fb; stroke: #8fb3d9; stroke-width: 1.2; }
+      .bank { fill: #fff6e5; stroke: #d3a95c; stroke-width: 1.2; }
+      .asset { fill: #edf7f6; stroke: #85b8b1; stroke-width: 1.2; }
+      .tile { fill: #ffffff; stroke: #c7d2de; stroke-width: 1.2; }
+      .tick { fill: #f5f0fb; stroke: #b394cf; stroke-width: 1.2; }
+      .chip { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1; }
+      .sec { fill: #f8fafc; stroke: #b9c6d4; stroke-width: 1; }
+      .h1 { font: 700 25px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #16202c; }
+      .sub { font: 14px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5868; }
+      .h2 { font: 700 16px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #16202c; }
+      .h3 { font: 700 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #16202c; }
+      .b { font: 13.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #26364a; }
+      .m { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #26364a; }
+      .k { font: 700 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #26364a; }
+      .cap { font: italic 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5868; }
+      .flow { stroke: #334155; stroke-width: 1.6; fill: none; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1200" height="840"/>
+  <text class="h1" x="40" y="42">What is stored, what is sent</text>
+  <text class="sub" x="40" y="68">The city is compiled once into read-only banks. Every tick sends one small binary state block and, when a camera asks, uncompressed planes.</text>
+
+  <!-- sources -->
+  <rect class="src" x="40" y="96" width="340" height="258" rx="8"/>
+  <text class="h2" x="56" y="122">Sources</text>
+  <text class="cap" x="56" y="141">cached under data/raw</text>
+  <text class="m" x="56" y="166">NYC Open Data · Socrata</text>
+  <text class="b" x="56" y="188">footprints 5zhs-2jue · PLUTO 64uk-42ks</text>
+  <text class="b" x="56" y="209">facade FISP xubg-57si · CSCL inkn-q76z</text>
+  <text class="b" x="56" y="230">trees uvpi-gqnh · hydrants 5bgh-vtsn</text>
+  <text class="b" x="56" y="251">parks · boundaries · shelters · racks</text>
+  <text class="m" x="56" y="276">OpenStreetMap · ODbL</text>
+  <text class="b" x="56" y="298">colours · footprint gaps · campus · backdrop</text>
+  <text class="m" x="56" y="323">USGS · NOAA</text>
+  <text class="b" x="56" y="344">elevation · orthoimagery · charts</text>
+
+  <path class="flow" d="M 382 225 L 396 225" marker-end="url(#a)"/>
+  <!-- compiled -->
+  <rect class="bank" x="400" y="96" width="360" height="258" rx="8"/>
+  <text class="h2" x="416" y="122">Compiled banks</text>
+  <text class="cap" x="416" y="141">read by every host and renderer</text>
+  <text class="b" x="416" y="166">near tiles · 3,532 × 512 m · CTL1</text>
+  <text class="b" x="416" y="187">far tiles · 261 × 2,048 m · shells</text>
+  <text class="b" x="416" y="208">cells · 128 m glTF + cell.json sidecar</text>
+  <text class="b" x="416" y="229">LOD chunks L4–L6 · L6 always resident</text>
+  <text class="b" x="416" y="250">manifest.json · bridges.json</text>
+  <text class="b" x="416" y="271">cellcache: content-addressed, outside the repo</text>
+  <text class="b" x="416" y="296">3.1 GB · 3,797 files here</text>
+  <text class="b" x="416" y="317">average near tile 0.77 MB</text>
+
+  <path class="flow" d="M 762 225 L 776 225" marker-end="url(#a)"/>
+  <!-- assets -->
+  <rect class="asset" x="780" y="96" width="380" height="258" rx="8"/>
+  <text class="h2" x="796" y="122">Runtime asset banks</text>
+  <text class="cap" x="796" y="141">shared by the browser and Unreal</text>
+  <text class="b" x="796" y="166">fleet · 767 MB · GLB + KTX2 textures</text>
+  <text class="b" x="796" y="187">textures · 716 MB · KTX2 / JPG</text>
+  <text class="b" x="796" y="208">walkers · 86 variants (browser bank)</text>
+  <text class="b" x="796" y="229">37 peds24 variants (25 bodies) + 49 rb27 (MIT)</text>
+  <text class="b" x="796" y="250">trains · R62A, M7A, M8 modelled in code</text>
+  <text class="b" x="796" y="271">landmarks · tree sets · sign fonts</text>
+  <text class="b" x="796" y="296">cells reference prototypes by content hash</text>
+  <text class="b" x="796" y="317">assets are read-only at run time</text>
+
+  <!-- near tile -->
+  <rect class="tile" x="40" y="378" width="1120" height="224" rx="10"/>
+  <text class="h2" x="58" y="404">A 512 m near tile: CTL1</text>
+  <text class="cap" x="58" y="423">magic 0x43544C31 · u32 header length · JSON header with a section table · typed-array payloads</text>
+
+  <rect class="sec" x="58" y="438" width="152" height="30" rx="4"/>
+  <text class="m" x="68" y="458">bldgXZ</text>
+  <rect class="sec" x="216" y="438" width="126" height="30" rx="4"/>
+  <text class="m" x="226" y="458">bldg 44 B</text>
+  <rect class="sec" x="348" y="438" width="112" height="30" rx="4"/>
+  <text class="m" x="358" y="458">bholes</text>
+  <rect class="sec" x="466" y="438" width="146" height="30" rx="4"/>
+  <text class="m" x="476" y="458">roadVerts</text>
+  <rect class="sec" x="618" y="438" width="112" height="30" rx="4"/>
+  <text class="m" x="628" y="458">roads</text>
+  <rect class="sec" x="736" y="438" width="126" height="30" rx="4"/>
+  <text class="m" x="746" y="458">furn 20 B</text>
+  <rect class="sec" x="868" y="438" width="112" height="30" rx="4"/>
+  <text class="m" x="878" y="458">terrain</text>
+
+  <rect class="sec" x="58" y="476" width="118" height="30" rx="4"/>
+  <text class="m" x="68" y="496">asphalt</text>
+  <rect class="sec" x="182" y="476" width="132" height="30" rx="4"/>
+  <text class="m" x="192" y="496">sidewalk</text>
+  <rect class="sec" x="320" y="476" width="96" height="30" rx="4"/>
+  <text class="m" x="330" y="496">curb</text>
+  <rect class="sec" x="422" y="476" width="104" height="30" rx="4"/>
+  <text class="m" x="432" y="496">paintW</text>
+  <rect class="sec" x="532" y="476" width="104" height="30" rx="4"/>
+  <text class="m" x="542" y="496">paintY</text>
+  <rect class="sec" x="642" y="476" width="104" height="30" rx="4"/>
+  <text class="m" x="652" y="496">paintG</text>
+  <rect class="sec" x="752" y="476" width="96" height="30" rx="4"/>
+  <text class="m" x="762" y="496">grass</text>
+  <rect class="sec" x="854" y="476" width="104" height="30" rx="4"/>
+  <text class="m" x="864" y="496">grassU</text>
+
+  <rect class="sec" x="58" y="514" width="96" height="30" rx="4"/>
+  <text class="m" x="68" y="534">path</text>
+  <rect class="sec" x="160" y="514" width="96" height="30" rx="4"/>
+  <text class="m" x="170" y="534">brick</text>
+  <rect class="sec" x="262" y="514" width="104" height="30" rx="4"/>
+  <text class="m" x="272" y="534">gutter</text>
+  <rect class="sec" x="372" y="514" width="112" height="30" rx="4"/>
+  <text class="m" x="382" y="534">busred</text>
+  <rect class="sec" x="490" y="514" width="96" height="30" rx="4"/>
+  <text class="m" x="500" y="534">warn</text>
+  <rect class="sec" x="592" y="514" width="126" height="30" rx="4"/>
+  <text class="m" x="602" y="534">warnIron</text>
+  <rect class="sec" x="724" y="514" width="418" height="30" rx="4"/>
+  <text class="m" x="734" y="534">optional rail: rsteel / rbal / rtop / rtopA / rwall</text>
+
+  <text class="b" x="58" y="564">A tile holds records and triangles, not a scene: footprints, 44-byte buildings, roads, 20-byte furniture, a terrain grid, ground soups.</text>
+  <text class="b" x="58" y="585">The facade generator, the window kit and the material library turn those records into walls, windows and surfaces at run time.</text>
+
+  <!-- per tick -->
+  <rect class="tick" x="40" y="612" width="1120" height="184" rx="10"/>
+  <text class="h2" x="58" y="638">Per tick, per frame, per socket</text>
+
+  <rect class="chip" x="58" y="652" width="265" height="116" rx="6"/>
+  <text class="k" x="72" y="676">ATRK v1 state</text>
+  <text class="b" x="72" y="698">52 B vehicle · 44 B walker</text>
+  <text class="b" x="72" y="719">72 B train · 1 B signal</text>
+  <text class="b" x="72" y="740">31.1 KiB p50 · peak 634 live</text>
+
+  <rect class="chip" x="336" y="652" width="265" height="116" rx="6"/>
+  <text class="k" x="350" y="676">planes at 1280 × 720</text>
+  <text class="b" x="350" y="698">rgba8 3.52 MiB</text>
+  <text class="b" x="350" y="719">class_u8 0.88 MiB</text>
+  <text class="b" x="350" y="740">depth / instance 3.52 MiB</text>
+
+  <rect class="chip" x="614" y="652" width="250" height="116" rx="6"/>
+  <text class="k" x="628" y="676">socket framing</text>
+  <text class="b" x="628" y="698">u32 BE length · u8 kind</text>
+  <text class="b" x="628" y="719">kind 1 JSON · 2 blob</text>
+  <text class="b" x="628" y="740">:2000 · 1 GiB max · 180 s</text>
+
+  <rect class="chip" x="877" y="652" width="265" height="116" rx="6"/>
+  <text class="k" x="891" y="676">tick cost, M1 (Omniverse)</text>
+  <text class="b" x="891" y="698">dt 0.05 · clamp 0.001–0.5</text>
+  <text class="b" x="891" y="719">capture 100.5 ms</text>
+  <text class="b" x="891" y="740">tick p50 216 / p95 334 ms</text>
+
+  <text class="cap" x="58" y="782">Plane sizes are uncompressed bytes at the capture size; the ATRK block is one frame of the take. Storage sizes were measured in this checkout.</text>
+</svg>

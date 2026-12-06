@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1150 660" width="1150" height="660" role="img" aria-labelledby="t d">
+  <title id="t">Renderer client message lifecycle</title>
+  <desc id="d">Sequence of the core and the Omniverse renderer client: render.hello on every connection edge, the hello result, render.load answered by render.loaded, render.state applied to the ActorTable and handed to on_state, render.capture answered by on_capture and render.result, and renderer_exiting for every pending capture at shutdown.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#57606a"/></marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1d4ed8"/></marker>
+  </defs>
+  <rect width="1150" height="660" fill="#f6f8fa"/>
+  <text x="28" y="34" font-family="Helvetica Neue, Arial, sans-serif" font-size="22" font-weight="700" fill="#1f2328">One connection, one hello; one answer per core request</text>
+  <text x="28" y="57" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" fill="#57606a">The reader thread only queues complete messages; every handler runs on the dispatch thread, or on the caller of pump() in the Kit host.</text>
+
+  <!-- lifelines -->
+  <rect x="40" y="78" width="210" height="42" rx="6" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="145" y="104" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700" fill="#1e3a8a">core (Node)</text>
+  <rect x="330" y="78" width="200" height="42" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="430" y="104" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700" fill="#92400e">Link reader thread</text>
+  <rect x="610" y="78" width="230" height="42" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="725" y="104" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700" fill="#166534">RendererClient dispatch</text>
+  <rect x="910" y="78" width="210" height="42" rx="6" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.5"/>
+  <text x="1015" y="104" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" font-weight="700" fill="#4c1d95">handlers (Host, Capturer)</text>
+
+  <line x1="145" y1="120" x2="145" y2="620" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4 4"/>
+  <line x1="430" y1="120" x2="430" y2="620" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4 4"/>
+  <line x1="725" y1="120" x2="725" y2="620" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4 4"/>
+  <line x1="1015" y1="120" x2="1015" y2="620" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4 4"/>
+
+  <!-- hello -->
+  <line x1="725" y1="150" x2="145" y2="150" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#ab)"/>
+  <text x="435" y="142" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">render.hello {protocol, renderer, version, outputs, max_size, tier, amodal}</text>
+  <text x="435" y="166" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">sent once per connection edge (take_connected_edge)</text>
+
+  <line x1="145" y1="192" x2="725" y2="192" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#ab)"/>
+  <text x="435" y="184" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">result {protocol, api_version, classes, vehicle_kinds, walker_variants, load}</text>
+  <line x1="725" y1="214" x2="1015" y2="214" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="870" y="207" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">on_hello(hello)</text>
+  <text x="870" y="230" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">table.set_kinds; hello.load applied silently</text>
+
+  <!-- load -->
+  <line x1="145" y1="270" x2="725" y2="270" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#ab)"/>
+  <text x="435" y="262" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">render.load {frame, seq, cells, chunks, tiles, ...}</text>
+  <line x1="725" y1="292" x2="1015" y2="292" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="870" y="285" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">on_load(load) → pending, resident</text>
+  <line x1="725" y1="314" x2="145" y2="314" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#ab)"/>
+  <text x="435" y="307" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">render.loaded {frame, seq, pending, resident}</text>
+
+  <!-- state -->
+  <line x1="145" y1="360" x2="430" y2="360" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#ab)"/>
+  <line x1="430" y1="360" x2="725" y2="360" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#ab)"/>
+  <text x="435" y="352" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">render.state + one ATRK v1 blob</text>
+  <line x1="725" y1="382" x2="1015" y2="382" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="870" y="375" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">on_state(table)</text>
+  <text x="870" y="398" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">table.apply_state already ran on the dispatch thread</text>
+
+  <!-- capture -->
+  <line x1="145" y1="444" x2="725" y2="444" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#ab)"/>
+  <text x="435" y="436" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">render.capture {capture, frame, camera, outputs, width, height, ...}</text>
+  <line x1="725" y1="466" x2="1015" y2="466" stroke="#57606a" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="870" y="459" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">on_capture(request) → CaptureReply</text>
+  <text x="870" y="482" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">None → SolidCapture; exception → internal</text>
+  <line x1="725" y1="504" x2="145" y2="504" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#ab)"/>
+  <text x="435" y="497" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">render.result {capture, outputs, labels, depth_max, timing} + blobs</text>
+
+  <!-- stop -->
+  <line x1="725" y1="566" x2="145" y2="566" stroke="#b91c1c" stroke-width="1.8" marker-end="url(#a)"/>
+  <text x="435" y="558" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">render.result {error: {code: "renderer_exiting"}} per pending capture</text>
+  <text x="435" y="589" text-anchor="middle" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">stop(): set the stop event, answer link.cancel_pending(), join the dispatch thread, close the socket</text>
+
+  <text x="28" y="635" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">A capture handler that raises is caught before sending: the core still receives a render.result, with error.code "internal".</text>
+</svg>

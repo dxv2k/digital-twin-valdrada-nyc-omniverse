@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 460" width="1000" height="460" role="img" aria-label="Instance code encoding and decoding, pixel packing and label rows">
+  <rect width="1000" height="460" fill="#f6f8fa"/>
+  <style>
+    .t { font-family: 'DejaVu Sans', Arial, sans-serif; fill: #1b2430; }
+    .h { font-family: 'DejaVu Sans', Arial, sans-serif; font-weight: bold; fill: #1b2430; }
+    .m { font-family: 'DejaVu Sans Mono', monospace; fill: #24303d; }
+    .box { fill: #ffffff; stroke: #5b6b7d; stroke-width: 1.5; }
+    .accent { fill: #e8f0fb; stroke: #2f5f9e; stroke-width: 1.5; }
+    .warn { fill: #fff4e5; stroke: #b26a00; stroke-width: 1.5; }
+    .arrow { stroke: #2f5f9e; stroke-width: 2; fill: none; marker-end: url(#a); }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2f5f9e"/>
+    </marker>
+  </defs>
+  <text class="h" x="30" y="34" font-size="21">Instance code: id scrambled into 24 bits</text>
+  <text class="t" x="30" y="57" font-size="14">The plane stores a bijective code, not the id, so neighbouring ids never differ in one channel only.</text>
+
+  <rect class="box" x="26" y="80" width="210" height="150" rx="8"/>
+  <text class="h" x="44" y="108" font-size="15">Label row id</text>
+  <text class="t" x="44" y="132" font-size="13">Session-sequential,</text>
+  <text class="t" x="44" y="152" font-size="13">first seen:</text>
+  <text class="m" x="44" y="178" font-size="13">1, 2, 3, …</text>
+  <text class="m" x="44" y="200" font-size="13">16,777,215</text>
+  <text class="t" x="44" y="222" font-size="13">Plane and labels share it.</text>
+
+  <rect class="accent" x="262" y="80" width="270" height="158" rx="8"/>
+  <text class="h" x="280" y="108" font-size="15">Encode</text>
+  <text class="m" x="280" y="136" font-size="13">code = id * 3635641 mod 2^24</text>
+  <text class="m" x="280" y="160" font-size="13">r = code &amp; 255</text>
+  <text class="m" x="280" y="182" font-size="13">g = (code &gt;&gt; 8) &amp; 255</text>
+  <text class="m" x="280" y="204" font-size="13">b = (code &gt;&gt; 16) &amp; 255</text>
+  <text class="t" x="280" y="226" font-size="13">alpha is always 255.</text>
+
+  <rect class="box" x="558" y="80" width="190" height="158" rx="8"/>
+  <text class="h" x="576" y="108" font-size="15">Plane pixel</text>
+  <text class="m" x="576" y="136" font-size="13">code = r + g*256</text>
+  <text class="m" x="576" y="158" font-size="13">       + b*65536</text>
+  <text class="t" x="576" y="184" font-size="13">0 = background or</text>
+  <text class="t" x="576" y="204" font-size="13">a stuff class</text>
+
+  <rect class="accent" x="774" y="80" width="200" height="158" rx="8"/>
+  <text class="h" x="792" y="108" font-size="15">Decode</text>
+  <text class="m" x="792" y="136" font-size="13">id = code * 5029001</text>
+  <text class="m" x="792" y="158" font-size="13">     mod 2^24</text>
+  <text class="t" x="792" y="186" font-size="13">Integers only: a 32-bit</text>
+  <text class="t" x="792" y="206" font-size="13">multiply overflows.</text>
+
+  <path class="arrow" d="M236,155 L260,155"/>
+  <path class="arrow" d="M532,155 L556,155"/>
+  <path class="arrow" d="M748,155 L772,155"/>
+
+  <rect class="box" x="26" y="262" width="466" height="170" rx="8"/>
+  <text class="h" x="46" y="292" font-size="16">Join code → label → actor</text>
+  <text class="t" x="46" y="318" font-size="13">A label row carries the same id as the plane, plus:</text>
+  <text class="m" x="46" y="344" font-size="13">class_id · class_name · actor_id · bbox · area</text>
+  <text class="m" x="46" y="368" font-size="13">truncated · location · yaw · extent</text>
+  <text class="t" x="46" y="396" font-size="13">actor_id is parsed from the key's api&lt;id&gt; suffix; 0</text>
+  <text class="t" x="46" y="416" font-size="13">means the city's own actor, not "no object".</text>
+
+  <rect class="warn" x="514" y="262" width="460" height="170" rx="8"/>
+  <text class="h" x="534" y="292" font-size="16">Two id spaces, one pixel</text>
+  <text class="t" x="534" y="318" font-size="13">The plane carries label ids; labels carry actor ids.</text>
+  <text class="t" x="534" y="338" font-size="13">API actors keep their API id in the key, so a label can</text>
+  <text class="t" x="534" y="358" font-size="13">name the actor you spawned; core actors start at</text>
+  <text class="t" x="534" y="378" font-size="13">1,000,000. Do not use actor_id as a plane index.</text>
+  <text class="t" x="534" y="404" font-size="13">Use InstanceSegmentationImage.mask(label) or</text>
+  <text class="m" x="534" y="424" font-size="13">.mask(chosen_id)</text>
+</svg>

@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 900" width="1160" height="900" role="img" aria-labelledby="title desc">
+  <title id="title">From one fleet GLB primitive to the USD prototype tree</title>
+  <desc id="desc">A fleet GLB has LOD subtrees of material primitives with POSITION, NORMAL, TEXCOORD_0 and the per-vertex _WHEEL and _LAMP attributes. Triangles route to wheel, lamp, glass, paint or detail buckets, then to a USD layer with Body, BodyDetail, Glass, Lamps and Wheel Xforms. The bottom strip maps glTF PBR to UsdPreviewSurface.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect width="1160" height="900" fill="#f6f8fa"/>
+
+  <text x="40" y="40" font-family="Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#1f2328">One GLB primitive, five ways to route a triangle, one USD prototype</text>
+  <text x="40" y="68" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#57606a">The split is per triangle, not per node: the fleet GLBs carry wheel and lamp meaning in vertex attributes, not in the node hierarchy.</text>
+
+  <!-- left: GLB -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="92" width="330" height="560" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="40" y="92" width="330" height="40" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="54" y="118" font-size="16" font-weight="700" fill="#1f2328">1. Source GLB anatomy</text>
+    <text x="54" y="150" font-size="13" fill="#57606a">client/public/models/fleet24/&lt;kind&gt;.glb</text>
+
+    <g font-family="monospace" font-size="13" fill="#1f2328">
+      <text x="54" y="178">glTF scene</text>
+      <text x="54" y="198">  root</text>
+      <text x="54" y="218">   ├ LOD0        (chosen if &lt;= 150k tri)</text>
+      <text x="54" y="238">   │   ├ primitive 0  material: body_paint</text>
+      <text x="54" y="258">   │   │   POSITION NORMAL TEXCOORD_0</text>
+      <text x="54" y="278">   │   │   _WHEEL _LAMP indices</text>
+      <text x="54" y="298">   │   └ primitive 1  material: glass</text>
+      <text x="54" y="318">   └ LOD1        (else; lamp shells may</text>
+      <text x="102" y="338">be borrowed from LOD0)</text>
+    </g>
+
+    <text x="54" y="370" font-size="13" font-weight="700" fill="#1f2328">root extras</text>
+    <text x="54" y="390" font-size="13" fill="#57606a">size, hubs[].p / r / w, axles, turntable</text>
+
+    <rect x="54" y="406" width="302" height="56" rx="3" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="64" y="426" font-size="13" fill="#1f2328">EXT_meshopt_compression</text>
+    <text x="64" y="446" font-size="13" fill="#57606a">attribute and index buffers, three filters</text>
+
+    <rect x="54" y="472" width="302" height="56" rx="3" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="64" y="492" font-size="13" fill="#1f2328">KHR_texture_basisu</text>
+    <text x="64" y="512" font-size="13" fill="#57606a">UASTC KTX2, decoded by the Basis transcoder</text>
+
+    <g font-family="monospace" font-size="13">
+      <rect x="54" y="542" width="60" height="24" rx="3" fill="#ddf4ff" stroke="#0969da"/>
+      <text x="61" y="559" fill="#1f2328">_WHEEL</text>
+      <rect x="118" y="542" width="54" height="24" rx="3" fill="#dafbe1" stroke="#1a7f37"/>
+      <text x="128" y="559" fill="#1f2328">_LAMP</text>
+      <rect x="176" y="542" width="84" height="24" rx="3" fill="#fff8c5" stroke="#9a6700"/>
+      <text x="182" y="559" fill="#1f2328">material</text>
+      <rect x="264" y="542" width="92" height="24" rx="3" fill="#fbefff" stroke="#8250df"/>
+      <text x="270" y="559" fill="#1f2328">indices</text>
+    </g>
+    <text x="54" y="590" font-size="13" fill="#57606a">0 body, 1-8 wheel ids; 0 other, 1 head,</text>
+    <text x="54" y="608" font-size="13" fill="#57606a">2-3 front blinkers, 4 tail, 5-6 rear blinkers,</text>
+    <text x="54" y="626" font-size="13" fill="#57606a">7 reverse, 8 red siren, 9 blue siren</text>
+  </g>
+
+  <!-- middle: routing -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="400" y="92" width="320" height="560" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="400" y="92" width="320" height="40" rx="6" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="414" y="118" font-size="16" font-weight="700" fill="#1f2328">2. Route each triangle</text>
+
+    <rect x="414" y="146" width="292" height="52" rx="3" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="424" y="166" font-size="13" font-weight="700" fill="#1f2328">all three _WHEEL equal and &gt; 0?</text>
+    <text x="424" y="186" font-size="13" fill="#57606a">yes: wheel bucket by id; geometry shifted</text>
+
+    <text x="414" y="216" font-size="13" fill="#57606a">no: route by the material class</text>
+
+    <rect x="414" y="228" width="292" height="46" rx="3" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="424" y="247" font-size="13" font-weight="700" fill="#1f2328">material name contains lamp / lens / siren</text>
+    <text x="424" y="266" font-size="13" fill="#57606a">split by _LAMP; mixed triangle to role 0</text>
+
+    <rect x="414" y="282" width="292" height="40" rx="3" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="424" y="307" font-size="13" font-weight="700" fill="#1f2328">contains glass: one bucket per material</text>
+
+    <rect x="414" y="330" width="292" height="40" rx="3" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="424" y="355" font-size="13" font-weight="700" fill="#1f2328">contains paint: the Body bucket</text>
+
+    <rect x="414" y="378" width="292" height="40" rx="3" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="424" y="403" font-size="13" font-weight="700" fill="#1f2328">else detail: one bucket per material</text>
+
+    <rect x="414" y="430" width="292" height="62" rx="3" fill="#fbefff" stroke="#8250df"/>
+    <text x="424" y="450" font-size="13" font-weight="700" fill="#1f2328">mixed wheel/body triangle</text>
+    <text x="424" y="470" font-size="13" fill="#57606a">stays in the body, matching the client's</text>
+    <text x="424" y="486" font-size="13" fill="#57606a">per-vertex shader behaviour</text>
+
+    <text x="414" y="520" font-size="13" fill="#57606a">Before a triangle is routed: positions and</text>
+    <text x="414" y="538" font-size="13" fill="#57606a">normals to model space (inverse transpose),</text>
+    <text x="414" y="556" font-size="13" fill="#57606a">then V flipped once at write time.</text>
+    <text x="414" y="580" font-size="13" fill="#57606a">After routing: merge by material, compact</text>
+    <text x="414" y="598" font-size="13" fill="#57606a">unused vertices, recompute a normal only</text>
+    <text x="414" y="616" font-size="13" fill="#57606a">where the source had none.</text>
+  </g>
+
+  <!-- right: USD -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="730" y="92" width="390" height="560" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="730" y="92" width="390" height="40" rx="6" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="744" y="118" font-size="16" font-weight="700" fill="#1f2328">3. USD prototype layer</text>
+
+    <g font-family="monospace" font-size="13" fill="#1f2328">
+      <text x="744" y="152">/Vehicle                  Xform, defaultPrim</text>
+      <text x="744" y="174">  Body                    Mesh + Paint material</text>
+      <text x="744" y="196">  BodyDetail/&lt;Mat&gt;        Mesh, opaque detail</text>
+      <text x="744" y="218">  Glass/&lt;Mat&gt;            Mesh, glass</text>
+      <text x="744" y="240">  Lamps/Head|Tail|...     Mesh, emissive lens</text>
+      <text x="744" y="262">  Wheels/W_FL             Xform</text>
+      <text x="744" y="282">    translate  = axle centre</text>
+      <text x="744" y="302">    rotateY    = steer</text>
+      <text x="744" y="322">    rotateX    = spin</text>
+      <text x="744" y="342">    /Mesh[_Mat]           wheel geometry</text>
+      <text x="744" y="364">  Materials/*             UsdPreviewSurface</text>
+    </g>
+
+    <rect x="744" y="384" width="362" height="74" rx="3" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="754" y="404" font-size="13" font-weight="700" fill="#1f2328">xformOpOrder = translate, rotateY, rotateX</text>
+    <text x="754" y="424" font-size="13" fill="#57606a">T * Ry * Rx: spin happens in the steered</text>
+    <text x="754" y="442" font-size="13" fill="#57606a">frame; steering turns about the vertical</text>
+
+    <text x="754" y="480" font-size="13" fill="#57606a">Every geometry prim:</text>
+    <text x="754" y="500" font-size="13" fill="#57606a">valdrada:part = body | glass | lamp | wheel</text>
+    <text x="754" y="520" font-size="13" fill="#57606a">primvars:st (vertex), extent, doubleSided</text>
+    <text x="754" y="540" font-size="13" fill="#57606a">Body and lamps: primvars:displayColor</text>
+    <text x="754" y="560" font-size="13" fill="#57606a">stage: metersPerUnit 1, upAxis Y</text>
+    <text x="754" y="584" font-size="13" fill="#57606a">No semantic label here: label_semantics.py</text>
+    <text x="754" y="602" font-size="13" fill="#57606a">owns the class labels.</text>
+  </g>
+
+  <!-- bottom mapping -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="670" width="1080" height="224" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="40" y="670" width="1080" height="34" rx="6" fill="#eaeef2" stroke="#d0d7de"/>
+    <text x="54" y="693" font-size="15" font-weight="700" fill="#1f2328">glTF 2.0 to UsdPreviewSurface, as both asset writers do it</text>
+
+    <text x="54" y="730" font-size="13" fill="#1f2328">baseColorFactor          -> inputs:diffuseColor</text>
+    <text x="54" y="752" font-size="13" fill="#57606a">baseColorTexture (sRGB)  -> diffuseColor; alpha -> opacity</text>
+    <text x="54" y="774" font-size="13" fill="#57606a">metallic / roughness     -> metallic / roughness</text>
+    <text x="54" y="796" font-size="13" fill="#57606a">metallicRoughness (raw)  -> roughness = G, metallic = B</text>
+    <text x="54" y="818" font-size="13" fill="#57606a">normalTexture (raw)      -> normal (no scale/bias here)</text>
+    <text x="54" y="840" font-size="13" fill="#57606a">emissiveFactor x strength -> emissiveColor</text>
+
+    <text x="560" y="730" font-size="13" fill="#1f2328">alphaMode BLEND         -> opacity = baseColor.a</text>
+    <text x="560" y="752" font-size="13" fill="#57606a">glass name              -> opacity clamp 0.05-0.30, rough 0.06</text>
+    <text x="560" y="774" font-size="13" fill="#57606a">KHR_materials_specular &lt; 0.5 -> useSpecularWorkflow 1</text>
+    <text x="560" y="796" font-size="13" fill="#57606a">doubleSided             -> Mesh.doubleSided</text>
+    <text x="560" y="818" font-size="13" font-weight="700" fill="#bc4c00">not converted</text>
+    <text x="560" y="840" font-size="13" fill="#bc4c00">clearcoat, sheen, transmission, IOR, anisotropy,</text>
+    <text x="560" y="862" font-size="13" fill="#bc4c00">dirt/snow, runtime decals, wheel shader</text>
+
+    <text x="54" y="882" font-size="13" fill="#57606a">The same mapping serves the walkers' glTF bodies only up to the geometry; their look is the variant's atlas-layer network, not the GLB material.</text>
+  </g>
+</svg>

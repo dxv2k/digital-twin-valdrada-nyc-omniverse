@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 900" width="1120" height="900" role="img" aria-labelledby="title desc">
+  <title id="title">ATRK v1 file, frame block and record layouts</title>
+  <desc id="desc">A take is an ATRK header followed by fixed 52-byte vehicle, 44-byte walker and 72-byte train-car records. The frame block is also the render.state blob.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect width="1120" height="900" fill="#f6f8fa"/>
+  <text x="40" y="46" font-family="Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#1f2328">ATRK v1: one header, then fixed-size frame blocks</text>
+  <text x="40" y="74" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#57606a">Little-endian. A whole take is one file; one frame block is also the blob of <tspan font-family="monospace">render.state</tspan>, with no header.</text>
+
+  <!-- file layout -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <text x="40" y="112" font-size="16" font-weight="700" fill="#1f2328">1. File layout</text>
+    <g>
+      <rect x="40" y="124" width="132" height="58" rx="4" fill="#ddf4ff" stroke="#0969da"/>
+      <text x="50" y="146" font-size="14" font-weight="700" fill="#1f2328">magic</text>
+      <text x="50" y="166" font-size="13" fill="#57606a">u32 0x4B525441</text>
+      <rect x="180" y="124" width="88" height="58" rx="4" fill="#f6f8fa" stroke="#8c959f"/>
+      <text x="190" y="146" font-size="14" font-weight="700" fill="#1f2328">version</text>
+      <text x="190" y="166" font-size="13" fill="#57606a">u32 = 1</text>
+      <rect x="276" y="124" width="92" height="58" rx="4" fill="#f6f8fa" stroke="#8c959f"/>
+      <text x="286" y="146" font-size="14" font-weight="700" fill="#1f2328">H</text>
+      <text x="286" y="166" font-size="13" fill="#57606a">header bytes</text>
+      <rect x="376" y="124" width="250" height="58" rx="4" fill="#fff8c5" stroke="#9a6700"/>
+      <text x="386" y="146" font-size="14" font-weight="700" fill="#1f2328">JSON header, H bytes</text>
+      <text x="386" y="166" font-size="13" fill="#57606a">padded with spaces to ×4</text>
+      <rect x="634" y="124" width="86" height="58" rx="4" fill="#f6f8fa" stroke="#8c959f"/>
+      <text x="644" y="146" font-size="14" font-weight="700" fill="#1f2328">frames N</text>
+      <text x="644" y="166" font-size="13" fill="#57606a">u32</text>
+      <rect x="728" y="124" width="150" height="58" rx="4" fill="#dafbe1" stroke="#1a7f37"/>
+      <text x="738" y="146" font-size="14" font-weight="700" fill="#1f2328">offset table</text>
+      <text x="738" y="166" font-size="13" fill="#57606a">u32 × N</text>
+      <rect x="886" y="124" width="194" height="58" rx="4" fill="#dafbe1" stroke="#1a7f37"/>
+      <text x="896" y="146" font-size="14" font-weight="700" fill="#1f2328">N frame blocks</text>
+      <text x="896" y="166" font-size="13" fill="#57606a">in order, offsets absolute</text>
+    </g>
+    <path d="M 170 153 L 178 153" stroke="#57606a" stroke-width="1.4" marker-end="url(#arrow)"/>
+    <path d="M 266 153 L 274 153" stroke="#57606a" stroke-width="1.4" marker-end="url(#arrow)"/>
+    <path d="M 366 153 L 374 153" stroke="#57606a" stroke-width="1.4" marker-end="url(#arrow)"/>
+    <path d="M 624 153 L 632 153" stroke="#57606a" stroke-width="1.4" marker-end="url(#arrow)"/>
+    <path d="M 718 153 L 726 153" stroke="#57606a" stroke-width="1.4" marker-end="url(#arrow)"/>
+    <path d="M 876 153 L 884 153" stroke="#57606a" stroke-width="1.4" marker-end="url(#arrow)"/>
+  </g>
+
+  <!-- frame block -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <text x="40" y="226" font-size="16" font-weight="700" fill="#1f2328">2. One frame block</text>
+    <rect x="40" y="238" width="170" height="56" rx="4" fill="#fbefff" stroke="#8250df"/>
+    <text x="50" y="260" font-size="14" font-weight="700" fill="#1f2328">counts</text>
+    <text x="50" y="280" font-size="13" fill="#57606a">u16 × 4: V P S C</text>
+    <rect x="218" y="238" width="210" height="56" rx="4" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="228" y="260" font-size="14" font-weight="700" fill="#1f2328">vehicles</text>
+    <text x="228" y="280" font-size="13" fill="#57606a">V × 52 bytes</text>
+    <rect x="436" y="238" width="190" height="56" rx="4" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="446" y="260" font-size="14" font-weight="700" fill="#1f2328">walkers</text>
+    <text x="446" y="280" font-size="13" fill="#57606a">P × 44 bytes</text>
+    <rect x="634" y="238" width="180" height="56" rx="4" fill="#e6fffb" stroke="#0f766e"/>
+    <text x="644" y="260" font-size="14" font-weight="700" fill="#1f2328">signal bytes</text>
+    <text x="644" y="280" font-size="13" fill="#57606a">S × u8, then pad to ×4</text>
+    <rect x="822" y="238" width="258" height="56" rx="4" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="832" y="260" font-size="14" font-weight="700" fill="#1f2328">train cars</text>
+    <text x="832" y="280" font-size="13" fill="#57606a">C × 72 bytes</text>
+    <path d="M 210 266 L 216 266" stroke="#57606a" stroke-width="1.4" marker-end="url(#arrow)"/>
+    <path d="M 428 266 L 434 266" stroke="#57606a" stroke-width="1.4" marker-end="url(#arrow)"/>
+    <path d="M 626 266 L 632 266" stroke="#57606a" stroke-width="1.4" marker-end="url(#arrow)"/>
+    <path d="M 814 266 L 820 266" stroke="#57606a" stroke-width="1.4" marker-end="url(#arrow)"/>
+    <rect x="40" y="306" width="1040" height="34" rx="3" fill="#ffffff" stroke="#d0d7de"/>
+    <text x="50" y="328" font-size="13" fill="#57606a">The counts are u16, so one block holds at most 65,535 of each moving class. Signals are the only variable-length part and are padded to 4 bytes.</text>
+  </g>
+
+  <!-- records -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <text x="40" y="374" font-size="16" font-weight="700" fill="#1f2328">3. The three moving records (offsets in bytes)</text>
+
+    <!-- vehicle -->
+    <rect x="40" y="388" width="328" height="320" rx="6" fill="#ffffff" stroke="#0969da"/>
+    <rect x="40" y="388" width="328" height="34" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="52" y="410" font-size="15" font-weight="700" fill="#1f2328">Vehicle · 52 bytes</text>
+    <g font-size="13">
+      <rect x="48" y="430" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="54" y="446" fill="#57606a">0</text>
+      <text x="108" y="446" fill="#1f2328"><tspan font-family="monospace">u32 id</tspan></text>
+      <rect x="48" y="454" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="54" y="470" fill="#57606a">4</text>
+      <text x="108" y="470" fill="#1f2328"><tspan font-family="monospace">f32×3 x, y, z</tspan> body origin</text>
+      <rect x="48" y="478" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="54" y="494" fill="#57606a">16</text>
+      <text x="108" y="494" fill="#1f2328"><tspan font-family="monospace">f32×4 qx qy qz qw</tspan></text>
+      <rect x="48" y="502" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="54" y="518" fill="#57606a">32</text>
+      <text x="108" y="518" fill="#1f2328"><tspan font-family="monospace">f32 v</tspan> m/s</text>
+      <rect x="48" y="526" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="54" y="542" fill="#57606a">36</text>
+      <text x="108" y="542" fill="#1f2328"><tspan font-family="monospace">f32 spin</tspan> rad, wrapped</text>
+      <rect x="48" y="550" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="54" y="566" fill="#57606a">40</text>
+      <text x="108" y="566" fill="#1f2328"><tspan font-family="monospace">f32 steer</tspan> rad, + left</text>
+      <rect x="48" y="574" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="54" y="590" fill="#57606a">44</text>
+      <text x="108" y="590" fill="#1f2328"><tspan font-family="monospace">f32 bend</tspan> articulated bus</text>
+      <rect x="48" y="598" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="54" y="614" fill="#57606a">48</text>
+      <text x="108" y="614" fill="#1f2328"><tspan font-family="monospace">u8 lamps</tspan> 6 bits</text>
+      <rect x="48" y="622" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="54" y="638" fill="#57606a">49</text>
+      <text x="108" y="638" fill="#1f2328"><tspan font-family="monospace">u8 flags</tspan> double-parked, bus</text>
+      <rect x="48" y="646" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="54" y="662" fill="#57606a">50</text>
+      <text x="108" y="662" fill="#1f2328"><tspan font-family="monospace">u16 kind</tspan> hello order</text>
+      <text x="52" y="692" font-size="13" fill="#57606a">Origin at the ground centre; the model faces +z.</text>
+    </g>
+
+    <!-- walker -->
+    <rect x="396" y="388" width="328" height="344" rx="6" fill="#ffffff" stroke="#0969da"/>
+    <rect x="396" y="388" width="328" height="34" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="408" y="410" font-size="15" font-weight="700" fill="#1f2328">Walker · 44 bytes</text>
+    <g font-size="13">
+      <rect x="404" y="430" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="410" y="446" fill="#57606a">0</text>
+      <text x="464" y="446" fill="#1f2328"><tspan font-family="monospace">u32 id</tspan></text>
+      <rect x="404" y="454" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="410" y="470" fill="#57606a">4</text>
+      <text x="464" y="470" fill="#1f2328"><tspan font-family="monospace">f32×3 x, y, z</tspan> feet</text>
+      <rect x="404" y="478" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="410" y="494" fill="#57606a">16</text>
+      <text x="464" y="494" fill="#1f2328"><tspan font-family="monospace">f32 yaw</tspan> about +y</text>
+      <rect x="404" y="502" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="410" y="518" fill="#57606a">20</text>
+      <text x="464" y="518" fill="#1f2328"><tspan font-family="monospace">f32 v</tspan> m/s, 0 when still</text>
+      <rect x="404" y="526" width="50" height="22" fill="#fff8c5" stroke="#d0d7de"/><text x="410" y="542" fill="#57606a">24</text>
+      <text x="464" y="542" fill="#1f2328"><tspan font-family="monospace">f32 phase</tspan> [0, 1)</text>
+      <rect x="404" y="550" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="410" y="566" fill="#57606a">28</text>
+      <text x="464" y="566" fill="#1f2328"><tspan font-family="monospace">f32 hz</tspan> cycles/s</text>
+      <rect x="404" y="574" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="410" y="590" fill="#57606a">32</text>
+      <text x="464" y="590" fill="#1f2328"><tspan font-family="monospace">f32 sxz</tspan> across scale</text>
+      <rect x="404" y="598" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="410" y="614" fill="#57606a">36</text>
+      <text x="464" y="614" fill="#1f2328"><tspan font-family="monospace">f32 sy</tspan> height scale</text>
+      <rect x="404" y="622" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="410" y="638" fill="#57606a">40</text>
+      <text x="464" y="638" fill="#1f2328"><tspan font-family="monospace">u8 amp</tspan> 0 rest, 255 walk</text>
+      <rect x="404" y="646" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="410" y="662" fill="#57606a">41</text>
+      <text x="464" y="662" fill="#1f2328"><tspan font-family="monospace">u8 pose</tspan> 0 walk, 1–7 seated</text>
+      <rect x="404" y="670" width="50" height="22" fill="#f6f8fa" stroke="#d0d7de"/><text x="410" y="686" fill="#57606a">42</text>
+      <text x="464" y="686" fill="#1f2328"><tspan font-family="monospace">u16 pace</tspan> ×10000</text>
+      <text x="408" y="720" font-size="13" fill="#57606a">No skeleton. Phase seeds the renderer's clip clock.</text>
+    </g>
+
+    <!-- train -->
+    <rect x="752" y="388" width="328" height="432" rx="6" fill="#ffffff" stroke="#0969da"/>
+    <rect x="752" y="388" width="328" height="34" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="764" y="410" font-size="15" font-weight="700" fill="#1f2328">Train car · 72 bytes</text>
+    <g font-size="13">
+      <rect x="760" y="430" width="50" height="21" fill="#f6f8fa" stroke="#d0d7de"/><text x="766" y="445" fill="#57606a">0</text>
+      <text x="820" y="445" fill="#1f2328"><tspan font-family="monospace">u32 id</tspan></text>
+      <rect x="760" y="453" width="50" height="21" fill="#f6f8fa" stroke="#d0d7de"/><text x="766" y="468" fill="#57606a">4</text>
+      <text x="820" y="468" fill="#1f2328"><tspan font-family="monospace">f32×3 x, y, z</tspan> at rail height</text>
+      <rect x="760" y="476" width="50" height="21" fill="#f6f8fa" stroke="#d0d7de"/><text x="766" y="491" fill="#57606a">16</text>
+      <text x="820" y="491" fill="#1f2328"><tspan font-family="monospace">f32 yaw</tspan></text>
+      <rect x="760" y="499" width="50" height="21" fill="#f6f8fa" stroke="#d0d7de"/><text x="766" y="514" fill="#57606a">20</text>
+      <text x="820" y="514" fill="#1f2328"><tspan font-family="monospace">f32×4 ta</tspan> truck + yaw</text>
+      <rect x="760" y="522" width="50" height="21" fill="#f6f8fa" stroke="#d0d7de"/><text x="766" y="537" fill="#57606a">36</text>
+      <text x="820" y="537" fill="#1f2328"><tspan font-family="monospace">f32×4 tb</tspan> truck + yaw</text>
+      <rect x="760" y="545" width="50" height="21" fill="#f6f8fa" stroke="#d0d7de"/><text x="766" y="560" fill="#57606a">52</text>
+      <text x="820" y="560" fill="#1f2328"><tspan font-family="monospace">f32 roll</tspan></text>
+      <rect x="760" y="568" width="50" height="21" fill="#f6f8fa" stroke="#d0d7de"/><text x="766" y="583" fill="#57606a">56</text>
+      <text x="820" y="583" fill="#1f2328"><tspan font-family="monospace">f32 doors</tspan> 0..1</text>
+      <rect x="760" y="591" width="50" height="21" fill="#f6f8fa" stroke="#d0d7de"/><text x="766" y="606" fill="#57606a">60</text>
+      <text x="820" y="606" fill="#1f2328"><tspan font-family="monospace">f32 v</tspan></text>
+      <rect x="760" y="614" width="50" height="21" fill="#f6f8fa" stroke="#d0d7de"/><text x="766" y="629" fill="#57606a">64</text>
+      <text x="820" y="629" fill="#1f2328"><tspan font-family="monospace">u8 lamps</tspan></text>
+      <rect x="760" y="637" width="50" height="21" fill="#f6f8fa" stroke="#d0d7de"/><text x="766" y="652" fill="#57606a">65</text>
+      <text x="820" y="652" fill="#1f2328"><tspan font-family="monospace">u8 kind</tspan></text>
+      <rect x="760" y="660" width="50" height="21" fill="#f6f8fa" stroke="#d0d7de"/><text x="766" y="675" fill="#57606a">66</text>
+      <text x="820" y="675" fill="#1f2328"><tspan font-family="monospace">u8 flags</tspan></text>
+      <rect x="760" y="683" width="50" height="21" fill="#f6f8fa" stroke="#d0d7de"/><text x="766" y="698" fill="#57606a">67</text>
+      <text x="820" y="698" fill="#1f2328"><tspan font-family="monospace">i8 side</tspan> platform side</text>
+      <rect x="760" y="706" width="50" height="21" fill="#f6f8fa" stroke="#d0d7de"/><text x="766" y="721" fill="#57606a">68</text>
+      <text x="820" y="721" fill="#1f2328"><tspan font-family="monospace">u8 num</tspan> decal index</text>
+      <rect x="760" y="729" width="50" height="21" fill="#f6f8fa" stroke="#d0d7de"/><text x="766" y="744" fill="#57606a">69</text>
+      <text x="820" y="744" fill="#1f2328"><tspan font-family="monospace">u8 dest</tspan></text>
+      <rect x="760" y="752" width="50" height="21" fill="#f6f8fa" stroke="#d0d7de"/><text x="766" y="767" fill="#57606a">70</text>
+      <text x="820" y="767" fill="#1f2328"><tspan font-family="monospace">u16 reserved</tspan> 0</text>
+      <text x="764" y="800" font-size="13" fill="#57606a">The car model faces +x at yaw 0; +x is the front.</text>
+    </g>
+  </g>
+
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="838" width="1040" height="44" rx="4" fill="#ffffff" stroke="#d0d7de"/>
+    <text x="52" y="858" font-size="13" fill="#1f2328">The header's <tspan font-family="monospace">actors</tspan> rows carry the static fields: id, kind / variant, seed, colour, <tspan font-family="monospace">f0</tspan>, <tspan font-family="monospace">f1</tspan>.</text>
+    <text x="52" y="874" font-size="13" fill="#57606a">Coordinates are metres, x east, y up, z south. Unreal converts to (x, z, y) × 100 cm and reorders the quaternion.</text>
+  </g>
+</svg>

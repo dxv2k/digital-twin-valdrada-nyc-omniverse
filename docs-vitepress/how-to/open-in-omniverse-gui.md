@@ -76,11 +76,25 @@ a slow disk); later starts reuse the cache. `Isaac Sim Full App is loaded.` in t
 opening the full 24-tile stage takes a few more minutes. A viewport at 0 FPS with high CPU and an idle GPU is
 compilation, not a hang; see [Fix Kit hangs or crashes](/how-to/fix-kit-hangs-or-crashes).
 
+![The Isaac Sim window with the city in the viewport, the Stage tree at right and the Content browser below](/img/howto/hb-gui-loaded.jpg)
+
+*What a successful warm start looks like: the whole composed block, textured, at 54 FPS in the viewport overlay. The
+Stage panel shows `/World/Tiles`; a populated tree and a textured viewport mean the stage opened. This is `full.png`
+from the GUI session — a cold start reaches the same frame but sits at 0 FPS while it compiles. The orange outlines are
+the selection highlight on seven prims left selected in the Stage panel, not part of the scene.*
+
 ## 4. Move around
 
 Right-drag and `W A S D` flies, `F` frames the selected prim. The camera menu switches between `/Cam` (aerial) and
 `/Cam2` (street level along Amsterdam Ave). The timeline plays the recorded 60 s take in a loop; camera `/Cam` is
 written by `compose_scene.py`.
+
+![The same window with four numbered callouts on the viewport, the Cam camera menu, the Stage panel and the FPS overlay](/img/howto/hb-gui-annotated.jpg)
+
+*Where to look: **1** the viewport, **2** the `Cam` camera menu, **3** the Stage panel and **4** the FPS/frame-time
+overlay. This is an annotated copy of `full.png` from the same GUI session. The timeline is not docked in this capture;
+when opened it plays the recorded 60 s `/Sim` take. A viewport at 0 FPS with high CPU is the cold-cache compile
+described above, not a crashed scene.*
 
 ## 5. Run Python inside Kit without restarting it
 
@@ -92,6 +106,19 @@ writes errors and `ok <mtime>` to the same path with `.log` appended. Two exampl
 cp tools/usd/omniverse/highlight_roofs.py /tmp/valdrada-kit/cmd.py   # orange roofs, cyan equipment; run again to toggle
 cp tools/usd/omniverse/semantic_mask.py   /tmp/valdrada-kit/cmd.py   # semantic mask of /Cam to /tmp/valdrada-kit/semantic_*.png
 ```
+
+![Aerial view of the block with every flat rooftop in bright orange-yellow and small cyan blocks for rooftop equipment, a drone over the street](/img/howto/hb-roof-highlight.jpg)
+
+*The highlight toggle after `highlight_roofs.py` ran through the live command channel: `rooftop` prims take an orange
+emissive override (it reads yellow in sunlight) and `rooftop_equipment` takes cyan. Only the session layer changes, so
+nothing is saved; run the script again to switch it off. Viewport capture `out/gui-drone/1_drone_near_track.png`; the
+quadcopter over the street is the subject of the next image. If the roofs stay grey, the layers carry
+no labels — rerun `label_semantics.py` and restart Kit.*
+
+![Chase view behind a dark quadcopter flying over highlighted rooftops, with the skyline behind](/img/howto/hb-drone-chase.jpg)
+
+*`out/gui-drone/3_chase.png` from the same highlight session: a chase-style view behind the drone. Use it to check that
+the whole block is drawn — facades keep their textures — and that only roofs and roof equipment are recoloured.*
 
 Both depend on the labels written by `label_semantics.py`; without them the highlight finds nothing and the mask is
 empty. A viewport capture is the other common one:

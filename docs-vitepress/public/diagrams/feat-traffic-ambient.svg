@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 620" font-family="DejaVu Sans, Arial, sans-serif">
+  <rect width="1100" height="620" fill="#f6f8fa"/>
+  <text x="28" y="38" font-size="24" font-weight="700" fill="#1f2328">Where ambient traffic comes from, and where it goes</text>
+  <text x="28" y="62" font-size="15" fill="#57606a">620 background vehicles live around the spectator; a renderer draws only what the core sends, inside 300 m.</text>
+
+  <!-- rings -->
+  <g transform="translate(545,330)">
+    <circle r="235" fill="#ffffff" stroke="#c62828" stroke-width="2" stroke-dasharray="7 5"/>
+    <circle r="178" fill="#bbf7d0" stroke="#2e7d32" stroke-width="2"/>
+    <circle r="59" fill="#f6f8fa"/>
+    <circle r="74" fill="none" stroke="#0369a1" stroke-width="2"/>
+    <circle r="9" fill="#1f2328"/>
+    <text x="16" y="5" font-size="13" fill="#1f2328">camera</text>
+
+    <text x="0" y="-88" font-size="13" text-anchor="middle" fill="#0c4a6e">300 m render</text>
+    <text x="0" y="-47" font-size="13" text-anchor="middle" fill="#57606a">240 m</text>
+
+    <text x="0" y="-205" font-size="14" text-anchor="middle" fill="#991b1b" font-weight="700">950 m</text>
+    <text x="0" y="-187" font-size="13" text-anchor="middle" fill="#991b1b">despawn ring</text>
+
+    <text x="0" y="-145" font-size="14" text-anchor="middle" fill="#166534" font-weight="700">cars spawn</text>
+    <text x="0" y="-126" font-size="13" text-anchor="middle" fill="#166534">240–720 m</text>
+    <text x="0" y="-107" font-size="13" text-anchor="middle" fill="#166534">first 20 s from 25 m</text>
+
+    <text x="0" y="205" font-size="13" text-anchor="middle" fill="#166534">720 m edge</text>
+
+    <text x="0" y="258" font-size="13" text-anchor="middle" fill="#57606a">Green band: the steady-state spawn annulus.</text>
+    <text x="0" y="277" font-size="13" text-anchor="middle" fill="#57606a">A dead car is retired at 260 m; any car at 950 m.</text>
+  </g>
+
+  <!-- left facts -->
+  <g transform="translate(28,108)">
+    <rect x="0" y="0" width="260" height="112" rx="6" fill="#ffffff" stroke="#c9d1d9"/>
+    <text x="14" y="24" font-size="15" font-weight="700" fill="#1f2328">The target</text>
+    <text x="14" y="46" font-size="13" fill="#57606a">620 vehicles, 520 walkers</text>
+    <text x="14" y="66" font-size="13" fill="#57606a">set_ambient_traffic(vehicles=…)</text>
+    <text x="14" y="86" font-size="13" fill="#57606a">API actors are extra: never</text>
+    <text x="14" y="104" font-size="13" fill="#57606a">counted, never despawned</text>
+
+    <rect x="0" y="128" width="260" height="120" rx="6" fill="#ffffff" stroke="#c9d1d9"/>
+    <text x="14" y="152" font-size="15" font-weight="700" fill="#1f2328">Parked cars are not spawns</text>
+    <text x="14" y="174" font-size="13" fill="#57606a">Parking records in each loaded tile:</text>
+    <text x="14" y="194" font-size="13" fill="#57606a">kerbside slots and lots. They never</text>
+    <text x="14" y="214" font-size="13" fill="#57606a">move and are not in the 620. Their</text>
+    <text x="14" y="234" font-size="13" fill="#57606a">kinds come from a weighted bag.</text>
+
+    <rect x="0" y="264" width="260" height="132" rx="6" fill="#ffffff" stroke="#c9d1d9"/>
+    <text x="14" y="288" font-size="15" font-weight="700" fill="#1f2328">Two kinds of car</text>
+    <text x="14" y="310" font-size="13" fill="#57606a">Moving: lanes, signals, following</text>
+    <text x="14" y="330" font-size="13" fill="#57606a">gaps, yielding to walkers.</text>
+    <text x="14" y="350" font-size="13" fill="#57606a">Stationary: parked records, or an</text>
+    <text x="14" y="370" font-size="13" fill="#57606a">API vehicle while manual / before</text>
+    <text x="14" y="390" font-size="13" fill="#57606a">set_autopilot(True).</text>
+  </g>
+
+  <!-- right flow -->
+  <g transform="translate(800,108)">
+    <text x="0" y="0" font-size="15" font-weight="700" fill="#1f2328">One update, every tick</text>
+    <g font-size="13" fill="#1f2328">
+      <rect x="0" y="18" width="272" height="56" rx="6" fill="#ffffff" stroke="#c9d1d9"/>
+      <text x="14" y="40">spawn / despawn by ring and target</text>
+      <text x="14" y="60" fill="#57606a">caps 8–150 per kind, 1,012 in all</text>
+
+      <rect x="0" y="92" width="272" height="56" rx="6" fill="#ffffff" stroke="#c9d1d9"/>
+      <text x="14" y="114">lanes, signals, IDM gaps, turns</text>
+      <text x="14" y="134" fill="#57606a">manual cars obey apply_control</text>
+
+      <rect x="0" y="166" width="272" height="56" rx="6" fill="#ffffff" stroke="#c9d1d9"/>
+      <text x="14" y="188">pose, speed, wheel spin/steer</text>
+      <text x="14" y="208" fill="#57606a">52-byte rows in render.state</text>
+
+      <rect x="0" y="240" width="272" height="56" rx="6" fill="#ffffff" stroke="#c9d1d9"/>
+      <text x="14" y="262">renderer draws what it can</text>
+      <text x="14" y="282" fill="#57606a">mesh (browser/UE) or USD pools</text>
+    </g>
+    <path d="M136 74 L136 90" stroke="#8c959f" stroke-width="2" marker-end="url(#a)"/>
+    <path d="M136 148 L136 164" stroke="#8c959f" stroke-width="2" marker-end="url(#a)"/>
+    <path d="M136 222 L136 238" stroke="#8c959f" stroke-width="2" marker-end="url(#a)"/>
+    <defs><marker id="a" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#8c959f"/></marker></defs>
+    <rect x="0" y="320" width="272" height="96" rx="6" fill="#fff7ed" stroke="#b45309"/>
+    <text x="14" y="344" font-size="14" font-weight="700" fill="#7c2d12">Simulated, not drawn</text>
+    <text x="14" y="366" font-size="13" fill="#57606a">The 300 m render radius means some</text>
+    <text x="14" y="386" font-size="13" fill="#57606a">simulated cars are outside every</text>
+    <text x="14" y="406" font-size="13" fill="#57606a">camera and never appear.</text>
+  </g>
+</svg>

@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 870" width="1200" height="870" role="img" aria-labelledby="t d">
+  <title id="t">Architecture of the original Valdrada system</title>
+  <desc id="d">Public records are compiled once into binary banks. The banks feed two hosts: the browser page with its in-page simulation and perception, and the headless Node core. A Python client and an Unreal renderer client meet the state over the framed TCP protocol on port 2000; planes and labels return to the Python client.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+    </marker>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2b5f9e"/>
+    </marker>
+    <style>
+      .bg { fill: #f6f8fa; }
+      .panel { fill: #ffffff; stroke: #c7d2de; stroke-width: 1.2; }
+      .rec { fill: #eef4fb; stroke: #8fb3d9; stroke-width: 1.2; }
+      .comp { fill: #edf6ee; stroke: #8fbf9b; stroke-width: 1.2; }
+      .bank { fill: #fff6e5; stroke: #d3a95c; stroke-width: 1.2; }
+      .host { fill: #f3eefb; stroke: #a58bc9; stroke-width: 1.2; }
+      .client { fill: #fdeeee; stroke: #cf8f8f; stroke-width: 1.2; }
+      .proto { fill: #e9f5f4; stroke: #7fb8b1; stroke-width: 1.2; }
+      .out { fill: #ffffff; stroke: #b9c6d4; stroke-width: 1; }
+      .h1 { font: 700 25px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #16202c; }
+      .sub { font: 14px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5868; }
+      .band { font: 700 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #64748b; letter-spacing: 1.6px; }
+      .h2 { font: 700 16px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #16202c; }
+      .h3 { font: 700 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #16202c; }
+      .b { font: 13.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #26364a; }
+      .m { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #26364a; }
+      .k { font: 700 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #26364a; }
+      .cap { font: italic 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5868; }
+      .flow { stroke: #334155; stroke-width: 1.6; fill: none; }
+      .flowb { stroke: #2b5f9e; stroke-width: 1.6; fill: none; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1200" height="870"/>
+  <text class="h1" x="40" y="42">The original Valdrada architecture</text>
+  <text class="sub" x="40" y="68">Records become one compiled city; one simulation state is projected by a browser page and by renderer clients.</text>
+
+  <text class="band" x="40" y="98">1 · COMPILE THE PUBLIC RECORDS ONCE</text>
+
+  <!-- Records -->
+  <rect class="rec" x="40" y="110" width="310" height="174" rx="8"/>
+  <text class="h2" x="56" y="136">Public records</text>
+  <text class="m" x="56" y="160">NYC Open Data</text>
+  <text class="b" x="56" y="181">footprints 5zhs-2jue · PLUTO 64uk-42ks</text>
+  <text class="b" x="56" y="202">facade filings xubg-57si · CSCL inkn-q76z</text>
+  <text class="b" x="56" y="223">trees, hydrants, parks, boundaries, rail</text>
+  <text class="m" x="56" y="247">OpenStreetMap (ODbL)</text>
+  <text class="b" x="56" y="268">colours, footprint gaps, campus detail</text>
+
+  <!-- Compiler -->
+  <rect class="comp" x="390" y="110" width="310" height="174" rx="8"/>
+  <text class="h2" x="406" y="136">Compiler</text>
+  <text class="h3" x="406" y="160">client/tools/pipeline/</text>
+  <text class="b" x="406" y="183">fetch.mjs: paginated Socrata, cached</text>
+  <text class="b" x="406" y="204">compile.mjs: join footprint ↔ lot ↔ filing</text>
+  <text class="b" x="406" y="225">write CTL1 tiles, far LOD, bridges</text>
+  <text class="b" x="406" y="246">bake 128 m cells · build L4–L6 chunks</text>
+  <text class="b" x="406" y="267">tools/valdrada.mjs: content-hash graph</text>
+
+  <!-- Banks -->
+  <rect class="bank" x="740" y="110" width="420" height="174" rx="8"/>
+  <text class="h2" x="756" y="136">Binary banks (read-only)</text>
+  <text class="b" x="756" y="159">near tiles · 3,532 × 512 m · CTL1 · avg 0.77 MB</text>
+  <text class="b" x="756" y="180">far tiles · 261 × 2,048 m · shells</text>
+  <text class="b" x="756" y="201">cells · 128 m glTF + sidecar · LOD L4–L6</text>
+  <text class="b" x="756" y="222">fleet 767 MB · textures 716 MB KTX2</text>
+  <text class="b" x="756" y="243">walkers 86 GLBs · 37 peds24 + 49 rb27 (browser)</text>
+  <text class="m" x="756" y="267">3.1 GB · 3,797 files in this checkout</text>
+
+  <!-- arrows top -->
+  <path class="flow" d="M 350 197 L 384 197" marker-end="url(#a)"/>
+  <text class="cap" x="352" y="188">fetch</text>
+  <path class="flow" d="M 700 197 L 734 197" marker-end="url(#a)"/>
+  <text class="cap" x="694" y="188">write</text>
+
+  <!-- banks to hosts -->
+  <path class="flowb" d="M 950 284 L 950 306 L 280 306 L 280 344" marker-end="url(#ab)"/>
+  <text class="cap" x="600" y="299">read at boot and while streaming</text>
+
+  <text class="band" x="40" y="328">2 · RUNTIME</text>
+
+  <!-- Hosts -->
+  <rect class="panel" x="40" y="338" width="470" height="334" rx="10"/>
+  <text class="h2" x="56" y="364">Hosts</text>
+
+  <rect class="host" x="56" y="376" width="438" height="140" rx="7"/>
+  <text class="h3" x="70" y="399">Browser + Electron host</text>
+  <text class="b" x="70" y="421">three.js page: streamer · traffic · walkers · signals</text>
+  <text class="b" x="70" y="442">in-page perception: segRender.js override pass</text>
+  <text class="b" x="70" y="463">server/main.js: TCP :2000 → Electron IPC</text>
+  <text class="b" x="70" y="484">the reference renderer; no render.hello</text>
+  <text class="b" x="70" y="505">pixels come from the page's own WebGL2 frame</text>
+
+  <rect class="host" x="56" y="528" width="438" height="132" rx="7"/>
+  <text class="h3" x="70" y="549">Headless Node core</text>
+  <text class="b" x="70" y="569">tools/core/serve.mjs → core/sim/world.mjs</text>
+  <text class="b" x="70" y="589">imports the page's sim modules; no mesh, no WebGL</text>
+  <text class="b" x="70" y="609">core/api/server.mjs · session.mjs · render.mjs</text>
+  <text class="b" x="70" y="629">core/streaming/stream.mjs · core/tracks/format.mjs</text>
+  <text class="b" x="70" y="649">sensor.listen → needs_renderer until a renderer attaches</text>
+
+  <!-- Protocol -->
+  <rect class="proto" x="550" y="360" width="230" height="284" rx="8"/>
+  <text class="h2" x="566" y="386">One TCP port</text>
+  <text class="h3" x="566" y="410">127.0.0.1:2000</text>
+  <text class="b" x="566" y="434">[u32 BE length][u8 kind]</text>
+  <text class="b" x="566" y="455">[N − 1 payload bytes]</text>
+  <text class="b" x="566" y="476">kind 1 = JSON · kind 2 = blob</text>
+  <text class="b" x="566" y="500">API 0.1.0 · status · ping</text>
+  <text class="b" x="566" y="521">world · actor · sensor</text>
+  <text class="b" x="566" y="545">render protocol</text>
+  <text class="b" x="566" y="566">valdrada.render/0</text>
+  <text class="b" x="566" y="590">hello · load · state</text>
+  <text class="b" x="566" y="611">capture · result</text>
+  <text class="b" x="566" y="632">1 GiB max · 180 s capture</text>
+
+  <!-- Clients -->
+  <rect class="panel" x="816" y="338" width="370" height="326" rx="10"/>
+  <text class="h2" x="832" y="364">Clients</text>
+
+  <rect class="client" x="832" y="376" width="338" height="142" rx="7"/>
+  <text class="h3" x="846" y="399">Python API · API 0.1.0</text>
+  <text class="b" x="846" y="421">Client → World → Actor / Sensor</text>
+  <text class="b" x="846" y="442">Transport: TCP + reader thread</text>
+  <text class="b" x="846" y="463">world.tick() · sensor.listen()</text>
+  <text class="b" x="846" y="484">planes → PNG · PFM / NPY · COCO JSON</text>
+  <text class="b" x="846" y="505">sensor events precede the tick answer</text>
+
+  <rect class="client" x="832" y="534" width="338" height="118" rx="7"/>
+  <text class="h3" x="846" y="557">Unreal 5 · ValdradaRender</text>
+  <text class="b" x="846" y="579">FValdradaLink thread, same frames</text>
+  <text class="b" x="846" y="600">hello outputs: rgb, depth, semantic,</text>
+  <text class="b" x="846" y="621">instance, labels (albedo, normal optional)</text>
+  <text class="b" x="846" y="642">streams cells + chunks; draws ATRK state</text>
+
+  <!-- protocol arrows -->
+  <path class="flowb" d="M 510 442 L 544 442" marker-end="url(#ab)"/>
+  <path class="flowb" d="M 510 583 L 544 583" marker-end="url(#ab)"/>
+  <path class="flowb" d="M 780 442 L 826 442" marker-end="url(#ab)"/>
+  <path class="flowb" d="M 780 583 L 826 583" marker-end="url(#ab)"/>
+  <text class="cap" x="514" y="434">API</text>
+  <text class="cap" x="514" y="573">state</text>
+
+  <text class="band" x="40" y="694">3 · RETURN THE PLANES, LABELS AND TAKE</text>
+
+  <!-- Outputs -->
+  <rect class="panel" x="40" y="704" width="1120" height="140" rx="10"/>
+  <rect class="out" x="56" y="716" width="168" height="100" rx="6"/>
+  <text class="k" x="68" y="740">RGB</text>
+  <text class="m" x="68" y="762">rgba8</text>
+  <text class="b" x="68" y="784">3.52 MiB at</text>
+  <text class="b" x="68" y="803">1280 × 720</text>
+
+  <rect class="out" x="237" y="716" width="168" height="100" rx="6"/>
+  <text class="k" x="249" y="740">semantic</text>
+  <text class="m" x="249" y="762">class_u8</text>
+  <text class="b" x="249" y="784">37 ids · 18 things</text>
+  <text class="b" x="249" y="803">0.88 MiB</text>
+
+  <rect class="out" x="418" y="716" width="168" height="100" rx="6"/>
+  <text class="k" x="430" y="740">instance</text>
+  <text class="m" x="430" y="762">instance_rgba8</text>
+  <text class="b" x="430" y="784">id × 3635641</text>
+  <text class="b" x="430" y="803">mod 2^24</text>
+
+  <rect class="out" x="599" y="716" width="168" height="100" rx="6"/>
+  <text class="k" x="611" y="740">depth</text>
+  <text class="m" x="611" y="762">depth_f32</text>
+  <text class="b" x="611" y="784">metres along</text>
+  <text class="b" x="611" y="803">the view axis</text>
+
+  <rect class="out" x="780" y="716" width="168" height="100" rx="6"/>
+  <text class="k" x="792" y="740">labels</text>
+  <text class="m" x="792" y="762">JSON</text>
+  <text class="b" x="792" y="784">box · area · pose</text>
+  <text class="b" x="792" y="803">actor_id · truncated</text>
+
+  <rect class="out" x="961" y="716" width="183" height="100" rx="6"/>
+  <text class="k" x="973" y="740">ATRK state</text>
+  <text class="m" x="973" y="762">ATRK v1</text>
+  <text class="b" x="973" y="784">52 B veh · 44 B walker</text>
+  <text class="b" x="973" y="803">72 B train · 31.1 KiB p50</text>
+
+  <text class="cap" x="56" y="834">A plane at 1280 × 720 is uncompressed. The state block is one ATRK frame; tracks.atrk is the recorded take.</text>
+
+  <path class="flowb" d="M 1000 664 L 1000 700" marker-end="url(#ab)"/>
+  <text class="cap" x="1012" y="686">planes · labels</text>
+</svg>

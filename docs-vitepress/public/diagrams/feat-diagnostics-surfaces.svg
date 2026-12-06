@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 660" width="1160" height="660" role="img" aria-labelledby="t d">
+  <title id="t">Five surfaces that answer where the time went</title>
+  <desc id="d">The Python client's last_tick timing, the core log, the renderer log, the Kit command-channel log and the check scripts' pass/fail output, with the fields and lines each one carries.</desc>
+  <rect width="1160" height="660" fill="#f6f8fa"/>
+
+  <text x="40" y="44" font-family="Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#1f2328">Five surfaces that answer “where did the time go?”</text>
+  <text x="40" y="70" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#57606a">The same tick, seen from the client, the core, the renderer, Kit itself and the acceptance checks.</text>
+
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="96" width="340" height="240" rx="6" fill="#ffffff" stroke="#0969da"/>
+    <rect x="40" y="96" width="340" height="32" rx="6" fill="#0969da"/>
+    <text x="54" y="118" font-size="15" font-weight="700" fill="#ffffff">Python client — last_tick</text>
+    <g font-size="13" fill="#1f2328">
+      <text x="54" y="152">timing = {step_ms, sensors[], total_ms}</text>
+      <text x="54" y="176">one row per capture group, or per failure</text>
+      <text x="54" y="200">page rows: switch_ms, rgb_ms, labels_ms,</text>
+      <text x="54" y="220">encode_send_ms (one per sensor group)</text>
+      <text x="54" y="244">renderer client rows: render_ms, renderer</text>
+      <text x="54" y="268" fill="#cf222e">a failed sensor is its own row: sensors,</text>
+      <text x="54" y="288" fill="#cf222e">type_id, error, outputs, renderer, message</text>
+    </g>
+    <text x="54" y="318" font-size="13" fill="#57606a">Gotcha: the tick is wall clock at the client.</text>
+  </g>
+
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="410" y="96" width="340" height="240" rx="6" fill="#ffffff" stroke="#0969da"/>
+    <rect x="410" y="96" width="340" height="32" rx="6" fill="#0969da"/>
+    <text x="424" y="118" font-size="15" font-weight="700" fill="#ffffff">Core log</text>
+    <g font-size="13" fill="#1f2328">
+      <text x="424" y="152" font-family="monospace">[core-api] listening on 127.0.0.1:2012</text>
+      <text x="424" y="176" font-family="monospace">[core-api] world ready in 7.8 s</text>
+      <text x="424" y="200" font-family="monospace">[core-api] renderer #2: omniverse …</text>
+      <text x="424" y="224" font-family="monospace">[core-api] client #1 connected …</text>
+      <text x="424" y="248" font-family="monospace">[api] sensor 7 (sensor.camera.depth):</text>
+      <text x="424" y="268" font-family="monospace">needs_renderer: … (throttled 5 s)</text>
+    </g>
+    <text x="424" y="300" font-size="13" fill="#57606a">stdout; append to a file with --log. --verbose</text>
+    <text x="424" y="318" font-size="13" fill="#57606a">adds one line per API method.</text>
+  </g>
+
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="780" y="96" width="340" height="240" rx="6" fill="#ffffff" stroke="#0969da"/>
+    <rect x="780" y="96" width="340" height="32" rx="6" fill="#0969da"/>
+    <text x="794" y="118" font-size="15" font-weight="700" fill="#ffffff">Renderer log</text>
+    <g font-size="13" fill="#1f2328">
+      <text x="794" y="152" font-family="monospace">m1capture total_ms=155.5 cull_ms=1.19</text>
+      <text x="794" y="170" font-family="monospace">  step=133.8 read=4.9 convert=10.6</text>
+      <text x="794" y="194" font-family="monospace">m1state … ms=7.09 pose_write=2.06</text>
+      <text x="794" y="218" font-family="monospace">capture : FIRST … ms (step, read,</text>
+      <text x="794" y="236" font-family="monospace">  convert)</text>
+      <text x="794" y="260" font-family="monospace">capture : … failed; re-stepping (2/3)</text>
+      <text x="794" y="284" font-family="monospace">renderer : stopped, 0 waiting …</text>
+    </g>
+    <text x="794" y="310" font-size="13" fill="#57606a">One line per capture and per state; the check writes</text>
+    <text x="794" y="328" font-size="13" fill="#57606a">out/spikes/&lt;run&gt;/renderer.log.</text>
+  </g>
+
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="366" width="520" height="196" rx="6" fill="#ffffff" stroke="#57606a"/>
+    <rect x="40" y="366" width="520" height="32" rx="6" fill="#57606a"/>
+    <text x="54" y="388" font-size="15" font-weight="700" fill="#ffffff">Kit command channel — inside the viewing container</text>
+    <g font-size="13" fill="#1f2328">
+      <text x="54" y="422">File: VALDRADA_CMD (default /tmp/valdrada-kit/cmd.py).</text>
+      <text x="54" y="446">Whenever it changes, load_scene.py execs it and awaits run().</text>
+      <text x="54" y="470">VALDRADA_CMD.log receives “ok &lt;mtime&gt;” or the traceback.</text>
+      <text x="54" y="494">Handy for a camera move or a viewport capture without a restart.</text>
+      <text x="54" y="518" fill="#cf222e">No API, no tick, no protocol: a human debugging hatch.</text>
+    </g>
+    <text x="54" y="546" font-size="13" fill="#57606a">The host folder is mounted at /tmp/valdrada-kit (VALDRADA_KIT_DIR).</text>
+  </g>
+
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="600" y="366" width="520" height="196" rx="6" fill="#ffffff" stroke="#57606a"/>
+    <rect x="600" y="366" width="520" height="32" rx="6" fill="#57606a"/>
+    <text x="614" y="388" font-size="15" font-weight="700" fill="#ffffff">Checks as health probes</text>
+    <g font-size="13" fill="#1f2328">
+      <text x="614" y="422">check_m0 · check_m1 · check_m1_walkers · check_m2 · check_step0</text>
+      <text x="614" y="446">Each check prints one line, then a summary block and a RESULT line.</text>
+      <text x="614" y="470">Exit 0 only when every check passes; a failure names itself.</text>
+      <text x="614" y="494">The run's logs and PNGs stay in out/spikes/&lt;run&gt;/ or the check's folder.</text>
+      <text x="614" y="518" fill="#57606a">They assert the tick bar, the frame contract, the depth geometry,</text>
+      <text x="614" y="538" fill="#57606a">the pool invariants and label agreement — not just “it rendered”.</text>
+    </g>
+  </g>
+
+  <text x="40" y="600" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">A timeout is the core's verdict, not the renderer's: no render.result within VALDRADA_CAPTURE_TIMEOUT_MS (180 s default),</text>
+  <text x="40" y="620" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">plus spp × 1000 ms for a path-traced capture. The code surfaces as renderer_timeout in the tick and in the log.</text>
+  <text x="40" y="644" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">The Omniverse renderer returns its timing in render.result.params.timing; the core copies it into the sensor row as “renderer”.</text>
+</svg>

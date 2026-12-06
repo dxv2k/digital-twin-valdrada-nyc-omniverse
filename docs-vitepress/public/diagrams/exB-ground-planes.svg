@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 860" width="1120" height="860" role="img" aria-labelledby="title desc">
+  <title id="title">Which ground pixels are filled by the renderer and which by the core</title>
+  <desc id="desc">The renderer labels the ground meshes it draws. Only pixels the renderer leaves as class 0 are filled by the core from its 0.5 metre surface lattice, and only within 0.3 metres of the surface. Curb and paint remain renderer classes.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/>
+    </marker>
+  </defs>
+  <rect width="1120" height="860" fill="#f6f8fa"/>
+  <text x="40" y="46" font-family="Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#1f2328">One semantic plane, two authors: renderer material and core fill</text>
+  <text x="40" y="74" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#57606a">The fill is an inference from the same surface query that places actors. It is finer than the tile soups, but only where the renderer left a pixel unlabelled.</text>
+
+  <!-- renderer plane -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="106" width="300" height="220" rx="6" fill="#ffffff" stroke="#1a7f37"/>
+    <rect x="40" y="106" width="300" height="36" rx="6" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="52" y="130" font-size="15" font-weight="700" fill="#1f2328">Renderer semantic plane</text>
+    <g font-size="13.5">
+      <text x="54" y="166" fill="#1f2328">per-pixel class from drawn geometry</text>
+      <text x="54" y="190" fill="#1f2328">ground meshes may be labelled:</text>
+      <text x="70" y="212" fill="#57606a">road · sidewalk · grass · terrain</text>
+      <text x="54" y="240" fill="#1f2328">curb and white / yellow paint stay</text>
+      <text x="70" y="262" fill="#57606a">renderer-labelled in the Omniverse path</text>
+      <text x="54" y="290" fill="#1f2328">unlabelled ground = class 0</text>
+    </g>
+    <text x="54" y="314" font-size="13" fill="#57606a">Tile soups merge gutter, plaza, footpath.</text>
+  </g>
+
+  <!-- decision -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <path d="M 340 216 L 398 216" stroke="#57606a" stroke-width="1.6" marker-end="url(#arrow)"/>
+    <path d="M 450 160 L 570 160 L 570 130 L 620 130" fill="none" stroke="#57606a" stroke-width="1.6" marker-end="url(#arrow)"/>
+    <text x="558" y="122" font-size="13" fill="#57606a" text-anchor="end">yes, class 0</text>
+    <path d="M 450 272 L 570 272 L 570 304 L 620 304" fill="none" stroke="#57606a" stroke-width="1.6" marker-end="url(#arrow)"/>
+    <text x="558" y="322" font-size="13" fill="#57606a" text-anchor="end">no, keep it</text>
+    <polygon points="450,160 500,216 450,272 400,216" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="450" y="212" font-size="14" font-weight="700" fill="#1f2328" text-anchor="middle">class 0?</text>
+    <text x="450" y="230" font-size="13" fill="#57606a" text-anchor="middle">per pixel</text>
+  </g>
+
+  <!-- core query -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="620" y="92" width="460" height="112" rx="6" fill="#ffffff" stroke="#0969da"/>
+    <rect x="620" y="92" width="460" height="32" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="632" y="114" font-size="15" font-weight="700" fill="#1f2328">Core fill: cast the camera ray into the surface lattice</text>
+    <g font-size="13">
+      <text x="634" y="146" fill="#1f2328">surface kind per 0.5 m cell · accept a hit within 0.3 m</text>
+      <text x="634" y="168" fill="#1f2328">asphalt → road · busred → bus_lane · sidewalk → sidewalk</text>
+      <text x="634" y="190" fill="#57606a">Writes only class 0. Every class the renderer returned is kept.</text>
+    </g>
+
+    <rect x="620" y="286" width="460" height="40" rx="6" fill="#ffffff" stroke="#8c959f"/>
+    <text x="632" y="312" font-size="13.5" fill="#1f2328">Non-zero class: renderer material wins (curb, paint, building, sky, …)</text>
+    <path d="M 850 326 L 850 344" stroke="#57606a" stroke-width="1.4" marker-end="url(#arrow)"/>
+    <path d="M 1060 204 L 1092 204 L 1092 366 L 1082 366" fill="none" stroke="#57606a" stroke-width="1.4" marker-end="url(#arrow)"/>
+    <text x="1066" y="262" font-size="13" fill="#57606a">fill</text>
+  </g>
+
+  <!-- output -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="620" y="346" width="460" height="86" rx="6" fill="#ffffff" stroke="#0969da"/>
+    <rect x="620" y="346" width="460" height="30" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="632" y="367" font-size="15" font-weight="700" fill="#1f2328">Output semantic plane (M0, 2026-12-04)</text>
+    <text x="634" y="396" font-size="13" fill="#1f2328">road 46.89 · building 32.47 · vegetation 8.14 · sidewalk 7.57</text>
+    <text x="634" y="418" font-size="13" fill="#1f2328">gutter 2.03 · curb 1.15 · plaza 0.84 · footpath 0.01  (% of frame)</text>
+  </g>
+
+  <!-- mapping table -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="452" width="560" height="300" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <text x="54" y="478" font-size="15" font-weight="700" fill="#1f2328">The fill's surface → class mapping (only class-0 pixels)</text>
+    <g font-size="13">
+      <rect x="54" y="492" width="250" height="24" fill="#f6f8fa" stroke="#d0d7de"/><text x="62" y="509" fill="#57606a">surface kind</text>
+      <rect x="304" y="492" width="282" height="24" fill="#f6f8fa" stroke="#d0d7de"/><text x="312" y="509" fill="#57606a">class written</text>
+      <text x="62" y="538" fill="#1f2328">asphalt</text><text x="312" y="538" fill="#1f2328">road</text>
+      <text x="62" y="562" fill="#1f2328">gutter</text><text x="312" y="562" fill="#1f2328">gutter</text>
+      <text x="62" y="586" fill="#1f2328">busred (bus lane)</text><text x="312" y="586" fill="#1f2328">bus_lane</text>
+      <text x="62" y="610" fill="#1f2328">sidewalk</text><text x="312" y="610" fill="#1f2328">sidewalk</text>
+      <text x="62" y="634" fill="#1f2328">brick · plaza</text><text x="312" y="634" fill="#1f2328">plaza</text>
+      <text x="62" y="658" fill="#1f2328">path · gravel</text><text x="312" y="658" fill="#1f2328">footpath</text>
+      <text x="62" y="682" fill="#1f2328">grass kinds</text><text x="312" y="682" fill="#1f2328">grass</text>
+      <text x="62" y="706" fill="#1f2328">off-street terrain</text><text x="312" y="706" fill="#1f2328">terrain</text>
+    </g>
+    <text x="54" y="736" font-size="13" fill="#57606a">Paint is not part of the surface: without a renderer label it reads as road.</text>
+  </g>
+
+  <!-- policy -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="620" y="452" width="460" height="140" rx="6" fill="#ffffff" stroke="#9a6700"/>
+    <rect x="620" y="452" width="460" height="32" rx="6" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="632" y="474" font-size="15" font-weight="700" fill="#1f2328">Who opts in</text>
+    <g font-size="13">
+      <text x="634" y="506" fill="#1f2328"><tspan font-family="monospace">ground_classes: "core" / true</tspan> — fill on</text>
+      <text x="634" y="528" fill="#1f2328"><tspan font-family="monospace">"renderer" / false</tspan> — fill off</text>
+      <text x="634" y="550" fill="#1f2328">unreal and omniverse default to core <tspan font-family="monospace">(GROUND_DEFAULT)</tspan></text>
+      <text x="634" y="572" fill="#57606a">Fill needs depth; <tspan font-family="monospace">VALDRADA_GROUND_CLASSES=0</tspan> disables it.</text>
+    </g>
+
+    <rect x="620" y="606" width="460" height="146" rx="6" fill="#ffffff" stroke="#cf222e"/>
+    <rect x="620" y="606" width="460" height="32" rx="6" fill="#ffebe9" stroke="#cf222e"/>
+    <text x="632" y="628" font-size="15" font-weight="700" fill="#1f2328">What the fill costs</text>
+    <g font-size="13">
+      <text x="634" y="658" fill="#1f2328">1,504 ms for 530,740 pixels on the first M0 tick</text>
+      <text x="634" y="680" fill="#1f2328">3 m top-down: 72.5 ms warm</text>
+      <text x="634" y="702" fill="#1f2328">25 m: 6,043 ms · 80 m: 8,305 ms</text>
+      <text x="634" y="726" fill="#57606a">Cost tracks new 5 cm cells, not pixels; a far view is mostly new cells.</text>
+      <text x="634" y="744" fill="#57606a">Bench: 2026-12-05.</text>
+    </g>
+  </g>
+
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="764" width="1040" height="62" rx="4" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="52" y="786" font-size="13" fill="#1f2328">Filled pixels are an inference, not a measurement: “this point is within 0.3 m of the simulation's surface, and that surface is a road”.</text>
+    <text x="52" y="810" font-size="13" fill="#1f2328">Curb and paint at sub-cell resolution still need the renderer's own material.</text>
+  </g>
+</svg>

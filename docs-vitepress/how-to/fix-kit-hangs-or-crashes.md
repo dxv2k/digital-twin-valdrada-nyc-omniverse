@@ -9,11 +9,22 @@ Most of these are not bugs in the client: Kit compiles for minutes on a cold cac
 unusable, and a bad stage path or a missing export kills the process before it ever connects. Work through the
 symptom you have.
 
+![Eight failure modes mapped from the symptom to its cause and the command or setting that fixes it](/diagrams/howto-hb-kit-decision.svg)
+
+*The decision table this page expands. The two most common rows are the cold-cache compile — black viewport, high CPU,
+idle GPU — and a container that exits before `render.hello`: read `docker logs` and match the line below.*
+
 ## The viewport stays black at 0 FPS
 
 Kit is compiling shaders into the cache volume. On a cold cache the first frame takes **5 to 10 minutes**, and the
 process shows high CPU with the GPU idle; that is compilation, not a hang. Later starts reuse the `omni-cache` volume
 (container) or `$OMNI_DIR/.ov/cache` (host install). Let it finish once and do not restart it.
+
+![Timeline from container start to the ready line: 12 s app, 30 s parse, stage open at 9:51, warm-up 13.4 s, ready at 10:05](/diagrams/howto-hb-kit-timeline.svg)
+
+*The measured cold start from `out/spikes/m0/renderer.log`: `SimulationApp` 12.0 s, parse 17.5 s, `stage open after
+579.0 s` while assets load, a 13,423 ms warm-up render, then `renderer : ready`. The log lines are the ones to watch;
+if they stop advancing, wait, and do not restart the container.*
 
 If it never leaves 0 FPS and the log shows `Failed to initialize rtx::psodb::Context`, Kit's cache path is unwritable:
 

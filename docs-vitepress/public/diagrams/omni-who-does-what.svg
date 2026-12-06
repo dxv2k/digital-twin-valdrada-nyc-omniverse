@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 790" width="1120" height="790" role="img" aria-labelledby="t d">
+  <title id="t">Who does what: core, client, Isaac Sim, Kit, Replicator, syntheticdata, USD, Fabric and RTX</title>
+  <desc id="d">A responsibility map. Isaac Sim only packages and bootstraps; Kit runs the app and RTX; Replicator owns render products and annotators; syntheticdata supplies the annotator nodes; USD defines the scene; Fabric moves attributes; the valdrada_omni client orchestrates; the Node core owns simulation truth.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#57606a"/></marker>
+  </defs>
+  <rect width="1120" height="790" fill="#f6f8fa"/>
+  <text x="28" y="32" font-family="Helvetica Neue, Arial, sans-serif" font-size="22" font-weight="700" fill="#1f2328">Who does what: nine components, one renderer slot</text>
+  <text x="28" y="54" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" fill="#57606a">The useful distinction is not “the engine draws it”: Isaac Sim is a delivery wrapper, Kit is the app, Replicator is the sampling API, and our code is the renderer client.</text>
+
+  <!-- row 1 -->
+  <rect x="28" y="76" width="344" height="196" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="42" y="100" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e3a8a">1 · Node core (host)</text>
+  <text x="42" y="124" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Owns simulation and the clock.</text>
+  <text x="42" y="145" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Actor table, ids and the ATRK block.</text>
+  <text x="42" y="166" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Camera groups and capture routing.</text>
+  <text x="42" y="187" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Ground fill from depth + surface.</text>
+  <text x="42" y="208" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Python API 0.1.0 and the wire protocol.</text>
+  <text x="42" y="238" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1e3a8a">tools/core/serve.mjs · :2000</text>
+  <text x="42" y="258" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#9f1239">Never draws and never edits USD.</text>
+
+  <rect x="388" y="76" width="344" height="196" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="402" y="100" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#166534">2 · valdrada_omni (ours)</text>
+  <text x="402" y="124" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Link, framing, hello, capture reply.</text>
+  <text x="402" y="145" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">ATRK decode and ActorDiff.</text>
+  <text x="402" y="166" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Vehicle and walker pools + writers.</text>
+  <text x="402" y="187" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Camera, render product, labels block.</text>
+  <text x="402" y="208" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Cull, pose gate, attach ordering.</text>
+  <text x="402" y="238" font-family="Menlo, Consolas, monospace" font-size="13" fill="#166534">kit_host.py · capture.py · pools.py</text>
+  <text x="402" y="258" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#9f1239">Orchestrates; owns no simulation.</text>
+
+  <rect x="748" y="76" width="344" height="196" rx="8" fill="#ede9fe" stroke="#6d28d9" stroke-width="1.5"/>
+  <text x="762" y="100" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#4c1d95">3 · Isaac Sim 4.5.0</text>
+  <text x="762" y="124" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">pip package and /opt/isaac venv.</text>
+  <text x="762" y="145" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">SimulationApp headless bootstrap.</text>
+  <text x="762" y="166" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">App config isaacsim.exp.base.python.kit.</text>
+  <text x="762" y="187" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Pins Kit 106.5 and its extensions.</text>
+  <text x="762" y="208" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Stage-load helper only.</text>
+  <text x="762" y="238" font-family="Menlo, Consolas, monospace" font-size="13" fill="#4c1d95">isaacsim[all,extscache]==4.5.0.0</text>
+  <text x="762" y="258" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#9f1239">No physics, no sensors, no traffic.</text>
+
+  <!-- row 2 -->
+  <rect x="28" y="286" width="344" height="196" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
+  <text x="42" y="310" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#075985">4 · Kit 106.5</text>
+  <text x="42" y="334" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">The application process and loop.</text>
+  <text x="42" y="355" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">USD 22.11 stage and composition.</text>
+  <text x="42" y="376" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">carb settings: AA op 0, DLSS 0.</text>
+  <text x="42" y="397" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">OmniHydra and the RTX plugin.</text>
+  <text x="42" y="418" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Shutdown watchdog is ours (15 s).</text>
+  <text x="42" y="448" font-family="Menlo, Consolas, monospace" font-size="13" fill="#075985">SimulationApp + omni.kit.app</text>
+  <text x="42" y="468" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#9f1239">Not a scene API for another process.</text>
+
+  <rect x="388" y="286" width="344" height="196" rx="8" fill="#ffe4e6" stroke="#be123c" stroke-width="1.5"/>
+  <text x="402" y="310" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#9f1239">5 · Replicator 1.11.35</text>
+  <text x="402" y="334" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">create.render_product(camera, size).</text>
+  <text x="402" y="355" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">AnnotatorRegistry and attach().</text>
+  <text x="402" y="376" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">orchestrator.step(rt_subframes).</text>
+  <text x="402" y="397" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">One product per size, no pause.</text>
+  <text x="402" y="418" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">No Writers, randomizers, triggers.</text>
+  <text x="402" y="448" font-family="Menlo, Consolas, monospace" font-size="13" fill="#9f1239">omni.replicator.core</text>
+  <text x="402" y="468" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#9f1239">Orchestrates; does not draw or decide truth.</text>
+
+  <rect x="748" y="286" width="344" height="196" rx="8" fill="#fce7f3" stroke="#a21caf" stroke-width="1.5"/>
+  <text x="762" y="310" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#86198f">6 · omni.syntheticdata 0.6.10</text>
+  <text x="762" y="334" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">OmniGraph nodes behind the annotators.</text>
+  <text x="762" y="355" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">read RTX render vars into planes.</text>
+  <text x="762" y="376" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Semantic instance uid table.</text>
+  <text x="762" y="397" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">uint16 cap 65,533 → roof release.</text>
+  <text x="762" y="418" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">idToLabels has 205k entries here.</text>
+  <text x="762" y="448" font-family="Menlo, Consolas, monospace" font-size="13" fill="#86198f">omni.syntheticdata</text>
+  <text x="762" y="468" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#9f1239">Supplies data; does not label actors.</text>
+
+  <!-- row 3 -->
+  <rect x="28" y="496" width="344" height="196" rx="8" fill="#e0e7ff" stroke="#4338ca" stroke-width="1.5"/>
+  <text x="42" y="520" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#3730a3">7 · USD 22.11</text>
+  <text x="42" y="544" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">scene.usda: the 24-tile block.</text>
+  <text x="42" y="565" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Vehicle prototypes and 49 walkers.</text>
+  <text x="42" y="586" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Camera, SemanticsAPI, valdrada:key.</text>
+  <text x="42" y="607" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">UsdSkel: 66 joints, no time samples.</text>
+  <text x="42" y="628" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Session layer holds every live edit.</text>
+  <text x="42" y="658" font-family="Menlo, Consolas, monospace" font-size="13" fill="#3730a3">nv-usd 22.11 inside Kit</text>
+  <text x="42" y="678" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#9f1239">The export is read-only.</text>
+
+  <rect x="388" y="496" width="344" height="196" rx="8" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+  <text x="402" y="520" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#115e59">8 · Fabric / USDRT 7.5.1</text>
+  <text x="402" y="544" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Direct attribute Sets, no Sdf work.</text>
+  <text x="402" y="565" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">_localMatrix, _worldPosition/Orientation.</text>
+  <text x="402" y="586" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">usdrt joint arrays for walkers.</text>
+  <text x="402" y="607" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">OmniHydra fast scene delegate renders it.</text>
+  <text x="402" y="628" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Legacy Fabric Scene Delegate stays off.</text>
+  <text x="402" y="658" font-family="Menlo, Consolas, monospace" font-size="13" fill="#115e59">usdrt · useFastSceneDelegate</text>
+  <text x="402" y="678" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#9f1239">Fast path; USD is still the identity.</text>
+
+  <rect x="748" y="496" width="344" height="196" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="762" y="520" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#92400e">9 · RTX renderer</text>
+  <text x="762" y="544" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Hybrid ray-traced real time on one GPU.</text>
+  <text x="762" y="565" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">RTX 3090 24 GB, driver 555.42.06.</text>
+  <text x="762" y="586" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">AA off, DLSS 0 (S1's ghost result).</text>
+  <text x="762" y="607" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">79.4 ms p50 step at 1280 × 720, k=1.</text>
+  <text x="762" y="628" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">First cold PSO/MDL compile: minutes.</text>
+  <text x="762" y="658" font-family="Menlo, Consolas, monospace" font-size="13" fill="#92400e">RTX · Vulkan</text>
+  <text x="762" y="678" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#9f1239">One process at a time on this GPU.</text>
+
+  <!-- summary -->
+  <rect x="28" y="710" width="1064" height="42" rx="7" fill="#f6f8fa" stroke="#8c959f" stroke-width="1.2"/>
+  <text x="42" y="736" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Isaac Sim packages; Kit runs; Replicator samples; syntheticdata nodes; USD defines; Fabric moves; RTX draws; we orchestrate; core owns truth.</text>
+  <text x="28" y="775" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Sources: Dockerfile, README_M0/M1/M2, docs/omniverse.md, valdrada_omni/*.py. “Kit” means the app, not the whole Isaac Sim product.</text>
+</svg>

@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 680" width="1100" height="680" role="img" aria-labelledby="t d">
+  <title id="t">A walker route over the sidewalk and crosswalk graph</title>
+  <desc id="d">A walker spawns on one corner with a controller.ai.walker attached. go_to_location plans a route across a crosswalk to the opposite corner and moves through stopped, idle, walking and arrived. Direct WalkerControl cancels the AI route and steers by direction and speed.</desc>
+  <defs>
+    <marker id="aw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#57606a"/></marker>
+  </defs>
+  <rect width="1100" height="680" fill="#f6f8fa"/>
+  <text x="28" y="34" font-family="Helvetica Neue, Arial, sans-serif" font-size="23" font-weight="700" fill="#1f2328">The walk graph crosses the street at the crosswalk</text>
+  <text x="28" y="57" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" fill="#57606a">A walker alone has no route. controller.ai.walker is a separate actor that plans over the sidewalk and crosswalk graph around the spectator.</text>
+
+  <!-- top-down corner -->
+  <rect x="48" y="86" width="560" height="330" fill="#e7e5e4" stroke="#a8a29e" stroke-width="1.5"/>
+  <rect x="48" y="206" width="560" height="14" fill="#f5f5f4"/>
+  <rect x="48" y="300" width="560" height="14" fill="#f5f5f4"/>
+  <rect x="236" y="86" width="14" height="330" fill="#f5f5f4"/>
+  <rect x="330" y="86" width="14" height="330" fill="#f5f5f4"/>
+  <rect x="48" y="220" width="560" height="80" fill="#a8a29e"/>
+  <!-- crosswalk across the horizontal road -->
+  <g fill="#f8fafc">
+    <rect x="266" y="220" width="48" height="6"/><rect x="266" y="224" width="48" height="6"/><rect x="266" y="236" width="48" height="6"/>
+    <rect x="266" y="248" width="48" height="6"/><rect x="266" y="260" width="48" height="6"/>
+    <rect x="266" y="272" width="48" height="6"/><rect x="266" y="284" width="48" height="6"/><rect x="266" y="290" width="48" height="6"/>
+  </g>
+  <text x="322" y="262" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">crosswalk</text>
+  <text x="70" y="170" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57534e">sidewalk</text>
+  <text x="70" y="188" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57534e">and buildings</text>
+
+  <circle cx="200" cy="307" r="9" fill="#2563eb"/>
+  <text x="118" y="326" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#1e3a8a">start corner</text>
+  <circle cx="390" cy="213" r="9" fill="#be123c"/>
+  <text x="400" y="198" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" font-weight="700" fill="#9f1239">target corner</text>
+  <path d="M200 307 L290 307 L290 213 L390 213" fill="none" stroke="#7e22ce" stroke-width="3" stroke-dasharray="9 7" marker-end="url(#aw)"/>
+  <line x1="360" y1="352" x2="386" y2="352" stroke="#7e22ce" stroke-width="3" stroke-dasharray="7 5"/>
+  <text x="394" y="357" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#6b21a8">planned graph route</text>
+
+  <!-- controller -->
+  <rect x="640" y="86" width="432" height="116" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="654" y="110" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e3a8a">1. Attach the planner</text>
+  <text x="654" y="134" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">ai = spawn_actor(controller.ai.walker,</text>
+  <text x="654" y="152" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">                 attach_to=walker)</text>
+  <text x="654" y="172" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">ai.start(); ai.set_max_speed(1.4)</text>
+  <text x="654" y="192" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">the controller is separate; destroying the walker removes it</text>
+
+  <rect x="640" y="220" width="432" height="120" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="654" y="244" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#166534">2. Plan to a point</text>
+  <text x="654" y="268" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">path = ai.go_to_location(target)</text>
+  <text x="654" y="288" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">plans over sidewalks and crosswalks; waits at the kerb</text>
+  <text x="654" y="310" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">direct=True skips the graph and walks a straight line</text>
+  <text x="654" y="330" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">no sidewalk route raises ValdradaError with code no_route</text>
+
+  <rect x="640" y="358" width="432" height="100" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+  <text x="654" y="382" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#92400e">3. Watch the state</text>
+  <text x="654" y="406" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">stopped -&gt; idle -&gt; walking -&gt; arrived</text>
+  <text x="654" y="428" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">200 ticks is 10 simulated seconds; loop until arrived</text>
+  <text x="654" y="448" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">re-route with another go_to_location when it arrives</text>
+
+
+  <rect x="48" y="480" width="560" height="112" rx="7" fill="#f3e8ff" stroke="#7e22ce" stroke-width="1.5"/>
+  <text x="62" y="504" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#6b21a8">4. Direct control, when you need it</text>
+  <text x="62" y="528" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">apply_control(WalkerControl(direction=target - here,</text>
+  <text x="62" y="546" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">                            speed=1.4))</text>
+  <text x="62" y="568" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">only x and y of direction matter; the server normalises it</text>
+  <text x="62" y="586" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">direct control cancels the AI route and sets its state to stopped</text>
+
+  <rect x="640" y="480" width="432" height="112" rx="7" fill="#ffe4e6" stroke="#be123c" stroke-width="1.5"/>
+  <text x="654" y="504" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#9f1239">Why no_route happens</text>
+  <text x="654" y="528" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">the graph is built from the tiles around the spectator</text>
+  <text x="654" y="550" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">move the spectator near the start and end, then wait_until_loaded()</text>
+  <text x="654" y="572" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">a walker spawned inside a building has no route out</text>
+
+  <text x="28" y="630" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Sources: how-to/control-walkers.md; PythonAPI Walker, WalkerAIController, WalkerControl, map.plan_walk_route.</text>
+  <text x="28" y="652" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Result image: img/howto/walkers-showcase.jpg, showcase view 2, four API walkers approaching on the west sidewalk.</text>
+</svg>

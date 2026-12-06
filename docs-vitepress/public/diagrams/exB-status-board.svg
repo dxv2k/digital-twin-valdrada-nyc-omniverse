@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 780" width="1120" height="780" role="img" aria-labelledby="title desc">
+  <title id="title">Omniverse milestone and spike status board</title>
+  <desc id="desc">M0 passes, M1 vehicles is partial after the owner accepted a 334 ms p95, M1 walkers passes 12 of 12, M2 to M4 are open. S1 and S4 pass, S2 and S3 are partial. Key measured numbers are shown.</desc>
+  <rect width="1120" height="780" fill="#f6f8fa"/>
+  <text x="40" y="46" font-family="Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#1f2328">Omniverse status board: what passed, what passed with a condition, what is open</text>
+  <text x="40" y="74" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#57606a">Measured on Kit 106.5 / Isaac Sim 4.5, one RTX 3090, 1280 × 720, against the real core. Status as of 2026-12-05.</text>
+
+  <!-- legend -->
+  <g font-family="Helvetica, Arial, sans-serif" font-size="13">
+    <rect x="806" y="84" width="76" height="20" rx="3" fill="#dafbe1" stroke="#1a7f37"/><text x="816" y="99" fill="#1f2328">PASS</text>
+    <rect x="890" y="84" width="86" height="20" rx="3" fill="#fff8c5" stroke="#9a6700"/><text x="900" y="99" fill="#1f2328">PARTIAL</text>
+    <rect x="984" y="84" width="76" height="20" rx="3" fill="#f6f8fa" stroke="#8c959f"/><text x="994" y="99" fill="#1f2328">OPEN</text>
+  </g>
+
+  <!-- milestones row 1 -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="112" width="336" height="150" rx="5" fill="#ffffff" stroke="#1a7f37"/>
+    <rect x="40" y="112" width="336" height="28" rx="5" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="52" y="132" font-size="14" font-weight="700" fill="#1f2328">M0 · link, load, three planes</text>
+    <text x="352" y="132" font-size="13" font-weight="700" fill="#1a7f37" text-anchor="end">PASS</text>
+    <g font-size="13">
+      <text x="52" y="160" fill="#1f2328">9/9 checks, renderer ground labels · 8/9 with core fill</text>
+      <text x="52" y="180" fill="#1f2328">176 / 221 ms p50/p95 · 100 ticks · 1280 × 720</text>
+      <text x="52" y="200" fill="#1f2328">fill: 1,504 ms / 530,740 px · p95 2,806 ms</text>
+      <text x="52" y="220" fill="#57606a">shares: road 49.8 → 46.89 %, gutter appears 2.03 %</text>
+      <text x="52" y="240" fill="#57606a">the failed fill check is the 250 ms bar, not a frame</text>
+    </g>
+
+    <rect x="392" y="112" width="336" height="150" rx="5" fill="#ffffff" stroke="#9a6700"/>
+    <rect x="392" y="112" width="336" height="28" rx="5" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="404" y="132" font-size="14" font-weight="700" fill="#1f2328">M1 vehicles · road users</text>
+    <text x="704" y="132" font-size="13" font-weight="700" fill="#9a6700" text-anchor="end">PARTIAL</text>
+    <g font-size="13">
+      <text x="404" y="160" fill="#1f2328">9/11 checks · 3 of 4 acceptance items met</text>
+      <text x="404" y="180" fill="#1f2328">216 / 334 ms p50/p95 · owner accepted 334 ms</text>
+      <text x="404" y="200" fill="#1f2328">depth within 0.5 m on 94.0 % not-occluded ticks</text>
+      <text x="404" y="220" fill="#57606a">200/200 frames · 816–832 slots · no leak</text>
+      <text x="404" y="240" fill="#57606a">pool apply 7.65 / 19.62 ms · stale_paint 0</text>
+    </g>
+
+    <rect x="744" y="112" width="336" height="150" rx="5" fill="#ffffff" stroke="#1a7f37"/>
+    <rect x="744" y="112" width="336" height="28" rx="5" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="756" y="132" font-size="14" font-weight="700" fill="#1f2328">M1 walkers · crowd</text>
+    <text x="1056" y="132" font-size="13" font-weight="700" fill="#1a7f37" text-anchor="end">PASS</text>
+    <g font-size="13">
+      <text x="756" y="160" fill="#1f2328">12/12 Kit checks · 20/20 host checks</text>
+      <text x="756" y="180" fill="#1f2328">184.2 / 185.8 ms p50/p95 · 220 ticks</text>
+      <text x="756" y="200" fill="#1f2328">API walker on a pedestrian pixel: 220/220</text>
+      <text x="756" y="220" fill="#57606a">depth within 0.6 m: 220/220, median −0.142 m</text>
+      <text x="756" y="240" fill="#57606a">pedestrian share 0.567 % · RSS +0.00 %</text>
+    </g>
+  </g>
+
+  <!-- milestones row 2 -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="282" width="336" height="134" rx="5" fill="#ffffff" stroke="#8c959f"/>
+    <rect x="40" y="282" width="336" height="28" rx="5" fill="#f6f8fa" stroke="#8c959f"/>
+    <text x="52" y="302" font-size="14" font-weight="700" fill="#1f2328">M2 · instance and labels</text>
+    <text x="352" y="302" font-size="13" font-weight="700" fill="#57606a" text-anchor="end">OPEN</text>
+    <g font-size="13">
+      <text x="52" y="330" fill="#1f2328">instance and labels answer unsupported_output</text>
+      <text x="52" y="350" fill="#1f2328">→ needs_renderer; no boxes or actor identity</text>
+      <text x="52" y="370" fill="#57606a">instance code and valdrada:key are authored</text>
+      <text x="52" y="390" fill="#57606a">Kit semantic table: 65,533 uid ceiling</text>
+    </g>
+
+    <rect x="392" y="282" width="336" height="134" rx="5" fill="#ffffff" stroke="#8c959f"/>
+    <rect x="392" y="282" width="336" height="28" rx="5" fill="#f6f8fa" stroke="#8c959f"/>
+    <text x="404" y="302" font-size="14" font-weight="700" fill="#1f2328">M3 · environment</text>
+    <text x="704" y="302" font-size="13" font-weight="700" fill="#57606a" text-anchor="end">OPEN</text>
+    <g font-size="13">
+      <text x="404" y="330" fill="#1f2328">one look; no day / golden / dusk / night presets</text>
+      <text x="404" y="350" fill="#1f2328">no night window or lamp emission · no rain</text>
+      <text x="404" y="370" fill="#57606a">exposure modes not built · spike S7 never run</text>
+      <text x="404" y="390" fill="#57606a">renderer draws what the core decides</text>
+    </g>
+
+    <rect x="744" y="282" width="336" height="134" rx="5" fill="#ffffff" stroke="#8c959f"/>
+    <rect x="744" y="282" width="336" height="28" rx="5" fill="#f6f8fa" stroke="#8c959f"/>
+    <text x="756" y="302" font-size="14" font-weight="700" fill="#1f2328">M4 · streaming and scale</text>
+    <text x="1056" y="302" font-size="13" font-weight="700" fill="#57606a" text-anchor="end">OPEN</text>
+    <g font-size="13">
+      <text x="756" y="330" fill="#1f2328">static 24-tile block; no streaming or load/unload</text>
+      <text x="756" y="350" fill="#1f2328">camera outside the block sees only the far ring</text>
+      <text x="756" y="370" fill="#57606a">citywide 3,532 near + 261 far tiles; ~38 GB .usda</text>
+      <text x="756" y="390" fill="#57606a">whole-city labelling does not fit one uid table</text>
+    </g>
+  </g>
+
+  <!-- spikes -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <text x="40" y="456" font-size="16" font-weight="700" fill="#1f2328">The four spikes</text>
+
+    <rect x="40" y="470" width="248" height="240" rx="5" fill="#ffffff" stroke="#1a7f37"/>
+    <rect x="40" y="470" width="248" height="28" rx="5" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="52" y="490" font-size="14" font-weight="700" fill="#1f2328">S1 · capture loop</text>
+    <text x="276" y="490" font-size="13" font-weight="700" fill="#1a7f37" text-anchor="end">PASS</text>
+    <g font-size="13">
+      <text x="52" y="518" fill="#1f2328">AA off, k=2: 123.9 / 131.1 ms</text>
+      <text x="52" y="538" fill="#1f2328">ghost 0.022 · RMS 0.336 px</text>
+      <text x="52" y="558" fill="#1f2328">no lag 98–100 / 100 ticks</text>
+      <text x="52" y="578" fill="#57606a">two products: +396 / +522 ms</text>
+      <text x="52" y="598" fill="#57606a">pause: annotators empty for 100 ticks</text>
+      <text x="52" y="618" fill="#57606a">camera switch: one stale frame</text>
+      <text x="52" y="646" fill="#57606a">k=4 fallback: p95 171.7 ms</text>
+    </g>
+
+    <rect x="304" y="470" width="248" height="240" rx="5" fill="#ffffff" stroke="#9a6700"/>
+    <rect x="304" y="470" width="248" height="28" rx="5" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="316" y="490" font-size="14" font-weight="700" fill="#1f2328">S2 · instancer labels</text>
+    <text x="540" y="490" font-size="13" font-weight="700" fill="#9a6700" text-anchor="end">PARTIAL</text>
+    <g font-size="13">
+      <text x="316" y="518" fill="#1f2328">trees, lamps, hydrants 99–100 %</text>
+      <text x="316" y="538" fill="#1f2328">roof clutter 0 % before fix</text>
+      <text x="316" y="558" fill="#1f2328">class → def prim one-line fix</text>
+      <text x="316" y="578" fill="#57606a">fixed layout 91–95 % composed,</text>
+      <text x="316" y="598" fill="#57606a">not rendered (extrapolation)</text>
+      <text x="316" y="618" fill="#57606a">IDs identify the mesh part,</text>
+      <text x="316" y="638" fill="#57606a">not the tree</text>
+    </g>
+
+    <rect x="568" y="470" width="248" height="240" rx="5" fill="#ffffff" stroke="#9a6700"/>
+    <rect x="568" y="470" width="248" height="28" rx="5" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="580" y="490" font-size="14" font-weight="700" fill="#1f2328">S3 · pose throughput</text>
+    <text x="804" y="490" font-size="13" font-weight="700" fill="#9a6700" text-anchor="end">PARTIAL</text>
+    <g font-size="13">
+      <text x="580" y="518" fill="#1f2328">10 ms criterion not met</text>
+      <text x="580" y="538" fill="#1f2328">2,650 Sets: 13.57 / 14.43 ms</text>
+      <text x="580" y="558" fill="#1f2328">plain USD: 128.2 / 138.0 ms</text>
+      <text x="580" y="578" fill="#57606a">XFormPrim 1.51 ms but</text>
+      <text x="580" y="598" fill="#57606a">deadlock / SIGSEGV</text>
+      <text x="580" y="618" fill="#57606a">PointInstancer: not drawn</text>
+      <text x="580" y="638" fill="#57606a">shipping pool 7.65 ms p50</text>
+    </g>
+
+    <rect x="832" y="470" width="248" height="240" rx="5" fill="#ffffff" stroke="#1a7f37"/>
+    <rect x="832" y="470" width="248" height="28" rx="5" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="844" y="490" font-size="14" font-weight="700" fill="#1f2328">S4 · walker skinning</text>
+    <text x="1068" y="490" font-size="13" font-weight="700" fill="#1a7f37" text-anchor="end">PASS</text>
+    <g font-size="13">
+      <text x="844" y="518" fill="#1f2328">Fabric 2.03 / 2.32 ms for 150</text>
+      <text x="844" y="538" fill="#1f2328">plain USD 15.32 / 16.61 ms</text>
+      <text x="844" y="558" fill="#1f2328">same-frame pose IoU 0.670 /</text>
+      <text x="844" y="578" fill="#1f2328">0.705 vs 0.451 / 0.452</text>
+      <text x="844" y="598" fill="#57606a">600 ticks: RSS +0.002 %</text>
+      <text x="844" y="618" fill="#57606a">depth annotator returned the</text>
+      <text x="844" y="638" fill="#57606a">previous capture (caveat)</text>
+    </g>
+  </g>
+
+  <text x="40" y="744" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">S3's shipping pool is inside the 10 ms bar at p50; the spike's 500-vehicle layout is not.</text>
+  <text x="40" y="764" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">The owner accepted the M1 p95 of 334 ms on 2026-12-04: a budget waiver, not a pass. M5 and M6 are open. Sources: README_M0/M1/M1_walkers, s1–s4.</text>
+</svg>

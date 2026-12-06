@@ -9,6 +9,13 @@ Ground pixels in a semantic capture can be labelled two ways. By default the cor
 surface query, which yields the finer road classes. You can instead keep the labels the USD export already carries and
 tell the core to fill nothing. This changes only the ground; buildings, vegetation and actors are unaffected.
 
+![Two-mode flow: the export labels the ground, then either the core fills or the renderer keeps its labels](/diagrams/howto-hb-ground-labels.svg)
+
+*Who labels what. The export writes coarse ground classes; the default releases road, sidewalk, grass and tile terrain
+in the session layer and the core re-fills those pixels from the surface query, adding `gutter`, `bus_lane`, `plaza`
+and `footpath`. `--renderer-ground-labels` skips both the release and the fill. Curb and markings stay labelled either
+way.*
+
 ## Default: the core fills the ground
 
 Do nothing. `kit_host.py` opens the stage, removes the labels from the ground meshes and the `Roads/R*` meshes in the
@@ -26,6 +33,13 @@ The `Curb`, `PaintWhite` and `PaintYellow` prims keep the export's labels (class
 `lane_marking_yellow`). The fill adds the finer classes the export lacks — `gutter`, `bus_lane`, `plaza` and
 `footpath` — and relabels the released pixels with them. [Ground truth](/explanation/ground-truth) explains the
 surface mapping and why it is an inference.
+
+![Two semantic captures compared: core fill with gutter and footpath classes, renderer labels without them](/img/howto/hb-ground-core-vs-renderer.jpg)
+
+*The class difference, on two different runs and cameras. **A** is `out/showcase/sem_3.png` in the default mode:
+`gutter` (dark blue-violet) covers 32,097 px and `footpath` (pale beige) 27,899 px, including the bands through the
+crosswalks. **B** is `out/spikes/m1/semantic.png` with `--renderer-ground-labels`: both counts are 0, so the ground is
+only the export's road, sidewalk and terrain. Compare the class inventory, not pixel positions; the cameras differ.*
 
 ## Keep the renderer's own labels
 

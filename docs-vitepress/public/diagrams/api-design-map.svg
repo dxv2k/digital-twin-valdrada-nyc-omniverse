@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="514" viewBox="0 0 1160 514" role="img" aria-labelledby="t">
+<title id="t">Map queries: the core&#x27;s lane graph, not the renderer&#x27;s scene</title>
+<defs>
+<marker id="arrowCall" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0969da"/></marker>
+<marker id="arrowRet" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8250df"/></marker>
+</defs>
+<rect x="0" y="0" width="1160" height="514" fill="#f6f8fa"/>
+<text x="30" y="30" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#1f2328">Map queries: the core&#x27;s lane graph, not the renderer&#x27;s scene</text>
+<text x="30" y="50" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">Every map answer comes from the simulation&#x27;s lane, junction and surface data before a frame is drawn.</text>
+<line x1="90.0" y1="106" x2="90.0" y2="384.0" stroke="#d0d7de" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="560.0" y1="106" x2="560.0" y2="384.0" stroke="#d0d7de" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="1030.0" y1="106" x2="1030.0" y2="384.0" stroke="#d0d7de" stroke-width="1.2" stroke-dasharray="4 4"/>
+<rect x="32.0" y="58" width="116.0" height="34" rx="7" fill="#ffffff" stroke="#d0d7de"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="90.0" y="79.5" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">your script</text>
+<rect x="488.8" y="58" width="142.4" height="34" rx="7" fill="#ffffff" stroke="#d0d7de"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="560.0" y="79.5" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">valdrada package</text>
+<rect x="958.8" y="58" width="142.4" height="34" rx="7" fill="#ffffff" stroke="#d0d7de"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="1030.0" y="79.5" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">core / bridge.js</text>
+<rect x="84.6" y="107.0" width="480.8" height="22" fill="#f6f8fa"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="325.0" y="120.0" text-anchor="middle" font-size="13" fill="#1f2328">get_spawn_points / get_waypoint / get_junctions / plan_walk_route</text>
+<line x1="90.0" y1="132.0" x2="560.0" y2="132.0" stroke="#0969da" stroke-width="1.7" marker-end="url(#arrowCall)"/>
+<rect x="622.5" y="145.0" width="344.9" height="22" fill="#f6f8fa"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="795.0" y="158.0" text-anchor="middle" font-size="13" fill="#1f2328">map.get_spawn_points {center, radius, spacing}</text>
+<line x1="560.0" y1="170.0" x2="1030.0" y2="170.0" stroke="#0969da" stroke-width="1.7" marker-end="url(#arrowCall)"/>
+<rect x="515.0" y="194.0" width="505.1" height="80" rx="5" fill="#fff8c5" stroke="#d4a72c"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="527.0" y="212.0" font-size="13" fill="#1f2328">lane centres facing travel, every `spacing` m;</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="527.0" y="229.0" font-size="13" fill="#1f2328">waypoint: road_id, lane_id, s, transform, lane_width, speed_limit;</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="527.0" y="246.0" font-size="13" fill="#1f2328">junctions nearest first; walk routes over sidewalks and crosswalks;</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="527.0" y="263.0" font-size="13" fill="#1f2328">get_surface {height, kind, road}</text>
+<rect x="604.7" y="279.0" width="380.7" height="22" fill="#f6f8fa"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="795.0" y="292.0" text-anchor="middle" font-size="13" fill="#1f2328">JSON rows -&gt; Transform / Waypoint / Junction / dict</text>
+<line x1="1030.0" y1="304.0" x2="560.0" y2="304.0" stroke="#8250df" stroke-width="1.7" stroke-dasharray="7 5" marker-end="url(#arrowRet)"/>
+<rect x="570.0" y="328.0" width="455.0" height="46" rx="5" fill="#fff8c5" stroke="#d4a72c"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="582.0" y="346.0" font-size="13" fill="#1f2328">geolocation_to_location and transform_to_geolocation use the</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="582.0" y="363.0" font-size="13" fill="#1f2328">map&#x27;s WGS84 origin</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="30" y="408" font-size="13" font-weight="700" fill="#57606a">What the two renderers do differently</text>
+<rect x="30" y="416" width="540" height="72" rx="8" fill="#ffffff" stroke="#0969da"/>
+<rect x="590" y="416" width="540" height="72" rx="8" fill="#ffffff" stroke="#1a7f37"/>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="48" y="438" font-size="13" font-weight="700" fill="#0969da">Unreal Engine 5 plugin (reference client 0.7)</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="438" font-size="13" font-weight="700" fill="#1a7f37">Omniverse Kit client</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="48" y="458" font-size="13" fill="#1f2328">no renderer message: both backends share the core&#x27;s lane graph</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="48" y="476" font-size="13" fill="#1f2328">the answers are identical</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="458" font-size="13" fill="#1f2328">identical: the Omniverse stage is built from tiles, but the map is</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="476" font-size="13" fill="#1f2328">still the core&#x27;s lane graph</text>
+</svg>

@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 838" width="1160" height="838" role="img" aria-labelledby="title desc">
+  <title id="title">One set of compiled Valdrada sources, two consumers</title>
+  <desc id="desc">The tile banks, GLB model banks, textures and the core's render protocol feed both the UE5 client's own glTF import and the tools/usd exporters. The exporters write prototype and instance layers under out/usd, which the live Omniverse Kit client reads. No arrow crosses from Unreal assets to USD.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/>
+    </marker>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#0969da"/>
+    </marker>
+  </defs>
+  <rect width="1160" height="838" fill="#f6f8fa"/>
+
+  <text x="40" y="40" font-family="Helvetica, Arial, sans-serif" font-size="24" font-weight="700" fill="#1f2328">One set of compiled sources, two independent consumers</text>
+  <text x="40" y="68" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#57606a">The UE5 client and the OpenUSD exporters both read the browser's own compiled banks. Neither reads the other's output.</text>
+
+  <!-- sources -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="40" y="92" width="300" height="640" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="40" y="92" width="300" height="40" rx="6" fill="#ddf4ff" stroke="#0969da"/>
+    <text x="54" y="118" font-size="16" font-weight="700" fill="#1f2328">Shared compiled sources</text>
+    <text x="54" y="150" font-size="13" fill="#57606a">The browser's runtime format, not a neutral</text>
+    <text x="54" y="168" font-size="13" fill="#57606a">interchange. Both consumers re-derive meaning.</text>
+
+    <rect x="54" y="184" width="272" height="104" rx="4" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="64" y="204" font-size="14" font-weight="700" fill="#1f2328">Tile and far banks</text>
+    <text x="64" y="224" font-size="13" fill="#57606a">t_&lt;tx&gt;_&lt;tz&gt;.bin, 512 m, JSON header</text>
+    <text x="64" y="242" font-size="13" fill="#57606a">+ furn / buildings / terrain sections</text>
+    <text x="64" y="260" font-size="13" fill="#57606a">far_&lt;fx&gt;_&lt;fz&gt;.bin, 2048 m soup</text>
+    <text x="64" y="278" font-size="13" fill="#57606a">+ 33x33 terrain grid</text>
+
+    <rect x="54" y="300" width="272" height="122" rx="4" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="64" y="320" font-size="14" font-weight="700" fill="#1f2328">Model banks (GLB, bin)</text>
+    <text x="64" y="340" font-size="13" fill="#57606a">fleet24  33 GLB, 159 MB</text>
+    <text x="64" y="358" font-size="13" fill="#57606a">peds24  25 CARLA + 49 Rocketbox</text>
+    <text x="64" y="376" font-size="13" fill="#57606a">bxtrees  20 web packs; trees25</text>
+    <text x="64" y="394" font-size="13" fill="#57606a">carla/Static  3 furniture GLBs</text>
+    <text x="64" y="412" font-size="13" fill="#57606a">meshopt + KTX2 inside the fleet GLBs</text>
+
+    <rect x="54" y="434" width="272" height="86" rx="4" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="64" y="454" font-size="14" font-weight="700" fill="#1f2328">Textures</text>
+    <text x="64" y="474" font-size="13" fill="#57606a">client/public/textures 35 JPG, 749 MB</text>
+    <text x="64" y="492" font-size="13" fill="#57606a">peds24/tex four KTX2 2-D arrays</text>
+    <text x="64" y="510" font-size="13" fill="#57606a">4096 px ground, 1024 px walls</text>
+
+    <rect x="54" y="532" width="272" height="86" rx="4" fill="#fbefff" stroke="#8250df"/>
+    <text x="64" y="552" font-size="14" font-weight="700" fill="#1f2328">Live state: valdrada.render/0</text>
+    <text x="64" y="572" font-size="13" fill="#57606a">ATRK vehicle and walker records</text>
+    <text x="64" y="590" font-size="13" fill="#57606a">signal states, environment, view</text>
+    <text x="64" y="608" font-size="13" fill="#57606a">the only input that changes per tick</text>
+
+    <text x="54" y="650" font-size="13" fill="#57606a">Both read every bank above; neither needs</text>
+    <text x="54" y="668" font-size="13" fill="#57606a">the other's output. A fleet GLB and a peds24</text>
+    <text x="54" y="686" font-size="13" fill="#57606a">body are read twice, with different targets.</text>
+  </g>
+
+  <!-- UE5 path -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="372" y="92" width="352" height="318" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="372" y="92" width="352" height="40" rx="6" fill="#fff8c5" stroke="#9a6700"/>
+    <text x="386" y="118" font-size="16" font-weight="700" fill="#1f2328">UE5 client — its own import</text>
+    <text x="386" y="152" font-size="13" fill="#57606a">Tools/fleet_glb.mjs: meshopt decode,</text>
+    <text x="386" y="170" font-size="13" fill="#57606a">basisu to PNG, keep LOD0, cut wheels</text>
+    <text x="386" y="188" font-size="13" fill="#57606a">Tools/make_fleet.py: glTF import to</text>
+    <text x="386" y="206" font-size="13" fill="#57606a">/Game/Client/Fleet/SM_&lt;kind&gt;, Nanite off</text>
+    <text x="386" y="224" font-size="13" fill="#57606a">SM_&lt;kind&gt;_w&lt;n&gt; re-centred on hubs</text>
+    <text x="386" y="248" font-size="13" fill="#57606a">Tools/make_crowd.py: skinned GLB to</text>
+    <text x="386" y="266" font-size="13" fill="#57606a">SkeletalMesh + clips; peds24 bodies</text>
+    <text x="386" y="284" font-size="13" fill="#57606a">(CARLA / MetaHuman terms, Unreal only)</text>
+    <text x="386" y="308" font-size="13" fill="#57606a">cell packages: 128 m cells, instanced</text>
+    <text x="386" y="326" font-size="13" fill="#57606a">trees and furniture, Nanite city</text>
+    <text x="386" y="350" font-size="13" fill="#57606a">runtime: ATRK to ISM transforms,</text>
+    <text x="386" y="368" font-size="13" fill="#57606a">wheel spin/steer, lamp mask</text>
+    <text x="386" y="392" font-size="13" fill="#57606a">materials: M_client_glass, M_client_lamp</text>
+  </g>
+
+  <!-- exporter path -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="372" y="432" width="352" height="300" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="372" y="432" width="352" height="40" rx="6" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="386" y="458" font-size="16" font-weight="700" fill="#1f2328">tools/usd/*.py — OpenUSD export</text>
+    <text x="386" y="492" font-size="13" fill="#57606a">vehicles_to_usd.py  GLB to /Vehicle,</text>
+    <text x="386" y="510" font-size="13" fill="#57606a">displayColor paint, lamps, wheel Xforms</text>
+    <text x="386" y="528" font-size="13" fill="#57606a">glb_to_usd.py  recording variant, +X frame</text>
+    <text x="386" y="546" font-size="13" fill="#57606a">walkers_to_usd.py  SkelRoot + clips.npz</text>
+    <text x="386" y="564" font-size="13" fill="#57606a">trees_to_usd.py  prototypes + PointInstancers</text>
+    <text x="386" y="582" font-size="13" fill="#57606a">furniture_to_usd.py  kit port + PointInstancers</text>
+    <text x="386" y="600" font-size="13" fill="#57606a">far_to_usd.py  soup to walls/roofs/terrain</text>
+    <text x="386" y="618" font-size="13" fill="#57606a">usd_tex.py  source JPG + generated atlases</text>
+    <text x="386" y="636" font-size="13" fill="#57606a">city_to_usd / sim_to_usd  scene.usda</text>
+    <text x="386" y="660" font-size="13" fill="#57606a">Every writer reads the banks above and</text>
+    <text x="386" y="678" font-size="13" fill="#57606a">cites the client rule it reproduces.</text>
+    <text x="386" y="702" font-size="13" fill="#57606a">No .uasset, no cell package, no Unreal scene.</text>
+  </g>
+
+  <!-- outputs -->
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="756" y="92" width="364" height="320" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="756" y="92" width="364" height="40" rx="6" fill="#dafbe1" stroke="#1a7f37"/>
+    <text x="770" y="118" font-size="16" font-weight="700" fill="#1f2328">out/usd — the exported content</text>
+    <text x="770" y="152" font-size="13" fill="#57606a">vehicles/  33 layers, 1.59 M tri, 237 MB</text>
+    <text x="770" y="172" font-size="13" fill="#57606a">+ 147 PNG textures, 69.4 MB</text>
+    <text x="770" y="192" font-size="13" fill="#57606a">walkers/  49 layers, 1.47 M tri, 303 MB</text>
+    <text x="770" y="212" font-size="13" fill="#57606a">+ clips.npz 38 clips, 5,010 frames</text>
+    <text x="770" y="232" font-size="13" fill="#57606a">trees/  21 prototypes, 10,376 instances</text>
+    <text x="770" y="252" font-size="13" fill="#57606a">+ 127.0 M expanded tri, 46 MB</text>
+    <text x="770" y="272" font-size="13" fill="#57606a">furn/  26 prototypes, 18,510 instances</text>
+    <text x="770" y="292" font-size="13" fill="#57606a">+ 6.99 M expanded tri, 4.9 MB</text>
+    <text x="770" y="312" font-size="13" fill="#57606a">far/  45 tiles, 129,301 buildings, 1.84 M tri</text>
+    <text x="770" y="332" font-size="13" fill="#57606a">textures/  477 files, 81 MB, max 1024 px</text>
+    <text x="770" y="352" font-size="13" fill="#57606a">scene.usda  the composite the client opens</text>
+    <text x="770" y="380" font-size="13" fill="#57606a">The folders are independent; a client can</text>
+    <text x="770" y="398" font-size="13" fill="#57606a">open one prototype layer or the master.</text>
+  </g>
+
+  <g font-family="Helvetica, Arial, sans-serif">
+    <rect x="756" y="432" width="364" height="300" rx="6" fill="#ffffff" stroke="#d0d7de"/>
+    <rect x="756" y="432" width="364" height="40" rx="6" fill="#fbefff" stroke="#8250df"/>
+    <text x="770" y="458" font-size="16" font-weight="700" fill="#1f2328">Omniverse Kit — the live consumer</text>
+    <text x="770" y="492" font-size="13" fill="#57606a">opens out/usd/scene.usda and its tile layers</text>
+    <text x="770" y="512" font-size="13" fill="#57606a">reads ATRK state from the core each tick</text>
+    <text x="770" y="532" font-size="13" fill="#57606a">writes prim attributes, never geometry:</text>
+    <text x="770" y="550" font-size="13" fill="#57606a">displayColor on Body and lamp prims</text>
+    <text x="770" y="568" font-size="13" fill="#57606a">rotateY / rotateX on wheel Xforms</text>
+    <text x="770" y="586" font-size="13" fill="#57606a">SkelAnimation rotations and translations</text>
+    <text x="770" y="604" font-size="13" fill="#57606a">no import, no re-conversion at run time</text>
+    <text x="770" y="628" font-size="13" fill="#57606a">showcase 2026-12-05: 60 vehicles, 120 walkers</text>
+    <text x="770" y="652" font-size="13" fill="#57606a">Kit 106.5 / usd-core; PNG and JPG only</text>
+    <text x="770" y="676" font-size="13" fill="#57606a">The DCC layer is the contract between the</text>
+    <text x="770" y="694" font-size="13" fill="#57606a">exporters and every USD consumer.</text>
+  </g>
+
+  <!-- arrows -->
+  <line x1="340" y1="220" x2="372" y2="220" stroke="#57606a" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="340" y1="500" x2="372" y2="500" stroke="#0969da" stroke-width="1.8" marker-end="url(#arrowBlue)"/>
+  <line x1="724" y1="574" x2="756" y2="574" stroke="#0969da" stroke-width="1.8" marker-end="url(#arrowBlue)"/>
+  <line x1="938" y1="412" x2="938" y2="432" stroke="#8250df" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <text x="48" y="766" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#3d444d">The dashed border is the point: the two paths are parallel readings of the same source, not a chain.</text>
+  <text x="48" y="786" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#3d444d">A change to a GLB or a tile reaches both; a change to an Unreal asset reaches neither USD layer.</text>
+  <text x="48" y="806" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#3d444d">Grey arrow: UE5 import path. Blue arrows: OpenUSD export path. Live state reaches Kit over the API, not through out/usd.</text>
+  <rect x="34" y="744" width="1092" height="76" rx="4" fill="none" stroke="#8250df" stroke-dasharray="5 4"/>
+</svg>

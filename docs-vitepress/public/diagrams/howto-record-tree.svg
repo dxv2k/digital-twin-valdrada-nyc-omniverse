@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 780" width="1100" height="780" role="img" aria-labelledby="t d">
+  <title id="t">Dataset folder layout and the fixed capture cadence</title>
+  <desc id="d">The record_dataset tutorial writes rgb, semantic, instance, depth, annotations_coco.json and a contact sheet under one folder, with every file named by the server frame number. A fixed cadence of every twentieth 0.05 second step, with sensor_tick 1.0, makes the frame number the join key across planes.</desc>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#57606a"/></marker>
+  </defs>
+  <rect width="1100" height="780" fill="#f6f8fa"/>
+  <text x="28" y="34" font-family="Helvetica Neue, Arial, sans-serif" font-size="23" font-weight="700" fill="#1f2328">The folder is the dataset; the frame number is the join key</text>
+  <text x="28" y="57" font-family="Helvetica Neue, Arial, sans-serif" font-size="14" fill="#57606a">Every plane and every labels file for one capture carries the same server frame number, not an index from 0 to N-1.</text>
+
+  <rect x="28" y="82" width="470" height="356" rx="7" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="44" y="108" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#e2e8f0">_out/record_dataset/</text>
+  <text x="44" y="138" font-family="Menlo, Consolas, monospace" font-size="14" fill="#e2e8f0">├─ rgb/&lt;frame&gt;.png</text>
+  <text x="44" y="160" font-family="Menlo, Consolas, monospace" font-size="14" fill="#93c5fd">│    8-bit RGB</text>
+  <text x="44" y="188" font-family="Menlo, Consolas, monospace" font-size="14" fill="#e2e8f0">├─ semantic/&lt;frame&gt;.png</text>
+  <text x="44" y="210" font-family="Menlo, Consolas, monospace" font-size="14" fill="#f9a8d4">│    class palette</text>
+  <text x="44" y="238" font-family="Menlo, Consolas, monospace" font-size="14" fill="#e2e8f0">├─ instance/&lt;frame&gt;.png</text>
+  <text x="44" y="260" font-family="Menlo, Consolas, monospace" font-size="14" fill="#c4b5fd">│    24-bit instance codes</text>
+  <text x="44" y="288" font-family="Menlo, Consolas, monospace" font-size="14" fill="#e2e8f0">├─ instance/&lt;frame&gt;.json</text>
+  <text x="44" y="310" font-family="Menlo, Consolas, monospace" font-size="14" fill="#c4b5fd">│    boxes, occlusion, 3D poses, actor ids</text>
+  <text x="44" y="338" font-family="Menlo, Consolas, monospace" font-size="14" fill="#e2e8f0">├─ depth/&lt;frame&gt;.png</text>
+  <text x="44" y="360" font-family="Menlo, Consolas, monospace" font-size="14" fill="#86efac">│    16-bit millimetres, clipped at 65.535 m</text>
+  <text x="44" y="388" font-family="Menlo, Consolas, monospace" font-size="14" fill="#e2e8f0">├─ annotations_coco.json</text>
+  <text x="44" y="410" font-family="Menlo, Consolas, monospace" font-size="14" fill="#e2e8f0">└─ contact_sheet.png</text>
+
+  <rect x="518" y="82" width="554" height="160" rx="7" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="532" y="106" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#1e3a8a">The cadence</text>
+  <text x="532" y="132" font-family="Menlo, Consolas, monospace" font-size="14" fill="#1f2328">DT = 0.05          EVERY = 20</text>
+  <text x="532" y="154" font-family="Menlo, Consolas, monospace" font-size="14" fill="#1f2328">sensor_tick = EVERY * DT = 1.0 s</text>
+  <text x="532" y="180" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">The world still steps at 0.05 s; the rig fires once per second.</text>
+  <text x="532" y="202" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">A step where the rig is not due delivers nothing: skip it.</text>
+  <text x="532" y="224" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Never mix two frames: require every data.frame == world frame.</text>
+
+  <rect x="518" y="264" width="554" height="174" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+  <text x="532" y="288" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#166534">Your own loop adds two files</text>
+  <text x="532" y="314" font-family="Menlo, Consolas, monospace" font-size="14" fill="#1f2328">frames.jsonl     one JSON object per recorded frame</text>
+  <text x="532" y="336" font-family="Menlo, Consolas, monospace" font-size="14" fill="#1f2328">manifest.json    frame count, server info, DT, EVERY,</text>
+  <text x="532" y="356" font-family="Menlo, Consolas, monospace" font-size="14" fill="#1f2328">                 camera pose, K, class table</text>
+  <text x="532" y="382" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">The class table belongs in the manifest: ids are data, not a constant.</text>
+  <text x="532" y="404" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Use the frame's actual width, height and fov if the server resolution changed.</text>
+  <text x="532" y="426" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Write the manifest once after the loop; it describes the whole run.</text>
+
+  <rect x="28" y="466" width="1044" height="100" rx="7" fill="#fff7ed" stroke="#c2410c" stroke-width="1.5"/>
+  <text x="42" y="490" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#9a3412">The one rule that keeps the dataset readable</text>
+  <text x="42" y="514" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Join identity on actor_id, never on the renderer's session-local instance id.</text>
+  <text x="42" y="536" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Record the renderer and the outputs it served: ground source, instance coverage, walker set and depth timing are renderer facts.</text>
+  <text x="42" y="558" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">On Omniverse today the supported set is rgb, semantic and depth; instance and boxes wait for M2.</text>
+
+  <rect x="28" y="588" width="1044" height="104" rx="7" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+  <text x="42" y="612" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#334155">What the screenshot shows</text>
+  <text x="42" y="636" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Left: 20 frames from tutorial_drive_record.py at 0.5 s (6.5 m behind, 3 m above the taxi). The recipe's default is 1.0 s.</text>
+  <text x="42" y="658" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Right: one M2 record_dataset frame split into rgb, semantic, instance and depth; all four carry frame 000114.</text>
+  <text x="42" y="680" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">A contact sheet is a reading aid, not the dataset: keep the per-frame files for training.</text>
+
+  <text x="28" y="728" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Sources: how-to/record-a-dataset.md; PythonAPI/examples/tutorials/record_dataset.py; tools/usd/omniverse/valdrada_omni/check_m2.py.</text>
+  <text x="28" y="750" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Measured 100-frame four-sensor sequence: 528 MB; every twentieth step cuts output roughly 20x.</text>
+</svg>

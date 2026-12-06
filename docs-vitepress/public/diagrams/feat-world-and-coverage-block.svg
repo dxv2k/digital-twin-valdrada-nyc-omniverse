@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 640" font-family="DejaVu Sans, Arial, sans-serif">
+  <rect width="1100" height="640" fill="#f6f8fa"/>
+  <text x="28" y="38" font-size="24" font-weight="700" fill="#1f2328">The 24-tile Omniverse block inside a 3,532-tile city</text>
+  <text x="28" y="64" font-size="15" fill="#57606a">Near tiles are 512 m. The Omniverse MVP opens 24 of them as a static 5 × 5 block; position 0_-8 is absent from the compiled city.</text>
+
+  <!-- tile grid -->
+  <g transform="translate(40,92)">
+    <text x="0" y="14" font-size="14" font-weight="700" fill="#1f2328">The static block, by tile index (tx_tz)</text>
+    <g transform="translate(0,28)">
+      <g font-size="13" text-anchor="middle">
+        <rect x="0" y="0" width="80" height="80" fill="#ffffff" stroke="#c9d1d9" stroke-dasharray="5 4"/>
+        <text x="40" y="44" fill="#8c959f">0_-8</text>
+        <text x="40" y="62" fill="#8c959f" font-size="13">absent</text>
+        <rect x="84" y="0" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="124" y="44" fill="#1f2328">1_-8</text>
+        <rect x="168" y="0" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="208" y="44" fill="#1f2328">2_-8</text>
+        <rect x="252" y="0" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="292" y="44" fill="#1f2328">3_-8</text>
+        <rect x="336" y="0" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="376" y="44" fill="#1f2328">4_-8</text>
+
+        <rect x="0" y="84" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="40" y="128" fill="#1f2328">0_-7</text>
+        <rect x="84" y="84" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="124" y="128" fill="#1f2328">1_-7</text>
+        <rect x="168" y="84" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="208" y="128" fill="#1f2328">2_-7</text>
+        <rect x="252" y="84" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="292" y="128" fill="#1f2328">3_-7</text>
+        <rect x="336" y="84" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="376" y="128" fill="#1f2328">4_-7</text>
+
+        <rect x="0" y="168" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="40" y="212" fill="#1f2328">0_-6</text>
+        <rect x="84" y="168" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="124" y="212" fill="#1f2328">1_-6</text>
+        <rect x="168" y="168" width="80" height="80" fill="#fde68a" stroke="#b45309" stroke-width="2"/>
+        <text x="208" y="205" fill="#1f2328" font-weight="700">2_-6</text>
+        <circle cx="172" cy="214" r="4" fill="#c62828"/>
+        <text x="208" y="224" fill="#7c2d12" font-size="13">start</text>
+        <rect x="252" y="168" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="292" y="212" fill="#1f2328">3_-6</text>
+        <rect x="336" y="168" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="376" y="212" fill="#1f2328">4_-6</text>
+
+        <rect x="0" y="252" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="40" y="296" fill="#1f2328">0_-5</text>
+        <rect x="84" y="252" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="124" y="296" fill="#1f2328">1_-5</text>
+        <rect x="168" y="252" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="208" y="296" fill="#1f2328">2_-5</text>
+        <rect x="252" y="252" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="292" y="296" fill="#1f2328">3_-5</text>
+        <rect x="336" y="252" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="376" y="296" fill="#1f2328">4_-5</text>
+
+        <rect x="0" y="336" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="40" y="380" fill="#1f2328">0_-4</text>
+        <rect x="84" y="336" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="124" y="380" fill="#1f2328">1_-4</text>
+        <rect x="168" y="336" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="208" y="380" fill="#1f2328">2_-4</text>
+        <rect x="252" y="336" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="292" y="380" fill="#1f2328">3_-4</text>
+        <rect x="336" y="336" width="80" height="80" fill="#dbeafe" stroke="#8c959f"/><text x="376" y="380" fill="#1f2328">4_-4</text>
+      </g>
+    </g>
+    <text x="0" y="468" font-size="13" fill="#57606a">Blue: 24 payloaded tiles, 258.4 MB of USD.</text>
+    <text x="0" y="487" font-size="13" fill="#57606a">Dashed: no compiled tile at this position.</text>
+    <text x="0" y="506" font-size="13" fill="#57606a">Red dot: the default start, 0.2 m inside</text>
+    <text x="0" y="525" font-size="13" fill="#57606a">2_-6's west edge. The block's centre tile</text>
+    <text x="0" y="544" font-size="13" fill="#57606a">is 2_-6; its neighbours carry the traffic.</text>
+  </g>
+
+  <!-- right column -->
+  <g transform="translate(560,100)">
+    <text x="0" y="14" font-size="15" font-weight="700" fill="#1f2328">Coverage stack</text>
+    <rect x="0" y="28" width="500" height="72" rx="6" fill="#ffffff" stroke="#c9d1d9"/>
+    <text x="14" y="50" font-size="14" font-weight="700" fill="#1f2328">Whole city: 3,532 near tiles</text>
+    <text x="14" y="71" font-size="13" fill="#57606a">512 m tiles, 1,085,937 buildings, five boroughs</text>
+    <text x="14" y="90" font-size="13" fill="#57606a">plus 261 far tiles of 2,048 m for the skyline</text>
+
+    <rect x="0" y="112" width="500" height="72" rx="6" fill="#ffffff" stroke="#c9d1d9"/>
+    <text x="14" y="134" font-size="14" font-weight="700" fill="#1f2328">Browser / Unreal: streamed around the camera</text>
+    <text x="14" y="155" font-size="13" fill="#57606a">near ring 1,000 m (unload 1,320 m), far LoD to 13 km</text>
+    <text x="14" y="174" font-size="13" fill="#57606a">Unreal loads 128 m cells, chunks and landmarks</text>
+
+    <rect x="0" y="196" width="500" height="96" rx="6" fill="#fff7ed" stroke="#b45309"/>
+    <text x="14" y="218" font-size="14" font-weight="700" fill="#7c2d12">Omniverse: one static block</text>
+    <text x="14" y="239" font-size="13" fill="#57606a">24 near tiles already open, plus 44 far references</text>
+    <text x="14" y="258" font-size="13" fill="#57606a">render.load answers pending: 0 and loads nothing new</text>
+    <text x="14" y="277" font-size="13" fill="#57606a">a camera outside the block sees the far ring only</text>
+
+    <text x="0" y="326" font-size="15" font-weight="700" fill="#1f2328">Inside one 512 m tile</text>
+    <g transform="translate(0,340)">
+      <rect x="0" y="0" width="170" height="170" fill="#dbeafe" stroke="#57606a"/>
+      <g stroke="#93c5fd" stroke-width="1">
+        <line x1="42" y1="0" x2="42" y2="170"/><line x1="85" y1="0" x2="85" y2="170"/><line x1="127" y1="0" x2="127" y2="170"/>
+        <line x1="0" y1="42" x2="170" y2="42"/><line x1="0" y1="85" x2="170" y2="85"/><line x1="0" y1="127" x2="170" y2="127"/>
+      </g>
+      <rect x="14" y="72" width="142" height="26" rx="4" fill="#f6f8fa" stroke="#93c5fd"/>
+      <text x="85" y="90" font-size="13" text-anchor="middle" fill="#1f2328">16 cells of 128 m</text>
+    </g>
+    <text x="195" y="364" font-size="13" fill="#57606a">The cell bake is what Unreal</text>
+    <text x="195" y="383" font-size="13" fill="#57606a">loads and unloads. The Omniverse</text>
+    <text x="195" y="402" font-size="13" fill="#57606a">MVP uses whole tile payloads</text>
+    <text x="195" y="421" font-size="13" fill="#57606a">instead, opened once.</text>
+    <text x="195" y="450" font-size="13" fill="#57606a">4 × 4 cells per tile is exact,</text>
+    <text x="195" y="469" font-size="13" fill="#57606a">so the grids nest.</text>
+  </g>
+</svg>

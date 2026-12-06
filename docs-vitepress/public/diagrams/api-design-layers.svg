@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="780" viewBox="0 0 1160 780" role="img" aria-labelledby="t">
+<title id="t">The three API layers and the renderer slot</title>
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0969da"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8250df"/></marker>
+</defs>
+<rect x="0" y="0" width="1160" height="780" fill="#f6f8fa"/>
+<text x="30" y="32" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#1f2328" text-anchor="start">The three layers and the renderer slot</text>
+<text x="30" y="52" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">One script-side package, one wire protocol, one core; the renderer is the replaceable half.</text>
+<rect x="30" y="68" width="1100" height="86" rx="8" fill="#ffffff" stroke="#0969da"/>
+<text x="48" y="94" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#0969da" text-anchor="start">1  Your script</text>
+<text x="48" y="116" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start">import valdrada  ·  Client -&gt; World -&gt; actors, sensors, map  ·  a sensor callback decodes planes</text>
+<text x="48" y="136" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">The script never names a renderer. Portability is limited to the surfaces in the API reference.</text>
+<line x1="580" y1="154" x2="580" y2="188" stroke="#0969da" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="596" y="177" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">method calls; events and blobs on a reader thread</text>
+<rect x="30" y="190" width="1100" height="124" rx="8" fill="#ffffff" stroke="#0969da"/>
+<text x="48" y="216" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#0969da" text-anchor="start">2  Python package  PythonAPI/valdrada</text>
+<rect x="48" y="228" width="250" height="72" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="60" y="250" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#1f2328" text-anchor="start">geometry.py</text>
+<text x="60" y="270" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">Location, Rotation, Transform,</text>
+<text x="60" y="286" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">BoundingBox</text>
+<rect x="318" y="228" width="250" height="72" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="330" y="250" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#1f2328" text-anchor="start">transport.py</text>
+<text x="330" y="270" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">framing, request ids, reader</text>
+<text x="330" y="286" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">thread</text>
+<rect x="588" y="228" width="250" height="72" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="600" y="250" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#1f2328" text-anchor="start">world.py / actors.py</text>
+<text x="600" y="270" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">World, Actor, Vehicle, Walker,</text>
+<text x="600" y="286" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">Sensor</text>
+<rect x="858" y="228" width="250" height="72" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="870" y="250" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#1f2328" text-anchor="start">sensor_data.py</text>
+<text x="870" y="270" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">Image, Depth, labels, boxes</text>
+<line x1="580" y1="308" x2="580" y2="344" stroke="#0969da" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="596" y="332" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">TCP 127.0.0.1:2000  ·  [u32 length][u8 kind][payload]  ·  JSON + blobs</text>
+<rect x="30" y="346" width="1100" height="212" rx="8" fill="#ffffff" stroke="#0969da"/>
+<text x="48" y="372" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#0969da" text-anchor="start">3  Core process  tools/core/serve.mjs</text>
+<rect x="48" y="384" width="250" height="92" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="60" y="406" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#1f2328" text-anchor="start">server.mjs</text>
+<text x="60" y="428" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">framing, per-connection ids,</text>
+<text x="60" y="444" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">queues requests until ready</text>
+<rect x="318" y="384" width="250" height="92" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="330" y="406" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#1f2328" text-anchor="start">session.mjs</text>
+<text x="330" y="428" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">headless page shim;</text>
+<text x="330" y="444" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">imports bridge.js unchanged</text>
+<rect x="588" y="384" width="250" height="92" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="600" y="406" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#1f2328" text-anchor="start">bridge.js</text>
+<text x="600" y="428" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">actor table, tick, sensor</text>
+<text x="600" y="444" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">groups, labelsOut, errors</text>
+<rect x="858" y="384" width="250" height="92" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="870" y="406" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#1f2328" text-anchor="start">sim + render.mjs</text>
+<text x="870" y="428" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">traffic, walkers, signals;</text>
+<text x="870" y="444" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">renderer hub, loads, timeouts</text>
+<text x="48" y="512" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">The same bridge.js also runs in the browser page: one implementation of the API&#x27;s semantics, two hosts.</text>
+<text x="48" y="534" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">The core owns the simulation, the clock and every id; it never loads a mesh and never draws.</text>
+<line x1="580" y1="558" x2="580" y2="596" stroke="#8250df" stroke-width="1.8" marker-end="url(#b)"/>
+<text x="596" y="580" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">valdrada.render/0: render.hello / load / state / capture / result</text>
+<rect x="30" y="598" width="1100" height="150" rx="8" fill="#ffffff" stroke="#1a7f37"/>
+<text x="48" y="624" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1a7f37" text-anchor="start">4  Renderer slot  valdrada.render/0</text>
+<rect x="48" y="636" width="250" height="96" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="60" y="658" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#1f2328" text-anchor="start">Unreal Engine 5 plugin</text>
+<text x="60" y="680" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">reference client 0.7; streams cells,</text>
+<text x="60" y="696" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">Lumen, labels, path trace</text>
+<rect x="318" y="636" width="250" height="96" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="330" y="658" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#1f2328" text-anchor="start">three.js page</text>
+<text x="330" y="680" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">the authoring and reference frame;</text>
+<text x="330" y="696" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">shares the page&#x27;s bridge.js</text>
+<rect x="588" y="636" width="250" height="96" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="600" y="658" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#1f2328" text-anchor="start">Omniverse Kit client</text>
+<text x="600" y="680" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">static 24-tile block; all five</text>
+<text x="600" y="696" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">planes, instance and labels since M2</text>
+<text x="858" y="658" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#57606a" text-anchor="start">The slot is a protocol,</text>
+<text x="858" y="678" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">not a plugin API:</text>
+<text x="858" y="696" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">any process that speaks</text>
+<text x="858" y="714" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">the frames can serve it.</text>
+</svg>

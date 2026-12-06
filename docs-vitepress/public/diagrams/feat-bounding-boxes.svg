@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 510" width="1000" height="510" role="img" aria-label="Visible and amodal boxes, occlusion, truncation and 3D box fields">
+  <rect width="1000" height="510" fill="#f6f8fa"/>
+  <style>
+    .t { font-family: 'DejaVu Sans', Arial, sans-serif; fill: #1b2430; }
+    .h { font-family: 'DejaVu Sans', Arial, sans-serif; font-weight: bold; fill: #1b2430; }
+    .m { font-family: 'DejaVu Sans Mono', monospace; fill: #24303d; }
+    .box { fill: #ffffff; stroke: #5b6b7d; stroke-width: 1.5; }
+    .accent { fill: #e8f0fb; stroke: #2f5f9e; stroke-width: 1.5; }
+    .warn { fill: #fff4e5; stroke: #b26a00; stroke-width: 1.5; }
+  </style>
+  <text class="h" x="30" y="34" font-size="21">Visible box, amodal box, and the 3D box</text>
+  <text class="t" x="30" y="57" font-size="14">The visible box always exists; the amodal box and occlusion exist only when amodal &gt; 0 and the renderer measures them.</text>
+
+  <rect class="box" x="26" y="78" width="500" height="320" rx="8"/>
+  <text class="t" x="44" y="102" font-size="13">camera image</text>
+  <rect x="60" y="190" width="330" height="130" fill="#d7dde5" stroke="#8a97a6"/>
+  <rect x="150" y="225" width="180" height="55" rx="8" fill="#2f5f9e"/>
+  <rect x="185" y="210" width="90" height="18" rx="5" fill="#2f5f9e"/>
+  <rect x="285" y="198" width="52" height="122" fill="#6b7785"/>
+  <rect x="150" y="210" width="134" height="70" fill="none" stroke="#1f7a3f" stroke-width="3"/>
+  <rect x="150" y="210" width="180" height="70" fill="none" stroke="#b26a00" stroke-width="2.5" stroke-dasharray="8 6"/>
+  <text class="m" x="60" y="150" font-size="13" fill="#1f7a3f">visible bbox — visible pixels only</text>
+  <text class="m" x="60" y="172" font-size="13" fill="#b26a00">amodal bbox — whole object</text>
+  <text class="t" x="60" y="342" font-size="13">The pole covers the car's right end, so the visible box is</text>
+  <text class="t" x="60" y="362" font-size="13">narrower. The dashed amodal box is the whole extent,</text>
+  <text class="t" x="60" y="382" font-size="13">measured by rendering the object alone.</text>
+
+  <rect class="accent" x="550" y="78" width="424" height="145" rx="8"/>
+  <text class="h" x="570" y="106" font-size="16">Occlusion and truncation</text>
+  <text class="m" x="570" y="134" font-size="13">occlusion = 1 - visible_area / amodal_area</text>
+  <text class="t" x="570" y="158" font-size="13">None when amodal was not measured; 0 when the</text>
+  <text class="t" x="570" y="178" font-size="13">object is not hidden. truncated = the visible box</text>
+  <text class="t" x="570" y="198" font-size="13">touches any image border.</text>
+
+  <rect class="box" x="550" y="240" width="424" height="158" rx="8"/>
+  <text class="h" x="570" y="268" font-size="16">3D box fields</text>
+  <text class="m" x="570" y="294" font-size="13">location = ground point under the centre</text>
+  <text class="m" x="570" y="316" font-size="13">yaw      = heading, deg CCW from east</text>
+  <text class="m" x="570" y="338" font-size="13">extent   = half sizes x (heading), y, z</text>
+  <text class="t" x="570" y="364" font-size="13">A label may lack a pose or yaw; do not require</text>
+  <text class="t" x="570" y="384" font-size="13">a heading for pedestrians.</text>
+
+  <rect class="warn" x="26" y="414" width="948" height="76" rx="8"/>
+  <text class="h" x="46" y="440" font-size="15">Exports</text>
+  <text class="t" x="46" y="462" font-size="13">COCO: bbox = visible box; amodal_bbox, occlusion, instance_id and actor_id are extra annotation keys.</text>
+  <text class="t" x="46" y="480" font-size="13">KITTI: one line per object from its 3D pose; occluded = 3 when occlusion was not measured.</text>
+</svg>

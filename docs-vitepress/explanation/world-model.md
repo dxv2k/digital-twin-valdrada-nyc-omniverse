@@ -28,6 +28,13 @@ The alternative — generating the city at run time from live services — would
 rate limits inside the simulation loop. It would also make a dataset impossible to reproduce after the source data
 changed. The compiler is the boundary between the messy public record and the deterministic runtime.
 
+![From public records to ground truth in four stages](/img/exA/pipeline.jpg)
+
+*One block of Harlem at W 125th St and Lenox Ave at each stage: public records joined to tax lots and street
+centrelines, compiled buildings and lane paint packed into binary tiles, the real-time client streaming and dressing
+the block, and the rendered ground truth. Notice that stage 3 is a renderer's interpretation of stage 2, while stage 4
+returns to the state rather than to stage 3's pixels. Composed by `tools/figures/compose.mjs`; source `docs/assets/figures/pipeline.jpg`.*
+
 ## One metric frame
 
 Everything in the compiled city uses one frame: metres from an anchor at 40.7831 N, 73.9712 W, with x east, y up and
@@ -73,6 +80,13 @@ graph the traffic model follows.
 second simulation. They exist so a renderer can draw the skyline and the ground beyond the streamed near city without
 loading full-detail geometry.
 
+![The five boroughs shaded by building height, with the near and far rings](/img/exA/coverage.jpg)
+
+*The original project's coverage figure: every building of the five boroughs shaded by height on its street network,
+with the full-detail area around W 125th St and Lenox Ave in yellow and the far-field skyline in blue. Notice the scale
+of the near city — 3,532 tiles of 512 m and 1,085,937 buildings — and that the yellow block is a small neighbourhood,
+not the whole map. Composed by `tools/figures/compose.mjs`; source `docs/assets/figures/coverage.jpg`.*
+
 **Cells** are 128 m packages of static city, baked from the running page's generated detail. A 512 m tile contains
 exactly 4 x 4 cells, so the fine grid nests cleanly inside the simulation's grid. A cell package is glTF with merged
 meshes and instanced prototypes, plus a sidecar describing buildings, ground, roads, nodes, signals and materials. The
@@ -87,6 +101,20 @@ near grid supplies the street it is actually on.
 
 **Landmarks** are separate packages, because their geometry is authored rather than generated from records. The
 registry is the authority on which landmarks are packaged and which are already drawn in full by a module.
+
+![The 5 by 5 ring of 512 m tiles around W 120th St and Amsterdam Ave](/diagrams/exA-tile-block.svg)
+
+*The static 24-tile block used by the Omniverse MVP. The 5 × 5 radius-2 ring has 25 positions, but tile `0_-8` is not in
+the compiled city, leaving 24. The red dot is W 120th St and Amsterdam Ave at (1024.2, −2939.6) m, 0.2 m inside tile
+`2_-6`'s west edge. Notice the nesting: 128 m cells, 4 × 4 inside each 512 m tile, and the far skyline as 2,048 m
+tiles within 8 km rather than a second simulation.*
+
+![Omniverse aerial frame over the junction at the centre of the block](/img/exA/omni-aerial-rgb-6.jpg)
+
+*Our Omniverse client, showcase run 2026-12-05, view 6: 55 m above a corner, looking down on the junction and four
+blocks of roofs; frame 106 at 5.3 s. Notice the four-way crossing, the painted turn lanes and the traffic between the
+blocks. The run loads the static 24-tile USD block described above; this frame is one camera inside that block, not a
+map of all 24 tiles.*
 
 ## Why tiles and cells both exist
 

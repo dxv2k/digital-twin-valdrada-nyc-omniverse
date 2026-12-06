@@ -1,0 +1,6 @@
+/* wider reading column so diagrams are legible */
+:root { --vp-layout-max-width: 1520px; }
+.VPDoc.has-aside .content-container { max-width: 980px; }
+.vp-doc img { border-radius: 6px; border: 1px solid var(--vp-c-divider); cursor: zoom-in; }
+.vp-doc p > em { color: var(--vp-c-text-2); }
+.medium-zoom-overlay, .medium-zoom-image--opened { z-index: 100; }
