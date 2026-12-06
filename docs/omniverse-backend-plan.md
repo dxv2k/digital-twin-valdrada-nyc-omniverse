@@ -3,7 +3,7 @@
 This page is the delivery plan for the Omniverse renderer client: the architecture is in [Omniverse backend](omniverse-backend.md),
 the existing one-way export in [Valdrada in NVIDIA Omniverse](omniverse.md), and the design source is
 [The full proposal](omniverse-proposal.md).
-Milestone M0 is partly done and spikes S1 to S3 have results; the rest is not built. Every effort figure is an estimate with the uncertainty stated, and no milestone starts before the
+Milestones M0, M1 and M2 part 1 are built: link/RGB, road users, and visible instance segmentation, labels, bounding boxes and 3D pose all pass their checks (M2 `check_m2.py` 30/31; amodal semantics still open, off by default). The M3 environment and later milestones are not built; spikes S1 to S3 have results and the rest is not built. Every effort figure is an estimate with the uncertainty stated, and no milestone starts before the
 spikes that gate it have a result.
 
 Evidence tags follow the proposal: **[R]** read in this repository, **[M]** measured earlier on the RTX 3090 (24 GB) and

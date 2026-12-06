@@ -452,13 +452,24 @@ the one renderer with the most matching outputs [R], so a second Omniverse insta
 Run on the 24-tile Harlem block, RTX 3090, headless Kit 106.5 in Docker, against the real core (`valdrada_omni/check_m0.py`):
 hello, `render.load`, `world.wait_until_loaded` and 100 `world.tick()` calls with rgb, semantic and depth captures all work;
 9 of 9 checks pass; tick p50 176 ms, p95 221 ms; semantic shares road 49.8 %, building 32.5 %, vegetation 8.2 %,
-sidewalk 7.2 % for the first frame. No actors are drawn yet (M1) and instance and labels are not served (M2). Spikes: S1
+sidewalk 7.2 % for the first frame. At this date no actors were drawn (M1) and instance and labels were not served
+(M2); both are now implemented, see the M2 part 1 paragraph below. Spikes: S1
 passes (aa off, `rt_subframes` 2, p95 131 ms, projection RMS 0.34 px; a second render product costs +400 ms), S2 passes
 after an exporter fix (the roof-equipment prototypes were abstract prims that RTX never draws), S3 partly passes (batched
 `XFormPrim` 1.5 ms and PointInstancer 1.1 ms p50, Fabric plus PointInstancer 4.7 ms; plain USD writes are far over
 budget), S4 to S7 not run. New finding: Kit's semantic tables hold 65,533 instances and the full scene has 137,774
 (each point-instanced prop counts), so the host drops the roof-equipment labels at load; whole-city coverage must budget
 labelled instances. Reports: `tools/usd/omniverse/spikes/` and `tools/usd/omniverse/valdrada_omni/README_M0.md`.
+
+**M2 part 1 (2026-12-06, commits `4fedf25`, `b97536e`).** The Omniverse side is no longer missing instance and labels:
+the hello serves `rgb`, `semantic`, `instance`, `depth` and `labels` from one render product, with `amodal: false` by
+default. The visible instance plane, the full labels block, visible boxes and 3D pose are delivered; the instance readout
+uses Replicator's annotator cache (`read_ms` p50 `instance=0.8`, was 364.7), and the three unmodified tutorials
+(`bounding_boxes.py`, `segmentation.py`, `record_dataset.py`) pass. `check_m2.py` passed **30/31**; the only failure is
+the +30 ms instance-cost target: capture total p50 92.2 → 208.3 ms (**+116.2 ms**), with ~1 ms readout and the rest the
+instance AOV pass (+78 ms step) and plane conversion (+32.7 ms). Amodal remains off by default; `--amodal-cuboid` opts
+into a projected-cuboid approximation, not UE's scene-hidden second pass. `check_step0.py` proves the API path's depth
+is the tick's own capture. Full numbers: `tools/usd/omniverse/valdrada_omni/README_M2.md`.
 
 ## Annex A. The CARLA-modelled API on Omniverse: coverage, delta and conformance
 
@@ -487,8 +498,8 @@ A third-party tool that imports `carla` directly (for example CARLA's ROS bridge
 | `sensor.camera.rgb` | the renderer | Replicator `rgb`, `rgba8` plane (M0, measured) |
 | `sensor.camera.depth` | the renderer | `distance_to_image_plane`, `depth_f32` plus `depth_max` (M0, measured) |
 | `sensor.camera.semantic_segmentation`, `world.get_semantic_classes` | the renderer (the core owns the 37-class table) | `semantic_segmentation` mapped to the table's ids (M0 for the classes labelled in the tiles; ground per Q7) |
-| `sensor.camera.instance_segmentation`, `sensor.camera.bounding_boxes`, `ObjectLabel` (visible and amodal boxes, occlusion, 3D pose, `actor_id`) | the renderer, labels turned into API form by the core | `instance_id_segmentation`, box and pose labels (M2) |
-| camera attributes `fov`, `image_size_*`, `sensor_tick`, `amodal`, `min_pixels`, `exposure_*` | the core (grouping, timing) | honours `fov`, size, amodal, exposure per capture (M2, M3); `render_mode=pathtrace` is not served (A.3) |
+| `sensor.camera.instance_segmentation`, `sensor.camera.bounding_boxes`, `ObjectLabel` (visible and amodal boxes, occlusion, 3D pose, `actor_id`) | the renderer, labels turned into API form by the core | `instance_id_segmentation_fast` plane, the full labels block and visible boxes/pose (M2 part 1, measured); amodal/occlusion only behind `kit_host.py --amodal-cuboid` and off by default |
+| camera attributes `fov`, `image_size_*`, `sensor_tick`, `amodal`, `min_pixels`, `exposure_*` | the core (grouping, timing) | honours `fov`, size, `sensor_tick`, `min_pixels` and the `amodal` count where the renderer has amodal enabled; `amodal` fields are off by default (`--amodal-cuboid` opts in); exposure is M3. `render_mode=pathtrace` is not served (A.3) |
 | `start_take` / `stop_take` (take recording) | the core | none (replay of takes through the client is M5) |
 | `Vehicle.get_obstacle_ahead` (the obstacle query) | the core | none |
 
@@ -513,7 +524,7 @@ later phases):
 | surface | Omniverse status |
 |---|---|
 | `render_mode=pathtrace`, `samples_per_pixel` | not served (RTX path tracing is a later option, M6); the capture answers with the raster frame as the three.js build does |
-| `instance` and `bounding_boxes` | until M2 the capture answers `unsupported_output` and the core reports `needs_renderer` |
+| UE-exact amodal boxes and occlusion | visible boxes are served since M2 part 1; UE's scene-hidden second pass is not. `--amodal-cuboid` adds a projected-cuboid approximation only (off by default) |
 | rain, fog and per-lens signal heads, boats, fountains, wheel-accurate trains, sitting walkers | later phases or not planned (section 9) |
 | more than one sensor group per tick at full rate | the second render product cost +400 to +520 ms in spike S1; a second group in the same tick is not served at full rate until the render path is changed (no design chosen yet) |
 | photoreal pedestrians converted from CARLA | not drawn by this backend (MetaHuman terms, section 9); Rocketbox and procedural bodies only |

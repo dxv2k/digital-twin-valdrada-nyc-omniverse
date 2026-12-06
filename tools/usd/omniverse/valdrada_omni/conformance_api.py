@@ -5,12 +5,12 @@ Prints one line per surface:
 
     PASS | FAIL | UNSUPPORTED(expected)   <surface>   <detail>
 
-An expected gap (instance segmentation and bounding boxes until M2) is reported as
-``UNSUPPORTED(expected)`` only when ``World.tick`` raises ``ValdradaError`` with code
-``needs_renderer`` naming that camera (the documented contract: docs/api/python_api.md; the
-renderer does not serve the sensor's outputs). A tick that returns, a frame that arrives
-instead, a silent no-frame, or any other error code is a FAIL (the matrix is stale or the
-core's error path regressed).
+An expected gap is reported as ``UNSUPPORTED(expected)`` only for an output the renderer does not
+serve (``World.tick`` raises ``ValdradaError`` with code ``needs_renderer`` naming that camera) or
+for amodal fields on a default host (the hello says ``amodal: false``; ``kit_host.py
+--amodal-cuboid`` opts in). Since M2 part 1 the Omniverse client serves instance segmentation and
+bounding boxes, so those surfaces must deliver a plane and rows; a returned tick without them, a
+silent no-frame, or any other error code is a FAIL (the matrix is stale or the path regressed).
 
     python conformance_api.py [--host 127.0.0.1] [--port 2050]
 """
@@ -99,11 +99,13 @@ def main():
         versions = (client.get_client_version(), client.get_server_version())
         detail = (f"core {versions[1]}, client {versions[0]}, resolution {info.get('resolution')}, "
                   f"renderers {names}")
-        if not any(r.get("renderer") == "omniverse" for r in renderers):
+        omni = next((r for r in renderers if r.get("renderer") == "omniverse"), None)
+        if omni is None:
             return "FAIL", detail + " (no omniverse renderer attached)"
-        outputs = set(renderers[0].get("outputs") or [])
-        if not {"rgb", "depth", "semantic"} <= outputs:
-            return "FAIL", detail + f" (missing outputs, got {sorted(outputs)})"
+        outputs = set(omni.get("outputs") or [])
+        need = {"rgb", "depth", "semantic", "instance", "labels"}
+        if not need <= outputs:
+            return "FAIL", detail + f" (missing outputs {sorted(need - outputs)}, got {sorted(outputs)})"
         return "PASS", detail
     exercise("Client", client_surface)
 
@@ -258,6 +260,13 @@ def main():
             got.extend(drain(q))
         return got
 
+    def probe_pose(actor):
+        """A camera 9 m behind and 4 m above a parked actor, looking along its heading."""
+        tr = actor.get_transform()
+        yaw = math.radians(tr.rotation.yaw)
+        eye = tr.location + Location(-9.0 * math.cos(yaw), -9.0 * math.sin(yaw), 4.0)
+        return Transform(eye, Rotation(pitch=-15, yaw=tr.rotation.yaw))
+
     # ---------------------------------------------------------------- rgb
     def rgb_surface():
         cam, q = camera("rgb", 75)
@@ -307,35 +316,78 @@ def main():
         return ("PASS" if ok else "FAIL"), detail
     exercise("sensor.camera.semantic_segmentation (+image_size, sensor_tick)", semantic_surface)
 
-    # ---------------------------------------------------------------- instance (expected M2 gap)
-    def unsupported_camera(kind, fov):
-        """The M2 gap must fail the tick, not hang or go silent: World.tick raises
-        ValdradaError('needs_renderer') naming this camera (docs/api/python_api.md, Sensor and
-        World.tick; docs/specs/render-protocol.md 8)."""
-        cam, q = camera(kind, fov, transform=Transform(junction.location + Location(20, 20, 18),
-                                                       Rotation(pitch=-25, yaw=-135)))
-        drain(q)
-        raised = []
-        for _ in range(3):
-            try:
-                world.tick()
-            except valdrada.ValdradaError as exc:
-                if exc.code != "needs_renderer":
-                    return "FAIL", f"expected needs_renderer, got {code_of(exc)}{exc}"
-                raised.append(exc)
-            else:
-                return "FAIL", "World.tick returned without raising needs_renderer"
-            frames = drain(q)
-            if frames:
-                return "FAIL", f"expected needs_renderer, got {len(frames)} frame(s)"
-            if not [row for row in timing_errors(world) if cam.id in (row.get("sensors") or [])]:
-                return "FAIL", f"World.tick raised but last_tick records no error for sensor {cam.id}"
-        text = str(raised[0])
-        if str(cam.id) not in text:
-            return "FAIL", f"needs_renderer does not name sensor {cam.id}: {text}"
-        return "UNSUPPORTED(expected)", f"needs_renderer from World.tick for sensor {cam.id}: {text}"
-    exercise("sensor.camera.instance_segmentation", lambda: unsupported_camera("instance_segmentation", 60))
-    exercise("sensor.camera.bounding_boxes", lambda: unsupported_camera("bounding_boxes", 62))
+    # ---------------------------------------------------------------- instance and labels (served since M2 part 1)
+    def covers(outer, inner):
+        x, y, w, h = outer
+        ix, iy, iw, ih = inner
+        return x <= ix and y <= iy and x + w >= ix + iw and y + h >= iy + ih
+
+    def instance_surface():
+        """The instance plane and its rows must arrive together; at least 95 % of nonzero pixels
+        belong to a row (the rest is code 0 background), and each row's area is its pixel count."""
+        parked = spawned[0]                       # the spawn surface's taxi, never moved afterwards
+        cam, q = camera("instance_segmentation", 60, transform=probe_pose(parked))
+        images = collect(q, 1, 40)
+        if not images:
+            return "FAIL", "no instance frame in 40 ticks" + (
+                f"; timing {timing_errors(world)}" if timing_errors(world) else "")
+        im = images[0]
+        ids = im.instance_ids()
+        nonzero = int((ids > 0).sum())
+        matched = sum(int((ids == row.id).sum()) for row in im.labels)
+        wrong_area = [row.id for row in im.labels if int((ids == row.id).sum()) != row.area]
+        actor_rows = [row for row in im.labels if row.actor_id == parked.id]
+        share = 100.0 * matched / nonzero if nonzero else 0.0
+        detail = (f"{im.width}x{im.height}, {len(im.labels)} rows, {nonzero} nonzero px, "
+                  f"{share:.2f} % in rows, actor {parked.id} rows {len(actor_rows)}, "
+                  f"wrong-area {len(wrong_area)}")
+        ok = (im.width == 1280 and im.height == 720 and len(im.raw_data) == 1280 * 720 * 4
+              and nonzero > 0 and bool(im.labels) and bool(actor_rows) and not wrong_area
+              and matched >= 0.95 * nonzero)
+        return ("PASS" if ok else "FAIL"), detail
+    exercise("sensor.camera.instance_segmentation", instance_surface)
+
+    def boxes_surface():
+        """sensor.camera.bounding_boxes delivers the labels block (no blob) with the camera block,
+        classes and rows, including the parked probe actor."""
+        parked = spawned[0]
+        cam, q = camera("bounding_boxes", 62, transform=probe_pose(parked))
+        images = collect(q, 1, 40)
+        if not images:
+            return "FAIL", "no bounding_boxes frame in 40 ticks" + (
+                f"; timing {timing_errors(world)}" if timing_errors(world) else "")
+        b = images[0]
+        camera_keys = ("pos", "quat", "yaw", "pitch", "roll", "fov_y_deg", "aspect", "near", "far", "K", "lonlat")
+        missing = [key for key in camera_keys if key not in b.camera]
+        actor_rows = [row for row in b.labels if row.actor_id == parked.id]
+        detail = (f"{len(b.labels)} rows, actor {parked.id} rows {len(actor_rows)}, "
+                  f"camera missing {missing or 'none'}, {len(b.classes)} classes")
+        ok = (bool(b.labels) and bool(actor_rows) and not missing and len(b.classes) >= 37
+              and all(len(row.bbox) == 4 and row.area > 0 for row in b.labels))
+        return ("PASS" if ok else "FAIL"), detail
+    exercise("sensor.camera.bounding_boxes", boxes_surface)
+
+    def amodal_surface():
+        """Amodal is off by default (no fields); --amodal-cuboid on the host adds them. The only
+        UNSUPPORTED path left: amodal fields on a default host."""
+        parked = spawned[0]
+        cam, q = camera("bounding_boxes", 62, transform=probe_pose(parked), amodal=4)
+        images = collect(q, 1, 40)
+        if not images:
+            return "FAIL", "no bounding_boxes frame in 40 ticks" + (
+                f"; timing {timing_errors(world)}" if timing_errors(world) else "")
+        b = images[0]
+        with_amodal = [row for row in b.labels if row.amodal_bbox]
+        if not b.labels:
+            return "FAIL", "amodal probe delivered no rows"
+        if not with_amodal:
+            return "UNSUPPORTED(expected)", (
+                f"amodal off on this host (hello amodal:false, the documented default): "
+                f"{len(b.labels)} visible rows, no amodal fields; --amodal-cuboid opts in")
+        bad = [row.id for row in with_amodal if not covers(row.amodal_bbox, row.bbox)]
+        detail = f"{len(with_amodal)}/{len(b.labels)} rows with amodal, not covering visible {bad or 'none'}"
+        return ("PASS" if not bad else "FAIL"), detail
+    exercise("sensor.camera.bounding_boxes (amodal)", amodal_surface)
 
     # ---------------------------------------------------------------- weather
     def weather_surface():

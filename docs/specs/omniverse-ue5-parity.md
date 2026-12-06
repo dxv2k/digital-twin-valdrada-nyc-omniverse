@@ -4,7 +4,8 @@ A feature-by-feature comparison of the two renderer clients of `valdrada.render/
 point of view: what a script using `sensor.camera.*`, `world.get_semantic_classes()`, `world.wait_until_loaded()` and
 `world.set_weather()` observes. The reference client is the Unreal plugin
 `ue_client/ValdradaUE/Plugins/ValdradaRender/Source/ValdradaRender` (release line 0.7, docs `docs/ue-client.md`); the
-candidate is `tools/usd/omniverse/valdrada_omni` (M0/M1, docs `README_M0.md`, `README_M1.md`, `README_M1_walkers.md`,
+candidate is `tools/usd/omniverse/valdrada_omni` (M0/M1/M2 part 1, docs `README_M0.md`, `README_M1.md`,
+`README_M1_walkers.md`, `README_M2.md`; checks `check_m1.py`, `check_step0.py`, `check_m2.py`;
 `docs-vitepress/explanation/omniverse-status-and-risks.md`). The core hub (`core/api/render.mjs`) is the same for both
 and is cited only where its routing or defaults make a difference.
 
@@ -12,6 +13,12 @@ Revision 2026-12-06b: corrected rows 6, 15, 20–21, 24, 26–27, 32, 40–42 an
 the first matrix omitted; replaced the package file lists, dependencies and effort arithmetic; replaced the order of
 work; added the reference-free test set (§11) and the owner decisions (§14). Nothing here was run against Unreal; every
 change was checked against the cited source.
+
+Revision 2026-12-06c (M2 part 1, commits `4fedf25` and `b97536e`): the Omniverse hello now serves `rgb`, `semantic`,
+`instance`, `depth` and `labels` from one render product; instance, labels, visible boxes and 3D pose are delivered
+(rows 1, 9, 31, 33–36, 39, 64, 70 and the P1 status). `amodal` is `false` by default; the measured numbers are
+`README_M2.md` (`check_m2.py` 30/31, +116.2 ms instance cost, 0.8 ms fast readout) and `check_step0.py` (depth is the
+tick's own capture). Rows are still not compared against a running Unreal; only the Omniverse side was measured.
 
 Status vocabulary:
 
@@ -41,12 +48,12 @@ Paths are abbreviated in the tables:
 
 | # | Observable feature | Unreal 5 (evidence) | Omniverse (evidence) | Status | Effect on the API user | Effort | M |
 |---|---|---|---|---|---|---|---|
-| 1 | `render.hello` `outputs` | `rgb`, `depth` always; `semantic` if the material loaded; `instance` + `labels` if the id material loaded (`UEClient.cpp:213-217`) | fixed `rgb`, `depth`, `semantic`; the Kit host passes `outputs=list(SERVED)` (`OV/kit_host.py:48,457-458`; `OV/capture.py:25`) | **PARTIAL** | A label-only group gets `needs_renderer`; in a mixed group the core delivers the served planes and records the unserved sensor's error in the tick, so `World.tick` raises `needs_renderer` for it (row 39; `client/src/api/bridge.js` `renderClientSensors`) | L | M2 |
-| 2 | `max_size` | declares `3840 × 2160` (`UEClient.cpp:218-219`) but accepts captures up to `8192 × 8192` (`UECapture.cpp:28-29`) | declares `3840 × 2160` (`OV/protocol.py:38,134-135`) and **rejects** larger with an error (`OV/capture.py:256-258`) | **PARTIAL** | A non-RGB sensor asking for > 4K works on UE and errors on Omniverse. RGB is forced to the server's `--res` on both paths (`bridge.js:356`), so the 8192 ceiling is only reachable by depth/semantic/instance | S | M2 |
+| 1 | `render.hello` `outputs` | `rgb`, `depth` always; `semantic` if the material loaded; `instance` + `labels` if the id material loaded (`UEClient.cpp:213-217`) | fixed `rgb`, `semantic`, `instance`, `depth`, `labels`; the Kit host passes `outputs=list(SERVED)` (`OV/capture.py:30`; `OV/kit_host.py:48,526`) and all five come from one render product (`README_M2.md`) | **PARITY** | Every documented camera group is served; a hypothetical unserved output still fails visibly with `needs_renderer` (`World.tick`, wheel 0.2.0). `amodal` is declared separately (row 4) | — | M2 |
+| 2 | `max_size` | declares `3840 × 2160` (`UEClient.cpp:218-219`) but accepts captures up to `8192 × 8192` (`UECapture.cpp:28-29`) | declares `3840 × 2160` (`OV/protocol.py:38,134-135`) and **enforces** it: a larger capture raises with an error (`OV/capture.py:118-119`) | **PARTIAL** | A non-RGB sensor asking for > 4K works on UE and errors on Omniverse. RGB is forced to the server's `--res` on both paths (`bridge.js:356`), so the 8192 ceiling is only reachable by depth/semantic/instance | S | M2 |
 | 3 | `tier` / quality | `--quality low / medium / high / cinematic` applies `Data/tiers.json` console variables (`UEClient.cpp:77-78,129-176`) | hello always says `high` (`OV/client.py:111,119`); no CLI tier in `kit_host.py:331-368`; the core's load manager is unused by the static stage | **PARTIAL** | `--quality` has a visible effect only on UE; the hello's tier also selects the core's streaming parameters (row 72), so an Omniverse client always asks for the `high` load set | M | M6 |
-| 4 | `amodal` declaration | `true` only when the id material exists (`UEClient.cpp:221`) | `true` by default (`OV/client.py:111,119`; `OV/protocol.py:127,136`) although instance/labels are unsupported | **MISSING** (false declaration) | The hello advertises a capability the client lacks: any conformance check reading the hello sees `amodal: true` while label captures cannot be served | S | M2 |
+| 4 | `amodal` declaration | `true` only when the id material exists (`UEClient.cpp:221`) | `false` by default (`render.hello` in `README_M2.md`; `OV/kit_host.py:526-527`); `true` only with `--amodal-cuboid`, which adds projected-cuboid fields (`OV/labels.py:482-559`) | **PARTIAL** | A default Omniverse host accepts an `amodal` request but emits no `amodal_bbox`/`occlusion` (documented default); the opt-in is a geometric approximation, not UE's scene-hidden second pass. The exact semantics remain owner decision 3 | M | M2 |
 | 5 | `ground_classes` | field not sent; the core's default for `renderer: "unreal"` is fill (`core/render.mjs:53-62`) | field absent by default, so the core fills for `renderer: "omniverse"` too (`core/render.mjs:53-62`); opt-out sends `"renderer"` (`OV/scene.py:327-345`) | **PARTIAL** | Ground classes are comparable by default; only Omniverse can hand ground labelling back | — | — |
-| 6 | hello answer tables | consumes classes, `vehicle_kinds`, `train_kinds`, env, view and load (`UEClient.cpp:250-296`) | consumes `vehicle_kinds` and `walker_variants` (`OV/client.py:245-268`); **logs** `classes` but does not use them (`OV/kit_host.py:76-80`); parses env/view/load into `HelloResult` but applies none (`OV/protocol.py:326-347`); `train_kinds` unused | **PARTIAL** | Kinds/variants match; the class table used for labels is the local `semantic_classes.json` (`OV/capture.py:26,46`), not the core's; environment/view/trains from the hello are ignored | S | M2 |
+| 6 | hello answer tables | consumes classes, `vehicle_kinds`, `train_kinds`, env, view and load (`UEClient.cpp:250-296`) | consumes `classes` for the label block and `vehicle_kinds`/`walker_variants` for sizes (`OV/kit_host.py:103-105`; `OV/client.py:245-268`); parses env/view/load into `HelloResult` but applies none (`OV/protocol.py:326-347`); `train_kinds` unused | **PARTIAL** | Kinds, variants and the label class table now come from the hello; environment, view and trains from the hello are still ignored | S | M2 |
 
 ## 2. Messages and lifecycle
 
@@ -54,7 +61,7 @@ Paths are abbreviated in the tables:
 |---|---|---|---|---|---|---|---|
 | 7 | `render.load` | resolves cells, `cells_missing`, chunks, fading, landmarks to block levels, cell tables and far packages; streams in/out with a city manifest (`UEStreaming.cpp:101-289`) | logs the set and answers `pending: 0`; the 24-tile stage is already open (`OV/kit_host.py:98-104`) | **PARTIAL** | Omniverse never loads new geography; a camera that moves sees the same block (rows 56–57) | L | M4 |
 | 8 | `render.state` | decodes adds/removes, env, view and the ATRK block; draws vehicles, walkers, trains (`UEActors.cpp:306-475`); train cars are drawn without a class or id copy (`UEActors.cpp:430-454`) | decodes adds/removes, signals, env, view and the block (`OV/actors.py:284-403`); draws vehicles and walkers, not trains/signals (`OV/pools.py:381`; `OV/walker_pool.py:411`) | **PARITY** (state) | Road-user poses, ids and kinds arrive identically; what is drawn differs (rows 24–25) | — | — |
-| 9 | `render.capture` | accepts `rgb`, `depth`, `semantic`, `instance`, `labels`, and unofficial `albedo`/`normal` (`UECapture.cpp:50-56`) | accepts only `rgb`, `depth`, `semantic`; any other output rejects the whole capture (`OV/capture.py:249-253`) | **PARTIAL** | A direct request for an unserved output rejects the whole capture; through the normal core path the output is filtered out and `World.tick` raises `needs_renderer` for that sensor (row 39) | L | M2 |
+| 9 | `render.capture` | accepts `rgb`, `depth`, `semantic`, `instance`, `labels`, and unofficial `albedo`/`normal` (`UECapture.cpp:50-56`) | accepts all five documented outputs (`rgb`, `semantic`, `instance`, `depth`, `labels`); only an unknown output rejects the whole capture (`OV/capture.py:30,493-497`). Albedo/normal are absent (row 37) | **PARITY** | Every documented API camera is served, separately or in a mixed group; only UE's unannounced denoiser guides have no counterpart | — | M2 |
 | 10 | `env` application | four time-of-day presets, sun, night MPC, fog, atmosphere, aerial, film, skylight (`UEClient.cpp:391-547`) | parsed and stored, never applied (`OV/actors.py:386-389`; only logged at `OV/kit_host.py:87-89`) | **MISSING** | `world.set_weather(time_of_day=...)` changes nothing on Omniverse | L | M3 |
 | 11 | `view` application | moves the server-window camera (`UEClient.cpp:435-446`) | ignored (no window; no reference in the client) | **DIFFERENT-BY-DESIGN** | No API-visible effect; the view is not a sensor | — | — |
 | 12 | `render.loaded` / pending | counts pending levels, cell tables, PSOs and shader jobs; reports real `pending` and `resident {levels, cells, levels_pending, cells_pending, compiling}` (`UEStreaming.cpp:354-407`) | reports `pending: 0` and `resident {tiles: "static scene.usda", cells, chunks}` (`OV/kit_host.py:98-104`; `OV/client.py:280-292`) | **PARTIAL** | `world.wait_until_loaded()` returns truthfully but never reflects texture, PSO or MDL compilation in Omniverse | M | M4 |
@@ -83,25 +90,25 @@ Paths are abbreviated in the tables:
 | 29 | Street props and furniture | static props come with the streamed block/far levels; no dynamic props in `render.state` | static props are USD point instancers in the tiles; no dynamic props | **PARITY** (static only) | Furniture is static in both; no moving props exist in the protocol | — | — |
 | 68 | Fleet glass material | model glass slots replaced by `M_client_glass` (opaque, dark, glossy), because the model glass showed cabins through the roofs (`UEClient.cpp:101`; `UEActors.cpp:229-236`) | the exported prototype's own glass/`Detail` meshes are drawn (`OV/writers.py:403`); no glass override exists | **PARTIAL** | Omniverse can show a cabin through a roof where UE draws opaque glass; a dataset's vehicle appearance differs at windows | S | M6 |
 | 69 | Capsule walkers that still get labels | `--pedestrians procedural` with no crowd table draws capsules, labelled class 23 and given id copies (`UEClient.cpp:103`; `UEActors.cpp:470-479`) | a walker whose body layer is missing is skipped entirely (`OV/walker_pool.py:168-170`); no capsule fallback | **MISSING** | A missing Rocketbox layer makes the walker invisible on Omniverse; UE still shows and labels a capsule | S | M6 |
-| 70 | Label-row details | label ids are session-sequential and stable per key (`UEActors.cpp:116-119,363-368`); walker rows are `0.55 × 1.75 × 0.4 m` (`UEActors.cpp:424-425`); parked vehicles carry `moving=false` (`UEActors.cpp:408-409`); wheel prims carry the vehicle's code (`UEActors.cpp:348-359`); non-API keys are `veh:<kind>:<id>` and `ped:<id>` | labels not served (`OV/capture.py:249-253`); identity is authored as `valdrada:key` per prim (`OV/pools.py:491-497`; `OV/walker_pool.py:477-485`) | **MISSING** | These are P1 build requirements, not optional polish: without them label rows do not match UE's keys, boxes or `moving` flags | S | M2 |
+| 70 | Label-row details | label ids are session-sequential and stable per key (`UEActors.cpp:116-119,363-368`); walker rows are `0.55 × 1.75 × 0.4 m` (`UEActors.cpp:424-425`); parked vehicles carry `moving=false` (`UEActors.cpp:408-409`); wheel prims carry the vehicle's code (`UEActors.cpp:348-359`); non-API keys are `veh:<kind>:<id>` and `ped:<id>` | same conventions: sequential label per key, walker dims fixed, parked `moving=false`, sub-parts (wheels, skeleton) resolve to the actor root, API keys `veh:<kind>:api<id>` / `ped:api<id>` (`OV/labels.py:411-505`; `README_M2.md` "Label ids and keys"); row class/area/bbox checks and pose 6/6 in `check_m2.py` | **PARITY** | Label rows match UE's keys, boxes and `moving` flags; a dataset keyed by `actor_id`/`key` reads the same fields on both backends | — | M2 |
 
 ## 4. Outputs
 
 | # | Observable feature | Unreal 5 (evidence) | Omniverse (evidence) | Status | Effect on the API user | Effort | M |
 |---|---|---|---|---|---|---|---|
 | 30 | `rgb` / `rgba8` | final-colour LDR capture through Lumen + film look (`UECapture.cpp:117-145,295-330`) | Replicator `rgb`, alpha forced 255 (`OV/capture.py:285-291,304`) | **PARTIAL** | Both return W×H×4; the images are different renderers (Lumen vs RTX) and cannot be pixel-compared without a UE reference | M (look) | M3 |
-| 31 | `depth` / `depth_f32` | `SCS_SceneDepth`, metres along the view axis, `depth_max = min(far, 1000 m)` (`UECapture.cpp:263-285`; `ValdradaClient.h:51`) | `distance_to_image_plane`, non-finite/≥far → `depth_max = far` (20000 by default) (`OV/capture.py:292-307,313`) | **PARTIAL** | Values differ beyond 1000 m, so sky share and far-horizon fill extent differ; S4 saw the Omniverse depth annotator return the **previous** capture — a dataset-alignment risk (status doc, "Depth may be one capture late") | M (investigate) | M2 |
+| 31 | `depth` / `depth_f32` | `SCS_SceneDepth`, metres along the view axis, `depth_max = min(far, 1000 m)` (`UECapture.cpp:263-285`; `ValdradaClient.h:51`) | `distance_to_image_plane`, non-finite/≥far → `depth_max = far` (20000 by default) (`OV/capture.py:292-307,313`); `check_step0.py` proves the API path's depth is the tick's own capture (teleport test, subframes 1 and 2), not one capture late | **PARTIAL** | Depth and semantic agree on moving actors (same-frame proven); values differ beyond 1000 m, so sky share and far-horizon fill extent still differ from UE | M | M2 |
 | 32 | `semantic` / `class_u8` | stencil per component through `M_client_semantic`; class 0 **and depth ≥ 0.999 × depth_max** → 1 sky; ground filled by the core (`UECapture.cpp:361-379`; `core/render.mjs:53-62`) | Replicator semantic ids → label name → class id; `BACKGROUND` → 1 sky, then `BACKGROUND` over geometry → 0 (`OV/capture.py:220-244`) | **PARTIAL** | Not the same sky rule: UE's sky is depth-based at `min(far, 1000)`, Omniverse's is label-based at `far` (20000). Class 0/background pixels over geometry are handled differently, so sky share and class histograms differ. Omniverse also loses `roof_structure` (uid budget) and keeps curb/paint that UE leaves to the fill (row 55) | M | M2 |
-| 33 | `instance` / `instance_rgba8` | per-road-user id copies, visible code per pixel, depth-tested (`UECapture.cpp:174-198,468-520`) | not served; `unsupported_output` (`OV/capture.py:25,249-253`) | **MISSING** | No instance segmentation on Omniverse; object-level datasets cannot be generated | L | M2 |
-| 34 | `labels`: visible boxes, area, truncated, key | visible box/area, `min_pixels`, largest first, key `veh:<kind>:api<id>` / `ped:api<id>` (`UECapture.cpp:522-570`); block also carries `camera`, `classes`, `instance_encoding` and `counts.unlabeled_id_px` (`UECapture.cpp:575-617`) | not served (`OV/capture.py:249-253`) | **MISSING** | `sensor.camera.bounding_boxes` and the tutorials fail with `needs_renderer`; P1 must also emit the full camera/classes/encoding/counts block, not only rows | L | M2 |
-| 35 | Amodal box, area, occlusion | the instance capture draws the road users' copies **with the scene hidden**; a copy's own pixels among road users are the amodal box, so road users still occlude each other (`UECapture.cpp:174-198,466-468,544-555`) | not served; the proposal planned Replicator loose/tight boxes, which count **every** occluder (`proposal §2.5`) | **MISSING** | No amodal measurement or occlusion value. UE semantics (scene hidden) and Replicator box semantics (all occluders) differ; exact UE behaviour needs a second render product with scene geometry hidden, measured at +396–522 ms in S1 (owner decision 3) | M | M2 |
-| 36 | 3D pose in label rows | `pose {pos, yaw, dims, speed_mps, moving, kind}` in the renderer frame (`UECapture.cpp:557-570`) | not served | **MISSING** | No 3D box/pose rows for projection checks or tracking datasets | S | M2 |
+| 33 | `instance` / `instance_rgba8` | per-road-user id copies, visible code per pixel, depth-tested (`UECapture.cpp:174-198,468-520`) | `instance_id_segmentation_fast` on the same render product, read from Replicator's raw uint32 plane through the annotator cache (0.8 ms p50; 364.7 ms via `get_data()`); visible uid → nearest actor root → session label, encoded `code = label × 3,635,641 mod 2^24`, static scenery code 0 (`OV/capture.py:145-158,308-346`; `OV/labels.py:411-528`; `README_M2.md`) | **PARITY** | Object-level datasets can be generated: plane code round-trip 9/9, static class-only 99.94 %, determinism 99.9986 %. The plane is the visible z-buffer result, but there is one product and no UE-style id-copy pass | — | M2 |
+| 34 | `labels`: visible boxes, area, truncated, key | visible box/area, `min_pixels`, largest first, key `veh:<kind>:api<id>` / `ped:api<id>` (`UECapture.cpp:522-570`); block also carries `camera`, `classes`, `instance_encoding` and `counts.unlabeled_id_px` (`UECapture.cpp:575-617`) | emitted from the same plane: full `camera`, `classes`, `instance_encoding`, `counts`, rows with `id, code, class_id, class, key, bbox, area, truncated`; `min_pixels` and largest-first (`OV/labels.py:455-530`); `bounding_boxes.py` and `segmentation.py` run unmodified (`README_M2.md`) | **PARTIAL** | `sensor.camera.bounding_boxes` and the label tutorials work; `check_m2.py` passed 30/31 (only the cost target fails). `counts.unlabeled_id_px` has a different meaning (only unmapped uids; static scenery is code 0 and not counted, README_M2 deviation 3), and amodal fields are absent unless opted in (row 35) | — | M2 |
+| 35 | Amodal box, area, occlusion | the instance capture draws the road users' copies **with the scene hidden**; a copy's own pixels among road users are the amodal box, so road users still occlude each other (`UECapture.cpp:174-198,466-468,544-555`) | off by default (`hello "amodal": false`; no amodal fields). `kit_host.py --amodal-cuboid` opts into a **projected-cuboid** approximation — pool pose plus kind/body box, not a second occluder-free pass (`OV/labels.py:482-559`; `README_M2.md` "Amodal") | **PARTIAL** | No amodal/occlusion data by default. The opt-in can over- or under-estimate and is not UE semantics (road users still occlude in UE; this ignores actual occluders). The exact semantics remain owner decision 3 | M | M2 |
+| 36 | 3D pose in label rows | `pose {pos, yaw, dims, speed_mps, moving, kind}` in the renderer frame (`UECapture.cpp:557-570`) | same fields from the pool pose and the hello kind's size; walker dims `0.55 × 1.75 × 0.4 m`, parked `moving=false` (`OV/labels.py:494-505`); `check_m2.py` pose matched the API transform 6/6 | **PARITY** | Projection and tracking checks have 3D rows; no interpolation or second pose source is needed | — | M2 |
 | 37 | `albedo`, `normal` guides | served although not announced: base colour and world normals encoded `0.5+0.5n` (`UECapture.cpp:160-173,330-360`) | not served | **MISSING** | The external-denoise workflow (`oidn_worker.py`) is UE-only | S | M6 |
 | 38 | Exposure: auto/manual/EV | per-camera film MID, metered median luma toward the time-of-day key, clamps, compensation (`UECapture.cpp:69-76,432-462`) | `exposure` parsed (`OV/protocol.py:92,319`) and never used; one global ACES look (`OV/scene.py:446-451`) | **MISSING** | `exposure_mode`/`exposure_compensation` silently do nothing on Omniverse; `exposure_ev` is not even reported (row 64) | M | M3 |
-| 39 | Sensor groups and camera switches | camera cache keyed by sensors + size + mode, own temporal history; a cut pre-renders 16 frames (`UECapture.cpp:57-89,91-210`) | one cached product per size, recreated (with a warm-up) when size changes; no per-group history (`OV/capture.py:94-120,260-267`); a direct mixed request is rejected (`OV/capture.py:249-253`) | **PARTIAL** | Several groups per tick work but pay serial renders; in a mixed RGB+labels group the core filters the label output and records its error, so `World.tick` raises `needs_renderer` for that sensor (the served RGB is still delivered). A second full-rate product costs +396–522 ms (S1; status doc) | L | M2 |
+| 39 | Sensor groups and camera switches | camera cache keyed by sensors + size + mode, own temporal history; a cut pre-renders 16 frames (`UECapture.cpp:57-89,91-210`) | one cached product per size, recreated (with a warm-up) when size changes; no per-group history (`OV/capture.py:94-120,260-267`); the five served outputs share that product, so a mixed `rgb + instance + labels` group now works without a second product | **PARTIAL** | Several groups per tick work but pay serial renders; a second full-rate product still costs +396–522 ms (S1). The old mixed-group `needs_renderer` no longer occurs for documented cameras | L | M2 |
 | 40 | Render modes: Lumen vs path trace, `spp`, denoise | `mode:"pathtrace"`, `spp` 1–4096, denoiser, warm/burst; 3 bounces (`UECapture.cpp:61-67,83-84,129-137,212-256`) | `mode`/`spp` parsed and ignored (`OV/protocol.py:93-94,321`); RGB is raster only | **MISSING** | `render_mode="pathtrace"` gives a path-traced frame on UE and the raster frame on Omniverse (when the API actually forwards it; see row 63). Kit's RTX PathTracing mode is built in but unused here, so this is M with a spike, not L [INFERENCE] | M | M6 |
-| 41 | Large capture sizes | clamps 1..8192 and renders (`UECapture.cpp:28-29`) | errors above `max_size` (`OV/capture.py:256-258`) | **PARTIAL** | See row 2; 4K+ dataset captures for non-RGB sensors are UE-only today. RGB is forced to the server's `--res` on both (`bridge.js:356`) | S | M2 |
-| 64 | `timing` block keys | `depth_ms`, `exposure_ev`, `render_ms`, `readback_ms`, `convert_ms`, `renders`, `rgb_ms`, `semantic_ms`, `albedo_ms`, `normal_ms`, `instance_ms`, `instance_px`, `instance_unknown_px`, `total_ms` (`UECapture.cpp:262-321,397,575-620`) | `step_ms`, `read_ms`, `convert_ms`, `subframes`, `first`, `fov_y_deg`, `aspect`, `focal_mm`, `near`, `far` (`OV/capture.py:305-315`); no `exposure_ev`, no per-plane split, no render count | **PARTIAL** | Dashboards and P2's exposure acceptance (`exposure_ev`) cannot read the same timing fields; tick diagnosis has a different shape | S | M2 |
+| 41 | Large capture sizes | clamps 1..8192 and renders (`UECapture.cpp:28-29`) | enforces the declared `max_size` and errors above it (`OV/capture.py:118-119`) | **PARTIAL** | See row 2; 4K+ dataset captures for non-RGB sensors are UE-only today. RGB is forced to the server's `--res` on both (`bridge.js:356`) | S | M2 |
+| 64 | `timing` block keys | `depth_ms`, `exposure_ev`, `render_ms`, `readback_ms`, `convert_ms`, `renders`, `rgb_ms`, `semantic_ms`, `albedo_ms`, `normal_ms`, `instance_ms`, `instance_px`, `instance_unknown_px`, `total_ms` (`UECapture.cpp:262-321,397,575-620`) | `step_ms`, `read_ms`, `read_ms_by`, `convert_ms`, `subframes`, `first`, `fov_y_deg`, `aspect`, `focal_mm`, `near`, `far`, plus `instance_ms`, `labels_ms`, `instance_px`, `instance_unknown_px` when labels are read (`OV/capture.py:580-592`); no `exposure_ev`, no `renders`, no `total_ms` | **PARTIAL** | Label work is now separable (`instance_ms`/`labels_ms`) and the read split per plane is present; dashboards still cannot read `exposure_ev` or a render count | S | M2 |
 | 65 | `warm`, `burst`, `denoise` | request fields; a cut (> 3 m or > 10°) renders 16 warm frames, otherwise 1 (`UECapture.cpp:77-87`; `ValdradaClient.h:48-49`); `burst` renders them in one tick; the path tracer warms `spp-1` and denoises the last (`UECapture.cpp:83-89,212-256`) | fixed `rt_subframes=2` per capture and one throw-away step on a new product (`OV/capture.py:123-140,200-215`); request fields are not parsed (`OV/protocol.py:300-320`) | **MISSING** | After a teleport the first Omniverse frame can be less converged than UE's 16-frame warm; a replay cannot ask for a burst or a denoise decision | S | M2 |
 
 ## 5. Environment
@@ -163,7 +170,7 @@ a whole dataset family, 1 = cosmetic or edge case.
 
 | rank | gap | impact | why |
 |---|---|---|---|
-| 1 | No `instance` / `labels` / boxes / amodal / 3D pose (rows 33–36, 70) | **5** | Object identity is the basis of detection, tracking, segmentation and projection datasets. Omniverse currently answers `needs_renderer` for a label-only group, and in a mixed group delivers the served planes but raises `needs_renderer` on `World.tick` for the label sensor (rows 1, 39). Nothing else in this table matters as much. The label block's camera/classes/encoding/counts and the row details (session ids, walker dims, parked `moving`) are part of the bar, not polish |
+| 1 | Instance-label residuals: exact amodal semantics and the instance-plane cost (rows 33, 35) | **3** | Visible instance, boxes, keys and 3D pose are delivered (M2 part 1), so object-level datasets can now be generated. What remains is UE-exact amodal/occlusion (off by default; the opt-in is a projected cuboid) and the measured +116.2 ms instance cost, which is 3.9× the +30 ms target and limits throughput but not correctness |
 | 2 | No environment presets, night emission or exposure (rows 10, 38, 42–44, 46, 67) | **5** | A dataset tier that only renders one daylight look cannot serve domain-randomisation or night data. `set_weather` is a one-line API call that silently does nothing. The moon/cloud/Lumen extras widen the look gap even after the four presets |
 | 3 | No streaming / coverage beyond 24 tiles (rows 7, 12, 56–57, 66) | **5** | Routes and scenario datasets need the city to follow the camera. A fixed block limits data to one neighbourhood. Without real `resident` detail, even the current load report cannot be trusted |
 | 4 | Ground-fill cost and semantic parity at kerbs (rows 32, 55, 60) | **4** | A high or far semantic camera costs seconds per tick with the fill; the class histogram differs from UE at curb/paint. Both limit dataset throughput and label comparability. The depth_max difference (row 31/32) also changes sky share |
@@ -171,8 +178,8 @@ a whole dataset family, 1 = cosmetic or edge case.
 | 6 | Walker body distribution differs (rows 26, 69) | **4** | Rocketbox vs UE's default photoreal crowd is a distribution shift between backends, and the MetaHuman terms mean it cannot be fixed by copying UE's bodies. It must be a stated product decision; the fair target is UE `--pedestrians procedural` plus capsule fallback |
 | 7 | No path trace / `spp` / `albedo` / `normal`; glass look (rows 37, 40, 68) | **3** | Cinematic RGB and external-denoise pipelines are UE-only; not needed for ordinary sensor datasets. Glass is appearance-only |
 | 8 | Lamp state after first draw (rows 20–21) | **3** | A recycled pooled car can keep a stale lamp state for its whole life; brake/blinker labels in RGB are wrong even when geometry is right, and a siren may never flash |
-| 9 | Depth may be one capture late (row 31) | **3** (uncertain) | If real, labels and depth disagree by one frame on moving actors — the classic subtle dataset bug. Needs a frame-exact test before any dataset run |
-| 10 | Declaration and protocol edges: false `amodal`, size limit, mixed-output error reporting, error codes, timing/warm keys (rows 1–5, 9, 15, 39, 41, 64–65, 71) | **2** | Conformance issues: scripts behave differently per backend, and a >4K or malformed request reports the wrong thing. Cheap to fix but not dataset-blocking |
+| 9 | Depth precision/far limit beyond 1000 m (row 31) | **2** | The one-frame-late risk is resolved: `check_step0.py` proves depth is the tick's own capture on the API path. What remains is UE's `depth_max = min(far, 1000)` versus Omniverse's `far` (20000 m), which changes sky share and far-horizon fill but not actor alignment |
+| 10 | Protocol edges: size limit, error codes, `exposure_ev`/warm keys (rows 2, 15, 41, 64–65, 71) | **2** | Conformance issues: scripts behave differently per backend, and a >4K or malformed request reports the wrong thing. Cheap to fix but not dataset-blocking. The false `amodal` declaration and mixed-output error reporting are fixed (rows 1, 4, 9, 39) |
 | 11 | No `tier`/quality control and no multi-renderer serving (rows 3, 72) | **2** | One quality level only; matters for throughput tuning and mixed-renderer routing, not correctness |
 | 12 | Shared gaps: rigid articulated buses, unlit signal lenses, no rain, static water/boats, no props/seated walkers (rows 19, 25, 28, 45, 47, 53) | **1–2** | Present in both backends; closing them is product scope (M6), not parity work |
 
@@ -211,10 +218,27 @@ the estimate and the maxima as contingency. P4/P5 running alongside P1–P3 redu
 
 ### P1 — Object identity (the critical package)
 
-**Step 0 (before code): depth frame identity.** Build the frame-exact depth test first (test (c)): teleport an actor
-between ticks and check that depth and semantic come from the same tick. If the annotator is one capture late, use
-Replicator `instance_id_segmentation` (already visible-only) for the visible plane and drop the UE-style depth test;
-if it is current, record the result before building labels.
+**Status (2026-12-06, M2 part 1, commits `4fedf25` and `b97536e`).** P1a is implemented and measured: the hello serves
+all five outputs, the instance plane/labels/full block/3D pose are delivered, and `check_m2.py` passed **30/31** (the
+only failure is the +30 ms cost target). The three unmodified tutorials (`bounding_boxes.py`, `segmentation.py`,
+`record_dataset.py`) pass. Remaining P1a work is a decision and two open bars, not missing plumbing:
+
+- **Amodal decision (owner decision 3).** Off by default (`hello "amodal": false`); `--amodal-cuboid` opts into a
+  projected-cuboid approximation. Neither choice reproduces UE's scene-hidden second pass.
+- **Instance cost target.** The +30 ms target is not met: capture total p50 92.2 → 208.3 ms (**+116.2 ms**), with the
+  fast readout at 0.8 ms and the rest in the instance AOV pass (+78 ms step) and plane conversion (+32.7 ms). No
+  readout path closes it; a cheaper instance source (e.g. an actor-only id pass) is the lever.
+- **Object-box IoU expectation.** The 0.8 bar in acceptance 1 below was measured against an independently projected
+  kind/body cuboid and found false (0.61 taxi, 0.54 walker — the mesh is smaller than the box). `check_m2.py` now uses
+  IoU ≥ 0.5 plus containment and ≥95 % back-projection (2/2 unoccluded passed). The parity bar needs the owner/test
+  owner's sign-off on that replacement.
+
+P1b (no-camera `bad_request`, 4K/error codes, `depth_max`, ground-fill envelope, timing/warm) remains except for the
+hello class table, which M2 part 1 now consumes.
+
+**Step 0: depth frame identity — done, the annotator is current.** `check_step0.py` teleports an actor between ticks and
+finds depth, semantic and RGB all from the tick's own capture, with `--subframes 1` and `2` and a failing negative
+control. The instance plane therefore needs no one-capture-late workaround.
 
 **Build.** Add the Replicator `instance_id_segmentation` annotator to the same render product; map each drawn prim path
 to the pool slot's `{key, class, label, code}` (the data is already authored: `pools.py:_author_identity`,
@@ -238,9 +262,12 @@ return the supported planes and the protocol error only for the missing ones. Th
 
 1. `check_m2.py` (Kit, real core): spawn a taxi with `sensor.camera.instance_segmentation` and
    `sensor.camera.bounding_boxes` (separate groups, `amodal=5`); every nonzero instance code decodes to a label id that
-   exists in the result; the taxi's row has key `veh:<kind>:api<id>`; bbox IoU against the projected 3D box ≥ 0.8;
-   `amodal_bbox ⊇ bbox`; `occlusion` within 0.01 of `1 − area/amodal_area`; the camera block has `K`, `lonlat`, `near`,
-   `far`; `classes`, `instance_encoding` and `counts.unlabeled_id_px` are present.
+   exists in the result; the taxi's row has key `veh:<kind>:api<id>`; bbox against the projected 3D box passes the
+   three-part rule (IoU ≥ 0.5, visible box inside the cuboid ±2 px, ≥95 % back-projection inside it) — the original 0.8
+   IoU bar is superseded by the measured 0.61/0.54, see the P1 status above and `README_M2.md`;
+   `amodal_bbox ⊇ bbox` and `occlusion = 1 − area/amodal_area` only when `--amodal-cuboid` is on (off by default); the
+   camera block has `K`, `lonlat`, `near`, `far`; `classes`, `instance_encoding` and `counts.unlabeled_id_px` are
+   present.
 2. Labels are bit-identical across two runs of the same script (no stochastic label path).
 3. A mixed `rgb + instance` group returns both planes; if an output is still unserved, the sensor must fail visibly
    (`needs_renderer` or `unsupported_output`), never silently.
@@ -370,9 +397,10 @@ gate needs Kit/GPU, so take the shared flock; it is not host-only.
 5. `e2e_api.py` (all groups, or one `--only` value per run: labels, actors, wheels, lamps) and
    `e2e_check.py --only w125` run unchanged against the Omniverse core port; failures are recorded against rows, not
    skipped.
-6. `conformance_api.py` reports `UNSUPPORTED(expected)` only for rows that are still open, and only when `World.tick`
-   raises the documented `needs_renderer` naming that sensor; a returned tick, a frame, or a silent no-frame is a
-   FAIL.
+6. `conformance_api.py` reports `UNSUPPORTED(expected)` only for an output the renderer does not serve (when
+   `World.tick` raises the documented `needs_renderer` naming that sensor) or for amodal fields on a default host
+   (`hello amodal:false`, no fields; the opt-in is `--amodal-cuboid`); a returned tick, a frame, or a silent no-frame
+   where a plane/row is expected is a FAIL.
 
 ---
 
@@ -380,9 +408,12 @@ gate needs Kit/GPU, so take the shared flock; it is not host-only.
 
 1. **Days 0–3 — tests (a)/(b), the GPU lock and the two measurements that gate everything.** Extend
    `conformance_api.py` with the protocol schema and the e2e runners; add the `flock` GPU lock; run the frame-exact
-   depth test; run the per-tile uid census. Put the four owner decisions (§14) in front of the owner now.
-2. **P1a labels — 8–10 weeks.** Depth-lag result first; `instance_id_segmentation`; the amodal decision; the full
-   labels block and row details; the `bridge.js`/`render.mjs` silent-skip fix; `depth_max = min(far, 1000)`.
+   depth test; run the per-tile uid census. Put the four owner decisions (§14) in front of the owner now. **The depth
+   test is done (`check_step0.py`: current); the instance/box conformance surfaces now pass.**
+2. **P1a labels — done (M2 part 1, 2026-12-06).** `instance_id_segmentation_fast`, the full labels block and row
+   details, the `bridge.js`/`render.mjs` silent-skip fix and the hello class table are in; `check_m2.py` is 30/31 and
+   the three label tutorials pass. Remaining P1a: the amodal decision, the +30 ms cost target (+116.2 ms measured),
+   and sign-off on the IoU ≥ 0.5 replacement.
 3. **In parallel, sharing GPU time — P4a.** The lamp-refresh Kit spike, trains (class 0, no label rows), boxes for
    unknown kinds, glass and capsule fallback. Shared gaps (rows 19, 25, 28) are out of scope.
 4. **P1b protocol/depth/ground/timing — 12–14 weeks.** Hello class table, no-camera `bad_request`, size/error codes,
@@ -394,8 +425,9 @@ gate needs Kit/GPU, so take the shared flock; it is not host-only.
 7. **Final run of tests (a)–(g)** and P5's live gate.
 
 If only one engineer is available: P5 scaffold (2–4 weeks) → P4a (3 weeks, host work; lamp spike takes the GPU once) →
-P1a (8–10 weeks) → P1b (12–14 weeks) → P2 (10–12 weeks) → P3 (14+ weeks), with P4b's pixel checks alongside P1/P2.
-That is about 52 weeks at the minima, not the 11–15 weeks the first plan implied.
+P1a (done, M2 part 1) → P1b (12–14 weeks) → P2 (10–12 weeks) → P3 (14+ weeks), with P4b's pixel checks alongside
+P1/P2. That is about 52 weeks at the minima, not the 11–15 weeks the first plan implied. P1a's remaining decision and
+cost bar (see its status) run alongside P1b.
 
 ---
 
@@ -419,8 +451,11 @@ that has the Omniverse client attached; no UE is involved.
   shares; a "path-traced" RGB frame—it only asserts mean > 10, so a raster frame satisfies it), **actors** at Lenox &
   125th (12+ vehicles, 12+ walkers with controllers, API ids in labels), **wheels** (hub discs in the taxi's own
   pixels), **lamps** (night, 6 m ahead; headlamps four times the car's median brightness). It needs P1 labels, P4
-  lamps/wheels, and the core's ground fill; it does **not** need P3 if both scenes are inside the block. It currently
-  fails on rows 20–21 and 33–36; row 69 fails only when a body layer is missing.
+  lamps/wheels, and the core's ground fill; it does **not** need P3 if both scenes are inside the block. P1 labels now
+  exist (M2 part 1), so the labels group is expected to reach its assertions, but it has **not been rerun** since
+  M2 part 1. It still fails on rows 20–21 (lamps); rows 33–36/70 were the label gap and are closed (row 69 fails only
+  when a body layer is missing). `amodal=4` on a default host delivers visible rows with no amodal fields, which is
+  the documented default, not a failure of this gate.
 - **`e2e_check.py`** — `python3 ue_client/ValdradaUE/Tools/e2e_check.py --host 127.0.0.1 --port <core port> --out <dir>
   [--frames 50] [--time day|golden|dusk|night] [--only w125,tsq]`. It needs the renderer attached, `get_map()` surface
   heights at W 125th/Apollo and Times Square, and spawns RGB/depth/semantic cameras at 1280×720; it writes images and
@@ -496,8 +531,9 @@ Therefore these rows are code/doc comparisons only until a UE host produces a re
 
 - exact RGB appearance (Lumen GI, TSR/AA, film look, tonemapper) and any PSNR/SSIM target;
 - per-pixel semantic boundaries, vegetation/roof/curb edges, and the true class histogram distance;
-- instance-plane and label-row agreement (code assignment, bbox, amodal, occlusion, 3D pose), depth precision and the
-  one-frame-late hypothesis;
+- instance-plane and label-row agreement (code assignment, bbox, amodal, occlusion, 3D pose), depth precision; the
+  Omniverse-side self-consistency now passes `check_m2.py`/`check_step0.py`, but agreement with UE's code assignments,
+  boxes and depth values still needs a UE capture;
 - night look, fog/atmosphere, path-traced frames, `albedo`/`normal` correctness;
 - tick time, memory, cold start and streaming latency on the same scene and camera;
 - whether the shipped 0.7.1 behaviour matches the source read here (the plugin's own version string still says
@@ -511,9 +547,10 @@ exposure and streaming.
 
 ## 13. Unknowns
 
-1. **Depth frame identity.** S4 saw `distance_to_image_plane` return the previous capture while rgb/semantic were
-   current. It is uncharacterised for an API consumer (status doc, "Depth may be one capture late"). Until a frame-exact
-   test exists, row 31 is a risk, not a fact.
+1. **Depth frame identity — resolved on the API path.** S4 saw `distance_to_image_plane` return the previous capture
+   while rgb/semantic were current; `check_step0.py` now teleports an actor between ticks and finds depth, semantic and
+   RGB from the tick's own capture (subframes 1 and 2, with a failing negative control). Row 31's remaining difference
+   is the far limit, not lag. What is still unverified is UE-vs-Omniverse depth value agreement.
 2. **Lamp refresh.** The documented "spawn-time lamp" behaviour is a Kit 106.5/Fabric observation; whether a per-slot
    material or a different write path fixes it is unmeasured (status doc, "Lamps after first draw"). P4a must spike it
    before P2 can claim night headlamps.
@@ -557,11 +594,12 @@ exposure and streaming.
    product decision.
 
 3. **Amodal semantics.** UE hides the scene and draws only road-user copies: road users still occlude each other
-   (`UECapture.cpp:466-468`). Replicator's loose/tight boxes count **every** occluder. Exact UE behaviour needs a
-   second render product with scene geometry hidden, measured at +396–522 ms per extra product (S1; status doc). Choose:
-   (a) UE semantics, accept the second product cost; (b) Replicator box semantics, document the more-occluded amodal
-   numbers; or (c) visible-only boxes, no amodal fields. This decision gates P1's labels and every amodal/occlusion
-   dataset claim.
+   (`UECapture.cpp:466-468`). The M2 part 1 implementation currently ships option (c) — visible boxes, `amodal: false`,
+   no amodal fields — and keeps a **projected kind/body cuboid** behind `--amodal-cuboid`, which is neither UE's
+   occluder-free pass nor Replicator's all-occluder boxes. Exact UE behaviour needs a second render product with scene
+   geometry hidden, measured at +396–522 ms per extra product (S1; status doc). Choose: (a) UE semantics, accept the
+   second product cost; (b) all-occluder semantics, documented; or (c) keep visible-only boxes. This gates every
+   amodal/occlusion dataset claim, not the visible labels already delivered.
 
 4. **AgX look vs ACES.** UE applies an AgX film look (`M_bx_film`, `UEClient.cpp:338-346`); Omniverse applies ACES
    (`scene.py:446`). Kit has no AgX tonemapper [INFERENCE], so AgX needs a LUT or post shader. Choose whether

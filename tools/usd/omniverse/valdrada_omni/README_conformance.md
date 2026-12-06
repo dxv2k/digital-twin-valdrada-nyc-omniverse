@@ -14,6 +14,18 @@ Classification used below:
   against the core's records rather than inferred from a missing image.
 - **(d) harness**: the runner itself (timeouts, shortened documented arguments, output directories).
 
+> **Superseded for the instance and label outputs (M2 part 1, commits `4fedf25` and `b97536e`).**
+> This run predates M2 part 1 and is kept as the pre-M2 conformance record. At the time the hello served only
+> `rgb`, `depth` and `semantic`; it now serves `rgb`, `semantic`, `instance`, `depth` and `labels` from one render
+> product, with `amodal: false` by default. `check_m2.py` passed 30/31 (the one failure is the +116.2 ms
+> instance-cost target, not a missing output) and the unmodified `bounding_boxes.py`, `segmentation.py` and
+> `record_dataset.py` tutorials pass; see `README_M2.md`. **F1 and F4 below no longer describe the current client.**
+> Re-run against an M2 part 1 host: `conformance_api.py` (instance and bounding boxes must PASS; amodal reports
+> `UNSUPPORTED(expected)` only while the hello says `amodal:false`), `bounding_boxes.py`, `segmentation.py`,
+> `record_dataset.py`, `intersection_120_amsterdam.py` and `benchmark.py`. The rgb/depth/semantic measurements and the
+> findings F2 (weather, M3), F3 (first-frame, since fixed by `check_step0.py`'s settle render) and the performance
+> observations remain the record of this pre-M2 session.
+
 ## Session
 
 Machine: RTX 3090 24 GB, 62 GB RAM, 12 CPUs, Linux 6.8.0-149. Image `valdrada-omniverse:4.5.0` (Isaac Sim 4.5 /
@@ -65,8 +77,9 @@ The container and the core were stopped at the end of the run (commands at the b
 
 `tools/usd/omniverse/valdrada_omni/conformance_api.py` (new in this run) exercises each Annex A.2 surface once. It
 prints one line per surface and exits non-zero only on a real FAIL. The matrix below was printed by the pre-fix
-script, which accepted the core's timing-row error without requiring the tick to raise; the current script requires
-the raise (see F1). Against this session:
+script, which accepted the core's timing-row error without requiring the tick to raise; the current script instead
+expects the two instance/box surfaces to PASS and reserves `UNSUPPORTED(expected)` for amodal fields on a default
+host. Against this pre-M2 session:
 
 ```text
 PASS                   Client
@@ -122,10 +135,11 @@ Exit 0, wall 90 s.
 | camera attribute `image_size_x/y` | **PASS** | semantic 640x360; raw plane is exactly 640*360 bytes. RGB still renders at the server's 1280x720, as documented |
 | camera attribute `sensor_tick` | **PASS** | 0.2 s with dt 0.05 delivered 3 frames in 12 ticks, not one per tick |
 
-The current script marks the two unsupported rows `UNSUPPORTED(expected)` only when `World.tick` raises
-`ValdradaError('needs_renderer')` naming that camera (and no frame arrives); a returned tick, a frame, a silent
-no-frame, or another code is a FAIL. The two lines above came from the pre-fix script, which accepted the core's
-timing-row error alone; they are expected to reproduce after the core fix but are unverified until a rerun.
+The two `UNSUPPORTED` lines above are the pre-M2 result. On an M2 part 1 host the current script expects both surfaces
+to PASS: a camera with the instance output must deliver the plane and rows, and `bounding_boxes` must deliver the
+labels block and rows (including the parked probe actor). Its only remaining `UNSUPPORTED(expected)` is amodal fields
+while the hello says `amodal: false`; a returned tick without the plane/rows, a silent no-frame, or another error code
+is a FAIL. Both PASSes are unverified until the re-run listed at the top.
 
 Additional visual evidence for the semantic plane (not part of the 17 rows; saved separately): 1280x720, ids 0..33,
 shares building 2 = 325,164 px (35.2 %), road 3 = 271,850 (29.5 %), sidewalk 4 = 95,150 (10.3 %), vegetation 17 =
@@ -134,10 +148,11 @@ coherent classes with no void regions (`/tmp/omni_qa/semantic_palette.png`, `sem
 
 ## Per-script results
 
-**Every result in this table predates the core fix described in F1/F4.** The `EXPECTED-AFTER-FIX` notes state what a
-rerun should produce on this Omniverse build (pre-M2); they are not measured. Each script was run from its own
-directory so the documented default `--out _out/<name>` lands there. Only the documented arguments were added, plus
-`--port 2050`; `$QA=/tmp/omni_qa`, `$REPO=/media/ubuntu_data/self-project/valdrada`, and every command used:
+**Every result in this table predates the core fix described in F1/F4 and M2 part 1.** The `EXPECTED-AFTER-FIX` notes
+state what a rerun should produce on the M2 part 1 build (instance/boxes now served); they are not measured. Each
+script was run from its own directory so the documented default `--out _out/<name>` lands there. Only the documented
+arguments were added, plus `--port 2050`; `$QA=/tmp/omni_qa`, `$REPO=/media/ubuntu_data/self-project/valdrada`, and
+every command used:
 
 ```bash
 ~/.local/bin/uv run --no-config --no-project --with numpy --with pillow python -u "$REPO/<script>"
@@ -158,8 +173,13 @@ directory so the documented default `--out _out/<name>` lands there. Only the do
 | 11 | `examples/tutorials/first_steps.py --port 2050` | 0 | 105 s | `day.png`, `golden.png`, `dusk.png`, `night.png`, `rain.png` | Correct shapes and the five conditions are named, but every image is daylight; `night.png` is not night -> **F2 (a)** expected M3. |
 | 12 | `examples/tutorials/record_dataset.py --port 2050 --frames 1 --every 4 --warmup 0.2 --vehicles 2 --walkers 2` | **124** | 120 s | empty `rgb/ semantic/ instance/ depth/` dirs | This run: blocked on `queues[k].get()` line 135 for the never-delivered instance image, which follows the delivery contract; core-caused (**F4 (c)**). Exit 124 is the runner's own timeout **(d)**. **EXPECTED-AFTER-FIX:** the first tick raises `ValdradaError('needs_renderer')` instead of blocking. Unverified until rerun. |
 | 13 | `examples/tutorials/segmentation.py --port 2050` | **1** | 172 s | none | This run: `KeyError: 'instance_segmentation'` at line 55 -> **F1 (a)** expected M2. **EXPECTED-AFTER-FIX:** the first tick raises `ValdradaError('needs_renderer')` naming the instance camera. Unverified until rerun. |
-| 14 | conformance script (above) | 0 | 90 s | none; prints the matrix | Pre-fix script: 15 PASS, 0 FAIL, 2 UNSUPPORTED(expected). The current script asserts the raise; unverified until rerun. |
+| 14 | conformance script (above) | 0 | 90 s | none; prints the matrix | Pre-fix script: 15 PASS, 0 FAIL, 2 UNSUPPORTED(expected). On M2 part 1 the two surfaces become PASS and only amodal remains `UNSUPPORTED` on a default host; unverified until rerun. |
 | 15 | semantic probe (extra, inline script) | 0 | 6.4 s | `semantic_palette.png`, `semantic_ids.png` | Correct semantic plane; class shares above. Not one of the required scripts. |
+
+**Superseded expectation:** rows 3, 5, 7, 12 and 13 say a rerun should fail with `needs_renderer` naming the
+instance/boxes camera. On M2 part 1 that is wrong: those outputs are served, so the scripts should deliver planes/rows
+and run to the end (`check_m2.py` measured 30/31 and the three label tutorials). A rerun that still raises
+`needs_renderer` is a FAIL of the M2 contract, not an expected gap.
 
 The documented arguments used to shorten the long-running examples were chosen only to bound wall time; the failures
 are reached on the first instance/box frame regardless. `quickstart` used its default 60 frames;
@@ -210,10 +230,16 @@ Every produced PNG was opened and checked visually; the representative frames:
 
 ## Failures
 
-### F1. Instance segmentation and bounding boxes are not served (a, expected M2)
+### F1. Instance segmentation and bounding boxes were not served (a, pre-M2; superseded by M2 part 1)
 
-The Omniverse hello advertises only `rgb`, `depth`, `semantic`
-(`tools/usd/omniverse/valdrada_omni/kit_host.py`, `SERVED = ("rgb", "depth", "semantic")`). The core rejects a capture
+**Superseded (2026-12-06, commits `4fedf25`, `b97536e`):** the Omniverse hello now serves `instance` and `labels`, and
+`check_m2.py` passed 30/31 with the unmodified `bounding_boxes.py`, `segmentation.py` and `record_dataset.py`
+tutorials. The current `conformance_api.py` expects both surfaces to PASS (plane and rows delivered); it keeps
+`UNSUPPORTED(expected)` only for amodal fields on a default (`amodal:false`) host. The text below is the pre-M2 record.
+
+At the time of this run the Omniverse hello advertised only `rgb`, `depth`, `semantic`
+(`tools/usd/omniverse/valdrada_omni/kit_host.py`, `SERVED = ("rgb", "depth", "semantic")`; now
+`("rgb", "semantic", "instance", "depth", "labels")`). The core rejects a capture
 whose outputs no renderer serves (`core/api/render.mjs:420`, `needs_renderer`) and maps a renderer's
 `unsupported_output` to the same code (`render.mjs:446`).
 
@@ -225,11 +251,11 @@ Manifestations in this run:
 - `bounding_boxes.py`: boxes key absent after 40 ticks, `KeyError` at line 101.
 - `record_dataset.py`: blocks forever at `queues[k].get()` line 135; killed by the harness after 120 s.
 - `benchmark.py` (pre-fix): in the mixed group the served rgb+semantic planes were returned and the instance plane
-  was silently dropped; frame counts 2/3 instead of 3/4. A rerun should abort on the first mixed-group tick with
-  `ValdradaError('needs_renderer')` (EXPECTED-AFTER-FIX, unverified).
+  was silently dropped; frame counts 2/3 instead of 3/4. On M2 part 1 a rerun should deliver the instance plane in the
+  mixed group (3/4), not abort.
 - `conformance_api.py` (pre-fix): recorded the expected `needs_renderer` in
-  `world.last_tick["timing"]["sensors"]` and reported `UNSUPPORTED(expected)`. The current script requires
-  `World.tick` to raise it, naming the camera.
+  `world.last_tick["timing"]["sensors"]` and reported `UNSUPPORTED(expected)`. The current script instead expects the
+  instance/box surfaces to PASS; see the note above the matrix.
 
 Exact tails (the scripts are unmodified):
 
@@ -250,8 +276,8 @@ record_dataset.py: line 135 (blocked, no traceback; killed by timeout)
     rgb, sem, inst, depth = (queues[k].get() for k in ("rgb", "semantic_segmentation", "instance_segmentation", "depth"))
 ```
 
-This is the documented M2 gap (`docs/specs/omniverse-renderer-proposal.md` A.2 and A.3: "until M2 the capture answers
-`unsupported_output`"). No client or core crash; the renderer's own counters show `error 0`.
+This was the documented pre-M2 gap (Annex A.3 at the time: "until M2 the capture answers `unsupported_output`"). No
+client or core crash; the renderer's own counters show `error 0`.
 
 **Core/API issue (c), fixed after this run.** The core's client-side bridge used to swallow the capture failure and
 continue: `renderClientSensors` in `client/src/api/bridge.js` caught the `P.group(...)` rejection and `continue`d.
@@ -320,15 +346,20 @@ then tick again and compare.
 
 Impact: a wrong first saved frame of every actor-spawning script; no script exits because of it.
 
-### F4. `record_dataset.py` timeout (c core, addressed by the core fix; (d) only the runner's bound)
+### F4. `record_dataset.py` timeout (c core; pre-M2, superseded by M2 part 1)
+
+**Superseded (2026-12-06, commits `4fedf25`, `b97536e`):** the instance output is now served and the unmodified
+`record_dataset.py` passes in `check_m2.py` (80 s, wrote `annotations_coco.json`). The blocking wait below was the M2
+gap plus the core's swallowed error, both fixed. The text below is the pre-M2 record.
 
 Exit 124 came from the runner's `timeout -k 5 120`, not from the script. The script blocked at `queues[k].get()`
 (`record_dataset.py:135`) for an instance image that was never delivered (F1). That blocking wait follows the
 documented contract — every listening sensor due on the step delivers before `tick()` returns
 (`docs/api/python_api.md:25,78`) — so the script is not the defect. The cause was core-side (c): the bridge swallowed
 the capture failure, so `world.tick()` returned success with no frame. **Addressed after this run** by the core fix
-(per-sensor error rows plus `World.tick` raising `ValdradaError('needs_renderer')`); a rerun should fail on the first
-tick with that error instead of hanging. The 124 exit code is the harness's own timeout (d), not the defect. No core
+(per-sensor error rows plus `World.tick` raising `ValdradaError('needs_renderer')`); while the instance output was
+still unserved, a rerun was expected to fail on the first tick with that error instead of hanging. With M2 part 1 the
+output is served and the script passes. The 124 exit code is the harness's own timeout (d), not the defect. No core
 or container crash; the core stayed healthy and later scripts ran.
 
 ## Observations, non-failures, and limits
@@ -364,7 +395,9 @@ or container crash; the core stayed healthy and later scripts ran.
 - No same-view comparison with Unreal or three.js for the Annex A.4 acceptance checks (histogram distance, depth of a
   known pixel, label key/box overlap, determinism). The M0 part was measured earlier; this run only did visual and
   dtype/shape checks.
-- Instance and bounding-box outputs could not be visually checked because they are the M2 gap.
+- Instance and bounding-box outputs could not be visually checked in this pre-M2 run because they were the M2 gap.
+  M2 part 1 later measured the plane, rows, bbox area/pose and the three tutorials (`README_M2.md`); no M2 image set
+  is part of this record.
 - Weather presets, rain/wet streets, night emission, path tracing, albedo/normal and a second sensor group at full
   rate are out of scope/not served (A.3); only the API state and the daylight rendering were observed.
 - Full-length runs of `intersection_120_amsterdam.py` (240 frames) and `record_dataset.py` (24 frames) were not
