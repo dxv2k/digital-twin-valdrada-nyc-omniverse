@@ -270,6 +270,14 @@ class LabelState:
         self._next_label = 1
         self.last_stats: dict[str, Any] = {}
         self.amodal_enabled = False
+        # Replicator's uid -> prim-path table only changes when the labelled prim set changes. The fast readout
+        # caches that table and rebuilds it on this generation; pose-only state updates must not bump it.
+        self.generation = 0
+        self._roots_sig: tuple[str, ...] = ()
+
+    def invalidate_instance_map(self) -> None:
+        """Force the cached uid -> prim-path table to be rebuilt on the next capture (attach, resize, relabel)."""
+        self.generation += 1
 
     # ---------------------------------------------------------------- hello / state
     def configure(self, hello) -> None:
@@ -348,6 +356,10 @@ class LabelState:
                     roots[actor.root] = actor
         self.actors, self.roots = actors, roots
         self.by_label = {a.label: a for a in actors.values()}
+        sig = tuple(sorted(roots))
+        if sig != self._roots_sig:
+            self._roots_sig = sig
+            self.generation += 1
 
     # ---------------------------------------------------------------- uid -> label
     def _actor_for_path(self, path: str) -> Actor | None:

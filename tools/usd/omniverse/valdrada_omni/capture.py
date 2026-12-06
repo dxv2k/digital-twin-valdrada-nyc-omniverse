@@ -66,7 +66,7 @@ class Capturer:
 
     def __init__(self, *, log=print, rt_subframes: int = 2, class_table: Path | str = CLASSES_JSON,
                  camera_path: str = "/Valdrada/Sensors/CaptureCam", max_size: tuple[int, int] = (3840, 2160),
-                 label_source: str = "instance", amodal_enabled: bool = False):
+                 label_source: str = "instance", amodal_enabled: bool = False, instance_readout: str = "fast"):
         self.log = log
         self.rt_subframes = int(rt_subframes)
         self.camera_path = camera_path
@@ -83,6 +83,10 @@ class Capturer:
         self.labels = labels_mod.LabelState()
         self.labels.amodal_enabled = bool(amodal_enabled)
         self.label_source = str(label_source or "instance")
+        self.instance_readout = "legacy" if str(instance_readout).lower() == "legacy" else "fast"
+        self._instance_params: dict | None = None
+        self._instance_map_cache: tuple | None = None
+        self._instance_map_verified = False
         self.width = 0
         self.height = 0
         self.new_product = False
@@ -148,7 +152,11 @@ class Capturer:
         ann = rep.AnnotatorRegistry.get_annotator("instance_id_segmentation_fast", init_params={"colorize": False})
         ann.attach(self.rp)
         self.annotators["instance"] = ann
-        self.log(f"capture    : instance_id_segmentation_fast attached to {self.rp_path} (same render product)")
+        self._instance_params = None
+        self._instance_map_cache = None
+        self._instance_map_verified = False
+        self.log(f"capture    : instance_id_segmentation_fast attached to {self.rp_path} (same render product; "
+                 f"{self.instance_readout} readout)")
         return True
 
     def _destroy_product(self) -> None:
@@ -160,6 +168,9 @@ class Capturer:
         rp, path = self.rp, self.rp_path
         self.rp = self.rp_path = None
         self.annotators = {}
+        self._instance_params = None
+        self._instance_map_cache = None
+        self._instance_map_verified = False
         # 1.11.35 returns a HydraTexture from create.render_product; destroy() disables the texture, drops the
         # SyntheticData node graph and removes the /Render/... prim (tests/test_create.py does exactly this).
         done = False
@@ -271,6 +282,154 @@ class Capturer:
         except Exception:                                          # noqa: BLE001 - missing keys read as empty
             return False
 
+    # ---------------------------------------------------------------- instance readout
+    def _instance_node_params(self) -> dict:
+        """The annotator node's output attributes, resolved once per attach (Replicator 1.11's OGN node)."""
+        from omni.replicator.core.scripts.utils import annotator_utils  # noqa: F401 - version guard
+        node = self.annotators["instance"].get_node()
+        params: dict = {}
+        for attribute in node.get_attributes():
+            name = attribute.get_name()
+            if not name.startswith("outputs:"):
+                continue
+            parts = name.split(":")
+            if len(parts) == 2:
+                params[parts[1]] = attribute
+        if not params or "dataPtr" not in params:
+            raise RuntimeError(f"instance annotator node has no outputs:dataPtr ({sorted(params)[:8]})")
+        self._instance_params = params
+        return params
+
+    def _instance_buffer(self):
+        """The raw (H, W) uint32 uid plane, skipping `get_extra_data`'s per-frame idToLabels dict.
+
+        `Annotator.get_data()` always calls `annotator_utils.get_extra_data`, which walks the node's entire
+        `outputs:ids`/`outputs:labels` arrays (one entry per stage instance, ~46 k here) and rebuilds a Python dict
+        on every capture. The same node exposes the reduced uint32 buffer as a pointer; `AnnotatorCache.get_data`
+        wraps it in a numpy view without touching the token arrays. That is the fast path's whole saving.
+        """
+        import omni.replicator.core as rep
+        from omni.replicator.core.scripts.utils import annotator_utils
+
+        ann = self.annotators["instance"]
+        params = self._instance_params or self._instance_node_params()
+        raw, _ = annotator_utils.AnnotatorCache.get_data(
+            str(ann.get_node().get_prim_path()), params,
+            rep.AnnotatorRegistry._annotators.get("instance_id_segmentation_fast"), "cpu", do_copy=False)
+        if not isinstance(raw, dict):
+            raw = {}
+        expected = self.width * self.height
+        for value in raw.values():
+            arr = np.asarray(value)
+            if arr.dtype == np.uint32 and arr.size == expected:
+                return arr.reshape(self.height, self.width)
+            if arr.dtype == np.uint8 and arr.size == expected * 4:
+                return np.ascontiguousarray(arr).view(np.uint32).reshape(self.height, self.width)
+            if arr.dtype.kind == "f" and arr.size == expected:
+                return arr.reshape(self.height, self.width).astype(np.uint32)
+        # Last resort: the node's own pointer attributes (AnnotatorCache's CPU branch can hand back a token output
+        # instead of the reduction plane in this build). This is the same wrap AnnotatorCache does, without it.
+        import ctypes
+
+        try:
+            height = int(params["height"].get())
+            width = int(params["width"].get())
+            buffer_size = int(params["bufferSize"].get())
+            ptr = int(params["dataPtr"].get())
+            device_index = int(params["cudaDeviceIndex"].get())
+            strides = params["strides"].get() if "strides" in params else (0, 0)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise RuntimeError(f"AnnotatorCache outputs carry no {self.width}x{self.height} uint32 plane "
+                               f"({', '.join(sorted(raw))}) and dataPtr is unusable ({exc!r})")
+        if ptr <= 0 or device_index >= 0 or height != self.height or width != self.width \
+                or buffer_size < height * width * 4:
+            raise RuntimeError(f"AnnotatorCache outputs carry no {self.width}x{self.height} uint32 plane "
+                               f"({', '.join(sorted(raw))}); dataPtr={ptr} device={device_index} "
+                               f"{width}x{height} bytes={buffer_size}")
+        if strides is not None and np.any(np.asarray(strides) != 0):
+            base = np.ctypeslib.as_array((ctypes.c_uint8 * buffer_size).from_address(ptr))
+            plane = np.lib.stride_tricks.as_strided(
+                base, shape=(height, width, 4), strides=(int(strides[0]), int(strides[1]), 1))
+            return np.ascontiguousarray(plane).view(np.uint32).reshape(height, width)
+        plane = (ctypes.c_uint32 * (height * width)).from_address(ptr)
+        return np.ctypeslib.as_array(plane).reshape(height, width)
+
+    def _instance_label_map(self) -> dict:
+        """uid -> prim path, cached until the labelled prim set changes (LabelState.generation).
+
+        The node's `inputs:sdIM*` attributes describe the full stage token map; their count/min index guard a
+        relabelled stage even when the actor root set is unchanged. A 46 k-entry dict is built once, not per frame.
+        """
+        node = self.annotators["instance"].get_node()
+        min_attr = node.get_attribute("inputs:sdIMMinInstanceIndex")
+        num_attr = node.get_attribute("inputs:sdIMNumInstances")
+        min_uid = int(min_attr.get() or 0) if min_attr is not None else 0
+        count = int(num_attr.get() or 0) if num_attr is not None else 0
+        generation = self.labels.generation
+        cached = self._instance_map_cache
+        if cached is not None and cached[0] == generation and cached[1] == min_uid and cached[2] == count:
+            return cached[3]
+        ids_attr = node.get_attribute("outputs:ids")
+        labels_attr = node.get_attribute("outputs:labels")
+        mapping: dict[int, str] = {}
+        if ids_attr is not None and labels_attr is not None:
+            ids = ids_attr.get_array(False, False, 0)
+            labels = labels_attr.get_array(False, False, 0)
+            if ids is not None and labels is not None and len(ids) == len(labels):
+                label_values = labels.tolist() if hasattr(labels, "tolist") else list(labels)
+                for uid, label in zip(np.asarray(ids).reshape(-1).tolist(), label_values):
+                    mapping[int(uid)] = str(label)
+        self._instance_map_cache = (generation, min_uid, count, mapping)
+        return mapping
+
+    def _read_instance_fast(self) -> dict:
+        """`get_data()` without the per-frame stage-wide idToLabels, verified against it on the first capture."""
+        ann = self.annotators["instance"]
+        node = ann.get_node()
+        buffer = self._instance_buffer()
+        mapping = self._instance_label_map()
+        if not self._instance_map_verified and (mapping or np.any(np.asarray(buffer))):
+            legacy = ann.get_data()
+            legacy_info = (legacy or {}).get("info") or {}
+            legacy_map = legacy_info.get("idToLabels") or {}
+            if not mapping and not legacy_map:
+                return {"data": buffer, "info": {"idToLabels": mapping}}   # annotator has not mapped the stage yet
+
+            def _legacy_path(uid: int):
+                value = legacy_map.get(str(uid))
+                if value is None:
+                    value = legacy_map.get(uid)
+                return value
+
+            present = np.unique(np.asarray(buffer).reshape(-1))
+            mismatch = None
+            for uid in present.tolist():
+                if int(uid) <= 0:
+                    continue
+                ours = mapping.get(int(uid))
+                theirs = _legacy_path(int(uid))
+                if ours is None or theirs is None or str(ours) != str(theirs):
+                    mismatch = (int(uid), ours, theirs)
+                    break
+            same_pixels = bool(np.array_equal(np.asarray(buffer), np.asarray(legacy.get("data"))))
+            self._instance_map_verified = True
+            self.log(f"capture    : fast instance readout verified: {len(mapping)} uids, "
+                     f"map {'matches' if mismatch is None else f'DIFFERS at uid {mismatch[0]}: {mismatch[1]!r} != {mismatch[2]!r}'}, "
+                     f"buffer {'matches' if same_pixels else 'DIFFERS FROM'} get_data")
+            if mismatch is not None or not same_pixels:
+                raise RuntimeError("fast instance readout disagrees with get_data(); using the legacy readout")
+        return {"data": buffer, "info": {"idToLabels": mapping}}
+
+    def _read_instance(self):
+        if self.instance_readout != "fast":
+            return self.annotators["instance"].get_data()
+        try:
+            return self._read_instance_fast()
+        except Exception as exc:                                   # noqa: BLE001 - never lose a capture over it
+            self.log(f"capture    : fast instance readout failed ({exc!r}); falling back to get_data() for this session")
+            self.instance_readout = "legacy"
+            return self.annotators["instance"].get_data()
+
     def _read(self, need_instance: bool = False) -> dict:
         names = ["rgb", "depth", "semantic"]
         if need_instance and self.label_source == "instance" and "instance" in self.annotators:
@@ -279,7 +438,7 @@ class Capturer:
         per: dict[str, float] = {}
         for name in names:
             t = time.perf_counter()
-            data[name] = self.annotators[name].get_data()
+            data[name] = self._read_instance() if name == "instance" else self.annotators[name].get_data()
             per[name] = round((time.perf_counter() - t) * 1000.0, 2)
         self.last_read_ms = per
         ok = _frame_ok(data) and (not need_instance or self.label_source != "instance" or self._instance_ok(data))
@@ -290,7 +449,7 @@ class Capturer:
                 data, per = {}, {}
                 for name in names:
                     t = time.perf_counter()
-                    data[name] = self.annotators[name].get_data()
+                    data[name] = self._read_instance() if name == "instance" else self.annotators[name].get_data()
                     per[name] = round((time.perf_counter() - t) * 1000.0, 2)
                 self.last_read_ms = per
                 if _frame_ok(data) and (not need_instance or self.label_source != "instance" or self._instance_ok(data)):

@@ -411,6 +411,13 @@ def parse_args(argv=None) -> argparse.Namespace:
     ap.add_argument("--label-source", choices=("instance", "semantic"), default="instance",
                     help="instance: instance_id_segmentation_fast (default); semantic: experimental one-annotator "
                          "class+valdrada_key path")
+    ap.add_argument("--instance-readout", choices=("fast", "legacy"), default="fast",
+                    help="fast: read the raw uint32 uid plane and a cached uid->path map (default); legacy: "
+                         "Replicator's get_data(), which rebuilds the stage-wide idToLabels dict every capture")
+    ap.add_argument("--instance-label-budget", choices=scene_mod.INSTANCE_BUDGET_LEVELS, default=None,
+                    help="static-scenery label budget: full (default, as exported), instancers (release tree/"
+                         "furniture PointInstancer labels), static (release every class outside /Sim: simulates a "
+                         "merged class-only export; actor pool roots keep their uids)")
     ap.add_argument("--amodal-cuboid", action="store_true",
                     help="opt in to the experimental projected-cuboid amodal fields (hello amodal:true)")
     ap.add_argument("--cull-frustum", action=argparse.BooleanOptionalAction, default=True,
@@ -469,6 +476,9 @@ def main(argv=None) -> int:
         stage = scene_mod.open_stage(ctx, simulation_app, scene_mod.scene_path(repo, args.scene),
                                      log=_log, timeout=args.load_timeout)
         scene_mod.fit_semantic_budget(stage, log=_log)
+        budget = args.instance_label_budget or scene_mod.instance_label_budget()
+        if budget != "full":
+            scene_mod.release_instance_labels(stage, budget, log=_log)
     scene_mod.setup_look(stage, repo=repo, log=_log)
 
     pool = writer = None
@@ -503,7 +513,7 @@ def main(argv=None) -> int:
         _log("walkers    : disabled (--no-walkers)")
 
     capturer = capture_mod.Capturer(log=_log, rt_subframes=args.subframes, label_source=args.label_source,
-                                    amodal_enabled=args.amodal_cuboid)
+                                    amodal_enabled=args.amodal_cuboid, instance_readout=args.instance_readout)
     capturer.attach_stage(stage)
     if args.no_scene or not capturer.pose_from_scene_camera():
         _log("capture    : no /Cam in the stage; warm-up from the capture camera's default pose")

@@ -324,6 +324,99 @@ def release_ground_labels(stage, *, log=print) -> dict:
         log(f"ground     : WARNING: {len(applied['stuck'])} prims still carry a label (first {applied['stuck'][:3]})")
     return applied
 
+# ---------------------------------------------------------------- the instance-label budget
+INSTANCE_BUDGET_ENV = "VALDADA_INSTANCE_LABEL_BUDGET"
+INSTANCE_BUDGET_LEVELS = ("full", "instancers", "static")
+
+def instance_label_budget() -> str:
+    """The static-scenery label budget: full (as exported), instancers (c), static (class-only simulation).
+
+    This exists to measure the M2 instance annotator's cost against the stage's labelled-uid count and to simulate
+    the export change that would make that cost small. `full` is the host's default and matches the export;
+    `instancers` releases the labels of the tree/furniture PointInstancers (uid_census.md variant c); `static`
+    releases every class label outside /Sim, which is what a merged, class-only static export would charge for
+    scenery (the actor pool roots, authored later under /Sim, keep their labels). Set it with
+    `--instance-label-budget` on kit_host's command line or $VALDADA_INSTANCE_LABEL_BUDGET.
+    """
+    env = os.environ.get(INSTANCE_BUDGET_ENV, "").strip().lower()
+    if env in INSTANCE_BUDGET_LEVELS:
+        return env
+    argv = sys.argv[1:]
+    for i, arg in enumerate(argv):
+        if arg == "--instance-label-budget" and i + 1 < len(argv):
+            value = argv[i + 1].strip().lower()
+            return value if value in INSTANCE_BUDGET_LEVELS else "full"
+        if arg.startswith("--instance-label-budget="):
+            value = arg.split("=", 1)[1].strip().lower()
+            return value if value in INSTANCE_BUDGET_LEVELS else "full"
+    return "full"
+
+def _release_class_label(prim, *, can_remove: bool) -> str | None:
+    """Remove one prim's class label in the current edit context; returns its class name (or None)."""
+    label = class_label(prim)
+    if not label:
+        return None
+    if can_remove:
+        try:
+            prim.RemoveAPI("SemanticsAPI")
+        except Exception:                          # noqa: BLE001 - a referenced layer may resist; attrs still block
+            pass
+    for attr in list(prim.GetAttributes()):
+        name = attr.GetName()
+        if name.startswith("semantic:") and name.endswith((":params:semanticType", ":params:semanticData")):
+            attr.Block()
+    return label
+
+def release_instance_labels(stage, level: str = "full", *, log=print) -> dict:
+    """Release static-scenery labels down to `level`, in the session layer (the exported layers stay untouched).
+
+    `instancers` releases the class labels authored on the PointInstancers under a tile's Trees and Furniture
+    groups (uid_census.md variant c: 137,774 -> 17,633 stage uids, before the ground release). Their geometry stays,
+    so the image is unchanged; only the uid table shrinks. `static` releases every class label outside /Sim, the
+    simulated class-only static export (actor pool roots are authored later under /Sim and keep their per-actor
+    uids). Returns the released label histogram and the stage's remaining uid count.
+    """
+    from pxr import Usd, UsdGeom
+
+    level = str(level).lower()
+    applied = {"level": level, "prims": 0, "labels": {}, "stuck": [], "uids_before": None, "uids_after": None}
+    if level not in INSTANCE_BUDGET_LEVELS:
+        log(f"budget     : unknown instance-label budget {level!r}; keeping every label")
+        return applied
+    if level == "full":
+        log("budget     : full: keeping the export's static labels (the host default)")
+        return applied
+    before, _ = semantic_instances(stage)
+    applied["uids_before"] = sum(before.values())
+    can_remove = Usd.SchemaRegistry.IsAppliedAPISchema("SemanticsAPI")
+    targets = []
+    for prim in stage.Traverse():
+        path = str(prim.GetPath())
+        if level == "instancers":
+            if (prim.IsA(UsdGeom.PointInstancer) and ("/Trees/" in path or "/Furniture/" in path)
+                    and "/Prototypes/" not in path and class_label(prim)):
+                targets.append(prim)
+        elif level == "static":
+            if not path.startswith("/Sim") and class_label(prim) is not None:
+                targets.append(prim)
+    with Usd.EditContext(stage, stage.GetSessionLayer()):
+        for prim in targets:
+            label = _release_class_label(prim, can_remove=can_remove)
+            if label is None:
+                continue
+            applied["labels"][label] = applied["labels"].get(label, 0) + 1
+            applied["prims"] += 1
+            if class_label(prim) is not None:
+                applied["stuck"].append(str(prim.GetPath()))
+    after, _ = semantic_instances(stage)
+    applied["uids_after"] = sum(after.values())
+    log(f"budget     : {level}: released {applied['prims']} static label carriers "
+        f"({', '.join(f'{k} {v}' for k, v in sorted(applied['labels'].items())) or 'none'}) in the session layer; "
+        f"stage uids {applied['uids_before']:,} -> {applied['uids_after']:,}"
+        + (f"; WARNING {len(applied['stuck'])} still labelled (first {applied['stuck'][:3]})"
+           if applied["stuck"] else ""))
+    return applied
+
 def hello_with_renderer_ground_labels(client) -> None:
     """Point `client`'s hello at `ground_classes: "renderer"` (the --renderer-ground-labels opt-out).
 

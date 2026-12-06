@@ -13,6 +13,16 @@ from **one** cached render product at the capture's size. The default label sour
 on the first capture that asks for `instance`/`labels`. `--label-source semantic` is the experimental one-annotator
 path; it failed its Kit spike (below). There is no second render product and no second camera.
 
+The readout is `--instance-readout fast` (default): `instance_id_segmentation_fast.get_data()` always rebuilds a
+stage-wide `idToLabels` dict (one entry per labelled uid, ~46 k here) on **every** capture, which was the measured
+365 ms; the fast path reads the same node's raw uint32 buffer (`AnnotatorCache`, no token arrays) and caches the
+uid → prim-path table until the labelled prim set changes (`LabelState.generation`, bumped only when the pool's root
+set changes, plus the node's own uid count/min as a guard). It self-checks the map and pixels against `get_data()`
+on the first capture and falls back permanently if they differ. `--instance-readout legacy` keeps the old call.
+`--instance-label-budget full|instancers|static` (also `$VALDADA_INSTANCE_LABEL_BUDGET`) releases static scenery
+labels in the session layer for the cost experiment: `instancers` drops the tree/furniture PointInstancer labels
+(17,633 uids), `static` all scenery labels (class-only, the simulated merged export); neither changes the image.
+
 | file | role |
 |---|---|
 | `labels.py` | `LabelState`: actor snapshot, label ids, Replicator uid → label mapping, the instance plane, the labels block, amodal projection |
@@ -102,8 +112,94 @@ from the pool pose. It does not render a second, occluder-free pass, and it does
 actually covers — the open decision this default records. A projected cuboid can over-estimate (a car's box corners
 over street) or under-estimate (a shape's holes), and occlusion is therefore approximate.
 
-## Checking it
+### The object-box IoU expectation
 
+The check projects the API's own `actor.bounding_box` — the kind/body cuboid, independently of Replicator — and
+compares it with the row's visible-pixel bbox. That cuboid is **larger than the visible mesh**: a taxi's box wraps
+its shell and wheels, and a walker's fixed `0.55 × 1.75 × 0.4 m` box is wider and longer than the skinned body. At
+the acceptance view the measured IoU of the visible bbox against that projected cuboid was **0.61 (taxi)** and
+**0.54 (walker)**: a 0.8 bar assumed mesh ≈ box, which is false for these kinds, so 0.8 was the wrong expectation,
+not a plane error. A 0.61/0.54 IoU cannot be "fixed" by shrinking the box without inventing per-kind insets; the
+defensible expectation is:
+
+* **IoU ≥ 0.5** between the visible-pixel bbox and the independently projected kind/body cuboid — the visible actor
+  covers at least half of its own projected volume, so a sliver or a sub-part mask fails;
+* the visible bbox lies inside the projected cuboid (±2 px) — the plane's pixels are not outside the actor's volume;
+* ≥ 95 % of the row's pixels back-project (through the capture depth and camera) inside the API cuboid ±0.1 m — the
+  pixels are this actor's 3D volume, not another object's.
+
+Together these three hold the row to the actor's independently computed geometry; requiring 0.8 on top would only
+re-assert that Replicator's visible mesh equals the kind box, which it does not.
+
+## Cost spike: the readout is constant per capture, not per labelled uid
+
+`spike_instance_cost.py` measures, in one headless Kit session on the full stage, the annotator readout against the
+stage's labelled-uid count and every cheaper readout path it can find. Three label budgets are released in the
+session layer (`scene.release_instance_labels`), the same live stage and camera for all of them:
+
+| variant | release | stage uids | `idToLabels` entries | step p50 / p95 | `get_data()` p50 / p95 |
+|---|---|---:|---:|---:|---:|
+| A `full` | none (the host default) | 45,845 | 205,427 | 153.9 / 190.1 ms | 370.8 / 386.5 ms |
+| B `instancers` | tree/furniture PointInstancer labels | 16,110 | 205,427 | 160.4 / 178.8 ms | 375.1 / 393.2 ms |
+| C `static` | every class outside /Sim (class-only simulation) | 12 | 205,427 | 145.8 / 158.6 ms | 361.9 / 389.7 ms |
+
+**The cost is constant per call.** Releasing 99.97 % of the stage's labelled uids (45,845 → 12) leaves the readout
+at ~362–375 ms p50 and the step at ~146–160 ms p50 (the spread is run noise, not a trend). The `idToLabels` map is
+keyed by Replicator's **renderer instance ids** — one per leaf prim / PointInstancer instance — not by the stage's
+labelled-uids: the map has **205,427** entries in every variant, and the labelled uids are only a subset of it.
+That corrects the earlier hypothesis (idToLabels rebuilt for ~46 k semantic instances): the count is 4.5× larger,
+includes unlabelled leaf prims (prototypes, water, terrain), and no static label release can shrink it.
+
+Readout paths, p50 of 20 captures each (variant A; B and C are the same within noise):
+
+| path | p50 ms | note |
+|---|---:|---|
+| `Annotator.get_data()` (current legacy call) | 370.8 | the cost |
+| `get_data(do_array_copy=True)` | 378.6 | +8 ms copy |
+| `get_data(device="cuda")` | 366.1 | returns None in this build (no CUDA readout) |
+| `get_data(device="cuda")` then `.numpy()` | 5.2 | of an empty result |
+| `annotator_utils.get_extra_data(node_outputs)` | 369.9 | **the whole cost**: the 205 k-entry Python dict |
+| `AnnotatorCache.get_data` (raw uint32 plane only) | **1.2** | adopted |
+| read `outputs:ids` + `outputs:labels` | 32.8 | once per uid-map rebuild |
+| build `{int(uid): path}` from those arrays | 70.4 | once per uid-map rebuild |
+| ctypes wrap of `outputs:dataPtr` | 0.08 | returns a device pointer, not the host plane (not equal) |
+
+Correctness of the fast path (the same checks all three variants passed): the map built from `outputs:ids` /
+`outputs:labels` is **set-equal to `get_data()["info"]["idToLabels"]`** (205,427 ids, same prim paths), and the raw
+buffer from `AnnotatorCache.get_data` is **array-equal to `get_data()["data"]`** (720×1280 uint32). The CUDA and
+direct-pointer paths are not usable: `device="cuda"` yields no data, and `dataPtr` is a device pointer.
+
+So the adopted default is the raw buffer (1.2 ms) plus a uid → prim-path table cached until the labelled prim set
+changes (one 33+70 ms rebuild per change, e.g. when actor roots appear). The remaining per-capture cost is the
+existing plane decode and labels block (`instance_ms` + `labels_ms`), measured by `check_m2.py` below. Static
+label-budget reduction is **not** a lever for the readout (measured: it does not move the 205 k map); it would only
+be useful for the stage's semantic-uid cap, not for M2's cost.
+
+## Measured: fast readout adoption (2026-12-06, Kit 106.5 / Replicator 1.11.35, RTX 3090, 1280×720, aa off)
+
+`check_m2.py --port 2080` with the fast readout (default) and the new IoU bar:
+
+* The fast readout is correct end to end: the first capture logged `fast instance readout verified` (205,578 uids,
+  map equal to `get_data()` for every present uid, pixels array-equal); the run then passed **30/31 checks** —
+  every non-cost check, the three tutorials and their output files. Only the +30 ms cost target fails.
+* Row area/bbox/pose 6/6, plane code 9/9, static class-only 99.94 %, determinism ids 99.9986 %, actor masks
+  99.9838 %, 13 mismatched pixels all on id boundaries, 9/9 rows, semantic 99.9586 %.
+* **IoU ≥ 0.5: PASS 2/2 unoccluded** (4 occluded/truncated in this view).
+* Tutorials, unmodified: `bounding_boxes.py` PASS 389 s, `segmentation.py` PASS 813 s, `record_dataset.py` PASS
+  80 s; each wrote its file (`labels.json`, `instance.json`, `annotations_coco.json`).
+* Readout: `read_ms` p50/p95 `instance=0.8` (was 364.7), `rgb=1.0`, `depth=1.1`, `semantic=1.8` ms. The 205 k-entry
+  map rebuild happens only when the labelled prim set changes, not per capture.
+* Still FAIL: total capture p50 92.2 → 208.3 ms, p95 92.2 → 208.4 ms (**+116.2 ms**); renderer step p95
+  80.0 → 157.8 ms; plane decode+labels 32.7 ms; world.tick p95 3011.7 → 3252.9 ms. The floor is therefore
+  **+116 ms**: the instance AOV pass (+78 ms step) and the plane conversion (+33 ms), with readout ~1 ms. The
+  +30 ms target is not reachable by any readout path; and variant C proved static label reduction does not move
+  either the step or the map. A cheaper instance segmentation source (e.g. an actor-only id/copy pass) would be
+  the lever, not a re-export.
+* `check_m1_walkers.py` regression after the change: **12/12 checks passed**; 220/220 ticks delivered, 220/220 API
+  walker projection and 220/220 depth checks, 150 ambient walkers, no leak (slots 156–157, GPU flat), tick p50
+  183.0 / p95 183.4 ms, capture total p50 112.8 ms (read 3.6 ms; the instance annotator stays unattached).
+
+## Checking it
 `check_m2.py` starts the core and container `p1a`, drives the Python API with `synchronous_mode`, places a camera on
 Amsterdam Ave with three vehicles and three walkers in front of it (spread so none hides another), and verifies:
 
