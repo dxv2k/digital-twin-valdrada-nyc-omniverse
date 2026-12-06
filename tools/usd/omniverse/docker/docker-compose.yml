@@ -43,7 +43,7 @@ services:
       NVIDIA_DRIVER_CAPABILITIES: all
       OMNI_KIT_ACCEPT_EULA: "YES"
       OMNI_KIT_ALLOW_ROOT: "1"
-      VALDRADA_REPO: /workspace/valdrada
+      VALDADA_REPO: /workspace/valdrada
       VALDADA_SCENE: "${VALDADA_SCENE:-/workspace/valdrada/out/usd/scene.usda}"
     volumes:
       - ../../../..:/workspace/valdrada:ro          # the scene and this package, read-only
