@@ -33,12 +33,20 @@ Run from the repository root (container image valdrada-omniverse:4.5.0):
 Use --quick for a small smoke run (20 vehicles) that exercises every code path.
 """
 import argparse
+import faulthandler
 import json
 import platform
+import signal
 import subprocess
 import sys
 import time
+import traceback
 from pathlib import Path
+
+try:  # a hung Kit update cannot be interrupted from Python; SIGUSR1 dumps every thread's Python stack
+    faulthandler.register(signal.SIGUSR1, all_threads=True)
+except Exception:  # noqa: BLE001
+    pass
 
 T0 = time.time()
 
@@ -53,10 +61,18 @@ DEFAULT_OUT = ROOT / "out" / "spikes" / "s3"
 ap = argparse.ArgumentParser()
 ap.add_argument("--ticks", type=int, default=100, help="timed ticks per write method")
 ap.add_argument("--leak-ticks", type=int, default=1000)
-ap.add_argument("--real-count", type=int, default=50, help="instanceable references to the real vehicle prototype")
-ap.add_argument("--real-kind", default="mini")
+ap.add_argument("--leak-method", default="",
+                help="run only the leak check with this write method (skips the per-method benchmarks)")
+ap.add_argument("--real-count", type=int, default=50, help="real prototype references under /Sim/Vehicles")
+ap.add_argument("--real-kinds", default="mini,taxi,suv,van,boxtruck",
+                help="comma-separated out/usd/vehicles kinds, dealt round-robin over the real references")
+ap.add_argument("--real-layout", default="both", choices=["noninstanceable", "instanceable", "both"],
+                help="real-pool layout under test; 'both' builds both pools and tests the instanceable one too")
+ap.add_argument("--real-ticks", type=int, default=100, help="timed ticks for the real prototype write path")
+ap.add_argument("--real-timing-only", action="store_true",
+                help="real pool: build, time the write paths and probe instance-proxy edits, then exit (no render)")
 ap.add_argument("--try-combo-view-pi", action="store_true",
-                help="run the XFormPrim+PointInstancer combo, which SIGSEGVs in Kit 106.5 (measured; see s3_report.md)")
+                help="run the XFormPrim+PointInstancer combo (SIGSEGVs in Kit 106.5 without a sync; see s3_report.md)")
 ap.add_argument("--visibility-trials", type=int, default=4)
 ap.add_argument("--out", default=str(DEFAULT_OUT))
 ap.add_argument("--skip", default="", help="comma-separated method names to skip")
@@ -65,6 +81,15 @@ ap.add_argument("--no-render", action="store_true", help="write benchmark only (
 ap.add_argument("--no-leak", action="store_true")
 ap.add_argument("--no-visibility", action="store_true")
 ap.add_argument("--no-real", action="store_true")
+ap.add_argument("--only-real", action="store_true", help="build the real prototype pool and run only the real phase")
+ap.add_argument("--probe", default="",
+                help="run one crash-isolation case, write s3_probe_<case>.json and exit: view_only, pi_only, "
+                     "view_only_update, pi_only_update, localmatrix_update, localmatrix_warp_update, "
+                     "view_usd_scalar_update, view_pi_noupdate, pi_view_noupdate, view_pi_update, pi_update_view, "
+                     "view_pi_update_after, view_pi_once, view_pi_render, fabric_pi_then_view_pi, "
+                     "late_prim_view_pi, sequence_view_pi, instance_proxy_write")
+ap.add_argument("--probe-ticks", type=int, default=60)
+ap.add_argument("--probe-render", action="store_true", help="probe with a render product and a render step per tick")
 args = ap.parse_args()
 
 if args.quick:
@@ -72,13 +97,42 @@ if args.quick:
     args.leak_ticks = min(args.leak_ticks, 5)
     args.real_count = min(args.real_count, 3)
     args.visibility_trials = min(args.visibility_trials, 2)
+    args.real_ticks = min(args.real_ticks, 3)
 if args.no_render:
     args.no_visibility = True
     args.no_leak = True
+if args.probe:
+    args.no_leak = True
+    args.no_visibility = True
+    args.no_real = True
+    if not args.probe_render:
+        args.no_render = True
+    if args.probe_render:
+        args.no_render = False
+if args.only_real:
+    args.no_leak = True
+    args.no_visibility = True
+    args.skip = ",".join(filter(None, [args.skip,
+        "usd_changeblock,fabric_localmatrix,fabric_usdrt,fabric_primview,point_instancer,combo_fabric_pi,"
+        "combo_view_pi"]))
+if args.leak_method:
+    args.skip = ",".join(filter(None, [args.skip,
+        "usd_changeblock,fabric_localmatrix,fabric_usdrt,fabric_primview,point_instancer,combo_fabric_pi,"
+        "combo_view_pi"]))
+if args.probe_render and args.no_render:
+    args.no_render = False
 
 OUT = Path(args.out)
 OUT.mkdir(parents=True, exist_ok=True)
 SKIP = {s.strip() for s in args.skip.split(",") if s.strip()}
+
+def save_results():
+    """Write the current results after each phase, so a later SIGSEGV/hang still leaves the measured data."""
+    try:
+        with open(OUT / "s3_results.json", "w") as f:
+            json.dump(results, f, indent=1)
+    except Exception:  # noqa: BLE001
+        pass
 
 # Scene constants ---------------------------------------------------------------------------------------------------
 NVEH = 20 if args.quick else 500
@@ -233,6 +287,8 @@ marker_mat = make_material("/World/Looks/Marker", (0.0, 1.0, 0.0), emissive=(0.0
 body_mat = make_material("/World/Looks/Body", (0.15, 0.25, 0.75), roughness=0.5)
 wheel_mat = make_material("/World/Looks/Wheel", (0.03, 0.03, 0.03), roughness=0.8)
 walker_mat = make_material("/World/Looks/Walker", (0.9, 0.45, 0.05), roughness=0.7)
+spin_probe_mat = make_material("/World/Looks/SpinProbe", (0.0, 1.0, 0.0), roughness=0.5,
+                               emissive=(0.0, 1.0, 0.0))
 
 ground = UsdGeom.Cube.Define(stage, "/World/Ground")
 ground.GetSizeAttr().Set(1.0)
@@ -252,15 +308,14 @@ cam.GetFocalLengthAttr().Set(FOCAL)
 cam.GetClippingRangeAttr().Set(Gf.Vec2f(0.5, 5000.0))
 cam.GetFocusDistanceAttr().Set(300.0)
 cam.GetFStopAttr().Set(8.0)
-cam.AddTransformOp().Set(
-    Gf.Matrix4d().SetLookAt(Gf.Vec3d(*CAM_EYE), Gf.Vec3d(*CAM_AT), Gf.Vec3d(0, 1, 0)).GetInverse()
-)
+CAM_XFORM = cam.AddTransformOp()
+CAM_XFORM.Set(Gf.Matrix4d().SetLookAt(Gf.Vec3d(*CAM_EYE), Gf.Vec3d(*CAM_AT), Gf.Vec3d(0, 1, 0)).GetInverse())
 
 
 # Camera projection (matches S1's measured pinhole: fx = focal * W / horizontalAperture, fy = fx) ---------------
-def _cam_basis():
-    eye = np.array(CAM_EYE, dtype=np.float64)
-    at = np.array(CAM_AT, dtype=np.float64)
+def _cam_basis(eye_arg=None, at_arg=None):
+    eye = np.array(CAM_EYE if eye_arg is None else eye_arg, dtype=np.float64)
+    at = np.array(CAM_AT if at_arg is None else at_arg, dtype=np.float64)
     f = at - eye
     f /= np.linalg.norm(f)
     up = np.array([0.0, 1.0, 0.0])
@@ -271,6 +326,17 @@ def _cam_basis():
 
 
 _CAM = _cam_basis()
+CAMERA_AT = list(CAM_EYE)  # current eye, for the report
+
+def set_camera(eye, at):
+    """Move /World/Cam and the projection basis together (the real-prototype phase uses a close-up)."""
+    global _CAM, CAMERA_AT
+    eye = np.asarray(eye, dtype=np.float64)
+    at = np.asarray(at, dtype=np.float64)
+    CAM_XFORM.Set(Gf.Matrix4d().SetLookAt(Gf.Vec3d(*eye), Gf.Vec3d(*at), Gf.Vec3d(0, 1, 0)).GetInverse())
+    _CAM = _cam_basis(eye, at)
+    CAMERA_AT = [float(x) for x in eye]
+    cam.GetFocusDistanceAttr().Set(float(np.linalg.norm(at - eye)))
 FX = FOCAL * RES[0] / HAP
 
 
@@ -288,6 +354,15 @@ F_PATHS = []          # every written Fabric prim path (bodies, wheels, walkers)
 F_BODY_PATHS, F_WHEEL_PATHS, F_WALK_PATHS = [], [], []
 PI = {}
 REAL_PATHS = []
+REAL_VEHICLES = []      # non-instanceable /Sim/Vehicles/V<i>: path, kind, wheel paths, wheel pivots
+REAL_I_VEHICLES = []    # instanceable     /SimI/Vehicles/V<i>
+REAL_WHEEL_PATHS = []
+REAL_WHEEL_ATTRS = {}
+REAL_BODY_ATTRS = {}
+REAL_I_BODY_ATTRS = {}
+REAL_WHEEL_VIEW = None
+REAL_PIVOTS = {}
+REAL_PROTO_PRIM_COUNT = {}
 PRIM_COUNT_AT = {}
 
 
@@ -426,22 +501,81 @@ def build_pi_pool():
         NVEH + 4 * NVEH + WALKERS + 1)
 
 
+WHEEL_NAMES = ("W_FL", "W_FR", "W_RL", "W_RR")
+
+def load_kind_pivots(kind):
+    """Read the four wheel Xform pivots (body frame, ATRK +Z forward) and the prototype prim count."""
+    if kind in REAL_PIVOTS:
+        return REAL_PIVOTS[kind]
+    path = ROOT / "out" / "usd" / "vehicles" / ("%s.usda" % kind)
+    if not path.exists():
+        raise RuntimeError("vehicle prototype missing: %s" % path)
+    ps = Usd.Stage.Open(str(path), Usd.Stage.LoadNone)
+    root = ps.GetDefaultPrim()
+    wheels = ps.GetPrimAtPath(root.GetPath().AppendChild("Wheels"))
+    pivots = []
+    for name in WHEEL_NAMES:
+        prim = wheels.GetChild(name)
+        if not prim:
+            raise RuntimeError("%s has no /Vehicle/Wheels/%s" % (path, name))
+        attr = prim.GetAttribute("xformOp:translate")
+        t = attr.Get() if attr and attr.HasAuthoredValue() else Gf.Vec3d(0, 0, 0)
+        pivots.append((name, np.array([float(t[0]), float(t[1]), float(t[2])], dtype=np.float64)))
+    REAL_PIVOTS[kind] = pivots
+    REAL_PROTO_PRIM_COUNT[kind] = sum(1 for _ in ps.Traverse())
+    log("real prototype", kind, "pivots", [name + ":" + np.array2string(p, precision=3) for name, p in pivots],
+        "prims", REAL_PROTO_PRIM_COUNT[kind])
+    return pivots
+
 def build_real_pool():
-    """50 instanceable references to the real vehicle prototype (ground-origin ATRK frame)."""
-    mini = ROOT / "out" / "usd" / "vehicles" / ("%s.usda" % args.real_kind)
-    if not mini.exists():
-        log("real prototype missing, skipping:", mini)
+    """Real prototypes under /Sim (non-instanceable) and /SimI (instanceable), ground-origin ATRK frame."""
+    kinds = [k.strip() for k in args.real_kinds.split(",") if k.strip()]
+    if not kinds:
         return
-    UsdGeom.Xform.Define(stage, "/World/Real")
+    for kind in kinds:
+        try:
+            load_kind_pivots(kind)
+        except Exception as exc:  # noqa: BLE001
+            log("real prototype unusable, dropping kind", kind, repr(exc))
+    kinds = [k for k in kinds if k in REAL_PIVOTS]
+    if not kinds:
+        return
+    UsdGeom.Xform.Define(stage, "/Sim")
+    UsdGeom.Xform.Define(stage, "/Sim/Vehicles")
     for i in range(args.real_count):
-        p = "/World/Real/V%04d" % i
+        kind = kinds[i % len(kinds)]
+        p = "/Sim/Vehicles/V%03d" % i
         x = UsdGeom.Xform.Define(stage, p)
-        x.GetPrim().GetReferences().AddReference(str(mini))
-        x.GetPrim().SetInstanceable(True)
-        add_sem(x.GetPrim(), "car")
+        x.GetPrim().GetReferences().AddReference(str(ROOT / "out" / "usd" / "vehicles" / ("%s.usda" % kind)))
+        x.GetPrim().SetInstanceable(False)
+        wheels = [(p + "/Wheels/" + name, piv) for name, piv in REAL_PIVOTS[kind]]
+        REAL_VEHICLES.append({"path": p, "kind": kind, "wheels": wheels})
         REAL_PATHS.append(p)
-    UsdGeom.Imageable(stage.GetPrimAtPath("/World/Real")).MakeInvisible()
-    log("built /World/Real:", len(REAL_PATHS), "instanceable refs to", mini)
+        REAL_WHEEL_PATHS.extend([w for w, _ in wheels])
+        if i == 0:
+            # Emissive marker riding the front-left wheel Xform: if the wheel _localMatrix is honoured by the
+            # render delegate, a spin/steer moves this marker; if it is ignored, the marker never moves.
+            probe = UsdGeom.Cube.Define(stage, p + "/Wheels/W_FL/SpinProbe")
+            probe.GetSizeAttr().Set(0.22)
+            UsdGeom.Xformable(probe).AddTranslateOp().Set(Gf.Vec3d(0.0, 0.34, 0.30))
+            bind(probe.GetPrim(), spin_probe_mat)
+    UsdGeom.Imageable(stage.GetPrimAtPath("/Sim")).MakeInvisible()
+    log("built /Sim:", len(REAL_VEHICLES), "non-instanceable refs,", len(REAL_WHEEL_PATHS), "wheel prims, kinds",
+        sorted({v["kind"] for v in REAL_VEHICLES}))
+
+    if args.real_layout in ("instanceable", "both"):
+        UsdGeom.Xform.Define(stage, "/SimI")
+        UsdGeom.Xform.Define(stage, "/SimI/Vehicles")
+        for i in range(args.real_count):
+            kind = kinds[i % len(kinds)]
+            p = "/SimI/Vehicles/V%03d" % i
+            x = UsdGeom.Xform.Define(stage, p)
+            x.GetPrim().GetReferences().AddReference(str(ROOT / "out" / "usd" / "vehicles" / ("%s.usda" % kind)))
+            x.GetPrim().SetInstanceable(True)
+            REAL_I_VEHICLES.append({"path": p, "kind": kind})
+        UsdGeom.Imageable(stage.GetPrimAtPath("/SimI")).MakeInvisible()
+        log("built /SimI:", len(REAL_I_VEHICLES), "instanceable refs, kinds",
+            sorted({v["kind"] for v in REAL_I_VEHICLES}))
 
 
 log("building stage")
@@ -854,23 +988,9 @@ if FABRIC:
         usdrt_error = repr(exc)
         log("fabric preparation FAILED", repr(exc))
 
-# Real reference warm-up: the mini prototype's textured materials are a separate PSO set; place the 50 refs and show
-# them during the initial warm-up so the first sight of the real fleet does not pay a cold compile inside the probe.
-if FABRIC and REAL_PATHS:
-    try:
-        _ustage = UUsd.Stage.Attach(ctx.get_stage_id())
-        _cols = min(10, len(REAL_PATHS))
-        for _i, _p in enumerate(REAL_PATHS):
-            _prim = _ustage.GetPrimAtPath(USdf.Path(_p))
-            _attr = URt.Xformable(_prim).CreateLocalMatrixAttr()
-            _pos = np.array([((_i % _cols) - (_cols - 1) / 2.0) * 9.0, 0.0,
-                             -60.0 - (_i // _cols) * 8.0], dtype=np.float64)
-            _m = _trans_rows(np.asarray([_pos]))[0]
-            _attr.Set(UGf.Matrix4d(*[float(x) for x in _m.reshape(-1)]))
-        UsdGeom.Imageable(stage.GetPrimAtPath("/World/Real")).MakeVisible()
-        log("real pool placed and shown for warm-up", len(REAL_PATHS))
-    except Exception as exc:  # noqa: BLE001
-        log("real warm-up placement failed", repr(exc))
+# Real prototype warm-up is done inside the real phase: the reference materials compile on their first rendered
+# frame (~7 min on a cold PSO cache on this box), and showing them during the synthetic benchmarks would only add
+# render cost to the leak/tick series.
 
 # Annotators / stepping ---------------------------------------------------------------------------------------------
 RENDER = not args.no_render
@@ -961,6 +1081,274 @@ if RENDER:
         except Exception as exc:  # noqa: BLE001
             log("png save failed", repr(exc))
 
+# Crash-isolation probe: one case per process, because a SIGSEGV kills Kit with no Python traceback.
+# Run with --probe <case> [--probe-render]; the log and s3_probe_<case>.json record the last completed step.
+if args.probe:
+    case = args.probe
+    probe = {"case": case, "render": RENDER, "ticks_requested": args.probe_ticks,
+             "quick": bool(args.quick), "vehicles": NVEH, "walkers": WALKERS, "steps": [], "crash": True}
+    probe_path = OUT / ("s3_probe_%s%s.json" % (case, "_render" if RENDER else ""))
+    probe["started"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+    ensure_views()
+    init = make_poses(0)
+    write_usd(init)
+    write_pi(init)
+    probe["views_setup_s"] = VIEWS.get("setup_s")
+    probe["fabric"] = bool(FABRIC)
+
+    def upd():
+        if RENDER:
+            step_frame()
+        else:
+            app.update()
+
+    def mark(label):
+        probe["last"] = label
+        probe["steps"].append([len(probe["steps"]), label, round(time.time() - T0, 3)])
+        log("PROBE", case, label)
+        with open(probe_path, "w") as f:
+            json.dump(probe, f, indent=1)
+
+    def combo(k):
+        write_views(make_poses(k))
+        write_pi_wheels(make_poses(k))
+
+    def combo_pi_first(k):
+        write_pi_wheels(make_poses(k))
+        write_views(make_poses(k))
+
+    log("PROBE start", case, "render", RENDER, "ticks", args.probe_ticks)
+    try:
+        if case == "view_only":
+            for k in range(args.probe_ticks):
+                mark("tick %d before" % k)
+                write_views(make_poses(k))
+                mark("tick %d after" % k)
+        elif case == "pi_only":
+            for k in range(args.probe_ticks):
+                mark("tick %d before" % k)
+                write_pi_wheels(make_poses(k))
+                mark("tick %d after" % k)
+        elif case == "view_only_update":
+            for k in range(args.probe_ticks):
+                mark("tick %d before" % k)
+                write_views(make_poses(k))
+                mark("tick %d after views" % k)
+                upd()
+                mark("tick %d after update" % k)
+        elif case == "pi_only_update":
+            for k in range(args.probe_ticks):
+                mark("tick %d before" % k)
+                write_pi_wheels(make_poses(k))
+                mark("tick %d after pi" % k)
+                upd()
+                mark("tick %d after update" % k)
+        elif case == "localmatrix_update":
+            prepare_localmatrix()
+            for k in range(args.probe_ticks):
+                mark("tick %d before" % k)
+                write_localmatrix(make_poses(k))
+                mark("tick %d after localmatrix" % k)
+                upd()
+                mark("tick %d after update" % k)
+        elif case == "view_sync_update":
+            import warp as wp
+            for k in range(args.probe_ticks):
+                mark("tick %d before" % k)
+                write_views(make_poses(k))
+                mark("tick %d after views" % k)
+                wp.synchronize()
+                mark("tick %d after warp sync" % k)
+                upd()
+                mark("tick %d after update" % k)
+        elif case == "view_pi_sync_update":
+            import warp as wp
+            for k in range(args.probe_ticks):
+                mark("tick %d before" % k)
+                write_views(make_poses(k))
+                wp.synchronize()
+                mark("tick %d after views+sync" % k)
+                write_pi_wheels(make_poses(k))
+                wp.synchronize()
+                mark("tick %d after pi+sync" % k)
+                upd()
+                mark("tick %d after update" % k)
+        elif case == "pi_view_sync_update":
+            import warp as wp
+            for k in range(args.probe_ticks):
+                mark("tick %d before" % k)
+                write_pi_wheels(make_poses(k))
+                wp.synchronize()
+                mark("tick %d after pi+sync" % k)
+                write_views(make_poses(k))
+                wp.synchronize()
+                mark("tick %d after views+sync" % k)
+                upd()
+                mark("tick %d after update" % k)
+        elif case == "localmatrix_warp_update":
+            prepare_localmatrix()
+            for k in range(args.probe_ticks):
+                mark("tick %d before" % k)
+                write_localmatrix(make_poses(k))
+                mark("tick %d after localmatrix" % k)
+                write_views(make_poses(k))
+                mark("tick %d after warp" % k)
+                upd()
+                mark("tick %d after update" % k)
+        elif case == "view_usd_scalar_update":
+            for k in range(args.probe_ticks):
+                mark("tick %d before" % k)
+                write_views(make_poses(k))
+                mark("tick %d after warp" % k)
+                q = Gf.Quatf(1.0, 0.0, 0.0, 0.0)
+                for t_op, o_op in U_WHEEL_OPS[:80]:
+                    o_op.Set(q)
+                mark("tick %d after usd scalar" % k)
+                upd()
+                mark("tick %d after update" % k)
+        elif case == "view_pi_noupdate":
+            for k in range(args.probe_ticks):
+                mark("tick %d before" % k)
+                combo(k)
+                mark("tick %d after" % k)
+        elif case == "pi_view_noupdate":
+            for k in range(args.probe_ticks):
+                mark("tick %d before" % k)
+                combo_pi_first(k)
+                mark("tick %d after" % k)
+        elif case == "view_pi_update":
+            for k in range(args.probe_ticks):
+                mark("tick %d before" % k)
+                write_views(make_poses(k))
+                mark("tick %d after views" % k)
+                upd()
+                mark("tick %d after views update" % k)
+                write_pi_wheels(make_poses(k))
+                mark("tick %d after pi" % k)
+                upd()
+                mark("tick %d after pi update" % k)
+        elif case == "pi_update_view":
+            for k in range(args.probe_ticks):
+                mark("tick %d before" % k)
+                write_pi_wheels(make_poses(k))
+                mark("tick %d after pi" % k)
+                upd()
+                mark("tick %d after pi update" % k)
+                write_views(make_poses(k))
+                mark("tick %d after views" % k)
+                upd()
+                mark("tick %d after views update" % k)
+        elif case == "view_pi_update_after":
+            for k in range(args.probe_ticks):
+                mark("tick %d before" % k)
+                combo(k)
+                mark("tick %d after writes" % k)
+                upd()
+                mark("tick %d after update" % k)
+        elif case == "view_pi_once":
+            mark("single combo before")
+            combo(0)
+            mark("single combo after")
+            for k in range(3):
+                upd()
+                mark("update %d" % k)
+        elif case == "view_pi_render":
+            for k in range(args.probe_ticks):
+                mark("tick %d before" % k)
+                combo(k)
+                mark("tick %d after writes" % k)
+                upd()
+                mark("tick %d after render step" % k)
+        elif case == "fabric_pi_then_view_pi":
+            for k in range(args.probe_ticks):
+                mark("fabric tick %d before" % k)
+                write_combo_fabric(make_poses(k))
+                upd()
+                mark("fabric tick %d after" % k)
+            mark("fabric done, switching to view+pi")
+            for k in range(args.probe_ticks):
+                mark("combo tick %d before" % k)
+                combo(k)
+                upd()
+                mark("combo tick %d after" % k)
+        elif case == "sequence_view_pi":
+            for k in range(args.probe_ticks):
+                write_views(make_poses(k))
+                upd()
+            mark("views done")
+            for k in range(args.probe_ticks):
+                write_pi_wheels(make_poses(k))
+                upd()
+            mark("pi done")
+            for k in range(args.probe_ticks):
+                mark("combo tick %d before" % k)
+                combo(k)
+                upd()
+                mark("combo tick %d after" % k)
+        elif case == "late_prim_view_pi":
+            cube = UsdGeom.Cube.Define(stage, "/World/F/LateProbe")
+            cube.GetSizeAttr().Set(1.0)
+            for _ in range(3):
+                upd()
+            mark("late prim created")
+            try:
+                late_view = XFormPrim(["/World/F/LateProbe"], name="s3late", reset_xform_properties=False, usd=False)
+                probe["late_prim_view"] = True
+                for k in range(args.probe_ticks):
+                    mark("tick %d before" % k)
+                    late_view.set_world_poses(
+                        positions=np.array([[20.0, 2.0, -20.0]], dtype=np.float32),
+                        orientations=np.array([[1.0, 0.0, 0.0, 0.0]], dtype=np.float32), usd=False)
+                    combo(k)
+                    mark("tick %d after" % k)
+                    upd()
+            except Exception as exc:  # noqa: BLE001
+                probe["late_prim_view"] = False
+                probe["late_prim_error"] = repr(exc)
+                log("late prim view failed", repr(exc))
+        elif case == "instance_proxy_write":
+            if not REAL_I_VEHICLES:
+                raise RuntimeError("no instanceable real pool (need --real-layout instanceable|both)")
+            wheel_path = "/SimI/Vehicles/V000/Wheels/W_FL"
+            body_path = "/SimI/Vehicles/V000/Body"
+            prim = stage.GetPrimAtPath(wheel_path)
+            probe["wheel_is_instance_proxy"] = bool(prim and prim.IsInstanceProxy())
+            try:
+                prim.GetAttribute("xformOp:rotateX").Set(0.5)
+                probe["usd_wheel_rotateX"] = "ok"
+            except Exception as exc:  # noqa: BLE001
+                probe["usd_wheel_rotateX_error"] = " ".join(str(exc).split())[:300]
+            mark("usd wheel edit attempted")
+            body = stage.GetPrimAtPath(body_path)
+            probe["body_is_instance_proxy"] = bool(body and body.IsInstanceProxy())
+            try:
+                UsdGeom.PrimvarsAPI(body).GetPrimvar("displayColor").Set([Gf.Vec3f(0, 1, 0)])
+                probe["usd_body_displayColor"] = "ok"
+            except Exception as exc:  # noqa: BLE001
+                probe["usd_body_displayColor_error"] = " ".join(str(exc).split())[:300]
+            mark("usd body edit attempted")
+            ustage = UUsd.Stage.Attach(ctx.get_stage_id())
+            up = ustage.GetPrimAtPath(USdf.Path(wheel_path))
+            probe["usdrt_wheel_prim_valid"] = bool(up.IsValid())
+            mark("usdrt wheel prim looked up")
+            xf = URt.Xformable(up)
+            attr = xf.CreateLocalMatrixAttr()
+            mark("usdrt wheel localMatrix created")
+            ident = UGf.Matrix4d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+            attr.Set(ident)
+            mark("usdrt wheel localMatrix set")
+        else:
+            raise RuntimeError("unknown probe case: %s" % case)
+        probe["crash"] = False
+        probe["finished"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        probe["elapsed_s"] = time.time() - T0
+    finally:
+        with open(probe_path, "w") as f:
+            json.dump(probe, f, indent=1)
+        log("PROBE wrote", probe_path, "crash", probe["crash"], "last", probe.get("last"))
+    app.close()
+    sys.exit(0)
+
 # Visibility control ------------------------------------------------------------------------------------------------
 VIS_ROOTS = {
     "U": ["/World/U"],
@@ -975,12 +1363,13 @@ VIS_ROOTS = {
     "P_wheels": ["/World/P/Wheels0", "/World/P/Wheels1", "/World/P/Wheels2", "/World/P/Wheels3"],
     "P_walkers": ["/World/P/Walkers"],
     "P_marker": ["/World/P/Marker"],
-    "Real": ["/World/Real"],
+    "Sim": ["/Sim", "/Sim/Vehicles"],
+    "SimI": ["/SimI", "/SimI/Vehicles"],
 }
 ALL_GROUPS = list(VIS_ROOTS)
 # Every path visibility may have been authored on; hiding them clears stale overrides before a new isolation.
 ALL_HIDE = sorted({p for paths in VIS_ROOTS.values() for p in paths} |
-                  {"/World/U", "/World/F", "/World/P", "/World/Real"})
+                  {"/World/U", "/World/F", "/World/P", "/World/Real", "/Sim", "/SimI", "/World/F/LateProbe"})
 
 
 def set_visible(paths, visible):
@@ -1103,6 +1492,7 @@ def trial_marker(name, setter, left, right, cls):
         if ghost:
             res["ghost_at_old"] += 1
         res["samples"].append(entry)
+        save_results()
         log("visibility", name, "trial", idx, "want", want, "->", entry["verdict"],
             "sem", st["sem_area"], "rgb", st["rgb_area"],
             "semc", None if st["sem_centroid"] is None else [round(x, 1) for x in st["sem_centroid"]])
@@ -1160,6 +1550,7 @@ def time_method(name, fn, ticks, note=""):
         rec = {"write_ms": summarize(times), "prims_written": NWRITE, "note": note}
         results["methods"][name] = rec
         log(name, json.dumps(rec["write_ms"]))
+        save_results()
         return rec
     except Exception as exc:  # noqa: BLE001
         results["methods"][name] = {"error": repr(exc)}
@@ -1387,9 +1778,12 @@ if RENDER and results["visibility"]:
 results["point_instancer_visible"] = pi_ok
 if cands:
     best = cands[0][1]
+if args.leak_method:
+    best = args.leak_method
 results["best"] = best
 results["visible_methods"] = sorted(visible)
 log("best method by write p95 (visible only):", best, cands[:4])
+save_results()
 
 
 def writer_for(name):
@@ -1446,23 +1840,42 @@ def gpu_mb():
         return None
 
 
+def fabric_prim_count():
+    """Prims in the usdrt/Fabric stage attached to the Kit stage (the client's render-side prim inventory)."""
+    if not FABRIC:
+        return None
+    try:
+        ustage = UUsd.Stage.Attach(ctx.get_stage_id())
+        return sum(1 for _ in ustage.Traverse())
+    except Exception:  # noqa: BLE001
+        return None
+
+
 if not args.no_leak and best is not None:
     fn = writer_for(best)
     isolate_for(best)
+    # a forced --leak-method skips that method's benchmark block, so its one-time Fabric/XFormPrim setup must run here
+    if best == "fabric_localmatrix":
+        prepare_localmatrix()
+    elif best == "fabric_primview":
+        ensure_views()
     leak_ticks = args.leak_ticks
     capped = None
-    p50 = results["methods"][best]["write_ms"]["p50"]
+    p50 = (results["methods"].get(best, {}).get("write_ms") or {}).get("p50", 0.0)
     if p50 > 20.0 and leak_ticks > 100:
         capped = "write p50 %.1f ms > 20 ms: %d ticks instead of %d" % (p50, 100, leak_ticks)
         leak_ticks = 100
     leak = {"method": best, "ticks_requested": args.leak_ticks, "ticks": leak_ticks, "capped": capped,
-            "render": RENDER, "rss_mb": [], "prim_count": [], "gpu_mb": [], "write_ms": [], "tick_ms": []}
+            "render": RENDER, "rss_mb": [], "prim_count": [], "fabric_prim_count": [], "gpu_mb": [],
+            "write_ms": [], "tick_ms": [], "last_tick": 0}
     results["leak"] = leak
     log("leak check", best, leak_ticks, "ticks", capped or "")
     fn(make_poses(0))
     leak["rss_mb"].append([0, rss_mb()])
     leak["prim_count"].append([0, prim_count()])
+    leak["fabric_prim_count"].append([0, fabric_prim_count()])
     leak["gpu_mb"].append([0, gpu_mb()])
+    save_results()
     for k in range(leak_ticks):
         pose = make_poses(k)
         t = time.perf_counter_ns()
@@ -1475,127 +1888,662 @@ if not args.no_leak and best is not None:
             if (k + 1) % 100 == 0:
                 _ = sem_data()
         leak["tick_ms"].append((time.perf_counter_ns() - t_full) / 1e6)
+        leak["last_tick"] = k + 1
+        if (k + 1) % 10 == 0:
+            save_results()
         if (k + 1) % 100 == 0:
             leak["rss_mb"].append([k + 1, rss_mb()])
             leak["prim_count"].append([k + 1, prim_count()])
+            leak["fabric_prim_count"].append([k + 1, fabric_prim_count()])
             leak["gpu_mb"].append([k + 1, gpu_mb()])
             log("leak", k + 1, "rss", leak["rss_mb"][-1][1], "prims", leak["prim_count"][-1][1],
+                "fabric prims", leak["fabric_prim_count"][-1][1], "gpu", leak["gpu_mb"][-1][1],
                 "write p50", summarize(leak["write_ms"][-100:])["p50"],
                 "tick p50", summarize(leak["tick_ms"][-100:])["p50"])
+            save_results()
     leak["write_ms"] = summarize(leak["write_ms"])
     leak["tick_ms"] = summarize(leak["tick_ms"])
 
-# Real instanceable references ---------------------------------------------------------------------------------------
-if not args.no_real and REAL_PATHS and best is not None and RENDER:
-    log("real prototype check", args.real_kind, len(REAL_PATHS), "refs, method", best)
+# Real prototypes: /Sim non-instanceable (wheel Xforms are real prims) and /SimI instanceable (instance proxies).
+# -------------------------------------------------------------------------------------------------------------------
+REAL_COLS = 10
+REAL_SPACING = 7.0
+REAL_Z0 = -20.0
+REAL_ROW_SPACING = 8.0
+REAL_WRITE = {"body_matrix_sets": 0, "wheel_poses": 0}
+
+def real_grid_base(n):
+    return np.array(
+        [[((i % REAL_COLS) - (REAL_COLS - 1) / 2.0) * REAL_SPACING, 0.0,
+          REAL_Z0 - (i // REAL_COLS) * REAL_ROW_SPACING] for i in range(n)], dtype=np.float64)
+
+def qmul_scalar(a, b):
+    aw, ax, ay, az = a
+    bw, bx, by, bz = b
+    return np.array([
+        aw * bw - ax * bx - ay * by - az * bz,
+        aw * bx + ax * bw + ay * bz - az * by,
+        aw * by - ax * bz + ay * bw + az * bx,
+        aw * bz + ax * by - ay * bx + az * bw,
+    ], dtype=np.float64)
+
+def qaxis_scalar(angle, axis):
+    v = np.zeros(4, dtype=np.float64)
+    v[0] = np.cos(angle * 0.5)
+    v[1 + axis] = np.sin(angle * 0.5)
+    return v
+
+def rot_y_local(v, yaw):
+    c, s = float(np.cos(yaw)), float(np.sin(yaw))
+    return np.array([c * v[0] + s * v[2], v[1], -s * v[0] + c * v[2]], dtype=np.float64)
+
+def real_poses(t, spin_override=None, steer_override=None, body_override=None, special_vehicle=0):
+    """World body + wheel poses for the real pools. The wheel local rotation matches the prototype's
+    xformOpOrder translate, rotateY (steer), rotateX (spin). Pose generation is untimed. An override applies
+    only to special_vehicle (the visibility fixture), so the other vehicles keep their normal motion."""
+    n = len(REAL_VEHICLES)
+    base = real_grid_base(n)
+    if body_override is not None:
+        base[body_override[0]] = body_override[1]
+    yaw = 0.10 * np.sin(0.15 * np.arange(n) + 0.05 * t)
+    body_pos = base.copy()
+    body_q = np.stack([np.cos(yaw * 0.5), np.zeros(n), np.sin(yaw * 0.5), np.zeros(n)], axis=1)
+    wheel_pos = np.zeros((n, 4, 3), dtype=np.float64)
+    wheel_q = np.zeros((n, 4, 4), dtype=np.float64)
+    wheel_mats = np.zeros((n * 4, 4, 4), dtype=np.float64)
+    spin_rate = 3.0
+    for i, v in enumerate(REAL_VEHICLES):
+        for w, (name, pivot) in enumerate(v["wheels"]):
+            front = name in ("W_FL", "W_FR")
+            steer = (steer_override if (steer_override is not None and i == special_vehicle)
+                     else 0.35 * np.sin(0.4 * i + 0.07 * t) if front else 0.0)
+            spin = (spin_override if (spin_override is not None and i == special_vehicle)
+                    else spin_rate * t + 0.3 * i + 0.4 * w)
+            q_local = qmul_scalar(qaxis_scalar(steer, 1), qaxis_scalar(spin, 0))
+            wheel_pos[i, w] = body_pos[i] + rot_y_local(pivot, yaw[i])
+            wheel_q[i, w] = qmul_scalar(body_q[i], q_local)
+            wheel_mats[i * 4 + w] = (_rot_rows(np.asarray([q_local])) @
+                                     _trans_rows(np.asarray([pivot])))[0]
+    mats = np.stack([(_rot_rows(np.asarray([body_q[i]])) @ _trans_rows(np.asarray([body_pos[i]])))[0]
+                     for i in range(n)])
+    return {"body_pos": body_pos, "body_q": body_q, "body_yaw": yaw, "body_mats": mats,
+            "wheel_pos": wheel_pos.reshape(-1, 3), "wheel_q": wheel_q.reshape(-1, 4),
+            "wheel_mats": wheel_mats, "wheel_pos_i": wheel_pos, "wheel_q_i": wheel_q}
+
+def prepare_real_write():
+    global REAL_WHEEL_VIEW
+    if not FABRIC or not REAL_VEHICLES:
+        return
+    ustage = UUsd.Stage.Attach(ctx.get_stage_id())
+    for v in REAL_VEHICLES:
+        prim = ustage.GetPrimAtPath(USdf.Path(v["path"]))
+        REAL_BODY_ATTRS[v["path"]] = URt.Xformable(prim).CreateLocalMatrixAttr()
+    for p in REAL_WHEEL_PATHS:
+        prim = ustage.GetPrimAtPath(USdf.Path(p))
+        REAL_WHEEL_ATTRS[p] = URt.Xformable(prim).CreateLocalMatrixAttr()
+    for v in REAL_I_VEHICLES:
+        prim = ustage.GetPrimAtPath(USdf.Path(v["path"]))
+        REAL_I_BODY_ATTRS[v["path"]] = URt.Xformable(prim).CreateLocalMatrixAttr()
+    log("real write path prepared:", len(REAL_BODY_ATTRS), "body localMatrix attrs,", len(REAL_WHEEL_ATTRS),
+        "wheel localMatrix attrs")
+
+def ensure_hybrid_view():
+    """Optional alternative: wheels through the batched warp view. Its per-tick app.update/step behaviour is
+    measured separately; the real visibility phase uses the hierarchy-safe local-matrix path."""
+    global REAL_WHEEL_VIEW
+    if REAL_WHEEL_VIEW is None:
+        REAL_WHEEL_VIEW = XFormPrim(REAL_WHEEL_PATHS, name="s3realwheels", reset_xform_properties=False,
+                                    usd=False)
+    return REAL_WHEEL_VIEW
+
+def write_real(pose):
+    """All-hierarchy path: body root and every wheel get one OmniHydra _localMatrix Set (no warp)."""
+    flat_body = [float(x) for m in pose["body_mats"] for x in m.reshape(-1)]
+    flat_wheel = [float(x) for m in pose["wheel_mats"] for x in m.reshape(-1)]
+    off = 0
+    for v in REAL_VEHICLES:
+        REAL_BODY_ATTRS[v["path"]].Set(UGf.Matrix4d(*flat_body[off:off + 16]))
+        off += 16
+    off = 0
+    for p in REAL_WHEEL_PATHS:
+        REAL_WHEEL_ATTRS[p].Set(UGf.Matrix4d(*flat_wheel[off:off + 16]))
+        off += 16
+    REAL_WRITE["body_matrix_sets"] = len(REAL_VEHICLES)
+    REAL_WRITE["wheel_matrix_sets"] = len(REAL_WHEEL_PATHS)
+
+def write_real_hybrid(pose):
+    """Body roots via _localMatrix, wheels via one batched XFormPrim world-pose write (warp)."""
+    flat_body = [float(x) for m in pose["body_mats"] for x in m.reshape(-1)]
+    off = 0
+    for v in REAL_VEHICLES:
+        REAL_BODY_ATTRS[v["path"]].Set(UGf.Matrix4d(*flat_body[off:off + 16]))
+        off += 16
+    ensure_hybrid_view().set_world_poses(positions=pose["wheel_pos"].astype(np.float32),
+                                         orientations=pose["wheel_q"].astype(np.float32), usd=False)
+    REAL_WRITE["body_matrix_sets"] = len(REAL_VEHICLES)
+    REAL_WRITE["wheel_poses"] = len(REAL_WHEEL_PATHS)
+
+def write_real_i_bodies(pose):
+    for v, m in zip(REAL_I_VEHICLES, pose["body_mats"][: len(REAL_I_VEHICLES)]):
+        REAL_I_BODY_ATTRS[v["path"]].Set(UGf.Matrix4d(*[float(x) for x in m.reshape(-1)]))
+
+def time_real(fn, ticks, pool_count, wheel_count):
+    for k in range(2):
+        fn(real_poses(k))
+    times = []
+    for k in range(ticks):
+        pose = real_poses(k)
+        t = time.perf_counter_ns()
+        fn(pose)
+        times.append((time.perf_counter_ns() - t) / 1e6)
+    rec = summarize(times)
+    rec["body_matrix_sets"] = pool_count
+    rec["wheel_world_poses"] = wheel_count
+    return rec
+
+def real_depth_probe(p, radius=2):
+    px, py, ray_z = project(p)
+    if not (0 <= px < RES[0] and 0 <= py < RES[1]):
+        return {"at": [float(p[0]), float(p[1]), float(p[2])], "pixel": None, "ray_depth": ray_z,
+                "depth_median": None, "vehicle_present": False}
+    d = depth_data()
+    x0, x1 = max(0, int(px) - radius), min(RES[0], int(px) + radius + 1)
+    y0, y1 = max(0, int(py) - radius), min(RES[1], int(py) + radius + 1)
+    patch = d[y0:y1, x0:x1]
+    finite = patch[np.isfinite(patch)]
+    got = float(np.median(finite)) if len(finite) else None
+    return {"at": [float(p[0]), float(p[1]), float(p[2])],
+            "pixel": [round(float(px), 1), round(float(py), 1)], "ray_depth": round(float(ray_z), 3),
+            "depth_median": None if got is None else round(got, 3),
+            "vehicle_present": bool(got is not None and abs(got - ray_z) < 1.5)}
+
+def ground_depth_at(px, py):
+    eye, f, r, u = _CAM
+    x = (px - RES[0] / 2.0) / FX
+    y = -(py - RES[1] / 2.0) / FX
+    d = f + x * r + y * u
+    if abs(d[1]) < 1e-6:
+        return None
+    t = -eye[1] / d[1]
+    return t * float(d @ f)
+
+def rgb_pixel_mean(rgb, px, py, half=6):
+    x0, x1 = max(0, int(px) - half), min(RES[0], int(px) + half + 1)
+    y0, y1 = max(0, int(py) - half), min(RES[1], int(py) + half + 1)
+    patch = np.asarray(rgb[y0:y1, x0:x1, :3], dtype=np.float64)
+    return [float(x) for x in patch.reshape(-1, 3).mean(axis=0)] if patch.size else None
+
+def wheel_screen_mask(pose, half=42):
+    m = np.zeros((RES[1], RES[0]), dtype=bool)
+    for p in pose["wheel_pos"][: 4 * min(len(REAL_VEHICLES), 3)]:
+        px, py, z = project(p)
+        if z <= 0:
+            continue
+        x0, x1 = max(0, int(px) - half), min(RES[0], int(px) + half + 1)
+        y0, y1 = max(0, int(py) - half), min(RES[1], int(py) + half + 1)
+        m[y0:y1, x0:x1] = True
+    return m
+
+def quat_rotate(q, v):
+    """Row-vector rotation of v by unit quaternion q (w, x, y, z)."""
+    r = _rot_rows(np.asarray([q], dtype=np.float64))[0][:3, :3]
+    return np.asarray(v, dtype=np.float64) @ r
+
+def spin_probe_world(body_pos, yaw, pivot, spin, steer):
+    q_local = qmul_scalar(qaxis_scalar(steer, 1), qaxis_scalar(spin, 0))
+    local = quat_rotate(q_local, np.array([0.0, 0.34, 0.30])) + pivot
+    return body_pos + rot_y_local(local, yaw)
+
+def green_centroid(rgb):
+    a = np.asarray(rgb[..., :3], dtype=np.int32)
+    m = (a[..., 1] > 100) & (a[..., 1] > 1.5 * (a[..., 0] + a[..., 2]) / 2.0)
+    ys, xs = np.nonzero(m)
+    if not len(xs):
+        return {"area": 0, "centroid": None}
+    return {"area": int(len(xs)), "centroid": [float(xs.mean()), float(ys.mean())]}
+
+if not args.no_real and REAL_VEHICLES and (RENDER or args.real_timing_only):
+    log("real prototype phase:", len(REAL_VEHICLES), "refs", sorted({v["kind"] for v in REAL_VEHICLES}),
+        "non-instanceable +", len(REAL_I_VEHICLES), "instanceable")
+    real = {
+        "count": len(REAL_VEHICLES),
+        "kinds": sorted({v["kind"] for v in REAL_VEHICLES}),
+        "proto_prim_count": REAL_PROTO_PRIM_COUNT,
+        "noninstanceable": {"prims_in_stage": None, "prims_per_vehicle": None},
+        "instanceable": {"prims_in_stage": None, "prims_per_vehicle": None},
+        "write": {}, "instance_proxy_edits": {}, "visibility": {}, "paint": {},
+        "write_path": "non-instanceable reference; body root and wheel Xforms via OmniHydra _localMatrix "
+                      "(hierarchy-preserving, no warp)",
+    }
+    results["real"] = real
     try:
-        isolate(["Real"])
-        # An instanceable reference root has its meshes in descendants. _world* attributes do NOT propagate to
-        # descendants (Kit 106 doc), so the hierarchy-correct write is omni:fabric:localMatrix (the root's parent
-        # /World/Real is identity, so local == world here).
-        ustage = UUsd.Stage.Attach(ctx.get_stage_id())
-        real_attrs = {}
-        for p in REAL_PATHS:
-            prim = ustage.GetPrimAtPath(USdf.Path(p))
-            real_attrs[p] = URt.Xformable(prim).CreateLocalMatrixAttr()  # OmniHydra _localMatrix (hierarchy)
+        # USD prim budget of the two layouts, before any pose write
+        n_sim = sum(1 for p in stage.Traverse() if str(p.GetPath()).startswith("/Sim/"))
+        n_simi = sum(1 for p in stage.Traverse() if str(p.GetPath()).startswith("/SimI/"))
+        real["noninstanceable"]["prims_in_stage"] = n_sim
+        real["noninstanceable"]["prims_per_vehicle"] = n_sim / max(1, len(REAL_VEHICLES))
+        real["instanceable"]["prims_in_stage"] = n_simi
+        real["instanceable"]["prims_per_vehicle"] = n_simi / max(1, len(REAL_I_VEHICLES))
 
-        def set_local(path, pos, yaw=0.0):
-            m = (_rot_rows(np.asarray([np.array([np.cos(yaw * 0.5), 0.0, np.sin(yaw * 0.5), 0.0])]))
-                 @ _trans_rows(np.asarray([pos], dtype=np.float64)))[0]
-            real_attrs[path].Set(UGf.Matrix4d(*[float(x) for x in m.reshape(-1)]))
+        prepare_real_write()
+        results["real"]["write"]["localmatrix"] = time_real(
+            write_real, args.real_ticks, len(REAL_VEHICLES), len(REAL_WHEEL_PATHS))
+        results["real"]["write"]["localmatrix"]["matrix_sets_per_tick"] = (
+            len(REAL_VEHICLES) + len(REAL_WHEEL_PATHS))
+        log("real write localmatrix", json.dumps(results["real"]["write"]["localmatrix"]))
+        if REAL_WHEEL_PATHS:
+            # alternative measured for time only: the warp view's per-tick stability is covered by the probes
+            ensure_hybrid_view()
+            results["real"]["write"]["hybrid_body_localmatrix_wheels_warp"] = time_real(
+                write_real_hybrid, args.real_ticks, len(REAL_VEHICLES), len(REAL_WHEEL_PATHS))
+            results["real"]["write"]["hybrid_body_localmatrix_wheels_warp"]["matrix_sets_per_tick"] = (
+                len(REAL_VEHICLES))
+            log("real write hybrid", json.dumps(
+                results["real"]["write"]["hybrid_body_localmatrix_wheels_warp"]))
+        if REAL_I_VEHICLES and FABRIC:
+            results["real"]["write"]["instanceable_bodies_only"] = time_real(
+                write_real_i_bodies, args.real_ticks, len(REAL_I_VEHICLES), 0)
+            log("real write instanceable bodies only", json.dumps(
+                results["real"]["write"]["instanceable_bodies_only"]))
+        save_results()
 
-        # 10 columns x 5 rows on the ground, z -60..-100 (in view), reference roots are ground-origin
-        n = len(REAL_PATHS)
-        cols = min(10, n)
-        base = np.array(
-            [[((i % cols) - (cols - 1) / 2.0) * 9.0, 0.0, -60.0 - (i // cols) * 8.0] for i in range(n)],
-            dtype=np.float64,
-        )
-        for i, pos in enumerate(base):
-            set_local(REAL_PATHS[i], pos)
-        # first sight of the reference's materials compiles shaders; give it a few seconds before probing depth
-        for _ in range(15):
-            step_frame()
-
-        def depth_at(p):
-            px, py, z = project(p)
-            if not (0 <= px < RES[0] and 0 <= py < RES[1]):
-                return None, None, z
-            d = depth_data()
-            x0, x1 = max(0, int(px) - 2), min(RES[0], int(px) + 3)
-            y0, y1 = max(0, int(py) - 2), min(RES[1], int(py) + 3)
-            patch = d[y0:y1, x0:x1]
-            finite = patch[np.isfinite(patch)]
-            return (float(np.median(finite)) if len(finite) else None), (px, py), z
-
-        def probe(p):
-            got, px, rayz = depth_at(p)
-            ground = None
-            if got is not None:
-                eye, f, r, u = _CAM
-                x = (px[0] - RES[0] / 2.0) / FX
-                y = -(px[1] - RES[1] / 2.0) / FX
-                d = f + x * r + y * u
-                d /= np.linalg.norm(d)
-                ground = float(-eye[1] / d[1])
-            return {"at": [float(p[0]), 0.0, float(p[2])], "pixel": [round(float(px[0]), 1), round(float(px[1]), 1)]
-                    if px else None, "ray_depth": rayz, "depth_median": got, "ground_depth": ground,
-                    "vehicle_present": (got is not None and abs(got - rayz) < 2.0),
-                    "ground_present": (got is not None and ground is not None and abs(got - ground) < 2.0)}
-
-        old = base[0].copy()
-        new = np.array([0.0, 0.0, 0.0])  # 60 m from the old spot, outside the parked grid
-        check = {"moves": [], "write_path": "OmniHydra _localMatrix on the reference root (hierarchy; _world* attrs do not move descendants)"}
-        # read the local matrices back from Fabric and compare translations with the requested grid
-        rerr = []
-        for i, pos in enumerate(base):
-            t = real_attrs[REAL_PATHS[i]].Get().ExtractTranslation()
-            rerr.append(float(np.linalg.norm(np.array([t[0], t[1], t[2]]) - pos)))
-        check["readback_max_error_m"] = max(rerr)
-        check["readback_mean_error_m"] = float(np.mean(rerr))
+        # Instance proxies are read-only: prove it in USD (and try the wheel Xform specifically).
+        v0 = REAL_I_VEHICLES[0]
+        wheel_path = "/SimI/Vehicles/V000/Wheels/W_FL"
+        proxy_tests = {}
         try:
-            _t = UsdGeom.Xformable(stage.GetPrimAtPath(REAL_PATHS[0])).ComputeLocalToWorldTransform(
-                Usd.TimeCode.Default()).ExtractTranslation()
-            check["usd_ground_truth_v0"] = [float(_t[0]), float(_t[1]), float(_t[2])]
+            prim = stage.GetPrimAtPath(wheel_path)
+            proxy_tests["wheel_prim_is_instance_proxy"] = bool(prim and prim.IsInstanceProxy())
+            attr = prim.GetAttribute("xformOp:rotateX") if prim else None
+            if attr:
+                attr.Set(0.5)
+                proxy_tests["usd_wheel_rotateX_set"] = "ok"
+            else:
+                proxy_tests["usd_wheel_rotateX_set"] = "no attr"
         except Exception as exc:  # noqa: BLE001
-            check["usd_ground_truth_v0"] = "error: %r" % (exc,)
-        # move vehicle 0 between two spots; retry the depth probe for up to 15 frames (first frame compiles shaders)
-        for target in (old, new):
-            set_local(REAL_PATHS[0], target)
-            steps = 0
-            res = None
-            for _ in range(15):
-                step_frame()
-                steps += 1
-                res = probe(np.array([target[0], 0.8, target[2]]))
-                if res["vehicle_present"]:
-                    break
-            res["frames_after_write"] = steps
-            res["other_spot"] = probe(np.array([(new if target is old else old)[0], 0.8,
-                                                (new if target is old else old)[2]]))
-            check["moves"].append(res)
-            log("real move", res)
-        # hierarchy pitfall: a _worldPosition on the reference root must NOT move its descendant meshes
-        root = ustage.GetPrimAtPath(USdf.Path(REAL_PATHS[0]))
-        rxf = URt.Xformable(root)
-        rxf.CreateWorldPositionAttr(UGf.Vec3d(0.0, 0.0, 0.0))
-        rxf.CreateWorldOrientationAttr(UGf.Quatf(1.0, 0.0, 0.0, 0.0))
+            proxy_tests["usd_wheel_rotateX_set_error"] = " ".join(str(exc).split())[:400]
+        try:
+            body = stage.GetPrimAtPath(v0["path"] + "/Body")
+            proxy_tests["body_prim_is_instance_proxy"] = bool(body and body.IsInstanceProxy())
+            pv = UsdGeom.PrimvarsAPI(body).GetPrimvar("displayColor")
+            pv.Set([Gf.Vec3f(0.0, 1.0, 0.0)])
+            proxy_tests["usd_body_displayColor_set"] = "ok"
+        except Exception as exc:  # noqa: BLE001
+            proxy_tests["usd_body_displayColor_set_error"] = " ".join(str(exc).split())[:400]
+        # root primvar is writable but the Body's own primvar (from the prototype) shadows it
+        try:
+            rootpv = UsdGeom.PrimvarsAPI(stage.GetPrimAtPath(v0["path"])).CreatePrimvar(
+                "displayColor", Sdf.ValueTypeNames.Color3fArray, UsdGeom.Tokens.constant)
+            rootpv.Set([Gf.Vec3f(0.0, 1.0, 0.0)])
+            proxy_tests["root_displayColor_set"] = "ok"
+            inherited = UsdGeom.PrimvarsAPI(stage.GetPrimAtPath(v0["path"] + "/Body")).FindPrimvarWithInheritance(
+                "displayColor")
+            proxy_tests["body_displayColor_after_root_tint"] = [float(x) for x in inherited.Get()[0]] \
+                if inherited and inherited.Get() else None
+        except Exception as exc:  # noqa: BLE001
+            proxy_tests["root_displayColor_set_error"] = " ".join(str(exc).split())[:400]
+        real["instance_proxy_edits"] = proxy_tests
+        log("instance proxy edits", json.dumps(proxy_tests))
+        save_results()
+        if args.real_timing_only:
+            log("real timing only: stopping before the render phase")
+            app.close()
+            sys.exit(0)
+
+        # Show the non-instanceable pool and move the camera to a close-up of V000.
+        isolate(["Sim"])
+        base0 = real_grid_base(len(REAL_VEHICLES))
+        body0 = base0[0].copy()
+        eye0 = body0 + np.array([5.0, 2.4, 7.0])
+        at0 = body0 + np.array([0.0, 0.7, 0.0])
+        set_camera(eye0, at0)
+        pose0 = real_poses(0)
+        write_real(pose0)
+        warm = 0
+        first = None
+        for k in range(400):
+            step_frame()
+            warm += 1
+            d = rgb_data()
+            if d is not None and d.shape[:2] == (RES[1], RES[0]) and d.max() > 0:
+                first = k
+                break
+            if k % 10 == 0:
+                log("real warm step", k, "shape", None if d is None else d.shape)
+        real["warm_steps"] = warm
+        log("real render warm after", warm, "steps")
+        try:
+            from PIL import Image
+            Image.fromarray(np.ascontiguousarray(rgb_data()[..., :3])).save(str(OUT / "real_first_frame.png"))
+        except Exception as exc:  # noqa: BLE001
+            log("png save failed", repr(exc))
+
+        # Fabric readback of the last write
+        bm = REAL_BODY_ATTRS[REAL_VEHICLES[0]["path"]].Get()
+        tt = bm.ExtractTranslation()
+        errs = []
+        for v, m in zip(REAL_VEHICLES, pose0["body_mats"]):
+            t = REAL_BODY_ATTRS[v["path"]].Get().ExtractTranslation()
+            errs.append(float(np.linalg.norm(np.array([t[0], t[1], t[2]]) - np.array([m[3, 0], m[3, 1], m[3, 2]]))))
+        real["readback_body_max_error_m"] = max(errs)
+        real["readback_body_mean_error_m"] = float(np.mean(errs))
+        werr = []
+        k = 0
+        for v in REAL_VEHICLES:
+            for name, pivot in v["wheels"]:
+                t = REAL_WHEEL_ATTRS[REAL_WHEEL_PATHS[k]].Get().ExtractTranslation()
+                werr.append(float(np.linalg.norm(np.array([t[0], t[1], t[2]]) - pivot)))
+                k += 1
+        real["readback_wheel_local_max_error_m"] = max(werr)
+        log("real readback", {k: real[k] for k in
+                              ("readback_body_max_error_m", "readback_wheel_local_max_error_m")
+                              if k in real})
+
+        # Same-frame body move (one render step after the write)
+        new0 = body0 + np.array([4.0, 0.0, 0.0])
+        poses_new = real_poses(0, body_override=(0, new0))
+        write_real(poses_new)
+        step_frame()
+        at_new = real_depth_probe(np.array([new0[0], 0.8, new0[2]]))
+        at_old = real_depth_probe(np.array([body0[0], 0.8, body0[2]]))
+        gd_new = ground_depth_at(*(project(np.array([new0[0], 0.8, new0[2]]))[:2]))
+        real["visibility"]["body_move"] = {
+            "frames_after_write": 1, "at_new": at_new, "at_old": at_old,
+            "ground_depth_at_new_pixel": None if gd_new is None else round(float(gd_new), 3),
+            "same_frame": bool(at_new["vehicle_present"] and not at_old["vehicle_present"]),
+        }
+        log("real body move", json.dumps(real["visibility"]["body_move"]))
+        save_results()
+
+        # Wheel Xform control: an emissive marker riding W_FL. If the wheel's _localMatrix is honoured, spin/steer
+        # moves it; if wheel transforms were ignored, the marker would never move.
+        pivot0 = REAL_VEHICLES[0]["wheels"][0][1]
+        yaw0 = float(real_poses(0)["body_yaw"][0])
+
+        def spin_frame(spin, steer):
+            write_real(real_poses(0, body_override=(0, body0), spin_override=spin, steer_override=steer))
+            step_frame()
+            return green_centroid(rgb_data())
+
+        probe_res = {}
+        for name, spin, steer in (("spin0", 0.0, 0.0), ("spin_pi", float(np.pi), 0.0),
+                                  ("steer1", 0.0, 1.0)):
+            c = spin_frame(spin, steer)
+            e = project(spin_probe_world(body0, yaw0, pivot0, spin, steer))[:2]
+            probe_res[name] = {
+                "green": c,
+                "expected": [round(float(e[0]), 1), round(float(e[1]), 1)],
+                "near": bool(c["centroid"] is not None and abs(c["centroid"][0] - e[0]) < 50.0 and
+                             abs(c["centroid"][1] - e[1]) < 50.0),
+            }
+            log("real wheel marker", name, json.dumps(probe_res[name]))
+        probe_res["same_frame"] = bool(
+            probe_res["spin0"]["near"] and probe_res["spin_pi"]["near"] and probe_res["steer1"]["near"] and
+            (abs(probe_res["spin_pi"]["expected"][1] - probe_res["spin0"]["expected"][1]) > 40.0 or
+             abs(probe_res["steer1"]["expected"][0] - probe_res["spin0"]["expected"][0]) > 40.0))
+        real["visibility"]["wheel_spin_probe"] = probe_res
+        save_results()
+
+        # Which write path actually reaches the drawn wheel? Compare the marker centroid at spin 0 vs spin pi for
+        # the four candidate paths on the same inline wheel prim (non-instanceable reference).
+        wpath0 = REAL_VEHICLES[0]["wheels"][0][0]
+        q_spin = qaxis_scalar(float(np.pi), 0)
+        bodyq0 = real_poses(0)["body_q"][0]
+        spin_world = body0 + rot_y_local(pivot0, yaw0)
+        wheel_q_world = qmul_scalar(bodyq0, q_spin)
+        wheel_methods = {"localmatrix": {"centroids": [probe_res["spin0"]["green"]["centroid"],
+                                                       probe_res["spin_pi"]["green"]["centroid"]]}}
+        try:
+            attr = stage.GetPrimAtPath(wpath0).GetAttribute("xformOp:rotateX")
+            attr.Set(0.0)
+            step_frame()
+            c0 = green_centroid(rgb_data())["centroid"]
+            attr.Set(float(np.pi))
+            step_frame()
+            cpi = green_centroid(rgb_data())["centroid"]
+            wheel_methods["usd_rotateX"] = {"centroids": [c0, cpi]}
+            attr.Set(0.0)
+        except Exception as exc:  # noqa: BLE001
+            wheel_methods["usd_rotateX"] = {"error": " ".join(repr(exc).split())[:300]}
+        try:
+            ustage = UUsd.Stage.Attach(ctx.get_stage_id())
+            prim = ustage.GetPrimAtPath(USdf.Path(wpath0))
+            xf = URt.Xformable(prim)
+            xf.CreateWorldPositionAttr(UGf.Vec3d(*[float(x) for x in spin_world]))
+            xf.CreateWorldOrientationAttr(UGf.Quatf(*[float(x) for x in wheel_q_world]))
+            step_frame()
+            c0 = green_centroid(rgb_data())["centroid"]
+            xf.CreateWorldOrientationAttr(UGf.Quatf(1.0, 0.0, 0.0, 0.0))
+            step_frame()
+            cpi = green_centroid(rgb_data())["centroid"]
+            wheel_methods["fabric_world_attrs"] = {"centroids": [c0, cpi]}
+        except Exception as exc:  # noqa: BLE001
+            wheel_methods["fabric_world_attrs"] = {"error": " ".join(repr(exc).split())[:300]}
+        try:
+            wv = XFormPrim([wpath0], name="s3wheelone", reset_xform_properties=False, usd=False)
+            wv.set_world_poses(positions=np.asarray([spin_world], dtype=np.float32),
+                               orientations=np.asarray([wheel_q_world], dtype=np.float32), usd=False)
+            step_frame()
+            c0 = green_centroid(rgb_data())["centroid"]
+            wv.set_world_poses(positions=np.asarray([spin_world], dtype=np.float32),
+                               orientations=np.asarray([[1.0, 0.0, 0.0, 0.0]], dtype=np.float32), usd=False)
+            step_frame()
+            cpi = green_centroid(rgb_data())["centroid"]
+            wheel_methods["xformprim_world"] = {"centroids": [c0, cpi]}
+        except Exception as exc:  # noqa: BLE001
+            wheel_methods["xformprim_world"] = {"error": " ".join(repr(exc).split())[:300]}
+        for name, rec in wheel_methods.items():
+            if "centroids" in rec:
+                c0, cpi = rec["centroids"]
+                rec["marker_moved_px"] = None if (c0 is None or cpi is None) else round(
+                    float(np.hypot(cpi[0] - c0[0], cpi[1] - c0[1])), 1)
+        real["visibility"]["wheel_write_methods"] = wheel_methods
+        log("real wheel write methods", json.dumps(wheel_methods))
+        save_results()
+
+        # Same-frame spin + steer: camera fixed, same body; only the wheel Xforms change.
+        common = dict(body_override=(0, body0), spin_override=0.0, steer_override=0.0)
+        write_real(real_poses(0, **common))
+        step_frame()
+        rgb_a = np.asarray(rgb_data()).copy()
+        pose_a = real_poses(0, **common)
+        mask = wheel_screen_mask(pose_a)
+        write_real(real_poses(0, body_override=(0, body0), spin_override=float(np.pi),
+                              steer_override=0.5))
+        step_frame()
+        rgb_b = np.asarray(rgb_data()).copy()
+        pose_b = real_poses(0, body_override=(0, body0), spin_override=float(np.pi), steer_override=0.5)
+        write_real(real_poses(0, **common))
+        step_frame()
+        rgb_c = np.asarray(rgb_data()).copy()
+        # Per-pixel RGB is not deterministic (stochastic sampling/denoise), so compare the change against the
+        # restore-to-identical-pose frame (a) <-> (c), which measures the frame noise at the same pixels.
+        diff_ab = np.abs(rgb_a[..., :3].astype(np.int16) - rgb_b[..., :3].astype(np.int16)).max(axis=2)
+        diff_ac = np.abs(rgb_a[..., :3].astype(np.int16) - rgb_c[..., :3].astype(np.int16)).max(axis=2)
+        wheel_ab = float(diff_ab[mask].mean()) if mask.any() else 0.0
+        wheel_ac = float(diff_ac[mask].mean()) if mask.any() else 0.0
+        outside_ab = float(diff_ab[~mask].mean())
+        outside_ac = float(diff_ac[~mask].mean())
+        wheel_px = int(((diff_ab > 30) & mask).sum())
+        body_px = int(((diff_ab > 30) & ~mask).sum())
+        restore_px = int((diff_ac > 30).sum())
+        real["visibility"]["wheel_spin_steer"] = {
+            "frames_after_write": 1,
+            "wheel_region_px": int(mask.sum()),
+            "changed_px_gt30_in_wheel_region": wheel_px,
+            "changed_px_gt30_outside_wheel_region": body_px,
+            "changed_px_gt30_restore_baseline": restore_px,
+            "mean_abs_diff_in_wheel_region": round(wheel_ab, 3),
+            "mean_abs_diff_restore_in_wheel_region": round(wheel_ac, 3),
+            "mean_abs_diff_outside_wheel_region": round(outside_ab, 3),
+            "mean_abs_diff_restore_outside_wheel_region": round(outside_ac, 3),
+            "wheel_signal_over_restore": round(wheel_ab - wheel_ac, 3),
+            "spin_rad": float(np.pi), "steer_rad": 0.5,
+            # same frame: the wheel region changes clearly more than the identical-pose noise floor
+            "same_frame": bool(wheel_ab - wheel_ac > 5.0 and wheel_ab > 2.0 * max(wheel_ac, 1e-6)),
+        }
+        try:
+            from PIL import Image
+            Image.fromarray(np.ascontiguousarray(rgb_a[..., :3])).save(str(OUT / "real_wheels_before.png"))
+            Image.fromarray(np.ascontiguousarray(rgb_b[..., :3])).save(str(OUT / "real_wheels_after.png"))
+        except Exception as exc:  # noqa: BLE001
+            log("png save failed", repr(exc))
+        log("real wheel spin/steer", json.dumps(real["visibility"]["wheel_spin_steer"]))
+        save_results()
+
+        # Per-instance paint on the non-instanceable pool: author Body displayColor on two vehicles.
+        # Hide all but the two test vehicles and place them side by side in front of the camera.
+        test_paths = [REAL_VEHICLES[0]["path"], REAL_VEHICLES[1]["path"]]
+        for v in REAL_VEHICLES:
+            prim = stage.GetPrimAtPath(v["path"])
+            if prim:
+                if v["path"] in test_paths:
+                    UsdGeom.Imageable(prim).MakeVisible()
+                else:
+                    UsdGeom.Imageable(prim).MakeInvisible()
+        pa = np.array([-4.0, 0.0, 0.0])
+        pb = np.array([4.0, 0.0, 0.0])
+        paint_pose = real_poses(0, body_override=(0, pa))
+        paint_pose["body_mats"][1] = (_rot_rows(np.asarray([paint_pose["body_q"][1]])) @
+                                      _trans_rows(np.asarray([pb])))[0]
+        paint_pose["body_pos"][1] = pb
+        # wheels of the two hidden/visible vehicles are rewritten from their own body pose; place V001's wheels too
+        v1 = REAL_VEHICLES[1]
+        yaw1 = float(paint_pose["body_yaw"][1])
+        q1 = qmul_scalar(qaxis_scalar(yaw1, 1), np.array([1.0, 0.0, 0.0, 0.0]))
+        for w, (name, pivot) in enumerate(v1["wheels"]):
+            paint_pose["wheel_pos"][4 + w] = pb + rot_y_local(pivot, yaw1)
+            paint_pose["wheel_q"][4 + w] = qmul_scalar(q1, np.array([1.0, 0.0, 0.0, 0.0]))
+        eye_p = np.array([0.0, 2.6, 13.0])
+        set_camera(eye_p, np.array([0.0, 0.7, 0.0]))
+        write_real(paint_pose)
+        step_frame()
+        # warm the close paint frame too
         for _ in range(2):
             step_frame()
-        at_world = probe(np.array([0.0, 0.8, 0.0]))
-        at_local = probe(np.array([new[0], 0.8, new[2]]))
-        check["world_attr_on_root_moves_descendants"] = bool(at_world["vehicle_present"])
-        check["world_attr_probe_at_world_target"] = at_world
-        check["world_attr_probe_at_local_target"] = at_local
-        # semantic check: are labels on instanceable reference roots visible to Replicator? (S2 layout C says no)
-        sem = sem_data()
-        m = semantic_mask_for(sem, "car")
-        check["semantic_car_pixels"] = int(m.sum()) if m is not None else None
-        results["real"] = check
-        log("real check", json.dumps({k: v for k, v in check.items() if k not in ("moves", "world_attr_probe_at_world_target", "world_attr_probe_at_local_target")}))
+
+        def body_pixel(pos):
+            """Mean RGB at three body heights; the most saturated patch is the painted surface (glass/windows
+            are unlit and would dilute a single sample)."""
+            samples = {}
+            for y in (0.5, 0.8, 1.1):
+                px, py, z = project(np.array([pos[0], y, pos[2]]))
+                samples["y%.1f" % y] = {"pixel": [round(float(px), 1), round(float(py), 1)],
+                                        "rgb": rgb_pixel_mean(rgb_data(), px, py, half=8)}
+            good = [s for s in samples.values() if s["rgb"]]
+            best = max(good, key=lambda s: max(s["rgb"]) - min(s["rgb"])) if good else {"pixel": None,
+                                                                                       "rgb": None}
+            return {"pixel": best["pixel"], "rgb": best["rgb"], "samples": samples}
+
+        body_prim = stage.GetPrimAtPath(test_paths[0] + "/Body")
+        body_prim_b = stage.GetPrimAtPath(test_paths[1] + "/Body")
+        paint_res = {"instanceable": False,
+                     "colour_write": "primvars:displayColor on Body (non-instanceable reference)"}
+        pv_a = UsdGeom.PrimvarsAPI(body_prim).GetPrimvar("displayColor")
+        pv_b = UsdGeom.PrimvarsAPI(body_prim_b).GetPrimvar("displayColor")
+        pv_a.Set([Gf.Vec3f(1.0, 0.0, 0.0)])
+        pv_b.Set([Gf.Vec3f(0.0, 1.0, 0.0)])
+        step_frame()
+        paint_res["red_then_green"] = {"a": body_pixel(pa), "b": body_pixel(pb)}
+        pv_a.Set([Gf.Vec3f(0.0, 1.0, 0.0)])
+        pv_b.Set([Gf.Vec3f(1.0, 0.0, 0.0)])
+        step_frame()
+        paint_res["swapped"] = {"a": body_pixel(pa), "b": body_pixel(pb)}
+        ra, rb = paint_res["red_then_green"]["a"]["rgb"], paint_res["red_then_green"]["b"]["rgb"]
+        sa, sb = paint_res["swapped"]["a"]["rgb"], paint_res["swapped"]["b"]["rgb"]
+        paint_res["first_application_same_frame"] = bool(
+            ra and rb and ra[0] > ra[1] * 1.5 and rb[1] > rb[0] * 1.5)
+        paint_res["repaint_applied_one_frame_later"] = bool(
+            sa and sb and sa[1] > sa[0] * 1.5 and sb[0] > sb[1] * 1.5)
+        if not paint_res["repaint_applied_one_frame_later"]:
+            # second attempt through the raw attribute (not the cached Primvar object), then one more frame
+            stage.GetPrimAtPath(test_paths[0] + "/Body").GetAttribute("primvars:displayColor").Set(
+                Vt.Vec3fArray([Gf.Vec3f(0.0, 1.0, 0.0)]))
+            stage.GetPrimAtPath(test_paths[1] + "/Body").GetAttribute("primvars:displayColor").Set(
+                Vt.Vec3fArray([Gf.Vec3f(1.0, 0.0, 0.0)]))
+            step_frame()
+            paint_res["after_raw_attr_retry"] = {"a": body_pixel(pa), "b": body_pixel(pb)}
+            ta, tb = (paint_res["after_raw_attr_retry"]["a"]["rgb"],
+                      paint_res["after_raw_attr_retry"]["b"]["rgb"])
+            paint_res["repaint_applied_after_retry"] = bool(
+                ta and tb and ta[1] > ta[0] * 1.5 and tb[0] > tb[1] * 1.5)
+        paint_res["same_frame"] = paint_res["first_application_same_frame"]
+        try:
+            from PIL import Image
+            Image.fromarray(np.ascontiguousarray(rgb_data()[..., :3])).save(str(OUT / "real_paint_swapped.png"))
+        except Exception as exc:  # noqa: BLE001
+            log("png save failed", repr(exc))
+        real["paint"]["noninstanceable"] = paint_res
+        log("real paint", json.dumps(paint_res))
+        save_results()
+
+        # Instanceable pool: root tint is writable but the prototype's Body primvar shadows it; Body is read-only.
+        if REAL_I_VEHICLES:
+            isolate(["SimI"])
+            ibase = real_grid_base(len(REAL_I_VEHICLES))
+            ip = real_poses(0)
+            # instance roots have local == world under /SimI/Vehicles
+            ip["body_mats"] = ip["body_mats"][: len(REAL_I_VEHICLES)]
+            write_real_i_bodies(ip)
+            ipa, ipb = ibase[0].copy(), ibase[1].copy()
+            ipa[0], ipb[0] = -4.0, 4.0
+            ipa[2] = ipb[2] = 0.0
+            m0 = (_rot_rows(np.asarray([ip["body_q"][0]])) @ _trans_rows(np.asarray([ipa])))[0]
+            m1 = (_rot_rows(np.asarray([ip["body_q"][1]])) @ _trans_rows(np.asarray([ipb])))[0]
+            REAL_I_BODY_ATTRS[REAL_I_VEHICLES[0]["path"]].Set(UGf.Matrix4d(*[float(x) for x in m0.reshape(-1)]))
+            REAL_I_BODY_ATTRS[REAL_I_VEHICLES[1]["path"]].Set(UGf.Matrix4d(*[float(x) for x in m1.reshape(-1)]))
+            set_camera(eye_p, np.array([0.0, 0.7, 0.0]))
+            step_frame()
+            for _ in range(2):
+                step_frame()
+            inst = {"instanceable": True,
+                    "body_edit": "rejected (instance proxy)",
+                    "colour_write": "only root primvar (allowed) - the prototype Body displayColor shadows it"}
+            a_draw = {"pixel": [round(float(x), 1) for x in project(np.array([ipa[0], 0.8, 0.0]))[:2]],
+                      "rgb": rgb_pixel_mean(rgb_data(), *project(np.array([ipa[0], 0.8, 0.0]))[:2], half=8)}
+            b_draw = {"pixel": [round(float(x), 1) for x in project(np.array([ipb[0], 0.8, 0.0]))[:2]],
+                      "rgb": rgb_pixel_mean(rgb_data(), *project(np.array([ipb[0], 0.8, 0.0]))[:2], half=8)}
+            # root tint on V000 only; one frame later the drawn Body must be unchanged (default paint)
+            rootpv = UsdGeom.PrimvarsAPI(stage.GetPrimAtPath(REAL_I_VEHICLES[0]["path"])).GetPrimvar("displayColor")
+            if not rootpv:
+                rootpv = UsdGeom.PrimvarsAPI(stage.GetPrimAtPath(REAL_I_VEHICLES[0]["path"])).CreatePrimvar(
+                    "displayColor", Sdf.ValueTypeNames.Color3fArray, UsdGeom.Tokens.constant)
+            rootpv.Set([Gf.Vec3f(0.0, 1.0, 0.0)])
+            step_frame()
+            a_tinted = {"pixel": a_draw["pixel"],
+                        "rgb": rgb_pixel_mean(rgb_data(), *a_draw["pixel"], half=8)}
+            inst["before_root_tint"] = {"a": a_draw, "b": b_draw}
+            inst["after_root_tint"] = {"a": a_tinted, "b": b_draw}
+            if a_draw["rgb"] and a_tinted["rgb"]:
+                delta = [abs(x - y) for x, y in zip(a_draw["rgb"], a_tinted["rgb"])]
+                inst["root_tint_effect_max_channel_delta"] = max(delta)
+                inst["per_instance_colour"] = bool(max(delta) > 0.15)
+            real["paint"]["instanceable"] = inst
+            log("real paint instanceable", json.dumps(inst))
+            save_results()
+        # Stability of the alternative write path in the real layout: body _localMatrix + wheel warp, then a render
+        # step per tick. The visual phases above use the all-localMatrix path, so a crash here cannot lose them.
+        if not args.real_timing_only:
+            isolate(["Sim"])
+            hb = []
+            for k in range(10):
+                write_real_hybrid(real_poses(k))
+                t = time.perf_counter_ns()
+                step_frame()
+                hb.append((time.perf_counter_ns() - t) / 1e6)
+            real["hybrid_step_ticks"] = {"n": len(hb), "step_ms": summarize(hb)}
+            log("real hybrid + step ticks", json.dumps(real["hybrid_step_ticks"]))
+            save_results()
     except Exception as exc:  # noqa: BLE001
-        results["real"] = {"error": repr(exc)}
-        log("real check FAILED", repr(exc))
+        real["error"] = " ".join(repr(exc).split())[:2000]
+        real["traceback"] = traceback.format_exc()[-4000:]
+        log("real prototype phase FAILED", real["traceback"])
+        save_results()
+    finally:
+        # restore the aerial camera and the synthetic layout for any later phase
+        set_camera(CAM_EYE, CAM_AT)
+        set_visible(ALL_HIDE, False)
+        isolate(["F"])
 
 # Results -----------------------------------------------------------------------------------------------------------
 try:
