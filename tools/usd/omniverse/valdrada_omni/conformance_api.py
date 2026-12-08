@@ -1,25 +1,31 @@
 #!/usr/bin/env python3
-"""Exercise the Annex A.2 API surfaces once against a running core + Omniverse renderer.
+"""Exercise the Annex A.2 API surfaces (and the M3 / API-semantics rows) once against a running core + Omniverse renderer.
 
 Prints one line per surface:
 
     PASS | FAIL | UNSUPPORTED(expected)   <surface>   <detail>
 
-An expected gap is reported as ``UNSUPPORTED(expected)`` only for an output the renderer does not
-serve (``World.tick`` raises ``ValdradaError`` with code ``needs_renderer`` naming that camera) or
-for amodal fields on a default host (the hello says ``amodal: false``; ``kit_host.py
---amodal-cuboid`` opts in). Since M2 part 1 the Omniverse client serves instance segmentation and
-bounding boxes, so those surfaces must deliver a plane and rows; a returned tick without them, a
-silent no-frame, or any other error code is a FAIL (the matrix is stale or the path regressed).
+``UNSUPPORTED(expected)`` is used for exactly three decided gaps: amodal fields on a default host (the hello says
+``amodal: false``; ``kit_host.py --amodal-cuboid`` opts in), rain (parsed, not drawn by the M3 decision) and
+``render_mode`` / ``samples_per_pixel`` (dropped by the bridge on every backend). Everything else must PASS: the
+instance and bounding-box surfaces must deliver a plane and rows, the four presets must change the image, the
+exposure attributes must act, a capture above ``max_size`` must fail ``internal`` (transient) without breaking the
+renderer, and labels must survive a camera pose change between captures.
 
-    python conformance_api.py [--host 127.0.0.1] [--port 2050]
+Evidence (PNGs, take JSON, timing JSON, ``matrix.json``) goes to ``--out``. ``--no-renderer-port`` points at a second
+core with NO renderer for the ``needs_renderer`` row. ``conformance_sizes.py`` is the ``image_size`` ladder (run last).
+
+    python conformance_api.py [--host 127.0.0.1] [--port 2050] [--no-renderer-port 2051] [--out DIR]
 """
 import argparse
+import json
 import math
 import os
 import queue
 import sys
 import time
+
+import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
@@ -75,7 +81,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=2050)
+    ap.add_argument("--out", default=os.path.join(REPO, "out", "spikes", "conformance2", "matrix"),
+                    help="evidence directory (PNGs, take JSON, matrix.json)")
+    ap.add_argument("--no-renderer-port", type=int, default=0,
+                    help="port of a second core with NO renderer attached (needs_renderer rows); 0 skips them")
+    ap.add_argument("--settle", type=int, default=30, help="ticks after a preset or exposure change before sampling")
+    ap.add_argument("--hello-out", default="", help="write the renderer's hello row to this JSON file")
     a = ap.parse_args()
+    os.makedirs(a.out, exist_ok=True)
 
     client = valdrada.Client(a.host, a.port)
     client.set_timeout(300.0)
@@ -87,6 +100,11 @@ def main():
     here = m.geolocation_to_location(LAT, LON)
     junction = m.get_junctions(center=here, radius=60)[0]
     lib = world.get_blueprint_library()
+
+    def bp_of(blueprint_id):
+        """A fresh blueprint: BlueprintLibrary.find returns the library's own object, so set_attribute on it leaks into
+        every later find of the same id (found by this run: a -1 EV exposure_compensation stuck to later cameras)."""
+        return world.get_blueprint_library().find(blueprint_id)
     spawned = []
     sensors = []
 
@@ -162,7 +180,7 @@ def main():
     # ---------------------------------------------------------------- spawn_actor / Actor
     def spawn_surface():
         sp = m.get_spawn_points(center=junction.location, radius=90, spacing=25)[0]
-        actor = world.spawn_actor(lib.find("vehicle.taxi2"), sp)
+        actor = world.spawn_actor(bp_of("vehicle.taxi2"), sp)
         spawned.append(actor)
         tr = actor.get_transform()
         vel = actor.get_velocity()
@@ -180,7 +198,7 @@ def main():
     def control_surface():
         world.set_ambient_traffic(vehicles=0, walkers=0)     # a clear lane: the renderer is the subject, not traffic
         sp = m.get_spawn_points(center=junction.location, radius=90, spacing=25)[1]
-        bp = lib.find("vehicle.taxi2")
+        bp = bp_of("vehicle.taxi2")
         bp.set_attribute("role_name", "hero")
         car = world.spawn_actor(bp, sp)
         spawned.append(car)
@@ -196,7 +214,7 @@ def main():
     # ---------------------------------------------------------------- set_autopilot
     def autopilot_surface():
         sp = m.get_spawn_points(center=junction.location, radius=90, spacing=25)[2]
-        car = world.spawn_actor(lib.find("vehicle.suv"), sp)
+        car = world.spawn_actor(bp_of("vehicle.suv"), sp)
         spawned.append(car)
         start = car.get_location()
         car.set_autopilot(True)
@@ -210,7 +228,7 @@ def main():
 
     # ---------------------------------------------------------------- Walker.apply_control
     def walker_surface():
-        bp = lib.find("walker.pedestrian.0003")
+        bp = bp_of("walker.pedestrian.0003")
         start = junction.location + Location(14, 12, 0)
         walker = world.spawn_actor(bp, Transform(start, Rotation(yaw=180)))
         spawned.append(walker)
@@ -226,9 +244,9 @@ def main():
 
     # ---------------------------------------------------------------- WalkerAIController
     def walker_ai_surface():
-        bp = lib.find("walker.pedestrian.0011")
+        bp = bp_of("walker.pedestrian.0011")
         walker = world.spawn_actor(bp, Transform(junction.location + Location(14, -12, 0)))
-        ai = world.spawn_actor(lib.find("controller.ai.walker"), Transform(), attach_to=walker)
+        ai = world.spawn_actor(bp_of("controller.ai.walker"), Transform(), attach_to=walker)
         spawned.extend([ai, walker])
         ai.start()
         route = ai.go_to_location(junction.location + Location(-14, 12, 0))
@@ -241,7 +259,7 @@ def main():
 
     # ---------------------------------------------------------------- camera helpers
     def camera(kind, fov, transform=aerial, **attrs):
-        bp = lib.find("sensor.camera." + kind)
+        bp = bp_of("sensor.camera." + kind)
         bp.set_attribute("fov", fov)
         for k, v in attrs.items():
             bp.set_attribute(k, v)
@@ -322,10 +340,20 @@ def main():
         ix, iy, iw, ih = inner
         return x <= ix and y <= iy and x + w >= ix + iw and y + h >= iy + ih
 
+    def clear_cameras():
+        """Destroy every camera the earlier rows left listening: a label row measures its own capture group."""
+        for s in reversed(sensors):
+            try:
+                s.destroy()
+            except Exception:                                  # noqa: BLE001
+                pass
+        sensors.clear()
+
     def instance_surface():
         """The instance plane and its rows must arrive together; at least 95 % of nonzero pixels
         belong to a row (the rest is code 0 background), and each row's area is its pixel count."""
         parked = spawned[0]                       # the spawn surface's taxi, never moved afterwards
+        clear_cameras()
         cam, q = camera("instance_segmentation", 60, transform=probe_pose(parked))
         images = collect(q, 1, 40)
         if not images:
@@ -351,6 +379,7 @@ def main():
         """sensor.camera.bounding_boxes delivers the labels block (no blob) with the camera block,
         classes and rows, including the parked probe actor."""
         parked = spawned[0]
+        clear_cameras()
         cam, q = camera("bounding_boxes", 62, transform=probe_pose(parked))
         images = collect(q, 1, 40)
         if not images:
@@ -371,6 +400,7 @@ def main():
         """Amodal is off by default (no fields); --amodal-cuboid on the host adds them. The only
         UNSUPPORTED path left: amodal fields on a default host."""
         parked = spawned[0]
+        clear_cameras()
         cam, q = camera("bounding_boxes", 62, transform=probe_pose(parked), amodal=4)
         images = collect(q, 1, 40)
         if not images:
@@ -389,7 +419,7 @@ def main():
         return ("PASS" if not bad else "FAIL"), detail
     exercise("sensor.camera.bounding_boxes (amodal)", amodal_surface)
 
-    # ---------------------------------------------------------------- weather
+    # ---------------------------------------------------------------- weather (API state)
     def weather_surface():
         world.set_weather(valdrada.WeatherParameters.Night)
         night = world.get_weather()
@@ -397,7 +427,521 @@ def main():
         back = world.get_weather()
         detail = f"night -> {night!r}, restored -> {back!r}"
         return ("PASS" if night.time_of_day == "night" and back.time_of_day == weather0.time_of_day else "FAIL"), detail
-    exercise("set_weather", weather_surface)
+    exercise("set_weather (API state round trip)", weather_surface)
+
+    # the matrix rows above leave their cameras listening; every later row measures one group at a time
+    for s in reversed(sensors):
+        try:
+            s.destroy()
+        except Exception:                                      # noqa: BLE001
+            pass
+    sensors.clear()
+
+    # ================================================================ M3 and API semantics (conformance2 additions)
+    def luma8(rgba):
+        """Unreal's meter luma (54R+183G+19B)>>8 over every pixel: what the exposure controller medians."""
+        px = rgba[..., :3].astype(np.int32)
+        return (54 * px[..., 0] + 183 * px[..., 1] + 19 * px[..., 2]) >> 8
+
+    def lin_luma(rgba):
+        """Mean linear-light luma of an 8-bit sRGB frame (sRGB decode), 0..1."""
+        v = rgba[..., :3].astype(np.float64) / 255.0
+        lin = np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
+        return float((0.2126 * lin[..., 0] + 0.7152 * lin[..., 1] + 0.0722 * lin[..., 2]).mean())
+
+    def shot(kind, transform, ticks, fov=75, keep=3, **attrs):
+        """Spawn one camera, tick `ticks` times, return the last `keep` frames and the renderer timing rows seen on the
+        last tick; the camera is destroyed afterwards (every call is a fresh capture group: warm metering, new product)."""
+        bp = bp_of("sensor.camera." + kind)
+        bp.set_attribute("fov", fov)
+        for k, v in attrs.items():
+            bp.set_attribute(k, v)
+        cam = world.spawn_actor(bp, transform)
+        q = queue.Queue()
+        cam.listen(q.put)
+        frames = []
+        timing = None
+        try:
+            for _ in range(ticks):
+                world.tick()
+                frames.extend(drain(q))
+                timing = ((world.last_tick or {}).get("timing") or {}).get("sensors")
+        finally:
+            cam.destroy()
+        return frames[-keep:], timing
+
+    def renderer_block(timing):
+        for row in timing or []:
+            if isinstance(row, dict) and isinstance(row.get("renderer"), dict):
+                return row["renderer"]
+        return {}
+
+    def save_rgb(im, name):
+        path = os.path.join(a.out, name)
+        im.save_to_disk(path)
+        return path
+
+    # ---- instance decode, ObjectLabel fields, depth_max
+    def decode_surface():
+        clear_cameras()
+        parked = spawned[0]
+        frames, _ = shot("instance_segmentation", probe_pose(parked), 3, fov=60)
+        if not frames:
+            return "FAIL", "no frame"
+        im = frames[-1]
+        raw = np.frombuffer(bytes(im.raw_data), dtype=np.uint8).reshape(im.height, im.width, 4)
+        code = raw[..., 0].astype(np.int64) | (raw[..., 1].astype(np.int64) << 8) | (raw[..., 2].astype(np.int64) << 16)
+        ids = (code * 5029001) % (1 << 24)
+        ids_api = im.instance_ids()
+        same = bool(np.array_equal(ids, ids_api))
+        row_ids = {r.id for r in im.labels}
+        in_plane = row_ids <= set(int(x) for x in np.unique(ids))
+        enc = (np.array([r.id for r in im.labels], dtype=np.int64) * 3635641) % (1 << 24)
+        enc_ok = bool(np.isin(enc, np.unique(code)).all())
+        row = next((r for r in im.labels if r.actor_id == parked.id), None)
+        if row is None:
+            return "FAIL", "probe actor missing from rows"
+        fields = {k: getattr(row, k) for k in ("id", "class_id", "class_name", "actor_id", "bbox", "amodal_bbox",
+                                              "occlusion", "truncated", "area", "location", "yaw", "extent")}
+        alpha = int(np.unique(raw[..., 3]).tolist()[0]) if np.unique(raw[..., 3]).size == 1 else "mixed"
+        detail = (f"id=code*5029001 mod 2^24 equals instance_ids(): {same}; every row id in plane: {in_plane}; "
+                  f"id*3635641 mod 2^24 in plane codes: {enc_ok}; alpha {alpha}; row id {row.id} class "
+                  f"{row.class_id}/{row.class_name} actor {row.actor_id} bbox {row.bbox} area {row.area} "
+                  f"occlusion {row.occlusion} truncated {row.truncated} amodal {row.amodal_bbox} yaw {row.yaw} "
+                  f"location {row.location} extent {row.extent}; background code-0 px {int((code == 0).sum())}")
+        ok = (same and in_plane and enc_ok and row.class_name == "car" and row.class_id == 19 and len(row.bbox) == 4
+              and row.amodal_bbox is None and row.occlusion is None and row.location is not None
+              and row.extent is not None and row.yaw is not None and isinstance(row.truncated, bool))
+        return ("PASS" if ok else "FAIL"), detail
+    exercise("instance decode + ObjectLabel fields", decode_surface)
+    def pose_change_surface():
+        """One group, no other camera: instance rows at the probe pose, then an rgb capture at the aerial pose, then the
+        instance camera again at the probe pose. The rows (and the parked actor) must be there every time."""
+        parked = spawned[0]
+        first, _ = shot("instance_segmentation", probe_pose(parked), 2, fov=60)
+        shot("rgb", aerial, 2)
+        again, timing = shot("instance_segmentation", probe_pose(parked), 3, fov=60)
+        if not first or not again:
+            return "FAIL", "no frame"
+        blk = renderer_block(timing)
+        a1 = [sum(1 for r in f.labels if r.actor_id == parked.id) for f in first]
+        a2 = [sum(1 for r in f.labels if r.actor_id == parked.id) for f in again]
+        detail = (f"parked actor rows in the instance frames before the pose change {a1} (rows {[len(f.labels) for f in first]}), "
+                  f"after rgb at the aerial pose and back {a2} (rows {[len(f.labels) for f in again]}); renderer "
+                  f"instance_px {blk.get('instance_px')} unmapped px {blk.get('instance_unknown_px')}")
+        return ("PASS" if all(n == 1 for n in a1 + a2) else "FAIL"), detail
+    exercise("labels after the camera moved between captures (single group)", pose_change_surface)
+    def multi_group_labels_surface():
+        """Three capture groups in one tick: an rgb+depth group at the aerial pose, then an instance and a bounding-box
+        camera at the probe pose. Every delivered label frame must keep its rows (the parked actor is in view) on every
+        tick, and the tick must stay interactive (< 3 s per tick with three groups)."""
+        clear_cameras()
+        parked = spawned[0]
+        rgb_cam, _ = camera("rgb", 75)
+        depth_cam, _ = camera("depth", 75)
+        inst_cam, qi = camera("instance_segmentation", 60, transform=probe_pose(parked))
+        box_cam, qb = camera("bounding_boxes", 62, transform=probe_pose(parked))
+        per_tick = []
+        for _ in range(4):
+            t0 = time.time()
+            world.tick()
+            dt = time.time() - t0
+            fi, fb = drain(qi), drain(qb)
+            rows = (timing_errors(world), [(len(f.labels), sum(1 for r in f.labels if r.actor_id == parked.id)) for f in fi],
+                    [(len(f.labels), sum(1 for r in f.labels if r.actor_id == parked.id)) for f in fb])
+            blocks = [(r.get("renderer") or {}) for r in ((world.last_tick or {}).get("timing") or {}).get("sensors") or []
+                      if isinstance(r, dict)]
+            per_tick.append({"tick_s": round(dt, 2), "errors": rows[0], "inst": rows[1], "boxes": rows[2],
+                             "instance_px": [b.get("instance_px") for b in blocks],
+                             "instance_unknown_px": [b.get("instance_unknown_px") for b in blocks]})
+        json.dump(per_tick, open(os.path.join(a.out, "multi_group_labels.json"), "w"), indent=1)
+        bad = [i for i, t in enumerate(per_tick) if not t["inst"] or not t["boxes"]
+               or any(n == 0 for n, _a in t["inst"] + t["boxes"]) or any(am == 0 for _n, am in t["inst"] + t["boxes"])]
+        slow = [t["tick_s"] for t in per_tick if t["tick_s"] > 3.0]
+        detail = (f"4 ticks, 3 groups: ticks with empty label rows or without the parked actor {bad}; tick seconds "
+                  f"{[t['tick_s'] for t in per_tick]}; instance_px {[t['instance_px'] for t in per_tick]}; "
+                  f"instance_unknown_px {[t['instance_unknown_px'] for t in per_tick]}")
+        return ("PASS" if not bad and not slow else "FAIL"), detail
+    exercise("labels with three capture groups in one tick (rgb+depth, instance, boxes)", multi_group_labels_surface)
+    clear_cameras()
+
+
+    world.set_weather(valdrada.WeatherParameters("day"))
+    # ---- set_weather presets: the image changes, luma orders day > golden > dusk > night
+    presets = ("day", "golden", "dusk", "night")
+    preset_stats = {}
+
+    def weather_presets(mode):
+        stats = {}
+        for name in presets:
+            world.set_weather(valdrada.WeatherParameters(name))
+            frames, timing = shot("rgb", aerial, a.settle, exposure_mode=mode)
+            if not frames:
+                return "FAIL", f"{name}: no frame"
+            arr = frames[-1].to_numpy()
+            y = luma8(arr)
+            save_rgb(frames[-1], f"preset_{mode}_{name}.png")
+            spread = max(float(np.median(luma8(f.to_numpy()))) for f in frames) - \
+                min(float(np.median(luma8(f.to_numpy()))) for f in frames)
+            blk = renderer_block(timing)
+            stats[name] = {"median": float(np.median(y)), "mean": float(y.mean()), "lin": lin_luma(arr),
+                           "last3_median_spread": spread, "exposure_ev": blk.get("exposure_ev"),
+                           "exposure_mode": blk.get("exposure_mode"), "exposure_preset": blk.get("exposure_preset"),
+                           "exposure_camera_ev": blk.get("exposure_camera_ev"), "arr": arr}
+        preset_stats[mode] = stats
+        med = [stats[p]["median"] for p in presets]
+        mean = [stats[p]["mean"] for p in presets]
+        diff_dn = float(np.abs(stats["day"]["arr"][..., :3].astype(np.int16) -
+                               stats["night"]["arr"][..., :3].astype(np.int16)).mean())
+        for p in presets:
+            stats[p].pop("arr")
+        gaps = [med[i] - med[i + 1] for i in range(3)]
+        if mode == "auto":
+            # the M3 bars (README_M3 5.1): median gaps >= 3 and mean ordering; here at a view the check never fitted
+            ok = all(g >= 3.0 for g in gaps) and mean == sorted(mean, reverse=True) and diff_dn > 10.0
+        else:
+            # manual keeps only the preset base EV, so the order between sun-lit presets is not a bar (a low golden sun
+            # lights more facade than the day sun): night is darkest, every frame reports manual/ev 0, day != night
+            ok = (med[3] == min(med) and diff_dn > 10.0
+                  and all(stats[p]["exposure_mode"] == "manual" and stats[p]["exposure_ev"] == 0 for p in presets))
+        detail = (f"median luma day/golden/dusk/night {med[0]:.1f}/{med[1]:.1f}/{med[2]:.1f}/{med[3]:.1f} "
+                  f"(gaps {gaps[0]:.1f}/{gaps[1]:.1f}/{gaps[2]:.1f}), mean {mean[0]:.1f}/{mean[1]:.1f}/{mean[2]:.1f}/"
+                  f"{mean[3]:.1f}, day-vs-night mean abs diff {diff_dn:.1f}; exposure_mode reported "
+                  f"{[stats[p]['exposure_mode'] for p in presets]}, camera_ev "
+                  f"{[round(stats[p]['exposure_camera_ev'], 2) if stats[p]['exposure_camera_ev'] is not None else None for p in presets]}")
+        return ("PASS" if ok else "FAIL"), detail
+    exercise("set_weather presets (auto exposure): luma ordering", lambda: weather_presets("auto"))
+    exercise("set_weather presets (manual exposure): luma ordering", lambda: weather_presets("manual"))
+
+    def rain_surface():
+        world.set_weather(valdrada.WeatherParameters("day", rain=0.8))
+        rainy, _ = shot("rgb", aerial, a.settle, exposure_mode="manual")
+        world.set_weather(valdrada.WeatherParameters("day", rain=0.0))
+        dry, _ = shot("rgb", aerial, a.settle, exposure_mode="manual")
+        if not rainy or not dry:
+            return "FAIL", "no frame"
+        d = float(np.abs(rainy[-1].to_numpy()[..., :3].astype(np.int16) - dry[-1].to_numpy()[..., :3].astype(np.int16)).mean())
+        save_rgb(rainy[-1], "rain_day_rain0.8.png")
+        save_rgb(dry[-1], "rain_day_rain0.0.png")
+        got = world.get_weather()
+        detail = (f"rain 0.8 vs 0.0 same preset: mean abs pixel diff {d:.2f} (RTX frame noise ~1; the documented "
+                  f"behaviour is that rain is parsed and not drawn); get_weather round-trips {got!r}")
+        return ("UNSUPPORTED(expected)" if d < 3.0 and abs(got.rain - 0.0) < 1e-9 else "FAIL"), detail
+    exercise("set_weather rain (undrawn by decision)", rain_surface)
+
+    def bad_weather_surface():
+        try:
+            world.set_weather(valdrada.WeatherParameters("midnight"))
+        except valdrada.ValdradaError as exc:
+            return ("PASS" if exc.code == "bad_weather" else "FAIL"), f"code {exc.code!r}: {exc}"
+        return "FAIL", "set_weather('midnight') did not raise"
+    exercise("set_weather bad time_of_day -> bad_weather", bad_weather_surface)
+    world.set_weather(valdrada.WeatherParameters("day"))
+
+    # ---- exposure_compensation / exposure_mode
+    def exposure_comp_surface():
+        res = {}
+        for comp in (0.0, 1.0, -1.0):
+            frames, timing = shot("rgb", aerial, a.settle, exposure_mode="manual", exposure_compensation=comp)
+            if not frames:
+                return "FAIL", f"comp {comp}: no frame"
+            arr = frames[-1].to_numpy()
+            blk = renderer_block(timing)
+            res[comp] = {"lin": lin_luma(arr), "mean": float(luma8(arr).mean()), "median": float(np.median(luma8(arr))),
+                         "exposure_ev": blk.get("exposure_ev"), "exposure_compensation": blk.get("exposure_compensation"),
+                         "exposure_camera_ev": blk.get("exposure_camera_ev")}
+            save_rgb(frames[-1], f"exposure_manual_comp{comp:+.0f}.png")
+        up = res[1.0]["lin"] / res[0.0]["lin"]
+        dn = res[-1.0]["lin"] / res[0.0]["lin"]
+        up_srgb = res[1.0]["mean"] / res[0.0]["mean"]
+        detail = (f"manual mode, day: linear-light mean ratio +1 EV {up:.2f}x, -1 EV {dn:.2f}x; sRGB-luma mean ratio +1 EV "
+                  f"{up_srgb:.2f}x ({res[0.0]['mean']:.1f} -> {res[1.0]['mean']:.1f}); timing exposure_ev/compensation/"
+                  f"camera_ev at +1: {res[1.0]['exposure_ev']}/{res[1.0]['exposure_compensation']}/"
+                  f"{res[1.0]['exposure_camera_ev']}")
+        ok = 1.7 <= up <= 2.3 and 0.35 <= dn <= 0.65 and (res[1.0]["exposure_compensation"] or 0) == 1.0
+        return ("PASS" if ok else "FAIL"), detail
+    exercise("exposure_compensation +1 EV ~ 2x linear luma", exposure_comp_surface)
+
+    def exposure_mode_surface():
+        world.set_weather(valdrada.WeatherParameters("night"))
+        auto, t_auto = shot("rgb", aerial, a.settle, exposure_mode="auto")
+        manual, t_man = shot("rgb", aerial, a.settle, exposure_mode="manual")
+        stable, t_stab = shot("rgb", aerial, 6, keep=6, exposure_mode="manual")
+        world.set_weather(valdrada.WeatherParameters("day"))
+        if not auto or not manual or len(stable) < 3:
+            return "FAIL", "missing frames"
+        ba, bm = renderer_block(t_auto), renderer_block(t_man)
+        ma = float(np.median(luma8(auto[-1].to_numpy())))
+        mm = float(np.median(luma8(manual[-1].to_numpy())))
+        meds = [float(np.median(luma8(f.to_numpy()))) for f in stable]
+        save_rgb(auto[-1], "exposure_night_auto.png")
+        save_rgb(manual[-1], "exposure_night_manual.png")
+        detail = (f"night: auto median {ma:.1f} (reported mode {ba.get('exposure_mode')}, ev {ba.get('exposure_ev')}) "
+                  f"vs manual {mm:.1f} (reported mode {bm.get('exposure_mode')}, ev {bm.get('exposure_ev')}); manual "
+                  f"median over 6 ticks range {max(meds) - min(meds):.2f}")
+        # auto must meter the night view onto Unreal's key (0.06 -> luma ~15), manual must report ev 0 and hold still;
+        # the two need not differ at night because the preset base EV (0.63) already lands near the key
+        ok = (ba.get("exposure_mode") == "auto" and bm.get("exposure_mode") == "manual"
+              and abs(ma - 255 * 0.06) <= 8 and (max(meds) - min(meds)) < 3.0
+              and abs(float(bm.get("exposure_ev") or 0)) < 1e-6 and ba.get("exposure_ev") != bm.get("exposure_ev"))
+        return ("PASS" if ok else "FAIL"), detail
+    exercise("exposure_mode auto vs manual (night)", exposure_mode_surface)
+
+    # ---- camera attributes: fov geometry, min_pixels, render_mode/samples_per_pixel
+    def fov_geometry_surface():
+        parked = spawned[0]
+        pose = probe_pose(parked)
+        widths = {}
+        for fov in (90, 60):
+            frames, _ = shot("instance_segmentation", pose, 3, fov=fov)
+            if not frames:
+                return "FAIL", f"fov {fov}: no frame"
+            row = next((r for r in frames[-1].labels if r.actor_id == parked.id), None)
+            if row is None:
+                return "FAIL", f"fov {fov}: probe actor not in the rows"
+            widths[fov] = (row.bbox[2], row.bbox[3], frames[-1].fov)
+        expect = math.tan(math.radians(45)) / math.tan(math.radians(30))
+        ratio = widths[60][0] / widths[90][0]
+        detail = (f"parked taxi bbox width {widths[90][0]} px at fov 90 vs {widths[60][0]} px at fov 60: ratio "
+                  f"{ratio:.3f} (pinhole expectation {expect:.3f}); reported fov {widths[90][2]}/{widths[60][2]}")
+        return ("PASS" if abs(ratio - expect) / expect < 0.06 else "FAIL"), detail
+    exercise("camera attribute fov (pinhole geometry)", fov_geometry_surface)
+
+    def min_pixels_surface():
+        parked = spawned[0]
+        pose = probe_pose(parked)
+        out = {}
+        for mp in (30, 4000):
+            frames, _ = shot("bounding_boxes", pose, 3, fov=62, min_pixels=mp)
+            if not frames:
+                return "FAIL", f"min_pixels {mp}: no frame"
+            out[mp] = frames[-1].labels
+        small = [r.id for r in out[4000] if r.area < 4000]
+        detail = (f"rows with min_pixels 30: {len(out[30])}, 4000: {len(out[4000])}; rows under 4000 px kept: "
+                  f"{len(small)}; min area {min((r.area for r in out[30]), default=0)} / "
+                  f"{min((r.area for r in out[4000]), default=0)}")
+        ok = len(out[4000]) < len(out[30]) and not small and min(r.area for r in out[30]) >= 30
+        return ("PASS" if ok else "FAIL"), detail
+    exercise("camera attribute min_pixels", min_pixels_surface)
+
+    def render_mode_surface():
+        pose = aerial
+        raster, _ = shot("rgb", pose, 8, exposure_mode="manual")
+        t0 = time.time()
+        pt, timing = shot("rgb", pose, 8, exposure_mode="manual", render_mode="pathtrace", samples_per_pixel=256)
+        dt = time.time() - t0
+        if not raster or not pt:
+            return "FAIL", "no frame"
+        d = float(np.abs(raster[-1].to_numpy()[..., :3].astype(np.int16) - pt[-1].to_numpy()[..., :3].astype(np.int16)).mean())
+        bp = bp_of("sensor.camera.rgb")
+        bp.set_attribute("render_mode", "pathtrace")
+        bp.set_attribute("samples_per_pixel", 256)
+        cam = world.spawn_actor(bp, pose)
+        spawned_attrs = dict(cam.attributes)
+        cam.destroy()
+        dropped = "render_mode" not in spawned_attrs and "samples_per_pixel" not in spawned_attrs
+        save_rgb(raster[-1], "render_mode_raster.png")
+        save_rgb(pt[-1], "render_mode_pathtrace_attr.png")
+        detail = (f"pathtrace+256spp vs raster, same pose/manual exposure: mean abs diff {d:.2f}, 8 ticks {dt:.1f} s; "
+                  f"spawned sensor attributes keep render_mode/samples_per_pixel: {not dropped} "
+                  f"(attrs {sorted(spawned_attrs)})")
+        return ("UNSUPPORTED(expected)" if dropped and d < 3.0 else "FAIL"), detail
+    exercise("camera attributes render_mode / samples_per_pixel (dropped?)", render_mode_surface)
+
+
+    def depth_claims_surface():
+        frames, timing = shot("depth", aerial, 3)
+        if not frames:
+            return "FAIL", "no frame"
+        d = frames[-1]
+        arr = d.to_numpy()
+        sky = float((arr >= d.depth_max).mean())
+        blk = renderer_block(timing)
+        sky_frames, _ = shot("depth", Transform(junction.location + Location(0, 0, 4), Rotation(pitch=45, yaw=45)), 3)
+        sky_arr = sky_frames[-1].to_numpy() if sky_frames else None
+        sky_pct = float((sky_arr >= sky_frames[-1].depth_max).mean()) if sky_frames else float("nan")
+        sky_val = float(sky_arr.max()) if sky_frames else float("nan")
+        path = os.path.join(a.out, "depth.npy")
+        np.save(path, arr)
+        detail = (f"depth_max {d.depth_max} (renderer far {blk.get('far')}), sky value max {sky_val} with "
+                  f"{sky_pct * 100:.1f} % of pixels at depth_max looking up 45 deg, aerial view sky {sky * 100:.1f} %; "
+                  f"dtype {arr.dtype}, shape {arr.shape}")
+        ok = d.depth_max == blk.get("far") and sky_val == sky_frames[-1].depth_max and sky_pct > 0.05
+        return ("PASS" if ok else "FAIL"), detail
+    exercise("depth_max / sky value", depth_claims_surface)
+
+    # ---- start_take / stop_take
+    def take_surface():
+        sp = m.get_spawn_points(center=junction.location, radius=90, spacing=25)[3]
+        bp = bp_of("vehicle.taxi2")
+        bp.set_attribute("role_name", "hero")
+        car = world.spawn_actor(bp, sp)
+        spawned.append(car)
+        info_t = world.start_take(car, "conformance2")
+        n = 40
+        for _ in range(n):
+            car.apply_control(VehicleControl(throttle=0.6))
+            world.tick()
+        path = os.path.join(a.out, "take.json")
+        take = world.stop_take(path)
+        on_disk = json.load(open(path))
+        cam, body = take.get("cam") or [], take.get("body") or []
+        detail = (f"start_take -> {info_t!r}; {n} ticks of dt 0.05 s ({n * 0.05:.2f} s) -> {len(cam)} cam rows / "
+                  f"{len(body)} body rows (30 fps would be {int(n * 0.05 * 30)}), keys {sorted(take)[:8]}, cam row "
+                  f"width {len(cam[0]) if cam else 0}, body row width {len(body[0]) if body else 0}, file "
+                  f"{os.path.getsize(path)} bytes, round-trips {on_disk.get('cam') == cam}")
+        try:
+            world.stop_take()
+            second = "second stop_take did not raise"
+        except valdrada.ValdradaError as exc:
+            second = f"second stop_take -> {exc.code}"
+        ok = len(cam) > 0 and len(cam) == len(body) and on_disk.get("cam") == cam and len(cam[0]) == 8 and len(body[0]) == 6
+        return ("PASS" if ok else "FAIL"), detail + "; " + second
+    exercise("start_take / stop_take", take_surface)
+
+    # ---- tick timing, async, raise semantics
+    def tick_timing_surface():
+        timings = {}
+        world.tick()
+
+        def run(label, n, setup=None):
+            cams = setup() if setup else []
+            world.tick()
+            ts, steps = [], []
+            for _ in range(n):
+                t0 = time.time()
+                world.tick()
+                ts.append((time.time() - t0) * 1000.0)
+                steps.append(((world.last_tick or {}).get("timing") or {}).get("step_ms"))
+            keys = sorted(renderer_block(((world.last_tick or {}).get("timing") or {}).get("sensors")))
+            timings[label] = {"p50": float(np.percentile(ts, 50)), "p95": float(np.percentile(ts, 95)),
+                              "min": min(ts), "step_ms": steps[-1], "renderer_keys": keys,
+                              "tick_timing_keys": sorted(((world.last_tick or {}).get("timing") or {}))}
+            for c in cams:
+                c.destroy()
+
+        def one(kind, **kw):
+            def setup():
+                bp = bp_of("sensor.camera." + kind)
+                for k, v in kw.items():
+                    bp.set_attribute(k, v)
+                bp.set_attribute("fov", 75)
+                c = world.spawn_actor(bp, aerial)
+                c.listen(lambda _im: None)
+                return [c]
+            return setup
+        run("no sensors", 10)
+        run("rgb", 8, one("rgb"))
+        run("rgb (sensor_tick 0.2 -> a capture every 4th tick)", 8, one("rgb", sensor_tick=0.2))
+        json.dump(timings, open(os.path.join(a.out, "tick_timing.json"), "w"), indent=1)
+        detail = "; ".join(f"{k}: p50 {v['p50']:.0f} ms p95 {v['p95']:.0f} ms" for k, v in timings.items())
+        ok = timings["no sensors"]["p50"] < 100 and timings["rgb"]["p50"] > 20
+        return ("PASS" if ok else "FAIL"), detail
+    exercise("World.tick timing (sync)", tick_timing_surface)
+
+    def oversize_surface():
+        """A capture above max_size: the Omniverse client raises ValueError -> internal (transient): the default tick
+        returns, the failure is in last_tick; raise_on_sensor_error=True raises it; an rgb camera in another group
+        still delivers; the renderer survives."""
+        bp = bp_of("sensor.camera.semantic_segmentation")
+        bp.set_attribute("image_size_x", 4000)
+        bp.set_attribute("image_size_y", 2200)
+        big = world.spawn_actor(bp, aerial)
+        qb = queue.Queue()
+        big.listen(qb.put)
+        rgb_cam, qr = camera("rgb", 75)
+        try:
+            f = world.tick()
+            rows = timing_errors(world)
+            default_ok = bool(rows) and not drain(qb)
+            try:
+                world.tick(raise_on_sensor_error=True)
+                raised = "no raise"
+            except valdrada.ValdradaError as exc:
+                raised = f"{exc.code}: {str(exc)[:120]}"
+            got_rgb = len(drain(qr))
+        finally:
+            big.destroy()
+        world.tick()
+        healthy = not timing_errors(world)
+        row = rows[0] if rows else {}
+        detail = (f"default tick returned frame {f}, rows {[(r.get('error'), r.get('outputs'), (r.get('message') or '')[:80]) for r in rows]}; "
+                  f"raise_on_sensor_error=True -> {raised}; rgb camera frames during the failures {got_rgb}; "
+                  f"healthy after destroy {healthy}")
+        ok = (default_ok and row.get("error") == "internal" and raised.startswith("internal") and healthy)
+        return ("PASS" if ok else "FAIL"), detail
+    exercise("World.tick raise semantics (oversize capture -> internal)", oversize_surface)
+
+    def no_renderer_surface():
+        c2 = valdrada.Client(a.host, a.no_renderer_port)
+        c2.set_timeout(60.0)
+        w2 = c2.get_world()
+        info2 = c2.get_server_info()
+        bp = w2.get_blueprint_library().find("sensor.camera.rgb")
+        cam2 = w2.spawn_actor(bp, Transform(Location(0, 0, 30), Rotation(pitch=-30)))
+        try:
+            cam2.listen(lambda _im: None)
+            result = "listen() did not raise"
+            code = None
+        except valdrada.ValdradaError as exc:
+            result, code = f"listen() raised {exc.code}: {str(exc)[:100]}", exc.code
+        w2.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+        f = w2.tick()
+        cam2.destroy()
+        c2.close()
+        detail = f"core with no renderer (renderer={info2.get('renderer')}): {result}; tick without a listener returns frame {f}"
+        return ("PASS" if code == "needs_renderer" and info2.get("renderer") in (None, []) else "FAIL"), detail
+    if a.no_renderer_port:
+        exercise("needs_renderer (no renderer attached: sensor.listen)", no_renderer_surface)
+
+    def async_surface():
+        try:
+            world.apply_settings(valdrada.WorldSettings(synchronous_mode=False, fixed_delta_seconds=0.05))
+            try:
+                world.tick()
+                not_sync = "tick did not raise"
+            except valdrada.ValdradaError as exc:
+                not_sync = exc.code
+            cam, q = camera("rgb", 75)
+            f0 = world.get_snapshot().frame
+            t0 = time.time()
+            frames = []
+            while time.time() - t0 < 12.0:
+                time.sleep(0.25)
+                frames.extend(drain(q))
+            f1 = world.get_snapshot().frame
+            secs = time.time() - t0
+            stamps = [im.timestamp for im in frames]
+            detail = (f"tick() in async mode -> {not_sync}; core frames advanced {f1 - f0} in {secs:.1f} s with no tick, "
+                      f"{len(frames)} rgb frames delivered ({len(frames) / secs:.2f}/s), timestamps monotonic "
+                      f"{stamps == sorted(stamps)}")
+            ok = not_sync == "not_synchronous" and f1 - f0 > 10 and len(frames) >= 1 and stamps == sorted(stamps)
+            return ("PASS" if ok else "FAIL"), detail
+        finally:
+            world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+    exercise("asynchronous mode (free-run, sensors on their own clock)", async_surface)
+
+    def wait_loaded_far_surface():
+        tsq = m.geolocation_to_location(40.7587, -73.98515)
+        world.get_spectator().set_transform(Transform(tsq + Location(0, 0, 60), Rotation(pitch=-30, yaw=241)))
+        t0 = time.time()
+        loaded = world.wait_until_loaded(timeout=120)
+        dt = time.time() - t0
+        frames, _ = shot("rgb", Transform(tsq + Location(0, 0, 60), Rotation(pitch=-30, yaw=241)), 6)
+        world.get_spectator().set_transform(Transform(here + Location(-40, -40, 35), Rotation(pitch=-30, yaw=45)))
+        world.wait_until_loaded(timeout=120)
+        if frames:
+            save_rgb(frames[-1], "times_square_outside_block.png")
+        detail = (f"spectator at Times Square (outside the 24-tile Harlem block): wait_until_loaded {loaded!r} in "
+                  f"{dt:.1f} s; rgb frame saved ({len(frames)} frames)")
+        return ("PASS" if isinstance(loaded, dict) and loaded.get("loaded") is not None else "FAIL"), detail
+    exercise("wait_until_loaded outside the stage block", wait_loaded_far_surface)
+
+    # ---------------------------------------------------------------- hello facts
+    hello = (client.get_server_info().get("renderer") or [{}])[0]
+    print("hello:", json.dumps(hello, sort_keys=True), flush=True)
+    if a.hello_out:
+        json.dump(hello, open(a.hello_out, "w"), indent=1)
 
     # ---------------------------------------------------------------- cleanup
     for s in reversed(sensors):
@@ -418,6 +962,9 @@ def main():
     counts = {s: sum(1 for r in RESULTS if r[1] == s) for s in ("PASS", "FAIL", "UNSUPPORTED(expected)")}
     print(f"summary: {counts['PASS']} PASS, {counts['FAIL']} FAIL, "
           f"{counts['UNSUPPORTED(expected)']} UNSUPPORTED(expected) of {len(RESULTS)} surfaces")
+    with open(os.path.join(a.out, "matrix.json"), "w") as fh:
+        json.dump([{"surface": s, "status": st, "detail": d, "seconds": round(t, 2)} for s, st, d, t in RESULTS],
+                  fh, indent=1)
     return 0 if counts["FAIL"] == 0 else 1
 
 
