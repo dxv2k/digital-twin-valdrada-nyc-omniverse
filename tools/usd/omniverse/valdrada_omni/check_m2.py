@@ -649,23 +649,23 @@ def main(argv=None) -> int:
             world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 
         # ---- cost: the same view before/after the instance annotator
-        base_step_p95 = _pct(base_step_ms, 0.95)
-        step_p95 = _pct(step_ms, 0.95)
-        base_cap_p95 = _pct(base_cap_ms, 0.95)
-        cap_p95 = _pct(cap_ms, 0.95)
+        base_step_p95 = _pct(base_step_ms, 95)
+        step_p95 = _pct(step_ms, 95)
+        base_cap_p95 = _pct(base_cap_ms, 95)
+        cap_p95 = _pct(cap_ms, 95)
         added = cap_p95 - base_cap_p95
-        base_tick_p95 = _pct(base_tick_ms, 0.95)
-        tick_p95 = _pct(tick_ms, 0.95)
-        log(f"cost       : capture total (step+read+convert) p50 {_pct(base_cap_ms, 0.5):.1f} -> "
-            f"{_pct(cap_ms, 0.5):.1f} ms, p95 {base_cap_p95:.1f} -> {cap_p95:.1f} ms ({added:+.1f} ms); "
+        base_tick_p95 = _pct(base_tick_ms, 95)
+        tick_p95 = _pct(tick_ms, 95)
+        log(f"cost       : capture total (step+read+convert) p50 {_pct(base_cap_ms, 50):.1f} -> "
+            f"{_pct(cap_ms, 50):.1f} ms, p95 {base_cap_p95:.1f} -> {cap_p95:.1f} ms ({added:+.1f} ms); "
             f"renderer step p95 {base_step_p95:.1f} -> {step_p95:.1f} ms; "
-            f"plane decode+labels p50 {_pct(plane_ms, 0.5):.1f} / p95 {_pct(plane_ms, 0.95):.1f} ms; "
+            f"plane decode+labels p50 {_pct(plane_ms, 50):.1f} / p95 {_pct(plane_ms, 95):.1f} ms; "
             f"world.tick p95 {base_tick_p95:.1f} -> {tick_p95:.1f} ms ({tick_p95 - base_tick_p95:+.1f} ms)")
         if read_by:
             names = sorted({k for d in read_by for k in d})
             log("cost       : read_ms_by p50 " + ", ".join(
-                f"{n}={_pct([d.get(n, 0.0) for d in read_by], 0.5):.1f}" for n in names)
-                + " p95 " + ", ".join(f"{n}={_pct([d.get(n, 0.0) for d in read_by], 0.95):.1f}" for n in names))
+                f"{n}={_pct([d.get(n, 0.0) for d in read_by], 50):.1f}" for n in names)
+                + " p95 " + ", ".join(f"{n}={_pct([d.get(n, 0.0) for d in read_by], 95):.1f}" for n in names))
         check("instance plane adds < 30 ms p95 total capture time", math.isfinite(added) and added < 30.0,
               f"{added:+.1f} ms (baseline p95 {base_cap_p95:.1f}, with {cap_p95:.1f})")
 

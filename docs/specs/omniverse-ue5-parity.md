@@ -17,7 +17,7 @@ change was checked against the cited source.
 Revision 2026-12-06c (M2 part 1, commits `4fedf25` and `b97536e`): the Omniverse hello now serves `rgb`, `semantic`,
 `instance`, `depth` and `labels` from one render product; instance, labels, visible boxes and 3D pose are delivered
 (rows 1, 9, 31, 33–36, 39, 64, 70 and the P1 status). `amodal` is `false` by default; the measured numbers are
-`README_M2.md` (`check_m2.py` 30/31, +116.2 ms instance cost, 0.8 ms fast readout) and `check_step0.py` (depth is the
+`README_M2.md` (`check_m2.py` 30/31, +125 ms (true p95) instance cost, 0.8 ms fast readout) and `check_step0.py` (depth is the
 tick's own capture). Rows are still not compared against a running Unreal; only the Omniverse side was measured.
 
 Status vocabulary:
@@ -170,7 +170,7 @@ a whole dataset family, 1 = cosmetic or edge case.
 
 | rank | gap | impact | why |
 |---|---|---|---|
-| 1 | Instance-label residuals: exact amodal semantics and the instance-plane cost (rows 33, 35) | **3** | Visible instance, boxes, keys and 3D pose are delivered (M2 part 1), so object-level datasets can now be generated. What remains is UE-exact amodal/occlusion (off by default; the opt-in is a projected cuboid) and the measured +116.2 ms instance cost, which is 3.9× the +30 ms target and limits throughput but not correctness |
+| 1 | Instance-label residuals: exact amodal semantics and the instance-plane cost (rows 33, 35) | **3** | Visible instance, boxes, keys and 3D pose are delivered (M2 part 1), so object-level datasets can now be generated. What remains is UE-exact amodal/occlusion (off by default; the opt-in is a projected cuboid) and the measured +125 ms (true p95) instance cost, which is 3.9× the +30 ms target and limits throughput but not correctness |
 | 2 | No environment presets, night emission or exposure (rows 10, 38, 42–44, 46, 67) | **5** | A dataset tier that only renders one daylight look cannot serve domain-randomisation or night data. `set_weather` is a one-line API call that silently does nothing. The moon/cloud/Lumen extras widen the look gap even after the four presets |
 | 3 | No streaming / coverage beyond 24 tiles (rows 7, 12, 56–57, 66) | **5** | Routes and scenario datasets need the city to follow the camera. A fixed block limits data to one neighbourhood. Without real `resident` detail, even the current load report cannot be trusted |
 | 4 | Ground-fill cost and semantic parity at kerbs (rows 32, 55, 60) | **4** | A high or far semantic camera costs seconds per tick with the fill; the class histogram differs from UE at curb/paint. Both limit dataset throughput and label comparability. The depth_max difference (row 31/32) also changes sky share |
@@ -225,7 +225,7 @@ only failure is the +30 ms cost target). The three unmodified tutorials (`boundi
 
 - **Amodal decision (owner decision 3).** Off by default (`hello "amodal": false`); `--amodal-cuboid` opts into a
   projected-cuboid approximation. Neither choice reproduces UE's scene-hidden second pass.
-- **Instance cost target.** The +30 ms target is not met: capture total p50 92.2 → 208.3 ms (**+116.2 ms**), with the
+- **Instance cost target.** The +30 ms target is not met: capture total p50 92.2 → 208.3 ms (**+125 ms**, true p95), with the
   fast readout at 0.8 ms and the rest in the instance AOV pass (+78 ms step) and plane conversion (+32.7 ms). No
   readout path closes it; a cheaper instance source (e.g. an actor-only id pass) is the lever.
 - **Object-box IoU expectation.** The 0.8 bar in acceptance 1 below was measured against an independently projected
@@ -412,7 +412,7 @@ gate needs Kit/GPU, so take the shared flock; it is not host-only.
    test is done (`check_step0.py`: current); the instance/box conformance surfaces now pass.**
 2. **P1a labels — done (M2 part 1, 2026-12-06).** `instance_id_segmentation_fast`, the full labels block and row
    details, the `bridge.js`/`render.mjs` silent-skip fix and the hello class table are in; `check_m2.py` is 30/31 and
-   the three label tutorials pass. Remaining P1a: the amodal decision, the +30 ms cost target (+116.2 ms measured),
+   the three label tutorials pass. Remaining P1a: the amodal decision, the +30 ms cost target (+125 ms (true p95) measured),
    and sign-off on the IoU ≥ 0.5 replacement.
 3. **In parallel, sharing GPU time — P4a.** The lamp-refresh Kit spike, trains (class 0, no label rows), boxes for
    unknown kinds, glass and capsule fallback. Shared gaps (rows 19, 25, 28) are out of scope.

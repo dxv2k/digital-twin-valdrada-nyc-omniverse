@@ -282,7 +282,7 @@ python tools/usd/omniverse/valdrada_omni/check_m1.py --port 2012 --ticks 200 --w
 | First tick is seconds long | `first: true` / `FIRST` line; warm-up ticks | First-sight prim creation, Fabric attach, PSO/MDL compile |
 | Semantic frame is empty | Kit log for a uid-budget overflow | The stage's semantic-instance cap; see [Fix empty semantic captures](/how-to/fix-empty-semantic-captures) |
 | Depth looks one capture late | `depth.frame` vs `sem.frame`; `check_step0.py --negative-control` | A known S4 observation; the negative control proves the checker can see a lag |
-| Instance capture doubled the time | `step_ms` vs `instance_ms` + `labels_ms`; M2 `+116 ms` | The instance AOV pass (+78 ms step), not the readout |
+| Instance capture doubled the time | `step_ms` vs `instance_ms` + `labels_ms`; M2 `+125 ms (true p95)` | The instance AOV pass (+78 ms step), not the readout |
 | Electron server never answers | `[valdrada] world ready` and `page:` lines | The page did not finish loading, or the window is gone (`server_closing`) |
 | `ERROR cannot listen` and exit 2 | Port in use | Choose another port; see [Fix port and uv errors](/how-to/fix-port-and-uv-errors) |
 
@@ -330,7 +330,7 @@ condition with the number, or do not compare.
 - **First captures lie.** A new render product, a camera cut or a cold cache can cost seconds. The `first` flag and the
   `FIRST` log line mark them.
 - **Instance and labels are not free.** On Omniverse the M2 capture is 208.3 ms p50 against 92.2 ms without them
-  (+116.2 ms), and the instance AOV pass is most of it.
+  (+125 ms (true p95)), and the instance AOV pass is most of it.
 - **The Unreal timing shape is not documented as a stable text log here.** The fields are asserted in the plugin and
   arrive through the API; log line formats are the Unreal output log's, not a Valdrada contract.
 

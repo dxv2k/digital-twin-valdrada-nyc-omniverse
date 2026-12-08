@@ -308,3 +308,14 @@ Correction: the final p1b `--no-tutorials` run after the occlusion-aware check p
   82.8 → 155.3 ms; plane decode+labels p50/p95 32.4/32.5 ms; `read_ms` instance 364.7 ms.
 - Determinism PASS: id agreement 99.9996 %, 99.9946 % in actor masks, 4 mismatch pixels all on id boundaries,
   9/9 rows identical within tolerances, semantic agreement 99.9833 %.
+
+
+## Correction (2026-12-08): the cost percentiles above were not percentiles
+
+`check_m2.py` passed 0.5/0.95 to `np.percentile` (which takes 0-100), so every "p50/p95" in the cost lines (+116.2 ms,
+capture total 92.2 -> 208.3 ms, `world.tick` p95) was the 0.5th/0.95th percentile, i.e. close to the minimum. Fixed. The
+re-measured numbers (M3 build with night emission on, 8 samples per side, `check_m2.py` 30/31, the same single failure):
+capture total p50 116.9 -> 231.8 ms (+114.9), **p95 124.3 -> 249.1 ms (+124.9 ms)**; renderer step p95 110.5 -> 194.7 ms;
+plane decode+labels p50 37.2 / p95 41.3 ms; `world.tick` p95 3,427 -> 3,554 ms (+127 ms). The +30 ms target remains unmet;
+the earlier figures in this file are kept as history. The baseline moved up (92 -> 117 ms) partly because emission and
+the env are now on in the baseline; the added instance cost is about the same.

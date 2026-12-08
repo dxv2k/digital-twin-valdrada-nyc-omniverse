@@ -466,7 +466,7 @@ the hello serves `rgb`, `semantic`, `instance`, `depth` and `labels` from one re
 default. The visible instance plane, the full labels block, visible boxes and 3D pose are delivered; the instance readout
 uses Replicator's annotator cache (`read_ms` p50 `instance=0.8`, was 364.7), and the three unmodified tutorials
 (`bounding_boxes.py`, `segmentation.py`, `record_dataset.py`) pass. `check_m2.py` passed **30/31**; the only failure is
-the +30 ms instance-cost target: capture total p50 92.2 → 208.3 ms (**+116.2 ms**), with ~1 ms readout and the rest the
+the +30 ms instance-cost target: capture total p50 92.2 → 208.3 ms (**+125 ms**, true p95), with ~1 ms readout and the rest the
 instance AOV pass (+78 ms step) and plane conversion (+32.7 ms). Amodal remains off by default; `--amodal-cuboid` opts
 into a projected-cuboid approximation, not UE's scene-hidden second pass. `check_step0.py` proves the API path's depth
 is the tick's own capture. Full numbers: `tools/usd/omniverse/valdrada_omni/README_M2.md`.

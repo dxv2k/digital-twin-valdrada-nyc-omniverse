@@ -17,7 +17,7 @@ Classification used below:
 > **Superseded for the instance and label outputs (M2 part 1, commits `4fedf25` and `b97536e`).**
 > This run predates M2 part 1 and is kept as the pre-M2 conformance record. At the time the hello served only
 > `rgb`, `depth` and `semantic`; it now serves `rgb`, `semantic`, `instance`, `depth` and `labels` from one render
-> product, with `amodal: false` by default. `check_m2.py` passed 30/31 (the one failure is the +116.2 ms
+> product, with `amodal: false` by default. `check_m2.py` passed 30/31 (the one failure is the +125 ms (true p95)
 > instance-cost target, not a missing output) and the unmodified `bounding_boxes.py`, `segmentation.py` and
 > `record_dataset.py` tutorials pass; see `README_M2.md`. **F1 and F4 below no longer describe the current client.**
 > Re-run against an M2 part 1 host: `conformance_api.py` (instance and bounding boxes must PASS; amodal reports

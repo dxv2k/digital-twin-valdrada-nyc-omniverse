@@ -130,7 +130,7 @@ DLSS is off (`execMode=0`) because it cost +28/+60 ms at modes 1/2 and perturbed
 
 The label path changes the arithmetic. M2 serves `instance` and `labels` from the same product, but the instance AOV
 pass adds about 78 ms to the step and the plane decode plus labels block adds about 33 ms, measured capture p50
-92.2 → 208.3 ms (+116.2) with the fast readout. The readout itself is 0.8 ms after the UID→path table is cached; the
+92.2 → 208.3 ms (+125, true p95) with the fast readout. The readout itself is 0.8 ms after the UID→path table is cached; the
 legacy `get_data()` rebuilt a 205,427-entry `idToLabels` dict on every capture and cost 370.8 ms p50. The +30 ms target
 is not reachable by any readout path; the cost is the AOV pass, not Python.
 
