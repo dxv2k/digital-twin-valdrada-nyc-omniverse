@@ -20,11 +20,27 @@ helpers.
 ## Install
 
 ```sh
-pip install dist/valdrada-0.2.0-py3-none-any.whl      # from a release
+pip install dist/valdrada-0.2.1-py3-none-any.whl      # from a release
 pip install -e PythonAPI                                # from a source checkout
 ```
 
 ## Release notes
+
+### 0.2.1
+
+A request carrying a non-finite float (`NaN`, `Infinity`) is now refused by the client before it reaches the wire, with
+a `ValueError` that names the offending field:
+
+```
+ValueError: map.get_surface: params.location.x is not a finite float (nan); NaN and Infinity cannot be sent
+```
+
+JSON has no `NaN`/`Infinity` tokens, so such a frame used to be rejected by the server as `bad_json` and the call then
+waited for its timeout (120 s with the default `Client`). The check lives in the transport request encoder and therefore
+covers every call — `Map.get_surface`, `World.spawn_actor`, `Actor.set_transform`, camera transforms, `apply_settings`
+and the rest. The core (`core/api/server.mjs`) also echoes the request `id` on a `bad_json` reply when the frame's
+integer `id` is still readable, so a protocol-level client that does send such a frame gets the error instead of
+waiting; the Electron host still answers `id: null`.
 
 ### 0.2.0
 

@@ -38,6 +38,7 @@ def main():
     client = valdrada.Client(a.host, a.port)
     client.set_timeout(120.0)
     world = client.get_world()
+    original = world.get_settings()          # --async must not leak into the next script on the same core
     world.apply_settings(valdrada.WorldSettings(synchronous_mode=not a.asynchronous, fixed_delta_seconds=0.05))
     if a.no_ambient:
         world.set_ambient_traffic(vehicles=0, walkers=0)
@@ -111,6 +112,7 @@ def main():
         print("destroying", len(actors), "actors")
         for act in reversed(actors):
             act.destroy()
+        world.apply_settings(original)
 
 
 if __name__ == "__main__":

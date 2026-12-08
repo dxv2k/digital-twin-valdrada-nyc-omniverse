@@ -83,6 +83,8 @@ export async function createApiSession({ server, seed = 1, time = 'day', start, 
   // a renderer client (docs/specs/render-protocol.md) serves the sensors: bridge.js runSensors hands each group to
   // __PERC.group while one is attached
   let hub = null;
+  // server.info's gpu line: the attached renderer's own name and version, not a WebGL stub string
+  const rendererGpu = () => (hub && hub.count ? hub.info().map((r) => `${r.renderer}${r.version ? ` ${r.version}` : ''}`).join(', ') : null);
   window.__PERC = { classes, capture: () => { throw Object.assign(new Error('captures need a renderer client'), { code: NEEDS_RENDERER }); },
     get group() { return hub && hub.count ? hub.capture : null; } };
   window.__RECSTAT = () => ({ idle: W.streamer.idle() && (!hub || hub.idle()), near: W.streamer.stats.near, macro: 0, dressQ: 0, dressActive: 0 });
@@ -91,7 +93,8 @@ export async function createApiSession({ server, seed = 1, time = 'day', start, 
     camera: W.camera, fps: 0, taa: null, skipDraw: false, _grab: null, idleNap: null, headless: true,
     renderer: {
       getDrawingBufferSize: (v) => v.set(RW, RH),
-      getContext: () => ({ RENDERER: 0x1f01, getExtension: () => null, getParameter: () => 'none: the headless core (sensors need a renderer client)' }),
+      getContext: () => ({ RENDERER: 0x1f01, getExtension: () => null,
+        getParameter: () => rendererGpu() || 'none: the headless core (sensors need a renderer client)' }),
       domElement: { style: {}, addEventListener() {}, removeEventListener() {} },
     },
     wake() {},
@@ -155,7 +158,7 @@ export async function createApiSession({ server, seed = 1, time = 'day', start, 
       return server.send(cid, { id: msg.id, error: { code: NEEDS_RENDERER, message: `${what}: sensor data needs a renderer client; this server is the headless core (simulation, no pixels). See docs/specs/render-protocol.md` } });
     }
     if (m === 'server.info') {
-      return window.__API.call('server.info', p).then((r) => server.send(cid, { id: msg.id, result: { ...r, engine: 'valdrada-core', renderer: hub.count ? hub.info() : null, sensors: hub.count ? 'served by the renderer client' : 'need a renderer client' } }),
+      return window.__API.call('server.info', p).then((r) => server.send(cid, { id: msg.id, result: { ...r, engine: 'valdrada-core', gpu: rendererGpu() || r.gpu, renderer: hub.count ? hub.info() : null, sensors: hub.count ? 'served by the renderer client' : 'need a renderer client' } }),
         (e) => server.send(cid, { id: msg.id, error: { code: e.code || 'internal', message: String(e.message || e) } }));
     }
     onReq({ cid, id: msg.id, method: m, params: p });

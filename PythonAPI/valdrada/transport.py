@@ -8,6 +8,7 @@ thread, in arrival order, and always before the response to the ``world.tick`` t
 from __future__ import annotations
 
 import json
+import math
 import socket
 import struct
 import threading
@@ -16,6 +17,27 @@ from typing import Any, Callable, Dict, List, Optional
 
 KIND_JSON = 1
 KIND_BLOB = 2
+
+
+def _first_nonfinite(value: Any, path: str):
+    """The first non-finite float in a request body as ``(path, value)``, else ``None``.
+
+    ``json.dumps`` writes ``NaN``/``Infinity`` by default; those are not JSON and the server rejects the whole frame,
+    which used to cost the caller its call timeout. The request encoder now refuses them up front, naming the field.
+    """
+    if isinstance(value, float):
+        return None if math.isfinite(value) else (path, value)
+    if isinstance(value, dict):
+        for key, item in value.items():
+            hit = _first_nonfinite(item, f"{path}.{key}")
+            if hit is not None:
+                return hit
+    elif isinstance(value, (list, tuple)):
+        for index, item in enumerate(value):
+            hit = _first_nonfinite(item, f"{path}[{index}]")
+            if hit is not None:
+                return hit
+    return None
 
 
 class ValdradaError(RuntimeError):
@@ -67,8 +89,19 @@ class Transport:
         with self._send_lock:
             rid = self._next_id
             self._next_id += 1
+            body = {"id": rid, "method": method, "params": params or {}}
+            # allow_nan=False turns a NaN/Infinity anywhere in the request into a local error instead of a frame the
+            # server must reject with bad_json (which the client could only await until its timeout)
+            try:
+                payload = json.dumps(body, separators=(",", ":"), allow_nan=False).encode("utf-8")
+            except ValueError:
+                hit = _first_nonfinite(body["params"], "params")
+                if hit is None:
+                    raise
+                where, bad = hit
+                raise ValueError(
+                    f"{method}: {where} is not a finite float ({bad!r}); NaN and Infinity cannot be sent") from None
             self._pending[rid] = slot
-            payload = json.dumps({"id": rid, "method": method, "params": params or {}}, separators=(",", ":")).encode("utf-8")
             try:
                 self._sock.sendall(struct.pack(">IB", len(payload) + 1, KIND_JSON) + payload)
             except OSError as e:

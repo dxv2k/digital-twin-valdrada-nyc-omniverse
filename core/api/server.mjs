@@ -81,7 +81,16 @@ export function startServer({ port = 2000, host = '127.0.0.1', log = () => {}, v
         }
         if (kind !== KIND_JSON) continue;
         let msg;
-        try { msg = JSON.parse(payload.toString('utf8')); } catch { send(cid, { id: null, error: { code: 'bad_json', message: 'request is not JSON' } }); continue; }
+        const text = payload.toString('utf8');
+        try { msg = JSON.parse(text); } catch {
+          // Best effort: a non-standard number (NaN, Infinity) makes the frame unparseable, but a well-formed integer
+          // "id" is still readable. Echoing it lets a client waiting on that id get this error now instead of after its
+          // timeout (the Python API refuses non-finite floats before sending; other and older clients do not).
+          const m = /"id"\s*:\s*(-?[0-9]+)/.exec(text);
+          const id = m ? Number(m[1]) : null;
+          send(cid, { id: Number.isSafeInteger(id) ? id : null, error: { code: 'bad_json', message: 'request is not JSON' } });
+          continue;
+        }
         if ((msg.blobs | 0) > 0) { msg._blobs = []; open = msg; continue; }
         handle(cid, msg);
       }

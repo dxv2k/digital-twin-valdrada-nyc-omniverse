@@ -54,11 +54,15 @@ def main():
     lib = world.get_blueprint_library()
     car = world.spawn_actor(lib.find("vehicle.suv"), random.choice(m.get_spawn_points(center=here, radius=80)))
     car.set_autopilot(True)
+    # the rig sits on the front bumper, clear of the body. Mount offsets are in the car's frame (x forward, z up);
+    # the SUV's box is 2.06 m tall, so the old 0.6 m / 1.9 m mount was inside the cabin (46 % black frames).
+    box = car.bounding_box
+    mount = Transform(Location(box.extent.x + 0.10, 0.0, box.location.z), Rotation(pitch=-4))
     rig, cameras = {}, []
-    for name in SENSORS:     # one pose for all four: 0.6 m ahead of the car's centre, 1.9 m up (x forward, z up)
+    for name in SENSORS:     # one pose for all four, just outside the front bumper
         bp = lib.find("sensor.camera." + name)
         bp.set_attribute("fov", 90)
-        cam = world.spawn_actor(bp, Transform(Location(0.6, 0, 1.9), Rotation(pitch=-4)), attach_to=car)
+        cam = world.spawn_actor(bp, mount, attach_to=car)
         cam.listen(lambda d, name=name: rig.update({name: d}))
         cameras.append(cam)
 
