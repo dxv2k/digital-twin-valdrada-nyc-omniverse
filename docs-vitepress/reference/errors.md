@@ -18,7 +18,7 @@ are free-form and may change.
 | `TimeoutError` | Any call, `Client.wait_until_ready` | — | No answer within the call's timeout (`"<method>: no answer from the simulator within N s"`), or the readiness deadline passed |
 | `KeyError` | `BlueprintLibrary.find` | — | No blueprint with that id: `"no blueprint '<id>'"` |
 | `ImportError` | numpy-backed methods | — | numpy is not installed: `"<method> needs numpy (pip install numpy)"` |
-| `ValueError` | `valdrada.png.encode_png` | — | Unsupported channel count or data length |
+| `ValueError` | Any API call (transport request encoder); `valdrada.png.encode_png` | — | A non-finite float in a request, named in the message: `"map.get_surface: params.location.x is not a finite float (nan); NaN and Infinity cannot be sent"`. Nothing is sent and the call does not wait. Also an unsupported channel count or data length in `encode_png` |
 
 `BoundlessError` is an alias of `ValdradaError`, kept for older scripts.
 
@@ -32,7 +32,10 @@ A failed request is answered with the request's `id` and:
 
 The server does not close the connection for an API error. Framing violations (a length below 1 or above the
 server's cap) destroy the socket instead of producing an error frame: 512 MB on the Electron host, 1 GB on the core.
-Malformed JSON gets `bad_json` with `id: null`.
+Malformed JSON gets `bad_json`: the headless core echoes the request's `id` when the frame still contains a readable
+integer `id` (a non-standard `NaN`/`Infinity` token makes the frame unparseable but leaves the id legible), so the
+client gets the error instead of waiting for its timeout; the Electron host answers with `id: null`. The Python API
+refuses non-finite floats before sending, so its own calls never reach this path.
 
 ## API error codes
 

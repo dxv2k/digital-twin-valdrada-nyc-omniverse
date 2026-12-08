@@ -346,7 +346,9 @@ Two encoding differences go with the table:
 | `apply_control` or `set_target_velocity` on a vehicle whose autopilot is on | `autopilot`. |
 | `world.tick()` in asynchronous mode | `not_synchronous`. |
 | A listening sensor needs outputs the chosen renderer does not serve | `sensor.listen()` raises `needs_renderer` on a headless core with no renderer; otherwise `world.tick()` raises it by default for that sensor. The served sensors in the same tick still deliver. `tick(raise_on_sensor_error=True)` also raises transient failures. |
-| `Map.get_surface(location)` on a spot whose tile has no surface answer | It does **not** raise. It returns `{height, kind: None, road: None}`; `height` can still be the terrain height. Branch on `kind` before using it as a surface class. |
+| `Map.get_surface(location)` on a spot whose tile has no surface answer | It does **not** raise. It returns `{height, kind: None, road: None}`; `height` can still be the terrain height. Branch on `kind` before using it as a surface class. This is the only `get_surface` input that is answered rather than refused. |
+| `Map.get_surface(None)` (or any method given `None` where a `Location` is expected) | A client-side `TypeError` (`cannot unpack non-iterable NoneType object`); nothing is sent. |
+| `Map.get_surface` with a non-finite coordinate (`NaN`, `Inf`) | `ValueError` before anything is sent: `"map.get_surface: params.location.x is not a finite float (nan); NaN and Infinity cannot be sent"`. The same check covers every request, so a non-finite `Transform`, `Location` or `fixed_delta_seconds` never reaches the wire; the message names the offending field. |
 | `Map.get_waypoint(location, ...)` finds no loaded lane within `max_distance` | Returns `None`. |
 | `Map.plan_walk_route()` or `WalkerAIController.go_to_location()` has no path | Raises `no_route` (usual when the endpoint tiles have not streamed in). |
 | `set_weather()` gets a `time_of_day` other than `day`, `golden`, `dusk`, `night` | `bad_weather`. |

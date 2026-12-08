@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 860" width="1200" height="860" role="img" aria-labelledby="t d">
+  <title id="t">What survives of a building's record</title>
+  <desc id="d">The raw footprint, PLUTO, FISP, OpenStreetMap and landmark inputs on the left; the 44-byte compiled building record in the middle with every field and byte offset; the tile, Python API and OpenUSD outputs on the right. Names, addresses, BIN and BBL do not enter the record; only a landmark id can recover a name.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+    </marker>
+    <style>
+      .bg { fill: #f6f8fa; }
+      .src { fill: #eef4fb; stroke: #8fb3d9; stroke-width: 1.2; }
+      .rec { fill: #fff6e5; stroke: #d3a95c; stroke-width: 1.3; }
+      .out { fill: #edf7f6; stroke: #85b8b1; stroke-width: 1.2; }
+      .row { fill: #ffffff; stroke: #d7dfe8; stroke-width: 1; }
+      .h1 { font: 700 25px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #16202c; }
+      .sub { font: 14px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5868; }
+      .h2 { font: 700 16px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #16202c; }
+      .h3 { font: 700 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #16202c; }
+      .cap { font: italic 12.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5868; }
+      .b { font: 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #26364a; }
+      .s { font: 12px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #3d4d60; }
+      .m { font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #26364a; }
+      .mo { font: 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #7a4a00; }
+      .k { font: 700 12.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #26364a; }
+      .bad { fill: #b42318; font-weight: 700; }
+      .flow { stroke: #334155; stroke-width: 1.7; fill: none; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1200" height="860"/>
+  <text class="h1" x="40" y="42">A building, from record to prim</text>
+  <text class="sub" x="40" y="68">The compiler joins four sources, then writes one fixed 44-byte record. Whatever has no byte in the last column cannot be recovered downstream.</text>
+
+  <!-- raw sources -->
+  <rect class="src" x="40" y="96" width="300" height="388" rx="8"/>
+  <text class="h2" x="56" y="122">Raw inputs</text>
+  <text class="cap" x="56" y="141">joined in compile.mjs</text>
+
+  <rect class="row" x="52" y="154" width="276" height="62" rx="5"/>
+  <text class="h3" x="62" y="174">Building Footprints</text>
+  <text class="m" x="62" y="192">bin · mappluto_bbl · height_roof</text>
+  <text class="m" x="62" y="208">construction_year · ground_elevation</text>
+
+  <rect class="row" x="52" y="224" width="276" height="62" rx="5"/>
+  <text class="h3" x="62" y="244">PLUTO (by BBL)</text>
+  <text class="m" x="62" y="262">numfloors · yearbuilt · bldgclass</text>
+  <text class="m" x="62" y="278">landuse · histdist · address</text>
+
+  <rect class="row" x="52" y="294" width="276" height="48" rx="5"/>
+  <text class="h3" x="62" y="314">FISP (by BIN)</text>
+  <text class="m" x="62" y="332">exterior wall material · type</text>
+
+  <rect class="row" x="52" y="350" width="276" height="48" rx="5"/>
+  <text class="h3" x="62" y="370">OpenStreetMap gap-fill</text>
+  <text class="m" x="62" y="388">name · building=* · height</text>
+
+  <rect class="row" x="52" y="406" width="276" height="62" rx="5"/>
+  <text class="h3" x="62" y="426">landmarkSpec.js</text>
+  <text class="m" x="62" y="444">96 names · lat/lon point</text>
+  <text class="m" x="62" y="460">mode: replace or decorate</text>
+
+  <path class="flow" d="M 342 290 L 386 290" marker-end="url(#a)"/>
+
+  <!-- record -->
+  <rect class="rec" x="392" y="96" width="366" height="620" rx="8"/>
+  <text class="h2" x="408" y="122">The compiled record</text>
+  <text class="cap" x="408" y="141">bldg section · 44 bytes · Uint8Array</text>
+  <text class="m" x="408" y="160">byte  field</text>
+
+  <!-- rows -->
+  <g>
+    <rect class="row" x="404" y="170" width="342" height="20" rx="2"/>
+    <text class="mo" x="410" y="184">0</text><text class="m" x="452" y="184">start</text><text class="s" x="640" y="184">u32 → bldgXZ</text>
+    <rect class="row" x="404" y="192" width="342" height="20" rx="2"/>
+    <text class="mo" x="410" y="206">4</text><text class="m" x="452" y="206">len</text><text class="s" x="640" y="206">u16 outer ring</text>
+    <rect class="row" x="404" y="214" width="342" height="20" rx="2"/>
+    <text class="mo" x="410" y="228">6</text><text class="m" x="452" y="228">landmarkId</text><text class="s" x="640" y="228">i16; sign = mode</text>
+    <rect class="row" x="404" y="236" width="342" height="20" rx="2"/>
+    <text class="mo" x="410" y="250">8</text><text class="m" x="452" y="250">baseY</text><text class="s" x="640" y="250">f32 metres</text>
+    <rect class="row" x="404" y="258" width="342" height="20" rx="2"/>
+    <text class="mo" x="410" y="272">12</text><text class="m" x="452" y="272">height</text><text class="s" x="640" y="272">f32 metres</text>
+    <rect class="row" x="404" y="280" width="342" height="20" rx="2"/>
+    <text class="mo" x="410" y="294">16</text><text class="m" x="452" y="294">floors</text><text class="s" x="640" y="294">u8</text>
+    <rect class="row" x="404" y="302" width="342" height="20" rx="2"/>
+    <text class="mo" x="410" y="316">17</text><text class="m" x="452" y="316">style</text><text class="s" x="640" y="316">u8 0–15 style</text>
+    <rect class="row" x="404" y="324" width="342" height="20" rx="2"/>
+    <text class="mo" x="410" y="338">18–20</text><text class="m" x="452" y="338">r g b</text><text class="s" x="640" y="338">u8 tint</text>
+    <rect class="row" x="404" y="346" width="342" height="20" rx="2"/>
+    <text class="mo" x="410" y="360">21</text><text class="m" x="452" y="360">roofKind</text><text class="s" x="640" y="360">u8 roof bits</text>
+    <rect class="row" x="404" y="368" width="342" height="20" rx="2"/>
+    <text class="mo" x="410" y="382">22</text><text class="m" x="452" y="382">flags</text><text class="s" x="640" y="382">u8 facade flags</text>
+    <rect class="row" x="404" y="390" width="342" height="20" rx="2"/>
+    <text class="mo" x="410" y="404">23</text><text class="m" x="452" y="404">lit</text><text class="s" x="640" y="404">u8 light seed</text>
+    <rect class="row" x="404" y="412" width="342" height="20" rx="2"/>
+    <text class="mo" x="410" y="426">24</text><text class="m" x="452" y="426">floorH</text><text class="s" x="640" y="426">f32 metres</text>
+    <rect class="row" x="404" y="434" width="342" height="20" rx="2"/>
+    <text class="mo" x="410" y="448">28</text><text class="m" x="452" y="448">winW</text><text class="s" x="640" y="448">f32 bay width</text>
+    <rect class="row" x="404" y="456" width="342" height="20" rx="2"/>
+    <text class="mo" x="410" y="470">32</text><text class="m" x="452" y="470">storeH</text><text class="s" x="640" y="470">f32 storefront</text>
+    <rect class="row" x="404" y="478" width="342" height="20" rx="2"/>
+    <text class="mo" x="410" y="492">36</text><text class="m" x="452" y="492">blind</text><text class="s" x="640" y="492">u32 party-wall</text>
+    <rect class="row" x="404" y="500" width="342" height="20" rx="2"/>
+    <text class="mo" x="410" y="514">40</text><text class="m" x="452" y="514">area</text><text class="s" x="640" y="514">u16 m² (capped)</text>
+    <rect class="row" x="404" y="522" width="342" height="20" rx="2"/>
+    <text class="mo" x="410" y="536">42</text><text class="m" x="452" y="536">colorVar</text><text class="s" x="640" y="536">u8 tint variation</text>
+    <rect class="row" x="404" y="544" width="342" height="20" rx="2"/>
+    <text class="mo" x="410" y="558">43</text><text class="m" x="452" y="558">frontIdx</text><text class="s" x="640" y="558">u8 front edge</text>
+  </g>
+
+  <text class="k" x="408" y="590">Not a field</text>
+  <text class="bad" x="408" y="610">name · address · owner · BIN · BBL</text>
+  <text class="bad" x="408" y="628">building class · year built · land use</text>
+  <text class="s" x="408" y="650">Class and year are read to choose style, flags, colour and roof, then dropped.</text>
+  <text class="m" x="408" y="676">client/tools/pipeline/compile.mjs:2065</text>
+  <text class="m" x="408" y="694">tools/usd/tile_to_usd.py:118 BLDG_DTYPE</text>
+
+  <path class="flow" d="M 758 290 L 802 290" marker-end="url(#a)"/>
+
+  <!-- outputs -->
+  <rect class="out" x="806" y="96" width="354" height="620" rx="8"/>
+  <text class="h2" x="822" y="122">Outputs</text>
+  <text class="cap" x="822" y="141">what each consumer receives</text>
+
+  <text class="k" x="822" y="172">Tile</text>
+  <text class="s" x="822" y="192">bldg record + bldgXZ ring + bholes</text>
+  <text class="s" x="822" y="210">read by the browser and the core</text>
+  <text class="m" x="822" y="234">t_1_-6.bin, section bldg[8]</text>
+
+  <text class="k" x="822" y="268">USD</text>
+  <text class="m" x="822" y="288">/Tile/Buildings/B0008</text>
+  <text class="s" x="822" y="308">buildingId 8 · floors 11 · style 1</text>
+  <text class="s" x="822" y="326">height 40.9 · area 2997 · landmarkId 1</text>
+  <text class="s" x="822" y="344">wallFamily · floorH · storeH · roofMembrane</text>
+  <text class="s" x="822" y="362">no name, no use, no address</text>
+
+  <text class="k" x="822" y="396">Python API</text>
+  <text class="s" x="822" y="416">no building query, no building label</text>
+  <text class="s" x="822" y="434">semantic class building; instances are actors</text>
+  <text class="s" x="822" y="452">Map exposes roads, lanes and junctions</text>
+
+  <text class="k" x="822" y="486">Name, when it exists</text>
+  <text class="s" x="822" y="506">landmarkId → LANDMARKS[id].name</text>
+  <text class="m" x="822" y="526">client/src/shared/landmarkSpec.js</text>
+  <text class="s" x="822" y="546">13 of the block's 5,845 buildings</text>
+  <text class="s" x="822" y="564">have a landmark id; 5,832 do not</text>
+
+  <text class="k" x="822" y="598">Use, when it exists</text>
+  <text class="s" x="822" y="618">PLUTO bldgclass picks the style:</text>
+  <text class="m" x="822" y="638">Y2 police → style 8 CIVIC_STONE</text>
+  <text class="m" x="822" y="656">I1 hospital → style 8 CIVIC_STONE</text>
+  <text class="bad" x="822" y="680">The tile cannot tell them apart.</text>
+  <text class="m" x="822" y="700">classify.mjs:278</text>
+
+  <!-- bottom answer -->
+  <rect x="40" y="736" width="1120" height="92" rx="8" fill="#ffffff" stroke="#c7d2de"/>
+  <text class="k" x="60" y="762">The short answer</text>
+  <text class="s" x="60" y="784">For a building, the records hold a use class (PLUTO) and sometimes a name (OpenStreetMap, a landmark, or a 125th Street frontage spec).</text>
+  <text class="s" x="60" y="804">The compiled tile holds neither: it holds the look that class and height imply, plus a landmark id into a 96-entry registry. To recover a name or a use, join BIN/BBL at compile time.</text>
+</svg>

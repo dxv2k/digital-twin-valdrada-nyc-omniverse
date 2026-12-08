@@ -61,8 +61,9 @@ These work while the city is still loading.
 | `server.status` | none | `{ready, server_version, uptime, clients}` |
 | `server.ping` | none | `"pong"` |
 
-`server.status`: `ready` boolean, `server_version` string (`"0.1.0"`), `uptime` seconds since the server started, `clients`
-the current connection count.
+`server.status`: `ready` boolean, `server_version` string (`"0.1.0"` on the headless core, `"0.6.1"` on the Electron
+host, which reports its app version — it is not the release version of either), `uptime` seconds since the server
+started, `clients` the current connection count.
 
 ## Simulation methods
 
@@ -350,7 +351,7 @@ streaming are described in [World model](/explanation/world-model) and [Streamin
 | Code | When |
 |---|---|
 | `bad_request` | JSON object has no string `method` |
-| `bad_json` | a kind-1 frame is not JSON |
+| `bad_json` | a kind-1 frame is not JSON; the headless core echoes the frame's readable integer `id` (best effort), so a client is not left waiting for its timeout — the Electron host replies `id: null` |
 | `unknown_method` | no handler for the method |
 | `unknown_blueprint` | the spawn blueprint is not loaded or has the wrong prefix |
 | `no_such_actor` | the id is not in the actor table |

@@ -72,7 +72,7 @@ Use the wheel from the release folder, or the source tree if you have a checkout
 package; `numpy` is optional but needed for `to_numpy()`, `instance_ids()`, `mask()` and the drawing helpers.
 
 ```bash
-pip install PythonAPI/dist/valdrada-0.1.0-py3-none-any.whl numpy   # release
+pip install PythonAPI/dist/valdrada-0.2.1-py3-none-any.whl numpy   # release
 pip install -e PythonAPI numpy                                    # source checkout
 ```
 

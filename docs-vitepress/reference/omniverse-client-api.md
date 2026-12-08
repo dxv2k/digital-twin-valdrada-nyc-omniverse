@@ -42,7 +42,8 @@ imported in full on a host without usd-core.
 | `walker_pool.py` | numpy, pxr | `pose_at`, `procedural_body_index`, `WalkerPool` |
 | `walker_writers.py` | numpy, pxr | `SkelWriter`, `UsdSkelWriter`, `FabricSkelWriter`, `UsdSkelAnimation` |
 | `__main__.py` | — | `main(argv=None)`; the host-only stub entry point |
-| `conformance_api.py` | `valdrada` (PythonAPI) | Annex A.2 surface harness: `unit`, `code_of`, `record`, `exercise`, `drain`, `timing_errors`, `main` |
+| `conformance_api.py` | `valdrada` (PythonAPI) | 37-surface API harness: `unit`, `code_of`, `record`, `exercise`, `drain`, `timing_errors`, `main` |
+| `conformance_sizes.py` | `valdrada` (PythonAPI) | `image_size` ladder 640×360 to 8192×8192: delivered frame or per-sensor error row, GPU MiB, `sizes.json` |
 
 `__init__.__all__` exports: `API_IDS_BELOW`, `ActorDiff`, `ActorTable`, `CaptureReply`, `CaptureRequest`, `ErrorReply`,
 `FrameBlock`, `HelloResult`, `Link`, `LoadSet`, `Message`, `RendererClient`, `SolidCapture`, `StateEvent`,
@@ -1391,7 +1392,8 @@ real pose; `sync` then replays the newest record into Fabric.
 | `check_m2.py` | Docker Kit, real core | M2: six API actors (three vehicles, three walkers), each label row's id/class/key, instance code at the projected centre, area/bbox agreement, ≥99 % instance pixels decoded | `--port 2080`, `--ticks 8`, `--warmup 6` |
 | `check_step0.py` | Docker Kit, real core | depth frame identity across six teleports (a one-capture lag lands in a crop the previous taxi does not reach) and first-capture-after-spawn for a vehicle and a walker; `--negative-control` must report `depth=LAGS` with `VALDADA_DEBUG_STALE_DEPTH=1` | `--port 2060`, `--subframes 2`, `--teleports 6` |
 | `spike_instance_cost.py` | Docker Kit | instance readout cost against the stage's labelled uid count; variants `full`/`instancers`/`static`; every readout path timed and compared | `--captures 20`, `--actors 12`, `--width 1280`, `--height 720` |
-| `conformance_api.py` | running core + renderer | 17 Annex A.2 API surfaces once; exits non-zero only on a real `FAIL`; `UNSUPPORTED(expected)` only when `World.tick` raises `needs_renderer` naming the camera and no frame arrives | `--host`, `--port 2050` |
+| `conformance_api.py` | running core + renderer; a second core with no renderer for one row | 37 Annex A.2, M3 and API-semantics surfaces once; `PASS`/`FAIL`/`UNSUPPORTED(expected)` (amodal off by default, rain undrawn, `render_mode`/`spp` dropped); exits non-zero only on a real `FAIL`; writes PNGs, take/timing JSON and `matrix.json` to `--out` | `--host`, `--port 2050`, `--no-renderer-port 0`, `--out`, `--settle 30`, `--hello-out` |
+| `conformance_sizes.py` | running core + renderer | `image_size` ladder: 640×360, 960×540, 1920×1080 and 3840×2160 deliver; 3841×2160, 3840×2161, 4000×2200 and 8192×8192 are refused per axis; writes `sizes.json`; run it last (the 4K product can exhaust GPU memory) | `--host`, `--port 2050`, `--out` |
 
 The `check_m*` scripts start and stop the core and the renderer container themselves; the host checks start only the
 core and use usd-core. `check_walkers_host.py` uses neither.
@@ -1405,27 +1407,49 @@ core and use usd-core. `check_walkers_host.py` uses neither.
 
 ### Conformance surfaces
 
-`conformance_api.py` exercises these surfaces; the assertion is what the script checks.
+`conformance_api.py` exercises these 37 surfaces; the assertion is what the script checks. `UNSUPPORTED(expected)`
+marks the three decided gaps only: amodal fields on a default host, rain (parsed, not drawn) and
+`render_mode`/`samples_per_pixel` (dropped by the bridge on every backend). Everything else must PASS.
 
-| Surface | Assertion |
-|---|---|
-| `Client` | one attached renderer is `omniverse`; the first reported renderer's outputs include `rgb`, `depth`, `semantic` |
-| settings | `apply_settings(synchronous_mode=True, fixed_delta_seconds=0.05)` round-trips |
-| map queries | junction ≥3 arms, spawn points, waypoint, surface height, walk route |
-| `wait_until_loaded` | returns a dict |
-| `World.tick` | the snapshot frame advances by exactly one |
-| `get_snapshot` | frame > 0 and timestamp > 0 |
-| `spawn_actor` / `Actor` | spawn, transform, velocity, bbox, `set_transform` round-trip, `is_alive` |
-| `Vehicle.apply_control` | speed > 0.5 m/s after 24 ticks, `get_control().throttle > 0` |
-| `Vehicle.set_autopilot` | displacement > 0.5 m after 200 ticks |
-| `Walker.apply_control` | displacement > 0.3 m in 24 ticks |
-| `WalkerAIController` | route > 1 point, state in `walking`/`arrived`/`idle` after 20 ticks |
-| `sensor.camera.rgb` | 1280×720, 75° fov, 1280·720·4 bytes |
-| `sensor.camera.depth` | 1280×720, `depth_max > 0`, finite pixels |
-| `sensor.camera.semantic_segmentation` | 640×360 from `image_size_x/y`, fov 70, `sensor_tick 0.2` → 1–5 frames in 12 ticks, ids < class count, ≥37 classes |
-| `sensor.camera.instance_segmentation` | if unsupported: `World.tick` raises `needs_renderer` naming the sensor, no frame |
-| `sensor.camera.bounding_boxes` | as above |
-| `set_weather` | `Night` round-trips and the previous weather is restored |
+| # | Surface | Assertion |
+|---:|---|---|
+| 1 | `Client` | an attached `omniverse` renderer; its five outputs; client/server versions and resolution |
+| 2 | `World settings (apply/get)` | `apply_settings(synchronous_mode=True, fixed_delta_seconds=0.05)` round-trips |
+| 3 | `Map queries` | junction ≥3 arms, spawn points, waypoint, surface height, walk route |
+| 4 | `wait_until_loaded` | returns a dict with `loaded: True` |
+| 5 | `World.tick` | the snapshot frame advances by exactly one |
+| 6 | `get_snapshot` | frame > 0 and timestamp > 0 |
+| 7 | `spawn_actor / Actor` | spawn, bbox, velocity, `set_transform` round-trip, `is_alive` |
+| 8 | `Vehicle.apply_control` | speed > 0.5 m/s after 24 ticks, `get_control().throttle > 0` |
+| 9 | `Vehicle.set_autopilot` | displacement > 0.5 m after 200 ticks |
+| 10 | `Walker.apply_control` | displacement > 0.3 m in 24 ticks |
+| 11 | `WalkerAIController` | route > 1 point, state in `walking`/`arrived`/`idle` after 20 ticks |
+| 12 | `sensor.camera.rgb` | 1280×720, 75° fov, 1280·720·4 bytes |
+| 13 | `sensor.camera.depth` | 1280×720, `depth_max > 0`, finite pixels |
+| 14 | `sensor.camera.semantic_segmentation` (+`image_size`, `sensor_tick`) | 640×360 from `image_size_x/y`, fov 70, `sensor_tick 0.2` → 3 frames in 12 ticks, ids inside the class table |
+| 15 | `sensor.camera.instance_segmentation` | 1280×720 plane with rows, every row's id in the plane, its area equal to the plane count |
+| 16 | `sensor.camera.bounding_boxes` | rows for the parked actor, every row a known class |
+| 17 | `sensor.camera.bounding_boxes` (amodal) | default host has no amodal fields and no error: `UNSUPPORTED(expected)` |
+| 18 | `set_weather` (API state round trip) | `night` round-trips and the previous weather is restored |
+| 19 | `instance` decode + `ObjectLabel` fields | codec round-trip, row ids in the plane, alpha 255, box/area/extent/yaw/location, `amodal_bbox`/`occlusion` `None` when absent |
+| 20 | labels after the camera moved between captures (single group) | rows keep the parked actor after a capture at another pose (**FAIL on the 2026-12-08 run: F1**) |
+| 21 | labels with three capture groups in one tick | every tick keeps its label rows with three poses alive (**FAIL: F1**) |
+| 22 | `set_weather` presets (auto exposure) | median/mean luma ordering across day/golden/dusk/night at the test view (**FAIL on that view: F3 calibration**) |
+| 23 | `set_weather` presets (manual exposure) | night darkest, frames differ, every frame reports `manual` and EV 0 |
+| 24 | `set_weather` rain | parsed, round-trips, not drawn: `UNSUPPORTED(expected)` |
+| 25 | `set_weather` bad `time_of_day` | raises `bad_weather` |
+| 26 | `exposure_compensation` | +1 EV ≈ 2× linear luma, -1 EV ≈ 0.5×; timing reports the compensation |
+| 27 | `exposure_mode` auto vs manual (night) | auto meters onto the key; manual reports EV 0 and holds still; the two report different modes |
+| 28 | `camera attribute fov` | a parked car's box width follows the pinhole ratio between 90° and 60° |
+| 29 | `camera attribute min_pixels` | a high `min_pixels` drops rows, none under the bar stays |
+| 30 | `render_mode` / `samples_per_pixel` | the attributes are dropped and the frame equals raster: `UNSUPPORTED(expected)` |
+| 31 | `depth_max` / sky value | sky pixels equal `depth_max` (= the renderer's `far`), float32 |
+| 32 | `start_take` / `stop_take` | rows at 30 fps round-trip; a second `stop_take` raises `no_take` |
+| 33 | `World.tick` timing (sync) | p50/p95 with no sensors, with an rgb group, and with `sensor_tick` |
+| 34 | `World.tick` raise semantics | an oversize capture is transient `internal` in `last_tick`; `raise_on_sensor_error=True` raises it; the renderer stays healthy |
+| 35 | `needs_renderer` (no renderer attached) | on the `--no-renderer-port` core, `sensor.listen()` raises `needs_renderer` |
+| 36 | asynchronous mode | `tick()` raises `not_synchronous`; the core free-runs and delivers frames on its own clock |
+| 37 | `wait_until_loaded` outside the stage block | returns loaded, with the static block's far ring only |
 
 Harness functions in `conformance_api.py`:
 
@@ -1437,19 +1461,12 @@ Harness functions in `conformance_api.py`:
 | `exercise` | `(surface, fn)` | `None` | runs one surface, classifies PASS/FAIL/UNSUPPORTED(expected), records its duration |
 | `drain` | `(q)` | `list` | non-blocking drain of a `queue.Queue` |
 | `timing_errors` | `(world)` | `list[dict]` | `world.last_tick["timing"]["sensors"]` rows with an `error` |
-| `main` | — | `int` | runs the 17 surfaces; 0 when there is no real FAIL |
+| `main` | — | `int` | runs the 37 surfaces; 0 when there is no real FAIL |
 
-The recorded session in `README_conformance.md` (2026-12-06, pre-M2 client) printed 15 `PASS`, 0 `FAIL`, 2
-`UNSUPPORTED(expected)` of 17; those two rows were the instance and bounding-box cameras, which failed because the
-renderer did not serve `instance`/`labels` yet.
-
-::: warning Current instance/labels status is newer than that matrix
-`capture.SERVED` now includes `instance` and `labels`, `Capturer` attaches
-`instance_id_segmentation_fast` lazily, and `check_m2.py` is the acceptance run for the instance plane and label rows.
-The 17-surface matrix above was not re-recorded against that client; its two `UNSUPPORTED(expected)` rows describe the
-pre-M2 session, not the current `SERVED` tuple. `conformance_api.py` itself still expects those two surfaces to be
-unsupported, so a post-M2 run would mark them `FAIL` until the script is updated. The M2 details are in `README_M2.md`.
-:::
+The 2026-12-08 session in `README_conformance.md` printed **31 PASS, 3 FAIL, 3 UNSUPPORTED(expected)** of 37 in 526 s
+with `--port 2300 --no-renderer-port 2301 --settle 30 --out ...`; the three FAILs are the two labels rows after a
+camera pose change (F1, a client bug) and the auto-preset ordering at the test view (F3). That report is the current
+run, not a pre-M2 record. `conformance_sizes.py` is the separate `image_size` ladder described in the checks table.
 
 ## Unverified
 
@@ -1457,8 +1474,10 @@ unsupported, so a post-M2 run would mark them `FAIL` until the script is updated
 - The Kit-side behaviour in this page is read from source and from the recorded checks; it was not executed here (no
   Kit, GPU or container). The exact `AnnotatorCache.get_data` return shapes and the `ctypes` fallback are documented
   from `capture.py` and `README_M2.md`, not re-measured.
-- `README_conformance.md`'s API matrix predates M2; no post-M2 17-surface run exists in the repository, so the
-  conformance table above states the script's checks, not a current pass count.
+- The 37-surface run is `README_conformance.md` (2026-12-08): 31 PASS, 3 FAIL, 3 UNSUPPORTED(expected). The three FAILs
+  are known defects, not harness gaps: the two labels rows after a camera pose change (F1, client bug under
+  investigation) and the auto-preset luma ordering at the test view (F3, calibration). No green 37-surface run exists
+  yet; `conformance_sizes.py` is the separate size ladder.
 - The core's exact `render.state` `env`/`view` keys are taken from the render protocol and `core/api/render.mjs`; the
   client copies them without validation, so a core addition appears in `raw` and `env`/`view` unchanged.
 :::

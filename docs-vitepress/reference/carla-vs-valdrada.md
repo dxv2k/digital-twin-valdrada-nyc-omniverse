@@ -6,7 +6,7 @@ kind: reference
 # CARLA and Valdrada API compared
 
 Class-by-class, method-by-method and attribute-by-attribute comparison of CARLA's Python API with the `valdrada`
-package (`PythonAPI/valdrada`, version 0.2.0). The Valdrada package is modelled on CARLA — same object model and verbs
+package (`PythonAPI/valdrada`, version 0.2.1). The Valdrada package is modelled on CARLA — same object model and verbs
 where the NYC simulator has them — but it is not a drop-in replacement: the map, the renderer, the sensor set and the
 coordinate frame differ.
 
@@ -36,7 +36,7 @@ Status vocabulary used in every table:
 ::: warning Version scope
 The CARLA side is the published 0.9.15/0.9.16-era API. CARLA adds surfaces between minor releases (V2X, Ackermann
 control, large-map settings, light manager). This page does not claim a per-minor-version diff; check a method against
-the `carla` package actually installed when a row matters. The Valdrada side is fixed at package 0.2.0.
+the `carla` package actually installed when a row matters. The Valdrada side is fixed at package 0.2.1.
 :::
 
 ![CARLA and Valdrada frames compared](/diagrams/api-carla-vs-valdrada-frames.svg)
@@ -81,7 +81,7 @@ CARLA: [`carla.Client`](https://carla.readthedocs.io/en/latest/python_api/#carla
 | `__init__(host="127.0.0.1", port=2000, worker_threads=0)` | constructor | **DIFFERENT** | `Client(host="127.0.0.1", port=2000, timeout=120.0, worker_threads=0)`. `timeout` also bounds the initial TCP retry loop; `worker_threads` is accepted and ignored. CARLA has no `timeout` keyword and no connection retry loop. |
 | `host`, `port` | attributes | **SAME** | Stored on the instance. |
 | `set_timeout(seconds)` | method | **SAME** | Sets the per-call answer timeout. Default differs: CARLA documents 5 s; Valdrada is 120 s. |
-| `get_client_version()` | getter | **SAME** | Returns the package version, `"0.2.0"`. |
+| `get_client_version()` | getter | **SAME** | Returns the package version, `"0.2.1"`. |
 | `get_server_version()` | getter | **DIFFERENT** | Returns the host's own version string, not the API version. Compare `get_server_info()["api_version"]`. |
 | `get_world()` | getter | **DIFFERENT** | Waits up to `max(client timeout, 300)` s until the world is ready, then caches one `World`; CARLA returns the current world immediately. |
 | `get_server_info()` | getter | **ADDED** | Valdrada-only metadata call (CARLA has no equivalent): `api_version`, `engine`, `map`, `resolution`, `gpu`, `fps`, `frame`, `timestamp`, `synchronous_mode`, `fixed_delta_seconds`, `geo_origin`, `vehicles`, `walker_variants`, and on the headless core `renderer`, `sensors`. |
@@ -188,8 +188,8 @@ Valdrada constructor: `WorldSettings(synchronous_mode=True, fixed_delta_seconds=
 | `WorldSnapshot.has_actor(actor_id)` | **ABSENT** | `find(id) is not None`. |
 | `WorldSnapshot.__iter__`, `__len__`, `__eq__` | **DIFFERENT** | Iterates the dicts and has a length; equality is not defined. |
 | `ActorSnapshot.id` | **ABSENT** | The dict carries `id`. |
-| `ActorSnapshot.get_transform()` | **DIFFERENT** | The dict's `transform` is a `Transform` value. |
-| `ActorSnapshot.get_velocity()` | **DIFFERENT** | The dict's `velocity` is a `Vector3D` value. |
+| `ActorSnapshot.get_transform()` | **DIFFERENT** | The dict's `transform` is a plain `dict` (`{'location': {x,y,z}, 'rotation': {pitch,yaw,roll}}`), not a `Transform`; wrap it with `Transform.from_dict()` if you need the object. |
+| `ActorSnapshot.get_velocity()` | **DIFFERENT** | The dict's `velocity` is a plain `dict` (`{x,y,z}`), not a `Vector3D`; wrap it with `Vector3D.from_dict()` if you need the object. |
 | `ActorSnapshot.get_acceleration()` | **ABSENT** | Not in the snapshot. |
 | `ActorSnapshot.get_angular_velocity()` | **ABSENT** | Not in the snapshot. |
 | `Timestamp.frame`, `elapsed_seconds`, `delta_seconds`, `platform_timestamp` | **ABSENT** | No `Timestamp` class; `SensorData.timestamp` and `WorldSnapshot.timestamp` are floats. |
@@ -204,7 +204,7 @@ CARLA: [`carla.BlueprintLibrary`](https://carla.readthedocs.io/en/latest/python_
 
 | CARLA item | Valdrada status | Note |
 |---|---|---|
-| `find(id)` | **SAME** | Exact id; Valdrada raises a local `KeyError`, not a server error. |
+| `find(id)` | **DIFFERENT** | Returns the library's own object, so `set_attribute` on it persists for later `find` of the same id on that library (call `world.get_blueprint_library()` again for a clean one). Exact id; Valdrada raises a local `KeyError`, not a server error. |
 | `filter(wildcard_pattern)` | **SAME** | `fnmatch` against the id **or** an exact tag. |
 | `filter_by_attribute(name, value)` | **ABSENT** | The library can be filtered in Python. |
 | `__getitem__`, `__iter__`, `__len__`, `__str__` | **DIFFERENT** | Indexing, iteration and length exist; no `__str__`. |
@@ -414,8 +414,8 @@ plus lens-distortion and post-process attributes on RGB/DVS.
 | `bloom_intensity`, `fstop`, `iso`, `gamma`, `lens_flare_intensity`, `shutter_speed`, `enable_postprocess_effects` and the other RGB post-process attributes | **ABSENT** | Fixed renderer look; `--quality` is a server option. |
 | `amodal` | **ADDED** | Valdrada-only: how many of the largest objects also get an amodal box and occlusion value (default 0, about 5 ms each). |
 | `min_pixels` | **ADDED** | Valdrada-only: smallest visible area that receives a label (default 30). |
-| `exposure_mode`, `exposure_compensation` | **SAME** | RGB exposure mode (`"auto"`/`"manual"`) and EV. CARLA exposes additional exposure attributes (`exposure_min_bright`, `exposure_speed_up`, …) that Valdrada does not. |
-| `render_mode`, `samples_per_pixel` | **ADDED** | Valdrada-only: `"raster"`/`"pathtrace"` and the path-tracer sample count (64). Served by the Unreal client; the Omniverse and three.js clients rasterise. |
+| `exposure_mode`, `exposure_compensation` | **DIFFERENT** | RGB exposure mode (`"auto"`/`"manual"`) and EV. Served by the UE and Omniverse clients; the browser page stores the attributes but keeps its own fixed exposure (`bridge.js:357-360`), so it is **NOT SERVED** there — see [API behaviour per backend](/reference/api-per-backend). CARLA exposes additional exposure attributes (`exposure_min_bright`, `exposure_speed_up`, …) that Valdrada does not. |
+| `render_mode`, `samples_per_pixel` | **ADDED** | Valdrada-only: `"raster"`/`"pathtrace"` and the path-tracer sample count (default 64). Advertised by the blueprint library but **NOT SERVED** through the Python API: `spawnSensor()` copies neither attribute, so no backend receives `mode`/`spp` and all of them rasterise (`bridge.js:102-103,339-363`). The Unreal render protocol handler honours `mode: "pathtrace"` if a protocol-level client sends it; the Python API cannot. See [API behaviour per backend](/reference/api-per-backend) and [Python API: Sensors](/reference/python-api/sensors). |
 | `role_name` | **SAME** | Stored; unused by sensors. |
 
 ### Sensor data classes
@@ -767,8 +767,10 @@ Everything below is **ABSENT**; the list closes the class inventory so nothing i
 The API above is the Python surface; the renderer decides which outputs are served and announces them in
 `render.hello`. The current Unreal client always serves `rgb` and `depth`, and `semantic` plus `instance`/`labels` when
 its materials load; the current Omniverse client announces all five, attaching its instance/labels annotator lazily. An
-output a renderer does not serve is reported as `needs_renderer`, never a hang. `render_mode="pathtrace"` is served by
-Unreal and rasterised elsewhere. See [API behaviour per backend](/reference/api-per-backend) and
+output a renderer does not serve is reported as `needs_renderer`, never a hang. Path tracing is not reachable through
+the Python API: `render_mode`/`samples_per_pixel` are dropped by `spawnSensor()` on every backend. The Unreal render
+protocol handler does honour `mode: "pathtrace"` when a protocol-level client sends it; the Python API cannot, and the
+browser and Omniverse rasterise regardless. See [API behaviour per backend](/reference/api-per-backend) and
 [Omniverse status and risks](/explanation/omniverse-status-and-risks).
 
 ## Related

@@ -5,9 +5,28 @@ kind: reference
 
 # Python API: Sensors
 
-`valdrada.actors.Sensor` and `valdrada.sensor_data`. A sensor is an `Actor` subclass created from one of the five
-camera blueprints. The server produces pixels; the Python client receives one event per delivered frame and wraps it
-in a `SensorData` subclass.
+`valdrada.actors.Sensor` and `valdrada.sensor_data`: five camera blueprints, one callback per delivered frame, and a
+`SensorData` subclass per output format. The server produces pixels; the client wraps each event and dispatches it on
+the transport reader thread.
+
+```python
+bp = world.get_blueprint_library().find("sensor.camera.instance_segmentation")
+bp.set_attribute("fov", 90)              # horizontal degrees
+bp.set_attribute("image_size_x", 1280)   # label cameras; RGB always uses the server --res
+bp.set_attribute("image_size_y", 720)
+bp.set_attribute("sensor_tick", 0.0)     # seconds between frames; 0 = every tick
+bp.set_attribute("amodal", 8)            # 8 largest objects, about 5 ms each
+
+cam = world.spawn_actor(bp, relative_transform, attach_to=car)
+cam.listen(lambda image: image.save_to_disk("out/%06d_instance.png" % image.frame))
+world.tick()                             # the callback has run before this returns
+cam.stop()
+```
+
+![Five camera blueprints, their outputs and data classes, and the callback path](/diagrams/apiref-sensors.svg)
+
+*One event per due frame, wrapped in the class for the event's `format`. The callback runs on the transport reader
+thread, before the producing tick returns.*
 
 ## Camera blueprints
 
@@ -21,220 +40,157 @@ in a `SensorData` subclass.
 
 ### Camera attributes
 
-| Name | Type | Default | Meaning |
-|---|---|---|---|
-| `fov` | `float` | `90` | Horizontal field of view, degrees |
-| `image_size_x` | `int` | server `--res` width | Label image width; RGB cameras always render at the server resolution |
-| `image_size_y` | `int` | server `--res` height | Label image height; RGB cameras always render at the server resolution |
-| `sensor_tick` | `float` | `0.0` | Seconds between frames; 0 means every tick |
-| `amodal` | `int` | `0` | How many of the largest objects also get an amodal box and an occlusion value; each costs about 5 ms |
-| `min_pixels` | `int` | `30` | Smallest visible area, in pixels, that receives a label |
-| `exposure_mode` | `str` | `"auto"` | RGB only: `"auto"` meters per frame, `"manual"` uses the time of day's fixed exposure |
-| `exposure_compensation` | `float` | `0.0` | RGB only: exposure compensation in EV |
-| `render_mode` | `str` | `"raster"` | Advertised as `"raster"` or `"pathtrace"`; see the warning below |
-| `samples_per_pixel` | `int` | `64` | Advertised path-tracer sample count; see the warning below |
+| Attribute | Default | Meaning |
+|---|---|---|
+| `fov` | `90` | Horizontal field of view, degrees |
+| `image_size_x`, `image_size_y` | server `--res` | Label-camera pixels; RGB cameras always render at the server `--res` |
+| `sensor_tick` | `0.0` | Seconds between frames; 0 means every tick |
+| `amodal` | `0` | How many of the largest objects also get an amodal box and occlusion value; about 5 ms each. **browser** measures with a second pass; **UE5** covers road users only; **Omniverse** is off unless the host runs `--amodal-cuboid` |
+| `min_pixels` | `30` | Smallest visible area, in pixels, that receives a label |
+| `exposure_mode` | `"auto"` | RGB only; `"manual"` uses the time of day's fixed exposure. Not served by the **browser**; served by **UE5** and **Omniverse** (M3) |
+| `exposure_compensation` | `0.0` | RGB only, EV; added to the camera's exposure. Same backend support as `exposure_mode` |
+| `render_mode` | `"raster"` | Advertised as `"raster"` or `"pathtrace"`, but dropped at spawn on every backend; the Python API cannot select the path tracer |
+| `samples_per_pixel` | `64` | Advertised path-tracer sample count; dropped with `render_mode` on every backend |
 
 Cameras with the same parent, relative transform, `fov` and image size share one capture per tick. The **primary**
 camera is the first listening RGB camera, else the first listening camera, else the first RGB camera, else the
-spectator. Its image is the tick's own frame; every other pose is a camera switch.
+spectator; its image is the tick's own frame and every other pose is a camera switch.
 
-::: warning `render_mode` is advertised but not applied
-`blueprints()` in `client/src/api/bridge.js` puts `render_mode: "raster"` and `samples_per_pixel: 64` in the library,
-but `spawnSensor()` does not copy either key onto the spawned sensor's attributes. The capture path (`runSensors`)
-reads them from the sensor's attributes, so setting them through `ActorBlueprint.set_attribute` currently has no
-effect. The render protocol itself supports `mode: "pathtrace"` (`core/api/render.mjs`).
-:::
+### Image size and the backend limit
+
+`image_size_x`/`image_size_y` are honoured by every non-RGB camera; RGB always renders at the server `--res`. The
+declared ceilings differ, and Omniverse enforces its own per axis:
+
+| Requested | Browser | UE5 | Omniverse |
+|---|---|---|---|
+| 640×360, 960×540, 1920×1080, 3840×2160 | render target of that size; no declared maximum | delivered | delivered |
+| 3841×2160, 3840×2161, 4000×2200, 8192×8192 | no declared maximum; allocation is the only limit | clamped to 8192 per axis, no error | refused, transient `internal`, `renderer: capture N: WxH above max 3840x2160` |
+
+The Omniverse ladder was observed on an RTX 3090 on 2026-12-08 with `conformance_sizes.py`; the 4K product is the
+request that can exhaust GPU memory, so run the ladder last in a session. `internal` is transient: by default
+`World.tick()` does not raise it; the row stays in `last_tick["timing"]["sensors"]`.
 
 ## `valdrada.Sensor`
 
-| Name | Signature | Returns | Meaning |
-|---|---|---|---|
-| `listen` | `(callback: Callable[[SensorData], None])` | `None` | Starts delivery; the callback runs on the client transport's reader thread, once per delivered frame, before the `tick()` that produced it returns |
-| `stop` | `()` | `None` | Asks the server to stop, removes the local listener |
-| `is_listening` | `bool` (property) | — | Whether a callback is registered |
-| `destroy` | `()` | `bool` | Removes the listener, then destroys the actor |
+| call | what it does |
+|---|---|
+| `listen(callback) -> None` | Registers the callback and asks the server to start. The callback runs on the client transport's reader thread once per delivered frame, before the producing `tick()` returns. The first semantic-segmentation `listen` fills `SemanticSegmentationImage.classes` from `World.get_semantic_classes()` when empty. A user exception is printed and does not kill the connection. On the headless core with no attached renderer it raises `needs_renderer`. |
+| `stop() -> None` | Asks the server to stop and removes the local listener |
+| `is_listening` | Read-only property: whether a callback is registered |
+| `destroy() -> bool` | Removes the listener, then destroys the actor |
 
-On the first `listen()` of a semantic-segmentation camera, the client fills `SemanticSegmentationImage.classes` from
-`World.get_semantic_classes()` if it is still empty. A user exception in the callback is printed and does not kill the
-connection.
+If the core loses its only renderer while sensors listen, the next tick reports `needs_renderer` for every listening
+sensor, RGB-only cameras included.
 
-`listen()` on the headless core without an attached renderer fails with `needs_renderer`; the core serves simulation
-only. With a renderer client attached, the renderer produces the frame and the core relays it. If the core loses its
-only renderer while sensors are listening, the next tick reports `needs_renderer` for every one of them, RGB-only
-cameras included.
+### When the renderer cannot serve a sensor
 
-## When the renderer cannot serve a sensor
+One renderer serves a sensor group: the attached renderer that announces the most of the group's outputs. An output
+it does not announce is missing for the group even when another attached renderer could produce it — the hub never
+splits one capture. A sensor with a missing output receives no event; the served sensors of the same tick have already
+delivered.
 
-One renderer serves a sensor group: the attached renderer that announces the most of the group's outputs in
-`render.hello` (for example `rgb`, `depth` and `semantic` before Omniverse's M2). An output that renderer does not
-announce is missing for the group even when another attached renderer could produce it; the hub never splits a capture
-across renderers. A sensor with a missing output gets no frame. Instead of returning a successful tick that never
-delivers, `World.tick()` raises `ValdradaError` after the tick's served sensors have delivered:
+| Failure | Default `tick()` | `tick(raise_on_sensor_error=True)` |
+|---|---|---|
+| `needs_renderer` — the chosen renderer lacks an output | Raises after the served sensors delivered, naming the sensor, needed outputs and what the renderer serves | Raises |
+| `renderer_timeout`, `renderer_exiting`, `renderer_gone`, `internal` | Does not raise; stays in `last_tick["timing"]["sensors"]`, one throttled core warning per 5 s | Raises with that code |
+| Asynchronous mode | No `tick()`; the core logs every failure and the sensor stays silent until served, retrying after `sensor_tick` or 1 s when that is 0 | Same |
 
-```python
-try:
-    world.tick()
-except valdrada.ValdradaError as e:
-    # needs_renderer: sensor 109 (sensor.camera.instance_segmentation) needs instance, labels:
-    # renderer 'omniverse' serves depth, rgb, semantic but not instance, labels
-    print(e.code, e.message)
-```
-
-By default the exception's code is `needs_renderer`: the chosen renderer does not announce the sensor's outputs. A
-transient failure (`renderer_timeout` when the renderer never answered, `renderer_exiting` on shutdown,
-`renderer_gone` on a disconnect, `internal`) does **not** raise by default: it stays in `last_tick["timing"]["sensors"]`
-and the core logs one throttled warning (one line per failure per 5 s). Pass `world.tick(raise_on_sensor_error=True)`
-to raise for every capture failure of this client's sensors, with the failure's own code. Only sensors this client
-listens to are checked, so another client's sensor cannot fail this tick. `World.last_tick` keeps the whole answer: its
-`timing.sensors` carries one entry per failed sensor with `sensors` (the id), `type_id`, `error`, `outputs`,
-`renderer` (the chosen renderer, or `null` when none serves any of the group), `available` (what that renderer serves)
-and a message, alongside the normal group timings.
-
-A mixed group — cameras at one pose sharing one capture — is still served in part: the sensors the renderer can serve
-deliver their frames, and only the sensors whose outputs are missing are reported. Stop or destroy the unsupported
-sensor to continue ticking without it; `sensor.stop()` removes its listener, so later ticks no longer report it. In
-asynchronous mode there is no `tick()` to raise; the core logs every failure and the sensor delivers no frame until a
-renderer that serves it attaches, retrying after its `sensor_tick` or 1 s when that is 0.
-
-A renderer that serves every output of a group produces no error entry for it: those sensors deliver as before.
+Only sensors this client listens to are checked, so another client's sensor cannot fail the tick. `last_tick` keeps one
+row per failed sensor with `sensors` (`[id]`), `type_id`, `error`, `outputs`, `renderer` (or `null`) and `available`.
 
 ## `valdrada.SensorData`
 
-Common fields of every delivered measurement. Constructor: `SensorData(meta: dict, blobs)`; normally created by
-`valdrada.sensor_data.from_event(meta, blobs)`.
+`from_event(meta, blobs)` chooses the class from the event's `format` key (`rgba8`, `class_u8`, `instance_rgba8`,
+`depth_f32`, `labels`, else the base `SensorData`).
 
-| Name | Type | Default | Meaning |
-|---|---|---|---|
-| `frame` | `int` | `0` | Frame counter |
-| `timestamp` | `float` | `0.0` | Simulated seconds |
-| `sensor_id` | `int` | `0` | Actor id of the sensor |
-| `type_id` | `str` | `""` | Sensor blueprint id |
-| `transform` | `Transform` | identity | Sensor's world pose at capture |
-| `width` | `int` | `0` | Image width, pixels |
-| `height` | `int` | `0` | Image height, pixels |
-| `fov` | `float` | `90.0` | Horizontal field of view, degrees |
-| `raw_data` | `bytes` | `b""` | The first binary blob; layout depends on the subclass |
-
-`from_event` chooses the class from the event's `format` key:
-
-| `format` | Class |
-|---|---|
-| `rgba8` | `Image` |
-| `class_u8` | `SemanticSegmentationImage` |
-| `instance_rgba8` | `InstanceSegmentationImage` |
-| `depth_f32` | `DepthImage` |
-| `labels` | `BoundingBoxes` |
-| anything else | `SensorData` |
-
-### `valdrada.Image`
-
-`sensor.camera.rgb`: 8-bit RGBA, row-major, top to bottom.
-
-| Name | Signature | Returns | Meaning |
-|---|---|---|---|
-| `to_numpy` | `()` | `ndarray (H, W, 4) uint8` | Needs numpy |
-| `save_to_disk` | `(path: str, alpha: bool = False)` | `str` | Writes PNG; RGB by default, RGBA with `alpha=True`; returns `path` |
-
-### `valdrada.SemanticSegmentationImage`
-
-`sensor.camera.semantic_segmentation`: one class id (0–255) per pixel.
-
-| Name | Type | Default | Meaning |
-|---|---|---|---|
-| `classes` | `List[dict]` (class attribute) | `[]` | `[{id, name, rgb, isthing}]`, filled on first `listen` |
-| `to_numpy` | `()` | `ndarray (H, W) uint8` | Class ids; needs numpy |
-| `colorize` | `(classes: Optional[List[dict]] = None)` | `bytes` | RGB bytes in the class palette; pure Python |
-| `save_to_disk` | `(path: str, colorize: bool = True)` | `str` | Palette RGB PNG, or an 8-bit gray PNG of raw ids with `colorize=False` |
-
-### `valdrada.InstanceSegmentationImage`
-
-`sensor.camera.instance_segmentation`: RGBA where the low 24 bits of `(r, g, b)` are an object's instance code, plus
-the labels of every object in view. Inherits `BoundingBoxes`, so `labels`, `camera`, `classes` and `filter()` are
-available.
-
-| Name | Signature | Returns | Meaning |
-|---|---|---|---|
-| `instance_ids` | `()` | `ndarray (H, W) uint32` | Decoded instance ids; 0 is background/stuff; needs numpy |
-| `mask` | `(label_or_id)` | `ndarray (H, W) bool` | True where the pixel belongs to that `ObjectLabel` or id; needs numpy |
-| `save_to_disk` | `(path: str, labels: bool = True)` | `str` | Writes the code image as an RGB PNG and, when `labels=True`, the labels as JSON beside it |
-
-### `valdrada.DepthImage`
-
-`sensor.camera.depth`: float32 metres along the camera's view axis, row-major, top to bottom. Sky is `depth_max`.
-
-| Name | Type | Default | Meaning |
-|---|---|---|---|
-| `depth_max` | `float` | `1000.0` | Metres stored where there is no geometry (sky) |
-| `to_numpy` | `()` | `ndarray (H, W) float32` | Needs numpy |
-| `to_array` | `()` | `array.array('f')` | Native float array; byte-swapped on big-endian hosts |
-| `save_to_disk` | `(path: str)` | `str` | Format by extension: `.pfm` exact, `.npy` (numpy) exact, `.png` 16-bit millimetres clipped at 65.535 m (numpy) |
-
-`.pfm` is written with a `Pf` header, scale `-1.0`, and rows bottom-up; `.npy` and `.png` store top-down rows.
-
-### `valdrada.BoundingBoxes`
-
-`sensor.camera.bounding_boxes`: the labels alone, with no image.
-
-| Name | Type | Default | Meaning |
-|---|---|---|---|
-| `labels` | `List[ObjectLabel]` | `[]` | One entry per object in view |
-| `camera` | `dict` | `{}` | Camera intrinsics and the renderer's view of the camera |
-| `classes` | `List[dict]` | `[]` | Class table carried by the label pass |
-| `filter` | `(classes=None, min_area: int = 0, actors_only: bool = False)` | `List[ObjectLabel]` | Class-name set, minimum visible area, and API actors only |
-| `to_dict` | `()` | `dict` | Frame, timestamp, size, FOV, sensor transform, camera, objects |
-| `save_to_disk` | `(path: str)` | `str` | JSON with the `to_dict()` content |
-
-`filter(classes=...)` matches `ObjectLabel.class_name` strings, not class ids. `min_area` is a local filter after the
-renderer's `min_pixels`.
-
-The `camera` dict is the label pass's camera block:
-
-| Key | Type | Meaning |
+| Field | Default | Meaning |
 |---|---|---|
-| `pos` | `[x, y, z]` | Camera position in the renderer's frame |
-| `quat` | `[x, y, z, w]` | Camera rotation quaternion |
-| `yaw`, `pitch`, `roll` | `float` | Euler angles, radians |
-| `fov_y_deg` | `float` | Vertical field of view, degrees |
-| `aspect` | `float` | Width / height |
-| `near`, `far` | `float` | Clip planes |
-| `K` | 3×3 `List[List[float]]` | Pinhole intrinsics computed from the vertical FOV |
-| `lonlat` | `[lon, lat]` | Camera position in WGS84 |
+| `frame` | `0` | Frame counter |
+| `timestamp` | `0.0` | Simulated seconds |
+| `sensor_id` | `0` | Actor id of the sensor |
+| `type_id` | `""` | Sensor blueprint id |
+| `transform` | identity | Sensor's world pose at capture |
+| `width`, `height` | `0` | Image size, pixels |
+| `fov` | `90.0` | Horizontal field of view, degrees |
+| `raw_data` | `b""` | First binary blob; layout depends on the subclass |
 
-`to_dict()` keys: `frame`, `timestamp`, `width`, `height`, `fov`, `sensor_transform`, `camera`, `objects`.
+### Data classes
+
+| Class | Format and source | Members |
+|---|---|---|
+| `Image` | `rgba8`, `rgb` | `raw_data` RGBA; `to_numpy() -> (H, W, 4) uint8`; `save_to_disk(path, alpha=False)` writes PNG, RGB or RGBA |
+| `SemanticSegmentationImage` | `class_u8`, `semantic` | Class attribute `classes` (`[{id, name, rgb, isthing}]`); `to_numpy() -> (H, W) uint8`; `colorize(classes=None) -> bytes` in the palette; `save_to_disk(path, colorize=True)` palette PNG, or raw ids as an 8-bit gray PNG |
+| `InstanceSegmentationImage` | `instance_rgba8`, `instance` | Inherits `BoundingBoxes` (`labels`, `camera`, `classes`, `filter`); `instance_ids() -> (H, W) uint32`, 0 for background and stuff; `mask(label_or_id) -> (H, W) bool`; `save_to_disk(path, labels=True)` writes the codes as an RGB PNG and the labels as JSON beside it |
+| `DepthImage` | `depth_f32`, `depth` | `depth_max` (`1000.0` here; **Omniverse** reports its `far`, 20000 m by default); `to_numpy() -> (H, W) float32`; `to_array() -> array.array('f')`; `save_to_disk(path)`: `.pfm` and `.npy` exact, `.png` 16-bit millimetres saturating at 65.535 m |
+| `BoundingBoxes` | `labels`, `bounding_boxes` | `labels: List[ObjectLabel]`; `camera`; `classes`; `filter(classes=None, min_area=0, actors_only=False)`; `to_dict()`; `save_to_disk(path)` JSON |
+
+Depths are float32 metres along the camera's view axis, rows top to bottom; sky is `depth_max`. `.pfm` is written with
+a `Pf` header, scale `-1.0`, rows bottom-up; `.npy` and `.png` are top-down. `filter(classes=...)` matches
+`ObjectLabel.class_name` strings, not ids; `min_area` applies after the renderer's `min_pixels`.
 
 ### `valdrada.ObjectLabel`
 
-One object in the instance or bounding-box pass.
-
-| Name | Type | Default | Meaning |
-|---|---|---|---|
-| `id` | `int` | — | Instance id; decodable from the instance image |
-| `class_id` | `int` | — | Semantic class id |
-| `class_name` | `str` | — | Semantic class name |
-| `actor_id` | `int` | `0` | API actor id, or 0 for the background city |
-| `bbox` | `List[int]` | — | `[x, y, w, h]` of the visible pixels, top-left origin |
-| `amodal_bbox` | `List[int]` or `None` | `None` | Whole-object box when `amodal > 0` |
-| `occlusion` | `float` or `None` | `None` | `1 − visible_area / amodal_area` when measured |
-| `truncated` | `bool` | `False` | The visible box touches an image border |
-| `area` | `int` | `0` | Number of visible pixels |
-| `location` | `Location` or `None` | `None` | World point on the ground below the object's centre |
-| `yaw` | `float` or `None` | `None` | Heading in degrees |
-| `extent` | `Vector3D` or `None` | `None` | Half sizes; x along the heading, y across, z up |
-
-| Name | Signature | Returns |
+| Field | Default | Meaning |
 |---|---|---|
-| `to_dict` | `()` | A JSON-ready dict of the fields above |
+| `id` | — | Instance id, decodable from the instance image |
+| `class_id`, `class_name` | — | Semantic class id and name |
+| `actor_id` | `0` | API actor id, or 0 for the background city |
+| `bbox` | — | `[x, y, w, h]` in pixels from the top-left, around visible pixels only |
+| `area`, `truncated` | `0`, `False` | Visible pixel count; the visible box touches an image border |
+| `amodal_bbox`, `occlusion` | `None` | Whole-object box and `1 − visible / amodal area` when `amodal > 0` and the backend measures it |
+| `location` | `None` | World point on the ground below the object's centre |
+| `yaw`, `extent` | `None` | Heading in degrees; half sizes (x along the heading, y across, z up) |
+
+Vehicles carry `location`, `yaw` and `extent`; pedestrians `location` and `extent`; trees and street furniture
+`location` alone; buildings none of them. `to_dict()` returns a JSON-ready dict of the fields above.
+
+### Label camera block
+
+`BoundingBoxes.camera` and `BoundingBoxes.to_dict()["camera"]` hold the label pass's camera in the renderer frame
+(**x east, y up, z south**). `to_dict()` also carries `frame`, `timestamp`, `width`, `height`, `fov` and
+`sensor_transform` in the API frame.
+
+| Keys | Meaning |
+|---|---|
+| `pos`, `quat` | Camera position `[x, y, z]` and rotation quaternion `[x, y, z, w]` |
+| `yaw`, `pitch`, `roll` | Euler angles, radians |
+| `fov_y_deg`, `aspect` | Vertical field of view in degrees; width / height |
+| `near`, `far` | Clip planes, metres |
+| `K` | 3×3 pinhole intrinsics computed from the vertical FOV |
+| `lonlat` | Camera position as `[lon, lat]` in WGS84 |
+
+## Backend behaviour
+
+| Aspect | Browser | UE5 | Omniverse |
+|---|---|---|---|
+| Outputs advertised | The five fixed cameras; no handshake | `rgb` and `depth` always; `semantic` only if `M_client_semantic` is loaded, `instance` and `labels` only if `M_client_id` is | All five |
+| `image_size_x/y` | Requested size; no declared maximum | Clamped to 1–8192 per axis | Declared `[3840, 2160]` and enforced per axis; above it a transient `internal` |
+| `depth_max` | 1000 m | `min(far, 1000)` m | `far`, 20000 m by default |
+| `amodal` | True measured amodal: occluders re-rendered away | Road users only; road users still occlude each other | Off by default; `--amodal-cuboid` unions visible pixels with the projected 3D cuboid |
+| `exposure_mode`, `exposure_compensation` | Not served; fixed frame exposure | Served; meters median luma toward the time-of-day key | Served (M3); meters per group and writes the tonemap exposure |
+| `instance` rows | Many static things; instanced thing pools inside 600 m | Road users only — vehicles, walkers and wheels | Actor-pool road users only; static scenery is code 0 |
+| Core with no renderer | Not applicable: the page renders in-process | `listen` raises `needs_renderer`; a later tick reports it for every listening sensor | Same |
+
+`render_mode` and `samples_per_pixel` are not applied on any backend: `blueprints()` advertises them, but
+`spawnSensor()` does not copy either key, so the capture path never sends `mode`. See
+[Render protocol](/reference/render-protocol) for the renderer plane formats.
 
 ## Saving files
 
-`SensorData._path()` substitutes the frame number when the path contains `%` (`path % self.frame`), so `%06d` and
-`%d` both work, and creates parent directories. `save_to_disk` returns the written path except on
-`InstanceSegmentationImage`, which returns the PNG path although it also writes the JSON.
-`valdrada.png` is the dependency-free writer behind these methods.
+`SensorData._path()` substitutes the frame number when the path contains `%` (`path % self.frame`), so `%06d` and `%d`
+both work, and creates parent directories. `save_to_disk` returns the written path, except
+`InstanceSegmentationImage.save_to_disk` returns the PNG path although it also writes the JSON. The dependency-free
+`valdrada.png` writer is behind these methods.
 
-## Related
+## Errors
 
-- [Instance codes](/reference/instance-codes) for the encoding arithmetic.
-- [Semantic classes](/reference/semantic-classes) for the class table.
-- [Render protocol](/reference/render-protocol) for the renderer-to-core plane formats.
-- [Capture rgb, semantic and depth](/how-to/capture-rgb-semantic-depth) for the workflow.
+| Exception or code | Raised by | Meaning |
+|---|---|---|
+| `needs_renderer` | `Sensor.listen()`, `World.tick()` | No renderer serves the sensor group, or the chosen one lacks an output; `tick()` raises after served sensors delivered |
+| `internal` | Capture above the Omniverse size ceiling | Transient; stays in `last_tick` unless `raise_on_sensor_error=True` |
+| `renderer_timeout`, `renderer_exiting`, `renderer_gone` | `World.tick()` with `raise_on_sensor_error=True` | No answer in 180 s plus `spp × 1000` ms, shutdown, or disconnect |
+| `ImportError` | `to_numpy()`, `instance_ids()`, `mask()`, `.npy`/`.png` depth, `draw_boxes_rgb` | numpy is not installed: `"<method> needs numpy (pip install numpy)"` |
+| `ValueError` | `valdrada.png.encode_png` | Unsupported channel count, or data length not equal to `width·height·channels·bitdepth/8` |
+
+Codes, backend routing and the full `last_tick` row are in [Errors](/reference/errors) and
+[API behaviour per backend](/reference/api-per-backend#sensors-and-camera-attributes).

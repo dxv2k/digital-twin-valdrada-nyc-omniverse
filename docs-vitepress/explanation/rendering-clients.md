@@ -176,9 +176,10 @@ present on the build machine and a glTF-to-USD converter for cell packages would
 is coverage and streaming: tiles give a static block now, cells would give whole-city parity later. The design discussion
 is in [Why the Omniverse backend is built this way](/explanation/omniverse-design#content-tiles-before-cells).
 
-**Path tracing everywhere.** Only Unreal serves `render_mode=pathtrace` today. Path tracing multiplies capture cost and
-is not a label requirement; the Omniverse client keeps raster RGB and leaves path tracing to a later milestone. For
-offline quality, Cycles already provides it without a tick budget.
+**Path tracing everywhere.** Only Unreal serves a path-traced capture, and only over the render protocol
+(`mode: "pathtrace"`); the Python API cannot ask for one today because `render_mode` is dropped at spawn. Path tracing
+multiplies capture cost and is not a label requirement; the Omniverse client keeps raster RGB and leaves path tracing to
+a later milestone. For offline quality, Cycles already provides it without a tick budget.
 
 The result is not four equivalent renderers. It is one protocol with four different cost and coverage profiles, chosen
 per job, and a rule that the differences are documented rather than smoothed over. [Ground truth](/explanation/ground-truth)

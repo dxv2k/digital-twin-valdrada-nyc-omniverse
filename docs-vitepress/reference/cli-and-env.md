@@ -265,6 +265,33 @@ sun, direction kept when omitted, look precedence on a preset change, `film.Expo
 values, no-op detection, moon at 45°, the dome scalar, edit-target restoration after an exception, stable lamp slots,
 lights-off writing nothing, and the beam origin from the bbox.
 
+### `conformance_api.py`
+
+The 37-surface API conformance harness (Annex A.2, M3 exposure and API semantics) against a core with a renderer
+attached. It prints one `PASS`/`FAIL`/`UNSUPPORTED(expected)` line per surface, exits non-zero only on a real `FAIL`,
+and writes PNGs, take/timing JSON and `matrix.json` to `--out`.
+
+| Flag | Type | Default | Effect |
+|---|---|---|---|
+| `--host` | `str` | `127.0.0.1` | Core host |
+| `--port` | `int` | `2050` | Core (and renderer) port |
+| `--no-renderer-port` | `int` | `0` | Port of a second core with **no** renderer, for the `needs_renderer` row; `0` skips it |
+| `--out` | path | `out/spikes/conformance2/matrix` | Evidence directory: PNGs, `take.json`, `tick_timing.json`, `multi_group_labels.json`, `matrix.json` |
+| `--settle` | `int` | `30` | Ticks after a preset or exposure change before sampling |
+| `--hello-out` | path | none | Write the renderer's `render.hello` row to this JSON file |
+
+### `conformance_sizes.py`
+
+The `image_size` ladder (640×360, 960×540, 1920×1080, 3840×2160, 3841×2160, 3840×2161, 4000×2200, 8192×8192). Run it
+**last** in a session: the 4K product is the request that can exhaust GPU memory. It prints one JSON row per size and
+writes `sizes.json`.
+
+| Flag | Type | Default | Effect |
+|---|---|---|---|
+| `--host` | `str` | `127.0.0.1` | Core host |
+| `--port` | `int` | `2050` | Core (and renderer) port |
+| `--out` | path | `out/spikes/conformance2/sizes` | Output directory for `sizes.json` |
+
 The host-only checks — `check_against_core.py`, `check_ground_classes.py`, `check_unsupported_outputs.py`,
 `check_pools_host.py`, `check_walkers_pool_host.py` — start their own core on their own `--port` and need no Kit.
 

@@ -5,157 +5,109 @@ kind: reference
 
 # Python API: Utilities
 
-`valdrada.geometry`, the `valdrada.util` module and the `valdrada.png` writer. Geometry values are plain Python
-objects; `to_dict` / `from_dict` use the wire protocol's field names.
-
-## `valdrada.Vector3D`
-
-`Vector3D(x: float = 0.0, y: float = 0.0, z: float = 0.0)`
-
-| Name | Type | Default | Meaning |
-|---|---|---|---|
-| `x`, `y`, `z` | `float` | `0.0` | Components in the enclosing frame |
-
-| Name | Signature | Returns | Meaning |
-|---|---|---|---|
-| `length` | `()` | `float` | Euclidean length |
-| `squared_length` | `()` | `float` | `x² + y² + z²` |
-| `distance` | `(other: Vector3D)` | `float` | 3D distance |
-| `distance_2d` | `(other: Vector3D)` | `float` | Distance in the x–y plane |
-| `dot` | `(other: Vector3D)` | `float` | Dot product |
-| `cross` | `(other: Vector3D)` | `Vector3D` | Cross product |
-| `make_unit_vector` | `()` | `Vector3D` | Unit vector; `(0, 0, 0)` for a zero vector |
-| `to_dict` | `()` | `{x, y, z}` | Plain dict |
-| `from_dict` | `(d: dict)` (classmethod) | `Vector3D` | Missing keys default to 0 |
-
-Operators: `+`, `-`, unary `-`, `*` by a scalar (both sides), `/` by a scalar, iteration over `(x, y, z)`, equality
-by components.
+`valdrada.geometry`, the `valdrada.util` module and the `valdrada.png` writer: plain Python value objects, camera
+projection, dataset writers and a dependency-free PNG encoder. Everything here is client-side, so it behaves the same
+on the browser, UE5 and Omniverse backends.
 
 ```python
-forward = valdrada.Vector3D(1, 0, 0)
-print(forward.length())   # 1.0
+import valdrada
+
+p = valdrada.Location(10, 0, 5) + valdrada.Vector3D(1, 0, 0) * 2
+t = valdrada.Transform(p, valdrada.Rotation(pitch=0, yaw=90, roll=0))
+t.transform_point(valdrada.Vector3D(1, 0, 0))          # body -> world
+t.inverse_transform_point(p)                            # world -> body
+
+K = valdrada.util.camera_intrinsics(1280, 720, 90)      # 3x3 pinhole K
+u, v, depth = valdrada.util.project_point(p, camera, 1280, 720, 90)
+box = valdrada.util.project_bbox(
+    actor.get_transform(), actor.bounding_box, camera, 1280, 720, 90)
+
+writer = valdrada.util.CocoWriter(world.get_semantic_classes(), thing_only=True)
+writer.add("000000.png", image.labels, 1280, 720, frame=0)
+writer.save("coco.json")
+
+valdrada.png.write_png("out.png", 1280, 720, rgb_bytes, channels=3)
 ```
 
-## `valdrada.Location`
+![Geometry values, camera projection, dataset writers and the PNG encoder](/diagrams/apiref-utilities.svg)
 
-A `Vector3D` subclass with no added members, used to mark a world point in ENU metres.
+*All three stages are client-side. Body and world conversions use the same matrix as the server's transforms.*
 
-## `valdrada.Rotation`
+## Geometry
 
-`Rotation(pitch: float = 0.0, yaw: float = 0.0, roll: float = 0.0)`
+The world frame is ENU metres: **x east, y north, z up**. The body frame of actors and sensors is **x forward, y left,
+z up**; a camera looks along its +x. Rotations are degrees: yaw counter-clockwise from east, pitch nose-up positive,
+roll right-side-down positive.
 
-| Name | Type | Default | Meaning |
-|---|---|---|---|
-| `pitch` | `float` | `0.0` | Degrees, nose-up positive |
-| `yaw` | `float` | `0.0` | Degrees, counter-clockwise from east |
-| `roll` | `float` | `0.0` | Degrees, right-side-down positive |
+| Class | Fields | Methods |
+|---|---|---|
+| `Vector3D(x=0.0, y=0.0, z=0.0)` | `x`, `y`, `z` | `length()`, `squared_length()`, `distance(other)`, `distance_2d(other)`, `dot(other)`, `cross(other)`, `make_unit_vector()` (zero for a zero vector), `to_dict()`, `from_dict(d)` |
+| `Location(x=0.0, y=0.0, z=0.0)` | A `Vector3D` subclass with no added members | All vector methods; marks a world point in ENU metres |
+| `Rotation(pitch=0.0, yaw=0.0, roll=0.0)` | `pitch`, `yaw`, `roll` in degrees | `matrix()` 3×3 body-to-world `Rz(yaw)·Ry(−pitch)·Rx(roll)`, columns forward/left/up; `get_forward_vector()`, `get_left_vector()`, `get_right_vector()`, `get_up_vector()`; `to_dict()`, `from_dict(d)` |
+| `Transform(location=None, rotation=None)` | `location`, `rotation`; omitted parts become `Location()` / `Rotation()` | `transform_point(p)` body→world, `inverse_transform_point(p)` world→body, `get_matrix()` and `get_inverse_matrix()` 4×4, the three vector getters, `to_dict()`, `from_dict(d)` |
+| `BoundingBox(location=None, extent=None, rotation=None)` | `location` is the box centre in the actor's body frame; `extent` holds half sizes | `get_local_vertices()` (8 corners), `get_world_vertices(actor_transform)`, `from_dict(d)` (reads `location` and `extent`; `rotation` stays identity) |
+| `GeoLocation(latitude=0.0, longitude=0.0, altitude=0.0)` | Degrees, degrees, metres | — |
 
-| Name | Signature | Returns | Meaning |
-|---|---|---|---|
-| `matrix` | `()` | 3×3 `List[List[float]]` | Body-to-world rotation, `Rz(yaw) · Ry(−pitch) · Rx(roll)`; columns are forward, left, up |
-| `get_forward_vector` | `()` | `Vector3D` | Body +x in the world |
-| `get_left_vector` | `()` | `Vector3D` | Body +y in the world |
-| `get_right_vector` | `()` | `Vector3D` | `−get_left_vector()` |
-| `get_up_vector` | `()` | `Vector3D` | Body +z in the world |
-| `to_dict` / `from_dict` | `(d: dict)` | `{pitch, yaw, roll}` / `Rotation` | Wire form |
+`Vector3D` supports `+`, `-`, unary `-`, `*` by a scalar on either side, `/` by a scalar, iteration over `(x, y, z)`,
+and equality by components. `Location` arithmetic returns `Location`.
 
-## `valdrada.Transform`
+## Projection and labels
 
-`Transform(location: Optional[Location] = None, rotation: Optional[Rotation] = None)`; omitted parts become
-`Location()` / `Rotation()`.
-
-| Name | Signature | Returns | Meaning |
-|---|---|---|---|
-| `transform_point` | `(p: Vector3D)` | `Location` | Body-frame point (x forward, y left, z up) to world |
-| `inverse_transform_point` | `(p: Vector3D)` | `Vector3D` | World point to this transform's body frame |
-| `get_matrix` | `()` | 4×4 `List[List[float]]` | Homogeneous body-to-world |
-| `get_inverse_matrix` | `()` | 4×4 `List[List[float]]` | Homogeneous world-to-body |
-| `get_forward_vector` | `()` | `Vector3D` | Delegates to `rotation` |
-| `get_right_vector` | `()` | `Vector3D` | Delegates to `rotation` |
-| `get_up_vector` | `()` | `Vector3D` | Delegates to `rotation` |
-| `to_dict` | `()` | `{location, rotation}` | Wire form |
-| `from_dict` | `(d: dict)` (classmethod) | `Transform` | Missing parts default to identity |
-
-## `valdrada.BoundingBox`
-
-`BoundingBox(location: Optional[Location] = None, extent: Optional[Vector3D] = None, rotation: Optional[Rotation] = None)`.
-`location` is the box centre in the actor's body frame; `extent` holds half sizes.
-
-| Name | Type | Default | Meaning |
-|---|---|---|---|
-| `location` | `Location` | `Location()` | Centre in body frame |
-| `extent` | `Vector3D` | `Vector3D()` | Half sizes along body x, y, z |
-| `rotation` | `Rotation` | `Rotation()` | Box rotation |
-
-| Name | Signature | Returns | Meaning |
-|---|---|---|---|
-| `get_local_vertices` | `()` | `List[Location]` (8) | Corners in body frame |
-| `get_world_vertices` | `(actor_transform: Transform)` | `List[Location]` | Corners transformed to world |
-| `from_dict` | `(d: dict)` (classmethod) | `BoundingBox` | Reads `location` and `extent`; `rotation` stays identity |
-
-## `valdrada.GeoLocation`
-
-`GeoLocation(latitude: float = 0.0, longitude: float = 0.0, altitude: float = 0.0)`
-
-| Name | Type | Default | Meaning |
-|---|---|---|---|
-| `latitude` | `float` | `0.0` | Degrees |
-| `longitude` | `float` | `0.0` | Degrees |
-| `altitude` | `float` | `0.0` | Metres |
-
-## `valdrada.util`
-
-| Function | Signature | Returns | Meaning |
-|---|---|---|---|
-| `camera_intrinsics` | `(width: int, height: int, fov: float)` | 3×3 `List[List[float]]` | Pinhole `K` for a horizontal `fov` in degrees: `f = width / (2·tan(fov/2))`, principal point at the image centre |
-| `project_point` | `(point: Location, camera: Transform, width: int, height: int, fov: float)` | `Optional[(u, v, depth)]` | World point to pixels; `None` when the point is behind the camera; camera looks along +x, image right is −y and down is −z |
-| `project_bbox` | `(actor_transform: Transform, bbox: BoundingBox, camera: Transform, width: int, height: int, fov: float)` | `Optional[[x, y, w, h]]` | 2D box around the projected corners, clipped to the image; `None` if any corner is behind the camera or the clipped box is empty |
-| `draw_boxes_rgb` | `(image: Image, labels, color_of=None, thickness: int = 2)` | `ndarray (H, W, 3)` | Copies the image's RGB and draws each `[x, y, w, h]`; needs numpy |
-| `label_vertices` | `(label: ObjectLabel)` | `Optional[List[Location]]` | The 8 world corners of a label's 3D box; `None` without pose |
-| `kitti_calib` | `(width: int, height: int, fov: float)` | `str` | KITTI calib text: `P0`–`P3`, identity `R0_rect`, identity `Tr_velo_to_cam`, identity `Tr_imu_to_velo` |
-| `kitti_object` | `(label: ObjectLabel, camera: Transform, types: Optional[dict] = None)` | `Optional[str]` | One KITTI `label_2` line; `None` for an unknown class, no 3D pose, or a box centre behind the camera |
+| Function | Returns | Meaning |
+|---|---|---|
+| `camera_intrinsics(width, height, fov)` | 3×3 `List[List[float]]` | Pinhole `K` for a horizontal `fov` in degrees: `f = width / (2·tan(fov/2))`, principal point at the image centre |
+| `project_point(point, camera, width, height, fov)` | `Optional[(u, v, depth)]` | World point to pixels with a top-left origin; `None` when the point is behind the camera. Camera looks along +x, image right is −y and down is −z; `depth` is the camera-space x |
+| `project_bbox(actor_transform, bbox, camera, width, height, fov)` | `Optional[[x, y, w, h]]` | Box around the eight projected corners, clipped to the image; `None` if any corner is behind the camera or the clipped box is empty |
+| `draw_boxes_rgb(image, labels, color_of=None, thickness=2)` | `(H, W, 3)` `ndarray` | Copies the image's RGB and draws each `[x, y, w, h]`; needs numpy; the default colour is `(255, 60, 60)` |
+| `label_vertices(label)` | `Optional[List[Location]]` | The eight world corners of a label's 3D box, built around its bottom centre; `None` without `location` or `extent` |
+| `kitti_calib(width, height, fov)` | `str` | KITTI calib text: `P0`–`P3`, identity `R0_rect`, identity `Tr_velo_to_cam`, identity `Tr_imu_to_velo` |
+| `kitti_object(label, camera, types=None)` | `Optional[str]` | One KITTI `label_2` line; `None` for an unknown class, no 3D pose, or a box centre behind the camera |
 
 ### `valdrada.util.CocoWriter`
 
-`CocoWriter(classes: Sequence[dict], thing_only: bool = True)`
+`CocoWriter(classes, thing_only=True)`.
 
-| Name | Type | Default | Meaning |
-|---|---|---|---|
-| `categories` | `List[dict]` | — | Classes with `id > 0`, filtered to `isthing` when `thing_only` is true |
-| `images` | `List[dict]` | — | Added by `add` |
-| `annotations` | `List[dict]` | — | Added by `add` |
+| Attribute | Meaning |
+|---|---|
+| `categories` | Classes with `id > 0`, filtered to `isthing` when `thing_only` is true; each has `id`, `name`, `supercategory` |
+| `images`, `annotations` | Filled by `add` |
 
-| Name | Signature | Returns | Meaning |
-|---|---|---|---|
-| `add` | `(file_name: str, labels, width: int, height: int, frame: int = 0, min_area: int = 0)` | `int` | Appends an image and its annotations; returns the image id |
-| `save` | `(path: str)` | `str` | Writes `{info, images, annotations, categories}` as JSON |
+| call | what it does |
+|---|---|
+| `add(file_name, labels, width, height, frame=0, min_area=0) -> int` | Appends an image and its annotations, skipping labels outside the category set or below `min_area`; returns the image id |
+| `save(path) -> str` | Writes `{info, images, annotations, categories}` as JSON and returns `path` |
 
 Each annotation has `id`, `image_id`, `category_id`, `bbox` (the visible box), `area`, `iscrowd: 0`,
-`instance_id`, `truncated`, and when available `amodal_bbox`, `occlusion`, `actor_id`.
+`instance_id`, `truncated`, and when available `amodal_bbox`, `occlusion` and `actor_id`.
 
 ### KITTI helpers
 
 `KITTI_TYPES = {"car": "Car", "truck": "Truck", "bus": "Bus", "pedestrian": "Pedestrian"}`.
 
-`kitti_object` emits the fields `type`, `truncated` (0/1), `occluded` (0 visible, 1 partly, 2 largely, 3 unknown when
-the camera did not measure amodal occlusion), `alpha`, the visible 2D box as `left top right bottom`, dimensions
-`height width length`, the bottom centre in camera coordinates (`x` right, `y` down, `z` forward), and `rotation_y`.
-A box centre with `z <= 0` produces `None`. Heading is projected onto the camera's x–z plane, so a pitched camera is
-treated as approximately level.
+`kitti_object` emits `type`, `truncated` (0/1), `occluded` (0 below 0.1 occlusion, 1 below 0.5, 2 above, 3 when the
+camera did not measure amodal occlusion), `alpha`, the visible 2D box as `left top right bottom`, dimensions
+`height width length` from twice the half extents, the bottom centre in camera coordinates (`x` right, `y` down,
+`z` forward), and `rotation_y`. A box centre with `z <= 0` produces `None`; heading is projected onto the camera's
+x–z plane, so a pitched camera is treated as approximately level.
 
 ## `valdrada.png`
 
-| Function | Signature | Returns | Meaning |
-|---|---|---|---|
-| `encode_png` | `(width: int, height: int, data, channels: int = 4, bitdepth: int = 8, level: int = 6)` | `bytes` | PNG bytes; `channels` must be 1–4, `data` length must equal `width·height·channels·bitdepth/8` |
-| `write_png` | `(path: str, width: int, height: int, data, channels: int = 4, bitdepth: int = 8)` | `str` | Writes the encoded bytes and returns `path` |
+| Function | Returns | Meaning |
+|---|---|---|
+| `encode_png(width, height, data, channels=4, bitdepth=8, level=6)` | `bytes` | PNG bytes; `channels` must be 1–4 and `data` length must equal `width·height·channels·bitdepth/8` |
+| `write_png(path, width, height, data, channels=4, bitdepth=8)` | `str` | Writes the encoded bytes and returns `path` |
 
-For `bitdepth=16`, samples must already be big-endian. `encode_png` raises `ValueError` for an unsupported channel
-count or a data length that does not match the declared size. Rows are top-down, with filter type 0. The writer needs
-only `zlib` and `struct`.
+For `bitdepth=16`, samples must already be big-endian. Rows are top-down, with filter type 0. The writer needs only
+`zlib` and `struct`.
 
-## Related
+## Errors
 
-- [Sensors](/reference/python-api/sensors) for the data classes that consume these utilities.
-- [Map](/reference/python-api/map) for `GeoLocation` conversions.
-- [Explanation: Ground truth](/explanation/ground-truth) for why the API carries both 2D and 3D labels.
+| Exception | Raised by | Meaning |
+|---|---|---|
+| `ImportError` | `draw_boxes_rgb`, any numpy-backed helper | numpy is not installed: `"<method> needs numpy (pip install numpy)"` |
+| `ValueError` | `encode_png`, `write_png` | Unsupported channel count, or a data length that does not match the declared size |
+| `ValueError` | Any API call built from these objects | A non-finite float in a `Location`, `Transform`, `Vector3D` or plain float argument, named in the message before anything is sent |
+
+Everything on this page is evaluated in Python, so no backend changes these results. For the data classes these
+helpers consume, see [Sensors](/reference/python-api/sensors); for the frame conventions, see
+[Map](/reference/python-api/map#geo-frame).

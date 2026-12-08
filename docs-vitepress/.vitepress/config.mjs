@@ -7,10 +7,68 @@ export default withMermaid(defineConfig({
   description: 'Tutorials, how-to guides, reference and explanation for the Valdrada NYC digital twin simulator',
   lang: 'en-US',
   cleanUrls: true,
+  appearance: 'dark',
+  head: [
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
+    ['meta', { name: 'theme-color', content: '#0b1119' }],
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { property: 'og:title', content: 'Valdrada' }],
+    ['meta', { property: 'og:description', content: 'A digital twin simulator of New York City, with an Isaac Sim / Omniverse renderer.' }],
+  ],
+  // Tables sit in a bordered card that scrolls sideways instead of breaking the page (see .vd-table in the theme).
+  markdown: {
+    config(md) {
+      const plain = (tokens, i, options, _env, self) => self.renderToken(tokens, i, options)
+      const open = md.renderer.rules.table_open || plain
+      const close = md.renderer.rules.table_close || plain
+      md.renderer.rules.table_open = (...a) => '<div class="vd-table">' + open(...a)
+      md.renderer.rules.table_close = (...a) => close(...a) + '</div>'
+    },
+  },
   themeConfig: {
+    logo: { src: '/logo.svg', alt: '' },
+    siteTitle: 'Valdrada',
+    socialLinks: [{ icon: 'github', link: 'https://github.com/mkturkcan/valdrada' }],
+    footer: {
+      message: 'Code MIT, documentation CC BY 4.0, compiled city ODbL 1.0.',
+      copyright: 'Data © NYC Open Data, NY State open data and OpenStreetMap contributors.',
+    },
+    outline: { level: [2, 3], label: 'Table of contents' },
     search: { provider: 'local' },
-    nav: [{"text": "Features", "link": "/features/"}, {"text": "Tutorials", "link": "/tutorials/"}, {"text": "How-to guides", "link": "/how-to/"}, {"text": "Reference", "link": "/reference/"}, {"text": "Explanation", "link": "/explanation/"}],
+    nav: [{"text": "Features", "link": "/features/", "activeMatch": "^/features/"}, {"text": "Tutorials", "link": "/tutorials/", "activeMatch": "^/tutorials/"}, {"text": "How-to guides", "link": "/how-to/", "activeMatch": "^/how-to/"}, {"text": "Reference", "link": "/reference/", "activeMatch": "^/reference/"}, {"text": "Explanation", "link": "/explanation/", "activeMatch": "^/explanation/"}, {"text": "Data", "link": "/data/", "activeMatch": "^/data/"}],
     sidebar: {
+ "/data/": [
+ {
+  "text": "Data",
+  "items": [
+   {
+    "text": "Data",
+    "link": "/data/"
+   },
+   {
+    "text": "Data sources and provenance",
+    "link": "/data/sources"
+   },
+   {
+    "text": "What we know about each building",
+    "link": "/data/building-metadata"
+   },
+   {
+    "text": "Licensing",
+    "link": "/data/licensing"
+   },
+   {
+    "text": "Acknowledgements",
+    "link": "/data/acknowledgements"
+   },
+   {
+    "text": "Citation",
+    "link": "/data/citation"
+   }
+  ]
+ }
+],
+
  "/features/": [
  {
   "text": "Features",

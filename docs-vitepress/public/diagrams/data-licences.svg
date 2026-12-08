@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 560" width="1120" height="560" role="img" aria-labelledby="t d">
+  <title id="t">Which licence covers which part</title>
+  <desc id="d">Five stacked layers: MIT for code; CC BY 4.0 for documentation and original media; ODbL 1.0 for the compiled city because it contains OpenStreetMap data; per-asset licences for models, textures and fonts; and the MetaHuman restriction on the photoreal pedestrian bank. The bottom row lists the notices a produced image must carry.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f6f8fa; }
+      .h1 { font: 700 25px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #16202c; }
+      .sub { font: 14px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5868; }
+      .h2 { font: 700 15px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #16202c; }
+      .s { font: 12.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #3d4d60; }
+      .m { font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #26364a; }
+      .tag { font: 700 11px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #ffffff; letter-spacing: 0.04em; }
+      .k { font: 700 12.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #26364a; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1120" height="560"/>
+  <text class="h1" x="40" y="42">Which licence covers which part</text>
+  <text class="sub" x="40" y="68">Read top to bottom: the repository's own work, then the compiled city, then third-party assets, then the one restriction that is not a licence.</text>
+
+  <!-- code -->
+  <rect x="40" y="96" width="1040" height="64" rx="7" fill="#e8f0fb" stroke="#8fb3d9"/>
+  <rect x="40" y="96" width="106" height="64" rx="7" fill="#33608f"/>
+  <text class="tag" x="56" y="133">MIT</text>
+  <text class="h2" x="164" y="123">Source code</text>
+  <text class="s" x="164" y="143">Everything in the repository not listed below: the compiler, the core, the clients, the Python API, the tools.</text>
+
+  <!-- docs -->
+  <rect x="40" y="172" width="1040" height="64" rx="7" fill="#fdf3e3" stroke="#d3a95c"/>
+  <rect x="40" y="172" width="106" height="64" rx="7" fill="#9a6f00"/>
+  <text class="tag" x="56" y="209">CC BY 4.0</text>
+  <text class="h2" x="164" y="199">Documentation, figures and original media</text>
+  <text class="s" x="164" y="219">docs/, the READMEs, the figures, the generated LUTs. Attribution required; no share-alike.</text>
+
+  <!-- compiled city -->
+  <rect x="40" y="248" width="1040" height="78" rx="7" fill="#edf7f6" stroke="#85b8b1"/>
+  <rect x="40" y="248" width="106" height="78" rx="7" fill="#1f6f68"/>
+  <text class="tag" x="56" y="292">ODbL 1.0</text>
+  <text class="h2" x="164" y="275">The compiled city</text>
+  <text class="s" x="164" y="295">Tiles, derived data, runtime data modules and the sky-occlusion bake, because they contain OpenStreetMap data.</text>
+  <text class="s" x="164" y="313">Share-alike: a published derived database stays ODbL. Rendered images are Produced Works.</text>
+
+  <!-- assets -->
+  <rect x="40" y="338" width="1040" height="78" rx="7" fill="#f5f0fb" stroke="#b394cf"/>
+  <rect x="40" y="338" width="106" height="78" rx="7" fill="#6b4a91"/>
+  <text class="tag" x="56" y="382">per asset</text>
+  <text class="h2" x="164" y="365">Models, textures and fonts</text>
+  <text class="s" x="164" y="385">CARLA vehicles and props CC BY 4.0 · Rocketbox walkers MIT · 100STYLE clips CC BY 4.0 · Sketchfab bodies CC BY 4.0</text>
+  <text class="s" x="164" y="403">Poly Haven and ambientCG CC0 1.0 · Inter and Google Fonts SIL OFL 1.1 · bundled libraries MIT, ISC, Zlib, Apache-2.0</text>
+
+  <!-- metahuman -->
+  <rect x="40" y="428" width="1040" height="66" rx="7" fill="#fdeceb" stroke="#e08d86"/>
+  <rect x="40" y="428" width="106" height="66" rx="7" fill="#a32b20"/>
+  <text class="tag" x="56" y="466">restriction</text>
+  <text class="h2" x="164" y="454">The photoreal pedestrian bank</text>
+  <text class="s" x="164" y="474">CC BY 4.0 from CARLA plus Epic's MetaHuman terms: no database building, no model training or testing. Use --pedestrians procedural.</text>
+
+  <!-- notices -->
+  <rect x="40" y="508" width="1040" height="40" rx="7" fill="#ffffff" stroke="#c7d2de"/>
+  <text class="k" x="56" y="533">A produced image carries:</text>
+  <text class="s" x="196" y="533">“© OpenStreetMap contributors” · CARLA assets: “CARLA Simulator (carla.org), CC BY 4.0” · MetaHuman notice if used.</text>
+</svg>

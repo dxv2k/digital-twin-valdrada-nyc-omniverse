@@ -125,6 +125,15 @@ as RGB, depth and semantic, with `code = id × 3,635,641 mod 2^24`. The scope li
 get per-instance ids, so static scenery is class 0, and amodal fields are off unless the host runs `--amodal-cuboid`.
 The acceptance run passed 30 of 31 checks; the one failure is the +30 ms cost target.
 
+::: danger Known severe defect: instance/labels can be empty after a camera pose change
+The 2026-12-08 conformance re-run (`README_conformance.md`, F1) found that a capture at a camera pose different from
+the previous capture's can deliver **0 label rows and an all-zero instance plane** with no error, while the renderer
+reports the whole plane as unmapped. It reproduces with a single group and in `intersection_120_amsterdam.py` (11 of 15
+frames without objects). The likely cause is the cached uid-to-prim-path table in `capture.py` staying stale when the
+frustum cull renumbers instances; a fix is under investigation. This is a client bug, not an M2 scope limit; until it
+is fixed, do not assume a frame with an empty label block is an empty scene.
+:::
+
 M3, environment, is built and measured (`README_M3.md`). The client applies the four presets from Unreal's sun table,
 one dome per preset, a sun and a moon, ACES, per-camera auto/manual exposure with Unreal's meter, and night emission
 from `env.night` (4,498 emissive window material slots, 64 street lamps, 12 vehicle beam lights). Rain is parsed and not

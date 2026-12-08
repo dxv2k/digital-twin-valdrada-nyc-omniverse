@@ -184,7 +184,7 @@ Per-tick timing is in `World.last_tick["timing"]`; the renderer's own timing obj
 | RGB, depth, semantic | Yes | Yes | Yes | RGB + depth |
 | Instance + labels | Yes | Road users | Road users (M2) | No |
 | Streaming the whole city | Yes (512 m tiles) | Yes (cells/chunks) | No; static 24-tile block | No; a frozen take |
-| Path-traced RGB | No | Yes (`render_mode='pathtrace'`) | No (raster) | Yes (Cycles) |
+| Path-traced RGB | No | Yes, at the render protocol level; not reachable through the Python API today (`render_mode` is dropped by `spawnSensor()`) | No (raster) | Yes (Cycles) |
 | Day/golden/dusk/night, rain | Yes | Four presets; no rain | Four presets, night emission, per-camera exposure; no rain (M3) | The take's baked light |
 | Attach to the headless core | No | Yes | Yes | No |
 | Several sensor groups per tick | Yes | Yes | One full-rate group | Not applicable |

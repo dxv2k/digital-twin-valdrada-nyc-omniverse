@@ -5,242 +5,230 @@ kind: reference
 
 # Python API: Client and World
 
-`valdrada.client` and `valdrada.world`. The public names are re-exported from `valdrada`; everything here is pure
-Python with no required dependency. The client speaks the [wire protocol](/reference/wire-protocol) to either the
-Electron server (`server/main.js`) or the headless core (`tools/core/serve.mjs`); the server executes these methods in
-`client/src/api/bridge.js`.
+`valdrada.Client` and `valdrada.World`: connect to a running server, own simulated time, and read or change the city.
+The package is 0.2.1, pure Python 3.8+; numpy is optional and only `to_numpy()`, `instance_ids()`, `mask()`, `.npy`
+depth and `draw_boxes_rgb` need it.
+
+## Reference map
+
+| Area | What it covers | Page |
+|---|---|---|
+| Client and server info | `Client`, versions, readiness, `get_server_info()` keys | this page, [Client](#client) |
+| World, time, takes | `World`, `WorldSettings`, `WeatherParameters`, take JSON | this page, [World](#world) |
+| Blueprints and spawning | `ActorBlueprint`, `BlueprintLibrary`, spawn attributes | this page, [Blueprints](#blueprints) |
+| Actors and control | `Actor`, `Vehicle`, `Walker`, `Spectator`, `WalkerAIController` | [Actors](/reference/python-api/actors) |
+| Sensors and data | five cameras, `Sensor`, `Image` … `ObjectLabel` | [Sensors](/reference/python-api/sensors) |
+| Map | `Map`, `Waypoint`, `Junction`, `TrafficLightState` | [Map](/reference/python-api/map) |
+| Geometry and utilities | vectors, transforms, projection, COCO/KITTI, PNG | [Utilities](/reference/python-api/utilities) |
+| Performance | milliseconds per step on the browser, UE5 and Omniverse | this page, [Performance](#performance) |
+| Errors | exception classes, API codes, backend routing | this page, [Errors](#errors); [Errors reference](/reference/errors) |
+
+![Your script, the Client, the cached World, and the objects and renderer branch below it](/diagrams/apiref-client-world.svg)
+
+*One client owns one cached world. Every listening sensor due on a tick has delivered before `tick()` returns; only
+capture branches to the renderer chosen for the sensor group.*
 
 ```python
 import valdrada
 
 with valdrada.Client("127.0.0.1", 2000) as client:
-    world = client.get_world()
+    world = client.get_world()               # waits for the server to boot
     print(client.get_server_info()["resolution"])
 ```
 
-## `valdrada.Client`
+## Client
 
-`Client(host="127.0.0.1", port=2000, timeout=120.0, worker_threads=0)`
+```python
+client = valdrada.Client(host="127.0.0.1", port=2000, timeout=120.0)  # retries for timeout s
+client.set_timeout(120.0)          # default answer timeout of later calls
+client.get_client_version()        # "0.2.1"
+client.get_server_version()        # "0.6.1" on the page, "0.1.0" on the headless core
+client.get_server_info()           # api_version, engine, resolution, gpu, fps, frame, ...
+client.wait_until_ready(timeout=300)
+world = client.get_world()         # waits for ready, caches one World
+client.close()                     # or leave a `with valdrada.Client() as client:` block
+```
 
-| Name | Type | Default | Meaning |
-|---|---|---|---|
-| `host` | `str` | `"127.0.0.1"` | Server host |
-| `port` | `int` | `2000` | Server TCP port |
-| `timeout` | `float` | `120.0` | Seconds to retry the initial TCP connection, and the default answer timeout of later calls |
-| `worker_threads` | `int` | `0` | Accepted for CARLA-shaped call sites; ignored |
-| `host`, `port` | `str`, `int` | — | Attributes holding the constructor values |
+| call | what it does |
+|---|---|
+| `Client(host="127.0.0.1", port=2000, timeout=120.0, worker_threads=0)` | Retries the TCP connect once a second until `timeout` s, then raises `ConnectionError` with the last `OSError` as cause. `worker_threads` is accepted for CARLA-shaped call sites and ignored. |
+| `set_timeout(seconds)` | Default answer timeout of later calls. A tick with many sensor groups can need more than 120 s. |
+| `get_client_version()` | Installed package version, `"0.2.1"`. |
+| `get_server_version()` | The host's own constant: `"0.6.1"` in `server/main.js`, `"0.1.0"` in `core/api/server.mjs`. Not the release version. |
+| `get_server_info()` | One `server.info` answer; keys below. |
+| `wait_until_ready(timeout=300.0)` | Polls `server.status` every second, then returns `server.info`; raises `TimeoutError` after the deadline. The first start compiles shaders: 1–2 minutes. |
+| `get_world()` | Waits up to `max(client timeout, 300)` s, caches and returns one `World`. |
+| `close()` | Closes the socket; pending calls fail with `ConnectionClosed`. The client is a context manager and closes on block exit. |
 
-The constructor retries the TCP connection once a second until `timeout`; it then raises `ConnectionError` with
-`no Valdrada server on <host>:<port> (<os error>)`. The client is a context manager; leaving the block calls `close()`.
+`host` and `port` remain attributes of the constructor values.
 
-| Name | Signature | Returns | Meaning |
-|---|---|---|---|
-| `set_timeout` | `(seconds: float)` | `None` | Sets the default answer timeout for later calls; a tick with many sensors may need more than 120 s |
-| `get_client_version` | `()` | `str` | The installed package version, `"0.2.0"` |
-| `get_server_version` | `()` | `str` | The server's own version string from `server.status`; not the release version |
-| `get_server_info` | `()` | `dict` | Keys below; the server answers once its page or core is ready |
-| `wait_until_ready` | `(timeout: float = 300.0)` | `dict` | Polls `server.status` every second, then returns `server.info`; raises `TimeoutError` after the deadline |
-| `get_world` | `()` | `World` | Waits up to `max(client timeout, 300)` s, then caches and returns one `World` |
-| `close` | `()` | `None` | Closes the socket; pending calls fail with `ConnectionClosed` |
-
-`get_server_info()` keys:
+### `get_server_info()` keys
 
 | Key | Type | Meaning |
 |---|---|---|
-| `api_version` | `str` | API protocol version, `"0.1.0"` |
+| `api_version` | `str` | Protocol version, `"0.1.0"`; use this for compatibility, not the two version strings above |
 | `engine` | `str` | `"valdrada"` on the page-backed Electron server, `"valdrada-core"` on the headless core |
 | `map` | `str` | `"NYC"` |
-| `frame` | `int` | Current frame counter |
-| `timestamp` | `float` | Simulated seconds |
-| `synchronous_mode` | `bool` | World setting in force |
-| `fixed_delta_seconds` | `float` | Step per tick in synchronous mode |
+| `frame`, `timestamp` | `int`, `float` | Frame counter and simulated seconds at the answer |
+| `synchronous_mode`, `fixed_delta_seconds` | `bool`, `float` | Settings in force; step in seconds |
 | `resolution` | `[int, int]` | Server render size, `[W, H]` |
-| `gpu` | `str` | Renderer string; on the headless core it reports that there is no GPU |
-| `fps` | `float` | The page's measured frame rate |
+| `gpu`, `fps` | `str`, `float` | Renderer string and the page's measured frame rate; the headless core reports that there is no GPU |
 | `geo_origin` | `{lat: float, lon: float}` | Geodetic origin of the ENU frame |
-| `vehicles` | `int` | Number of vehicle blueprint kinds loaded |
-| `walker_variants` | `int` | Number of walker body variants loaded |
-| `renderer` | `dict` or `None` | Headless core only: attached renderer info, `None` when none |
-| `sensors` | `str` | Headless core only: whether sensor data is served by a renderer client |
+| `vehicles`, `walker_variants` | `int` | Blueprint kinds and walker bodies the server loaded |
+| `renderer`, `sensors` | `dict`/`list` or `None`, `str` | Headless core only: attached renderers and whether sensor data is served; the page has no `renderer` key |
 
-::: warning Version strings
-`get_server_version()` reports the host's own constant (`0.6.1` in `server/main.js`, `0.1.0` in
-`core/api/server.mjs`); `get_client_version()` reports the Python package (`0.2.0`). For compatibility use
-`get_server_info()["api_version"]`.
-:::
+## World
 
-## `valdrada.World`
+```python
+world = client.get_world()
+world.get_settings()                  # default: synchronous, 0.05 s step
+world.apply_settings(valdrada.WorldSettings(
+    synchronous_mode=True, fixed_delta_seconds=0.05))
+world.tick()                          # one fixed step; timing in last_tick
+world.wait_until_loaded(timeout=180)  # render until the tiles are in
+snap = world.get_snapshot()           # every API actor's transform and velocity
+world.spawn_actor(world.get_blueprint_library().find("vehicle.taxi2"), transform)
+world.set_weather(valdrada.WeatherParameters.Night)
+world.set_ambient_traffic(vehicles=620, walkers=520)
+```
 
-Obtained from `Client.get_world()`; `World(client)`. One instance is cached per `Client`.
-
-| Name | Type | Meaning |
-|---|---|---|
-| `last_tick` | `dict` or `None` | The whole answer of the most recent `tick()`: `frame`, `timestamp`, `timing` |
-
-| Name | Signature | Returns | Meaning |
-|---|---|---|---|
-| `get_settings` | `()` | `WorldSettings` | Reads `synchronous_mode` and `fixed_delta_seconds` from the server |
-| `apply_settings` | `(settings: WorldSettings)` | `int` | Applies both fields, returns the frame; the step is clamped server-side to 0.001–0.5 s |
-| `tick` | `(seconds: Optional[float] = None, raise_on_sensor_error: bool = False)` | `int` | One fixed step; returns the new frame. `seconds` bounds the wait (default: the client timeout). Stores the answer in `last_tick`. By default raises `ValdradaError('needs_renderer')` for a listening sensor whose outputs the chosen renderer does not serve; `raise_on_sensor_error=True` raises for every capture failure |
-| `wait_until_loaded` | `(timeout: float = 180.0)` | `dict` | Renders with time frozen until streaming and dressing are quiet; `{loaded, seconds, tiles, macro}`, or `{loaded: false, seconds}` on timeout |
-| `get_snapshot` | `()` | `WorldSnapshot` | Frame, timestamp and every non-controller actor |
-| `get_map` | `()` | `Map` | A `Map` over the loaded city |
-| `get_spectator` | `()` | `Spectator` | Actor id 1, the streaming centre and window viewpoint |
-| `get_blueprint_library` | `()` | `BlueprintLibrary` | Built on first call from the server, then copied on each call; overrides made through an earlier returned library are not copied |
-| `spawn_actor` | `(blueprint: ActorBlueprint, transform: Optional[Transform] = None, attach_to: Optional[Actor] = None)` | `Actor` | Places an actor; vehicles and walkers are put on the ground under `transform.location` |
-| `try_spawn_actor` | `(blueprint, transform=None, attach_to=None)` | `Actor` or `None` | `spawn_actor` with `ValdradaError` turned into `None` |
-| `get_actors` | `(filter: Optional[str] = None)` | `ActorList` | `filter` is a glob on `type_id` with `*` as the only wildcard, e.g. `"vehicle.*"` |
-| `get_actor` | `(actor_id: int)` | `Actor` or `None` | `None` when the server reports `no_such_actor` |
-| `start_take` | `(actor: Actor, name: str = "api_take")` | `dict` | Starts recording; returns `{recording: <actor id>}` |
-| `stop_take` | `(path: Optional[str] = None)` | `dict` | Stops and returns the take; writes it as JSON when `path` is given; `{frames: 0}` if the recorder sampled fewer than two frames |
-| `get_weather` | `()` | `WeatherParameters` | Time of day and rain |
-| `set_weather` | `(weather: WeatherParameters)` | `None` | Applies time of day and rain |
-| `get_ambient_traffic` | `()` | `dict` | `{vehicles, walkers, vehicles_now, walkers_now}` |
-| `set_ambient_traffic` | `(vehicles: Optional[int] = None, walkers: Optional[int] = None)` | `dict` | Sets the target counts and returns `{vehicles, walkers}`; `None` leaves a count unchanged |
-| `get_traffic_light_state` | `(heading: float)` | `TrafficLightState` | Signal state for traffic travelling at that yaw (degrees) |
-| `get_semantic_classes` | `()` | `List[dict]` | Cached `[{id, name, rgb, isthing}]` from the renderer's class table |
-
-`spawn_actor` raises `unknown_blueprint` for an id the server does not have, `pool_full` when a kind or walker slot is
-exhausted, `no_traffic` when the traffic simulation is not running, and `no_walkers` when the pedestrian simulation is
-not running. `get_actor` turns `no_such_actor` into `None`; `try_spawn_actor` turns every `ValdradaError` into `None`.
-`set_weather` raises `bad_weather` for an unknown `time_of_day`. A slow call raises `TimeoutError`; a dropped connection
-raises `ConnectionClosed`. See [Errors](/reference/errors).
-
-`tick()` passes `seconds` as the answer timeout; the call fails with `TimeoutError` if the server does not answer in
-time. `last_tick["timing"]` is `{step_ms, sensors: [...], total_ms}`, where each sensor entry carries the group's
-`switch`/`rgb_ms`/`labels_ms`/`encode_send_ms` (page) or `render_ms`/`renderer` (renderer client); a failed sensor has
-its own entry instead, with `{sensors: [id], type_id, error, outputs, renderer, available, message}`. By default only
-`needs_renderer` rows raise; `renderer_timeout`, `renderer_gone`, `renderer_exiting` and `internal` stay in `last_tick`
-and log one throttled core warning, and `tick(raise_on_sensor_error=True)` raises them too.
-
-`apply_settings` sends both `synchronous_mode` and `fixed_delta_seconds`; the server also accepts `idle_nap_ms` but
-`WorldSettings` does not expose it. In asynchronous mode `tick()` is rejected with `not_synchronous`.
-
-`set_ambient_traffic` counts only background actors. API-spawned vehicles and walkers are never counted or removed.
-Defaults when the server builds the world are 620 background vehicles and 520 walkers (`serve.mjs` passes
-`pedtarget=520`; the traffic target is the server's default).
-
-`get_traffic_light_state` describes one global 40 s cycle. `state` is `"green"`, `"yellow"` or `"red"`; `time_left` is
-the seconds until the next state edge for that approach; `cycle` is 40; `axis` is `"north_south"` or `"east_west"`.
-See [TrafficLightState](/reference/python-api/map#valdradatrafficlightstate).
-
-### Takes
-
-`start_take` records the actor's body and the current camera every tick; `stop_take` resamples to 30 fps and returns a
-JSON-serialisable dict.
-
-| Key | Type | Meaning |
-|---|---|---|
-| `version` | `int` | `1` |
-| `fps` | `int` | `30` |
-| `frames` | `int` | Number of resampled frames |
-| `duration` | `float` | `(frames - 1) / fps` seconds |
-| `aspect` | `float` | Camera aspect at recording time |
-| `name` | `str` | The name passed to `start_take` |
-| `mode` | `str` | `"drive"` or `"walk"` |
-| `kind` | `str` | Vehicle kind, for a drive take |
-| `time` | `str` | Time of day at recording start |
-| `source` | `str` | `"api"` |
-| `cam` | `List[[float, ...]]` | Per frame: `[x, y, z, qx, qy, qz, qw, fov_y]` |
-| `body` | `List[[float, ...]]` | Per frame: `[x, y, z, heading, speed, flags]` |
-
-Positions are the client's internal frame (**x east, y up, z south**), quaternions are camera rotation, `heading` is
-radians, and `flags` is the take format's per-frame bit field. The same JSON is read by the page's take replay and by
-the offline export; the Python API has no take replayer.
-
-## `valdrada.WorldSettings`
-
-| Name | Type | Default | Meaning |
-|---|---|---|---|
-| `synchronous_mode` | `bool` | `True` | The world advances only when `World.tick()` is called |
-| `fixed_delta_seconds` | `float` | `0.05` | Simulated seconds per tick; the server clamps applied values to 0.001–0.5 |
-
-## `valdrada.WeatherParameters`
-
-| Name | Type | Default | Meaning |
-|---|---|---|---|
-| `time_of_day` | `str` | `"day"` | One of `"day"`, `"golden"`, `"dusk"`, `"night"`; any other value is rejected with `bad_weather` |
-| `rain` | `float` | `0.0` | 0 dry … 1 downpour; clamped to 0–1 |
-
-Class presets, each a ready-made instance:
-
-| Preset | Value |
+| call | what it does |
 |---|---|
-| `WeatherParameters.Day` | `("day", 0.0)` |
-| `WeatherParameters.Golden` | `("golden", 0.0)` |
-| `WeatherParameters.Dusk` | `("dusk", 0.0)` |
-| `WeatherParameters.Night` | `("night", 0.0)` |
-| `WeatherParameters.RainyDay` | `("day", 0.8)` |
-| `WeatherParameters.RainyNight` | `("night", 0.8)` |
+| `get_settings()` / `apply_settings(settings) -> int` | Reads or writes `synchronous_mode` and `fixed_delta_seconds`; returns the new frame. Synchronous mode (default) advances only on `tick()`; asynchronous mode free-runs on real time. The server clamps the step to 0.001–0.5 s. |
+| `tick(seconds=None, raise_on_sensor_error=False) -> int` | One fixed step; returns the frame. Every listening sensor due on this step has delivered before it returns. `seconds` bounds the answer wait (default: the client timeout). By default raises `ValdradaError('needs_renderer')` for a sensor **this client** listens to whose renderer lacks an output, after the tick's served sensors have delivered. Transient failures (`renderer_timeout`, `renderer_exiting`, `renderer_gone`, `internal`) stay in `last_tick` and log one throttled warning; `raise_on_sensor_error=True` raises them too. `not_synchronous` in asynchronous mode. |
+| `wait_until_loaded(timeout=180) -> dict` | Renders with time frozen until the streamer's ring and any attached renderer are quiet. Returns `{loaded, seconds, tiles, macro}`; on timeout `{loaded: false, seconds}`. **Omniverse** answers `pending: 0` for the static 24-tile stage, so it returns as soon as the core's ring is in. |
+| `get_snapshot() -> WorldSnapshot` | `{frame, timestamp, actors[{id, type_id, transform, velocity}]}`; controllers excluded. `find(id)` returns one entry. |
+| `get_map() -> Map` | A `Map` over the city loaded around the spectator; see [Map](/reference/python-api/map). |
+| `get_spectator() -> Spectator` | Actor id 1: the streaming centre and the window's view when no camera is attached. |
+| `get_blueprint_library() -> BlueprintLibrary` | Built on first call from the server, then fresh copies on each call; overrides made through an earlier library are not copied. Within one library, `find` returns the same object, so its `set_attribute` persists. |
+| `spawn_actor(blueprint, transform=None, attach_to=None) -> Actor` / `try_spawn_actor(...)` | Places an actor. Vehicles and walkers snap to the ground under `transform.location`; a sensor or controller with `attach_to` uses a relative transform. `try_spawn_actor` turns every `ValdradaError` into `None`. |
+| `get_actors(filter=None) -> ActorList` / `get_actor(id)` | `filter` is a glob on `type_id` with `*` as the only wildcard, e.g. `"vehicle.*"`; `get_actor` returns `None` on `no_such_actor`. |
+| `set_weather(weather)` / `get_weather() -> WeatherParameters` | Time of day and rain. The page draws rain; **UE5** and **Omniverse** parse it and leave the streets dry. |
+| `set_ambient_traffic(vehicles=None, walkers=None) -> dict` / `get_ambient_traffic()` | Background population kept around the spectator; defaults 620 vehicles and 520 walkers, `0` empties the streets. API actors are never counted or removed. Returns targets plus `vehicles_now` / `walkers_now`. |
+| `get_traffic_light_state(heading) -> TrafficLightState` | Signal state for traffic travelling at that yaw in degrees; one 40 s cycle. Lenses are unlit in **UE5** and **Omniverse**; the query is simulation data. |
+| `get_semantic_classes() -> List[dict]` | Cached `[{id, name, rgb, isthing}]`, a 37-class Cityscapes-compatible table. |
+| `start_take(actor, name="api_take") -> dict` / `stop_take(path=None) -> dict` | Records a vehicle or walker and the view every tick, resampled to 30 fps. `stop_take` returns the take and writes it as JSON to `path`; it returns `{frames: 0}` when fewer than two frames were sampled. |
 
-## `valdrada.ActorBlueprint`
+### Tick diagnostics
 
-| Name | Type | Meaning |
+`world.last_tick` is the whole answer of the most recent tick: `frame`, `timestamp` and `timing`.
+
+| Key | Meaning |
+|---|---|
+| `timing.step_ms`, `timing.total_ms` | The simulation step and the whole tick |
+| `timing.sensors[]`, served group | **browser**: `switch`/`switch_ms`, `rgb_ms`, `labels_ms`, `encode_send_ms`; **UE5** and **Omniverse**: `render_ms` and `renderer` with the client's own block |
+| `timing.sensors[]`, failed sensor | `sensors` (`[id]`), `type_id`, `error`, `outputs`, `renderer` (or `null`), `available`, `message` |
+
+Only this client's listening sensors are checked, so another client's sensor cannot fail the tick. In asynchronous
+mode there is no `tick()` to raise: every failure is logged and retried after `sensor_tick`, or after 1 s when that is 0.
+
+### Settings and weather attributes
+
+| Object | Fields | Values |
 |---|---|---|
-| `id` | `str` | Blueprint id, e.g. `vehicle.taxi2`, `sensor.camera.rgb` |
-| `tags` | `List[str]` | Server tags, e.g. `["walker", "pedestrian"]` |
-| `attributes` | `dict` (property) | Merged defaults and overrides |
-| `has_tag` | `(tag: str) -> bool` | Exact tag membership |
-| `has_attribute` | `(name: str) -> bool` | Whether a default exists |
-| `get_attribute` | `(name) -> Any` | Override if set, else the default |
-| `set_attribute` | `(name, value) -> None` | Stores an override; values are sent as given, with no type conversion |
+| `WorldSettings` | `synchronous_mode: bool = True`, `fixed_delta_seconds: float = 0.05` | Synchronous advances only on `tick()`; the step is clamped to 0.001–0.5 s |
+| `WeatherParameters` | `time_of_day: str = "day"`, `rain: float = 0.0` | `"day"`, `"golden"`, `"dusk"`, `"night"`; rain is clamped to 0–1; any other time raises `bad_weather` |
 
-Only overrides are sent at spawn; attributes left alone take the server's defaults. `set_attribute` also accepts keys
-the library does not advertise, such as a walker's `outfit` bit mask.
+Presets are ready-made instances: `WeatherParameters.Day` (`"day", 0.0`), `.Golden`, `.Dusk`, `.Night`,
+`.RainyDay` (`"day", 0.8`), `.RainyNight` (`"night", 0.8`).
 
-## `valdrada.BlueprintLibrary`
+### Take format
 
-| Name | Signature | Returns | Meaning |
-|---|---|---|---|
-| `find` | `(id: str)` | `ActorBlueprint` | Exact id; raises `KeyError("no blueprint '<id>'")` locally |
-| `filter` | `(pattern: str)` | `BlueprintLibrary` | Blueprints whose id matches the glob **or** whose tag list contains `pattern` as an exact entry |
-| `len(lib)` | — | `int` | Number of blueprints |
-| `lib[i]` | — | `ActorBlueprint` | Indexed access |
-| `iter(lib)` | — | iterator | Blueprint order as the server sent it |
+`start_take` records the actor's body and the current camera each tick; `stop_take` resamples to 30 fps.
 
-## Blueprint families
+| Key | Value |
+|---|---|
+| `version`, `fps` | `1`, `30` |
+| `frames`, `duration` | Frame count and `(frames - 1) / fps` seconds |
+| `aspect`, `name`, `mode`, `kind`, `time`, `source` | Camera aspect; the `start_take` name; `"drive"` or `"walk"`; vehicle kind; time of day; `"api"` |
+| `cam` | Per frame `[x, y, z, qx, qy, qz, qw, fov_y]` |
+| `body` | Per frame `[x, y, z, heading, speed, flags]` |
+
+Positions use the client's internal frame (**x east, y up, z south**); quaternions are camera rotation; `heading` is
+radians. The same JSON is replayed by `tools/ad/record.mjs` and the offline export; the Python API has no replayer.
+See [Actor track format](/reference/actor-tracks).
+
+## Blueprints
+
+```python
+lib = world.get_blueprint_library()
+cab = lib.find("vehicle.taxi2")             # exact id; KeyError("no blueprint '...'") locally
+vehicles = lib.filter("vehicle.*")          # id glob, or an exact tag
+cab.set_attribute("color", "220,40,40")     # only overrides are sent at spawn
+cab.set_attribute("role_name", "hero")      # play-mode body: arcade physics
+world.spawn_actor(cab, transform)
+```
+
+| call | what it does |
+|---|---|
+| `find(id)` | Exact id; raises `KeyError` locally when the library has no such blueprint |
+| `filter(pattern)` | Blueprints whose id matches the glob **or** whose tag list contains `pattern` as an exact entry |
+| `len(lib)`, `lib[i]`, iteration | Count, indexed access and server order |
+| `bp.has_tag(tag)`, `bp.has_attribute(name)` | Exact tag membership and whether a default exists |
+| `bp.get_attribute(name)`, `bp.set_attribute(name, value)` | Override if set, else the default; values are sent as given, with no type conversion |
+| `bp.attributes` | Merged defaults and overrides |
 
 | Family | Members | Attributes |
 |---|---|---|
-| `vehicle.<kind>` | The kinds whose models load from the current fleet; `serve.mjs` logs the count. `taxi`, `taxi2`, `lincoln`, `suv`, `charger`, `mercedes`, `mini`, `van`, `boxtruck`, `police`, `ambulance`, `minibus`, `firetruck` and the newer NYPD/transit/delivery kinds are in the 0.7.1 asset set; a missing model removes its kind | `class`, `width`, `height`, `length`, `color` (`"r,g,b"`), `role_name`, `capacity` |
-| `walker.pedestrian.NNNN` | One per loaded walker variant (`0000` upward); with `--pedestrians procedural` the library instead has the single `walker.pedestrian.procedural` | `name`, `gender`, `age`, `build`, `uniform`, `speed`, `role_name` |
-| `controller.ai.walker` | Walker route controller | `max_speed` |
-| `sensor.camera.rgb`, `.semantic_segmentation`, `.instance_segmentation`, `.depth`, `.bounding_boxes` | The five cameras | See [Sensors](/reference/python-api/sensors#camera-blueprints) |
+| `vehicle.<kind>` | The loaded NYC fleet, 33 kinds in the 0.2.1 asset shelf: `taxi`, `taxi2` (the current TLC cab), `lincoln`, `suv`, `charger`, `impala`, `mercedes`, `mini`, `van`, `boxtruck`, `police`, `ambulance`, `minibus`, `firetruck`, `model3`, `auditt`, `mustang`, plus 16 NYPD, transit and delivery kinds; a kind whose model is missing is absent | `class`, `width`, `height`, `length` (m), `color` (`"r,g,b"`), `role_name`, `capacity` (how many can exist at once; beyond it `pool_full`) |
+| `walker.pedestrian.0000` … `0085` | 37 outfits (`0000`–`0036`) and 49 Rocketbox bodies (`0037`–`0085`, MIT); `--pedestrians procedural` replaces them with the single `walker.pedestrian.procedural` | `name`, `gender`, `age`, `build`, `uniform`, `speed` (m/s), `outfit` (bit mask: 1 coat, 2 hoodie, 4 backpack, 8 bag, 16 phone, 32 umbrella) |
+| `controller.ai.walker` | Walker route controller | `max_speed` (m/s, default 1.4) |
+| `sensor.camera.*` | `.rgb`, `.semantic_segmentation`, `.instance_segmentation`, `.depth`, `.bounding_boxes` | See [Sensors](/reference/python-api/sensors#camera-attributes) |
 
-Vehicle `capacity` is the number of that kind that can exist at once; spawning beyond it fails with `pool_full`.
-Vehicle `width`, `height` and `length` are metres; `color` is three 0–255 integers. Walker `speed` is m/s. The walker
-`outfit` spawn attribute is a bit mask: 1 coat, 2 hoodie, 4 backpack, 8 bag, 16 phone, 32 umbrella.
+At spawn the server reads `color`, `role_name` and `physics` (`"arcade"` for the play-mode body) on a vehicle;
+`speed`, `outfit`, `role_name` and `physics` on a walker; and the camera attributes on a sensor. The remaining
+attributes are informational. The photoreal outfits contain MetaHuman-derived components and may not be used to build
+a dataset or train or test AI models; see [Licensing and data](/reference/licensing-and-data).
 
-Spawn reads only some of these attributes:
+## Performance
 
-| Blueprint | Read at spawn | Informational only |
+Browser numbers: release build on Windows 11, NVIDIA RTX 3060 Laptop GPU (Direct3D 11 through ANGLE), W 120th St &
+Amsterdam Ave, 1280 × 720, synchronous mode, fixed step 0.05 s. `PythonAPI/examples/benchmark.py` runs 60 ticks after
+5 warm-up ticks; these are the second of two consecutive runs. Milliseconds per step, not p50/p95.
+
+| Sensor configuration | ms / step | × real time |
+|---|---:|---:|
+| none | 54 | 0.93 |
+| RGB | 67 | 0.75 |
+| depth | 90 | 0.56 |
+| RGB + semantic + instance, one pose | 152 | 0.33 |
+| RGB + semantic + instance, amodal boxes for 8 objects | 219 | 0.23 |
+| RGB + semantic + instance, plus a vehicle-mounted RGB camera | 201 | 0.25 |
+
+The same API on the other renderers, measured under their own conditions:
+
+| Backend | Condition | Measured |
 |---|---|---|
-| Vehicle | `color`, `role_name`, `physics` (`"arcade"` enables the play-mode body) | `class`, `width`, `height`, `length`, `capacity`; the body size comes from the loaded fleet kind |
-| Walker | `speed`, `outfit`, `role_name`, `physics` | `name`, `gender`, `age`, `build`, `uniform`; the server reports the variant's own name and body |
-| Sensor | The camera attributes on [Sensors](/reference/python-api/sensors#camera-attributes) | `role_name` is stored but unused |
+| Unreal Engine 5 | RTX 6000 Ada, release 0.6.2, 1280×720 RGB + depth, `--quality low` | first tick 2.4–2.5 s, following ticks 0.14–0.26 s |
+| Omniverse, M0 | RTX 3090, 24 tiles, 1280×720 rgb + depth + semantic, renderer-labelled ground | p50 176 ms / p95 221 ms; with core ground fill 1,276 / 2,806 ms |
+| Omniverse, M1 | 634 live vehicles, frustum cull on | p50 216 ms / p95 334 ms |
+| Omniverse, walkers | 150 ambient + one API walker | p50 184.2 ms / p95 185.8 ms |
+| Omniverse, S1 capture loop | spike stage, one product after warm-up | p50 123.9 ms / p95 131.1 ms |
 
-## `valdrada.WorldSnapshot`
+The rows are not like-for-like: different GPUs, scenes, quality settings and capture sets. Full conditions and the
+ground-fill scaling are in [Measurements](/reference/measurements).
 
-| Name | Type | Meaning |
+Rules of thumb:
+
+- The first RGB camera is the **primary** view: its image is the tick's own frame and the window shows it.
+- Every further camera pose costs one more rendered frame per tick. Co-locate cameras.
+- Label cameras cost their passes; use `sensor_tick` to run them less often than the simulation steps.
+- `server --quality medium` renders cheaper frames in the browser build.
+- **Omniverse** pays a full frustum re-cull on a pose switch (about 5 s measured); keep one pose per tick.
+
+## Errors
+
+| Exception or code | Raised by | Meaning |
 |---|---|---|
-| `frame` | `int` | Frame the snapshot was taken at |
-| `timestamp` | `float` | Simulated seconds |
-| `len(snapshot)` | `int` | Number of actors |
-| `iter(snapshot)` | iterator of `dict` | Each `{id, type_id, transform, velocity}`; controllers are excluded |
-| `find` | `(actor_id: int) -> Optional[dict]` | One actor's entry |
+| `ConnectionError` | `Client(...)` | No server answered within the constructor timeout; the last `OSError` is the cause |
+| `TimeoutError` | Any call, `wait_until_ready` | No answer within the call's timeout, or the readiness deadline passed |
+| `ConnectionClosed` (`connection_closed`) | Any call after the socket dies | Pending calls receive it; the connection is not reusable |
+| `ValueError` | Any call, before sending | A non-finite float (`NaN`, `Infinity`) anywhere in the request, named in the message; nothing is sent and `try_spawn_actor` does not swallow it |
+| `KeyError` | `BlueprintLibrary.find` | No blueprint with that id: `"no blueprint '<id>'"`, raised locally |
+| `needs_renderer` | `tick()`, `Sensor.listen()` | A listening sensor needs outputs its group's renderer does not serve, or the core has no renderer |
+| `unknown_blueprint`, `pool_full`, `no_traffic`, `no_walkers` | `spawn_actor` | Unknown id, exhausted kind or walker slot, traffic simulation off, pedestrian simulation off |
+| `bad_weather` | `set_weather` | `time_of_day` is not `day`, `golden`, `dusk` or `night` |
+| `not_synchronous`, `no_take` | `tick()`, `stop_take()` | Tick in asynchronous mode; stop with no recording in progress |
 
-## `valdrada.ActorList`
-
-A `list` subclass returned by `World.get_actors`.
-
-| Name | Signature | Returns | Meaning |
-|---|---|---|---|
-| `filter` | `(pattern: str)` | `ActorList` | Actors whose `type_id` matches the glob, via `fnmatch` |
-| `find` | `(actor_id: int)` | `Actor` or `None` | The actor with that id |
-
-## Related
-
-- [Actors](/reference/python-api/actors) for what `spawn_actor` returns.
-- [Map](/reference/python-api/map) for `get_map()` queries.
-- [Actor track format](/reference/actor-tracks) for the take JSON.
-- [Ticks and time](/explanation/tick-and-time) for why synchronous mode is the default.
+Every API code and its backend routing is in [Errors](/reference/errors) and
+[API behaviour per backend](/reference/api-per-backend).

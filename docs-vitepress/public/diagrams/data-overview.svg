@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" role="img" aria-labelledby="t d">
+  <title id="t">The data trail from public records to the compiled city</title>
+  <desc id="d">Four stages: public records (NYC Open Data, New York State, OpenStreetMap, USGS and NOAA), the raw cache under data/raw, the compiled banks (CTL1 tiles, far tiles, cells and runtime data modules), and the consumers (browser, Unreal, Python API, OpenUSD). A worked example follows a building and a road through the stages.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+    </marker>
+    <style>
+      .bg { fill: #f6f8fa; }
+      .src { fill: #eef4fb; stroke: #8fb3d9; stroke-width: 1.2; }
+      .raw { fill: #fdf3e3; stroke: #d3a95c; stroke-width: 1.2; }
+      .comp { fill: #edf7f6; stroke: #85b8b1; stroke-width: 1.2; }
+      .use { fill: #f5f0fb; stroke: #b394cf; stroke-width: 1.2; }
+      .box { fill: #ffffff; stroke: #c7d2de; stroke-width: 1.1; }
+      .h1 { font: 700 25px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #16202c; }
+      .sub { font: 14px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5868; }
+      .h2 { font: 700 16px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #16202c; }
+      .cap { font: italic 12.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #4a5868; }
+      .b { font: 13px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #26364a; }
+      .s { font: 12px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #3d4d60; }
+      .m { font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #26364a; }
+      .k { font: 700 12.5px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: #26364a; }
+      .flow { stroke: #334155; stroke-width: 1.7; fill: none; }
+      .thin { stroke: #94a3b8; stroke-width: 1; fill: none; }
+      .bad { fill: #b42318; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1200" height="800"/>
+  <text class="h1" x="40" y="42">The data trail, end to end</text>
+  <text class="sub" x="40" y="68">Every record is fetched once into data/raw, compiled into a tile or a data module, and read by a renderer. The far right is what a user can reach.</text>
+
+  <!-- stage 1 -->
+  <rect class="src" x="40" y="96" width="250" height="330" rx="8"/>
+  <text class="h2" x="56" y="122">1 · Public records</text>
+  <text class="cap" x="56" y="141">the city, as published</text>
+  <text class="k" x="56" y="168">NYC Open Data</text>
+  <text class="s" x="56" y="187">footprints · PLUTO · FISP</text>
+  <text class="s" x="56" y="205">CSCL · trees · parks · rail</text>
+  <text class="s" x="56" y="223">hydrants · shelters · racks</text>
+  <text class="k" x="56" y="250">New York State</text>
+  <text class="s" x="56" y="269">MTA entrances · NYSERDA solar</text>
+  <text class="k" x="56" y="296">OpenStreetMap</text>
+  <text class="s" x="56" y="315">colours · gap-fill · campus</text>
+  <text class="s" x="56" y="333">parks · marinas · backdrop</text>
+  <text class="k" x="56" y="360">USGS · NOAA · FHWA</text>
+  <text class="s" x="56" y="379">elevation · charts · MUTCD</text>
+  <text class="s" x="56" y="404">NYC · State · OSM · USGS · NOAA</text>
+
+  <path class="flow" d="M 292 260 L 314 260" marker-end="url(#a)"/>
+
+  <!-- stage 2 -->
+  <rect class="raw" x="320" y="96" width="250" height="330" rx="8"/>
+  <text class="h2" x="336" y="122">2 · Raw cache</text>
+  <text class="cap" x="336" y="141">data/raw, fetched once, skipped next run</text>
+  <text class="m" x="336" y="170">buildings_&lt;boro&gt;.geojson</text>
+  <text class="m" x="336" y="190">pluto_&lt;boro&gt;.csv</text>
+  <text class="m" x="336" y="210">fisp.csv</text>
+  <text class="m" x="336" y="230">streets_&lt;boro&gt;.geojson</text>
+  <text class="m" x="336" y="250">trees_&lt;boro&gt;.csv</text>
+  <text class="m" x="336" y="270">osm_colours.json</text>
+  <text class="m" x="336" y="290">rail_lines.geojson</text>
+  <text class="m" x="336" y="310">terrain/*.tif</text>
+  <text class="s" x="336" y="338">Each file is joined by a key:</text>
+  <text class="m" x="336" y="358">BBL → PLUTO</text>
+  <text class="m" x="336" y="378">BIN → FISP, water tanks</text>
+  <text class="m" x="336" y="398">lat/lon → OSM colour ≤ 22 m</text>
+
+  <path class="flow" d="M 572 260 L 594 260" marker-end="url(#a)"/>
+
+  <!-- stage 3 -->
+  <rect class="comp" x="600" y="96" width="250" height="330" rx="8"/>
+  <text class="h2" x="616" y="122">3 · Compiled banks</text>
+  <text class="cap" x="616" y="141">read-only at run time</text>
+  <text class="k" x="616" y="168">Near city</text>
+  <text class="s" x="616" y="187">3,532 CTL1 tiles × 512 m</text>
+  <text class="s" x="616" y="205">1,085,937 building records</text>
+  <text class="s" x="616" y="223">average near tile 0.77 MB</text>
+  <text class="k" x="616" y="250">Far city</text>
+  <text class="s" x="616" y="269">261 shells × 2,048 m</text>
+  <text class="k" x="616" y="296">Cells and overlays</text>
+  <text class="s" x="616" y="315">128 m glTF + cell.json</text>
+  <text class="s" x="616" y="333">public/data/gf38, tree_forestry</text>
+  <text class="k" x="616" y="360">Assets</text>
+  <text class="s" x="616" y="379">models, textures, fonts</text>
+  <text class="s" x="616" y="404">24-tile research block: 5,845 buildings</text>
+
+  <path class="flow" d="M 852 260 L 874 260" marker-end="url(#a)"/>
+
+  <!-- stage 4 -->
+  <rect class="use" x="880" y="96" width="280" height="330" rx="8"/>
+  <text class="h2" x="896" y="122">4 · Consumers</text>
+  <text class="cap" x="896" y="141">what a script or a renderer sees</text>
+  <text class="k" x="896" y="168">Browser / Unreal</text>
+  <text class="s" x="896" y="187">tile records → walls, roads,</text>
+  <text class="s" x="896" y="205">ground, furniture</text>
+  <text class="k" x="896" y="232">Python API</text>
+  <text class="s" x="896" y="251">Map waypoints, lanes, junctions</text>
+  <text class="s" x="896" y="269">sensors: RGB, depth, labels, boxes</text>
+  <text class="k" x="896" y="296">OpenUSD</text>
+  <text class="s" x="896" y="315">/Tile/Buildings/B0008</text>
+  <text class="s" x="896" y="333">attributes: floors, style, area,</text>
+  <text class="s" x="896" y="351">landmarkId, roadName</text>
+  <text class="k" x="896" y="378">What is not there</text>
+  <text class="s bad" x="896" y="397">name · address · BIN · BBL · use</text>
+  <text class="s" x="896" y="415" fill="#4a5868">unless a landmark or frontage names it</text>
+
+  <!-- worked example -->
+  <rect class="box" x="40" y="460" width="1120" height="320" rx="10"/>
+  <text class="h2" x="60" y="490">Two records, followed</text>
+  <text class="cap" x="60" y="510">The keys change at every stage. A tile address is (tile, building index); a raw address is BIN or BBL.</text>
+
+  <!-- building row -->
+  <text class="k" x="60" y="548">Low Memorial Library</text>
+  <text class="s" x="60" y="568">raw: footprint BIN 1084472 · PLUTO BBL (Manhattan) · FISP filing by BIN · LANDMARKS point 40.80800, −73.96188</text>
+  <text class="s" x="60" y="588">compiled: tile 1_-6, record 8 — landmarkId 1, 40.9 m, 11 floors, style 1 (PREWAR_APT), roofKind 18, area 11,988 m²</text>
+  <text class="s" x="60" y="608">USD: /Tile/Buildings/B0008 — buildingId 8, floors 11, style 1, landmarkId 1; name only in src/shared/landmarkSpec.js</text>
+  <path class="thin" d="M 60 624 L 1140 624"/>
+  <!-- road row -->
+  <text class="k" x="60" y="650">A road segment</text>
+  <text class="s" x="60" y="670">raw: CSCL row — physicalid, full_street_name, streetwidth, number_travel_lanes, trafdir, posted_speed, rw_type</text>
+  <text class="s" x="60" y="690">compiled: roads record — start, len, rclass, oneway, width, lanes, park, level, speed, nameIdx → header.names[]</text>
+  <text class="s" x="60" y="710">USD: /Tile/Roads/Rxxxx — rclass, oneway, lanes, width, segId, roadName, level. The Python API exposes the lane graph, not the name.</text>
+  <path class="thin" d="M 60 726 L 1140 726"/>
+  <text class="s" x="60" y="748">The building's BIN and BBL stop at stage 2. The road's name survives because the tile header carries a string table; the building's does not.</text>
+  <text class="s" x="60" y="768" fill="#4a5868">Counts: manifest.json for 3,532 near tiles and client/public/tiles/t_1_-6.bin for the sample record. Field lists: tools/usd/tile_to_usd.py (BLDG_DTYPE, ROAD_DTYPE).</text>
+</svg>

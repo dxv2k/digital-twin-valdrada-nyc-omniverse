@@ -5,7 +5,7 @@ kind: reference
 
 # API behaviour per backend
 
-The `valdrada` Python package (`PythonAPI/valdrada`, version `0.2.0`) has one public surface, but a call is answered
+The `valdrada` Python package (`PythonAPI/valdrada`, version `0.2.1`) has one public surface, but a call is answered
 by one of three deployments: the **browser/Electron page** whose simulation and three.js renderer live in the page, the
 **Unreal Engine 5** renderer client, or the **Omniverse** renderer client. All three are answered by the same `bridge.js` handler table: the page runs it directly, while the UE and
 Omniverse clients attach to a headless core that runs it.
@@ -54,8 +54,8 @@ shared path once.
 | Renderer handshake | None | `render.hello` | `render.hello` |
 | `renderer` name in the protocol | — | `"unreal"` | `"omniverse"` |
 | `server_version` (`Client.get_server_version`) | `0.6.1` (`server/main.js:23,123`) | `0.1.0` (`core/api/server.mjs:12,40`) | `0.1.0` (`core/api/server.mjs:12,40`) |
-| API version | `0.1.0` (`bridge.js:24`) | `0.1.0` | `0.1.0` |
-| Python package | `0.2.0` (`PythonAPI/valdrada/__init__.py:9`) | `0.2.0` | `0.2.0` |
+| API version | `0.1.0` (`bridge.js:26`) | `0.1.0` | `0.1.0` |
+| Python package | `0.2.1` (`PythonAPI/valdrada/__init__.py:10`) | `0.2.1` | `0.2.1` |
 | What `get_server_info()["renderer"]` returns | Key absent (`bridge.js:1131-1138`) | `[{renderer, version, outputs, tier, pending}]` or `null` (`core/api/session.mjs:157-160`) | Same list (`core/api/session.mjs:157-160`) |
 
 The browser and the headless core run the *same* `bridge.js` handler table, so `World`, `Map`, `Actor`, controls,
@@ -63,7 +63,7 @@ takes, weather state and traffic queries are not three implementations. The diff
 involved.
 
 ::: warning `server_version` is not the API version
-`Client.get_client_version()` is always `0.2.0`. `Client.get_server_version()` returns the Electron host's `0.6.1` on
+`Client.get_client_version()` is always `0.2.1`. `Client.get_server_version()` returns the Electron host's `0.6.1` on
 the browser backend and the core's `0.1.0` on the UE and Omniverse backends. Use `get_server_info()["api_version"]`
 when a script needs the wire/API version.
 :::
@@ -79,7 +79,7 @@ clients announce themselves before serving a capture.
 | `renderer` | — | `"unreal"` | `"omniverse"` | `ValdradaClient.cpp:211`; `kit_host.py:526-527`; `protocol.py:126-137` |
 | `version` | — | `"ValdradaRender 0.2, Unreal Engine <major>.<minor>"` | `"valdrada_omni 0.1.0"` | `ValdradaClient.cpp:212`; `protocol.py:29` |
 | `outputs` | Not advertised; fixed `rgb`, `semantic`, `instance`, `depth`, `labels` | `rgb`, `depth` always; `semantic` only if `M_client_semantic` loaded and compiled; `instance`, `labels` only if `M_client_id` loaded | All five: `rgb`, `semantic`, `instance`, `depth`, `labels` | `bridge.js:89-95`; `ValdradaClient.cpp:213-217`; `capture.py:30`; `kit_host.py:48,526` |
-| `max_size` | Not advertised; RGB is the window's drawing buffer, other outputs allocate a render target of the requested size | `[3840, 2160]` declared; the capture code accepts and clamps any request to `1..8192` per axis | `[3840, 2160]` declared **and enforced** | `bridge.js:500`; `ValdradaClient.cpp:218-219`; `ValdradaCapture.cpp:28-29`; `protocol.py:38`; `capture.py:115-120` |
+| `max_size` | Not advertised; RGB is the window's drawing buffer, other outputs allocate a render target of the requested size | `[3840, 2160]` declared; the capture code accepts and clamps any request to `1..8192` per axis | `[3840, 2160]` declared **and enforced, per axis** (3841×2160 and 3840×2161 are refused) | `bridge.js:500`; `ValdradaClient.cpp:218-219`; `ValdradaCapture.cpp:28-29`; `protocol.py:38`; `capture.py:115-120` |
 | `tier` | Not advertised; `--quality low/medium/high/cinematic` changes the page's own rendering | The `--quality` string (`low`, `medium`, `high`, `cinematic`); default `high` | Always `"high"`; no tier CLI in `kit_host.py` | `docs/ue-client.md:95`; `ValdradaClient.h:43-44`; `kit_host.py:331-374`; `OV/client.py:111,119` |
 | `amodal` | Not advertised; the page measures amodal boxes itself | `true` when `M_client_id` exists, else `false` | `false` by default; `true` only with `--amodal-cuboid` | `ValdradaClient.cpp:221`; `kit_host.py:421-422,526-527`; `README_M2.md` |
 | `ground_classes` | Not applicable: the page labels its own ground meshes | Field absent, so the core fills unlabelled ground (`GROUND_DEFAULT.unreal = true`) | Field absent by default, so the core fills; `--renderer-ground-labels` sends `"renderer"` to opt out | `core/api/render.mjs:53-62`; `scene.py:327-345`; `kit_host.py:528-530` |
@@ -137,13 +137,13 @@ member's result is identical on all three backends; "camera" points at the secti
 | API surface | Browser / Electron | UE5 | Omniverse | Behaviour and evidence |
 |---|---|---|---|---|
 | `Client(host, port, timeout=120, worker_threads=0)` | SERVED | SERVED | SERVED | Retries `socket.create_connection` once a second until `timeout`; raises `ConnectionError` with the last `OSError` as cause (`client.py:13-31`). `worker_threads` is accepted but never read. |
-| `set_timeout(seconds)` | SERVED | SERVED | SERVED | Sets the transport's per-call wait (`client.py:34-36`; `transport.py:52-80`). |
-| `get_client_version()` | `0.2.0` | `0.2.0` | `0.2.0` | `__init__.py:9`; `client.py:38-39`. |
+| `set_timeout(seconds)` | SERVED | SERVED | SERVED | Sets the transport's per-call wait (`client.py:34-36`; `transport.py:85-117`). |
+| `get_client_version()` | `0.2.1` | `0.2.1` | `0.2.1` | `__init__.py:10`; `client.py:38-39`. |
 | `get_server_version()` | `0.6.1` | `0.1.0` | `0.1.0` | Page's `server.status` (`server/main.js:23,123`) versus core's `SERVER_VERSION` (`core/api/server.mjs:12,40`). |
 | `get_server_info()` | PARTIAL | SERVED | SERVED | Page: `api_version`, `engine: "valdrada"`, `map`, `resolution`, `gpu`, `fps`, frame/settings/geo, but **no `renderer` key** (`bridge.js:1131-1138`). Core adds `engine: "valdrada-core"`, `renderer` (hub list or `null`) and `sensors` (`core/api/session.mjs:157-160`). |
 | `wait_until_ready(timeout=300)` | SERVED | SERVED | SERVED | Polls `server.status.ready` once a second, then `server.info` (`client.py:42-52`). |
 | `get_world()` | SERVED | SERVED | SERVED | Waits for ready, caches one `World` (`client.py:54-58`). |
-| `close()`, context manager | SERVED | SERVED | SERVED | Closes the socket; pending calls get `connection_closed` (`transport.py:118-150`). |
+| `close()`, context manager | SERVED | SERVED | SERVED | Closes the socket; pending calls get `connection_closed` (`transport.py:147-184`). |
 | `server.status`, `server.ping` | SERVED | SERVED | SERVED | Answered by the host's TCP layer before the world is ready (`server/main.js:123-124`; `core/api/server.mjs:39-41`). |
 
 ## World, time and settings
@@ -154,11 +154,11 @@ member's result is identical on all three backends; "camera" points at the secti
 | `get_settings()` | SERVED | SERVED | SERVED | `{synchronous_mode, fixed_delta_seconds}`; the wire also carries `idle_nap_ms` but the Python object does not (`world.py:241-243`; `bridge.js:1140`). |
 | `apply_settings(settings)` | SERVED | SERVED | SERVED | Returns the new frame. The page/core clamp `fixed_delta_seconds` to `0.001..0.5` and switch the free-run loop when `synchronous_mode` changes (`bridge.js:1141-1147`). |
 | `World.tick(seconds=None, raise_on_sensor_error=False)` | PARTIAL | PARTIAL | PARTIAL | All: requires synchronous mode (`not_synchronous` otherwise), advances one fixed step and returns the frame; every listening due sensor has delivered before return (`world.py:248-262`; `bridge.js:663-685`). The **timing shape** differs; see [Tick timing](#worldtick-semantics-and-timing). `seconds` is only the transport wait. |
-| `wait_until_loaded(timeout=180)` | PARTIAL | PARTIAL | PARTIAL | Page: waits for the streamer's ring plus renderer-hub idle when a renderer is attached (`bridge.js:1148-1165`; `core/api/session.mjs:88`). UE: truthful `pending` from level/cell streaming (`ValdradaStreaming.cpp:354-407`). Omniverse: answers `pending: 0` for every load because the static 24-tile stage is already open (`kit_host.py:107-113`), so the call returns as soon as the core's ring is in, whatever the stage needs. |
+| `wait_until_loaded(timeout=180)` | PARTIAL | PARTIAL | PARTIAL | Page: waits for the streamer's ring plus renderer-hub idle when a renderer is attached (`bridge.js:1148-1165`; `core/api/session.mjs:88`). UE: truthful `pending` from level/cell streaming (`ValdradaStreaming.cpp:354-407`). Omniverse: answers `pending: 0` for every load because the static 24-tile stage is already open (`kit_host.py:107-113`), so the call returns as soon as the core's ring is in, whatever the stage needs. Observed returns: `{'loaded': True, 'seconds': 0..10.5, 'tiles': 18..26}` (conformance run 2026-12-08). |
 | `get_snapshot()` | SERVED | SERVED | SERVED | `{frame, timestamp, actors[{id, type_id, transform, velocity}]}`, controllers excluded (`bridge.js:1166-1170`). |
 | `get_map()` | SERVED | SERVED | SERVED | `map.info` → `Map(name, geo_origin)` (`world.py:292-293`). |
 | `get_spectator()` | SERVED | SERVED | SERVED | Actor id 1 (`world.py:295-296`). |
-| `get_blueprint_library()` | SERVED | SERVED | SERVED | Cached list; each call returns fresh `ActorBlueprint` copies (`world.py:298-301`). Vehicles: `vehicle.<kind>`; walkers: `walker.pedestrian.NNNN` (or one procedural); `controller.ai.walker`; five cameras (`bridge.js:96-120`). |
+| `get_blueprint_library()` | SERVED | SERVED | SERVED | Cached list; each call returns fresh `ActorBlueprint` copies (`world.py:298-301`), but within one library `find` returns the library's own object each time, so `set_attribute` on it persists for later `find` calls of the same id. Vehicles: `vehicle.<kind>`; walkers: `walker.pedestrian.NNNN` (or one procedural); `controller.ai.walker`; five cameras (`bridge.js:96-120`). |
 | `spawn_actor`, `try_spawn_actor` | SERVED | SERVED | SERVED | Vehicles/walkers snap to the ground; sensors/controllers use `attach_to` (`world.py:303-315`; `bridge.js:1173-1187`). `try_spawn_actor` returns `None` on any `ValdradaError`. |
 | `get_actors(filter=None)`, `get_actor(id)` | SERVED | SERVED | SERVED | `get_actor` returns `None` on `no_such_actor` (`world.py:318-325`); glob filter (`bridge.js:1171-1172`). |
 | `Actor.destroy()` | SERVED | SERVED | SERVED | Destroys attached sensors/controllers; second call returns `False` (`actors.py:92-96`). |
@@ -171,7 +171,7 @@ member's result is identical on all three backends; "camera" points at the secti
 | Synchronous mode | Default; the world does not move between ticks | Same | Same |
 | Asynchronous mode | The page free-runs on real time; sensors fire on their own clock and failures are logged, not raised | The core free-runs; the renderer draws the latest state | Same core free-run; the Kit host throttles idle updates |
 | `last_tick["timing"]` shape | `step_ms`, `sensors[]` with per-group `switch` or `switch_ms`, `rgb_ms`, `labels_ms`, `labels` (the capture's own timing), `encode_send_ms`, `total_ms` (`bridge.js:678-682,831-899`) | Core `step_ms`, `sensors[]` with `switch`, `render_ms`, `renderer` (the UE timing block), `total_ms`; failure rows add `unserved` (`bridge.js:777-829`) | Same core envelope; the renderer block is the Omniverse one |
-| Renderer timing keys | — | `depth_ms`, `exposure_ev`, `render_ms`, `readback_ms`, `convert_ms`, `renders`, `rgb_ms`, `semantic_ms`, `albedo_ms`, `normal_ms`, `instance_ms`, `instance_px`, `instance_unknown_px`, `total_ms` (`ValdradaCapture.cpp:305-321,397,575-620`) | `step_ms`, `read_ms`, `read_ms_by`, `convert_ms`, `subframes`, `first`, `fov_y_deg`, `aspect`, `focal_mm`, `near`, `far`, plus `instance_ms`, `labels_ms`, `instance_px`, `instance_unknown_px`; the core adds `ground_ms`, `ground_px` (`capture.py:581-595`; `core/api/render.mjs:470-477`) |
+| Renderer timing keys | — | `depth_ms`, `exposure_ev`, `render_ms`, `readback_ms`, `convert_ms`, `renders`, `rgb_ms`, `semantic_ms`, `albedo_ms`, `normal_ms`, `instance_ms`, `instance_px`, `instance_unknown_px`, `total_ms` (`ValdradaCapture.cpp:305-321,397,575-620`) | `step_ms`, `read_ms`, `read_ms_by`, `convert_ms`, `subframes`, `first`, `fov_y_deg`, `aspect`, `focal_mm`, `near`, `far`, plus `instance_ms`, `labels_ms`, `instance_px`, `instance_unknown_px` (present only when non-zero), `night_light_ms`, and on rgb groups the M3 exposure block `exposure_ev`, `exposure_camera_ev`, `exposure_preset`, `exposure_mode`, `exposure_compensation`, `exposure_cut`, `exposure_apply_ms`, `exposure_path`, `exposure_median`, `exposure_next_ev`, `exposure_meter_ms`, `exposure_samples`; the core adds `ground_ms`/`ground_px` to captures that use its ground fill (semantic + depth) (`capture.py:581-595`; `core/api/render.mjs:470-477`) |
 | Failure reporting | `sensor` rows only for a renderer-backed core; the in-page capture path has no `needs_renderer` entry (it has pixels) | One row per affected sensor in `timing.sensors`, with `sensors`, `type_id`, `error`, `outputs`, `renderer`, `available`, `message` | Same |
 | `World.tick` raising | Raises `ValdradaError("needs_renderer", …)` for this client's listening sensors whose group the chosen renderer does not serve; in-page it does not arise | Raises the same by default; transient codes stay in `last_tick` | Raises the same by default; transient codes stay in `last_tick` |
 
@@ -239,7 +239,7 @@ listening camera, else the first RGB camera, else the spectator (`bridge.js:504-
 | `samples_per_pixel` (default 64) | **NOT SERVED** | **NOT SERVED** | **NOT SERVED** | Same dropped attribute; UE would clamp `spp` to `1..4096` if present (`ValdradaCapture.cpp:68-70`). |
 | `Sensor.listen(callback)` | SERVED | SERVED | SERVED | Callback runs on the transport reader thread, before the producing tick returns (`actors.py:162-171`). On a core with no renderer, `sensor.listen` itself fails `needs_renderer` (`core/api/session.mjs:152-156`). |
 | `Sensor.stop`, `is_listening`, `destroy` | SERVED | SERVED | SERVED | Removes the listener and asks the server to stop (`actors.py:173-179`). |
-| Camera grouping cost | One engine frame per extra pose | One warm-up (1 frame; 16 after a cut >300 cm or >10°), then one capture per group | One render product per size; a new size pays a warm-up; extra full-rate products cost hundreds of ms | `bridge.js:763-770`; `ValdradaCapture.cpp:77-85`; `capture.py:123-140,199-215`; `README_M1.md` |
+| Camera grouping cost | One engine frame per extra pose | One warm-up (1 frame; 16 after a cut >300 cm or >10°), then one capture per group | One render product per size (a new size pays a warm-up). A capture group at a pose different from the previous capture's pays a full frustum re-cull: about 5 s per pose switch, 11–13 s per tick with three groups and ~35 s for far poses (measured 2026-12-09, under investigation, F2). Keep one pose per tick. | `bridge.js:763-770`; `ValdradaCapture.cpp:77-85`; `capture.py:123-140,199-215`; `README_M1.md`; `README_conformance.md` F2 |
 
 ## Outputs and formats
 
@@ -285,23 +285,24 @@ The 37-class table has no train class, so the page cannot label one as a train e
 
 ## Errors and failure routing
 
-The Python exception is one class, `ValdradaError`, with `.code` and `.message` (`transport.py:25-31`). The backend
+The Python exception is one class, `ValdradaError`, with `.code` and `.message` (`transport.py:43-54`). The backend
 changes which code arrives. Python-side failures that never cross the wire are `ConnectionError` from `Client(...)`,
 `TimeoutError` from a call or `wait_until_ready`, `KeyError` from `BlueprintLibrary.find`, `ImportError` from a
-numpy-backed method and `ValueError` from `valdrada.png.encode_png`; they are the same on every backend.
+numpy-backed method, `ValueError` from `valdrada.png.encode_png`, and `ValueError` from the transport's request encoder
+when an argument is a non-finite float (`NaN`/`Infinity`, named in the message); they are the same on every backend.
 
 | Condition | Browser / Electron | UE5 | Omniverse | Notes |
 |---|---|---|---|---|
 | A sensor's output is not announced | Cannot happen through the page's five fixed cameras | `unsupported_output` from the plugin → the core converts it to **`needs_renderer`** for Python (`ValdradaCapture.cpp:49-56`; `core/api/render.mjs:464-470`) | Same conversion (`capture.py:493-497`; `core/api/render.mjs:464-470`) | The tick raises `needs_renderer` by default and names the sensor and missing outputs. |
 | No renderer attached at all | Not applicable | `sensor.listen` fails `needs_renderer`; a capture has no renderer | Same | `core/api/session.mjs:152-156`; `bridge.js:843-856`. |
-| Capture size above the backend's limit | UNKNOWN; no guard, the render target allocation is the only limit | Rendered: clamped to 8192 per axis, no error (`ValdradaCapture.cpp:28-29`) | Raises `ValueError` → the client answers **`internal`** (`capture.py:115-120,493-498`; `client.py` `_on_capture`) | `internal` is transient: `World.tick()` does **not** raise it by default; the failure stays in `last_tick["timing"]["sensors"]`. This is the most surprising backend-specific failure. |
+| Capture size above the backend's limit | UNKNOWN; no guard, the render target allocation is the only limit | Rendered: clamped to 8192 per axis, no error (`ValdradaCapture.cpp:28-29`) | Raises `ValueError` → the client answers **`internal`**; the limit is per axis, so 3841×2160 and 3840×2161 both fail (`capture.py:115-120,493-498`; `client.py` `_on_capture`) | `internal` is transient: `World.tick()` does **not** raise it by default; the failure stays in `last_tick["timing"]["sensors"]`. This is the most surprising backend-specific failure. |
 | No camera block in a direct `render.capture` | Not applicable | `bad_request` (`ValdradaCapture.cpp:33-38`) | Defaults the pose to the origin and renders (`capture.py:247-256`) | Unreachable through the Python API: the core always fills `camera` (`core/api/render.mjs:438-450`). |
 | Malformed camera block | Not applicable | `bad_request` for a missing or unreadable `pos`/`quat`; other failures `internal` (`ValdradaCapture.cpp:33-46`) | `internal`: `_pose` raises `ValueError` on a bad block (`capture.py:247-256`) | `client.py` catches a handler exception and sends `internal`; the UE camera check runs before that. |
 | Renderer timeout | Not applicable | `renderer_timeout` after 180 s (`+ spp × 1000 ms` for a path trace) | Same | `core/api/render.mjs:24,452-455`; transient by default. |
 | Renderer disconnects with a capture pending | Not applicable | `renderer_gone` | `renderer_gone` | `core/api/render.mjs:526-531`. |
 | Renderer shuts down with a capture pending | Not applicable | `renderer_exiting` | `renderer_exiting` | `ValdradaClient.cpp:181-183`; `link.py` `cancel_pending`. |
 | API errors | `unknown_method`, `unknown_blueprint`, `no_such_actor`, `wrong_actor_type`, `no_such_waypoint`, `not_synchronous`, `off_road`, `no_route`, `pool_full`, `autopilot`, `bad_weather`, `no_take`, `no_traffic`, `no_walkers`, `internal` | Same | Same | All raised in the shared `bridge.js`; see [Errors](/reference/errors). |
-| Host and framing errors | `bad_request`, `bad_json`, `connection_closed`; Electron also `server_closing` when the window is gone | `bad_request`, `bad_json`, `connection_closed`; no `server_closing` | `bad_request`, `bad_json`, `connection_closed`; no `server_closing` | `server/main.js:115,121,147`; `core/api/server.mjs:39,84`; `transport.py:28-31`. |
+| Host and framing errors | `bad_request`, `bad_json`, `connection_closed`; Electron also `server_closing` when the window is gone | `bad_request`, `bad_json`, `connection_closed`; no `server_closing` | `bad_request`, `bad_json`, `connection_closed`; no `server_closing` | `server/main.js:115,121,147`; `core/api/server.mjs:39,85-91`; `transport.py:52-54`. |
 
 Renderer-side codes a Python client does not receive directly are `unsupported_output` (converted to `needs_renderer`), `not_a_renderer` (a `render.*` request before `render.hello`) and `bad_protocol` (`core/api/render.mjs:487,515`).
 
@@ -324,8 +325,9 @@ condition. See [Measurements](/reference/measurements) for the full Omniverse ta
 | Ground fill (core, shared by UE and Omniverse when the core fills) | 1280×720 flat synthetic depth, warm p50/p95 | 3 m top-down 65.7 ms; 25 m 5,934 ms; 80 m 8,510 ms | `reference/measurements.md` |
 
 The Omniverse label run's own acceptance is **30/31** checks: every non-cost check passes; the +30 ms cost target does
-not (`README_M2.md`). The earlier conformance matrix in `README_conformance.md` predates M2 and still shows
-`instance`/`bounding_boxes` as `UNSUPPORTED(expected)`.
+not (`README_M2.md`). The 2026-12-08 37-surface re-run (`README_conformance.md`) passes `instance` and
+`bounding_boxes` in isolation (rows 15, 16 and 19) and fails only the labels-after-a-camera-pose-change rows (F1, a
+client bug under investigation).
 
 ## World content and coverage
 
@@ -401,10 +403,11 @@ not (`README_M2.md`). The earlier conformance matrix in `README_conformance.md` 
 - **The Omniverse depth one-frame-late risk is not resolved.** S4 observed `distance_to_image_plane` returning the
   previous capture while rgb/semantic were current; the effect on the Python API plane was not tested. The
   `VALDADA_DEBUG_STALE_DEPTH=1` switch exists to reproduce it (`capture.py:41,96,539-545`).
-- **Omniverse label conformance after M2 is not one green run.** `README_M2.md` records 30/31 checks (cost target
-  missed) and three unmodified tutorials passing; `README_conformance.md` predates M2 and its matrix still marks
-  labels unsupported. `tools/usd/omniverse/valdrada_omni/conformance_api.py:337-338` still calls `instance_segmentation` and `bounding_boxes`
-  `unsupported_camera`, so its 17-surface matrix is stale against the M2 code (which serves both).
+- **Omniverse label conformance after M2.** `README_M2.md` records 30/31 checks (cost target missed) and three
+  unmodified tutorials passing. The 2026-12-08 37-surface run in `README_conformance.md` (`conformance_api.py`) passes
+  the instance and label surfaces in isolation (rows 15, 16, 19) but finds labels empty after a camera pose change
+  (F1, a known client bug under investigation; see
+  [Instance segmentation and object labels](/features/instance-segmentation-and-labels)).
 - **The parity spec is stale on the hello.** `docs/specs/omniverse-ue5-parity.md` was written before M2 in rows 1, 4,
   9 and 33-36: the current client announces all five outputs and `amodal: false` (not `amodal: true` with labels
   missing). Where the spec and this page disagree, this page follows the code cited here.
@@ -413,8 +416,9 @@ not (`README_M2.md`). The earlier conformance matrix in `README_conformance.md` 
 - **Tick p50/p95 cannot be compared across backends.** The page numbers are 60-tick averages on an RTX 3060 Laptop,
   UE's are a range on an RTX 6000 Ada at `--quality low`, and Omniverse's are on an RTX 3090 with different stage and
   capture sets.
-- **`exposure_ev`** is reported only in UE's renderer timing; neither the core nor the Python API exposes it as a
-  first-class field.
+- **`exposure_ev` is not a first-class field.** It is reported in the `renderer` block of
+  `last_tick['timing']['sensors']` by UE and, since M3, by Omniverse; neither the core nor the Python API turns it into
+  a field.
 
 :::
 
