@@ -98,6 +98,11 @@ stage, attaches to the core as a renderer client and serves captures.
 | `--cull-frustum` / `--no-cull-frustum` | flag | on | Hide vehicles outside the capture camera's frustum |
 | `--cull-distance` | `float` | `0.0` | Also hide vehicles farther than this from the camera, metres; 0 off |
 | `--cull-margin` | `float` | `0.0` | Extra metres added to each frustum half-space |
+| `--no-env` | flag | off | M0–M2 behaviour: no preset/night/look application and no per-camera exposure |
+| `--env-report` | path | none | Write the effective environment after every change (latest + 200-entry history) to this JSON path |
+| `--exposure-k` | `float` | `0.0` | Additive EV calibration of Kit's exposure scale |
+| `--no-night-emission` | flag | off | Disable the window emissive, the 64 street lamps and the 12 vehicle beams (the A/B control) |
+| `--night-lights-flag` | path | none | Check-only A/B file: `0` none, `l` lamps only, `b` beams only, else both; windows always stay. Read at every capture |
 
 The host logs `sim` state and exits non-zero if the core or stage cannot be reached. It never writes to the
 repository; the stage and assets are read-only.
@@ -235,6 +240,31 @@ the optional stale-depth negative control.
 | `--skip-first-capture` | flag | off | Do not run the first-capture case |
 | `--negative-control` | flag | off | Run with `VALDADA_DEBUG_STALE_DEPTH=1` and pass only when `depth=LAGS` is reported; it also skips the first-capture case |
 
+### `check_m3.py`
+
+The M3 environment acceptance run: four presets on one fixed avenue view, exposure convergence and ±1 EV, rain
+undrawn, four domes and the preset switch, window/lamp/beam A/B frames, meter and switch cost, night readability. It
+mounts a writable `/m3out` for `--env-report`, passes `--night-lights-flag` and runs the two nested regressions unless
+`--no-regressions`.
+
+| Flag | Type | Default | Effect |
+|---|---|---|---|
+| `--port` | `int` | `2220` | Core/renderer port |
+| `--container` | `str` | `m3fin2` | Renderer container |
+| `--ticks` | `int` | `12` | Measured captures per preset |
+| `--warmup` | `int` | `10` | Unmeasured captures after each preset change |
+| `--core-timeout` / `--renderer-timeout` / `--load-timeout` | `float` | `900` / `3600` / `300` s | Budgets |
+| `--subframes` / `--aa` / `--dlss` | `int` / choice / `int` | `2` / `off` / `0` | Replicator and RTX settings |
+| `--scene` | path | renderer default | Stage; must be inside the repository |
+| `--renderer-arg` | str, repeatable | `[]` | Extra `kit_host.py` argument |
+| `--regressions` / `--no-regressions` | flag | on | Run `check_m2.py` and `check_m1_walkers.py` afterwards |
+| `--regression-timeout` | `float` | `3600.0` | Seconds per nested regression |
+
+`check_env_host.py` has no arguments. It runs on the host with `usd-core` and a stub `carb`, in 24 checks: Unreal-unit
+sun, direction kept when omitted, look precedence on a preset change, `film.Expo`, omitted fields keeping previous
+values, no-op detection, moon at 45°, the dome scalar, edit-target restoration after an exception, stable lamp slots,
+lights-off writing nothing, and the beam origin from the bbox.
+
 The host-only checks — `check_against_core.py`, `check_ground_classes.py`, `check_unsupported_outputs.py`,
 `check_pools_host.py`, `check_walkers_pool_host.py` — start their own core on their own `--port` and need no Kit.
 
@@ -297,8 +327,10 @@ A library module, not a command: `scene.py` has no argument parser. It reads:
 | `VALDADA_INSTANCE_LABEL_BUDGET` | `full` | `full`, `instancers` or `static`; the host's `--instance-label-budget` wins when both are set |
 
 `capture.py` also reads `VALDADA_DEBUG_STALE_DEPTH` (`1`/`true`/`yes`/`on`): it serves the previous capture's depth
-buffer, for `check_step0.py --negative-control`. `--label-source` and `--instance-readout` have no environment
-variables.
+buffer, for `check_step0.py --negative-control`. `env.py` reads `VALDRADA_EXPOSURE_API` (note the two R): `1` tries the
+unregistered `OmniRtxCameraExposureAPI_1` schema; anything else keeps the global `/rtx/post/tonemap/exposureTime` path,
+which is the default and the only path the checks exercise. `--label-source` and `--instance-readout` have no
+environment variables.
 
 ## Docker helper scripts
 

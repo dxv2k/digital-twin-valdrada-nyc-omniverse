@@ -6,7 +6,7 @@ kind: reference
 # Omniverse client modules
 
 `tools/usd/omniverse/valdrada_omni/` holds the Omniverse renderer client: a Kit-free transport and state half
-(`link.py`, `protocol.py`, `actors.py`, `client.py`), the Kit-side stage, capture and pool code, and the acceptance and
+(`link.py`, `protocol.py`, `actors.py`, `client.py`), the Kit-side stage, environment, night layer, capture and pool code, and the acceptance and
 host checks. `tools/usd/omniverse/` also holds the Docker image, the GUI scene script and the spikes. The client speaks
 `valdrada.render/0`; the messages are in [Render protocol](/reference/render-protocol).
 
@@ -19,6 +19,8 @@ host checks. `tools/usd/omniverse/` also holds the Docker image, the GUI scene s
 | `protocol.py` | message constants, param builders, plane encoders and parsers; instance codec | `OUTPUTS`, `RENDERER`, `VERSION`, `DEFAULT_MAX_SIZE`, `ID_MUL`, `ID_INV`, `ID_MOD`; dataclasses `LoadSet`, `StateEvent`, `CaptureRequest`, `HelloResult`, `ErrorReply`; `hello_params`, `loaded_params`, `result_params`, `error_result_params`, `build_result`; `rgba8`, `class_u8`, `depth_f32`, `instance_rgba8`, `instance_rgba8_from_ids`, `code_for_id`, `id_for_code`; `parse_load`, `parse_state`, `parse_capture`, `parse_hello`, `parse_error`, `is_event`, `is_hello_result`, `class_names` |
 | `actors.py` | ATRK frame-block decoder and actor table; API↔tile conversion | `parse_frame_block(blob)`, `FrameBlock` (`empty()`, `counts`, `vehicle_ids`, `vehicle_positions`, `vehicle_quats`, `vehicle_yaws`, `walker_ids`, `walker_positions`, `walker_amp`, `walker_pace`, `train_ids`, `signal_states()`); `ActorDiff`; `ActorTable` (`vehicles`, `walkers`, `trains`, `counts`, `set_kinds`, `kind_entry`, `kind_name`, `vehicle_kind_names`, `walker_variants`, `by_id`, `ids`, `signal_states`, `add`, `remove`, `apply_frame`, `apply_state`); `api_to_tile`, `tile_to_api`, `decode_signal`, `signal_names`, `quat_yaw` |
 | `client.py` | the dispatch loop: hello, load answer, state decode, capture answer; stub capture | `CaptureReply`, `SolidCapture`, `RendererClient(host="127.0.0.1", port=2000, handlers=None, *, outputs=OUTPUTS, renderer=RENDERER, version=VERSION, max_size=DEFAULT_MAX_SIZE, tier="high", amodal=True, log=None)` with `start()`, `stop()`, `pump(max_messages=64, timeout=0.0)`, `send()`, `send_hello()`, `dispatch()`, `running`, `table`, `hello`, `last_load`, `last_error`, `stats`, `state_events`, `capture_times` |
+| `env.py` | **new in M3**: preset table, env state/applier, replay look, per-camera exposure controller and meter | `PRESET_ORDER`, `PRESETS`, `SUN_SCALE`, `SUN_ANGLE_DEG`, `DOME_INTENSITY`, `MOON_*`, `BASE_EXPOSURE_TIME`, `WARM_PASSES`, `CUT_M`, `CUT_DEG`, `EXPOSURE_K`; `EnvState` (`from_mapping`, `name`); `preset_row`, `sun_tosun`, `sun_lux`, `sun_visible`, `sun_color`, `night_scale`, `dome_intensity`, `dome_file`, `dome_sidecar`, `dome_rotation`, `luma_histogram`, `hist_median`, `meter_ev`; `EnvApplier(stage, repo, *, log, report_path)` with `apply(env, source)` and `report()`; `ExposureController(applier, *, log, k)` with `attach`, `prepare`, `meter`, `report` |
+| `night.py` | **new in M3**: night overlay and real lights from `env.night` | `NightLayer(stage, repo, *, log, enabled, lights_flag)` with `author()`, `apply_night(n)`, `update_lights(camera, pool)`, `report()`; `build_lamp_manifest`, `save_manifest`, `main` (`python -m valdrada_omni.night manifest`); constants `LAMPS_ON`, `CL_N`, `BEAM_N`, `LAMP_GAIN`, `BEAM_CD`, `BEAM_GAIN`, `WINDOW_GAIN`, `BEAM_CONE_DEG`, `BEAM_RANGE_M`, `RESELECT_M`, `RESELECT_S` |
 | `capture.py` | camera, render product and Replicator annotators for one capture | `load_class_table(path)`; `Capturer(*, log=print, rt_subframes=2, class_table=..., camera_path=..., max_size=...)` with `attach_stage(stage)`, `pose_from_scene_camera(path="/Cam")`, `warmup(width, height)` and `__call__(request) -> CaptureReply` |
 | `scene.py` | open `out/usd/scene.usda`, wait for loads, look, session-layer edits | `repo_root(explicit)`, `scene_path(repo, explicit)`, `sky_path(repo)`, `open_stage(ctx, simulation_app, path, *, log=print, timeout=1800)`, `release_recorded_sim(stage)`, `class_label(prim)`, `inherited_class_label(prim)`, `semantic_instances(stage)`, `renderer_ground_labels()`, `release_ground_labels(stage)`, `hello_with_renderer_ground_labels(client)`, `fit_semantic_budget(stage)`, `setup_look(stage)` |
 | `kit_host.py` | the Kit process: `SimulationApp`, stage open, look, warm-up, `RendererClient` in `pump()` mode, pools, shutdown | `Host` (`on_hello`, `on_load`, `on_state`, `on_capture`, `on_error`), `parse_args(argv)`, `main(argv)` |
@@ -93,6 +95,11 @@ API half, `bridge.js`, parses the `api<id>` suffix back into `ObjectLabel.actor_
 | `--cull-frustum` / `--no-cull-frustum` | on | hide vehicles entirely outside the capture frustum |
 | `--cull-distance` | `0` | also hide vehicles beyond this distance; 0 = off |
 | `--cull-margin` | `0` | metres added to each frustum half-space |
+| `--no-env` | off | M0–M2 behaviour: no preset/night/look application and no per-camera exposure |
+| `--env-report` | none | write the effective environment (latest + history) as JSON after every change |
+| `--exposure-k` | `0.0` | additive EV calibration of Kit's exposure scale |
+| `--no-night-emission` | off | no window emissive, street lamps or vehicle beams (the A/B control) |
+| `--night-lights-flag` | none | check-only file selecting `0` none, `l` lamps, `b` beams, else both; windows always stay |
 
 ## Checks
 
@@ -106,13 +113,16 @@ API half, `bridge.js`, parses the `api<id>` suffix back into `ObjectLabel.actor_
 | `check_m0.py` | Kit container + real core: rgb, depth, semantic, 100 synchronous ticks, PNG samples | 2012 |
 | `check_m1.py` | Kit container + real core: vehicle pool, 200 measured ticks, paint/recycle probe, cull, depth geometry | 2012 |
 | `check_m1_walkers.py` | Kit container + real core: walker pool, 150 ambient + one API walker, 220 measured ticks | 2013 |
+| `check_m3.py` | Kit container + real core: four presets, exposure, rain-undrawn, domes/switch, night windows/lamps/beams, meter cost, readability; optional nested regressions | 2220 |
+| `check_env_host.py` | host-only (usd-core + stub `carb`): preset/order/look unit checks without Kit | — |
 
 Common check flags: `--port`, `--ticks`, `--container`, `--core-timeout`, `--renderer-timeout`, `--load-timeout`,
 `--scene`, `--warmup`. `check_m0.py` adds `--ticks` (100); `check_m1.py` adds `--probe-attempts`, `--ground-labels
 {renderer,core}`, `--frustum-cull`, `--cull-distance`, `--subframes`, `--aa`, `--dlss`, `--write-budget-ms`,
 `--render-radius`, `--renderer-arg`; `check_m1_walkers.py` adds `--walkers` (150), `--warmup` (20), `--subframes`, `--aa`,
-`--dlss`, `--render-radius`, `--renderer-arg`; `check_pools_host.py` and `check_walkers_pool_host.py` add `--ready-timeout`;
-`check_ground_classes.py` adds `--skip-disabled`.
+`--dlss`, `--render-radius`, `--renderer-arg`; `check_m3.py` adds `--ticks` (12 per preset), `--warmup` (10),
+`--container` (`m3fin2`), `--regressions/--no-regressions`, `--regression-timeout`, `--renderer-arg`; `check_pools_host.py`
+and `check_walkers_pool_host.py` add `--ready-timeout`; `check_ground_classes.py` adds `--skip-disabled`.
 
 Each `check_*` script starts and stops the core and, where used, the renderer container itself. The `check_m*` scripts
 need Docker and the `valdrada-omniverse:4.5.0` image; the host checks need only `node`, the repo's `node_modules` and the
@@ -140,6 +150,8 @@ The measurements are tabulated in [Measurements](/reference/measurements).
 | `tools/usd/omniverse/semantic_classes.json` | the 37-class table, exported from `segRender.js` |
 | `tools/usd/omniverse/install.sh`, `launch.sh` | image install and launch helpers |
 | `tools/usd/omniverse/docker/` | the `valdrada-omniverse:4.5.0` image and compose services (`renderer`, viewing service) |
+| `tools/usd/sky_presets.py` | host builder for the four clamped dome EXRs and their azimuth sidecars |
+| `tools/usd/night_windows.py` | host builder/contract for the window mask atlases, the night overlay, lamp manifests and beam sizing |
 
 ## Environment variables
 
@@ -148,6 +160,8 @@ The measurements are tabulated in [Measurements](/reference/measurements).
 | `VALDADA_REPO` | `scene.py`, scripts | repository root |
 | `VALDADA_SCENE` | `scene.py`, `kit_host.py` | stage path |
 | `VALDADA_RENDERER_GROUND_LABELS` | `scene.py`, `kit_host.py` | `1`/`true`/`yes`/`on`: keep the renderer's ground labels |
+| `VALDADA_DEBUG_STALE_DEPTH` | `capture.py` | `1`/`true`/`yes`/`on`: serve the previous depth buffer for the negative control |
+| `VALDRADA_EXPOSURE_API` | `env.ExposureController` | `1`: try `OmniRtxCameraExposureAPI_1` instead of the global tonemap path; opt-in, unregistered in Kit 106.5, not chased by the checks |
 | `VALDRADA_GROUND_CLASSES` | core | `0`: disable the core's ground fill for every renderer |
 | `VALDRADA_RENDER_RADIUS` | core | actor region radius in metres (default 300) |
 | `VALDRADA_CAPTURE_TIMEOUT_MS` | core | capture answer timeout (default 180,000) |

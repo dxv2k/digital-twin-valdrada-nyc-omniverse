@@ -36,7 +36,7 @@ is the Omniverse renderer at its current coverage: a static 24-tile block.*
 | [Traffic](/features/traffic) | Background vehicles, ambient counts, autopilot and car-following on the loaded lanes | ● | ● | ◐ |
 | [Pedestrians](/features/pedestrians) | Walker banks and the pedestrian simulation: ambient crowds, API walkers, routes and manual control | ● | ● | ◐ |
 | [Traffic signals](/features/traffic-signals) | The 40-second signal cycle API and the signal heads the browser lights | ● | ◐ | ◐ |
-| [Weather and time of day](/features/weather-and-time-of-day) | Day, golden, dusk and night presets plus rain, applied by each renderer that supports them | ● | ◐ | ○ |
+| [Weather and time of day](/features/weather-and-time-of-day) | Day, golden, dusk and night presets plus rain, applied by each renderer that supports them | ● | ◐ | ◐ |
 
 ## Sensors and labels
 
@@ -75,8 +75,8 @@ is the Omniverse renderer at its current coverage: a static 24-tile block.*
 
 The section has twenty files: these nineteen capability pages and this index. The per-row evidence is
 [the Omniverse/UE5 parity table](/explanation/omniverse-status-and-risks) and the measured
-`README_M0`–`README_M2` runs. Where the parity table predates the M2 work (instance and labels are now served by
-Omniverse), the code and `README_M2.md` govern.
+`README_M0`–`README_M3` runs. Where the parity table predates the M2 or M3 work (instance, labels and the four
+environment presets are now served by Omniverse), the code and `README_M2.md`/`README_M3.md` govern.
 
 ## What every feature page contains
 

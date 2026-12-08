@@ -1,7 +1,7 @@
 # Omniverse as a renderer backend
 
 !!! note "Status: M0 and M1 done; M2 labels part 1 done"
-    Omniverse today displays the USD export described in [Valdrada in NVIDIA Omniverse](omniverse.md), and the renderer client serves rgb, semantic, depth, instance and labels captures on the 24-tile Harlem block. M0 (link, RGB) and M1 (road users) pass their checks; M2 part 1 delivers visible instance segmentation, labels, bounding boxes and 3D pose (amodal off by default). Environment (M3) is not started. The backend is designed ([full proposal](omniverse-proposal.md)) and planned in phases M0 to M6; see the status table at the end of this page.
+    Omniverse today displays the USD export described in [Valdrada in NVIDIA Omniverse](omniverse.md), and the renderer client serves rgb, semantic, depth, instance and labels captures on the 24-tile Harlem block. M0 (link, RGB), M1 (road users), M2 part 1 (visible instance segmentation, labels, bounding boxes and 3D pose; amodal off by default) and M3 (four environment presets, per-camera exposure, night windows/lamps/beams; rain still undrawn) pass their checks. Streaming (M4) is not started. The backend is designed ([full proposal](omniverse-proposal.md)) and planned in phases M0 to M6; see the status table at the end of this page.
 
 This page describes the planned backend: a renderer client of the core, like the [Unreal Engine 5 client](ue-client.md), that answers the Python API's cameras from NVIDIA Omniverse (Isaac Sim 4.5, Kit 106.5, RTX). The simulation, the actors, the map and the API stay in the core; Omniverse draws the core's state and returns images. Performance numbers below are the proposal's estimates unless the plan page or the proposal's status section marks them as measured (M0 capture ticks and spikes S1 to S3 were measured).
 
@@ -146,7 +146,7 @@ Phase 2 adds tile streaming, with `tiles` added to the hub's `render.load` so th
 | Field | Omniverse |
 |---|---|
 | `time_of_day` (`day`, `golden`, `dusk`, `night`) | Sun `DistantLight` direction and intensity from Unreal's elevation/azimuth table (42/128, 15/205, -3/262, -14/280), with key `3.4 sqrt(sin elevation) × SunK`; a Kit-created sky dome per preset with a Poly Haven HDRI, because a `DomeLight` written by `usd-core` is ignored by RTX |
-| `night` (0 to 1) | Emission of lit windows, lamps and headlamps. The tile facades carry no night layer yet, so an emissive window mask is added to the facade atlas and the facade emission scaled on change; lamp heads get lights in their prototypes; nearby vehicle headlamps become spot lights |
+| `night` (0 to 1) | Emission of lit windows, lamps and headlamps. The exported tiles carry no night parameter, so M3 appends an overlay whose emissive window masks are scaled on change; 64 nearby street-lamp `SphereLight`s and 12 vehicle beam `DiskLight`s are separate lights, and the lamp-lens materials switch with the factor |
 | `rain` | Not drawn, as in Unreal; wet-ground material edits later, no rain streaks without custom work |
 | `clock` | Blinkers and sirens flash on the client from the shared clock, as the protocol asks; water and fountains later |
 | Capture `exposure` (`auto`, `manual`, `compensation`) | RTX tone mapping is global, so it is set per capture; Unreal's per-camera metering (EV toward the time of day's key, clamped) is ported for deterministic, per-camera results |
@@ -180,7 +180,7 @@ The API, the simulation and the wire protocol are the same; what differs is what
 | Ground classes | The core fills them from its surfaces | G2 recommended for parity; G1 labels the meshes, coarser |
 | Pedestrians | The photoreal crowd's bodies | Rocketbox bodies by default (licensing), whatever the core runs |
 | Trains | Modelled cars, rigid trucks and doors | Boxes of the kind's size in the MVP |
-| Night | Windows and lamp heads glow; street lamps cast no light | Emissive windows and lamp heads, plus lights on lamp heads for the nearest ring |
+| Night | Windows and lamp heads glow; street lamps cast no light | Emissive windows and lamp heads, 64 nearby street-lamp lights and 12 vehicle beam lights (M3) |
 | Rain and signals | Rain not drawn; one global signal cycle, lenses not lit | The same |
 | Coverage | Whole city streamed | The 24-tile block static, then streaming in phase 2 |
 
@@ -207,8 +207,8 @@ Milestones from the proposal's plan; the last column is to be updated as work la
 | M0 link and RGB | Package skeleton, link, hello, static block load, state parsing, one RGB group, headless container | `world.wait_until_loaded()` returns; a spawned vehicle's RGB camera answers 100 ticks at p95 ≤ 250 ms | 2 to 3 wk | **done**: link, hello, load, state parsing and rgb, depth and semantic captures pass on the 24-tile block against the real core (`check_m0.py`, 9 of 9 checks; tick p50 176 ms, p95 221 ms); actors arrive in M1 |
 | M1 road users | Vehicle pools for all kinds, wheels, steering, bend, paint, lamps, parked vehicles, walkers | API vehicle appears within 5 px of `get_transform`, wheels turn, 200 ticks without prim-count growth | 3 to 5 wk | **done**: `check_m1.py` all 15 checks pass, `check_m1_walkers.py` 12/12; vehicle projection, wheels/steering, pool and walker checks pass on the 24-tile block |
 | M2 labels | Class table, instancer fix, ground decision, semantic, depth, instance, labels, amodal | Histogram L1 ≤ 0.10 against Unreal, known ground depth within 2 cm, bbox IoU ≥ 0.8, labels bit-identical | 3 to 5 wk | **partly done (part 1)**: the hello serves all five outputs; visible instance, labels, boxes and 3D pose pass (`check_m2.py` 30/31, three unmodified tutorials); amodal is off by default (`--amodal-cuboid` opt-in). Remaining: amodal semantics decision, +30 ms cost target (+125 ms (true p95) measured), IoU ≥ 0.8 replaced by the measured 0.61/0.54 three-part rule pending sign-off |
-| M3 environment | Four times of day, night emission, exposure modes | Presets render; auto exposure converges within 10 ticks; night street readable | 2 to 3 wk | not started |
-| **MVP = M0 to M3** | | | **8 to 13 wk, high uncertainty** | **in progress**: M0, M1 and M2 part 1 done; M3 not started |
+| M3 environment | Four times of day, night emission, exposure modes | Presets render; auto exposure converges within 10 ticks; night street readable | 2 to 3 wk | **done**: `check_m3.py` 33 passed / 0 failed / 3 skipped (the skips are the separately run regressions), four presets render, exposure converges with 0.000 EV replay error, night windows/lamps/beams pass A/B; `check_env_host.py` 24/24. Deviations: dome scalar fitted on one view, 4 warm passes, rain undrawn (`README_M3.md`) |
+| **MVP = M0 to M3** | | | **8 to 13 wk, high uncertainty** | **done**: M0, M1, M2 part 1 and M3 are built and measured; the M1 vehicle p95 and M2 instance-cost waivers remain |
 | M4 streaming | `tiles` in the hub, payload streaming with hysteresis, whole-city batch conversion, far tiles everywhere | 5 km drive with captures every tick, no missing tile, RAM under 40 GB | 4 to 6 wk plus about a day of compute | not started |
 | M5 product hardening | Headless plus WebRTC viewing, packaging, attributions, CI smoke test against a recorded take | A clean machine runs the release; smoke test green | 2 to 3 wk | not started |
 | M6 options | Cells and chunks converter, signal lenses, trains, rain, path-traced RGB, albedo and normal, multi-GPU | Per feature | 4 to 10 wk | not started |

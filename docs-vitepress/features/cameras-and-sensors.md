@@ -51,8 +51,8 @@ different attributes are still separate actors, but only `fov` and the image siz
 | **`sensor_tick`** | float | `0.0` | Seconds of simulated time between captures. `0` captures every tick. A value larger than the tick period skips ticks. In asynchronous mode, a failed sensor retries after `max(sensor_tick, 1)` seconds. |
 | **`amodal`** | int | `0` | How many of the largest eligible objects also get `amodal_bbox` and `occlusion`. `0` disables the amodal pass. The group uses the maximum value across its sensors. Each measured object costs about 5 ms on the browser build; the eligible classes are limited (see [Bounding boxes](/features/bounding-boxes)). |
 | **`min_pixels`** | int | `30` | Smallest visible area, in pixels, that receives a label. Rows below the threshold are omitted from the capture, not deleted from the world. The group uses the minimum value across its sensors. |
-| **`exposure_mode`** | string | `"auto"` | RGB only. `"auto"` meters each frame; `"manual"` uses the time of day's fixed exposure. The browser page keeps its own fixed exposure and does not apply it; Unreal applies it; Omniverse ignores it. |
-| **`exposure_compensation`** | float | `0.0` | RGB only. Exposure compensation in EV, added to the chosen mode. Same backend application as `exposure_mode`. |
+| **`exposure_mode`** | string | `"auto"` | RGB only. `"auto"` meters each frame; `"manual"` drops the metered term and keeps the time of day's base exposure plus compensation. The browser page keeps its own fixed exposure and does not apply it; Unreal and Omniverse (M3) apply it. |
+| **`exposure_compensation`** | float | `0.0` | RGB only. Exposure compensation in EV, added in both modes. Same backend application as `exposure_mode`; Omniverse reports the result as `exposure_camera_ev`. |
 | **`render_mode`** | string | `"raster"` | Advertised as `"raster"` or `"pathtrace"`. The protocol supports `pathtrace`, but the Python API does not copy the attribute onto the spawned sensor, so setting it through `ActorBlueprint.set_attribute` currently has no effect. See the warning below. |
 | **`samples_per_pixel`** | int | `64` | Advertised path-tracer sample count. Like `render_mode`, it is not applied to a sensor spawned through the Python API. The core clamps a protocol `spp` to 1–4096. |
 
@@ -196,10 +196,11 @@ that cannot be served.
 
 ### Exposure on the backends that apply it
 
-`exposure_mode="manual"` plus `exposure_compensation` is meaningful on Unreal, where the camera meters or uses the time
-of day's key and adds the EV offset. On the browser page the RGB frame keeps its fixed exposure; on Omniverse the
-exposure block is parsed and ignored, and the stage uses one global ACES look. Do not use exposure as a cross-backend
-calibration knob.
+`exposure_mode="manual"` plus `exposure_compensation` is meaningful on Unreal and Omniverse, where the camera meters
+toward the time of day's key or keeps the preset base, and adds the EV offset. The browser page's RGB frame keeps its
+fixed exposure. Omniverse (M3) writes the global tonemap exposure per capture and serialises groups, so the value is
+per-camera in effect; its meter uses gain 1.0 and a ±0.1 EV dead-band rather than Unreal's 1.65, and a cut warms four
+passes rather than sixteen. Do not use exposure as a cross-backend pixel calibration knob.
 
 ## Other ways to reach the same feature
 
@@ -244,14 +245,14 @@ fails: it lists the outputs the core will route captures against. See
 | Label scope | every drawn thing within the 600 m id radius | road users | actor-pool roots; static scenery and trains are not instances |
 | Declared `max_size` | server `--res` for RGB; label planes at the requested size | `3840 × 2160` declared, accepts up to `8192 × 8192` | `3840 × 2160`, larger captures are rejected |
 | `amodal` | yes, full-silhouette pass for a limited class set, ~5 ms per object | yes when the id material is loaded; scene hidden, other road users still occlude | off by default; `--amodal-cuboid` opt-in, geometric and approximate |
-| `exposure_mode` / `exposure_compensation` | accepted, page frame keeps its own fixed exposure | applied | parsed and ignored |
 | `render_mode="pathtrace"`, `samples_per_pixel` | not applied through the API | path tracer exists; the API does not forward the attribute | raster only; the API does not forward the attribute |
+| `exposure_mode`, `exposure_compensation` | page keeps its own fixed exposure | applied per camera, metered toward the preset key | applied per camera (M3); gain 1.0, ±0.1 EV dead-band, 4 warm passes on a cut |
 
-::: warning The parity matrix predates M2 for instance and labels
-`docs/specs/omniverse-ue5-parity.md` still marks rows 33–36 (`instance`, `labels`, amodal, 3D pose) as **MISSING**,
-with M2 as the milestone. `README_M2.md` (written later the same day) and the M2 acceptance run show the Omniverse
-hello announcing `rgb, semantic, instance, depth, labels` and serving them. The core log of `out/spikes/m2_labels`
-records that hello. Where the matrix and the run disagree, the run and the page's own `available` fields govern.
+::: warning The parity matrix predates M2 and M3 in places
+`docs/specs/omniverse-ue5-parity.md` was written before `README_M2.md` and `README_M3.md`; its Omniverse evidence for
+instance, labels, environment and exposure can lag the code. The M2 run serves `rgb, semantic, instance, depth, labels`
+from one product, and the M3 run applies the four presets, night emission and per-camera exposure. Where the matrix and
+a run disagree, the run and the page's own `available` fields govern.
 :::
 
 ::: warning `render_mode` and `samples_per_pixel` are advertised, not applied
@@ -275,7 +276,7 @@ attached renderer that could produce the missing output is not used for that gro
 | `sensor_tick` | `0.0` | Every tick; async retry after `max(sensor_tick, 1)` s |
 | `amodal` | `0` | Off; group maximum |
 | `min_pixels` | `30` | Group minimum; applied by the renderer |
-| `exposure_mode` | `"auto"` | RGB only; applied by Unreal |
+| `exposure_mode` | `"auto"` | RGB only; applied by Unreal and Omniverse |
 | `exposure_compensation` | `0.0` | RGB only, EV |
 | `render_mode` | `"raster"` | Advertised; not copied to a spawned sensor |
 | `samples_per_pixel` | `64` | Advertised; not copied to a spawned sensor |

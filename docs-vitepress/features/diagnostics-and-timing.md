@@ -70,13 +70,17 @@ must not assume they are.
 | `subframes`, `first` | `renders` | — |
 | `fov_y_deg`, `aspect`, `focal_mm`, `near`, `far` | `rgb_ms`, `semantic_ms` | — |
 | `instance_ms`, `labels_ms`, `instance_px`, `instance_unknown_px` | `instance_ms`, `instance_px`, `instance_unknown_px` | — |
+| `exposure_ev`, `exposure_camera_ev`, `exposure_preset`, `exposure_mode`, `exposure_compensation`, `exposure_median`, `exposure_meter_ms`, `exposure_samples`, `exposure_next_ev`, `exposure_path` (M3) | `exposure_ev` | — |
 | `ground_ms`, `ground_px` (added by the core's fill) | `albedo_ms`, `normal_ms` (served, not announced) | — |
 | `depth_stale` (debug) | `total_ms` | — |
 
 The Omniverse `read_ms_by` values are per-annotator reads for that capture (`rgb`, `depth`, `semantic`, and `instance`
-when the label path used the instance annotator). `first: true` marks the first capture on a newly created render
-product; its cost is not steady state. The core adds `ground_ms` and `ground_px` to the renderer's object when it runs
-the ground-class fill, so a timing object can carry a field the renderer never sent.
+when the label path used the instance annotator). Since M3 the same block carries the exposure state: `exposure_ev` is
+the metered term plus compensation (excluding the preset base, Unreal's semantics), `exposure_camera_ev` is the total
+applied EV, `exposure_median` and `exposure_samples` describe the meter, and `exposure_meter_ms` times the histogram
+and median separately. `exposure_cut` and `exposure_warm_passes` appear on a camera cut. `first: true` marks the first
+capture on a newly created render product; its cost is not steady state. The core adds `ground_ms` and `ground_px` to
+the renderer's object when it runs the ground-class fill, so a timing object can carry a field the renderer never sent.
 
 The browser page is not a protocol renderer: its fields sit on the group row itself (`switch`, `rgb_ms`, `labels_ms`,
 `encode_send_ms`), and `render_ms`/`renderer` appear only when a protocol renderer (Unreal or Omniverse) is attached.
@@ -154,6 +158,8 @@ one `[PASS]`/`[FAIL]` line per assertion followed by a summary. Exit code 0 mean
 | `check_m1.py` | Vehicles: frame contract, depth geometry, pool invariants, no stale paint, wheel read-back, tick and write budgets | 2012 | 200 + 20 warm-up | `out/spikes/m1/` |
 | `check_m1_walkers.py` | 150 ambient walkers + one API walker: projection, depth, leak, GPU and RSS | 2013 | 220 + 20 warm-up | `out/spikes/m1_walkers/` |
 | `check_m2.py` | Instance and label outputs: row area/bbox/pose, plane codes, IoU, determinism, the three tutorials, and the cost delta | 2080 | 8 measured + 6 warm-up, 8 baseline | `out/spikes/m2_labels/` |
+| `check_m3.py` | Environment: four presets, ordering and key, exposure convergence/±1 EV/manual/two cameras, rain undrawn, domes and preset switch, window/lamp/beam A/B, meter and switch cost, night readability | 2220 | 12 measured + 10 warm-up per preset | `out/spikes/m3/`, `out/spikes/m3_env/` |
+| `check_env_host.py` | Host-only (usd-core + stub `carb`): Unreal-unit sun, replay look precedence, `film.Expo`, no-op detection, moon and dome scalar, stable lamp slots, beam origin | — | 24 checks | stdout |
 | `check_step0.py` | First-capture and depth-lag behaviour, with a negative control that serves the previous depth | 2060 | 8 warm-up, 6 teleports | `out/spikes/step0/` |
 | `check_against_core.py` | Transport and state half against the real core with stub captures; no Kit | 2012 | one scripted run | temporary files |
 | `check_ground_classes.py` | The core's ground fill against the real core; no Kit, no GPU | 2012 | one scripted run | temporary files |
@@ -295,12 +301,12 @@ condition with the number, or do not compare.
 | Surface | Browser (Electron) | Unreal 5 | Omniverse |
 |---|---|---|---|
 | `last_tick.timing` | Yes, in-process sensor rows | Yes, renderer rows from the plugin | Yes, renderer rows from `capture.py` |
-| Renderer self-timing | Page capture timings (`rgb_ms`, `labels_ms`, `encode_send_ms`) | `depth_ms`, `render_ms`, `readback_ms`, `convert_ms`, `*_ms`, `renders`, `exposure_ev`, `total_ms` | `step_ms`, `read_ms`, `read_ms_by`, `convert_ms`, `subframes`, `first`, instance/label costs |
+| Renderer self-timing | Page capture timings (`rgb_ms`, `labels_ms`, `encode_send_ms`) | `depth_ms`, `render_ms`, `readback_ms`, `convert_ms`, `*_ms`, `renders`, `exposure_ev`, `total_ms` | `step_ms`, `read_ms`, `read_ms_by`, `convert_ms`, `subframes`, `first`, instance/label costs, and the M3 exposure fields (`exposure_ev`, `exposure_camera_ev`, `exposure_median`, `exposure_meter_ms`, …) |
 | Core log | `[core-api]` | `[core-api]` (the same core) | `[core-api]` (the same core) |
 | Renderer log | Page console under `page:` | `logs/renderer.out`, plus `renderer.log` in a Development build | Container stdout / `renderer.log` |
 | Kit command channel | — | — | Viewing mode only (`load_scene.py`); not the headless renderer |
 | Acceptance checks | No live-sensor acceptance script; `tools/core/boot_check.mjs` checks a world boot | No M-series acceptance script; `ue_client/packaging/smoke_test.py` is a launch smoke test | `check_m0`–`check_m2`, `check_step0`, host checks |
-| Per-plane split | Yes, page passes | Yes (`rgb_ms`, `semantic_ms`, `albedo_ms`, `normal_ms`) | Yes (`read_ms_by`; no exposure) |
+| Per-plane split | Yes, page passes | Yes (`rgb_ms`, `semantic_ms`, `albedo_ms`, `normal_ms`) | Yes (`read_ms_by`), plus per-capture exposure fields |
 
 ### Default conditions
 

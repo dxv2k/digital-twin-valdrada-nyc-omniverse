@@ -471,6 +471,15 @@ instance AOV pass (+78 ms step) and plane conversion (+32.7 ms). Amodal remains 
 into a projected-cuboid approximation, not UE's scene-hidden second pass. `check_step0.py` proves the API path's depth
 is the tick's own capture. Full numbers: `tools/usd/omniverse/valdrada_omni/README_M2.md`.
 
+**M3 environment (2026-12-07).** Built: four presets from Unreal's sun table, one clamped dome per preset plus a
+5.44-lux moon, ACES, Unreal's per-camera meter (auto/manual/compensation), and night emission from `env.night` (4,498
+window material slots, 64 street lamps, 12 vehicle beams). `check_m3.py` is **33 passed / 0 failed / 3 skipped**; the
+skips are the separately run `check_m2.py` 30/31 and `check_m1_walkers.py` 12/12. Measured: preset medians
+39.3 > 35.0 > 24.2 > 15.6; meter p50 1.5 ms; preset switch p50 133 ms; emission switch 121 ms. Deviations: `dome_k`
+fitted on one view (golden 0.7, dusk 0.55), meter gain 1.0 with a ±0.1 EV dead-band (Unreal 1.65), 4 warm passes on a
+cut (Unreal 16), beams a uniform 28° cone. Rain remains undrawn by owner decision; `fog`/`aerial`/`atmosphere` and
+non-`Expo` film keys are logged and ignored. Full numbers: `tools/usd/omniverse/valdrada_omni/README_M3.md`.
+
 ## Annex A. The CARLA-modelled API on Omniverse: coverage, delta and conformance
 
 Added 2026-12-03 because the repository had no single statement of which CARLA surfaces the Valdrada API keeps and which

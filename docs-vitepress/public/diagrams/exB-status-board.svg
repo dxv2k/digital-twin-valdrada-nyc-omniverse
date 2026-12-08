@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 780" width="1120" height="780" role="img" aria-labelledby="title desc">
   <title id="title">Omniverse milestone and spike status board</title>
-  <desc id="desc">M0 passes, M1 vehicles is partial after the owner accepted a 334 ms p95, M1 walkers passes 12 of 12, M2 to M4 are open. S1 and S4 pass, S2 and S3 are partial. Key measured numbers are shown.</desc>
+  <desc id="desc">M0 passes, M1 vehicles is partial after the owner accepted a 334 ms p95, M1 walkers passes 12 of 12, M2 and M3 are partial (instance cost; fitted environment look), M4 to M6 are open. S1 and S4 pass, S2 and S3 are partial. Key measured numbers are shown.</desc>
   <rect width="1120" height="780" fill="#f6f8fa"/>
   <text x="40" y="46" font-family="Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#1f2328">Omniverse status board: what passed, what passed with a condition, what is open</text>
-  <text x="40" y="74" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#57606a">Measured on Kit 106.5 / Isaac Sim 4.5, one RTX 3090, 1280 × 720, against the real core. Status as of 2026-12-05.</text>
+  <text x="40" y="74" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#57606a">Measured on Kit 106.5 / Isaac Sim 4.5, one RTX 3090, 1280 × 720, against the real core. Status as of 2026-12-07.</text>
 
   <!-- legend -->
   <g font-family="Helvetica, Arial, sans-serif" font-size="13">
@@ -53,26 +53,26 @@
 
   <!-- milestones row 2 -->
   <g font-family="Helvetica, Arial, sans-serif">
-    <rect x="40" y="282" width="336" height="134" rx="5" fill="#ffffff" stroke="#8c959f"/>
-    <rect x="40" y="282" width="336" height="28" rx="5" fill="#f6f8fa" stroke="#8c959f"/>
+    <rect x="40" y="282" width="336" height="134" rx="5" fill="#ffffff" stroke="#bf8700"/>
+    <rect x="40" y="282" width="336" height="28" rx="5" fill="#fff8c5" stroke="#bf8700"/>
     <text x="52" y="302" font-size="14" font-weight="700" fill="#1f2328">M2 · instance and labels</text>
-    <text x="352" y="302" font-size="13" font-weight="700" fill="#57606a" text-anchor="end">OPEN</text>
+    <text x="352" y="302" font-size="13" font-weight="700" fill="#7d4e00" text-anchor="end">PARTIAL</text>
     <g font-size="13">
-      <text x="52" y="330" fill="#1f2328">instance and labels answer unsupported_output</text>
-      <text x="52" y="350" fill="#1f2328">→ needs_renderer; no boxes or actor identity</text>
-      <text x="52" y="370" fill="#57606a">instance code and valdrada:key are authored</text>
+      <text x="52" y="330" fill="#1f2328">all five outputs from one product · boxes/pose</text>
+      <text x="52" y="350" fill="#1f2328">30/31 checks; +124.9 ms true p95 instance cost</text>
+      <text x="52" y="370" fill="#57606a">amodal off by default; --amodal-cuboid geometric</text>
       <text x="52" y="390" fill="#57606a">Kit semantic table: 65,533 uid ceiling</text>
     </g>
 
-    <rect x="392" y="282" width="336" height="134" rx="5" fill="#ffffff" stroke="#8c959f"/>
-    <rect x="392" y="282" width="336" height="28" rx="5" fill="#f6f8fa" stroke="#8c959f"/>
+    <rect x="392" y="282" width="336" height="134" rx="5" fill="#ffffff" stroke="#bf8700"/>
+    <rect x="392" y="282" width="336" height="28" rx="5" fill="#fff8c5" stroke="#bf8700"/>
     <text x="404" y="302" font-size="14" font-weight="700" fill="#1f2328">M3 · environment</text>
-    <text x="704" y="302" font-size="13" font-weight="700" fill="#57606a" text-anchor="end">OPEN</text>
+    <text x="704" y="302" font-size="13" font-weight="700" fill="#7d4e00" text-anchor="end">PARTIAL</text>
     <g font-size="13">
-      <text x="404" y="330" fill="#1f2328">one look; no day / golden / dusk / night presets</text>
-      <text x="404" y="350" fill="#1f2328">no night window or lamp emission · no rain</text>
-      <text x="404" y="370" fill="#57606a">exposure modes not built · spike S7 never run</text>
-      <text x="404" y="390" fill="#57606a">renderer draws what the core decides</text>
+      <text x="404" y="330" fill="#1f2328">four presets · medians 39.3 / 35.0 / 24.2 / 15.6</text>
+      <text x="404" y="350" fill="#1f2328">33/0/3 checks · meter 1.5 ms · switch 133 ms</text>
+      <text x="404" y="370" fill="#57606a">night: 4,498 windows, 64 lamps, 12 beams</text>
+      <text x="404" y="390" fill="#57606a">dome_k fitted on one view · rain undrawn</text>
     </g>
 
     <rect x="744" y="282" width="336" height="134" rx="5" fill="#ffffff" stroke="#8c959f"/>
@@ -149,5 +149,5 @@
   </g>
 
   <text x="40" y="744" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">S3's shipping pool is inside the 10 ms bar at p50; the spike's 500-vehicle layout is not.</text>
-  <text x="40" y="764" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">The owner accepted the M1 p95 of 334 ms on 2026-12-04: a budget waiver, not a pass. M5 and M6 are open. Sources: README_M0/M1/M1_walkers, s1–s4.</text>
+  <text x="40" y="764" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">The owner accepted the M1 p95 of 334 ms on 2026-12-04: a budget waiver, not a pass. M2 and M3 are partial (cost and fitted-look residuals); M4–M6 are open. Sources: README_M0/M1/M1_walkers/M2/M3, s1–s4.</text>
 </svg>

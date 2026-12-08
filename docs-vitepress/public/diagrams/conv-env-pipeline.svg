@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 860" width="1180" height="860" role="img" aria-labelledby="t d">
   <title id="t">Environment: four presets, one env message, two clients</title>
-  <desc id="d">The browser has four time-of-day presets plus rain and night factors. The core sends them to renderers as a small env object with every state. Unreal applies them to its sky, sun, film and night materials; the Omniverse client parses and stores them and never applies them, so its image comes from one fixed dome, one fixed sun and one ACES look.</desc>
+  <desc id="d">The browser has four time-of-day presets plus rain and night factors. The core sends them to renderers as a small env object with every state. Unreal applies them to its sky, sun, film and night materials; since M3 the Omniverse client applies the same presets, one dome per preset, the moon, per-camera exposure and night emission, while rain stays undrawn.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#57606a"/>
@@ -59,38 +59,39 @@
     <text x="56" y="630" font-size="13" fill="#57606a">ValdradaClient.cpp:42-55,303-380,391-433</text>
 
     <!-- Omni -->
-    <rect x="600" y="340" width="540" height="310" rx="6" fill="#ffebe9" stroke="#b62324" stroke-width="2"/>
-    <text x="616" y="366" font-size="15" font-weight="700">Omniverse: parsed, stored, never applied (M3)</text>
-    <text x="616" y="392" font-size="13">ActorTable stores env; the host logs time_of_day,</text>
-    <text x="616" y="411" font-size="13">night and rain once (actors.py:384-389; kit_host.py:87-89)</text>
-    <text x="616" y="437" font-size="13">scene.setup_look runs once, before the first state (scene.py:499-567):</text>
-    <text x="616" y="459" font-size="13">· deactivates /Sky (the usd-core dome RTX ignores)</text>
-    <text x="616" y="478" font-size="13">· creates /Env DomeLight 1500 + the clamped 2048×1024 EXR</text>
-    <text x="616" y="497" font-size="13">· /Sun: intensity 3, exposure 8.3, angle 1.2°, warm colour</text>
-    <text x="616" y="516" font-size="13">· ACES tonemap, AO 150 m, fog off, AA 0, DLSS 0</text>
-    <text x="616" y="542" font-size="13" fill="#b62324">day, golden, dusk, night and rain produce the same image</text>
-    <text x="616" y="563" font-size="13" fill="#b62324">night never reaches the materials: no night layer is exported</text>
-    <text x="616" y="589" font-size="13" fill="#57606a">the sky EXR is one Poly Haven HDR, sun disc clamped to 20</text>
-    <text x="616" y="610" font-size="13" fill="#57606a">hdr_to_exr.py:19-29; compose_scene.py:54-56</text>
+    <rect x="600" y="340" width="540" height="310" rx="6" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/>
+    <text x="616" y="366" font-size="15" font-weight="700">Omniverse: applied since M3</text>
+    <text x="616" y="392" font-size="12.5">EnvApplier applies preset → night → replay look on the</text>
+    <text x="616" y="410" font-size="12.5">hello and every state; only changes touch USD (env.py).</text>
+    <text x="616" y="436" font-size="12.5">· four presets from Unreal's sun table; sun hidden below −1° + moon</text>
+    <text x="616" y="455" font-size="12.5">· one of four clamped EXRs, intensity 1500 × dome_k, azimuth-aligned</text>
+    <text x="616" y="474" font-size="12.5">· base EV = log2(film.Expo); per-camera meter writes the tonemap</text>
+    <text x="616" y="493" font-size="12.5">· windows 4,498 material slots, 64 street lamps, 12 beam lights (night.py)</text>
+    <text x="616" y="519" font-size="12.5" fill="#1a7f37">day/golden/dusk/night change the image; rain is parsed and not drawn</text>
+    <text x="616" y="538" font-size="12.5" fill="#1a7f37">replay: sun and film.Expo applied; fog/aerial/atmosphere ignored</text>
+    <text x="616" y="564" font-size="12" fill="#57606a">dome scalar fitted on one view; ACES, no dynamic clouds</text>
+    <text x="616" y="583" font-size="12" fill="#57606a">Kit 106.5 has no per-camera exposure schema, so the global</text>
+    <text x="616" y="601" font-size="12" fill="#57606a">/rtx/post/tonemap/exposureTime is written before each step</text>
+    <text x="616" y="623" font-size="12" fill="#57606a">env.py, night.py; README_M3.md</text>
 
-    <text x="40" y="694" font-size="17" font-weight="700">3. The image the live client actually gets</text>
+    <text x="40" y="694" font-size="17" font-weight="700">3. The image the live client actually gets since M3</text>
     <g transform="translate(40,708)" font-size="13">
-      <rect x="0" y="0" width="240" height="78" rx="4" fill="#ffffff" stroke="#8c959f"/>
-      <text x="14" y="24" font-weight="700">one sky</text>
-      <text x="14" y="46" fill="#57606a">kloofendal partly cloudy EXR</text>
-      <text x="14" y="64" fill="#57606a">latlong, colour (1, 0.93, 0.82)</text>
-      <rect x="256" y="0" width="240" height="78" rx="4" fill="#ffffff" stroke="#8c959f"/>
-      <text x="270" y="24" font-weight="700">one sun</text>
-      <text x="270" y="46" fill="#57606a">fixed rotation, intensity, angle</text>
-      <text x="270" y="64" fill="#57606a">no moon, no cloud shadows</text>
-      <rect x="512" y="0" width="240" height="78" rx="4" fill="#ffffff" stroke="#8c959f"/>
-      <text x="526" y="24" font-weight="700">one grade</text>
-      <text x="526" y="46" fill="#57606a">ACES, AO on, fog off</text>
-      <text x="526" y="64" fill="#57606a">no exposure control from the API</text>
-      <rect x="768" y="0" width="372" height="78" rx="4" fill="#ffffff" stroke="#8c959f"/>
+      <rect x="0" y="0" width="240" height="78" rx="4" fill="#ffffff" stroke="#1a7f37"/>
+      <text x="14" y="24" font-weight="700">four skies</text>
+      <text x="14" y="46" fill="#57606a">one clamped EXR per preset</text>
+      <text x="14" y="64" fill="#57606a">azimuth-aligned to the preset</text>
+      <rect x="256" y="0" width="240" height="78" rx="4" fill="#ffffff" stroke="#1a7f37"/>
+      <text x="270" y="24" font-weight="700">sun and moon</text>
+      <text x="270" y="46" fill="#57606a">Unreal table, 136× Kit lux</text>
+      <text x="270" y="64" fill="#57606a">5.44-lux moon below −1°</text>
+      <rect x="512" y="0" width="240" height="78" rx="4" fill="#ffffff" stroke="#1a7f37"/>
+      <text x="526" y="24" font-weight="700">per-camera ACES</text>
+      <text x="526" y="46" fill="#57606a">auto/manual meter, compensation</text>
+      <text x="526" y="64" fill="#57606a">global tonemap write per capture</text>
+      <rect x="768" y="0" width="332" height="78" rx="4" fill="#ffffff" stroke="#1a7f37"/>
       <text x="782" y="24" font-weight="700">what still changes</text>
-      <text x="782" y="46" fill="#57606a">actor motion, head/tail lamps at spawn, the camera</text>
-      <text x="782" y="64" fill="#57606a">and the frame's own content — not the light</text>
+      <text x="782" y="46" fill="#57606a">night windows, 64 lamps, 12 beams, actor motion</text>
+      <text x="782" y="64" fill="#57606a">and the camera. Rain and fog are still absent</text>
     </g>
 
     <text x="40" y="816" font-size="13" fill="#8c959f">Sources: sky.js:84-130,307-390; weather.js:31,168-260; core/api/render.mjs:349-351;</text>

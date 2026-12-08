@@ -52,8 +52,10 @@ beside `--cull-frustum`). Nothing reads a configuration file.
 - **The core has no fallback for its own flags.** `serve.mjs` parses `--port`, `--seed` and the rest from the command
   line only. The modules it imports read `VALDRADA_*` variables separately, at import time: `VALDRADA_RENDER_RADIUS`,
   `VALDRADA_TILES`, `VALDRADA_GROUND_CLASSES` and the rest. `VALDRADA_PORT` therefore does nothing to the core.
-- **The Omniverse tools read five variables.** `VALDADA_SCENE`, `VALDADA_REPO`, `VALDADA_RENDERER_GROUND_LABELS`,
-  `VALDADA_INSTANCE_LABEL_BUDGET` and the debug-only `VALDADA_DEBUG_STALE_DEPTH`. A flag wins where both exist.
+- **The Omniverse tools read six variables.** `VALDADA_SCENE`, `VALDADA_REPO`, `VALDADA_RENDERER_GROUND_LABELS`,
+  `VALDADA_INSTANCE_LABEL_BUDGET`, the debug-only `VALDADA_DEBUG_STALE_DEPTH` and the opt-in
+  `VALDRADA_EXPOSURE_API=1` (the unregistered per-camera exposure schema; the global tonemap path is the default).
+  A flag wins where both exist.
 - **The Docker scripts read shell variables.** `run.sh`, `entrypoint.sh` and `docker-compose.yml` expand names such as
   `VALDRADA_SCENE`, `VALDRADA_SKY`, `VALDRADA_CMD`, `VALDRADA_KIT_DIR` and `DISPLAY` before the container starts; they
   do not forward the core's numeric settings.
@@ -90,7 +92,7 @@ The five most-used settings per surface are below; every flag and default is in
 | `--idle-fps` | `0` | Frames of `dt = 0` per second; 0 steps only on request |
 | `--quality` | `high` | `medium` adds crowd LOD distances |
 
-**Omniverse renderer** (`kit_host.py`; five `VALDADA_` fallbacks):
+**Omniverse renderer** (`kit_host.py`; six `VALDADA_` fallbacks):
 
 | Flag | Default | Why you change it |
 |---|---|---|
@@ -99,6 +101,10 @@ The five most-used settings per surface are below; every flag and default is in
 | `--no-actors` | off | M0 behaviour: static stage only, no pools |
 | `--renderer-ground-labels` | off | Keep the export's ground classes; the core fills nothing |
 | `--subframes` | `2` | Replicator subframes per capture |
+| `--no-env` | off | Restore the M0–M2 static sun/dome and no exposure hook |
+| `--env-report PATH` | off | Write the effective environment (latest + history) as JSON |
+| `--no-night-emission` | off | Disable windows, street lamps and vehicle beams for an A/B |
+| `--exposure-k EV` | `0.0` | Add a calibration EV to the exposure scale |
 
 **Unreal launcher** (`ValdradaUE.sh`; starts the core and the renderer together):
 
@@ -186,8 +192,9 @@ are ordinary methods in the [wire protocol](/reference/wire-protocol); there is 
 - **No map choice.** The server and core always load NYC around the start coordinate. There is no `--map`.
 - **No per-sensor resolution flag.** RGB cameras render at the server's `--res`; the camera blueprint's
   `image_size_x`/`image_size_y` set the other sensors' default size but RGB is overridden to the window's size.
-- **No time-of-day flag on the Omniverse renderer.** Time is part of the core's environment state; Omniverse parses it
-  and does not apply it (M3 work), so `--time` at the renderer would be misleading and does not exist.
+- **No time-of-day flag on the Omniverse renderer.** Time is part of the core's environment state and M3 applies it;
+  a renderer-side `--time` would compete with the core's answer, so it does not exist. `--no-env` is the A/B control,
+  not a preset selector.
 - **No seed on the Electron server.** `--seed` exists on the headless core and the UE launcher; the server's page has
   its own world build.
 
@@ -198,7 +205,7 @@ are ordinary methods in the [wire protocol](/reference/wire-protocol); there is 
 | `ERROR no content folder` and exit 1 | `--content` or the packaged `Content/` folder | The error names the required folder layout |
 | `ERROR cannot listen` and exit 2 | `--port` / `VALDRADA_PORT` | Another process owns the port; see [Fix port and uv errors](/how-to/fix-port-and-uv-errors) |
 | `ERROR renderer gone` and exit 3 | GPU driver / Chromium flags | The Electron log prints the reason |
-| Time of day does not change | `--time` value | The page applies `day`, `golden`, `dusk`, `night`; other strings are passed through |
+| Time of day does not change | `--time` value; on Omniverse, the `env applied` log and `--no-env` | The page applies `day`, `golden`, `dusk`, `night`; Omniverse applies the core's `env` since M3 (`env applied: preset=… switch_ms=…`) |
 | Core ignores the render radius | `VALDRADA_RENDER_RADIUS`, not the one-R spelling | The renderer's `m1state` `bytes=` and the live actor count change; the core's tile count does not |
 | Renderer opens the wrong stage | `VALDADA_SCENE` and `--scene` | The viewing entrypoint fails if its stage is missing; `kit_host.py` exits non-zero if the renderer's stage cannot be opened |
 | Renderer cannot reach the core | `VALDADA_CORE_HOST` / `VALDADA_CORE_PORT`; host networking | The core log has no `renderer #N` line; the renderer log shows the failure and the process exits non-zero |
@@ -212,8 +219,8 @@ are ordinary methods in the [wire protocol](/reference/wire-protocol); there is 
 
 | Surface | Electron server | Headless core | Omniverse renderer | Unreal launcher |
 |---|---|---|---|---|
-| Flags | 13 | 12 | 23 | 17 plus the Unreal passthrough |
-| Environment fallback | Every flag (`VALDRADA_`, then `BOUNDLESS_`) | None for its own flags; modules read `VALDRADA_*` | Scene, repo, ground labels, label budget, debug depth (`VALDADA_*`) | None documented |
+| Flags | 13 | 12 | 28 | 17 plus the Unreal passthrough |
+| Environment fallback | Every flag (`VALDRADA_`, then `BOUNDLESS_`) | None for its own flags; modules read `VALDRADA_*` | Scene, repo, ground labels, label budget, debug depth (`VALDADA_*`); `VALDRADA_EXPOSURE_API` opts into the per-camera schema | None documented |
 | Config file | None | None | None (Kit's `omniverse.toml` is paths only) | None |
 | Runtime changes | Through the page's API | Through the API | Through the API | Through the API |
 
@@ -224,7 +231,7 @@ are ordinary methods in the [wire protocol](/reference/wire-protocol); there is 
 | API port | `2000` | Server and core |
 | API host | `127.0.0.1` | Use `0.0.0.0` deliberately; there is no authentication |
 | Start position | `40.80955, -73.95905` | W 120th St & Amsterdam Ave |
-| Time of day | `day` | Passed to the page; Omniverse does not apply it |
+| Time of day | `day` | Passed to the page and the core; Omniverse applies the core's `env` (M3) |
 | Quality | `high` | `medium` adds crowd LOD distances |
 | Pedestrians | `photoreal` | `procedural` adds `crowd=0` |
 | Simulation seed | `1` | Core and UE launcher only |

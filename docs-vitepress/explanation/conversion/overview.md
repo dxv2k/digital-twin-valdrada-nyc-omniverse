@@ -141,9 +141,10 @@ Four hard limits are worth stating before the detail:
 3. **Per-instance identity does not exist for PointInstancers.** A semantic label on an instancer labels the
    prototype and its whole instance list; SyntheticData cannot give each tree or hydrant its own instance id. That is
    why road users are per-actor prims and scenery is not.
-4. **The environment is one look.** The protocol carries environment blocks, but this client does not rebuild the
-   stage for day, golden, dusk or night; there is no rain, no lit-window emission and no lamp light. The sky comes
-   from one EXR and the sun from one `/Sun` prim.
+4. **The environment is a runtime layer, not a second export.** Since M3 the live client applies the core's four
+   presets: it repositions the sun, swaps one of four clamped EXRs, aligns the dome, sets the base exposure, meters each
+   camera, and drives lit windows, 64 street lamps and 12 vehicle beams from `env.night`. The stage itself is not
+   rebuilt, rain is parsed and not drawn, and the base materials stay the static export's.
 
 ## How a conversion is checked
 

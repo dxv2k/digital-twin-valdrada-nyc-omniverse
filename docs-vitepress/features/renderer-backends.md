@@ -80,7 +80,7 @@ simulator](/how-to/install-and-start), [How to run the Omniverse renderer](/how-
 |---|---|---|---|---|
 | **Browser three.js** | The authoring and reference client: three.js r185/WebGL2, the whole compiled city in 512 m tiles, in-process traffic and perception | `cd client && npm run dev`, or the Electron server (`server/main.js`) | RGB, depth, semantic, instance, labels; all at the window/server size | Complete for its own world. Not attachable to the headless core: no `render.hello`/`render.state` path. The Electron server exposes the page's API over TCP |
 | **Unreal Engine 5** | Production live renderer, release 0.7.1: cells and 1–8 km far chunks, Nanite, Lumen, virtual shadow maps, hardware ray tracing | `./ValdradaUE.sh` (or `--core-only` / `--renderer-only`) | RGB and depth always; semantic when the material loads; instance and labels for road users; path-traced RGB on request; albedo and normal unannounced | Widest live set. First tick 2.4–2.5 s with RGB and depth at 1280 × 720 (`--quality low`), then 0.14–0.26 s; 52.9 GB installed |
-| **Omniverse Kit** | USD-ecosystem client and second protocol implementation: a static 24-tile block, pooled vehicles, Rocketbox walkers, one cached render product | `kit_host.py` in Isaac Sim 4.5, normally through the container | RGB, depth, semantic, instance, labels | M0–M2 and S4 measured; one sensor group per capture; no streaming, environment presets, trains, lit lenses, rain or albedo/normal. See [The Omniverse renderer](/features/omniverse-renderer) |
+| **Omniverse Kit** | USD-ecosystem client and second protocol implementation: a static 24-tile block, pooled vehicles, Rocketbox walkers, one cached render product | `kit_host.py` in Isaac Sim 4.5, normally through the container | RGB, depth, semantic, instance, labels | M0–M3 and S4 measured; one sensor group per capture; four presets and night emission since M3; no streaming, trains, lit lens refresh, rain or albedo/normal. See [The Omniverse renderer](/features/omniverse-renderer) |
 | **Blender Cycles 4.5** | Offline quality path: renders a recorded take's USD with Cycles and writes frames and depth to disk | `tools/ad` harvest → USD writer → `blender -b` | RGB JPEG and depth, per frame; no labels or instance plane | No API, no tick and no sensor event; the contract is the take folder, not `valdrada.render/0` |
 
 The Cycles route is documented in the repository's `docs/blender-cycles.md`, not on this site: it is the offline
@@ -148,8 +148,9 @@ protocol](/reference/render-protocol); the class table is in [Semantic classes](
 Command-line and environment routes are per client: `--quality`, `--time`, `--pedestrians` and `--res` on the Electron
 server and Unreal launcher; `--host`, `--port`, `--scene`, `--subframes`, `--aa`, `--dlss`, `--no-actors`,
 `--no-walkers`, `--writer`, `--label-source`, `--instance-readout`, `--instance-label-budget`, `--amodal-cuboid`,
-`--renderer-ground-labels` and the cull flags on `kit_host.py`; the harvest, USD and Blender flags in the Cycles
-guide. [Command lines and environment](/reference/cli-and-env) is the full reference (it predates the M2 Omniverse
+`--renderer-ground-labels`, the cull flags and the M3 `--no-env`, `--env-report`, `--exposure-k`,
+`--no-night-emission`, `--night-lights-flag` on `kit_host.py`; the harvest, USD and Blender flags in the Cycles
+guide. [Command lines and environment](/reference/cli-and-env) is the full reference (it now covers the M3 Omniverse
 flags; the host's `--help` and `kit_host.py` source are authoritative for those).
 
 ## Debugging
@@ -184,7 +185,7 @@ Per-tick timing is in `World.last_tick["timing"]`; the renderer's own timing obj
 | Instance + labels | Yes | Road users | Road users (M2) | No |
 | Streaming the whole city | Yes (512 m tiles) | Yes (cells/chunks) | No; static 24-tile block | No; a frozen take |
 | Path-traced RGB | No | Yes (`render_mode='pathtrace'`) | No (raster) | Yes (Cycles) |
-| Day/golden/dusk/night, rain | Yes | Four presets; no rain | One look; no rain | The take's baked light |
+| Day/golden/dusk/night, rain | Yes | Four presets; no rain | Four presets, night emission, per-camera exposure; no rain (M3) | The take's baked light |
 | Attach to the headless core | No | Yes | Yes | No |
 | Several sensor groups per tick | Yes | Yes | One full-rate group | Not applicable |
 | Typical first frame | Page boot, 1–2 min cold | 2.4–2.5 s first tick | Minutes of PSO/MDL compile | Seconds to a minute per frame |

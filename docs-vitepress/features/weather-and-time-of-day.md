@@ -17,7 +17,8 @@ startup with the server's `--time` flag, or at any point with `world.set_weather
 day, golden hour, dusk, night, rain by day and rain by night, with 60 settle ticks after each change. Read left to
 right, top row then bottom: look for the long warm shadows at golden hour, the lit windows and blue-grey sky at dusk,
 the dark sky and window glow at night, then the wet sheen and umbrellas in the two rain panels. This is the original
-project's page renderer, not Valdrada's Omniverse client; the Omniverse gap is shown below the fold.*
+project's page renderer, not Valdrada's Omniverse client; the Omniverse M3 captures are in
+[Omniverse M3 environment: what is applied](#omniverse-m3-environment-what-is-applied).*
 
 ## General features
 
@@ -48,13 +49,15 @@ and the night factor the simulation carries, but there are no pixels to change.
 
 **`World.get_weather()`**
 Returns a fresh `WeatherParameters` describing the server's current answer. This is the effective state, not
-necessarily what a particular renderer draws: Omniverse, for example, reports the new time of day but still draws its
-single daylight stage (M3).
+necessarily what a particular renderer draws: the browser and Unreal apply the preset to their own rig, Omniverse
+applies it from Unreal's sun table (M3), and a headless core only stores it.
 
 **Night factor**
 A derived scalar, not a separate API field: `day` 0, `golden` 0.05, `dusk` 0.55, `night` 1. The browser renderer uses
 it for lit windows and lamp heads and applies the preset's own exposure; the Unreal client writes it into
-`MPC_r1c.Night`, which drives lit windows, lamp heads and headlamps. It is also the `env.night` number a renderer receives.
+`MPC_r1c.Night`, which drives lit windows, lamp heads and headlamps; Omniverse (M3) uses it for the window emissive
+scale, 64 street lamps and 12 beam lights. It is the `env.night` number a renderer receives, and the value is
+authoritative — a page can set it independently of the preset name.
 
 **Renderer `env` block**
 `render.state` and the renderer hello carry `{time_of_day, night, rain, clock}`. `clock` is the closed-form simulation
@@ -69,15 +72,16 @@ also reads `VALDRADA_TIME` through its generic environment fallback. The flag se
 **Rendered weather extras**
 `WeatherParameters` has no cloud, wind, fog, sun-angle or puddle field. The four presets and the rain scalar are the
 entire public weather API. Extra look fields (`fog`, `atmosphere`, `aerial`, `film`, `sun`) exist only in the render
-protocol's replayed-take `env` block; the Unreal client applies them, the Omniverse client does not.
+protocol's replayed-take `env` block. The Unreal client applies all of them; the Omniverse client applies a replay's
+`sun` and `film.Expo`, and logs and ignores the rest (M3).
 
 ## The four presets, and rain
 
 ### Day, golden, dusk and night
 
 The preset table is fixed in `client/src/world/sky.js`; the Unreal client uses the same elevations and azimuths and
-its own exposure scale (the `exposure` column below is the page preset; Unreal rescales it). The numbers below are the
-ones a script can reason about.
+its own exposure scale, and the Omniverse M3 client uses Unreal's table and dome per preset. The `exposure` column
+below is the page preset; Unreal and Omniverse rescale it. The numbers below are the ones a script can reason about.
 
 | Preset | Sun elevation | Sun azimuth | Exposure | Night factor | What changes |
 |---|---:|---:|---:|---:|---|
@@ -126,25 +130,105 @@ values; applying them is a renderer capability.
 |---|---|---|---|
 | three.js / browser page | applied | applied | four lighting presets, night emission, wet streets, rain particles |
 | Unreal 5 `ValdradaRender` | applied | **not drawn** | sun/moon, night MPC, exposure, fog and atmosphere from a replayed take; rain stays dry |
-| Omniverse `valdrada_omni` | **not applied (M3)** | **not drawn (M3)** | one daylight static stage; `set_weather` changes the core's answer, not the image |
+| Omniverse `valdrada_omni` | applied (M3) | **parsed, not drawn** | four presets from Unreal's sun table, per-preset dome, ACES, per-camera auto/manual exposure, lit windows, 64 street lamps and 12 vehicle beam lights; rain stays dry |
 | Headless core, no renderer | stored only | stored only | no pixels; useful for checking the decision and driving a renderer later |
 
-The Omniverse row is the honest gap. `kit_host.py` logs the hello's `time_of_day`, `night` and `rain`, and
-`actors.py` stores the state's `env`, but nothing writes the sun, sky, exposure or materials. The four presets, night
-emission and the moon/cloud extras are M3 work; the parity table records them as **MISSING**.
+The Omniverse row used to be the honest gap. M3 closed it on 2026-12-07: `env.py` applies the preset, the
+night factor, a replay's `sun`/`film.Expo` and the per-camera exposure; `night.py` drives the window emission, the
+street lamps and the vehicle beams from `env.night`. Rain is still parsed and **not drawn** by owner decision — there
+is no wet road, no particle field and no cloud response. The parity table records environment and exposure as
+**PARTIAL**, with the deviations listed under [the M3 section below](#omniverse-m3-environment-what-is-applied).
 
 ![Weather decisions and what each renderer applies](/diagrams/feat-weather-and-time-of-day-backends.svg)
 
 *The whole path of one call: the two fields, the core's validation and `env`, and the three renderer answers. The
-green row applies both time and rain, the orange row applies the four presets but not rain, and the red row stores the
-values without applying either. The preset table at the bottom is the data behind `sky.apply`.*
+green row applies both time and rain, the orange row applies the four presets but not rain, and the Omniverse row now
+applies the presets while it parses rain without drawing it. The preset table at the bottom is the data behind
+`sky.apply`.*
 
-![A daylight frame from our Omniverse client](/img/feat/weather-and-time-of-day-omniverse-day.jpg)
+## Omniverse M3 environment: what is applied
 
-*`out/showcase/rgb_1.png`, view 1 of the 2026-12-05 showcase run (core port 2012, Omniverse Kit, 1280 × 720). Look at
-the hard daylight shadows and the blue sky: this is the only look the Omniverse client serves today. A script can call
-`world.set_weather(time_of_day="night")` against this backend and `get_weather()` will answer `night`, but this image
-will not change. That is the M3 gap, not a script error.*
+The four presets are rendered from Unreal's sun table, not from the browser's exposure scale. Each one selects a sun
+elevation and azimuth, a sun illuminance and colour, one clamped sky EXR, a dome intensity, a base EV and the
+auto-exposure key and clamps.
+
+![The four preset rows as env.PRESETS applies them](/diagrams/m3-presets.svg)
+
+*The numeric master table behind the four frames below. Read the `dome × k` column: golden and dusk carry a measured
+scalar (0.7 and 0.55) because Unreal's sky-light and aerial terms have no Kit counterpart. The `base EV` column is
+`log2(Expo)` from the Unreal film table, and `auto key` is the median-luma target the meter drives toward. The yellow
+box is the honest caveat: the scalar was fitted on one view, and dusk sits on its EV floor.*
+
+![The same avenue at day, golden, dusk and night under the Omniverse M3 presets](/img/m3/m3-presets-2x2.jpg)
+
+*Produced by `check_m3.py` on the 2026-12-07 acceptance run (container `m3fin2`, core port 2220, full `out/usd/scene.usda`,
+one fixed avenue view with three API vehicles and a parked truck, 1280 × 720, AA off). The same camera and scene:
+top-left `day`, top-right `golden`, bottom-left `dusk`, bottom-right `night`. The captions give the night factor and the
+metered EV. Read the sky first, then the windows: dusk has warm windows and lamp heads on, night has them at full
+strength. Notice that night is not a black frame — auto exposure rides at −0.35 EV and lifts the street, which is the
+meter working, not the stage ignoring the preset.*
+
+### Night emission
+
+Night emission is real light, not an emissive-only cheat. Lit windows are a prebuilt overlay of 4,498 emissive facade
+and storefront materials. Street lamps are 64 `SphereLight`s assigned to the 64 lamp heads nearest
+the camera from a 2,728-head manifest; the pick is redone only after a 10 m move or 0.25 s. Vehicle headlamps are 12 `DiskLight`s with a 28° half-angle cone, assigned to the
+nearest visible vehicles whose ATRK lamp mask has the HEAD bit.
+
+![Night with all street lamps off, then only the 64 lamps on](/img/m3/m3-night-lamps-ab.jpg)
+
+*The same night view and fixed exposure, produced by `check_m3.py` (2026-12-07, `m3fin2`). Both panels are the luma
+(Y) plane, so the comparison is brightness only. Left: windows and lamp heads on, all 64 street-lamp lights off.
+Right: the same frame with the lamps on. Lamps lift the frame mean from 19.7 to 32.8 and the pavement within 14 m by
++27.3 luma; the road within 8 m gains only +4.0 because asphalt albedo is about 0.05. This is a soft fill on pavement,
+facades, trees and cars, not a sharp disc under each head.*
+
+![Night RGB crop around the three API vehicles, gamma-lifted](/img/m3/m3-night-beams.jpg)
+
+*`out/spikes/m3/night_rgb.png`, cropped around the three API vehicles and gamma-lifted 0.5 for legibility — the same
+pixels, not a second render. The small bright patches on the road ahead of the taxi, the Lincoln and the Mini are the
+12 vehicle beam lights. The measured gain 9 m ahead is +16.4 / +7.0 / +3.2 luma (nearest vehicle must pass a bar of 3).
+There is no beams-off frame in the run, so this is evidence of the beams' presence, not an A/B measurement of their
+magnitude; the acceptance check measured that gain numerically.*
+
+The night factor, not the preset name, drives emission: `night` 0 / 0.05 / 0.55 / 1 gives window gain
+0 / 0.02 / 0.22 / 0.4, lamps off below 0.06 and beams off below 0.35. That is why golden has no lamp light and dusk has
+55 %. `--no-night-emission` disables all three for an A/B control.
+
+### Exposure
+
+Every capture group meters the **previous** RGB readback, exactly as Unreal's meter does: a stride-4 luma histogram,
+the median, a clamped step toward the preset key, then a camera EV made of the preset base plus the metered term, the
+script's compensation and a zero calibration constant. Kit 106.5 does not register the per-camera exposure schema, so
+the global `/rtx/post/tonemap/exposureTime` is written immediately before each capture's step; captures are serialised
+through one camera, so it is per-camera in effect.
+
+![The exposure metering loop](/diagrams/m3-exposure-loop.svg)
+
+*A capture group's exposure cycle, with the exact formulas and the measured costs at the bottom. Read boxes 2 and 3:
+the meter is a median of every fourth pixel, and the step is zeroed inside a ±0.1 EV dead-band. The orange line is the
+one deliberate deviation from Unreal: gain 1.0 instead of 1.65, because Unreal's gain sits just above the stability
+limit for an 8-bit median and produced a 2-cycle in the probe. Units, keys, clamps and the warm-pass rule are Unreal's.*
+
+The timing block reports `exposure_ev` (the metered term plus compensation, excluding the preset base, as Unreal does),
+`exposure_camera_ev`, `exposure_preset`, `exposure_mode`, `exposure_compensation`, `exposure_median`,
+`exposure_meter_ms`, `exposure_samples`, `exposure_next_ev` and `exposure_path`. A camera cut (more than 3 m or 10°)
+warms the meter with up to four extra step+read+pass cycles before delivery; Unreal uses 16.
+
+### What M3 does not claim
+
+- `dome_k` was fitted on the single acceptance view. Dusk's meter sits on its −1.5 EV floor, so its key and the
+  day > golden > dusk > night ordering pass by construction on that view, not as an independent prediction.
+- Live motion, several night cameras and a held-out second view are not covered. Lamp and beam selection thrashes
+  between cameras more than 10 m apart.
+- The first 10–60 captures after a preset or light change settle through RTX temporal history. The check always waits.
+- The preset switch costs p50 133 ms / max 149 ms, dominated by Kit resyncing 4,498 changed shader prims; the budget
+  was raised from 100 to 250 ms. The meter itself is p50 1.5 / p95 2.1 ms.
+- Vehicle lens refresh after a first draw is still unmeasured. The beams are real lights; the lens emissive is not
+  re-tinted after the actor has been drawn.
+- Streaming (M4) and AgX tone mapping are not built; ACES was the owner's decision. Rain is not drawn.
+- The acceptance run is 33 passed / 0 failed / 3 skipped. The three skips are the two nested regressions and the
+  tick-vs-M2 comparison, which were run separately (`check_m2.py` 30/31, `check_m1_walkers.py` 12/12).
 
 ### Startup versus runtime
 
@@ -198,9 +282,11 @@ is in [command lines and environment](/reference/cli-and-env).
 **Start with `get_weather()`.** It tells you whether the core accepted the call. If it reports the old value, the call
 did not reach the server (check the connection and `bad_weather`) or another client changed it after yours.
 
-**Pixels did not change on Omniverse.** Expected until M3. Check `renderer.log` for the hello line
-`env time_of_day=... night=... rain=...`; `kit_host.py` logs it and then does not use it. Do not spend time on the
-script.
+**Pixels did not change on Omniverse.** First check that the renderer attached with M3 code and that env was not
+disabled: `renderer.log` has `env        : disabled (--no-env)` only when the flag was passed, and every real change logs
+`env applied: ... switch_ms=`. A state whose preset, night and look are unchanged writes nothing, so two `set_weather`
+calls with the same values correctly change nothing. Then wait: RTX temporal history settles a preset or light change
+over roughly 10–60 captures, and the acceptance check always waits 10 warm captures + 12 measured ones.
 
 **Rain is missing on Unreal.** Also expected: the Unreal client applies the time-of-day presets and night materials,
 but it does not draw rain (`docs/ue-client.md`). Rain is a browser-renderer feature today.
@@ -215,9 +301,12 @@ the error comes from `set_weather`. The previous weather stays in force.
 name, its sky has no preset for it. Use one of the four documented strings, or set the condition with
 `set_weather()` after connecting.
 
-**The image is dark but not night.** Check which preset is actually reported, then the renderer's exposure path: the
-Unreal client uses the preset's exposure and the browser renderer meters the frame. On Omniverse the exposure request
-is parsed and ignored, so this is another M3 symptom rather than a weather setting.
+**The image is dark but not night.** Check which preset is actually reported, then the renderer's exposure path. The
+Unreal client uses the preset's exposure and the browser renderer meters the frame. On Omniverse, read the capture's
+timing block: `exposure_preset` must be the requested name, `exposure_mode` must be `auto` for a metered frame, and
+`exposure_camera_ev` is the total. A `manual` camera keeps the preset base and adds only compensation, so a manual
+night camera with a large negative compensation is legitimately dark. If `exposure_preset` stays on the old name, the
+state did not carry the change; see the `env applied` line.
 
 ## Limits and availability
 
@@ -225,10 +314,11 @@ is parsed and ignored, so this is another M3 symptom rather than a weather setti
 
 | Capability | Browser three.js | Unreal 5 | Omniverse | Headless core |
 |---|---|---|---|---|
-| Four time-of-day presets | yes | yes | no (M3) | stores the name |
-| Night windows/lamp heads | yes | yes | no (M3) | night factor only |
-| Rain particles / wet streets | yes | no | no | stores the scalar |
-| Fog, atmosphere, aerial, film from a take | page look | yes | no | pass-through |
+| Four time-of-day presets | yes | yes | yes (M3) | stores the name |
+| Night windows/lamp heads | yes | yes | yes, plus 64 street lamps and 12 vehicle beams (M3) | night factor only |
+| Rain particles / wet streets | yes | no | parsed, **not drawn** | stores the scalar |
+| Fog, atmosphere, aerial, film from a take | page look | yes | `sun` and `film.Expo` only; `fog`/`aerial`/`atmosphere` logged and ignored | pass-through |
+| Per-camera auto/manual exposure and compensation | page keeps its own exposure | yes | yes, with gain 1.0 and 4 warm passes (M3) | groups and forwards the request |
 | Per-degree sun, clouds, wind | no API | no API | no API | no API |
 
 ### Default conditions
@@ -250,9 +340,11 @@ is parsed and ignored, so this is another M3 symptom rather than a weather setti
 appearance, not in the simulation's behaviour.
 :::
 
-::: warning The Omniverse gap is a product gap
-`set_weather()` is a one-line call that silently does nothing visible on Omniverse. If a dataset tier depends on
-dusk or night, it cannot be produced on that backend until M3; check the renderer's look before recording.
+::: warning Omniverse night is not a pixel match for the browser or Unreal
+M3 applies the four presets and real night lights, but the dome scalar was fitted on one view, the beams are a uniform
+28° cone rather than the browser's photometric wedge, and daylight/night ordering passes on that view by construction
+for dusk. Check the renderer's `env applied` line and the captured frame before recording a tier that depends on
+dusk/night; the look is credible, not a proven reproduction. Rain is parsed but not drawn on Omniverse or Unreal.
 :::
 
 ::: warning Startup names are not validated
@@ -267,6 +359,6 @@ but it runs later.
 - [Command lines and environment](/reference/cli-and-env) for `--time` and `VALDRADA_*` variables.
 - [The render protocol](/reference/render-protocol) for the `env` block a renderer receives.
 - [Rendering clients](/explanation/rendering-clients) for which client owns which look.
-- [Omniverse status and risks](/explanation/omniverse-status-and-risks) for the M3 gap and its acceptance.
+- [Omniverse status and risks](/explanation/omniverse-status-and-risks) for the M3 acceptance and its unguarded edges.
 - [How to capture RGB, semantic and depth](/how-to/capture-rgb-semantic-depth) for the capture loop that a weather
   change must be followed by.

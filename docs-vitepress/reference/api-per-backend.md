@@ -98,7 +98,7 @@ member's result is identical on all three backends; "camera" points at the secti
 | `Client` | `Client(host="127.0.0.1", port=2000, timeout=120.0, worker_threads=0)`; `set_timeout`, `get_client_version`, `get_server_version`, `get_server_info`, `wait_until_ready(timeout=300)`, `get_world`, `close`, context manager | `get_server_version` and `get_server_info` differ; `worker_threads` is accepted and ignored on every backend |
 | `World` | `get_settings`, `apply_settings`, `tick(seconds=None, raise_on_sensor_error=False)`, `wait_until_loaded(timeout=180)`, `get_snapshot`, `get_map`, `get_spectator`, `get_blueprint_library`, `spawn_actor`, `try_spawn_actor`, `get_actors(filter=None)`, `get_actor(id)`, `start_take`, `stop_take`, `get_weather`, `set_weather`, `set_ambient_traffic`, `get_ambient_traffic`, `get_traffic_light_state`, `get_semantic_classes`; `last_tick` | `tick` timing shape, `wait_until_loaded`, `set_weather` visual effect differ; the rest is shared `bridge.js` |
 | `WorldSettings` | `synchronous_mode=True`, `fixed_delta_seconds=0.05` | SERVED |
-| `WeatherParameters` | `time_of_day="day"`, `rain=0.0`; presets `Day`, `Golden`, `Dusk`, `Night`, `RainyDay`, `RainyNight` | State SERVED; visual application differs (`set_weather`) |
+| `WeatherParameters` | `time_of_day="day"`, `rain=0.0`; presets `Day`, `Golden`, `Dusk`, `Night`, `RainyDay`, `RainyNight` | State SERVED; visual application differs (`set_weather`): all three apply the four presets, only the page draws rain |
 | `ActorBlueprint` | `id`, `tags`, `has_tag`, `has_attribute`, `get_attribute`, `set_attribute`, `attributes` | Camera attributes differ; vehicle/walker attributes SERVED |
 | `BlueprintLibrary` | iteration, `len`, indexing, `find(id)`, `filter(pattern)` | SERVED |
 | `Actor` | `id`, `type_id`, `parent`, `attributes`, `bounding_box`, `is_alive`; `get_transform`, `get_location`, `set_transform`, `set_location`, `get_velocity`, `get_speed`, `set_target_velocity`, `destroy` | SERVED |
@@ -183,7 +183,7 @@ On `0.1.x` the tick returned and the sensor simply never delivered.
 | API surface | Browser / Electron | UE5 | Omniverse | Behaviour and evidence |
 |---|---|---|---|---|
 | `get_weather()` | SERVED | SERVED | SERVED | Returns the stored `{time_of_day, rain}` (`bridge.js:1193`). |
-| `set_weather(WeatherParameters)` | SERVED (visual) | SERVED (visual) | **NOT SERVED** (state only) | Page: `sky.apply` changes the sun/sky and `weather.set` the rain (`bridge.js:1188-1192`; `world.py:347-348`). UE: `ApplyEnv` repositions the sun/moon, swaps the time-of-day look, drives night emission, fog, atmosphere, film and skylight (`ValdradaClient.cpp:391-486`; `ValdradaActors.cpp:311`). Omniverse: the env is parsed and logged, never applied (`kit_host.py:79-95`; `OV/actors.py:215-216`). Rain is drawn by the page only; UE and Omniverse do not draw it (`docs/ue-client.md:157`). |
+| `set_weather(WeatherParameters)` | SERVED (visual) | SERVED (visual) | SERVED (visual, M3) | Page: `sky.apply` changes the sun/sky and `weather.set` the rain (`bridge.js:1188-1192`; `world.py:347-348`). UE: `ApplyEnv` repositions the sun/moon, swaps the time-of-day look, drives night emission, fog, atmosphere, film and skylight (`ValdradaClient.cpp:391-495`). Omniverse: `EnvApplier` writes the preset sun/dome/base EV, `night.py` drives windows, 64 street lamps and 12 beams, and the exposure hook meters each camera (`OV/env.py`, `OV/night.py`; README_M3.md). Rain is drawn by the page only; UE and Omniverse parse it and do not draw it (`docs/ue-client.md:157`). |
 | `get_traffic_light_state(heading)` | SERVED | SERVED | SERVED | One 40 s cycle: NS green 0–15, yellow to 18, all red to 20; EW green 20–35, yellow to 38 (`bridge.js:1093-1105`). Lenses are unlit in UE and Omniverse; the query is simulation data. |
 | `set_ambient_traffic(vehicles, walkers)` | SERVED | SERVED | SERVED | Defaults 620 vehicles / 520 walkers; API actors are never counted or removed; `0` empties the streets (`bridge.js:1106-1120`; `world.py:350-356`). UE and Omniverse draw the resulting state through their pools; the page draws them in-process. |
 | `get_ambient_traffic()` | SERVED | SERVED | SERVED | Targets plus `vehicles_now` / `walkers_now` (`bridge.js:1195`). |
@@ -233,8 +233,8 @@ listening camera, else the first RGB camera, else the spectator (`bridge.js:504-
 | `sensor_tick` (seconds, default 0 = every tick) | SERVED | SERVED | SERVED | Due check and async retry are in the shared bridge (`bridge.js:655-661,688-710`). |
 | `amodal` (int, default 0) | PARTIAL (true amodal) | PARTIAL (road users alone) | PARTIAL (off by default) | Page: the N largest objects of the amodal classes are re-rendered alone, so the amodal box/area includes everything that hid them, and `occlusion = 1 - visible/amodal`; the blueprint documents about 5 ms per measured object (`segRender.js:1528-1562`; `world.py:50-60`). UE: the instance pass draws the road users' id copies with the scene hidden; road users still occlude each other (`ValdradaCapture.cpp:463-467,468-520`). Omniverse: no amodal fields at all unless the host runs `--amodal-cuboid`; then the box is the union of visible pixels and the projected 3D cuboid, not a rendered second pass (`labels.py:25-31,481-520`). `ObjectLabel.amodal_bbox`/`occlusion` are `None` when absent. |
 | `min_pixels` (default 30) | SERVED | SERVED | SERVED | Rows smaller than this are dropped; all backends compare against visible pixel count, not amodal (`segRender.js:1517-1519`; `ValdradaCapture.cpp:522-523`; `labels.py:481`). |
-| `exposure_mode` (`"auto"`/`"manual"`, RGB only) | **NOT SERVED** | SERVED | **NOT SERVED** | The page stores the attribute but its own frame keeps a fixed exposure (`bridge.js:357-360`). UE meters median luma toward the time-of-day key, with clamps and compensation (`ValdradaCapture.cpp:432-462`). Omniverse parses `exposure` in the request and never uses it (`capture.py:490-595`; `protocol.py:92`). |
-| `exposure_compensation` (EV, RGB only) | **NOT SERVED** | SERVED | **NOT SERVED** | Same path; UE adds it to the camera EV (`ValdradaCapture.cpp:439-440,315`). |
+| `exposure_mode` (`"auto"`/`"manual"`, RGB only) | **NOT SERVED** | SERVED | SERVED (M3) | The page stores the attribute but its own frame keeps a fixed exposure (`bridge.js:357-360`). UE meters median luma toward the time-of-day key, with clamps and compensation (`ValdradaCapture.cpp:432-462`). Omniverse applies Unreal's meter per capture group and writes the global tonemap exposure (`OV/env.py:495-625`; README_M3.md §2.2), with gain 1.0 and a ±0.1 EV dead-band. |
+| `exposure_compensation` (EV, RGB only) | **NOT SERVED** | SERVED | SERVED (M3) | Same path; UE adds it to the camera EV (`ValdradaCapture.cpp:439-440,315`), and Omniverse adds it in both auto and manual modes and reports `exposure_camera_ev`. |
 | `render_mode` (`"raster"`/`"pathtrace"`) | **NOT SERVED** | **NOT SERVED** | **NOT SERVED** | Advertised by the blueprint library but dropped by `spawnSensor()` on every backend, so the capture path never sends `mode` (`bridge.js:102-103,339-363`; warning in [Python API: Sensors](/reference/python-api/sensors)). The UE protocol handler does support `mode="pathtrace"` if a caller sends it (`ValdradaCapture.cpp:61-67`); the Python API cannot. |
 | `samples_per_pixel` (default 64) | **NOT SERVED** | **NOT SERVED** | **NOT SERVED** | Same dropped attribute; UE would clamp `spp` to `1..4096` if present (`ValdradaCapture.cpp:68-70`). |
 | `Sensor.listen(callback)` | SERVED | SERVED | SERVED | Callback runs on the transport reader thread, before the producing tick returns (`actors.py:162-171`). On a core with no renderer, `sensor.listen` itself fails `needs_renderer` (`core/api/session.mjs:152-156`). |
@@ -336,7 +336,7 @@ not (`README_M2.md`). The earlier conformance matrix in `README_conformance.md` 
 | Trains | Drawn by the page's sim | Drawn rigid, no class or id | Not drawn | `ValdradaActors.cpp:430-454`; `pools.py:381` |
 | Ambient vehicles/walkers | Drawn in-page | Drawn through pools | Drawn through USD/Fabric pools | `bridge.js:1106-1120`; `pools.py`; `walker_pool.py` |
 | Signal lenses | Animated from the phase clock | Not lit (the bytes are read only to skip signal records) | Not lit (bytes decoded but no prim driven) | `client/src/sim/signals.js:1-60`; `ValdradaActors.cpp:430`; `tools/usd/omniverse/valdrada_omni/actors.py:69-77` |
-| Night look | Page sky/weather | Four presets, night emission, moon, fog | One day look; env not applied | `ValdradaClient.cpp:391-547`; `scene.py:406-465` |
+| Night look | Page sky/weather | Four presets, night emission, moon, fog | Four presets, per-preset dome, sun/moon, night windows plus 64 street lamps and 12 beams, auto/manual exposure (M3) | `ValdradaClient.cpp:391-547`; `OV/env.py`; `OV/night.py`; README_M3.md |
 
 ## Behaviours that differ for a script author
 
@@ -354,13 +354,16 @@ not (`README_M2.md`). The earlier conformance matrix in `README_conformance.md` 
    the scene is hidden but road users still occlude each other. Omniverse: no amodal fields at all unless the host
    enables `--amodal-cuboid`, and then they are a projected 3D cuboid, not a rendered extent. `amodal_bbox`/`occlusion`
    are `None` when absent.
-5. **`exposure_mode` and `exposure_compensation` only work on UE.** The page and Omniverse accept the attributes and
-   ignore them silently.
+5. **`exposure_mode` and `exposure_compensation` work on UE and, since M3, Omniverse.** The page accepts the attributes
+   but keeps its own fixed exposure. Omniverse's meter uses gain 1.0 and a ±0.1 EV dead-band, reports the result in the
+   capture's timing block, and warms four passes on a cut (Unreal uses 1.65 and 16).
 6. **`render_mode="pathtrace"` and `samples_per_pixel` do nothing through the Python API on any backend.** The
    blueprint library advertises them; `spawnSensor()` drops both keys, so the capture never asks for a path trace. UE's
    protocol handler supports `mode`/`spp` if another client sends them.
-7. **`set_weather` changes the image only on the page and UE.** Omniverse stores the time of day and rain and applies
-   neither; `night` stays day-lit. Rain is drawn only by the page.
+7. **`set_weather` changes the image on all three live backends, with different scope.** Page: presets, night emission and
+   rain. UE: presets, night materials, fog/atmosphere/film from a take; no rain. Omniverse since M3: presets, night
+   windows/lamps/beams, `sun` and `film.Expo` from a take; no rain, no fog/aerial/atmosphere. The presets are four
+   discrete looks, not a continuous sun path.
 8. **`wait_until_loaded()` is not a coverage guarantee on Omniverse.** The Kit host answers `pending: 0` for every load
    set, so the call returns with the core's ring in while the stage remains the static 24-tile block.
 9. **`get_server_version()` is not the API version.** It is `0.6.1` on the Electron page and `0.1.0` on the core;

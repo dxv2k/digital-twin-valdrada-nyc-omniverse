@@ -644,22 +644,24 @@ sources into Unreal assets at build time, so its per-subject handling is:
 | `/Cam` | 18 mm focal, clip 0.5..20,000 m, look-at (960,140,−2780)→(1100,5,−2950) | `compose_scene.py:51-53` |
 | `/Sun` | DistantLight, intensity 3.0, exposure 8.3, angle 1.2°, rotateXYZ(−50,30,0) | `compose_scene.py:54-55` |
 | `/Sky` | DomeLight intensity 600; Kit's RTX renderer ignores this prim | `compose_scene.py:56` |
-| sky EXR | 2048x1024, HDR values clamped to 20, sun handled separately | `hdr_to_exr.py:1-30` |
+| sky EXR | 2048x1024, HDR values clamped to 20; M3 adds four preset EXRs (`partly_cloudy`, `golden`, `dusk`, `night_glow`) with azimuth sidecars | `hdr_to_exr.py:1-30`; `sky_presets.py` |
 | Kit `/Env` | DomeLight intensity 1500, color (1.0,0.93,0.82), texture latlong | `scene.py:513-526` |
 | Kit sun | same values as `/Sun`, color (1.0,0.92,0.80) | `scene.py:527-534` |
 | RTX | ACES tonemap (`/rtx/post/tonemap/op=6`), AO on 150 m, fog off, AA off, DLSS off | `scene.py:536-547` |
+
+These are the static export's and the M0–M2 client's values. With env enabled, M3 overrides `/Sun`, `/Env`, the base EV and the per-camera exposure at runtime; only a `--no-env` host keeps the table below verbatim.
 
 ### 10.2 Environment fields
 
 | Field | Source | Live Omniverse | Static export | UE5 |
 |---|---|---|---|---|
-| `time_of_day` | `render.state.env` | only logged (`kit_host.py:93-95`); no USD change | fixed sun, no time change | preset table: day 42/128 sunK 2.5 expo 1.0; golden 15/205/4.0/1.2414; dusk −3/262/1.0/1.4; night −14/280/1.0/1.5523 (`ValdradaClient.cpp:44-53`) |
-| `night` | `env.night` 0..1 | only logged | not converted (no window emission) | `MPC_r1c.Night` scalar (`ValdradaClient.cpp:421-429`) |
-| `rain` | `env.rain` | only logged | not converted | not applied in the code read |
+| `time_of_day` | `render.state.env` | applied: `env.PRESETS` repositions the sun, swaps one of four clamped EXRs and sets the base EV (`env.py`; M3) | fixed sun, no time change | preset table: day 42/128 sunK 2.5 expo 1.0; golden 15/205/4.0/1.2414; dusk −3/262/1.0/1.4; night −14/280/1.0/1.5523 (`ValdradaClient.cpp:44-53`) |
+| `night` | `env.night` 0..1 | applied: window emissive scales, 64 street lamps and 12 beams (`night.py`; M3) | overlay layer `out/usd/night/block_night.usda`, not in the base tiles | `MPC_r1c.Night` scalar (`ValdradaClient.cpp:421-429`) |
+| `rain` | `env.rain` | parsed, recorded, **not drawn** | not converted | not applied in the code read |
 | `clock` | `env.clock` | not read | not converted | not read |
-| `sun` object | recorded take env | not read | not converted (fixed `/Sun`) | applies direction/intensity/color when present (`ValdradaClient.cpp:448-489`) |
-| `film`/`aerial`/`fog`/`atmosphere` | take env | not read | not converted | applied when present (`ValdradaClient.cpp:448-489`) |
-| `exposure` | capture request | not applied to the camera (RGB metering handled by Kit) | n/a | manual exposure via film MPC (`ValdradaClient.cpp:356-365`) |
+| `sun` object | recorded take env | applied: direction/intensity (×136 to Kit lux)/colour; direction kept when omitted (M3) | not converted (fixed `/Sun`) | applies direction/intensity/color when present (`ValdradaClient.cpp:448-489`) |
+| `film`/`aerial`/`fog`/`atmosphere` | take env | `film.Expo` applied as the base EV; the other film keys, `fog`, `aerial`, `atmosphere` and `skylight_realtime` are logged once and ignored (M3) | not converted | applied when present (`ValdradaClient.cpp:448-489`) |
+| `exposure` | capture request | applied per group by `ExposureController`: auto/manual, compensation, global tonemap write (M3) | n/a | manual exposure via film MPC (`ValdradaClient.cpp:356-365`) |
 | `view` camera | state env | not read; captures use their own camera | `/Cam` only | applied to the view camera (`ValdradaClient.cpp:435-441`) |
 
 ### 10.3 Semantic labels
@@ -714,7 +716,7 @@ stable key (`pools.py:495-513`; `walker_pool.py:490-510`).
 | live livery kinds | paint white, livery material bound when present | the prototype keeps the baked livery texture as an unbound material; `_bind_paint_material` binds it when the add colour is white (`pools.py:515-537`) |
 | live trains | **not drawn** | 72-byte records decode, no train pool |
 | live signal state | **not drawn** | bytes decode; no signal prims |
-| live environment | **not applied** | env is logged; sun/sky are static |
+| live environment | **applied since M3** | four presets, sun/moon, domes, exposure and night emission; rain and the env clock are not applied |
 | native USD instancing | none | `instanceable=False` on pooled prims; PointInstancer prototypes only |
 | UE fleet import tooling | **UNKNOWN** in this repo | UE loads `/Game/Client/Fleet/SM_<kind>`; the importer that creates those assets is not under `tools/` |
 

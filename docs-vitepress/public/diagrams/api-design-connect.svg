@@ -70,5 +70,5 @@
 <text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="707" font-size="13" fill="#1f2328">amodal true only under --amodal-cuboid; off by default</text>
 <text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="725" font-size="13" fill="#1f2328">always tier high; no --quality switch reaches the hello</text>
 <text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="743" font-size="13" fill="#1f2328">declares 3840 x 2160 and rejects larger captures</text>
-<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="761" font-size="13" fill="#1f2328">render_mode and exposure are parsed and ignored</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="761" font-size="13" fill="#1f2328">render_mode is parsed and ignored; exposure is metered per camera (M3)</text>
 </svg>

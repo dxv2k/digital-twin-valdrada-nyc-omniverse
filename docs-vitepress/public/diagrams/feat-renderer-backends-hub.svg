@@ -43,8 +43,8 @@
 <text x="394" y="454" font-size="16" font-weight="700" fill="#9a3412">Omniverse Kit</text>
 <text x="394" y="476" font-size="13" fill="#374151">kit_host.py · Isaac Sim 4.5, headless · RGB · depth · semantic · instance · labels</text>
 <text x="394" y="497" font-size="13" fill="#1f2937">one sensor group per capture; one cached render product</text>
-<text x="394" y="521" font-size="13" fill="#9a3412">Second protocol implementation and USD client: a static 24-tile block, Rocketbox walkers, no streaming and no</text>
-<text x="394" y="540" font-size="13" fill="#9a3412">environment presets yet. Its GUI viewing path is a separate product and does not attach to the core.</text>
+<text x="394" y="521" font-size="13" fill="#9a3412">Second protocol implementation and USD client: a static 24-tile block, Rocketbox walkers, no streaming.</text>
+<text x="394" y="540" font-size="13" fill="#9a3412">Four presets and night emission since M3. Its GUI viewing path is separate and does not attach to the core.</text>
 
 <rect x="378" y="598" width="798" height="144" rx="9" fill="#f5f3ff" stroke="#b9a5e3" stroke-width="1.4"/>
 <text x="394" y="624" font-size="16" font-weight="700" fill="#5b21b6">Blender Cycles</text>

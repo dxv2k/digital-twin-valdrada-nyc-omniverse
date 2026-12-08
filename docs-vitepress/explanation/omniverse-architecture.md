@@ -366,7 +366,7 @@ status vocabulary and the evidence come from `docs/specs/omniverse-ue5-parity.md
 ![Side-by-side comparison of the Unreal 5 plugin and the Omniverse Kit client, row by row, with parity status](/diagrams/omni-vs-ue5.svg)
 
 *What to notice: the link, state decode and tick lifecycle are at parity; the capture model is deliberately different;
-the large gaps are environment, streaming and coverage, not the transport. The status vocabulary is the parity spec's:
+the large gaps are streaming and coverage, plus the environment residuals, not the transport. The status vocabulary is the parity spec's:
 PARITY, PARTIAL, MISSING, DIFFERENT-BY-DESIGN, UNKNOWN.*
 
 The protocol seam is genuinely shared. Both clients parse the same framing, answer `render.hello` with their served
@@ -382,15 +382,18 @@ The price is that amodal is a projected cuboid, not a rendered occluder-free pas
 
 The parity spec's largest functional gap — instance and labels — has closed with M2 since that revision. The client
 now serves all five outputs, maps UIDs to actor roots, emits session-sequential label ids, preserves API ids in keys,
-and builds the full labels block. It is still PARTIAL rather than PARITY: the measured capture cost rises by about 116 ms, the visible box against
+and builds the full labels block. It is still PARTIAL rather than PARITY: the measured capture cost rises by 124.9 ms (true p95), the visible box against
 an independently projected kind cuboid is 0.61 for a taxi and 0.54 for a walker (a 0.8 bar assumed mesh ≈ box, which is
 false for these kinds), four of six actors were occluded or truncated by core-owned parked actors in the review run's
 view, and amodal is geometric.
 A label-only group now works; the cost target does not.
 
-Environment is the clearest MISSING. Unreal has four time-of-day presets, a night MPC, exposure metering, fog,
-atmosphere and a skylight; Omniverse has one daylight look, a static sky EXR, ACES and no applied environment fields.
-`world.set_weather(time_of_day=...)` changes nothing on this backend. Exposure is parsed and ignored. M3 is not built.
+Environment is PARTIAL since M3. Unreal has four time-of-day presets, a night MPC, exposure metering, fog, atmosphere
+and a skylight; Omniverse now applies the same four presets from Unreal's sun table, one clamped sky EXR per preset, a
+sun and a moon, ACES, Unreal's exposure meter per camera, and night emission from `env.night` (windows, 64 street lamps,
+12 vehicle beams). It does not draw rain and it ignores the replay's `fog`/`aerial`/`atmosphere`; the dome scalar for
+golden and dusk was fitted on one checked view, so the look is credible rather than a proven reproduction.
+`world.set_weather(time_of_day=...)` changes the image and the capture's timing block reports the exposure state.
 
 Coverage is DIFFERENT-BY-DESIGN at the product level. Unreal streams 128 m cells and L4–L6 chunks and can follow a
 route across the five boroughs; Omniverse opens one static 24-tile block and a fixed far ring, and answers `render.load`
@@ -425,9 +428,9 @@ project a second implementation of `valdrada.render/0` and a USD-native path int
 synthetic-data tooling.
 
 It is not a city-scale renderer, a weather simulator, a path tracer or a multi-group production renderer yet. The
-block is fixed, the look is one daylight look, two full-rate products do not share a render, the semantic UID table
+block is fixed, the environment is a fitted four-preset set with no rain or dynamic sky, two full-rate products do not share a render, the semantic UID table
 caps labelled instances, and a cold PSO/MDL cache can cost minutes. Those are milestone and product decisions, not
-mysteries: M3 is environment, M4 is streaming, M5 is hardening, M6 is options; the definitions are section 8.2 of
+mysteries: M4 is streaming, M5 is hardening, M6 is options; the definitions are section 8.2 of
 `docs/specs/omniverse-renderer-proposal.md`. The design reasons are in
 [Why the Omniverse backend is built this way](/explanation/omniverse-design); the measured status and the open risks
 are in [Omniverse status and open risks](/explanation/omniverse-status-and-risks); the exact numbers are collected in

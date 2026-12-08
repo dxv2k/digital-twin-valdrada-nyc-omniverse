@@ -33,13 +33,18 @@ transport, renderer capture and reply; a capture row measures only the renderer'
 | M0 + core ground fill | same scene, vehicles drawn, core fills ground, depth added to every semantic capture | 100 | 1,276 ms | 2,806 ms | 2026-12-04, `README_M0.md` |
 | M1 vehicles | one group, `rt_subframes 1`, AA off, 634 live / 467 parked, frustum cull on | 200 | 216 ms | 334 ms | 2026-12-04, `README_M1.md` |
 | M1 walkers | 150 ambient + one API walker, vehicles also on | 220 | 184.2 ms | 185.8 ms | 2026-12-04, `README_M1_walkers.md` |
+| M3 environment | four presets, three API vehicles + parked truck, one fixed avenue view, rgb+semantic+depth, includes preset-switch ticks | 88 | 1,006 ms | 1,147 ms | 2026-12-07, `check_m3.py`, `README_M3.md` |
+| M3 walkers | 150 ambient + one API walker, emission on | 220 | 199.0 ms | 201.0 ms | 2026-12-07, `check_m1_walkers.py`, `README_M3.md` |
+| M3 walkers, emission off | same scene, `--no-night-emission` (earlier session) | 220 | 189.3 ms | 190.6 ms | `README_M3.md` §5.2 |
 | S1 capture loop | spike stage, 300 vehicle refs, one product, AA off, `rt_subframes 2` | 100 | 123.9 ms | 131.1 ms | `s1_report.md` §2 |
 | S3 write loop | 2,650 Fabric Sets + step + RGB readback, no core | 1,000 | 94.7 ms | 97.8 ms | `s3_report.md` §9.2 |
 | S4 walker loop | 150 walkers, small stage, joint writes + step + readback | 600 | 105.6 ms | 113.9 ms | `s4_report.md` §4 |
 
-Acceptance tallies: M0 baseline **9/9**, M0 with core ground fill **8/9**, M1 vehicles **9/11**, M1 walkers **12/12**;
-host checks: M1 vehicles **15/15**, M1 walkers **20/20**. The failed M0 check is the 250 ms p95 bar; the two failed M1
-checks are the 250 ms p95 bar and the paint probe's pixel comparison.
+Acceptance tallies: M0 baseline **9/9**, M0 with core ground fill **8/9**, M1 vehicles **9/11**, M1 walkers **12/12**,
+M2 **30/31**, M3 **33 passed / 0 failed / 3 skipped** (the three skipped are the two nested regressions and
+the tick-vs-M2 line, run separately); host checks: M1 vehicles **15/15**, M1 walkers **20/20**, M3 env **24/24**. The failed
+M0 check is the 250 ms p95 bar; the two failed M1 checks are the 250 ms p95 bar and the paint probe's pixel comparison;
+the failed M2 check is the +30 ms instance-cost target (+124.9 ms true p95).
 
 The M0 ground-fill row includes the fill: **1,504 ms for 530,740 filled pixels** on the first tick; the first tick was
 28,180 ms (its first capture step 14.5 s). After warm-up the renderer's capture was 157 ms (step 140 ms). The check's
@@ -48,6 +53,46 @@ The M0 ground-fill row includes the fill: **1,504 ms for 530,740 filled pixels**
 M1 vehicles: the check's 250 ms p95 bar fails at 334 ms; the owner accepted 334 ms on 2026-12-04. A smaller core region
 (`VALDRADA_RENDER_RADIUS=120` requested, but the check exported a misspelt variable so the 300 m default applied; unverified, 60 ticks) left the actor set at 634 and the state block at 31.4 KiB, with tick p50 219 ms,
 p95 287 ms (not comparable with the 200-tick run).
+
+## M3 environment
+
+Preset metrics from `check_m3.py` (2026-12-07, container `m3fin2`, core port 2220, full `out/usd/scene.usda`, one fixed
+avenue view with three API vehicles and a parked truck, 1280 × 720, AA off, `rt_subframes 2`). Percentiles are true;
+the first M3 run passed 0.5/0.95 to `np.percentile` and is superseded.
+
+| Preset | Median Y | Mean Y | Metered EV | Key error (luma) |
+|---|---:|---:|---:|---:|
+| day | 39.3 | 63.4 | +0.540 | +1.1 |
+| golden | 35.0 | 51.5 | −1.476 | +1.8 |
+| dusk | 24.2 | 35.3 | −1.500 (min clamp) | +1.3 |
+| night | 15.6 | 30.7 | −0.350 | +0.4 |
+
+Ordering (median) 39.3 > 35.0 > 24.2 > 15.6 with gaps 4.4 / 10.6 / 8.6; mean 63.4 > 51.5 > 35.3 > 30.9.
+
+| Measurement | Value | Condition / source |
+|---|---:|---|
+| meter step (histogram + median) | p50 1.5 ms / p95 2.1 ms | 1280 × 720, stride-4 sample; budget 3 ms; `README_M3.md` §5.1 |
+| preset switch | p50 133 ms / max 149 ms | 4,498 changed shader prims; budget 250 ms (the 100 ms bar fails) |
+| emission switch | p50 121 ms / p95 137 ms | budget 250 ms |
+| night overlay append | 1.5 s | stage open, once |
+| lamp/beam update per capture | p50 2.2 / p95 2.7 ms | night, one camera; budget 20 ms |
+| meter replay error | 0.000 EV | recorded EV/median series; convergence < 0.25 EV |
+| 24-tick EV trace | last 12 EVs range 0.000, 0 direction flips | no sustained 2-cycle |
+| camera-cut first delivered EV | 1.66 = final 1.66 | 3 warm passes on this cut |
+| +1 EV / −1 EV | 2.0× / 0.47× | day, manual |
+| auto exposure, lit / dark camera | EV +0.50 / +1.66 | day |
+| night readability | p05 1.2, p50 15.6, p95 106.6, p99 177.8; fraction ≥ 40 = 0.269, ≥ 180 = 0.0084 | fixed view |
+| rainy vs dry frame difference | 0.65 mean vs 0.83 same-view noise floor | night, manual exposure; rain undrawn |
+| lamp A/B frame mean | off 19.7 → lamps 32.8 | fixed exposure, luma plane |
+| pavement within 14 m of a lamp | +27.3 luma | lamps on vs off |
+| road within 8 m of a lamp | +4.0 luma | asphalt albedo ≈ 0.05 |
+| nearest vehicle beam, 9 m ahead | +16.4 luma (taxi), +7.0 (Lincoln), +3.2 (Mini) | bar 3 on the nearest vehicle |
+| window pixels at night | 6.0 % of building pixels at Y ≥ 150 | lamps/beams off frame |
+
+`check_env_host.py` (host, `usd-core` + stub `carb`) passes **24/24**: Unreal-unit sun, direction kept when omitted,
+look precedence and re-application on a preset change, `film.Expo`, omitted fields keeping previous values, no-op
+detection, moon at 45°, the dome scalar, edit-target restoration after an exception, stable lamp slots, lights-off
+writing nothing, and the beam origin from the bbox. It was not run against a real replay in Kit.
 
 ## Where an M1 vehicle tick goes
 

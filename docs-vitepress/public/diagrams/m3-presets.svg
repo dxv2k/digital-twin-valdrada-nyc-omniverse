@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 640" width="1160" height="640" role="img" aria-labelledby="t d">
+  <title id="t">The four M3 environment presets as applied by the Omniverse client</title>
+  <desc id="d">Rows for day, golden, dusk and night with night factor, sun elevation and azimuth, sun illuminance, sun colour, dome texture and intensity, preset base EV, auto-exposure key and EV clamp. Values come from env.PRESETS and README_M3.md section 1.2.</desc>
+  <rect width="1160" height="640" fill="#f6f8fa"/>
+
+  <text x="40" y="44" font-family="Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#1f2328">The four environment presets, as applied</text>
+  <text x="40" y="70" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#57606a">Omniverse M3: Unreal's sun table, one dome per preset, ACES, and a per-camera meter. Source: <tspan font-family="Courier New, monospace">env.PRESETS</tspan>, README_M3.md §1.2.</text>
+
+  <g font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#ffffff">
+    <rect x="40" y="96" width="104" height="34" fill="#24292f"/>
+    <rect x="144" y="96" width="62" height="34" fill="#24292f"/>
+    <rect x="206" y="96" width="96" height="34" fill="#24292f"/>
+    <rect x="302" y="96" width="94" height="34" fill="#24292f"/>
+    <rect x="396" y="96" width="126" height="34" fill="#24292f"/>
+    <rect x="522" y="96" width="174" height="34" fill="#24292f"/>
+    <rect x="696" y="96" width="96" height="34" fill="#24292f"/>
+    <rect x="792" y="96" width="78" height="34" fill="#24292f"/>
+    <rect x="870" y="96" width="90" height="34" fill="#24292f"/>
+    <rect x="960" y="96" width="160" height="34" fill="#24292f"/>
+  </g>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#ffffff">
+    <text x="52" y="112">preset</text>
+    <text x="152" y="112">night</text>
+    <text x="214" y="112">elev / azim</text>
+    <text x="310" y="112">sun lux</text>
+    <text x="404" y="112">sun colour (lin.)</text>
+    <text x="530" y="112">dome texture (*.exr)</text>
+    <text x="704" y="112">dome × k</text>
+    <text x="800" y="112">base EV</text>
+    <text x="878" y="112">auto key</text>
+    <text x="968" y="112">auto EV clamp</text>
+  </g>
+
+  <!-- day -->
+  <rect x="40" y="130" width="1080" height="64" fill="#ffffff"/>
+  <rect x="40" y="130" width="6" height="64" fill="#1a7f37"/>
+  <text x="52" y="154" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328">day</text>
+  <text x="52" y="174" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#57606a">sun visible</text>
+  <text x="152" y="160" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.00</text>
+  <text x="214" y="160" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">42° / 128°</text>
+  <text x="310" y="160" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">945.6</text>
+  <text x="404" y="160" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">1.00, 0.97, 0.93</text>
+  <text x="530" y="160" font-family="Courier New, monospace" font-size="11.5" fill="#1f2328">partly_cloudy_clamped</text>
+  <text x="704" y="160" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">1.0</text>
+  <text x="704" y="178" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#57606a">1500</text>
+  <text x="800" y="160" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.0000</text>
+  <text x="878" y="160" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.15</text>
+  <text x="968" y="160" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">−2 … +3</text>
+
+  <!-- golden -->
+  <rect x="40" y="194" width="1080" height="64" fill="#fbf7ef"/>
+  <rect x="40" y="194" width="6" height="64" fill="#bf8700"/>
+  <text x="52" y="218" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328">golden</text>
+  <text x="52" y="238" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#57606a">sun visible</text>
+  <text x="152" y="224" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.05</text>
+  <text x="214" y="224" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">15° / 205°</text>
+  <text x="310" y="224" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">941.0</text>
+  <text x="404" y="224" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">1.00, 0.86, 0.70</text>
+  <text x="530" y="224" font-family="Courier New, monospace" font-size="13" fill="#1f2328">golden_clamped</text>
+  <text x="704" y="224" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.7</text>
+  <text x="704" y="242" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#57606a">1050</text>
+  <text x="800" y="224" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.3120</text>
+  <text x="878" y="224" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.13</text>
+  <text x="968" y="224" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">−2 … +2.5</text>
+
+  <!-- dusk -->
+  <rect x="40" y="258" width="1080" height="64" fill="#eef1f7"/>
+  <rect x="40" y="258" width="6" height="64" fill="#8250df"/>
+  <text x="52" y="282" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328">dusk</text>
+  <text x="52" y="302" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#57606a">moon only</text>
+  <text x="152" y="288" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.55</text>
+  <text x="214" y="288" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">−3° / 262°</text>
+  <text x="310" y="288" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.0</text>
+  <text x="404" y="288" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">1.00, 0.97, 0.93</text>
+  <text x="530" y="288" font-family="Courier New, monospace" font-size="13" fill="#1f2328">dusk_clamped</text>
+  <text x="704" y="288" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.55</text>
+  <text x="704" y="306" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#57606a">825</text>
+  <text x="800" y="288" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.4854</text>
+  <text x="878" y="288" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.09</text>
+  <text x="968" y="288" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">−1.5 … +2</text>
+
+  <!-- night -->
+  <rect x="40" y="322" width="1080" height="64" fill="#e9ecf2"/>
+  <rect x="40" y="322" width="6" height="64" fill="#24292f"/>
+  <text x="52" y="346" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1f2328">night</text>
+  <text x="52" y="366" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#57606a">moon only</text>
+  <text x="152" y="352" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">1.00</text>
+  <text x="214" y="352" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">−14° / 280°</text>
+  <text x="310" y="352" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.0</text>
+  <text x="404" y="352" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">1.00, 0.97, 0.93</text>
+  <text x="530" y="352" font-family="Courier New, monospace" font-size="13" fill="#1f2328">night_glow</text>
+  <text x="704" y="352" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">1.0</text>
+  <text x="704" y="370" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#57606a">1500</text>
+  <text x="800" y="352" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.6344</text>
+  <text x="878" y="352" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.06</text>
+  <text x="968" y="352" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">−1 … +1.5</text>
+
+  <line x1="40" y1="408" x2="1120" y2="408" stroke="#d0d7de"/>
+
+  <text x="40" y="436" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#1f2328">What the columns mean</text>
+  <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1f2328">
+    <text x="40" y="462"><tspan font-weight="700">night</tspan> is the value sent by the core and is authoritative; it is not derived from the preset name.</text>
+    <text x="40" y="482"><tspan font-weight="700">elev / azim</tspan> is Unreal's sun table. Local +Z points toward the sun; below −1° the sun is hidden and the 5.44-lux moon is shown instead.</text>
+    <text x="40" y="502"><tspan font-weight="700">sun lux</tspan> = 3.4 · √sin(elev) · SunK, converted to Kit lux with the 136× scale anchored at the M0–M2 945.5-lux look.</text>
+    <text x="40" y="522"><tspan font-weight="700">dome × k</tspan> is intensity = 1500 × <tspan font-family="Courier New, monospace">dome_k</tspan>; golden and dusk carry a measured scalar because Unreal's sky-light and aerial terms have no Kit counterpart.</text>
+    <text x="40" y="542"><tspan font-weight="700">base EV</tspan> = log2(Expo) from the Unreal film table; <tspan font-weight="700">auto key</tspan> is the median-luma target and the clamp bounds the metered EV.</text>
+  </g>
+
+  <rect x="40" y="560" width="1080" height="52" fill="#fff8c5" stroke="#d4a72c"/>
+  <text x="54" y="582" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#7d4e00">The dome scalar is a deviation, not parity.</text>
+  <text x="54" y="601" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#7d4e00">It was fitted on the one check view (golden 0.7, dusk 0.55); dusk still sits on its −1.5 EV floor, so its key and the preset ordering pass by construction.</text>
+</svg>

@@ -8,17 +8,18 @@ kind: explanation
 The Omniverse backend is partly built and honestly measured. This page separates what passed, what passed only under a
 condition, what the owner accepted as a deviation, and what does not exist yet. The milestone definitions are in
 section 8.2 of `docs/specs/omniverse-renderer-proposal.md`; the evidence is in
-`tools/usd/omniverse/valdrada_omni/README_M0.md`, `README_M1.md`, `README_M1_walkers.md`, `README_M2.md` and the four
-spike reports in
+`tools/usd/omniverse/valdrada_omni/README_M0.md`, `README_M1.md`, `README_M1_walkers.md`, `README_M2.md`,
+`README_M3.md` and the four spike reports in
 `tools/usd/omniverse/spikes/`. Numbers from different scenes are not ranked against each other; a row is useful for the
 cost or behaviour it isolates.
 
 ![Milestones M0 to M4 and spikes S1 to S4 with pass, partial and open status](/diagrams/exB-status-board.svg)
 
-*The status board as of 2026-12-05. Green is a pass, amber is partial, grey is open. Look at the two different M1
+*The status board updated to 2026-12-07. Green is a pass, amber is partial, grey is open. Read the two different M1
 verdicts: walkers passed 12/12, while vehicles passed 3 of 4 acceptance items and 9 of 11 checks — the owner accepted
 its 334 ms p95 on 2026-12-04, which is a budget waiver, not a pass. S3 is amber for a scope reason: the synthetic
-500-vehicle layout missed the 10 ms criterion, while the shipping pool's p50 is 7.65 ms.*
+500-vehicle layout missed the 10 ms criterion, while the shipping pool's p50 is 7.65 ms. M2 and M3 are amber for
+measured residuals (instance cost; fitted dome scalar and no rain), not for missing capability.*
 
 ## M0: link, load and three planes
 
@@ -124,9 +125,12 @@ as RGB, depth and semantic, with `code = id × 3,635,641 mod 2^24`. The scope li
 get per-instance ids, so static scenery is class 0, and amodal fields are off unless the host runs `--amodal-cuboid`.
 The acceptance run passed 30 of 31 checks; the one failure is the +30 ms cost target.
 
-M3, environment, is not built. The client draws one look. There are no day, golden, dusk and night presets, no night
-emission of windows or lamps, no exposure modes, and no rain. The proposal's environment table and night spike S7 were
-never run.
+M3, environment, is built and measured (`README_M3.md`). The client applies the four presets from Unreal's sun table,
+one dome per preset, a sun and a moon, ACES, per-camera auto/manual exposure with Unreal's meter, and night emission
+from `env.night` (4,498 emissive window material slots, 64 street lamps, 12 vehicle beam lights). Rain is parsed and not
+drawn. The acceptance run is **33 passed / 0 failed / 3 skipped**; the three skips are the two nested regressions and
+the tick-vs-M2 line, run separately as **check_m2.py 30/31** and **check_m1_walkers.py 12/12**. The unguarded edges are
+listed in the next section.
 
 M4, streaming, is not built. The stage is one static 24-tile block; a camera outside it sees the far ring and nothing
 near. M5, product hardening, is not built: there is no packaged release, no WebRTC viewing path and no CI smoke test.
@@ -135,13 +139,62 @@ built either. Within the drawn content, trains are parsed for state size but not
 lenses are not lit; articulated-bus bend, wheel-accurate trains, livery materials, per-slot metal/grime/roughness,
 seated walker poses, bags, umbrellas and outfit bits are missing or approximated.
 
+## M3: what passed and what is not guarded
+
+The four presets were measured on one fixed avenue view (three API vehicles, a parked truck, 1280 × 720, AA off):
+
+| Preset | Median Y | Mean Y | Metered EV | Key error (luma) |
+|---|---:|---:|---:|---:|
+| day | 39.3 | 63.4 | +0.540 | +1.1 |
+| golden | 35.0 | 51.5 | −1.476 | +1.8 |
+| dusk | 24.2 | 35.3 | −1.500 (floor) | +1.3 |
+| night | 15.6 | 30.7 | −0.350 | +0.4 |
+
+The ordering passes at gaps of 4.4 / 10.6 / 8.6 (median) and every key is within 8 luma of `255·key`. The meter's own
+update, replayed from the recorded EV/median series, gives 0.000 EV error; a 24-tick trace shows no sustained 2-cycle;
+the first delivered frame after a cut is at the final EV (1.66). The +1 EV / −1 EV test gives 2.0× / 0.47×. Night
+emission passes as an A/B: windows 6.0 % of building pixels at Y ≥ 150, lamps lift the frame mean 19.7 → 32.8 and the
+pavement +27.3 luma, and the nearest vehicle's beam adds +16.4 luma 9 m ahead.
+
+Cost: the preset switch is **p50 133 ms / max 149 ms** (budget 250; the original 100 ms bar fails because Kit resyncs
+4,498 changed shader prims), the emission switch 121 / 137 ms, the per-capture lamp/beam update 2.2 / 2.7 ms, and the
+meter 1.5 / 2.1 ms (budget 3). The M3 tick is p50 1,006 / p95 1,147 ms with all outputs and the preset-switch ticks
+included. The walkers regression with emission on is 12/12 at p50 199.0 / p95 201.0 ms; the earlier emission-off
+control was 189.3 / 190.6 ms, so emission costs about 10 ms there.
+
+**Honest not-guarded list.**
+
+- **`dome_k` was fitted on the one check view.** Golden 0.7 and dusk 0.55 are measured scalars, not transferred
+  constants. Dusk's meter sits on its −1.5 EV floor, so its key and the day > golden > dusk > night ordering pass by
+  construction on that view, not as an independent prediction. A held-out second view would be the next check.
+- **No live-motion or multi-camera night coverage.** The M3 check uses dt = 0 and one camera. Lamp/beam selection
+  thrashes between cameras more than 10 m apart, and `RESELECT_M` is per layer, not per camera. The walkers regression
+  covers its own configuration, not the M3 view.
+- **Vehicle lens refresh is still first-draw-only.** The beams are real lights and refresh; the vehicle's own lens
+  emissive uses the ATRK `displayColor` path and has no measured refresh after the actor is drawn.
+- **The first 10–60 captures after a light or preset change settle through RTX history.** The check always waits 10
+  warm + 12 measured captures; there is no `env_settling` flag a script could read.
+- **4 warm passes on a cut, not Unreal's 16.** A large exposure error after a cut may not be fully converged on the
+  first delivered frame; `exposure_cut` and `exposure_warm_passes` expose it.
+- **Replay look overrides are only partly applied in Kit.** `sun` and `film.Expo` work; `fog`, `aerial`, `atmosphere`,
+  `skylight_realtime` and the other film keys are logged once and ignored. The host check covers the ordering with a
+  stub `carb`; it was not run against a real replay in Kit.
+- **Unknown-preset fallback, `--no-env`, manual exposure outside day, pathtrace groups and long-run memory are not
+  covered by the M3 check.** The uid/OOM note stands: the walkers configuration failed twice at the first render with
+  host swap exhausted and passed afterwards without a code change; the cause is unproven.
+- **The uid table is unchanged.** M3 adds 4,498 emissive material switches but no new semantic instances; the 65,533
+  ceiling and the `roof_structure` release still govern labelling at scale.
+- **Streaming (M4) and AgX are not done.** Streaming is the next milestone. AgX is a decision, not a gap: the owner
+  chose ACES for the Omniverse client, so the page's AgX look is not reproduced.
+
 ## Open risks
 
-![Likelihood and impact of the ten open risks](/diagrams/exB-risk-matrix.svg)
+![Likelihood and impact of the open risks](/diagrams/exB-risk-matrix.svg)
 
-*The risk register at a glance. Likelihood is the chance the risk bites before the MVP is accepted; impact is on a
-dataset or a product promise. Look at the top-right cell: far-camera ground fill and one-full-rate-group are both
-near-certain and high impact, because either can break a synchronous tick. The depth-lag risk (1) is the one most
+*The register's original ten risks at a glance; the M3 section adds two environment-specific ones (the fitted look and
+the 10–60-capture settling after a change). Likelihood is the chance the risk bites before the MVP is accepted; impact
+is on a dataset or a product promise. Look at the top-right cell: far-camera ground fill and one-full-rate-group are
+both near-certain and high impact, because either can break a synchronous tick. The depth-lag risk (1) is the one most
 likely to produce a subtle dataset bug rather than a visible failure; licensing (9) is lower-likelihood only because
 the live client releases the recorded `/Sim` stage.*
 
@@ -159,7 +212,20 @@ dataset bug.
 **Lamps after first draw.** First-draw lamp state is correct. A `displayColor` re-tint of an already drawn prim did not
 refresh in S3's trials, and one attempt changed a neighbouring car to an unexplained dark red. Paint avoids the problem
 by never reusing a slot across colours; lamps cannot, so a lamp changing state after its actor is drawn has no measured
-refresh path. For now a lamp byte is effectively a spawn-time property.
+refresh path. M3 does not close this: the 64 street lamps and 12 beam lights are separate real lights and do refresh,
+but the vehicle's own lens emissive still follows `displayColor` and is effectively a spawn-time property. A dataset
+that needs a headlamp to switch on while the car is visible has no proven path.
+
+**The environment is fitted on one view.** The preset switch, the dome scalar and the meter's keys were accepted on one
+fixed avenue view. Dusk is on its EV floor and the golden/dusk domes carry a scalar fitted to that view, so the
+measured ordering is partly a construction. Nothing was measured for a second view, a moving camera, a high camera or
+several night cameras; lamp/beam selection is per layer and thrashes when cameras are far apart. Treat the four frames
+as a credible look, not a reproduction claim.
+
+**A preset or light change settles over 10–60 captures.** RTX temporal history means the first seconds after a preset
+or light change are not the steady image. There is no `env_settling` flag; a dataset script that captures immediately
+after `set_weather` can record a transitional frame. The preset switch itself costs ~133 ms, which is inside one 0.9 s
+tick but is not free.
 
 **Far-camera ground fill cost.** The core's fill cost tracks the number of distinct 5 cm cells of its cache lattice,
 not pixels. The
@@ -200,8 +266,11 @@ short re-run would close the gap.
 
 ## The owner's decisions
 
-The owner accepted the M1 vehicle tick p95 of 334 ms on 2026-12-04; that is the one explicit budget waiver in the
-record. The proposal's other recommended defaults, used by the plan until answered, are also the working assumptions:
+The owner accepted the M1 vehicle tick p95 of 334 ms on 2026-12-04; that is the one explicit tick-budget waiver in the
+record. The M3 decisions of 2026-12-07 are also binding: **ACES** tone mapping (no AgX LUT), **rain stays undrawn**,
+weather is exactly what the core sends, the four presets come from Unreal's sun table, exposure ports Unreal's meter,
+and night emission is real light. The env/emission switch budgets were raised to 250 ms and the meter bar to 3 ms after
+the true measurements; those are accepted measured costs, not passed original bars. The proposal's other recommended defaults, used by the plan until answered, are also the working assumptions:
 treat dataset generation as a use case, so Rocketbox and procedural walkers only and labels should be deterministic;
 the 24-tile block plus the far skyline for the MVP, with districts after acceptance; headless Docker on the host
 network as the product path and the desktop window as an artist tool; one GPU and one Omniverse renderer, with
@@ -215,12 +284,14 @@ recorded peds24 crowd with the live Rocketbox pool.
 
 ## What would change this status
 
-M2 has landed: instance and label planes, boxes, amodal measurement and the label-key contract passed 30 of 31
-acceptance checks, and the +30 ms cost target is the remaining failure. A cheaper instance-segmentation source, not a
-re-export, is the lever for that cost. A frame-exact depth investigation would either retire or confirm the depth
-risk. A re-run of S2's fixed layout would replace the last extrapolation. M3 and M4 are the long poles for a product
-tier beyond the block, and a move to Isaac Sim 5.x would need S1, S3 and S4 repeated before any of these numbers can be
-reused.
+M2 and M3 have landed: all five outputs are served, and the environment, exposure and night emission pass their
+checks. The remaining known failures are the M2 instance-cost target (+124.9 ms true p95 against +30 ms) and the M1
+vehicle p95 waiver. A cheaper instance-segmentation source, not a re-export, is the lever for the cost. A frame-exact
+depth investigation would either retire or confirm the depth risk. A held-out second view would turn the M3 preset
+ordering and `dome_k` from a fitted result into an independent one, and a moving-camera night run would cover the
+lamp/beam selection. A re-run of S2's fixed layout would replace the last extrapolation. M4 streaming is the long pole
+for a product tier beyond the block, and a move to Isaac Sim 5.x would need S1, S3 and S4 repeated before any of these
+numbers can be reused.
 
 The measured figures are collected in [Measurements](/reference/measurements); the code map is in
 [Omniverse client modules](/reference/omniverse-client); the design reasons are in

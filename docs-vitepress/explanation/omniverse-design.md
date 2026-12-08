@@ -247,6 +247,26 @@ Culled prims are hidden with `visibility`, never deactivated, and their pose wri
 latest pose and writes it back when the prim re-enters, so the first frame after re-entry is current. Culling is a
 rendering decision inside a tick, not an actor lifecycle change: counts, semantics and prim reuse are unaffected.
 
+## Environment as a change-only applier, not a rebuild
+
+The environment is deliberately not a second look rig. `env.py` owns one numeric table and writes only what changed:
+a new preset rewrites the sun's direction/lux/colour, the dome texture and intensity, the base exposure and the night
+factor; an unchanged state writes nothing. The preset switch is logged with its cost because that write is not free —
+Kit resyncs the 4,498 shader prims behind the night overlay, which is why the switch measures ~133 ms rather than the
+sub-millisecond attribute writes. The alternative, a stage rebuild or a replay of the exporter, would cost minutes.
+
+Night emission follows the same rule. The 64 `SphereLight` and 12 `DiskLight` prims are authored once at zero intensity
+in the overlay layer; every later capture only writes intensity and transform, and a night value that turns a light off
+writes zero. The probe that made this design possible is in `README_M3.md` §2c: the first version showed nothing because
+browser candela were used as Kit radiance, not because the light list was stale. Units, not architecture, were the
+problem; a measured gain (`LAMP_GAIN = 500`, `BEAM_GAIN = 2000`) is therefore part of the design, and the fallback
+(emissive heads plus ground-pool decals) was not needed.
+
+Exposure is a capture-time hook rather than a camera schema: Kit 106.5 does not register `OmniRtxCameraExposureAPI_1`,
+so the global `/rtx/post/tonemap/exposureTime` is written immediately before each capture's step and groups are
+serialised through one camera. That is why the meter is described as per-camera in effect, and why a second simultaneous
+group would need a different design.
+
 ## What was rejected, and what would change the answer
 
 Several fallbacks were designed and not needed. Phase-binned pre-skinned walker prototypes (8–16 poses per body) were

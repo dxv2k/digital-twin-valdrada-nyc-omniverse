@@ -8,8 +8,8 @@ kind: feature
 The Omniverse renderer is Valdrada's Kit client: a headless Isaac Sim 4.5 process that opens a static block of the
 exported city as OpenUSD, draws the core's live road users, and answers the same camera captures as Unreal. It is the
 project's second implementation of `valdrada.render/0` and its route into the USD and Isaac Sim ecosystem. The process
-is `tools/usd/omniverse/valdrada_omni/kit_host.py`; the capture loop is `capture.py`, the stage and look are `scene.py`,
-the actor pools are `pools.py` and `walker_pool.py`, and the label block is `labels.py`. It attaches to a headless core
+is `tools/usd/omniverse/valdrada_omni/kit_host.py`; the capture loop is `capture.py`, the stage and base look are `scene.py`, the environment and exposure are `env.py` and
+`night.py`, the actor pools are `pools.py` and `walker_pool.py`, and the label block is `labels.py`. It attaches to a headless core
 on the core's API port, so a Python script changes nothing but the `valdrada.Client` host and port it connects to. It
 is not the GUI viewing path: that path opens the same stage in a Kit window, plays the recorded take, and does not
 attach to the core.
@@ -41,6 +41,12 @@ colour and a lamp mask. Walkers are Rocketbox rb27 bodies (MIT) animated from 66
 walkers in the measured run. Trains are parsed for state size but not drawn; signal bytes are decoded but no lens prim
 is driven; articulated-bus bend, livery materials, per-slot metal/grime/roughness, bags, umbrellas and seated poses are
 missing or approximated.
+
+**The look.** M3 applies the core's environment: four presets from Unreal's sun table (`day`, `golden`, `dusk`,
+`night`), one clamped sky EXR per preset, a sun and a moon, ACES, per-camera auto/manual exposure with Unreal's meter,
+and night emission (lit windows, 64 street lamps, 12 vehicle beam lights). Rain is parsed and not drawn. The preset
+switch costs about 133 ms and the meter about 1.5 ms. The captures, the preset table and the honest limits are on
+[Weather and time of day](/features/weather-and-time-of-day#omniverse-m3-environment-what-is-applied).
 
 **The capture loop.** One render product at the requested size, created once and reused; RGB, distance-to-image-plane
 depth and semantic annotators are always attached, and the instance annotator is attached lazily the first time a
@@ -255,9 +261,11 @@ The wire route is the render protocol. A renderer opens with a hello that names 
 ```
 
 The command-line route is the flag list above; the environment routes are `VALDADA_SCENE`, `VALDADA_REPO`,
-`VALDADA_RENDERER_GROUND_LABELS`, `VALDADA_INSTANCE_LABEL_BUDGET` and the debug `VALDADA_DEBUG_STALE_DEPTH`.
-[Command lines and environment](/reference/cli-and-env) documents the older flag set; use `kit_host.py --help` for
-the M2 additions. [Omniverse client modules](/reference/omniverse-client) maps every file.
+`VALDADA_RENDERER_GROUND_LABELS`, `VALDADA_INSTANCE_LABEL_BUDGET`, the debug `VALDADA_DEBUG_STALE_DEPTH` and the opt-in
+`VALDRADA_EXPOSURE_API=1` (the unregistered per-camera schema; the global tonemap path is the default). The M3 flags are
+`--no-env`, `--env-report PATH`, `--exposure-k`, `--no-night-emission` and `--night-lights-flag PATH`.
+[Command lines and environment](/reference/cli-and-env) has the full table. [Omniverse client modules](/reference/omniverse-client)
+maps every file.
 
 ## Status
 
@@ -270,11 +278,14 @@ The measured milestones, on Kit 106.5 / Isaac Sim 4.5, RTX 3090, 1280 × 720:
 | **M1 vehicles** | 3 of 4 acceptance items, 9 of 11 checks, 2026-12-04 | tick p50 216 ms / p95 334 ms (owner accepted the p95); pool write 7.65 ms p50 / 19.62 ms p95; wheels 85.63 rad over 217 steps |
 | **M1 walkers** | 12/12, 220 ticks | tick p50 184.2 ms / p95 185.8 ms; 150+ walkers; pedestrian share 0.567%; RSS flat at 16,414.72 MiB; 220/220 projection and depth checks |
 | **M2 instance and labels** | 30/31 checks with the fast readout; all three tutorials | readout 0.8 ms p50 (was 364.7 ms); instance step +69.0 ms p95; capture p50 92.2 → 208.3 ms; 99.94% of nonzero instance pixels in a label row; IoU 0.61 taxi / 0.54 walker |
+| **M3 environment** | 33 passed / 0 failed / 3 skipped, 2026-12-07; regressions run separately | preset medians 39.3 > 35.0 > 24.2 > 15.6; meter p50 1.5 / p95 2.1 ms; preset switch p50 133 / max 149 ms; emission switch 121 / 137 ms; night tick p50 1,006 ms |
 | **S4 live walker skinning** | Pass | Fabric joint arrays 2.03 ms p50 / 2.32 ms p95 for 150 walkers against a 15 ms bar; 600 ticks, no leak |
 
 The M2 row is the 2026-12-06 fast-readout run; an earlier full-scene run passed 21/25 before the readout and IoU fixes.
-M2 was built after the parity table was written, so its rows that say instance and labels are missing are superseded by
-`README_M2.md` and the code. The parity table remains the reference for what is still different from Unreal.
+The M3 row is the 2026-12-07 run with the true percentiles; its nested regressions were run separately. M2 and M3 were
+built after parts of the parity table were written, so rows that say instance, labels, environment or exposure are
+missing are superseded by `README_M2.md`, `README_M3.md` and the code. The parity table remains the reference for what
+is still different from Unreal.
 
 ## Debugging
 
@@ -289,6 +300,10 @@ The renderer logs with a fixed `[m0]` prefix (a log prefix, not the milestone). 
 | `[m0] renderer : ready, attaching to …` | the hello is about to be sent; wait for this line |
 | `[m0] m1capture … total_ms= … step= … read= … convert= …` | one capture's breakdown; `ground_ms` is added by the core |
 | `[m0] capture : FIRST …` | a warm-up capture, not steady state |
+| `[m0] env applied: preset=… night=… switch_ms=…` | one real environment change and its cost; repeated identical states log nothing |
+| `[m0] env        : disabled (--no-env)` / `night      : disabled (--no-night-emission)` | the M3 A/B controls are active |
+| `[m0] night      : N=… windows scale on …`, `lights lamps=… beams=…` | the night layer applied the factor and selected lights |
+| `[m0] exposure   : global; base exposureTime …` | the exposure fallback in force |
 | `[m0] capture : … failed (…); re-stepping (n/3)` | one failed capture and its retry |
 | `[m0] signal 15: stopping` and `renderer : stopped` | shutdown; check the final error counter |
 
@@ -305,7 +320,7 @@ If no such line appears, nothing is attached and every sensor fails `needs_rende
 | GUI shows the recording but the API sees nothing | The GUI path does not attach to the core | Use [How to run the Omniverse renderer](/how-to/run-omniverse-renderer) for API frames |
 
 The checks are the fastest way to prove health: `check_m0.py`, `check_m1.py`, `check_m1_walkers.py`, `check_m2.py`,
-`check_ground_classes.py`, `check_step0.py` and `check_pools_host.py`. The Kit checks start the core and the container;
+`check_m3.py`, `check_env_host.py`, `check_ground_classes.py`, `check_step0.py` and `check_pools_host.py`. The Kit checks start the core and the container;
 the host checks need neither. Each prints `[PASS]`/`[FAIL]` per check, and the Kit runs write logs under
 `out/spikes/<run>/`. [How to run the Omniverse
 checks](/how-to/run-omniverse-checks) has the commands.
@@ -315,7 +330,7 @@ checks](/how-to/run-omniverse-checks) has the commands.
 | Area | What exists | What does not |
 |---|---|---|
 | Coverage | Static 24-tile block plus far skyline | M4 streaming; whole-city 3,532 near tiles; cells/chunks/landmarks |
-| Environment | One look, ACES, sun and sky | M3 day/golden/dusk/night presets, night emission, exposure modes, rain, fog controls |
+| Environment | Four presets, per-preset dome, sun/moon, ACES, auto/manual exposure, night windows/lamps/beams (M3) | Rain (parsed, not drawn); fog/atmosphere/aerial from a take; dynamic clouds; AgX; a held-out view for `dome_k`; live-motion night coverage |
 | Actors | Pooled vehicles with wheels, steer, paint, lamp mask; Rocketbox walkers | Trains; articulated bend; livery/metal/grime/roughness; bags/umbrellas/seated poses; run clip |
 | Signals | State bytes decoded and exposed | Lit lenses; signal heads driven by the cycle |
 | Sensors | RGB, depth, semantic, instance, labels | Albedo, normal, path-traced RGB; more than one full-rate group |
@@ -348,6 +363,10 @@ needs a labelling strategy — stage split, merged clutter or a wider table — 
 | Frustum cull | On | `--cull-distance 0`, `--cull-margin 0` |
 | Capture timeout | 180 s in the core | A slow Kit start is not a capture timeout |
 | Outputs | rgb, depth, semantic, instance, labels | Not albedo, normal |
+| Environment | on, `day` from the core | `--no-env` restores the M0–M2 static look; the preset comes from the core's `env`, not a renderer flag |
+| Night emission | on | `--no-night-emission` disables windows, lamps and beams for an A/B control |
+| Exposure | auto, `base_ev + EV + compensation` | `--exposure-k` adds a calibration EV; `VALDRADA_EXPOSURE_API=1` opts into the unregistered per-camera schema |
+| Env report | off | `--env-report PATH` writes the effective env after every change (latest + 200-entry history) |
 | Maximum size | 3840 × 2160 | Larger requests fail the group |
 
 ::: warning Two different products share one name

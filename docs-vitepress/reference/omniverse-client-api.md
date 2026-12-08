@@ -16,7 +16,7 @@ Package version: `valdrada_omni 0.1.0` (`protocol.VERSION`, `valdrada_omni.__ver
 
 ::: warning Import boundary
 `link.py`, `protocol.py`, `actors.py` and `client.py` import neither `omni`, `isaacsim`, `pxr` nor `usd`; they run on
-the host with the standard library and numpy. `capture.py` and `scene.py` import `pxr`/`omni`/`carb` lazily inside
+the host with the standard library and numpy. `capture.py`, `scene.py`, `env.py` and `night.py` import `pxr`/`omni`/`carb` lazily inside
 their functions; `labels.py` is numpy and stdlib only. `pools.py`, `writers.py`, `walker_pool.py` and
 `walker_writers.py` import `pxr` at module level; `kit_host.py` imports `isaacsim` in `main()`. The package cannot be
 imported in full on a host without usd-core.
@@ -34,6 +34,8 @@ imported in full on a host without usd-core.
 | `capture.py` | numpy; `omni`/`pxr` lazily | `SERVED`, `UNSUPPORTED`, `load_class_table`, `Capturer` |
 | `labels.py` | numpy | `Actor`, `LabelState`, `heading`, label constants |
 | `scene.py` | stdlib; `pxr`/`omni` lazily | stage path helpers, `open_stage`, label-budget and look functions |
+| `env.py` | numpy; `pxr`/`carb` lazily | M3 preset table, `EnvState`, `EnvApplier`, `ExposureController`, meter helpers |
+| `night.py` | numpy; `pxr` lazily | M3 night overlay, lamp/beam manifest and selection |
 | `kit_host.py` | numpy; `isaacsim`/`omni` lazily | `Host`, `parse_args`, `main` |
 | `pools.py` | numpy, pxr | `classify_vehicle`, `CullPolicy`, `VehiclePool`, fleet tables |
 | `writers.py` | numpy, pxr | `PoseWriter`, `UsdWriter`, `FabricWriter`, lamp/wheel constants, `kind_asset` |
@@ -769,7 +771,7 @@ pixel-centre count inside the projected cuboid's convex hull, clipped to the ima
 | `release_instance_labels` | `(stage, level="full", *, log=print)` | `dict` | releases tree/furniture instancer labels (`instancers`) or every class outside `/Sim` (`static`) |
 | `hello_with_renderer_ground_labels` | `(client)` | `None` | replaces `client.send_hello` with one that adds `ground_classes: "renderer"` |
 | `fit_semantic_budget` | `(stage, *, limit=SEMANTIC_UID_LIMIT, reserve=SEMANTIC_UID_RESERVE, ground=True, log=print)` | `dict` | releases the biggest classes until the uid estimate fits `limit − reserve`; deactivates carriers whose label will not clear; then `release_ground_labels` |
-| `setup_look` | `(stage, *, repo=None, log=print)` | `dict` | Kit sky dome, sun, ACES/AO/no-AA/no-DLSS settings, viewport updates off, Replicator capture-on-play off |
+| `setup_look` | `(stage, *, repo=None, log=print, env=False)` | `dict` | Kit sky dome, sun, ACES/AO/no-AA/no-DLSS settings, viewport updates off, Replicator capture-on-play off; with `env=True` it stops hard-coding the sun rotation/intensity/colour and the dome colour |
 
 | Return | Keys |
 |---|---|
@@ -782,6 +784,88 @@ pixel-centre count inside the projected cuboid's convex hull, clipped to the ima
 `setup_look` sets `/rtx/post/tonemap/op = 6` (ACES), ambient occlusion on with a 150 m ray, fog off,
 `/rtx/post/aa/op = 0`, and `/rtx/post/dlss/execMode = 0`. A missing sky EXR logs and leaves a plain dome at intensity
 2.0; a missing `/Sun` is logged and skipped.
+
+## `valdrada_omni.env`
+
+M3 environment application and the per-camera exposure meter. The dataclasses and tables are plain Python + numpy and
+import without Kit; `EnvApplier` and `ExposureController` import `pxr`/`carb` inside their methods.
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `PRESET_ORDER` | `("day", "golden", "dusk", "night")` | preset names in the core's enum |
+| `PRESETS` | four dict rows | `night`, `elev`, `azim`, `sunk`, `expo`, `key`, `ev_min`, `ev_max`, `dome`, `dome_k`, `fallback` |
+| `SUN_SCALE` | `136.0` | Kit lux per Unreal key unit, anchored at the M0–M2 945.5-lux look |
+| `SUN_ANGLE_DEG` | `0.53` | Unreal's `LightSourceAngle` |
+| `DOME_INTENSITY` | `1500.0` | base dome intensity; each row scales it by `dome_k` |
+| `MOON_INTENSITY` / `MOON_COLOR` / `MOON_ANGLE_DEG` | `5.44` / `(0.576, 0.680, 1.0)` / `0.53` | inferred moon values (spec §5.6) |
+| `BASE_EXPOSURE_TIME` | `0.02` s | Kit 106.5 default `/rtx/post/tonemap/exposureTime` |
+| `WARM_PASSES` / `CUT_M` / `CUT_DEG` | `4` / `3.0` / `10.0` | cut = move > 3 m or turn > 10°; Unreal uses 16 warm frames |
+| `EXPOSURE_K` | `0.0` | additive EV calibration (the +1 EV test) |
+| `DOME_ROTATION_SIGN` | `-1.0` | USD rotateY vs the client equirect convention |
+
+| Symbol | Signature / fields | Meaning |
+|---|---|---|
+| `EnvState` | `time_of_day`, `night`, `rain`, `clock`, `look`; `from_mapping(env)`, `preset` | normalised env; an unknown name keeps its string but uses the day row |
+| `preset_row(name)` | → row | day fallback |
+| `sun_tosun(row)` | → `(x, y, z)` | unit vector toward the sun, core frame |
+| `sun_lux(row)` | → float | `3.4·√sin(elev)·SunK·136` |
+| `sun_visible(row)` | → bool | `elev > -1` |
+| `sun_color(name, row)` | → RGB | golden warm, others neutral |
+| `night_scale(night)` | → float | browser lamp scale, `(n-0.35)/0.65` clamped |
+| `dome_intensity(row)` | → float | `1500 × dome_k` |
+| `dome_file(repo, row)` / `dome_sidecar(repo, row)` / `dome_rotation(repo, name, row)` | → `Path` / dict / degrees | per-preset EXR, azimuth sidecar, Y rotation |
+| `luma_histogram(rgb)` | → `(hist, samples)` | every 4th pixel, `(54R+183G+19B)>>8`, uint16 |
+| `hist_median(hist)` | → int 0–255 | histogram median |
+| `meter_ev(rgb, *, ev, key, ev_min, ev_max)` | → dict | `ev`, `prev_ev`, `step`, `median`, `M`, `samples`, `hist`, `meter_ms` |
+
+`EnvApplier(stage, repo, *, log=print, report_path=None, enabled=True)`:
+
+| Method | Effect |
+|---|---|
+| `apply(env, source="state")` | apply preset → night → replay look; writes only changes; returns the env report |
+| `report(changed=..., source=...)` | the `valdrada.env/1` dict: preset, night, rain, clock, sun, dome, base EV, look, scales, timings |
+| `_write_report()` | atomically writes latest + a 200-entry history to `--env-report` |
+
+`ExposureController(applier, *, log=print, k=EXPOSURE_K)`:
+
+| Method | Effect |
+|---|---|
+| `attach(stage, camera_path)` | keeps Kit's f/5, ISO 100, 0.02 s; selects `OmniRtxCameraExposureAPI_1` only with `VALDRADA_EXPOSURE_API=1`, else `global` |
+| `prepare(request)` | applies the group's camera EV before the step; returns `exposure_cut`, `exposure_ev`, `exposure_camera_ev`, `exposure_preset`, `exposure_mode`, `exposure_compensation`, `exposure_apply_ms`, `exposure_path` |
+| `meter(rgb, request)` | updates the group's EV from the just-read RGB in auto mode; returns `median`, `samples`, `meter_ms`, `next_ev` |
+| `report()` | path, base time, K and per-group EV/captures/median |
+
+## `valdrada_omni.night`
+
+`NightLayer(stage, repo, *, log=print, enabled=True, lights_flag=None)` appends the prebuilt overlay
+`out/usd/night/block_night.usda` (4,498 emissive material slots), authors 64 `SphereLight` and 12 `DiskLight` prims at
+zero intensity, and drives them from `env.night`.
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `LAMPS_ON` / `BEAM_ON` | `0.06` / `0.35` | lamp and beam thresholds; windows always follow `N` |
+| `CL_N` / `BEAM_N` | `64` / `12` | light slots |
+| `LAMP_GAIN` / `BEAM_GAIN` | `500` / `2000` | Kit radiance per browser candela (measured calibration) |
+| `BEAM_CD` | `3600` | browser/UE headlamp candela |
+| `WINDOW_GAIN` | `0.4` | window emissive scale at `N = 1` |
+| `BEAM_CONE_DEG` / `BEAM_SOFTNESS` / `BEAM_RANGE_M` | `28` / `0.45` / `180` | half-angle, shaping softness, nearest-vehicle range |
+| `RESELECT_M` / `RESELECT_S` | `10.0` / `0.25` | reselect the lamp/beam pick after this move or interval |
+| `FIXTURES` | three rows | led3000 / led4000 / hps2000 candela and colour |
+
+| Method | Effect |
+|---|---|
+| `author()` | appends the overlay, authors the light slots, caches the scale/lens attribute specs |
+| `apply_night(night)` | one window/lamp-lens/lights switch from `env.night`; writes nothing when unchanged |
+| `update_lights(camera, pool)` | per-capture nearest-64 lamp pick, nearest-12 beam pick with the HEAD bit, intensity/transform writes; measured p50 2.2 / p95 2.7 ms |
+| `report()` | night, emissive count, lamp heads, beams, author/switch/light timings |
+
+The manifest command builds the lamp list from the composed furniture PointInstancers:
+
+```bash
+python -m valdrada_omni.night manifest --repo <repo>
+```
+
+It writes `out/usd/night/lamps.json` (2,728 heads) and logs `night : <n> lamp heads -> <path>`.
 
 ## `valdrada_omni.kit_host`
 
@@ -835,6 +919,9 @@ Host log prefixes and their key sets:
 | `m1sem` | `frame`, `nonzero`, `car`, `pedestrian`, `classes`, `top` |
 | `m1wheel` | `frame`, `id`, `path`, `q`, `p`, `spin`, `steer`, `rowpos`, `slotpos`, `bodypos`, `visible`; reads `FabricWriter.read_wheel_pose`, so it is Fabric-only |
 | `m1add` / `m1paint` | `frame`, `actor`, `path`, `col` / `old`, `new` |
+| `env applied` / `env` | `preset`, `sun`, `night`, `look`, `switch_ms`, `reason` / fallback and ignore notices |
+| `night` | `N`, window material count, lamp lens count, lamps/beams on/off, timings, beam diagnostics |
+| `exposure` | selected path (`global` or the schema), base exposure time, `K` |
 
 ### `parse_args(argv=None)`
 
@@ -861,6 +948,11 @@ Host log prefixes and their key sets:
 | `--cull-frustum`, `--no-cull-frustum` | on | frustum cull by default |
 | `--cull-distance` | `0.0` m | hide beyond this distance; 0 off |
 | `--cull-margin` | `0.0` m | extra metres on each frustum half-space |
+| `--no-env` | off | M0–M2 behaviour: no preset/night/look application and no per-camera exposure |
+| `--env-report` | `None` | JSON path for the effective environment (latest + history) |
+| `--exposure-k` | `0.0` | additive EV calibration of Kit's exposure scale |
+| `--no-night-emission` | off | no window emissive, street lamps or vehicle beams |
+| `--night-lights-flag` | `None` | check-only A/B file: `0`, `l`, `b`, else both; windows stay |
 
 `parse_args` returns the `argparse.Namespace`; `main` uses it.
 
@@ -872,8 +964,7 @@ therefore AA off and DLSS off regardless of `--aa`/`--dlss`; the flags are read 
 
 `main` startup order: `faulthandler.enable()`; `SimulationApp({"headless": True, "width", "height",
 "create_new_stage": False, "extra_args": ["--/omnihydra/useFastSceneDelegate=true"] unless --no-actors})`; AA/DLSS
-settings; open the stage (unless `--no-scene`), `fit_semantic_budget`, the optional instance budget, `setup_look`; the
-optional `VehiclePool` + writer and `WalkerPool` + skeleton writer in session edit contexts; `Capturer`,
+settings; open the stage (unless `--no-scene`), `fit_semantic_budget`, the optional instance budget, `setup_look(env=not args.no_env)`; the optional `EnvApplier` and `NightLayer` (unless `--no-env`, and the emission also disabled by `--no-night-emission`); the optional `VehiclePool` + writer and `WalkerPool` + skeleton writer in session edit contexts; `Capturer` with the `ExposureController`;
 `attach_stage`, `pose_from_scene_camera`, three updates, `warmup(width, height)`; `Host` and `RendererClient` with
 `outputs=list(SERVED)` and `amodal=bool(args.amodal_cuboid)`; optional hello override; `client.link.start()` then a
 `pump(timeout=0.05)` loop. On no message it calls `simulation_app.update()` at most every `IDLE_UPDATE_S`, then
@@ -900,6 +991,7 @@ This entry runs `RendererClient` with `SolidCapture`, no Kit, and stops on SIGIN
 | `VALDADA_RENDERER_GROUND_LABELS` | `scene.renderer_ground_labels` | `1`, `true`, `yes`, `on` | keep the renderer's ground classes |
 | `VALDADA_INSTANCE_LABEL_BUDGET` | `scene.instance_label_budget` | `full`, `instancers`, `static` | scenery label budget |
 | `VALDADA_DEBUG_STALE_DEPTH` | `capture.Capturer` | `1`, `true`, `yes`, `on` | serve the previous capture's depth, for `check_step0 --negative-control` |
+| `VALDRADA_EXPOSURE_API` | `env.ExposureController` | `1` | try `OmniRtxCameraExposureAPI_1`; anything else keeps the global tonemap path (default) |
 
 The container also needs `OMNI_KIT_ACCEPT_EULA=YES` and, as root, `OMNI_KIT_ALLOW_ROOT=1`; the package does not read
 either. `VALDRADA_GROUND_CLASSES=0` is the core's switch for its ground fill, not the client's.

@@ -39,9 +39,17 @@ The stage frame is the render protocol's camera frame: a USD camera looks down l
 | `out/usd/models/peds/` | — | the full pedestrian bank's UsdSkel layers and clips |
 | `out/usd/vehicles/` | `/Vehicle` | the fleet's 33 live-renderer prototypes |
 | `out/usd/walkers/` | `/Walker` | 49 Rocketbox UsdSkel prototypes and clip bank |
-| `out/usd/sky/` | — | the sky EXR |
+| `out/usd/sky/` | — | four clamped sky EXRs (day `partly_cloudy_clamped.exr`, `golden_clamped.exr`, `dusk_clamped.exr`, `night_glow.exr`) plus a `{stem}.json` azimuth sidecar each |
+| `out/usd/night/` | — | gitignored M3 build output: `block_night.usda` (4,498 emissive window/facade material slots), `lamps.json` (2,728 lamp heads), `tex/` (107 mask atlases) |
 | `out/usd/textures/` | — | shared tile textures |
 | `out/usd/preview/` | — | preview scripts and PNGs, not stage content |
+
+The sky and night folders are M3 build output, not exported tile content. `sky_presets.py` writes the four EXRs and
+their sidecars; `night_windows.py block --tiles out/usd/city --out out/usd/night` writes the overlay and its atlases;
+`python -m valdrada_omni.night manifest --repo <repo>` writes `lamps.json` from the composed furniture PointInstancers.
+The live client appends `block_night.usda` as a session sublayer at open and drives its window scales and `/Lights` prims
+from the core's `env.night`; the base tile layers are not edited. The `/Lights` prims in the overlay are overwritten from
+the constants in `night.py` at open, so only the materials need the build step.
 
 ### `scene.usda`
 

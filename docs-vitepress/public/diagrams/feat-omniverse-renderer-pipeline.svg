@@ -58,8 +58,8 @@
 <text x="656" y="310" font-size="13" font-weight="700" fill="#1e3a8a">labels · JSON block</text>
 <text x="656" y="328" font-size="13" fill="#374151">visible bbox, area, truncated, pose and key; optional projected-cuboid amodal</text>
 <text x="656" y="358" font-size="13" fill="#7c2d12">not served: albedo, normal</text>
-<text x="656" y="378" font-size="13" fill="#7c2d12">not drawn yet: trains, lit signal lenses, rain, day/night presets,</text>
-<text x="656" y="396" font-size="13" fill="#7c2d12">streaming beyond the 24-tile block</text>
+<text x="656" y="378" font-size="13" fill="#7c2d12">not drawn yet: trains, lit signal lenses, rain, streaming. The four</text>
+<text x="656" y="396" font-size="13" fill="#7c2d12">presets, night emission and per-camera exposure are built (M3).</text>
 <text x="656" y="422" font-size="13" fill="#1d4ed8">max declared size 3840×2160; larger requests fail the group</text>
 <text x="656" y="442" font-size="13" fill="#1d4ed8">the renderer is chosen per group, never per plane</text>
 <text x="656" y="472" font-size="13" fill="#065f46">five outputs from one cached product: no second render target</text>
@@ -73,5 +73,5 @@
 <text x="40" y="650" font-size="13" fill="#374151">load_drone.py adds the animated quadcopter and its chase camera.</text>
 <text x="40" y="678" font-size="13" font-weight="700" fill="#7c2d12">The GUI does not attach to the core and its crowd is peds24; do not build datasets from its frames.</text>
 <text x="40" y="700" font-size="13" fill="#374151">A live renderer releases that recorded reference, so a live capture contains Rocketbox walkers only.</text>
-<text x="40" y="722" font-size="13" fill="#6b7280">M0 rgb/depth/semantic · M1 vehicles and walkers · M2 instance and labels · M3 environment and M4 streaming are not built.</text>
+<text x="40" y="722" font-size="13" fill="#6b7280">M0 rgb/depth/semantic · M1 vehicles and walkers · M2 instance and labels · M3 environment — all built and measured. M4 streaming is not built.</text>
 </svg>

@@ -106,8 +106,9 @@ Several CARLA surfaces are absent from the Valdrada API on every backend: lidar,
 lane-invasion sensors, vehicle physics, the Traffic Manager, traffic lights as actors, other maps and OpenDRIVE,
 batch commands and the CARLA recorder. That absence is a scope decision, not a renderer gap; adding a lidar would need
 a protocol addition and a core request path first. The surfaces that exist but are not served by every renderer are
-narrower: instance and boxes until Omniverse M2, path-traced RGB on Omniverse, rain and lit signal lenses on the live
-clients, and more than one full-rate sensor group per tick on Omniverse.
+narrower: path-traced RGB on Omniverse, rain on every live client, lit signal lenses on every live client, and more than
+one full-rate sensor group per tick on Omniverse. Instance, labels and the four environment presets used to be in this
+list; M2 and M3 closed them.
 
 ## What each client is good at
 
@@ -125,10 +126,11 @@ depth at 1280 × 720, then 0.14–0.26 s per tick. Known gaps are no rain, stree
 trains and walkers without bags.
 
 **Omniverse / Isaac Sim.** A standalone Kit process that opens a static 24-tile USD block and answers captures with
-RGB, depth and semantic. It is the USD-ecosystem client and a second protocol implementation; its design is discussed
-in [Why the Omniverse backend is built this way](/explanation/omniverse-design). Today it serves one sensor group per
-capture at full rate, has no instance or label output until M2, and draws Rocketbox walkers only for licensing reasons.
-Its measured status is in [Omniverse status and open risks](/explanation/omniverse-status-and-risks).
+RGB, depth, semantic, instance and labels. It is the USD-ecosystem client and a second protocol implementation; its
+design is discussed in [Why the Omniverse backend is built this way](/explanation/omniverse-design). It serves one
+sensor group per capture at full rate, applies the four environment presets, per-camera exposure and night emission
+since M3, and draws Rocketbox walkers only for licensing reasons. Rain and streaming are still open. Its measured
+status is in [Omniverse status and open risks](/explanation/omniverse-status-and-risks).
 
 **Blender Cycles.** The highest-quality offline frames of a fixed shot, with depth, from a take's USD. It consumes the
 same export as Unreal's offline route but no API and no tick. The offline route has its own contract — the take folder

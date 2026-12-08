@@ -8,9 +8,9 @@ kind: explanation
 Two conversions in this pipeline are global rather than per-object, and both are easy to mistake for details. The
 **environment** is a handful of numbers — time of day, night factor, rain, clock — that the original client turns into a
 sky, a sun, an exposure and a set of night materials. The **labels** are a class name attached to every drawable prim, so
-that a semantic capture can turn pixels back into the 37-class table. The Omniverse path exports one fixed look and a
-carefully budgeted set of labels; the live client applies neither the environment it receives nor a per-tick label
-change. This page explains why, and exactly what survives.
+that a semantic capture can turn pixels back into the 37-class table. The Omniverse path exports a base stage, a per-preset sky set and an overlay night layer, and its live client applies
+the environment it receives since M3 (presets, exposure, night emission); rain is still not drawn. The label side stays
+authored once. This page explains how that split works, and exactly what survives.
 
 ## The original environment
 
@@ -53,7 +53,7 @@ process volume with manual exposure, no motion blur/grain/vignette/flares, Lumen
 
 ## What the Omniverse export carries
 
-The exported stage has one sun and one dome. `compose_scene.py` defines `/Sun` as a `DistantLight` at intensity 3,
+The exported stage has one sun and one `/Sky` dome prim. `compose_scene.py` defines `/Sun` as a `DistantLight` at intensity 3,
 exposure 8.3, angle 1.2°, rotated `(−50, 30, 0)`, and `/Sky` as a `DomeLight` at intensity 600 that Kit's RTX renderer
 ignores (`tools/usd/compose_scene.py:54-56`). The sky image is produced separately: `hdr_to_exr.py` reads the client's
 Poly Haven `kloofendal_48d_partly_cloudy_puresky.hdr`, resizes it to 2048 × 1024, applies a hard
@@ -61,7 +61,7 @@ Poly Haven `kloofendal_48d_partly_cloudy_puresky.hdr`, resizes it to 2048 × 102
 EXR (`tools/usd/hdr_to_exr.py:21-29`). This is a clamp over every HDR value, not a masked sun-disc edit; it is why the
 dome carries sky colour but no sun energy.
 
-The live client's `setup_look` is the only place the look is authored, and it runs once before the first state:
+For M0–M2, the live client's `setup_look` is the only place the look is authored, and it runs once before the first state:
 
 - it deactivates `/Sky`;
 - it creates `/Env` as a `DomeLight` of intensity 1500, colour `(1.0, 0.93, 0.82)`, with the EXR as a latlong texture;
@@ -70,7 +70,12 @@ The live client's `setup_look` is the only place the look is authored, and it ru
 - it sets ACES tonemapping, ambient occlusion at a 150 m ray length, fog off, anti-aliasing off, DLSS off, and disables
   the viewport's render product.
 
-All of that is `tools/usd/omniverse/valdrada_omni/scene.py:499-567`. There is no later call that changes it.
+All of that is the M0–M2 path in `scene.py`. M3 changes the contract: with env enabled, `setup_look(..., env=)` stops
+hard-coding the sun's rotation/intensity/colour and the dome colour, and `env.py` owns them from the core's state. The
+stage now carries four clamped EXRs (`partly_cloudy_clamped.exr`, `golden_clamped.exr`, `dusk_clamped.exr`,
+`night_glow.exr`, built by `tools/usd/sky_presets.py`) and a prebuilt night overlay. `EnvApplier.apply` runs on the
+hello and every state, before the actor draw, and writes only changed values. A missing preset texture falls back to a
+plain dome at intensity 2.0 with the preset colour and logs the fallback.
 
 Materials are the other half of the look, and the export's material set is deliberately static. The 24-tile stage has
 17,124 `Material` prims and 55,601 `Shader` prims, almost all `UsdPreviewSurface` graphs with baked sRGB textures; the
@@ -78,38 +83,43 @@ glTF clearcoat, sheen, transmission and anisotropy channels are dropped, as are 
 (`tools/usd/omniverse/usd_census.md:25-35`; [Asset translation](/explanation/conversion/assets)). The whole stage is
 99,008 prims and 16,461,032 triangles, with 1,400 image files (445.9 MB) under `out/usd`
 (`usd_census.md:6-35`). The night look of the
-browser is not a texture but material parameters driven by `ENV.night`/`MPC_r1c.Night`; the exported graphs have no
-parameter for it, which is why the live client's night factor cannot light a window even if it were applied. The only
-material state the live client changes is the actors' paint and lamp `displayColor`, and that is a per-actor write, not
-an environment parameter.
+browser is not a texture but material parameters driven by `ENV.night`/`MPC_r1c.Night`; the exported base graphs have
+no parameter for it. M3 therefore does not rewrite those graphs: its night overlay feeds the emissive channel of 4,498
+facade/storefront material slots through a separate sublayer. The actor paint and lamp `displayColor` remain a per-actor
+write, not an environment parameter.
 
-The env object is still parsed. `ActorTable.apply_state` stores `state.env` (`actors.py:384-389`), and the host prints
-the hello's `time_of_day`, `night` and `rain` once (`kit_host.py:93-95`). Nothing applies it. The consequence is exact
-and worth stating without hedging: **day, golden, dusk, night and rain do not change the stage's look**. It has one sky,
-one fixed sun, one ACES grade and no night material layer, so the night factor cannot light a window and the rain value
-cannot create a particle. The one env-derived value that can reach pixels is the core's own lamp byte: the recorder sets
-head and tail lamps above a night factor of 0.35, so an actor that spawns under a night preset can arrive with its lamps
-on. That is an actor state, not a stage light, and it is subject to the live client's first-draw lamp behaviour. The pre-M2 parity document records this as M3 work, not as a bug: the environment is "parsed and
-stored, never applied" (`docs/specs/omniverse-ue5-parity.md:96`, pre-M2 document).
+The env object is parsed into `EnvState` and applied. `EnvApplier` resolves the preset row, quantises `night` to
+Unreal's `1e-4`, applies preset → night → replay look, and writes the sun, moon, dome, base exposure and night factor.
+`night.py` drives three mechanisms from `env.night`: the overlay layer's 4,498 window emissive material slots, 64
+`SphereLight` street lamps and 12 `DiskLight` vehicle beams. `ExposureController` writes the per-capture exposure and
+meters the previous RGB readback. Rain is parsed (non-finite values become 0), recorded in the report and **not drawn**.
+The env clock is stored and ignored.
+
+The static export still supplies the base materials, and that has a consequence worth stating: the browser's night look
+is material parameters driven by `ENV.night`/`MPC_r1c.Night`, so the exported base graphs alone have no night parameter.
+M3 adds a separate overlay sublayer (`out/usd/night/block_night.usda`) that feeds the emissive channel per facade and
+storefront material; the base stage is not rewritten. The overlay is gitignored build output and is rebuilt with
+`night_windows.py`. The vehicle's own lens emissive still follows the ATRK `displayColor` path and keeps the first-draw
+limitation; the separate beam lights do refresh.
 
 ![Six browser environments of the same corner](/img/conv/live-browser-weather.jpg)
 
 *`docs/assets/guide/weather.jpg`, the browser client's six weather/time-of-day panels of one intersection: clear day,
 golden hour, dusk, overcast wet dusk, daytime rain and night rain. Notice the changing sky colour, shadow length,
 lit windows, wet road and umbrellas. These are six different images from one scene because the browser applies the
-preset and the weather; the Omniverse stage below has no equivalent switch.*
+preset and the weather; the Omniverse M3 client applies the four dry presets but still draws no rain.*
 
-![The one static look in the live Omniverse client](/img/conv/live-om-sky.jpg)
+![The four Omniverse M3 presets](/img/m3/m3-presets-2x2.jpg)
 
-*`out/showcase/rgb_2.png` from the 2026-12-05 showcase run (`valdrada_omni/showcase.py`, view 2): an eye-level sidewalk
-view with a blue, lightly cumulus sky and a shaded right side. This is the exported dome and the fixed sun. No API
-time-of-day or rain value changes it; the image is a day frame because the stage was built as a day frame.*
+*Produced by `check_m3.py` on the 2026-12-07 acceptance run (`m3fin2`, 1280 × 720, one fixed avenue view): day, golden,
+dusk and night. The four presets are applied at runtime from the core's `env`; the dome, sun and night overlay change,
+and the meter lifts or drops the exposure.*
 
-![The exported environment pipeline](/diagrams/conv-env-pipeline.svg)
+![The exposure loop that sets the preset's base exposure](/diagrams/m3-exposure-loop.svg)
 
-*Notice that the browser's four presets become one four-field message, which Unreal expands back into a sky, a sun,
-a grade and a night material parameter, while Omniverse stores the message and builds its look once from constants. The
-right-hand column is the reason a `set_weather` call is a no-op on Omniverse today.*
+*How the one env message becomes an image: the preset row supplies the base EV, key and clamps, and the capture loop
+meters the previous frame toward the key. The full numeric table, the night A/B frames and the unguarded edges are on
+[Weather and time of day](/features/weather-and-time-of-day#omniverse-m3-environment-what-is-applied).*
 
 ## The label source
 
@@ -250,17 +260,18 @@ drawn; the class ids are the 37-row table.*
 
 **Environment.**
 
-- Time of day, night, rain and the env clock are stored and never applied on the live Omniverse client. The image is one
-  fixed look. There is no exposure control from the API, no moon, no cloud shadows, no wet road and no rain particles.
-  The night factor survives only through the core's actor lamp bits.
-- The night factor cannot light windows or lamps because the exported materials have no night layer. The live
-  client's vehicle lamps are a separate mechanism and do change at spawn, but their refresh after a first draw is
-  unmeasured.
-- Take replay env fields (`sun`, `film`, `fog`, `atmosphere`, `aerial`, `skylight_realtime`) are not read, so a
-  replayed take's lighting cannot be reproduced on Omniverse.
+- Rain and the env clock are stored and still not applied: no wet road, no particles, no water animation. Rain is an
+  owner decision, not M3 work. `fog`, `aerial`, `atmosphere`, `skylight_realtime` and all film keys except `Expo` are
+  logged once and ignored, so a replay's full look is not reproducible; `sun` and `film.Expo` are.
+- The night factor now lights 4,498 window material slots, 64 street lamps and 12 vehicle beams. The window overlay and
+  the beams are real; the vehicle's own lens emission still refreshes only at first draw and is unmeasured after that.
+- The four presets, the moon, ACES and per-camera auto/manual exposure are applied. There are no dynamic clouds, no
+  atmosphere model, no cloud shadows and no lens flare; the presets are four discrete points, not a time continuum.
+- `dome_k` (golden 0.7, dusk 0.55) was fitted on the one checked view, and dusk sits on its EV floor. The look is
+  credible, not a proven reproduction of Unreal's sky-light/aerial response.
 - The `view` block is ignored by design: there is no window camera to move.
-- The stage has one sky, chosen by the exporter from a Poly Haven HDR; the browser's HDRI library and analytic sky are
-  not converted.
+- The stage now has four skies, generated by `sky_presets.py` from the client HDRIs plus a synthetic night glow; the
+  browser's HDRI library and analytic sky are still not converted as a live sky model.
 
 **Labels.**
 
@@ -280,28 +291,31 @@ drawn; the class ids are the 37-row table.*
   that uses a different table will disagree with the core.
 
 ::: warning Unverified
-No Kit run was made for this page. The uid counts and the 11.6 s release time are the repository's host and M0
+No separate Kit run was made for the label statements on this page; the environment statements are backed by
+`check_m3.py` and `README_M3.md`. The uid counts and the 11.6 s release time are the repository's host and M0
 measurements (`usd_census.md`, `uid_census.md`, `README_M0.md`), not a fresh measurement. Whether Kit allocates exactly
 one uid per PointInstancer instance in a given build is the documented behaviour the budget relies on; the M0 overflow
 is the evidence that it does. The visual statement "rooftop equipment renders as class 0 after the release" follows
 from the release removing the label; it was not verified pixel-by-pixel here.
 :::
 
-## Why the environment is baked and the labels are not
+## Why the base look is baked and the environment is a layer
 
-The environment is a property of the **whole stage** and the protocol carries it as four scalars. Baking a sky, a sun and
-a grade into the export is the only thing a static USD stage can do without a renderer-side controller; applying four
-scalars per tick would require a sky model, a sun rig, a material night layer and a post-process stack on the Omniverse
-side, none of which the export contains. The trade is honest: one reproducible look, no weather variation.
+The environment is a property of the **whole stage**, and the protocol carries it as four scalars plus optional replay
+looks. The base materials and geometry are baked because a static USD stage cannot invent a weather system; the
+variable part is a thin runtime layer. M3 makes that explicit: `env.py` writes the sun, moon, per-preset dome and
+exposure; `night.py` writes an overlay of emissive window scales and 76 real lights. Nothing rebuilds the stage, and an
+unchanged state writes nothing. The trade is a small fixed set of looks (four presets, no continuous time) that are
+cheap to switch (~133 ms) and reproducible, against Unreal's continuous atmosphere and sky light.
 
 Labels are the opposite. They are per prim, they are authored once, and the hard constraint is not authoring effort but
 Kit's uid table. The converter therefore authors the full mapping and the live host releases what does not fit. That is
 why a stage can be semantically correct in its layers and still lose classes in an image: the budget is a runtime
 property, not an export property.
 
-The two decisions meet in the dataset. A semantic capture from Omniverse today is a day-lit, single-sky image with the
-actor classes and the core's ground classes, a released roof class, and — since M2 — an instance plane and label rows
-for the pool's road users, with static scenery as class 0 and no amodal fields unless `--amodal-cuboid` is on. That is
-enough for a class-only dataset and for a road-user instance dataset; it is not enough for a time-of-day dataset or
-for per-instance scenery identity. Stating that plainly is more useful than calling the export "complete" because
-every layer opened.
+The two decisions meet in the dataset. A semantic capture from Omniverse today can be day, golden, dusk or night, with
+per-camera exposure and night emission; it carries the actor classes and the core's ground classes, a released roof
+class, and — since M2 — an instance plane and label rows for the pool's road users, with static scenery as class 0 and
+no amodal fields unless `--amodal-cuboid` is on. That is enough for a class-only dataset, a road-user instance dataset
+and a four-look time-of-day tier, with the M3 caveats above. It is still not enough for rain, dynamic clouds, a
+continuous sun path or per-instance scenery identity.
