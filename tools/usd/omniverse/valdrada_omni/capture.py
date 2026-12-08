@@ -93,6 +93,7 @@ class Capturer:
         self.warmup_ms: float | None = None
         self.first_capture_ms: float | None = None
         self.captures = 0
+        self.exposure = None          # env.ExposureController (M3); None keeps M0-M2 behaviour
         self.stale_depth_debug = os.environ.get(STALE_DEPTH_ENV, "").strip().lower() in ("1", "true", "yes", "on")
         self._prev_depth: np.ndarray | None = None
         if self.stale_depth_debug:
@@ -510,6 +511,26 @@ class Capturer:
             self.log(f"capture    : warm-up step {self.warmup_ms:.0f} ms on a new product")
 
         near, far, fov_y, aspect, focal = self._pose(request)
+        exposure_block = None
+        if self.exposure is not None:
+            # the group's camera EV is written before the step, from the previous readback's meter
+            exposure_block = self.exposure.prepare(request)
+            warm_passes = 0
+            if exposure_block.get("exposure_cut") and exposure_block["exposure_mode"] == "auto" and "rgb" in outs:
+                # Unreal meters up to WarmFramesOnCut frames after a cut so the first delivered frame is not stale;
+                # here at most `warm_passes` step+read+meter passes (each costs one capture step)
+                for _ in range(max(0, int(self.exposure.warm_passes))):
+                    self._step()
+                    warm_rgb = np.asarray(self.annotators["rgb"].get_data())
+                    if warm_rgb.ndim != 3 or warm_rgb.shape[:2] != (self.height, self.width):
+                        break
+                    m = self.exposure.meter(warm_rgb, request)
+                    warm_passes += 1
+                    exposure_block = self.exposure.prepare(request)
+                    if abs(m["ev"] - m["prev_ev"]) < 1e-6:
+                        break
+                exposure_block["exposure_cut"] = True
+                exposure_block["exposure_warm_passes"] = warm_passes
         t_apply = time.perf_counter()
         # One re-render retry: Kit's semantic label table occasionally fails an internal lookup on a single frame
         # (measured: 4 of 200 frames, IndexError) and the same frame renders clean on the next step. A failed
@@ -569,6 +590,9 @@ class Capturer:
             break
         else:
             raise last_exc
+        exposure_meter = None
+        if self.exposure is not None and "rgb" in outs:
+            exposure_meter = self.exposure.meter(rgb, request)         # Unreal meters the just-read RGB, once
         planes = {"rgb": protocol.rgba8(rgba), "semantic": protocol.class_u8(cls)}
         if "depth" in outs:                       # the core's ground fill or a depth sensor asked for it
             planes["depth"] = protocol.depth_f32(np.where(np.isfinite(depth_out) & (depth_out < depth_max), depth_out,
@@ -584,6 +608,13 @@ class Capturer:
             "near": near, "far": far,
         }
         msg["read_ms_by"] = dict(getattr(self, "last_read_ms", {}))
+        if exposure_block:
+            msg.update(exposure_block)
+        if exposure_meter:
+            msg["exposure_median"] = int(exposure_meter["median"])
+            msg["exposure_meter_ms"] = round(float(exposure_meter["meter_ms"]), 3)
+            msg["exposure_samples"] = int(exposure_meter["samples"])
+            msg["exposure_next_ev"] = round(float(exposure_meter["ev"]), 4)
         if need_instance:
             msg["instance_ms"] = round(instance_ms, 2)
             msg["labels_ms"] = round(labels_ms, 2)

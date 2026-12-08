@@ -41,6 +41,8 @@ if str(HERE.parent) not in sys.path:                 # tools/usd/omniverse: impo
     sys.path.insert(0, str(HERE.parent))
 
 from valdrada_omni import capture as capture_mod   # noqa: E402
+from valdrada_omni import env as env_mod            # noqa: E402
+from valdrada_omni import night as night_mod        # noqa: E402
 from valdrada_omni import scene as scene_mod        # noqa: E402
 from valdrada_omni.client import RendererClient     # noqa: E402
 from valdrada_omni.actors import TRAIN_BYTES, VEHICLE_BYTES, WALKER_BYTES   # noqa: E402
@@ -57,8 +59,10 @@ class Host:
     """RendererClient handlers: the capture side, the M0 state bookkeeping and the M1 vehicle pool (when enabled)."""
 
     def __init__(self, capturer: capture_mod.Capturer, *, pool=None, writer=None, walkers=None, log=_log,
-                 state_every: int = 100):
+                 state_every: int = 100, env=None, night=None):
         self.capturer = capturer
+        self.env = env
+        self.night = night
         self.pool = pool
         self.walkers = walkers
         self.writer = writer if writer is not None else getattr(pool, "writer", None)
@@ -93,6 +97,8 @@ class Host:
         env = hello.env or {}
         self.log(f"hello      : env time_of_day={env.get('time_of_day')} night={env.get('night')} "
                  f"rain={env.get('rain')}; load seq={getattr(hello.load, 'seq', None)}")
+        if self.env is not None:
+            self.env.apply(env, source="hello")
         if self.pool is not None:
             self.pool.set_kinds(hello.vehicle_kinds)
             self.log(f"pool       : {len(hello.vehicle_kinds)} vehicle kinds registered")
@@ -114,6 +120,9 @@ class Host:
 
     def on_state(self, table) -> None:
         self.states += 1
+        if self.env is not None:
+            # preset -> night -> replay look, before the actors are drawn (spec 5.9)
+            self.env.apply(getattr(table, "env", None) or {}, source="state")
         counts = dict(table.counts or {})
         moved = len(getattr(table.diff, "moved", ()) or ()) if table.diff is not None else 0
         frame = getattr(table.diff, "frame", 0)
@@ -301,6 +310,8 @@ class Host:
         return (time.perf_counter() - t0) * 1000.0
 
     def _on_capture(self, request):
+        if self.night is not None:
+            self.night.update_lights(getattr(request, "camera", None), self.pool)
         outs = {str(o) for o in getattr(request, "outputs", ())}
         if outs & {"instance", "labels"} and self._labels_dirty and self.last_table is not None:
             self.capturer.labels.update(self.pool, self.walkers, self.last_table)
@@ -319,6 +330,10 @@ class Host:
         settle_ms = self._settle_attach(request)
         t0 = time.perf_counter()
         reply = self.capturer(request)
+        if self.night is not None and isinstance(getattr(reply, "params", None), dict):
+            timing_block = reply.params.get("timing")
+            if isinstance(timing_block, dict):
+                timing_block["night_light_ms"] = round(float(self.night.light_ms), 3)
         if self.writer is not None and hasattr(self.writer, "rendered"):
             self.writer.rendered()                # a capture's step is a render: Fabric may now attach the new prims
         if self.walkers is not None and hasattr(self.walkers.writer, "rendered"):
@@ -428,6 +443,18 @@ def parse_args(argv=None) -> argparse.Namespace:
                          "camera (metres; 0 = off). Only honest when the camera cannot resolve the vehicle")
     ap.add_argument("--cull-margin", type=float, default=0.0,
                     help="extra metres added to each frustum half-space (testing a looser rule; 0 is conservative)")
+    ap.add_argument("--no-env", action="store_true",
+                    help="M0-M2 behaviour: no preset/night/look application and no per-camera exposure")
+    ap.add_argument("--env-report", default=None,
+                    help="write the effective environment after every change (latest + history) to this JSON path")
+    ap.add_argument("--exposure-k", type=float, default=env_mod.EXPOSURE_K,
+                    help="additive EV calibration of Kit's exposure scale (default %.3f)" % env_mod.EXPOSURE_K)
+    ap.add_argument("--no-night-emission", action="store_true",
+                    help="Part B off: no window emissive, no street lamps, no vehicle beams (the A/B control)")
+    ap.add_argument("--night-lights-flag", default=None,
+                    help="A/B control for check_m3: a file whose text selects the lights that stay on (`0` none, `l` street "
+                         "lamps only, `b` vehicle beams only, else both; windows always stay); read at every capture. "
+                         "Default: no flag")
     return ap.parse_args(argv)
 
 
@@ -479,7 +506,18 @@ def main(argv=None) -> int:
         budget = args.instance_label_budget or scene_mod.instance_label_budget()
         if budget != "full":
             scene_mod.release_instance_labels(stage, budget, log=_log)
-    scene_mod.setup_look(stage, repo=repo, log=_log)
+    scene_mod.setup_look(stage, repo=repo, log=_log, env=not args.no_env)
+    applier = None
+    night = None
+    if not args.no_env:
+        applier = env_mod.EnvApplier(stage, repo, log=_log, report_path=args.env_report)
+        if not args.no_night_emission:
+            night = night_mod.NightLayer(stage, repo, log=_log, lights_flag=args.night_lights_flag)
+            applier.night_hook = night.apply_night
+            night.apply_night(0.0)
+        else:
+            _log("night      : disabled (--no-night-emission)")
+        applier.apply({"time_of_day": "day"}, source="init")   # the warm-up render compiles the day dome
 
     pool = writer = None
     if not args.no_actors:
@@ -515,13 +553,19 @@ def main(argv=None) -> int:
     capturer = capture_mod.Capturer(log=_log, rt_subframes=args.subframes, label_source=args.label_source,
                                     amodal_enabled=args.amodal_cuboid, instance_readout=args.instance_readout)
     capturer.attach_stage(stage)
+    if applier is not None:
+        capturer.exposure = env_mod.ExposureController(applier, log=_log, k=args.exposure_k)
+        capturer.exposure.attach(stage, capturer.camera_path)
+    else:
+        _log("env        : disabled (--no-env): M0-M2 static sun/dome, no exposure hook")
     if args.no_scene or not capturer.pose_from_scene_camera():
         _log("capture    : no /Cam in the stage; warm-up from the capture camera's default pose")
     for _ in range(3):
         simulation_app.update()
     capturer.warmup(args.width, args.height)
 
-    host = Host(capturer, pool=pool, writer=writer, walkers=walkers, log=_log, state_every=args.state_every)
+    host = Host(capturer, pool=pool, writer=writer, walkers=walkers, log=_log, state_every=args.state_every,
+                env=applier, night=night)
     _log_sim_inventory(stage, pool=pool, walkers=walkers)
     client = RendererClient(args.host, args.port, handlers=host, outputs=list(SERVED),
                             renderer="omniverse", amodal=bool(args.amodal_cuboid), log=_log)

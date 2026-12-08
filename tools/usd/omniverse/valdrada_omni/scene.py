@@ -496,8 +496,14 @@ def fit_semantic_budget(stage, *, limit: int = SEMANTIC_UID_LIMIT, reserve: int 
     return applied
 
 
-def setup_look(stage, *, repo: Path | None = None, log=print) -> dict:
-    """The look of load_scene.py setup_look (sun, Kit-created sky dome, RTX settings) and S1's capture settings."""
+def setup_look(stage, *, repo: Path | None = None, log=print, env: bool = False) -> dict:
+    """The look of load_scene.py setup_look (sun, Kit-created sky dome, RTX settings) and S1's capture settings.
+
+    env=False is the M0-M2 look exactly (one static sun, one sky EXR). env=True leaves the sun/dome values to
+    valdrada_omni.env.EnvApplier (which applies the day preset on start-up and every preset/night/look change); the
+    dome prim and the ACES/AA/AO settings are still created here, and the day texture is set so the warm-up render
+    compiles it.
+    """
     import carb.settings
     import omni.kit.commands
     import omni.replicator.core as rep
@@ -519,21 +525,24 @@ def setup_look(stage, *, repo: Path | None = None, log=print) -> dict:
         dome.GetTextureFormatAttr().Set("latlong")
         applied["sky"] = str(sky)
     else:
-        log(f"look       : sky EXR not found ({sky}); plain dome light (run tools/usd/hdr_to_exr.py)")
+        log(f"look       : sky EXR not found ({sky}); plain dome light (run tools/usd/sky_presets.py)")
         dome.GetIntensityAttr().Set(2.0)
         applied["sky"] = None
-    dome.GetColorAttr().Set(Gf.Vec3f(1.0, 0.93, 0.82))
+    if not env:
+        dome.GetColorAttr().Set(Gf.Vec3f(1.0, 0.93, 0.82))
 
     sun = stage.GetPrimAtPath("/Sun")
-    if sun:
+    if sun and not env:
         light = UsdLux.DistantLight(sun)
         light.GetIntensityAttr().Set(3.0)
         light.GetExposureAttr().Set(8.3)
         light.GetAngleAttr().Set(1.2)
         light.GetColorAttr().Set(Gf.Vec3f(1.0, 0.92, 0.80))
         applied["sun"] = str(sun.GetPath())
-    else:
+    elif not sun:
         log("look       : no /Sun prim in the stage (compose_scene.py writes one)")
+    else:
+        applied["sun"] = "env.py preset"
 
     settings = {
         "/rtx/post/tonemap/op": 6,            # ACES
@@ -563,5 +572,6 @@ def setup_look(stage, *, repo: Path | None = None, log=print) -> dict:
     except Exception as exc:                                    # noqa: BLE001 - the setting below covers it
         log(f"look       : set_capture_on_play failed ({exc!r}); setting /omni/replicator/captureOnPlay")
         cs.set("/omni/replicator/captureOnPlay", False)
-    log(f"look       : sun={applied.get('sun')} sky={applied.get('sky')} aa=0 dlss=0 tonemap=6")
+    log(f"look       : sun={applied.get('sun')} sky={applied.get('sky')} aa=0 dlss=0 tonemap=6"
+        + (" (env presets own sun/dome values)" if env else ""))
     return applied

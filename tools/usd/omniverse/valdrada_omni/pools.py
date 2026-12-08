@@ -283,7 +283,7 @@ class VehiclePool:
         if slot is None:
             return None
         return {"path": slot.path, "kind": slot.kind, "pos": slot.pos, "quat": slot.quat,
-                "wheels": slot.wheels, "visible": bool(slot.visible)}
+                "wheels": slot.wheels, "visible": bool(slot.visible), "lamps": int(slot.lamps)}
 
     def is_visible(self, actor_id: int) -> bool | None:
         """The prim's visibility the cull last authored (None when the actor has no slot)."""
