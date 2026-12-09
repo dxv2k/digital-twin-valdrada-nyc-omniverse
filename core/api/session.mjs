@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { createWorld, NIGHT_OF } from '../sim/world.mjs';
 import { PUBLIC } from '../env/shim.mjs';
 import { createRenderHub } from './render.mjs';
+import { BUILDINGS_METHOD, createBuildingService } from './buildings.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -148,10 +149,15 @@ export async function createApiSession({ server, seed = 1, time = 'day', start, 
   W.hooks = { pre: hooks.preStep, post: (dt) => { hooks.postStep(dt); hub.afterStep(dt); } };
   if (!readyInfo || !onReq) throw new Error('bridge.js did not start');
 
+  const buildings = createBuildingService(path.join(PUBLIC, 'data/buildings_meta.json'));
   // the requests: sensor captures need a renderer client; server.info says what serves it; the rest is bridge.js
   server.attach((cid, msg) => {
     const m = msg.method, p = msg.params || {};
     if (m.startsWith('render.')) return hub.handle(cid, msg);
+    // building metadata (name, use, BIN/BBL, ...): data from the sidecar, no renderer and no streamed tile needed
+    if (m === BUILDINGS_METHOD) {
+      try { return server.send(cid, { id: msg.id, result: buildings(p) }); } catch (e) { return server.send(cid, { id: msg.id, error: { code: e.code || 'internal', message: String(e.message || e) } }); }
+    }
     if (m === 'sensor.listen' && !hub.count) {
       const a = window.__API.actors.get(p.id | 0);
       const what = a ? `${a.type_id} ${a.id}` : `sensor ${p.id}`;
