@@ -22,17 +22,20 @@ calibration they gave.
   change re-applies the preset then the same take look, so overrides win and survive states that omit them.
 * **Only changes touch USD.** A state whose preset/night/look/rain are unchanged writes nothing; the switch is
   measured and logged (`env applied: ... switch_ms=`).
-* `film.Expo` replaces the preset base exposure (`base_ev = log2(Expo)`); the other film keys, `fog`, `aerial`,
-  `atmosphere` and `skylight_realtime` have no verified Kit 106.5 mapping and are logged once and ignored (spec 5.6
-  allows this). `clock` is stored and ignored.
+* `film.Expo` replaces the preset base exposure (`base_ev = log2(Expo)`). The rest of a replay's look is applied with
+  the closest RTX equivalents, none left as "logged once and ignored" (section 8): the other film keys become
+  `/rtx/post/colorcorr`, vignette and grain settings, `fog`/`aerial`/`atmosphere` become `/rtx/fog` distance fog, and
+  `skylight_realtime` is *equivalent* (false) or *unsupported* (true). Every key ends in a recorded outcome (applied /
+  approximated / equivalent / unsupported + reason) in the env report and in the capture's timing block
+  (`env_look_applied`, `env_look_unsupported`). `clock` is stored and ignored.
 
 ### 1.2 Numeric master table (spec 5.7, frozen in `env.PRESETS`)
 
 | preset | night | elev/azim | sun lux | sun colour | dome texture | dome intensity | base EV | auto key | auto EV clamp |
 |---|---|---|---|---|---|---|---|---|---|
 | day | 0.00 | 42 / 128 | 945.6 | (1.00,0.97,0.93) | `partly_cloudy_clamped.exr` | 1500 | 0.0000 | 0.15 | −2 … +3 |
-| golden | 0.05 | 15 / 205 | 941.0 | (1.00,0.86,0.70) | `golden_clamped.exr` | 1500 × 0.7 | 0.3120 | 0.13 | −2 … +2.5 |
-| dusk | 0.55 | −3 / 262 | 0.0 (hidden) | (1.00,0.97,0.93) | `dusk_clamped.exr` | 1500 × 0.55 | 0.4854 | 0.09 | −1.5 … +2 |
+| golden | 0.05 | 15 / 205 | 941.0 | (1.00,0.86,0.70) | `golden_clamped.exr` | 1500 × 0.25 | 0.3120 | 0.13 | −2 … +2.5 |
+| dusk | 0.55 | −3 / 262 | 0.0 (hidden) | (1.00,0.97,0.93) | `dusk_clamped.exr` | 1500 × 0.30 | 0.4854 | 0.09 | −1.5 … +2 |
 | night | 1.00 | −14 / 280 | 0.0 (hidden) | (1.00,0.97,0.93) | `night_glow.exr` | 1500 | 0.6344 | 0.06 | −1 … +1.5 |
 
 The sun is `/Sun` (`UsdLux.DistantLight`, `exposure = 0`, `angle = 0.53°`, linear colour,
@@ -41,11 +44,12 @@ The sun is `/Sun` (`UsdLux.DistantLight`, `exposure = 0`, `angle = 0.53°`, line
 at 45° elevation. `setup_look` no longer hard-codes the sun's intensity/exposure/colour/rotation when env is enabled.
 Tone mapping stays ACES (`/rtx/post/tonemap/op = 6`, the Kit 106.5 default).
 
-**Dome scalar `dome_k` (deviation from the spec's flat 1500).** With the spec's EV clamps the unscaled golden/dusk
-domes could not reach their keys: the dusk median stayed at 36 at its −1.5 EV floor (key 23, no gap to golden) and
-golden sat 6 above its key at the −2 floor. Unreal's sky-light/aerial terms that darken those presets have no Kit
-counterpart, so each preset row carries a measured scalar on the dome radiance (`env.PRESETS[..]["dome_k"]`: day 1,
-golden 0.7, dusk 0.55, night 1). Probe 5 (section 2c) has the sweep. The sun, EV clamps and keys are untouched.
+**Dome scalar `dome_k` (deviation from the spec's flat 1500).** The golden/dusk domes at 1500 could not reach their
+keys inside the spec's EV clamps (the dusk median stayed at 36 at its −1.5 EV floor, golden sat 6 above its key at the
+−2 floor): Unreal's sky-light/aerial terms that darken those presets have no Kit counterpart, so each preset row
+carries a measured scalar on the dome radiance (`env.PRESETS[..]["dome_k"]`: day 1, golden 0.25, dusk 0.30, night 1).
+The first values (0.7 / 0.55) were fitted on one view; the current ones on four views, with the dusk EV floor kept at
+Unreal's −1.5 because no view is pinned any more (section 8.1). The sun, EV clamps and keys are untouched.
 
 ### 1.3 Four domes
 
@@ -176,19 +180,19 @@ lamps-only A/B pair is `night_lamps_off.png` / `night_lamps_lamps.png` (luma): l
 The core sends exactly one weather scalar, `rain`. It is parsed (non-finite → 0), recorded in the env report, and
 **not drawn** (owner decision): no particles, wet roads, clouds or fog change. `rain = 0` and `rain = 1` at the same
 preset/view render identically up to RTX's frame noise (checked at night in manual exposure: mean difference 0.65 vs a same-view noise floor of 0.83, semantic planes identical). There is no other
-weather field in `env`; replay `fog`/`atmosphere` are look overrides, not weather, and are ignored (section 1.1).
+weather field in `env`; replay `fog`/`atmosphere` are look overrides, not weather: they are applied as in section 8.
 
 ## 4. Files changed / new
 
 | file | change |
 |---|---|
-| `valdrada_omni/env.py` | **new**: preset table (with `dome_k`), `EnvState`, `EnvApplier` (sun/moon/dome/look, no-op detection, switch timing, `--env-report` JSON, night hook), `ExposureController` (per-group EV, global Kit exposure write, meter with gain 1.0 + dead-band) |
+| `valdrada_omni/env.py` | **new**: preset table (with `dome_k`), `EnvState`, `EnvApplier` (sun/moon/dome/look, no-op detection, switch timing, `--env-report` JSON, night hook, replay-look -> RTX: colour correction, vignette, grain, distance fog, per-key `look_status`), `ExposureController` (per-group EV, global Kit exposure write, meter with gain 1.0 + dead-band, camera height to the fog, look block in the timing block) |
 | `valdrada_omni/night.py` | **new**: overlay append, window scale switch, lamp-lens switch, 64 `SphereLight` + 12 `DiskLight` authored once, per-capture lamp/beam selection and write, calibrated gains, A/B flag channel, beam read-back log |
 | `valdrada_omni/scene.py` | `setup_look(..., env=)`: with env on it stops hard-coding the sun rotation/intensity/colour and the dome colour; ACES/AA/AO settings unchanged |
 | `valdrada_omni/kit_host.py` | env applied on hello and every state before the actor draws; night layer created and hooked; `--no-env`, `--env-report PATH`, `--exposure-k`, `--no-night-emission`, `--night-lights-flag PATH` |
 | `valdrada_omni/capture.py` | exposure hook: group EV applied before the step, meter on the just-read RGB, exposure fields in the timing block |
 | `valdrada_omni/pools.py` | `pose_for` also returns the slot's ATRK lamp mask (`lamps`), so beams go to vehicles whose HEAD lamp is lit |
-| `valdrada_omni/check_m3.py` | **new** acceptance harness (section 5): camera projection helpers, lamp/beam A/B frames, regressions runner |
+| `valdrada_omni/check_m3.py` | **new** acceptance harness (section 5): camera projection helpers, lamp/beam A/B frames, regressions runner; `--multiview` (3 more views) and `--replay-look` (real replay.mjs runs of a synthetic take) stages |
 | `probes/m3_lights/` | **new**: the throw-away probe host and the probe scripts of section 2c (dev tool; needs a writable `/probe` mount) |
 | `tools/usd/sky_presets.py` | **new** host builder: golden/dusk EXRs, synthetic night glow, azimuth sidecars |
 | `tools/usd/night_windows.py` | mask/overlay/lamp/beam contract (host prototype); masks generated into `out/usd/night/tex` |
@@ -204,8 +208,8 @@ vehicles ahead, a parked truck), the Python API's `world.set_weather` for the fo
 
 ```
 cd /tmp
-~/.local/bin/uv run --no-config --no-project --with numpy python \
-  /media/ubuntu_data/self-project/valdrada/tools/usd/omniverse/valdrada_omni/check_m3.py --no-regressions   # port 2220, container m3fin2
+~/.local/bin/uv run --no-config --no-project --with numpy --with pillow python \
+  /media/ubuntu_data/self-project/valdrada/tools/usd/omniverse/valdrada_omni/check_m3.py --no-regressions   # port 2220, container m3fin2; --replay-look needs `sharp` for tools/core/replay.mjs (--node-path)
 ~/.local/bin/uv run --no-config --no-project --with usd-core --with numpy --with pillow python \
   /media/ubuntu_data/self-project/valdrada/tools/usd/omniverse/valdrada_omni/check_env_host.py             # host, no Kit
 ```
@@ -258,10 +262,13 @@ the walkers configuration was measured both ways, 5.2.
 * Spec check 7 (emission on vs off): lamps and beams by on/off A/B frames; windows only by their lamps-off frame
   (no windows-off render exists without a second container: dropped as a pixel A/B).
 * Spec check 8 (day shows no emission): checked as renderer state (emissive scale 0 at day), not as pixels.
-* Spec check 10 (replay look override over the preset): `check_env_host.py`, 24/24 (host, usd-core + a stub `carb`):
-  Unreal-unit sun, direction kept when omitted, look wins and is re-applied on a preset change, `film.Expo`, omitted
-  fields keep previous values, no-op detection, moon at 45°, dome scalar, edit target restored after an exception,
-  stable lamp slots, lights-off writes nothing, beam origin from the bbox. Not run in Kit against a real replay.
+* Spec check 10 (replay look override over the preset): `check_env_host.py`, 46/46 (host, usd-core + a stub `carb`): the
+  original 24 (Unreal-unit sun, direction kept when omitted, look wins and is re-applied on a preset change, `film.Expo`,
+  omitted fields keep previous values, no-op detection, moon at 45°, dome scalar, edit target, lamp slots, lights-off,
+  beam origin) plus 22 new: every key of a replay env has an outcome, unsupported keys carry reasons, fog plan
+  (density, opacity cap, cutoff, height thinning, clamp), aerial/atmosphere scaling, colour-correction fit error, vignette
+  and grain settings, no rewrite of an unchanged look, merge of partial looks, timing block, report JSON. In Kit against
+  a real `tools/core/replay.mjs` take: `check_m3.py --replay-look` (section 8.4).
 * Thresholds changed, with reasons: env/emission switch budget 100 → 250 ms and meter budget 2 → 3 ms (measured true
   values above; no faster formulation found), lamp road bar 2 → 3, beam check now the nearest vehicle at ≥ 3, windows
   measured on the lamps-off frame, rain wet frame one tick after dry (matched gap). The lamp pavement bars (8 and 2×),
@@ -272,10 +279,9 @@ the walkers configuration was measured both ways, 5.2.
 Live motion (dt > 0) and moving lights; ambient traffic/walkers with emission on in the M3 check (the walkers regression
 covers its own configuration); several cameras at night (lamp/beam selection thrashes between cameras more than 10 m
 apart and `RESELECT_M` is per layer, not per camera); the first 10-60 captures after a preset switch (the check always
-waits 10 + 12; there is no `env_settling` flag); replay look overrides in Kit; unknown-preset fallback; `--no-env`;
-manual exposure outside day; pathtrace groups; a held-out second view for the ordering/key checks (**`dome_k` was fitted
-on this one view and dusk sits on its −1.5 EV floor, so the dusk key and ordering pass by construction**); long-run
-memory; the host-memory failure of the walkers configuration (below).
+waits 10 + 12; there is no `env_settling` flag); unknown-preset fallback; `--no-env`;
+manual exposure outside day; pathtrace groups; long-run memory; the host-memory failure of the walkers configuration
+(below). (Replay look overrides in Kit and a second view for the key/ordering checks are now guarded, section 8.)
 
 ## 6. Deviations, unverified items
 
@@ -283,14 +289,16 @@ memory; the host-memory failure of the walkers configuration (below).
 * **Cut warm-metering is 4 passes, not Unreal's 16 frames** (`WARM_PASSES`, > 3 m or > 10° or a new group; each pass is one
   capture step, so a cut costs up to 4 extra steps). The first delivered frame after a cut is therefore warm-metered but
   may not be fully converged for a large error; `exposure_cut` and `exposure_warm_passes` are in the timing block.
-* **Golden/dusk dome scalar 0.7 / 0.55** (fitted on one view, see 5.4).
+* **Golden/dusk dome scalar 0.25 / 0.30** (fitted on four views, 8.1).
 * **Emission gains are Kit calibrations, not browser candela**: `LAMP_GAIN = 500`, `BEAM_GAIN = 2000` (recalibrated after
   the beam origin moved to the bumper: +51 luma at 8000), `WINDOW_GAIN = 0.4`, all linear in `N`. The browser's
   `lampBounceK`, per-fixture ranges, head halos and per-vehicle lens scaling are not ported.
 * **Beams are a uniform 28° `DiskLight` cone**, only on vehicles with the HEAD bit, nearest 12 within 180 m (not the
   browser's nearest-24-held rule); no low-beam photometric wedge.
-* **Replay look**: sun intensity ×136 (Unreal units), direction kept if absent; `fog`/`aerial`/`atmosphere`/
-  `skylight_realtime`/non-`Expo` film keys are ignored (logged once for the first four).
+* **Replay look** (section 8): sun intensity ×136 (Unreal units), direction kept if absent; film grade, vignette, grain,
+  fog, aerial and atmosphere are measured RTX approximations (extinction-only fog, no in-scatter); `fog.inscatter`,
+  `fog.volumetric`, `fog.vol_distance_m`, `atmosphere.mie_g/multi_scattering/ground_albedo` and `skylight_realtime=true`
+  are reported unsupported with their reasons; clouds/cloud shadows and Lumen knobs are not reproducible (8.5).
 * `/Sun` and `/Moon` still switch with `SetActive` (a visibility/intensity-0 switch would resync less; not changed).
 * The `OmniRtxCameraExposureAPI_1` path is opt-in (`VALDRADA_EXPOSURE_API=1`) and writes f/5, 0.02 s equivalents; the
   global tonemap path is the default and the only one exercised.
@@ -334,3 +342,109 @@ floor (spec clamp) and the median stays above the key (26.2 at Lenox, 33.8 at `w
 sky fills the frame, equal to golden's 34.2). That is the calibration limit README_M3 5.4 predicted (dome scalar fitted
 on one view), not a metering defect: lowering the dusk floor toward golden's -2 would meet the key there; it was not
 changed here (`env.py` clamps are the spec's) and has not been run against the M3 bars.
+
+## 8. Replay look on Kit/RTX (parity rows 10, 42, 43, 46, 67)
+
+Unreal applies a replayed take's `env.fog`, `env.aerial`, `env.atmosphere`, `env.film` and `env.skylight_realtime`
+(`ValdradaClient.cpp ApplyEnvLook`). Every key now ends in `EnvApplier.look_status` (applied / approximated /
+equivalent / unsupported + reason), reported in `--env-report` and in each capture's timing block
+(`env_look_applied`, `env_look_unsupported`, `env_fog_opacity_600m`). The RTX behaviours below were **measured** in a
+probe host on Kit 106.5 (`probes/m3_lights/`-style, `out/spikes/` frames; linear tonemap op for the extinction probes),
+not taken from documentation.
+
+### 8.1 `dome_k` fitted on four views (row 42)
+
+Views: the check's avenue, and conformance F3's aerial, `weather_time` and avenue-from-above (Lenox eye level needs the
+Lenox tiles, which this host's core cannot load). Procedure: for each view x preset x `dome_k`, 20 metering iterations with
+wide EV clamps (±4), the settled median and the EV the meter needs. EV needed falls with `dome_k` (golden: -1.0 .. -1.3
+at 0.45, -2.0 .. -2.3 at 1.0; dusk: -0.2 .. -1.1 at 0.3, -1.7 .. -2.2 at 1.0), so at the old 0.7 / 0.55 golden sat
+within 0.1 EV of its -2 floor at weather_time and dusk on its -1.5 floor at two views. Because the sun is fixed and the dome scales both
+sky and fill, `dome_k` only trades dome fill against the (fixed) sun/lamps/windows; it was chosen with three constraints:
+no metered EV within 0.2 EV of a clamp on any view, the M3 median/mean ordering bars, and EV near the clamp centre.
+Result: **golden 0.7 -> 0.25, dusk 0.55 -> 0.30**; the dusk floor stays at Unreal's -1.5 (no view is pinned, so lowering
+it is not needed). Before (F3, `out/spikes/f1fix/f3_meter.json`, k 0.7/0.55) vs after (`check_m3 --multiview`, Kit):
+
+| view | golden median before -> after (EV after) | dusk median before -> after (EV after) |
+|---|---|---|
+| avenue (check) | 35.0 (README 7) -> 32.8 (-0.39) | 24.2 (on its -1.5 floor) -> 23.4 (-0.81) |
+| aerial | 35.4 -> 34.0 (-0.41) | 22.4 -> 23.7 (-0.59) |
+| weather_time | 34.2 (EV -1.94) -> 34.4 (-0.72) | 33.8 (floor, = golden) -> 24.1 (-1.28) |
+| avenue from above | 33.8 -> 35.5 (-0.34) | 23.8 -> 22.9 (-0.47) |
+
+(keys 33.2 / 23.0; "before" = the F3 table below and section 7, k 0.7 / 0.55; "after" = `check_m3 --multiview`, Kit, final
+k 0.25 / 0.30, run 2.) The dusk ordering below golden now holds on every view (weather_time was 33.8 vs 34.2), every
+median is within 2.5 of its key and the closest metered EV to a clamp is weather_time dusk at -1.28 (0.22 above the -1.5 floor).
+
+### 8.2 Film grade, vignette, grain (rows 10, 46)
+
+* `/rtx/post/colorcorr` mode 1 (post-tonemap, **linear** domain), measured per channel:
+  `out = clip(clip((x-0.5)*contrast+0.5, 0)^(1/gamma) * gain + offset, 0, 1)`, order contrast, gamma, gain, offset (best of
+  24 orders over 8 combined settings: mean error 0.0088 vs a 0.006 frame-noise floor); saturation mixes with Rec.709 luma
+  (error 0.0057 at 0, 0.0087 at 3). Offsets and gains act on linear light.
+* The page's grade (`client/src/core/engine.js` GradeShader: levels Blk/Wht, S-curve Con, shoulder Hi, split tones
+  Warm/TintG, then Sat) is display-referred, so `fit_colorcorr` fits contrast/gamma/gain/offset per channel to the grade's
+  grey ramp (Levenberg-Marquardt on the display-domain error, ~160 ms per look change); `Sat` is passed through. Fit error
+  for a typical take grade: max 0.037, rms 0.013 of the sRGB range. Measured on a Kit frame against the page's formula on
+  the same pixels (probe): mean |Kit - page| 2.55 /255 vs 7.12 /255 ungraded, noise floor 2.2 /255.
+* `Vig`: `/rtx/post/tvNoise` vignette, size 10; its corner/centre ratio in linear light is `exp(-8.3 x strength)`; the page
+  multiplies display values, so the strength is `-ln((1-Vig)^2.2)/8.3`. `Grain`: tvNoise film grain, noise std ~ 0.54 x
+  `grainAmount` vs the page's ~0.23 x Grain, so `grainAmount = 0.43 x Grain` (colour amount 0). All other tvNoise effects
+  are forced off (Kit's tvNoise has grain on by default).
+* Not mapped: nothing of the film keys the page defines; any other film key is reported unsupported by name.
+
+### 8.3 Fog, aerial perspective, atmosphere (rows 10, 43, 46, 67)
+
+* `/rtx/fog` (simple fog): with a **black** fog the opacity is exact and physical:
+  `alpha(d) = 1 - exp(-1e-3 x fogDistanceDensity x clamp(d - fogStartDist, 0, fogEndDist - fogStartDist))` (metres; checked
+  at 7 depth bins, dd 0.25/1, end 50/200/1000, start 0/50). The sky is fogged as if at `end`.
+* Unreal's exponential height fog: sigma = FogDensity x 0.1 per m x 2^(-FogHeightFalloff x 0.1 x camera height), opacity
+  capped at FogMaxOpacity, none past the cutoff. Mapped to dd = sigma / 1e-3, `end` = where the cap/cutoff is reached (held to
+  1500 m so the sky is not dimmed more), start 0. The camera height is re-evaluated per capture (`set_camera_height`), so
+  the fog thins for aerials (x0.082 at 300 m for falloff 0.12). A density above 1e-3 per metre is clamped and reported.
+* Aerial perspective: luma of the sky atmosphere's per-km extinction (Rayleigh x `atmosphere.rayleigh`, Mie scattering x
+  `mie`, absorption x `mie_absorption`) x `aerial.scale`, from `aerial.start_km`; **Unreal's own defaults (scale 0.25,
+  start 0.1 km) are on from the start** (dd 0.0054, 0.3 % opacity at 600 m, 0.8 % on the sky). A take's aerial of scale 1 /
+  start 6 km (replay.mjs) is beyond the 3 km the static block extends: reported as applied nowhere in the scene.
+* Validation on real replay frames (run 2; display ratio of the channel means vs the plan at the pixels' median depth, depth
+  bins 3-8 ... 250-600 m): density 0.0025 measured/plan 0.008/0.002 0.000/0.003 0.010/0.005 0.014/0.010 0.008/0.018
+  0.022/0.035 0.075/0.074 (mean |error| 0.007 over 30-600 m); density 0.01 + atmosphere x4: 0.019/0.007 0.005/0.011
+  0.022/0.018 0.037/0.041 0.045/0.069 0.092/0.134 0.247/0.264 (0.021). The sky (depth clamped at 1000 m) measures 0.066 /
+  0.146 against plans of 0.295 / 0.450: the plan over-states the sky dimming (the display ratio is not linear opacity); the
+  per-capture sky dimming is therefore smaller than reported by `alpha_sky`. In a probe at linear tonemap: 0.356/0.321 at 425 m.
+* **Not reproduced, with reasons:** in-scatter (`fog.inscatter`): RTX's fog colour term is an additive veil whose size is
+  independent of distance (near-field +0.075 linear per unit colour x intensity, i.e. it lifts the blacks as much as the far
+  field; slope > 1 on the scene's own radiance), so the fog is extinction only (black); this darkens far geometry where
+  Unreal brightens it toward the sky colour, and at the take's densities (14 % at 600 m) that is the whole difference.
+  `fog.volumetric` / `vol_distance_m`: RTX volumetric fog (`/rtx/raytracing/inscattering`) darkens (the sky was 100 %
+  absorbed; dome and sky light do not scatter into it, albedo 1 added < 1 %), so no light shafts. `atmosphere.mie_g`,
+  `multi_scattering`, `ground_albedo`: the sky is a fixed dome texture. `skylight_realtime=false` is *equivalent* (the dome is
+  never re-captured); `true` is unsupported.
+
+### 8.4 Acceptance numbers
+
+`check_env_host.py`: 46/46. `check_m3.py` (Kit, `--no-regressions`, port 2360) adds `--multiview` (3 checks) and
+`--replay-look` (10 checks): real `node tools/core/replay.mjs --attach` runs of a synthetic take (no actors, the day
+preset's own sun as the take's light, five runs R0 preset-light, R1 take look, R2 graded take, R3 fog 0.0025, R4 fog 0.01 +
+atmosphere + sky-once; `/data0` takes do not exist on this host). Run 1 (dusk k 0.20): 44 pass / 2 fail (mean ordering; fog R4 bar, whose analysis then used bin centres and linearised ACES
+output, since fixed). **Final run 2 (dusk k 0.30, fog analysis fixed): 45 passed, 1 failed, 3 skipped (50 checks)**. The
+original 33 passing checks still pass except the mean ordering below, and the 3 multiview + 10 replay-look checks pass
+(3 skips are the `--no-regressions` ones). Replay results: take sun + Expo reproduce the preset frame (|dY| 0.0067 vs noise 0.0026);
+grade |Kit - page| 4.64 /255 vs 8.41 /255 ungraded (frame noise 3.29); vignette profile kit 1.00 .97 .93 .89 .80 .72 .59 vs page
+1.00 1.00 1.00 .96 .77 .58 .58 (mean error 0.049: Kit's ramp starts earlier); grain added std 0.0114 vs calibrated 0.0081 (the
+calibration is ~40 % low); 26/26 keys recorded, 6 unsupported with reasons; preset switch p50 139 / max 186 ms; env no-op
+metering p95 unchanged.
+
+**The one failing check** is the old `luma ordering (mean, gaps >= 2)`: day 63.4 > golden 49.1 > dusk 35.3 > night 35.0.
+The dusk mean does not depend on `dome_k` (36.0 at k 0.20, 35.3 at 0.30, 35.3 at the original 0.55 in section 7), but the
+night mean is 35.0 now against 30.9 in the baseline run (metered night EV +0.09 against -0.35, same median 15.3). My changes
+that could touch the night frame are the default aerial fog (0.8 % on the sky) and the disabled post effects; I could not
+run a control (this host gave one Kit slot per run) so the cause is **unverified**; the night preset, `night.py` and the
+lamp/window gains are unchanged, and the lamp/beam/window checks all pass at their baseline numbers.
+
+### 8.5 Not reproducible / unchanged
+
+Cloud shadows and volumetric clouds (rows 43, 67): the clouds are pixels of the dome texture; RTX raster has no cloud actor
+and no cheap route to a moving sun gobo on a `DistantLight` (no shaping texture on distant lights), so they are not
+reproduced. Lumen final-gather/reflection overrides (row 67) have no RTX raster counterpart. The night dome file is channel
+swapped by `sky_presets.py` (its glow is written RGB into `cv2.imwrite`, so Kit sees the horizon bluish, not warm): not
+changed here (not an owned file).

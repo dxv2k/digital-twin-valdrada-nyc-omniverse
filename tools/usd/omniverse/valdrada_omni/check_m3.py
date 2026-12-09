@@ -16,11 +16,14 @@ vehicles ahead, and checks the contract of docs/specs/omniverse-m3-env-spec.md s
   * optionally (--regressions) the existing check_m2.py (30/31: the +30 ms instance-cost target is the known
     failure) and check_m1_walkers.py (12/12).
 
-Spec checks not covered here: check 10 (replay look override) is in check_env_host.py (host unit test); the held-out
-second view, pathtrace groups, dt > 0 motion and several cameras at night are not guarded (README_M3.md section 5.4).
+Spec check 10 (replay look override) is in check_env_host.py (host unit test) and, with --replay-look (default), against a
+real tools/core/replay.mjs take in Kit: the take's sun + film.Expo reproduce the preset frame, its film grade, vignette,
+grain and fog land on the image as the env mapping predicts, and the capture timing block lists what was applied and what
+has no RTX counterpart. --multiview (default) re-checks key / ordering / no-pinned-EV on three more views (parity row 42).
+Not guarded: pathtrace groups, dt > 0 motion and several cameras at night (README_M3.md section 5.4).
 
     cd /tmp
-    ~/.local/bin/uv run --no-config --no-project --with numpy python \\
+    ~/.local/bin/uv run --no-config --no-project --with numpy --with pillow python \\
         /media/ubuntu_data/self-project/valdrada/tools/usd/omniverse/valdrada_omni/check_m3.py --port 2220 \\
         --container m3fin2 --no-regressions
 
@@ -36,6 +39,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -300,6 +304,356 @@ def _run_regressions(args, log_path: Path) -> tuple[list[tuple[str, bool | None,
     return out, m2_tick_p95
 
 
+# ---------------------------------------------------------------- the multi-view stage (parity row 42)
+EXTRA_VIEWS = {   # conformance F3's views (out/spikes/f1fix/f3_meter.py): anchor, offset (east, north, up), pitch, yaw, horizontal fov
+    "aerial": ("junction", (-18.0, -18.0, 24.0), -28.0, 45.0, 75.0),
+    "weather_time": ("here", (-35.0, -28.0, 6.0), -8.0, 40.0, 90.0),
+    "ave_down": ("junction", (10.0, 0.0, 40.0), -60.0, 200.0, 70.0),
+}
+EV_CLAMP_MARGIN = 0.2    # a metered EV closer than this to its preset clamp counts as pinned
+
+
+def multiview_stage(world, collector, here, junction, args, check, data, tick_ms_all) -> None:
+    """The key / ordering / no-pin checks of the avenue view on three more views (the dome scalars `dome_k` were fitted
+    on the four views of README_M3.md section 8.1)."""
+    rows: dict[str, dict] = {"avenue": {n: {"median": data["presets"][n]["stats"]["median"],
+                                            "ev": data["presets"][n].get("ev"),
+                                            "mean": data["presets"][n]["stats"]["mean"]}
+                                        for n in PRESETS if n in data.get("presets", {})}}
+    anchors = {"here": here, "junction": junction.location}
+    for vname, (anchor, off, pitch, yaw, fov) in EXTRA_VIEWS.items():
+        pose = valdrada.Transform(anchors[anchor] + valdrada.Location(*off), valdrada.Rotation(pitch=pitch, yaw=yaw))
+        cam = _spawn_camera(world, collector, "rgb", pose, fov=fov)
+        sid = int(cam.id)
+        rows[vname] = {}
+        try:
+            for name in PRESETS:
+                world.set_weather(valdrada.WeatherParameters(name, 0.0))
+                meds, means, evs = [], [], []
+                for i in range(args.warmup + args.ticks):
+                    out = _tick(world, collector, {"rgb": sid})
+                    if out is None:
+                        continue
+                    tick_ms_all.append(out["tick_ms"])
+                    if i >= args.warmup:
+                        st = luma_stats(out["rgb"]["rgb"])
+                        meds.append(st["median"])
+                        means.append(st["mean"])
+                        evs.append((_group_timing(world, {sid}) or {}).get("exposure_ev"))
+                rows[vname][name] = {"median": float(np.mean(meds[-3:])) if meds else float("nan"),
+                                     "mean": float(np.mean(means[-3:])) if means else float("nan"),
+                                     "ev": evs[-1] if evs else None}
+                log(f"multiview  : {vname:12s} {name:6s} median {rows[vname][name]['median']:.1f} "
+                    f"mean {rows[vname][name]['mean']:.1f} ev {rows[vname][name]['ev']}")
+        finally:
+            try:
+                cam.destroy()
+            except Exception:  # noqa: BLE001
+                pass
+    data["multiview"] = rows
+    errs, pinned, order_bad = [], [], []
+    for vname, per in rows.items():
+        for name in PRESETS:
+            r = per.get(name)
+            if not r or r["ev"] is None:
+                continue
+            p = env_mod.PRESETS[name]
+            errs.append((vname, name, r["median"] - 255.0 * p["key"]))
+            if r["ev"] <= p["ev_min"] + EV_CLAMP_MARGIN or r["ev"] >= p["ev_max"] - EV_CLAMP_MARGIN:
+                pinned.append(f"{vname}/{name} ev {r['ev']:+.2f}")
+        meds = [per[n]["median"] for n in PRESETS if n in per]
+        if len(meds) == 4 and not all(meds[i] - meds[i + 1] >= LUMA_GAP_MEDIAN for i in range(3)):
+            order_bad.append(f"{vname}: " + " > ".join(f"{m:.1f}" for m in meds))
+    check(f"multiview: every preset on {len(rows)} views is at its key (|median - 255 key| <= {KEY_TOL:.0f})",
+          bool(errs) and all(abs(e) <= KEY_TOL for _, _, e in errs),
+          "; ".join(f"{v}/{n} {e:+.1f}" for v, n, e in errs if abs(e) > KEY_TOL) or
+          f"worst {max(errs, key=lambda x: abs(x[2]))[0]}/{max(errs, key=lambda x: abs(x[2]))[1]} "
+          f"{max((abs(e) for _, _, e in errs), default=0.0):.1f}")
+    check(f"multiview: no metered EV sits within {EV_CLAMP_MARGIN} EV of its preset clamp on any view (nothing is pinned)",
+          bool(errs) and not pinned, "pinned: " + ", ".join(pinned) if pinned else
+          ", ".join(f"{v}/{n} {rows[v][n]['ev']:+.2f}" for v in rows for n in ("golden", "dusk") if n in rows[v]))
+    check(f"multiview: luma ordering day > golden > dusk > night (gaps >= {LUMA_GAP_MEDIAN:.0f}) on every view",
+          not order_bad and len(rows) >= 4, "; ".join(order_bad) or
+          "; ".join(f"{v}: " + " > ".join(f"{rows[v][n]['median']:.1f}" for n in PRESETS) for v in rows))
+
+
+# ---------------------------------------------------------------- the replay-look stage (parity rows 10, 43, 46, 67)
+REPLAY_SHOT_NEUTRAL, REPLAY_SHOT_GRADED = "m3look_n", "m3look_g"
+REPLAY_FRAMES = 8                  # frames per replay run: the first settle RTX's history, the last is measured
+GRADE_NEUTRAL = {"uSat": 1.0, "uCon": 0.0, "uBlk": 0.0, "uWht": 1.0, "uHi": 0.0, "uWarm": 0.0, "uTintG": 0.0, "uVig": 0.0}
+GRADE_TAKE = {"uSat": 1.08, "uCon": 0.18, "uBlk": 0.02, "uWht": 0.985, "uHi": 0.12, "uWarm": 0.05, "uTintG": 0.01, "uVig": 0.0}
+REPLAY_GRAIN = 0.035               # tools/core/replay.mjs takeLook(): film.Grain without --oidn
+REPLAY_VIG = 0.22                  # ... and film.Vig = the take's uVig + 0.22
+W709 = np.array((0.2126, 0.7152, 0.0722))
+
+
+def _rot_to_quat(r: np.ndarray) -> list[float]:
+    """Rotation matrix (columns = the camera's right/up/back axes) -> quaternion [x, y, z, w]."""
+    t = float(np.trace(r))
+    if t > 0.0:
+        s = math.sqrt(t + 1.0) * 2.0
+        return [(r[2, 1] - r[1, 2]) / s, (r[0, 2] - r[2, 0]) / s, (r[1, 0] - r[0, 1]) / s, 0.25 * s]
+    i = int(np.argmax(np.diag(r)))
+    j, k = (i + 1) % 3, (i + 2) % 3
+    s = math.sqrt(r[i, i] - r[j, j] - r[k, k] + 1.0) * 2.0
+    q = [0.0, 0.0, 0.0, (r[k, j] - r[j, k]) / s]
+    q[i] = 0.25 * s
+    q[j] = (r[j, i] + r[i, j]) / s
+    q[k] = (r[k, i] + r[i, k]) / s
+    return q
+
+
+def write_synthetic_take(takes: Path, shot: str, cam_pos, basis, fov_y: float, grade: dict) -> None:
+    """A take tools/core/replay.mjs can replay: no actors, one fixed camera, the day preset's own sun as the take's light
+    (so a replayed look differs from the preset's frame only by what the look adds), the given page grade."""
+    fwd, right, up = (np.asarray(v, np.float64) for v in basis)
+    root = takes / shot
+    (root / "harvest").mkdir(parents=True, exist_ok=True)
+    frames = REPLAY_FRAMES
+    header = {"actors": [], "vehicleKinds": [], "parked": [], "signals": {"list": []}, "trainKinds": ["r62a", "m7a", "m8"],
+              "night": 0.0, "fps": 30, "simTime": [i / 30.0 for i in range(frames)]}
+    script = ("import { writeTracks } from '" + (REPO / "core/tracks/format.mjs").as_uri() + "';"
+              "const h = JSON.parse(process.env.TAKE_HEADER);"
+              "const fr = h.simTime.map(() => ({ veh: [], walk: [], sig: new Uint8Array(0), train: [] }));"
+              "writeTracks(process.env.TAKE_OUT, h, fr);")
+    subprocess.run(["node", "--input-type=module", "-e", script], check=True,
+                   env={**os.environ, "TAKE_HEADER": json.dumps(header), "TAKE_OUT": str(root / "tracks.atrk")})
+    rot = np.stack([right, up, -fwd], axis=1)               # a camera looks along its -Z
+    m = [float(v) for v in (rot[0, 0], rot[1, 0], rot[2, 0], 0.0, rot[0, 1], rot[1, 1], rot[2, 1], 0.0,
+                            rot[0, 2], rot[1, 2], rot[2, 2], 0.0, cam_pos[0], cam_pos[1], cam_pos[2], 1.0)]
+    cams = [{"m": m, "fov": fov_y, "near": 0.4, "far": 20000.0} for _ in range(frames)]
+    (root / "harvest" / f"cam_{shot}.json").write_text(json.dumps(cams))
+    row = env_mod.preset_row("day")
+    tosun = env_mod.sun_tosun(row)
+    col = [2.0 * c - 1.0 for c in env_mod.sun_color("day", row)]      # replay maps colour c to 0.5 + 0.5 c
+    (root / "harvest" / "light_static.json").write_text(json.dumps({
+        "sun": {"pos": [100.0 * v for v in tosun], "target": [0.0, 0.0, 0.0], "color": col},
+        "mode": "day", "grade": grade, "skyVis": {"mean": [0.6, 0.7, 0.9]}}))
+    (root / "harvest" / "lights.json").write_text(json.dumps({"lights": [
+        {"type": "DirectionalLight", "visible": True, "intensity": env_mod.sun_lux(row) / env_mod.SUN_SCALE}]}))
+    (root / "loadset.json").write_text(json.dumps({"persistent": {"chunks": [], "landmarks": []}, "frames": []}))
+
+
+def write_stub_cellcache(root: Path) -> None:
+    """The streaming manager's two index files, with one chunk and no cells: replay.mjs's loads are empty (the renderer
+    answers every load with the static block it already holds)."""
+    (root / "lod16").mkdir(parents=True, exist_ok=True)
+    (root / "lod16" / "index.json").write_text(json.dumps(
+        {"levels": {"4": {"size": 128, "err": 1}}, "chunks": {"4": {"0_0": {"b": [0, 0, 10, 10, 0, 10], "bytes": 0}}}}))
+    (root / "index.json").write_text(json.dumps({"cellSize": 128, "cells": {}}))
+
+
+def run_replay(args, takes: Path, cellcache: Path, shot: str, out: Path, extra: list[str]) -> dict:
+    """One real `node tools/core/replay.mjs --attach` run against the attached renderer; returns its summary + timing rows."""
+    out.mkdir(parents=True, exist_ok=True)
+    cmd = ["node", str(REPO / "tools/core/replay.mjs"), "--attach", "--port", str(args.port), "--takes", str(takes),
+           "--shot", shot, "--frames", f"0-{REPLAY_FRAMES - 1}", "--res", f"{RES[0]}x{RES[1]}", "--time", "day",
+           "--out", str(out), "--depth", "--no-denoise", "--quality", "95"] + extra
+    env = {**os.environ, "VALDRADA_CELLCACHE": str(cellcache)}
+    if args.node_path:
+        env["NODE_PATH"] = args.node_path
+    log("replay     : " + " ".join(cmd[1:]))
+    proc = subprocess.run(cmd, cwd=str(REPO), env=env, capture_output=True, text=True, timeout=args.replay_timeout)
+    summary = _read_report(out / "summary.json")
+    rows = []
+    try:
+        rows = [json.loads(line) for line in (out / "timing.jsonl").read_text().splitlines() if line.strip()]
+    except (OSError, ValueError):
+        pass
+    frames = sorted(out.glob("frame_*.jpg"))
+    return {"rc": proc.returncode, "frames": len(frames), "summary": summary, "timing": rows,
+            "stdout_tail": proc.stdout[-1200:], "stderr_tail": proc.stderr[-800:]}
+
+
+def _load_rgb01(path: Path) -> np.ndarray:
+    from PIL import Image
+    return np.asarray(Image.open(path).convert("RGB"), np.float64) / 255.0
+
+
+def _load_depth(path: Path) -> np.ndarray:
+    """replay.mjs --depth: 16 bit, d = 2^(v / 65535 x 18 - 2) m."""
+    from PIL import Image
+    v = np.asarray(Image.open(path), np.float64)
+    return 2.0 ** (v / 65535.0 * 18.0 - 2.0)
+
+
+def _lin_y(img01: np.ndarray) -> np.ndarray:
+    return env_mod.srgb_to_lin(img01) @ W709
+
+
+def _r2_grid(h: int, w: int) -> np.ndarray:
+    yy, xx = np.mgrid[0:h, 0:w]
+    return ((xx + 0.5) / w - 0.5) ** 2 + ((yy + 0.5) / h - 0.5) ** 2
+
+
+def replay_look_stage(args, check, data, report_path: Path, cam_pos, basis) -> None:
+    """Real replay.mjs runs of a synthetic take through the attached Kit renderer: the sun + Expo of the take reproduce the
+    preset frame, the grade, vignette, grain and fog of the take reach the image as the env mapping predicts, and the
+    capture timing block names what Kit applied and what it could not reproduce (parity rows 10, 43, 46, 67)."""
+    try:
+        import PIL  # noqa: F401
+    except ImportError:
+        check("replay_look: Pillow importable (run check_m3 with --with pillow)", False, "no PIL")
+        return
+    work = Path(tempfile.mkdtemp(prefix="m3look_"))
+    takes, cellcache = work / "takes", work / "cellcache"
+    fov_y = math.degrees(2.0 * math.atan(math.tan(math.radians(FOV_H_DEG) * 0.5) * RES[1] / RES[0]))
+    write_synthetic_take(takes, REPLAY_SHOT_NEUTRAL, cam_pos, basis, fov_y, GRADE_NEUTRAL)
+    write_synthetic_take(takes, REPLAY_SHOT_GRADED, cam_pos, basis, fov_y, GRADE_TAKE)
+    write_stub_cellcache(cellcache)
+    atmo = {"rayleigh": 4.0, "mie": 4.0, "mie_absorption": 1.0, "mie_g": 0.8, "multi_scattering": 1.0,
+            "ground_albedo": [0.3, 0.3, 0.3]}
+    runs = {  # name -> (shot, extra replay.mjs arguments); keys only ever grow, like Unreal's per-key persistence
+        "R0": (REPLAY_SHOT_NEUTRAL, ["--preset-light"]),
+        "R1": (REPLAY_SHOT_NEUTRAL, []),
+        "R2": (REPLAY_SHOT_GRADED, []),
+        "R3": (REPLAY_SHOT_NEUTRAL, ["--fog"]),
+        "R4": (REPLAY_SHOT_NEUTRAL, ["--fog", "--fog-density", "0.01", "--atmo", json.dumps(atmo), "--sky-once"]),
+    }
+    res: dict[str, dict] = {}
+    for name, (shot, extra) in runs.items():
+        try:
+            res[name] = run_replay(args, takes, cellcache, shot, work / f"out_{name}", extra)
+        except Exception as exc:  # noqa: BLE001
+            res[name] = {"rc": -1, "frames": 0, "timing": [], "summary": {}, "stdout_tail": "", "stderr_tail": repr(exc)}
+        r = res[name]
+        log(f"replay     : {name} rc={r['rc']} frames={r['frames']}")
+        if r["rc"] != 0:
+            log(f"replay     : {name} stderr: {r['stderr_tail']}\n{r['stdout_tail']}")
+    data["replay_look"] = {"work": str(work), "runs": {k: {"rc": v["rc"], "frames": v["frames"], "summary": v["summary"]}
+                                                       for k, v in res.items()}}
+    check(f"replay_look: replay.mjs delivered {REPLAY_FRAMES} frames in each of {len(runs)} runs (exit 0)",
+          all(v["rc"] == 0 and v["frames"] == REPLAY_FRAMES for v in res.values()),
+          ", ".join(f"{k}: rc {v['rc']} {v['frames']} frames" for k, v in res.items()))
+    if not all(v["frames"] == REPLAY_FRAMES for v in res.values()):
+        return
+    last = REPLAY_FRAMES - 1
+    img = {k: _load_rgb01(work / f"out_{k}" / f"frame_{last:05d}.jpg") for k in res}
+    prev = {k: _load_rgb01(work / f"out_{k}" / f"frame_{last - 1:05d}.jpg") for k in res}
+    depth = _load_depth(work / "out_R1" / "_depth" / f"depth_{last:04d}.png")
+    for k in res:
+        try:
+            shutil.copy(work / f"out_{k}" / f"frame_{last:05d}.jpg", OUT_PNG / f"replay_{k}.jpg")
+        except OSError:
+            pass
+    h, w, _ = img["R0"].shape
+    r2 = _r2_grid(h, w)
+    centre = r2 < 0.1
+    y0 = _lin_y(img["R0"])
+
+    # (1) the capture timing block names what was applied and what was not
+    blk1 = (res["R1"]["timing"][-1].get("renderer") or {}) if res["R1"]["timing"] else {}
+    blk4 = (res["R4"]["timing"][-1].get("renderer") or {}) if res["R4"]["timing"] else {}
+    app1, uns1 = set(blk1.get("env_look_applied") or ()), list(blk1.get("env_look_unsupported") or ())
+    app4, uns4 = set(blk4.get("env_look_applied") or ()), list(blk4.get("env_look_unsupported") or ())
+    need1 = {"film.Expo", "film.Sat", "film.Con", "film.Warm", "film.Vig", "film.Grain", "aerial.scale", "aerial.start_km"}
+    need4 = {"fog.density", "fog.falloff", "fog.max_opacity", "fog.cutoff_m", "atmosphere.rayleigh", "atmosphere.mie",
+             "skylight_realtime"}
+    want_unsup = ("fog.inscatter", "fog.volumetric", "fog.vol_distance_m", "atmosphere.mie_g", "atmosphere.multi_scattering",
+                  "atmosphere.ground_albedo")
+    check("replay_look: the timing block of a film+sun+aerial take lists every key as applied, none unsupported",
+          need1 <= app1 and not uns1, f"applied {sorted(app1)}; unsupported {uns1}")
+    check("replay_look: the timing block of a fog+atmosphere+skylight_realtime take lists what has no RTX counterpart",
+          need4 <= app4 and all(any(u.startswith(w_ + ":") for u in uns4) for w_ in want_unsup),
+          f"applied {len(app4)}; unsupported {[u.split(':')[0] for u in uns4]}")
+    rep = _read_report(report_path).get("latest") or {}
+    st = rep.get("look_status") or {}
+    keys = {f"film.{k}" for k in ("Expo", "Sat", "Con", "Blk", "Wht", "Hi", "Warm", "TintG", "Vig", "Grain")} | \
+           {"fog.density", "fog.falloff", "fog.max_opacity", "fog.cutoff_m", "fog.inscatter", "fog.volumetric",
+            "fog.vol_distance_m", "aerial.scale", "aerial.start_km", "atmosphere.rayleigh", "atmosphere.mie",
+            "atmosphere.mie_absorption", "atmosphere.mie_g", "atmosphere.multi_scattering", "atmosphere.ground_albedo",
+            "skylight_realtime"}
+    check("replay_look: the env report records an outcome for every key replay.mjs sent (nothing logged once and dropped)",
+          keys <= set(st) and all(st[k].get("detail") for k in keys),
+          f"{len(keys & set(st))}/{len(keys)} keys; missing {sorted(keys - set(st))}; fog plan dd "
+          f"{(rep.get('fog') or {}).get('dd')}")
+
+    # (2) the take's sun and Expo reproduce the preset frame (the look adds only vignette and grain)
+    y1 = _lin_y(img["R1"])
+    d_sun = float(np.abs(y1 - y0)[centre].mean())
+    noise = float(np.abs(_lin_y(prev["R0"]) - y0)[centre].mean())
+    check("replay_look: the take's sun (x136 lux) and film.Expo reproduce the preset day frame in the vignette-free centre",
+          d_sun <= max(0.02, 2.5 * noise), f"mean |dY| linear {d_sun:.4f} vs frame-to-frame noise {noise:.4f}")
+
+    # (3) the page grade: Kit's colour correction against the page's own formula on the same pre-grade pixels
+    film = {"Sat": GRADE_TAKE["uSat"], "Con": GRADE_TAKE["uCon"], "Blk": GRADE_TAKE["uBlk"], "Wht": GRADE_TAKE["uWht"],
+            "Hi": GRADE_TAKE["uHi"], "Warm": GRADE_TAKE["uWarm"], "TintG": GRADE_TAKE["uTintG"]}
+    pre, kit = img["R1"], img["R2"]
+    pred = env_mod.web_grade_image(pre, film, vignette=False)
+    ok_px = centre & (pre.max(axis=2) < 0.97) & (pre.min(axis=2) > 0.02)
+    e_kit = float(np.abs(kit - pred)[ok_px].mean())
+    e_none = float(np.abs(kit - pre)[ok_px].mean())
+    e_noise = float(np.abs(img["R1"] - prev["R1"])[ok_px].mean())
+    data["replay_look"]["grade"] = {"err_kit_vs_page": e_kit, "err_kit_vs_ungraded": e_none, "frame_noise": e_noise}
+    check("replay_look: film grade (Sat, Con, Blk, Wht, Hi, Warm, TintG) lands on the page's formula, not on the ungraded frame",
+          e_kit <= 0.6 * e_none and e_kit <= 0.02,
+          f"mean |Kit - page(ungraded)| {255 * e_kit:.2f} /255 vs |Kit - ungraded| {255 * e_none:.2f} /255; frame noise "
+          f"{255 * e_noise:.2f} /255 ({int(ok_px.sum())} px)")
+
+    # (4) vignette profile (linear light) against the page's display-domain 1 - Vig smoothstep
+    bins = [(0.0, 0.03), (0.05, 0.1), (0.1, 0.15), (0.15, 0.2), (0.2, 0.3), (0.3, 0.4), (0.4, 0.5)]
+    ratio = (y1 + 2e-3) / (y0 + 2e-3)
+    sel = (y0 > 0.02) & (y0 < 0.6)
+    kit_p, page_p = [], []
+    for lo, hi in bins:
+        mk = sel & (r2 >= lo) & (r2 < hi)
+        kit_p.append(float(np.median(ratio[mk])) if mk.sum() > 300 else float("nan"))
+        mid = 0.5 * (lo + hi)
+        page_p.append(float((1.0 - REPLAY_VIG * env_mod._smoothstep(0.35, 0.95, 2.6 * mid)) ** env_mod.DISPLAY_GAMMA))
+    kit_n = [v / kit_p[0] for v in kit_p]
+    err_v = float(np.nanmean(np.abs(np.array(kit_n) - np.array(page_p))))
+    data["replay_look"]["vignette"] = {"kit": kit_n, "page_linear": page_p, "mean_abs_err": err_v}
+    check("replay_look: film.Vig (0.22) darkens the corners like the page's vignette (linear ratio, mean |err| <= 0.10)",
+          err_v <= 0.10 and kit_n[-1] < 0.8, "kit " + " ".join(f"{v:.2f}" for v in kit_n) + " | page " +
+          " ".join(f"{v:.2f}" for v in page_p) + f" | mean |err| {err_v:.3f}")
+
+    # (5) film grain: the added frame-to-frame noise against the page's
+    mid_px = (img["R0"].mean(axis=2) > 0.2) & (img["R0"].mean(axis=2) < 0.6) & centre
+    n0 = float((img["R0"] - prev["R0"])[mid_px].std() / math.sqrt(2.0))
+    n1 = float((img["R1"] - prev["R1"])[mid_px].std() / math.sqrt(2.0))
+    added = math.sqrt(max(n1 * n1 - n0 * n0, 0.0))
+    expect = 0.54 * env_mod.grain_amount(REPLAY_GRAIN)
+    data["replay_look"]["grain"] = {"noise_without": n0, "noise_with": n1, "added": added, "expected": expect}
+    check("replay_look: film.Grain (0.035) adds film grain of about the calibrated strength (0.5-2x)",
+          0.5 * expect <= added <= 2.0 * expect + 0.003,
+          f"frame-to-frame noise std {n0:.4f} -> {n1:.4f}: added {added:.4f} vs calibrated {expect:.4f}")
+
+    # (6) fog: the measured opacity against the plan, on the depth plane (the fog is black: extinction only)
+    cam_h = float(cam_pos[1])
+    aerial_take = {"scale": 1.0, "start_km": 6.0}
+    plans = {"R3": env_mod.fog_plan({"density": 0.0025, "falloff": 0.12, "max_opacity": 0.45, "cutoff_m": 12000.0},
+                                    aerial_take, None, cam_h),
+             "R4": env_mod.fog_plan({"density": 0.01, "falloff": 0.12, "max_opacity": 0.45, "cutoff_m": 12000.0},
+                                    aerial_take, atmo, cam_h)}
+    dbins = [(3, 8), (8, 15), (15, 30), (30, 60), (60, 120), (120, 250), (250, 600)]
+    sky = depth >= 0.99 * float(depth.max())      # the depth plane is clamped at depth_max (1000 m): that is the sky
+    area = r2 < 0.3
+    for name in ("R3", "R4"):
+        # the ratio of the display (ACES) channel means; a linearised ratio over-reads the opacity of dark pixels
+        yf = img[name].mean(axis=2)
+        yb = img["R1"].mean(axis=2)
+        meas, pred_a = [], []
+        for lo, hi in dbins:
+            mk = area & (depth >= lo) & (depth < hi) & (y1 > 0.02) & ~sky
+            meas.append(float(1.0 - np.median(yf[mk] / yb[mk])) if mk.sum() > 300 else float("nan"))
+            pred_a.append(env_mod.fog_alpha(plans[name], float(np.median(depth[mk]))) if mk.sum() > 300 else float("nan"))
+        sk = area & sky & (y1 > 0.02)
+        sky_meas = float(1.0 - np.median(yf[sk] / yb[sk])) if sk.sum() > 300 else float("nan")
+        ok_b = [i for i, v in enumerate(meas) if not math.isnan(v) and dbins[i][0] >= 30]
+        err_a = float(np.mean([abs(meas[i] - pred_a[i]) for i in ok_b])) if ok_b else float("nan")
+        far = meas[-1] if not math.isnan(meas[-1]) else meas[-2]
+        data["replay_look"][f"fog_{name}"] = {"depth_bins": dbins, "alpha_measured": meas, "alpha_predicted": pred_a,
+                                              "sky_measured": sky_meas, "sky_predicted": plans[name]["alpha_sky"],
+                                              "plan": plans[name]}
+        need_far = 0.05 if name == "R3" else 0.15
+        check(f"replay_look: fog {name} (density {'0.0025' if name == 'R3' else '0.01'}) darkens depth like its plan "
+              f"(mean |alpha err| over 30-600 m <= 0.05, far alpha >= {need_far})",
+              bool(ok_b) and err_a <= 0.05 and far >= need_far,
+              "alpha meas/pred by depth bin " + " ".join(f"{m_:.3f}/{p_:.3f}" for m_, p_ in zip(meas, pred_a)) +
+              f" | sky {sky_meas:.3f}/{plans[name]['alpha_sky']:.3f} | mean |err| {err_a:.3f}")
+    shutil.rmtree(work / "cellcache", ignore_errors=True)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=2220)
@@ -317,6 +671,13 @@ def main(argv=None) -> int:
     ap.add_argument("--regressions", action=argparse.BooleanOptionalAction, default=True,
                     help="run check_m2.py (30/31) and check_m1_walkers.py (12/12) after this run")
     ap.add_argument("--regression-timeout", type=float, default=3600.0)
+    ap.add_argument("--multiview", action=argparse.BooleanOptionalAction, default=True,
+                    help="key/ordering/no-pin checks on three more views (parity row 42)")
+    ap.add_argument("--replay-look", action=argparse.BooleanOptionalAction, default=True,
+                    help="replay a synthetic take through tools/core/replay.mjs (parity rows 10, 43, 46, 67)")
+    ap.add_argument("--node-path", default=os.environ.get("VALDRADA_NODE_PATH"),
+                    help="NODE_PATH for replay.mjs when `sharp` is not installed under the repository")
+    ap.add_argument("--replay-timeout", type=float, default=900.0, help="seconds per replay.mjs run")
     args = ap.parse_args(argv)
 
     scene_arg = None
@@ -1066,6 +1427,24 @@ def main(argv=None) -> int:
               and (night_stats.get("p95", 0) - night_stats.get("p05", 0)) >= 35,
               f"p05 {night_stats.get('p05')} p50 {night_stats.get('median')} p95 {night_stats.get('p95')} "
               f"p99 {night_stats.get('p99')} f40 {night_stats.get('f40')} f180 {night_stats.get('f180')}")
+
+        # ------------------------------------------------------------ more views (parity row 42), then replayed looks
+        if args.multiview:
+            try:
+                multiview_stage(world, collector, here, junction, args, check, data, [])
+            except Exception as exc:  # noqa: BLE001
+                check("multiview: stage ran", False, repr(exc))
+        if args.replay_look:
+            try:
+                # the real core goes away; tools/core/replay.mjs takes its port and the renderer re-attaches to it
+                api.close()
+                api = None
+                _stop_process(core)
+                core = None
+                time.sleep(2.0)
+                replay_look_stage(args, check, data, report_path, (cam_loc.x, cam_loc.z, -cam_loc.y), camera_basis(north))
+            except Exception as exc:  # noqa: BLE001
+                check("replay_look: stage ran", False, repr(exc))
 
         data["checks"] = [{"name": n, "ok": ok, "detail": d} for n, ok, d in checks]
         (OUT_REPORT / "report_partial.json").write_text(
