@@ -5,7 +5,7 @@ kind: reference
 
 # Wire protocol (API 0.1.0)
 
-The framed TCP protocol between a client and a Valdrada server. `PythonAPI/valdrada/transport.py` implements the client
+The framed TCP protocol between a client and a Valdrada server. `PythonAPI/spatialtwin/transport.py` implements the client
 side; `core/api/server.mjs` the socket, `client/src/api/bridge.js` the method handlers, and `core/api/session.mjs` the
 headless core's glue. The specification is `docs/api/protocol.md`; this page follows the code where the two differ.
 

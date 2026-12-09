@@ -142,7 +142,7 @@ manifest = {
     "server": client.get_server_info(),
     "dt": DT, "every": EVERY, "sensor_tick": EVERY * DT,
     "camera_pose": pose.to_dict(),
-    "K": valdrada.util.camera_intrinsics(rgb.width, rgb.height, rgb.fov),
+    "K": spatialtwin.util.camera_intrinsics(rgb.width, rgb.height, rgb.fov),
     "classes": world.get_semantic_classes(),
 }
 with open(os.path.join(OUT, "manifest.json"), "w", encoding="utf-8") as f:

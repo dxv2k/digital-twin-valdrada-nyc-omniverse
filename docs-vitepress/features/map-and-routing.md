@@ -57,7 +57,7 @@ computed from its merged nodes.
 **`Map.plan_walk_route(start, end)`**
 Returns `(length_metres, [Location, ...])` for a pedestrian route over loaded sidewalk edges plus corner links of
 5–34 m between edge ends. The start and end snap to the nearest edge; a same-edge pair gets a direct segment. It
-raises `ValdradaError('no_route')` when the graph is disconnected, which is common when the endpoint tiles have not
+raises `SpatialTwinError('no_route')` when the graph is disconnected, which is common when the endpoint tiles have not
 loaded. This is a walker route, not a vehicle route.
 
 **`Map.get_surface(location)`**
@@ -101,7 +101,7 @@ The left panel below is a real `plan_walk_route` between two sidewalk points on 
 the corner links, then ends at the snapped endpoint.
 
 ```python
-from valdrada import Location
+from spatialtwin import Location
 
 m = world.get_map()
 here = m.geolocation_to_location(40.80955, -73.95905)   # W 120th St and Amsterdam Ave
@@ -148,7 +148,7 @@ from 3.59 m down to 3.52 m, asphalt at 3.385 m, a path at 3.36 m and a raised me
 the east carriageway. The `road` flag is true only on the asphalt.
 
 ```python
-from valdrada import Location
+from spatialtwin import Location
 
 m = world.get_map()
 base = m.get_junctions(center=here, radius=60)[0].location
@@ -171,7 +171,7 @@ poses only; it does not choose a free one. With the default 150 m radius and 30 
 then placed on the ground by `spawn_actor`.
 
 ```python
-from valdrada import Transform
+from spatialtwin import Transform
 
 m = world.get_map()
 here = m.geolocation_to_location(40.80955, -73.95905)

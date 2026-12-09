@@ -13,7 +13,7 @@ does not replay the recorded take.
 
 ```mermaid
 flowchart LR
-  S["<b>your script</b><br/>import valdrada<br/>(Python API)"]
+  S["<b>your script</b><br/>import spatialtwin<br/>(Python API)"]
   C["<b>core</b> (node)<br/>simulates the city<br/>draws nothing"]
   K["<b>renderer</b> (Docker: Isaac Sim 4.5 / Kit)<br/>draws the frames"]
   S -- "Valdrada API · 127.0.0.1:2000" --> C
@@ -51,7 +51,7 @@ Run the commands from the repository root; the script itself needs only `numpy` 
    renderer: omniverse valdrada_omni 0.1.0; outputs rgb, …; max image 3840x2160; GPU NVIDIA GeForce RTX 3090; tier high
 
    READY in 12:45. Use this address in your script (the only one):
-       client = valdrada.Client("127.0.0.1", 2000)
+       client = spatialtwin.Client("127.0.0.1", 2000)
    ```
 
    The command returns and leaves both processes running in the background. Run it again any time: while they run
@@ -60,12 +60,12 @@ Run the commands from the repository root; the script itself needs only `numpy` 
 2. **Connect and wait for the renderer.** The first two lines of every script:
 
    ```python
-   client = valdrada.Client("127.0.0.1", 2000)
+   client = spatialtwin.Client("127.0.0.1", 2000)
    print(client.wait_for_renderer(timeout=900))   # omniverse valdrada_omni 0.1.0 on <GPU> at 127.0.0.1:2000: serves rgb, semantic, instance, depth, labels, up to 3840x2160
    ```
 
    After step 1 this returns at once. In a script that starts before the renderer is up (a notebook, a CI job) it blocks
-   until Kit attaches, or raises `ValdradaError('needs_renderer', …)` that says what to start. `client.get_renderer_info()`
+   until Kit attaches, or raises `SpatialTwinError('needs_renderer', …)` that says what to start. `client.get_renderer_info()`
    never waits and returns `name` (`omniverse`, `unreal` or `none`), `gpu`, `outputs` and `max_size`.
 
 3. **Spawn a camera and tick.** [`PythonAPI/examples/omniverse_quickstart.py`](https://github.com/mkturkcan/valdrada/blob/main/PythonAPI/examples/omniverse_quickstart.py)

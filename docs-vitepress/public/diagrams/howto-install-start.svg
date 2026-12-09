@@ -31,7 +31,7 @@
 
   <rect x="772" y="78" width="320" height="164" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
   <text x="786" y="102" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#92400e">Python client</text>
-  <text x="786" y="126" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">pip install valdrada-0.1.0...whl numpy</text>
+  <text x="786" y="126" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">pip install spatialtwin-0.3.0...whl numpy</text>
   <text x="786" y="146" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">Client("127.0.0.1", 2000)</text>
   <text x="786" y="166" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">.get_world()  # waits ready</text>
   <text x="786" y="190" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">separate process; pure Python</text>

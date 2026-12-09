@@ -65,7 +65,7 @@ The browser client is the interactive explorer; the Unreal Engine 5 client rende
 Each synchronous step can return RGB, semantic segmentation, instance segmentation with visible and amodal boxes, occlusion ratios and 3D poses, and metric depth. The labels are rendered from the same scene state as the image, so they need no annotation. The Python package writes COCO detection files directly, and the [tutorials](/tutorials/) go from a first connection to a recorded dataset.
 
 ```python
-world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=1 / 30))
+world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=1 / 30))
 lib = world.get_blueprint_library()
 cameras = {kind: world.spawn_actor(lib.find(f"sensor.camera.{kind}"), pose)
            for kind in ("rgb", "depth", "semantic_segmentation")}

@@ -90,7 +90,7 @@ When the renderer knows the object's pose, the row also carries:
 | `yaw` | Heading in degrees counter-clockwise from east |
 | `extent` | Half sizes: `x` along the heading, `y` across, `z` up |
 
-`valdrada.util.label_vertices(label)` returns the eight world corners, or `None` when the row has no location or
+`spatialtwin.util.label_vertices(label)` returns the eight world corners, or `None` when the row has no location or
 extent. `project_point` turns a corner into `(u, v, depth)`; `project_bbox` returns the 2D box around all eight corners
 and `None` if any corner is behind the camera. `draw_boxes_rgb(image, labels)` draws the visible boxes on an RGB array.
 
@@ -144,7 +144,7 @@ second render.
 ### Project a 3D box into the image
 
 ```python
-from valdrada.util import label_vertices, project_point
+from spatialtwin.util import label_vertices, project_point
 
 for label in boxes.labels:
     corners = label_vertices(label)
@@ -164,16 +164,16 @@ before blaming the labels.
 
 ```python
 classes = [c for c in world.get_semantic_classes() if c["name"] in ("car", "bus", "truck", "pedestrian")]
-coco = valdrada.util.CocoWriter(classes)
+coco = spatialtwin.util.CocoWriter(classes)
 coco.add("rgb.png", users, boxes.width, boxes.height, frame=boxes.frame)
 coco.save("annotations_coco.json")
 
 for label in users:
-    line = valdrada.util.kitti_object(label, boxes.transform)
+    line = spatialtwin.util.kitti_object(label, boxes.transform)
     if line:
         print(line)
 with open("kitti_calib.txt", "w", encoding="utf-8") as f:
-    f.write(valdrada.util.kitti_calib(boxes.width, boxes.height, boxes.fov))
+    f.write(spatialtwin.util.kitti_calib(boxes.width, boxes.height, boxes.fov))
 ```
 
 `CocoWriter` keeps the visible box as `bbox`; `amodal_bbox`, `occlusion`, `instance_id` and `actor_id` ride along as
@@ -200,7 +200,7 @@ belong to the boxes, not to judge the bodies.*
 ## Other ways to reach the same feature
 
 - **Python API:** `sensor.camera.bounding_boxes`; `BoundingBoxes.labels`, `.camera`, `.classes`, `.filter()`,
-  `.to_dict()`, `.save_to_disk()`; `ObjectLabel`; `valdrada.util.CocoWriter`, `kitti_object`, `kitti_calib`,
+  `.to_dict()`, `.save_to_disk()`; `ObjectLabel`; `spatialtwin.util.CocoWriter`, `kitti_object`, `kitti_calib`,
   `label_vertices`, `project_bbox`, `draw_boxes_rgb`. See [Python API: Sensors](/reference/python-api/sensors) and
   [Python API: Utilities](/reference/python-api/utilities).
 - **Render protocol:** request `labels`; the result's `labels` object has `instances`, `camera`, `classes` and the

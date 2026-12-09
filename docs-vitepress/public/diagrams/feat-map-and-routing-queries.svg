@@ -48,6 +48,6 @@
 <text x="42" y="548" font-size="13" fill="#1f2328">tiles).</text>
 <text x="42" y="568" font-size="13" fill="#1f2328">get_surface: kind is a streamed class string (asphalt, sidewalk, curb, gutter, busred, paintW, paintY, grass, path, ...); kind and road</text>
 <text x="42" y="588" font-size="13" fill="#1f2328">are null when the tile has no surface answer.</text>
-<text x="28" y="729" font-size="13" fill="#57606a">Sources: PythonAPI/valdrada/world.py Map/Waypoint; client/src/api/bridge.js map handlers; core/world/streamer.mjs;</text>
+<text x="28" y="729" font-size="13" fill="#57606a">Sources: PythonAPI/spatialtwin/world.py Map/Waypoint; client/src/api/bridge.js map handlers; core/world/streamer.mjs;</text>
 <text x="28" y="746" font-size="13" fill="#57606a">explanation/streaming.md. No renderer is involved in any of these queries.</text>
 </svg>

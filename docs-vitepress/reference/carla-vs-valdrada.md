@@ -5,8 +5,8 @@ kind: reference
 
 # CARLA and Valdrada API compared
 
-Class-by-class, method-by-method and attribute-by-attribute comparison of CARLA's Python API with the `valdrada`
-package (`PythonAPI/valdrada`, version 0.2.1). The Valdrada package is modelled on CARLA — same object model and verbs
+Class-by-class, method-by-method and attribute-by-attribute comparison of CARLA's Python API with the `spatialtwin`
+package (`PythonAPI/spatialtwin`, version 0.3.0). The Valdrada package is modelled on CARLA — same object model and verbs
 where the NYC simulator has them — but it is not a drop-in replacement: the map, the renderer, the sensor set and the
 coordinate frame differ.
 
@@ -36,7 +36,7 @@ Status vocabulary used in every table:
 ::: warning Version scope
 The CARLA side is the published 0.9.15/0.9.16-era API. CARLA adds surfaces between minor releases (V2X, Ackermann
 control, large-map settings, light manager). This page does not claim a per-minor-version diff; check a method against
-the `carla` package actually installed when a row matters. The Valdrada side is fixed at package 0.2.1.
+the `carla` package actually installed when a row matters. The Valdrada side is fixed at package 0.3.0.
 :::
 
 ![CARLA and Valdrada frames compared](/diagrams/api-carla-vs-valdrada-frames.svg)
@@ -81,7 +81,7 @@ CARLA: [`carla.Client`](https://carla.readthedocs.io/en/latest/python_api/#carla
 | `__init__(host="127.0.0.1", port=2000, worker_threads=0)` | constructor | **DIFFERENT** | `Client(host="127.0.0.1", port=2000, timeout=120.0, worker_threads=0)`. `timeout` also bounds the initial TCP retry loop; `worker_threads` is accepted and ignored. CARLA has no `timeout` keyword and no connection retry loop. |
 | `host`, `port` | attributes | **SAME** | Stored on the instance. |
 | `set_timeout(seconds)` | method | **SAME** | Sets the per-call answer timeout. Default differs: CARLA documents 5 s; Valdrada is 120 s. |
-| `get_client_version()` | getter | **SAME** | Returns the package version, `"0.2.1"`. |
+| `get_client_version()` | getter | **SAME** | Returns the package version, `"0.3.0"`. |
 | `get_server_version()` | getter | **DIFFERENT** | Returns the host's own version string, not the API version. Compare `get_server_info()["api_version"]`. |
 | `get_world()` | getter | **DIFFERENT** | Waits up to `max(client timeout, 300)` s until the world is ready, then caches one `World`; CARLA returns the current world immediately. |
 | `get_server_info()` | getter | **ADDED** | Valdrada-only metadata call (CARLA has no equivalent): `api_version`, `engine`, `map`, `resolution`, `gpu`, `fps`, `frame`, `timestamp`, `synchronous_mode`, `fixed_delta_seconds`, `geo_origin`, `vehicles`, `walker_variants`, and on the headless core `renderer`, `sensors`. |
@@ -107,7 +107,7 @@ CARLA: [`carla.Client`](https://carla.readthedocs.io/en/latest/python_api/#carla
 | `set_replayer_ignore_hero(bool)` | setter | **ABSENT** | Same. |
 | `set_replayer_ignore_spectator(bool)` | setter | **ABSENT** | Same. |
 | `set_replayer_time_factor(float)` | setter | **ABSENT** | Same. |
-| `close()` | method | **ADDED** | Valdrada-only; also a context manager (`with valdrada.Client(...) as client:`). CARLA has no documented `close` or context-manager protocol. |
+| `close()` | method | **ADDED** | Valdrada-only; also a context manager (`with spatialtwin.Client(...) as client:`). CARLA has no documented `close` or context-manager protocol. |
 
 ## `carla.World`
 
@@ -121,7 +121,7 @@ CARLA: [`carla.World`](https://carla.readthedocs.io/en/latest/python_api/#carlaw
 | `apply_settings(world_settings)` | method | **SAME** | Applies and returns the frame. Valdrada sends only `synchronous_mode` and `fixed_delta_seconds` and clamps the step to 0.001–0.5 s. |
 | `get_settings()` | getter | **DIFFERENT** | Returns a `WorldSettings` carrying only `synchronous_mode` and `fixed_delta_seconds`; the other CARLA settings fields do not exist. |
 | `spawn_actor(blueprint, transform, attach_to=None, attachment_type=AttachmentType.Rigid)` | method | **DIFFERENT** | `spawn_actor(blueprint, transform=None, attach_to=None)`. Rigid attachment only; no `attachment_type`/SpringArm. Vehicles and walkers are snapped to the ground under `transform.location`. |
-| `try_spawn_actor(...)` | method | **DIFFERENT** | Same signature reduction; returns `None` on every `ValdradaError`. |
+| `try_spawn_actor(...)` | method | **DIFFERENT** | Same signature reduction; returns `None` on every `SpatialTwinError`. |
 | `get_actor(actor_id)` | getter | **SAME** | Returns `None` when absent. |
 | `get_actors(actor_ids=None)` | getter | **DIFFERENT** | `get_actors(filter=None)`: a glob on `type_id` (`"vehicle.*"`), not a list of ids; returns an `ActorList`. |
 | `get_blueprint_library()` | getter | **SAME** | Cached and copied per call; see the blueprint notes. |
@@ -716,7 +716,7 @@ These are additions, not CARLA surfaces. They are the reason a port may end up s
 | `SemanticSegmentationImage.colorize()` / `save_to_disk(colorize=...)` | Palette rendering without a `ColorConverter`. |
 | `DepthImage.save_to_disk()` | `.pfm`, `.npy` or 16-bit millimetre `.png` from float metres. |
 | `Image.save_to_disk(path, alpha=...)` | PNG writer with no dependency; `%d`/`%06d` frame substitution. |
-| `valdrada.util` | `camera_intrinsics`, `project_point`, `project_bbox`, `CocoWriter`, `draw_boxes_rgb`, KITTI helpers. |
+| `spatialtwin.util` | `camera_intrinsics`, `project_point`, `project_bbox`, `CocoWriter`, `draw_boxes_rgb`, KITTI helpers. |
 | `GeoLocation` + `Map.geolocation_to_location()` | WGS84/ENU conversion on the fixed NYC origin. |
 
 ## Surfaces not covered on any backend (proposal Annex A.3)

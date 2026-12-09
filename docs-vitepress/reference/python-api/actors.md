@@ -5,22 +5,22 @@ kind: reference
 
 # Python API: Actors
 
-`valdrada.actors`: the classes returned by `World.spawn_actor`, `World.get_actors` and `World.get_spectator`. A
+`spatialtwin.actors`: the classes returned by `World.spawn_actor`, `World.get_actors` and `World.get_spectator`. A
 freshly spawned vehicle is manual until `set_autopilot(True)`; a walker stands still until `apply_control` or a route.
 
 ```python
-import valdrada
+import spatialtwin
 
 lib = world.get_blueprint_library()
 cab = world.spawn_actor(lib.find("vehicle.taxi2"), transform)
-cab.apply_control(valdrada.VehicleControl(throttle=0.4, steer=0.0))
+cab.apply_control(spatialtwin.VehicleControl(throttle=0.4, steer=0.0))
 cab.set_autopilot(True, route=["left", "straight", "right"])
 cab.get_obstacle_ahead(max_distance=30, width=2.2)
 cab.destroy()                                # also destroys attached sensors and controllers
 
 walker = world.spawn_actor(lib.find("walker.pedestrian.0007"), transform)
 ai = world.spawn_actor(lib.find("controller.ai.walker"), None, attach_to=walker)
-ai.go_to_location(valdrada.Location(120, 40, 0))    # ENU: 120 m east, 40 m north; walk over sidewalks and crosswalks
+ai.go_to_location(spatialtwin.Location(120, 40, 0))    # ENU: 120 m east, 40 m north; walk over sidewalks and crosswalks
 
 cam = world.spawn_actor(lib.find("sensor.camera.rgb"), relative, attach_to=cab)  # see Sensors
 ```
@@ -42,7 +42,7 @@ An attached actor follows its parent: its location offset is in the parent's bod
 and turns with the parent's yaw; its yaw adds to the parent's; its pitch and roll are its own. `get_transform()` returns
 the composed world pose; `set_transform()` on an attached sensor sets the relative offset.
 
-## `valdrada.Actor`
+## `spatialtwin.Actor`
 
 Base class for everything addressable by id, including the spectator (id 1).
 
@@ -68,7 +68,7 @@ Base class for everything addressable by id, including the spectator (id 1).
 
 Actors compare equal and hash by `id`.
 
-## `valdrada.Vehicle`
+## `spatialtwin.Vehicle`
 
 A car, taxi, van, truck or bus from the loaded fleet.
 
@@ -93,7 +93,7 @@ A car, taxi, van, truck or bus from the loaded fleet.
 play mode's dynamics: the steering lock falls with speed (34° standing, about 5° at 30 m/s), tyre grip caps the yaw
 rate, and kerbs, buildings, street furniture and other road users stop it.
 
-## `valdrada.Walker`
+## `spatialtwin.Walker`
 
 A pedestrian.
 
@@ -114,7 +114,7 @@ uses the play-mode body: it collides with buildings, street furniture and cars, 
 
 `to_dict()` returns `{direction: {x, y, z}, speed, jump}`.
 
-## `valdrada.WalkerAIController`
+## `spatialtwin.WalkerAIController`
 
 `controller.ai.walker`, attached to a walker at spawn. Routes run over the sidewalk and crosswalk graph; crossing a
 carriageway waits for a WALK long enough to finish and for no car in the way.
@@ -129,7 +129,7 @@ carriageway waits for a WALK long enough to finish and for no car in the way.
 
 The active route's speed is the controller's `max_speed`.
 
-## `valdrada.Spectator`
+## `spatialtwin.Spectator`
 
 The server window's viewpoint and the centre around which the city streams.
 
@@ -142,7 +142,7 @@ The server window's viewpoint and the centre around which the city streams.
 streaming centre and attached sensors move. Everything else on this page is `SERVED` by the shared `bridge.js` on all
 three backends.
 
-## `valdrada.Sensor`
+## `spatialtwin.Sensor`
 
 An `Actor` subclass. `listen(callback)` delivers one `SensorData` per due frame on the transport reader thread, before
 the producing `tick()` returns; `stop()` removes the listener; `is_listening` is a read-only property; `destroy()`
@@ -153,7 +153,7 @@ removes the listener and then the actor. Camera attributes, data classes and ren
 
 | Code or exception | Raised by | Meaning |
 |---|---|---|
-| `no_such_actor` | Any actor call | The id is not in the API actor table; `World.get_actor` turns every `ValdradaError`, this one included, into `None` |
+| `no_such_actor` | Any actor call | The id is not in the API actor table; `World.get_actor` turns every `SpatialTwinError`, this one included, into `None` |
 | `wrong_actor_type` | `apply_control`, controller methods, `follow`, `start_take` | The actor is not the kind the call needs |
 | `autopilot` | `apply_control`, `set_target_velocity` | The vehicle's autopilot is on; call `set_autopilot(False)` first |
 | `off_road` | `set_autopilot(True)` | More than 12 m from a lane the vehicle may drive |

@@ -27,7 +27,7 @@
   <text x="52" y="345" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">render.capture / result</text>
 
   <rect x="38" y="430" width="312" height="150" rx="8" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
-  <text x="52" y="454" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#075985">Python client (valdrada)</text>
+  <text x="52" y="454" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#075985">Python client (spatialtwin)</text>
   <text x="52" y="475" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">User script: world.tick(),</text>
   <text x="52" y="493" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">spawn_actor(), sensor.camera.*</text>
   <text x="52" y="511" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">API 0.1.0 over TCP.</text>

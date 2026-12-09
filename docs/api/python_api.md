@@ -1,6 +1,6 @@
-# `valdrada` Python API reference (0.2.0)
+# `spatialtwin` Python API reference (0.3.0)
 
-`pip install PythonAPI/dist/valdrada-0.2.0-py3-none-any.whl`. Pure Python 3.8+; numpy is optional (`to_numpy()`,
+`pip install PythonAPI/dist/spatialtwin-0.3.0-py3-none-any.whl`. Pure Python 3.8+; numpy is optional (`to_numpy()`,
 `instance_ids()`, `mask()`, depth as `.npy` or `.png`, `util.draw_boxes_rgb`). Modelled on CARLA's `carla` package: the
 same objects and verbs, where the NYC simulator has them. The
 [tutorials](https://mkturkcan.github.io/valdrada/tutorials/) show the API at work.
@@ -8,13 +8,13 @@ same objects and verbs, where the NYC simulator has them. The
 ## Client
 
 ```python
-client = valdrada.Client(host="127.0.0.1", port=2000, timeout=120.0)   # retries the connection for up to `timeout` s
+client = spatialtwin.Client(host="127.0.0.1", port=2000, timeout=120.0)   # retries the connection for up to `timeout` s
 client.set_timeout(seconds)
 client.get_server_info()      # api_version, resolution, gpu, fps, frame, settings, geo origin
 client.get_server_version(); client.get_client_version()
 client.wait_until_ready(timeout=300)   # the first start compiles shaders: 1-2 minutes
 world = client.get_world()             # waits for ready
-client.close()                          # also a context manager: `with valdrada.Client() as client:`
+client.close()                          # also a context manager: `with spatialtwin.Client() as client:`
 ```
 
 ## World
@@ -22,7 +22,7 @@ client.close()                          # also a context manager: `with valdrada
 | call | what it does |
 |---|---|
 | `get_settings()` / `apply_settings(WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))` | Synchronous mode (default) advances only on `tick()`. Asynchronous mode runs on real time. |
-| `tick(seconds=None, raise_on_sensor_error=False) -> int` | One fixed step; returns the frame number. Every listening sensor that is due on this step has delivered its data before it returns. `seconds` bounds the wait for the answer (default: the client timeout). `world.last_tick["timing"]` breaks the milliseconds down. By default raises `ValdradaError('needs_renderer')` when a sensor **this client** listens to needs outputs the renderer chosen for its group does not serve, after the tick's served sensors have delivered; `last_tick` keeps the diagnostics, and stopping the sensor lets the tick continue. Transient failures (`renderer_timeout`, `renderer_exiting`, `renderer_gone`, `internal`) do not raise by default: they stay in `last_tick` and log one throttled core warning. `raise_on_sensor_error=True` raises those too. |
+| `tick(seconds=None, raise_on_sensor_error=False) -> int` | One fixed step; returns the frame number. Every listening sensor that is due on this step has delivered its data before it returns. `seconds` bounds the wait for the answer (default: the client timeout). `world.last_tick["timing"]` breaks the milliseconds down. By default raises `SpatialTwinError('needs_renderer')` when a sensor **this client** listens to needs outputs the renderer chosen for its group does not serve, after the tick's served sensors have delivered; `last_tick` keeps the diagnostics, and stopping the sensor lets the tick continue. Transient failures (`renderer_timeout`, `renderer_exiting`, `renderer_gone`, `internal`) do not raise by default: they stay in `last_tick` and log one throttled core warning. `raise_on_sensor_error=True` raises those too. |
 | `wait_until_loaded(timeout=180)` | Renders (time frozen) until the tiles and buildings around the spectator are in. |
 | `get_snapshot()` | Frame, timestamp, and every API actor's transform and velocity. |
 | `get_map()` | `Map` |
@@ -109,7 +109,7 @@ Every sensor event also carries `frame`, `timestamp`, `transform` (the sensor's 
 One renderer serves a sensor group: the attached renderer that announces the most of the group's outputs. An output
 that renderer does not announce is missing for the group even when another attached renderer could produce it — the
 hub never splits one capture across renderers. A sensor with a missing output delivers no event. By default
-`world.tick()` raises `ValdradaError('needs_renderer', ...)` for that deterministic gap, naming the sensor, the outputs
+`world.tick()` raises `SpatialTwinError('needs_renderer', ...)` for that deterministic gap, naming the sensor, the outputs
 it needed and what the chosen renderer serves; the sensors whose outputs *were* served in the same tick have already
 delivered when the exception is raised. A transient capture failure (`renderer_timeout`, `renderer_exiting`,
 `renderer_gone`, `internal`) does not raise by default: it stays in `last_tick["timing"]["sensors"]` and the core logs
@@ -135,7 +135,7 @@ renderer that serves it attaches (a failed capture is retried after its `sensor_
 `Transform(location, rotation)` (`transform_point`, `inverse_transform_point`, `get_matrix`, `get_inverse_matrix`),
 `BoundingBox(location, extent, rotation)` (`get_local_vertices`, `get_world_vertices(transform)`), `GeoLocation`.
 
-## Utilities (`valdrada.util`)
+## Utilities (`spatialtwin.util`)
 
 - `camera_intrinsics(width, height, fov)`: the 3 x 3 K matrix.
 - `project_point(point, camera_transform, width, height, fov)` and `project_bbox(actor_transform, bbox, camera_transform,
@@ -146,7 +146,7 @@ renderer that serves it attaches (a failed capture is retried after its `sensor_
   `amodal_bbox`, `occlusion` and `actor_id` are extra keys of each annotation.
 - `draw_boxes_rgb(image, labels, color_of=None, thickness=2)`: an RGB array with boxes drawn (needs numpy).
 - `png.write_png(path, width, height, data, channels=4, bitdepth=8)`: a PNG writer with no dependencies (in
-  `valdrada.png`).
+  `spatialtwin.png`).
 
 ## Performance
 

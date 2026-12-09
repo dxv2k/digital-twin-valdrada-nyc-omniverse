@@ -65,7 +65,7 @@ a fixed-width language, so decode in 64 bits.
 | Environment | API |
 |---|---|
 | three.js perception | `encodeId(id)`, `decodeCode(code)`, `ID_MUL`, `ID_INV`, `ID_MOD` in `client/src/perception/segRender.js` |
-| Python API | `InstanceSegmentationImage.instance_ids()` returns `(H, W)` uint32 ids; `mask(label_or_id)` returns a boolean mask; `ID_MUL`, `ID_INV`, `ID_MOD` in `PythonAPI/valdrada/sensor_data.py` |
+| Python API | `InstanceSegmentationImage.instance_ids()` returns `(H, W)` uint32 ids; `mask(label_or_id)` returns a boolean mask; `ID_MUL`, `ID_INV`, `ID_MOD` in `PythonAPI/spatialtwin/sensor_data.py` |
 | Omniverse client | `protocol.code_for_id(ids)`, `protocol.id_for_code(codes)`, `protocol.instance_rgba8(codes)`, `protocol.instance_rgba8_from_ids(ids)` |
 | Unreal plugin | same inverse (`ID_INV = 5029001`, `ID_MOD = 1 << 24`) in `ue_client/ValdradaUE/Tools/e2e_api.py` |
 

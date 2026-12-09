@@ -15,8 +15,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))   # run from a source checkout
-import valdrada  # noqa: E402
-from valdrada import Location, Rotation, Transform  # noqa: E402
+import spatialtwin  # noqa: E402
+from spatialtwin import Location, Rotation, Transform  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--host", default="127.0.0.1")
@@ -26,7 +26,7 @@ a = ap.parse_args()
 
 # 1. Connect to the CORE (the one process the API talks to). Your script never talks to Omniverse directly: the renderer
 #    is a second client of the same core, and the core hands it every camera's pose.
-client = valdrada.Client(a.host, a.port)
+client = spatialtwin.Client(a.host, a.port)
 client.set_timeout(900)                           # the first frame builds Kit's render product: slow, once
 
 # 2. The core is up before its renderer: Kit opens the whole city first (minutes) and attaches last. Block until it has.
@@ -36,7 +36,7 @@ print(renderer)                                   # e.g. "omniverse valdrada_omn
 
 # 3. Fixed 20 Hz steps: the world only moves when we call world.tick().
 world = client.get_world()
-world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 
 # 4. Find the junction at W 120th St & Amsterdam Ave and put the spectator 18 m above and 42 m south-west of it: the city
 #    streams in around the spectator.

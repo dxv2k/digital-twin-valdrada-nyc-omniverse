@@ -42,8 +42,8 @@ imported in full on a host without usd-core.
 | `walker_pool.py` | numpy, pxr | `pose_at`, `procedural_body_index`, `WalkerPool` |
 | `walker_writers.py` | numpy, pxr | `SkelWriter`, `UsdSkelWriter`, `FabricSkelWriter`, `UsdSkelAnimation` |
 | `__main__.py` | — | `main(argv=None)`; the host-only stub entry point |
-| `conformance_api.py` | `valdrada` (PythonAPI) | 37-surface API harness: `unit`, `code_of`, `record`, `exercise`, `drain`, `timing_errors`, `main` |
-| `conformance_sizes.py` | `valdrada` (PythonAPI) | `image_size` ladder 640×360 to 8192×8192: delivered frame or per-sensor error row, GPU MiB, `sizes.json` |
+| `conformance_api.py` | `spatialtwin` (PythonAPI) | 37-surface API harness: `unit`, `code_of`, `record`, `exercise`, `drain`, `timing_errors`, `main` |
+| `conformance_sizes.py` | `spatialtwin` (PythonAPI) | `image_size` ladder 640×360 to 8192×8192: delivered frame or per-sensor error row, GPU MiB, `sizes.json` |
 
 `__init__.__all__` exports: `API_IDS_BELOW`, `ActorDiff`, `ActorTable`, `CaptureReply`, `CaptureRequest`, `ErrorReply`,
 `FrameBlock`, `HelloResult`, `Link`, `LoadSet`, `Message`, `RendererClient`, `SolidCapture`, `StateEvent`,
@@ -1455,7 +1455,7 @@ Harness functions in `conformance_api.py`:
 
 | Function | Signature | Returns | Meaning |
 |---|---|---|---|
-| `unit` | `(yaw_deg)` | `valdrada.Location` | unit direction for a compass yaw |
+| `unit` | `(yaw_deg)` | `spatialtwin.Location` | unit direction for a compass yaw |
 | `code_of` | `(exc)` | `str` | `"[code] "` for an exception carrying a `.code`, else `""` |
 | `record` | `(surface, status, detail, seconds)` | `None` | appends one result row and prints it |
 | `exercise` | `(surface, fn)` | `None` | runs one surface, classifies PASS/FAIL/UNSUPPORTED(expected), records its duration |

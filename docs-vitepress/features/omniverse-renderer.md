@@ -11,7 +11,7 @@ project's second implementation of `valdrada.render/0` and its route into the US
 is `tools/usd/omniverse/valdrada_omni/kit_host.py`; the capture loop is `capture.py`, the stage and base look are `scene.py`, the environment and exposure are `env.py` and
 `night.py`, the actor pools are `pools.py` and `walker_pool.py`, and the label block is `labels.py`. `tools/usd/omniverse/run_omniverse.py` starts the core and this process with one command ([How to run the Omniverse
 renderer](/how-to/run-omniverse-renderer)). It attaches to a headless core
-on the core's API port, so a Python script changes nothing but the `valdrada.Client` host and port it connects to. It
+on the core's API port, so a Python script changes nothing but the `spatialtwin.Client` host and port it connects to. It
 is not the GUI viewing path: that path opens the same stage in a Kit window, plays the recorded take, and does not
 attach to the core.
 
@@ -233,13 +233,13 @@ A Python script does not configure the renderer; it connects to the core the ren
 outputs it serves:
 
 ```python
-import valdrada
-from valdrada import Location, Rotation, Transform
+import spatialtwin
+from spatialtwin import Location, Rotation, Transform
 
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 client.set_timeout(120)
 world = client.get_world()
-world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 print(client.get_server_info()["renderer"])      # the attached omniverse client and its outputs
 
 m = world.get_map()

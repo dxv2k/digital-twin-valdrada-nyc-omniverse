@@ -87,9 +87,9 @@ mouth, and emits both directions on a two-way street and every lane. Each point 
 the lane's heading. Narrow the radius or widen the spacing to get fewer, cleaner points; only loaded tiles contribute.
 
 ```python
-import valdrada
+import spatialtwin
 
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 world = client.get_world()
 map_ = world.get_map()
 
@@ -97,8 +97,8 @@ here = map_.geolocation_to_location(40.80955, -73.95905)   # ENU metres
 print(map_.name, world.get_spectator().get_transform())
 
 world.get_spectator().set_transform(
-    valdrada.Transform(here + valdrada.Location(-40, -40, 35),
-                       valdrada.Rotation(pitch=-30, yaw=45)))
+    spatialtwin.Transform(here + spatialtwin.Location(-40, -40, 35),
+                       spatialtwin.Rotation(pitch=-30, yaw=45)))
 print(world.wait_until_loaded())
 
 points = map_.get_spawn_points(center=here, radius=150, spacing=30)

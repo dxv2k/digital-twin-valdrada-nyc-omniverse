@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Callable, Optional, Tuple
 
 from . import __version__
-from .transport import ValdradaError, Transport
+from .transport import SpatialTwinError, Transport
 from .world import World
 
 
@@ -87,7 +87,7 @@ class Client:
                         f"the address to use; `tools/usd/omniverse/run_omniverse.py --status` shows what is running.") from e
                 if not told and time.time() - started > 5.0:
                     told = True
-                    print(f"valdrada: still waiting for a server on {host}:{port} ({e}); retrying for {timeout:.0f} s. "
+                    print(f"spatialtwin: still waiting for a server on {host}:{port} ({e}); retrying for {timeout:.0f} s. "
                           f"Is `tools/usd/omniverse/run_omniverse.py` (or the core) running on that port?", file=sys.stderr, flush=True)
                 time.sleep(1.0)
         self._world: Optional[World] = None
@@ -123,7 +123,7 @@ class Client:
         Omniverse's cold start takes 10-13 minutes (it opens the whole city stage first and attaches last), so the
         default timeout is 15 minutes; a warm start is shorter. `progress`, if given, is
         called with a status line every 15 s while waiting (`progress=print`). On timeout raises
-        `ValdradaError('needs_renderer', ...)` that says what to start and how. Works the same for every renderer."""
+        `SpatialTwinError('needs_renderer', ...)` that says what to start and how. Works the same for every renderer."""
         started = time.time()
         deadline = started + timeout
         next_note = started + 15.0
@@ -151,9 +151,9 @@ class Client:
             time.sleep(min(0.5, max(0.0, deadline - now)))
         wanted = f" (wanted '{name}')" if name else ""
         if attached and name and rows:
-            raise ValdradaError("needs_renderer", f"renderer '{name}' did not attach to {self.host}:{self.port} within {timeout:.0f} s; "
+            raise SpatialTwinError("needs_renderer", f"renderer '{name}' did not attach to {self.host}:{self.port} within {timeout:.0f} s; "
                                 f"attached: {attached}. See client.get_renderer_info().")
-        raise ValdradaError("needs_renderer", f"no renderer{wanted} attached to {self.host}:{self.port} within {timeout:.0f} s"
+        raise SpatialTwinError("needs_renderer", f"no renderer{wanted} attached to {self.host}:{self.port} within {timeout:.0f} s"
                             f"{f' ({attached})' if attached else ''}.")
 
     def wait_until_ready(self, timeout: float = 300.0) -> dict:

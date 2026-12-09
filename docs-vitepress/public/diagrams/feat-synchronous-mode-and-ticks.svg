@@ -64,6 +64,6 @@
 <text x="746" y="574" font-size="13" fill="#1f2328">message</text>
 <text x="746" y="594" font-size="13" fill="#1f2328">one row per sensor group, in capture</text>
 <text x="746" y="614" font-size="13" fill="#1f2328">order</text>
-<text x="28" y="679" font-size="13" fill="#57606a">Sources: client/src/api/bridge.js tick/runSensors; PythonAPI/valdrada/world.py tick; core/api/render.mjs CAPTURE_TIMEOUT_MS;</text>
+<text x="28" y="679" font-size="13" fill="#57606a">Sources: client/src/api/bridge.js tick/runSensors; PythonAPI/spatialtwin/world.py tick; core/api/render.mjs CAPTURE_TIMEOUT_MS;</text>
 <text x="28" y="696" font-size="13" fill="#57606a">explanation/tick-and-time.md.</text>
 </svg>

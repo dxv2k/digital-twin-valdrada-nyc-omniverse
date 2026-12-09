@@ -25,7 +25,7 @@
   <circle cx="446" cy="142" r="16" fill="#0b5cad"/>
   <text x="446" y="148" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="16" font-weight="700" fill="#ffffff">2</text>
   <text x="474" y="148" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="700" fill="#1f2328">Connect and configure</text>
-  <text x="436" y="180" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">valdrada.Client(host, port), get_world(),</text>
+  <text x="436" y="180" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">spatialtwin.Client(host, port), get_world(),</text>
   <text x="436" y="202" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">WorldSettings(synchronous_mode=True,</text>
   <text x="436" y="224" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" fill="#1f2328">fixed_delta_seconds=0.05).</text>
 

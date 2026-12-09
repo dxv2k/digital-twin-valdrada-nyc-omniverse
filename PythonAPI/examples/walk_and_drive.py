@@ -15,8 +15,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))   # run from a source checkout
-import valdrada  # noqa: E402
-from valdrada import Location, Rotation, Transform, VehicleControl, Vector3D, WalkerControl  # noqa: E402
+import spatialtwin  # noqa: E402
+from spatialtwin import Location, Rotation, Transform, VehicleControl, Vector3D, WalkerControl  # noqa: E402
 
 
 def angle_to(tr: Transform, target: Location) -> float:
@@ -118,11 +118,11 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
 
-    client = valdrada.Client(a.host, a.port)
+    client = spatialtwin.Client(a.host, a.port)
     client.set_timeout(180.0)
     world = client.get_world()
     print("server", client.get_server_version(), "client", client.get_client_version())
-    world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=1 / 30))
+    world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=1 / 30))
     m = world.get_map()
     here = m.geolocation_to_location(40.80955, -73.95905)            # W 120th St & Amsterdam Ave
     world.get_spectator().set_transform(Transform(here + Location(-40, -40, 35), Rotation(pitch=-30, yaw=45)))

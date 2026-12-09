@@ -76,11 +76,11 @@ front pair steers; an articulated bus's rear body is towed about its turntable i
 ### Autopilot and routes
 
 ```python
-import valdrada
+import spatialtwin
 
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 world = client.get_world()
-world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 
 lib = world.get_blueprint_library()
 spawn = world.get_map().get_spawn_points(radius=90)[0]

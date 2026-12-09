@@ -14,7 +14,7 @@
 <rect x="32.0" y="58" width="116.0" height="48" rx="7" fill="#ffffff" stroke="#d0d7de"/>
 <text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="90.0" y="86.5" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">your script</text>
 <rect x="335.7" y="58" width="135.2" height="48" rx="7" fill="#ffffff" stroke="#d0d7de"/>
-<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="403.3" y="86.5" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">valdrada.Client</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="403.3" y="86.5" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">spatialtwin.Client</text>
 <rect x="658.7" y="58" width="116.0" height="48" rx="7" fill="#ffffff" stroke="#d0d7de"/>
 <text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="716.7" y="78" text-anchor="middle" font-size="13" font-weight="600" fill="#1f2328">core</text>
 <text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="716.7" y="95" text-anchor="middle" font-size="13" fill="#57606a">server + hub</text>

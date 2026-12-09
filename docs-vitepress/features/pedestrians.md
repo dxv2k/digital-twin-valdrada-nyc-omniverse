@@ -62,21 +62,21 @@ falls, scales the body by the record's `sx`/`sy`, and has walk and idle only.
 ### Send a walker somewhere
 
 ```python
-import valdrada
+import spatialtwin
 
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 world = client.get_world()
-world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 
 lib = world.get_blueprint_library()
 walker_bp = lib.filter("walker.pedestrian.*")[0]
 here = world.get_map().geolocation_to_location(40.80955, -73.95905)
-walker = world.spawn_actor(walker_bp, valdrada.Transform(here + valdrada.Location(4, 0, 0)))
+walker = world.spawn_actor(walker_bp, spatialtwin.Transform(here + spatialtwin.Location(4, 0, 0)))
 
 ai = world.spawn_actor(lib.find("controller.ai.walker"), attach_to=walker)
 ai.start()
 ai.set_max_speed(1.4)
-path = ai.go_to_location(here + valdrada.Location(60, 0, 0))
+path = ai.go_to_location(here + spatialtwin.Location(60, 0, 0))
 print(len(path), ai.get_state())
 
 for _ in range(200):
@@ -133,7 +133,7 @@ gait, scale and lamp/style bits; the renderer's body choice comes from the heade
 Direct control, for a one-off walker that does not need a path:
 
 ```python
-from valdrada import WalkerControl, Vector3D
+from spatialtwin import WalkerControl, Vector3D
 
 walker.apply_control(WalkerControl(direction=Vector3D(1, 0, 0), speed=1.2))
 ```

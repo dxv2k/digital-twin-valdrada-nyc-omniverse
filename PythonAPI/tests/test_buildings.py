@@ -13,9 +13,9 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import valdrada  # noqa: E402
-from valdrada import Building, BuildingList, Location, ValdradaError  # noqa: E402
-from valdrada.world import _wildcard_match  # noqa: E402
+import spatialtwin  # noqa: E402
+from spatialtwin import Building, BuildingList, Location, SpatialTwinError  # noqa: E402
+from spatialtwin.world import _wildcard_match  # noqa: E402
 
 PORT = os.environ.get("VALDRADA_TEST_PORT", os.environ.get("BOUNDLESS_TEST_PORT"))
 MOUNT_SINAI = "1_-5:39"          # Mount Sinai Morningside (St. Luke's), tile 1_-5, prim /Tile/Buildings/B0039
@@ -57,7 +57,7 @@ def shoelace(ring):
 class BuildingMetadataTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.client = valdrada.Client(os.environ.get("VALDRADA_TEST_HOST", os.environ.get("BOUNDLESS_TEST_HOST", "127.0.0.1")),
+        cls.client = spatialtwin.Client(os.environ.get("VALDRADA_TEST_HOST", os.environ.get("BOUNDLESS_TEST_HOST", "127.0.0.1")),
                                      int(PORT), timeout=30.0)
         cls.world = cls.client.get_world()
         cls.all = cls.world.get_buildings()
@@ -253,7 +253,7 @@ class BuildingMetadataTest(unittest.TestCase):
         self.assertEqual(len(self.raw(text="*")["buildings"]), 5845)                   # `*` is every building
         self.assertTrue(_wildcard_match("a*b?d", "axxbcd") and not _wildcard_match("a*b?d", "axxbd"))
         self.assertTrue(_wildcard_match("[a]*", "[a]x"))                               # [ is a plain character, as in the core
-        with self.assertRaises(ValdradaError) as e:
+        with self.assertRaises(SpatialTwinError) as e:
             self.raw(text="x" * 129)
         self.assertEqual(e.exception.code, "bad_request")
         with self.assertRaises(ValueError):
@@ -267,7 +267,7 @@ class BuildingMetadataTest(unittest.TestCase):
                        {"footprint": "false"}, {"footprint": 1}, {"landuse": ""}, {"bin": "12ab"}, {"id": "nope"},
                        {"id": "1_-5:39", "ids": ["1_-5:39"]}, {"center": {"x": 1}}, {"center": {"x": 0, "y": 0}, "radius": -1},
                        {"center": {"x": 0, "y": 0}, "radius": True}, {"contains": "here"}, {"text": None}):
-            with self.assertRaises(ValdradaError, msg=str(params)) as e:
+            with self.assertRaises(SpatialTwinError, msg=str(params)) as e:
                 self.raw(**params)
             self.assertEqual(e.exception.code, "bad_request", str(params))
         self.assertEqual(self.raw(limit=2)["count"], 2)

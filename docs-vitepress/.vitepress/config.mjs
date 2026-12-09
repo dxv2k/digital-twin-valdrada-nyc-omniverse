@@ -201,6 +201,10 @@ export default withMermaid(defineConfig({
      "link": "/how-to/install-and-start"
     },
     {
+     "text": "Migrate to spatialtwin",
+     "link": "/how-to/migrate-to-spatialtwin"
+    },
+    {
      "text": "How to port a CARLA script to Valdrada",
      "link": "/how-to/port-a-carla-script"
     },

@@ -5,7 +5,7 @@ kind: explanation
 
 # The Python API: design and call flows
 
-`valdrada` is one small Python package with a large promise: a script written against it keeps working when the thing
+`spatialtwin` is one small Python package with a large promise: a script written against it keeps working when the thing
 that draws the city is replaced. The package owns no pixels and the renderer owns no simulation; between them sit a
 wire protocol and a core process that is the single authority on ids, time and state. This page explains why the API is
 shaped like CARLA's, how a call crosses those layers, what each renderer actually receives for the main verbs, and which
@@ -34,7 +34,7 @@ script is portable before writing it rather than after running it.
 
 ### What compatibility costs
 
-The bill arrives in three forms. The first is nominal: the module is `valdrada`, blueprints are Valdrada's
+The bill arrives in three forms. The first is nominal: the module is `spatialtwin`, blueprints are Valdrada's
 (`vehicle.taxi2`, `walker.pedestrian.0000`), and weather is a time-of-day preset plus rain rather than CARLA's numeric
 sun and atmosphere parameters.
 
@@ -74,7 +74,7 @@ Each layer has a narrow contract.
 
 | layer | owns | never does |
 |---|---|---|
-| the package (`PythonAPI/valdrada`) | object handles, request ids, decoding blobs into `Image`, `DepthImage`, `SemanticSegmentationImage`, `BoundingBoxes`; a reader thread for events | simulate, mirror actor state, know a renderer's name |
+| the package (`PythonAPI/spatialtwin`) | object handles, request ids, decoding blobs into `Image`, `DepthImage`, `SemanticSegmentationImage`, `BoundingBoxes`; a reader thread for events | simulate, mirror actor state, know a renderer's name |
 | the wire protocol (`docs/api/protocol.md`) | `[u32 big-endian length][u8 kind][payload]` frames on one TCP port, kind 1 JSON and kind 2 blob, request/response ids, events | carry any assumption about who produces a plane |
 | the core (`tools/core/serve.mjs`, `core/api/`) | the clock, the actor table, the traffic and walker sims, sensor grouping, labels in API form, the renderer hub | load a mesh, draw a frame, extrapolate a pose |
 | the renderer slot (`valdrada.render/0`) | content, materials, culls, temporal history, and the pixels and boxes it was asked for | step the sim, move an actor, rename a class |
@@ -256,7 +256,7 @@ transform, and turns each served output into one sensor event; the events reach 
 answer.
 
 **Errors.** A group the chosen renderer cannot fully serve records one row per affected sensor in `timing.sensors`. The
-sensors whose outputs were served still deliver. `World.tick` raises `ValdradaError('needs_renderer', ...)` by default
+sensors whose outputs were served still deliver. `World.tick` raises `SpatialTwinError('needs_renderer', ...)` by default
 for this client's sensors only, after the served sensors delivered; transient codes (`renderer_timeout`,
 `renderer_exiting`, `renderer_gone`, `internal`) stay in `last_tick` and log one throttled warning unless
 `raise_on_sensor_error=True`. In asynchronous mode there is no tick to raise; the core logs every failure and a failed

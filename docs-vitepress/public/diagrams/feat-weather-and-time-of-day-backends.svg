@@ -71,6 +71,6 @@
 <text x="820" y="602" font-size="14" fill="#1f2328">night sky, windows and lamps lit</text>
 <text x="44" y="646" font-size="13" fill="#57606a">Rain is a visual scalar (0 dry ... 1 downpour, wet streets). Streets dry over a few simulated seconds after rain returns to 0; the</text>
 <text x="44" y="664" font-size="13" fill="#57606a">browser renderer damps the wetness.</text>
-<text x="28" y="779" font-size="13" fill="#57606a">Sources: PythonAPI/valdrada/world.py; client/src/api/bridge.js; client/src/world/{sky,weather}.js; ue_client/.../ValdradaClient.cpp</text>
+<text x="28" y="779" font-size="13" fill="#57606a">Sources: PythonAPI/spatialtwin/world.py; client/src/api/bridge.js; client/src/world/{sky,weather}.js; ue_client/.../ValdradaClient.cpp</text>
 <text x="28" y="796" font-size="13" fill="#57606a">ApplyEnv; tools/usd/omniverse/valdrada_omni/{protocol,actors}.py. Omniverse time/rain is M3.</text>
 </svg>

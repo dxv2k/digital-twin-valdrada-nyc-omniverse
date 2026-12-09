@@ -5,9 +5,15 @@ kind: reference
 
 # Python API: Client and World
 
-`valdrada.Client` and `valdrada.World`: connect to a running server, own simulated time, and read or change the city.
-The package is 0.2.1, pure Python 3.8+; numpy is optional and only `to_numpy()`, `instance_ids()`, `mask()`, `.npy` and
+`spatialtwin.Client` and `spatialtwin.World`: connect to a running server, own simulated time, and read or change the city.
+The package is 0.3.0, pure Python 3.8+; numpy is optional and only `to_numpy()`, `instance_ids()`, `mask()`, `.npy` and
 `.png` depth and `draw_boxes_rgb` need it.
+
+::: tip The module is now `spatialtwin`
+Since 0.3.0 the Python package is `spatialtwin` and `SpatialTwinError` is the exception base class; `import valdrada`
+and `ValdradaError` still work as aliases and warn once. See
+[How to migrate to spatialtwin](/how-to/migrate-to-spatialtwin).
+:::
 
 ## Reference map
 
@@ -29,9 +35,9 @@ The package is 0.2.1, pure Python 3.8+; numpy is optional and only `to_numpy()`,
 capture branches to the renderer chosen for the sensor group.*
 
 ```python
-import valdrada
+import spatialtwin
 
-with valdrada.Client("127.0.0.1", 2000) as client:
+with spatialtwin.Client("127.0.0.1", 2000) as client:
     world = client.get_world()               # waits for the server to boot
     print(client.get_server_info()["resolution"])
 ```
@@ -39,21 +45,21 @@ with valdrada.Client("127.0.0.1", 2000) as client:
 ## Client
 
 ```python
-client = valdrada.Client(host="127.0.0.1", port=2000, timeout=120.0)  # retries for timeout s
+client = spatialtwin.Client(host="127.0.0.1", port=2000, timeout=120.0)  # retries for timeout s
 client.set_timeout(120.0)          # default answer timeout of later calls
-client.get_client_version()        # "0.2.1"
+client.get_client_version()        # "0.3.0"
 client.get_server_version()        # "0.6.1" on the page, "0.1.0" on the headless core
 client.get_server_info()           # api_version, engine, resolution, gpu, fps, frame, ...
 client.wait_until_ready(timeout=300)
 world = client.get_world()         # waits for ready, caches one World
-client.close()                     # or leave a `with valdrada.Client() as client:` block
+client.close()                     # or leave a `with spatialtwin.Client() as client:` block
 ```
 
 | call | what it does |
 |---|---|
 | `Client(host="127.0.0.1", port=2000, timeout=120.0, worker_threads=0)` | Retries the TCP connect once a second until `timeout` s, then raises `ConnectionError` with the last `OSError` as cause. `worker_threads` is accepted for CARLA-shaped call sites and ignored. |
 | `set_timeout(seconds)` | Default answer timeout of later calls. A tick with many sensor groups can need more than 120 s. |
-| `get_client_version()` | Installed package version, `"0.2.1"`. |
+| `get_client_version()` | Installed package version, `"0.3.0"`. |
 | `get_server_version()` | The host's own constant: `"0.6.1"` in `server/main.js`, `"0.1.0"` in `core/api/server.mjs`. Not the release version. |
 | `get_server_info()` | One `server.info` answer; keys below. |
 | `wait_until_ready(timeout=300.0)` | Polls `server.status` every second, then returns `server.info`; raises `TimeoutError` after the deadline. The first start compiles shaders: 1–2 minutes. |
@@ -82,27 +88,27 @@ client.close()                     # or leave a `with valdrada.Client() as clien
 ```python
 world = client.get_world()
 world.get_settings()                  # default: synchronous, 0.05 s step
-world.apply_settings(valdrada.WorldSettings(
+world.apply_settings(spatialtwin.WorldSettings(
     synchronous_mode=True, fixed_delta_seconds=0.05))
 world.tick()                          # one fixed step; timing in last_tick
 world.wait_until_loaded(timeout=180)  # render until the tiles are in
 snap = world.get_snapshot()           # every API actor's transform and velocity
 world.spawn_actor(world.get_blueprint_library().find("vehicle.taxi2"), transform)
-world.set_weather(valdrada.WeatherParameters.Night)
+world.set_weather(spatialtwin.WeatherParameters.Night)
 world.set_ambient_traffic(vehicles=620, walkers=520)
 ```
 
 | call | what it does |
 |---|---|
 | `get_settings()` / `apply_settings(settings) -> int` | Reads or writes `synchronous_mode` and `fixed_delta_seconds`; returns the new frame. Synchronous mode (default) advances only on `tick()`; asynchronous mode free-runs on real time. The server clamps the step to 0.001–0.5 s. |
-| `tick(seconds=None, raise_on_sensor_error=False) -> int` | One fixed step; returns the frame. Every listening sensor due on this step has delivered before it returns. `seconds` bounds the answer wait (default: the client timeout). By default raises `ValdradaError('needs_renderer')` for a sensor **this client** listens to whose renderer lacks an output, after the tick's served sensors have delivered. Transient failures (`renderer_timeout`, `renderer_exiting`, `renderer_gone`, `internal`) stay in `last_tick` and log one throttled warning; `raise_on_sensor_error=True` raises them too. `not_synchronous` in asynchronous mode. |
+| `tick(seconds=None, raise_on_sensor_error=False) -> int` | One fixed step; returns the frame. Every listening sensor due on this step has delivered before it returns. `seconds` bounds the answer wait (default: the client timeout). By default raises `SpatialTwinError('needs_renderer')` for a sensor **this client** listens to whose renderer lacks an output, after the tick's served sensors have delivered. Transient failures (`renderer_timeout`, `renderer_exiting`, `renderer_gone`, `internal`) stay in `last_tick` and log one throttled warning; `raise_on_sensor_error=True` raises them too. `not_synchronous` in asynchronous mode. |
 | `wait_until_loaded(timeout=180) -> dict` | Renders with time frozen until the streamer's ring and any attached renderer are quiet. Returns `{loaded, seconds, tiles, macro}`; on timeout `{loaded: false, seconds}`. **Omniverse** answers `pending: 0` for the static 24-tile stage, so it returns as soon as the core's ring is in. |
 | `get_snapshot() -> WorldSnapshot` | `{frame, timestamp, actors[{id, type_id, transform, velocity}]}`; controllers excluded. `find(id)` returns one entry. |
 | `get_map() -> Map` | A `Map` over the city loaded around the spectator; see [Map](/reference/python-api/map). |
 | `get_spectator() -> Spectator` | Actor id 1: the streaming centre and the window's view when no camera is attached. |
 | `get_blueprint_library() -> BlueprintLibrary` | Built on first call from the server, then fresh copies on each call; overrides made through an earlier library are not copied. Within one library, `find` returns the same object, so its `set_attribute` persists. |
-| `spawn_actor(blueprint, transform=None, attach_to=None) -> Actor` / `try_spawn_actor(...)` | Places an actor. Vehicles and walkers snap to the ground under `transform.location`; a sensor or controller with `attach_to` uses a relative transform. `try_spawn_actor` turns any `ValdradaError`, `ConnectionClosed` included, into `None`. |
-| `get_actors(filter=None) -> ActorList` / `get_actor(id)` | `filter` is a glob on `type_id` with `*` as the only wildcard, e.g. `"vehicle.*"`; `get_actor` returns `None` on any `ValdradaError`, not only `no_such_actor` (a dead connection included). |
+| `spawn_actor(blueprint, transform=None, attach_to=None) -> Actor` / `try_spawn_actor(...)` | Places an actor. Vehicles and walkers snap to the ground under `transform.location`; a sensor or controller with `attach_to` uses a relative transform. `try_spawn_actor` turns any `SpatialTwinError`, `ConnectionClosed` included, into `None`. |
+| `get_actors(filter=None) -> ActorList` / `get_actor(id)` | `filter` is a glob on `type_id` with `*` as the only wildcard, e.g. `"vehicle.*"`; `get_actor` returns `None` on any `SpatialTwinError`, not only `no_such_actor` (a dead connection included). |
 | `set_weather(weather)` / `get_weather() -> WeatherParameters` | Time of day and rain. The page draws rain; **UE5** and **Omniverse** parse it and leave the streets dry. |
 | `set_ambient_traffic(vehicles=None, walkers=None) -> dict` / `get_ambient_traffic() -> dict` | Background population kept around the spectator; defaults 620 vehicles and 520 walkers, `0` empties the streets. API actors are never counted or removed. `set_ambient_traffic` returns `{vehicles, walkers}`, the target counts now in force (`None` leaves a count unchanged); `get_ambient_traffic` returns the targets plus `vehicles_now` and `walkers_now`, the ambient actors currently alive. |
 | `get_traffic_light_state(heading) -> TrafficLightState` | Signal state for traffic travelling at that yaw in degrees; one 40 s cycle. Lenses are unlit in **UE5** and **Omniverse**; the query is simulation data. |
@@ -148,7 +154,7 @@ Positions use the client's internal frame (**x east, y up, z south**); quaternio
 radians. The same JSON is replayed by `tools/ad/record.mjs` and the offline export; the Python API has no replayer.
 See [Actor track format](/reference/actor-tracks).
 
-### `valdrada.WorldSnapshot`
+### `spatialtwin.WorldSnapshot`
 
 Returned by `World.get_snapshot()`.
 
@@ -160,7 +166,7 @@ Returned by `World.get_snapshot()`.
 | `iter(snapshot)` | iterator of `dict` | Each `{id, type_id, transform, velocity}`; controllers are excluded |
 | `find(actor_id)` | `Optional[dict]` | One actor's entry, or `None` |
 
-### `valdrada.ActorList`
+### `spatialtwin.ActorList`
 
 A `list` subclass returned by `World.get_actors()`.
 

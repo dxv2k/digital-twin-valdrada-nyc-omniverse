@@ -5,30 +5,30 @@ kind: reference
 
 # Python API: Utilities
 
-`valdrada.geometry`, the `valdrada.util` module and the `valdrada.png` writer: plain Python value objects, camera
+`spatialtwin.geometry`, the `spatialtwin.util` module and the `spatialtwin.png` writer: plain Python value objects, camera
 projection, dataset writers and a dependency-free PNG encoder. Everything here is client-side, so it behaves the same
 on the browser, UE5 and Omniverse backends.
 
 ```python
-import valdrada
+import spatialtwin
 
-p = valdrada.Location(10, 0, 5) + valdrada.Vector3D(1, 0, 0) * 2
-t = valdrada.Transform(p, valdrada.Rotation(pitch=0, yaw=90, roll=0))
-t.transform_point(valdrada.Vector3D(1, 0, 0))          # body -> world
+p = spatialtwin.Location(10, 0, 5) + spatialtwin.Vector3D(1, 0, 0) * 2
+t = spatialtwin.Transform(p, spatialtwin.Rotation(pitch=0, yaw=90, roll=0))
+t.transform_point(spatialtwin.Vector3D(1, 0, 0))          # body -> world
 t.inverse_transform_point(p)                            # world -> body
 
-K = valdrada.util.camera_intrinsics(1280, 720, 90)      # 3x3 pinhole K
-hit = valdrada.util.project_point(p, camera, 1280, 720, 90)
+K = spatialtwin.util.camera_intrinsics(1280, 720, 90)      # 3x3 pinhole K
+hit = spatialtwin.util.project_point(p, camera, 1280, 720, 90)
 if hit is not None:                                     # None when the point is behind the camera
     u, v, depth = hit
-box = valdrada.util.project_bbox(
+box = spatialtwin.util.project_bbox(
     actor.get_transform(), actor.bounding_box, camera, 1280, 720, 90)
 
-writer = valdrada.util.CocoWriter(world.get_semantic_classes(), thing_only=True)
+writer = spatialtwin.util.CocoWriter(world.get_semantic_classes(), thing_only=True)
 writer.add("000000.png", image.labels, 1280, 720, frame=0)
 writer.save("coco.json")
 
-valdrada.png.write_png("out.png", 1280, 720, rgb_bytes, channels=3)
+spatialtwin.png.write_png("out.png", 1280, 720, rgb_bytes, channels=3)
 ```
 
 ![Geometry values, camera projection, dataset writers and the PNG encoder](/diagrams/apiref-utilities.svg)
@@ -65,7 +65,7 @@ and equality by components. `Location` arithmetic returns `Location`.
 | `kitti_calib(width, height, fov)` | `str` | KITTI calib text: `P0`–`P3`, identity `R0_rect`, identity `Tr_velo_to_cam`, identity `Tr_imu_to_velo` |
 | `kitti_object(label, camera, types=None)` | `Optional[str]` | One KITTI `label_2` line; `None` for an unknown class, no 3D pose, or a box centre behind the camera |
 
-### `valdrada.util.CocoWriter`
+### `spatialtwin.util.CocoWriter`
 
 `CocoWriter(classes, thing_only=True)`.
 
@@ -92,7 +92,7 @@ camera did not measure amodal occlusion), `alpha`, the visible 2D box as `left t
 `z` forward), and `rotation_y`. A box centre with `z <= 0` produces `None`; heading is projected onto the camera's
 x–z plane, so a pitched camera is treated as approximately level.
 
-## `valdrada.png`
+## `spatialtwin.png`
 
 | Function | Returns | Meaning |
 |---|---|---|

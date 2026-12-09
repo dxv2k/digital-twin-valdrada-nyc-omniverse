@@ -5,7 +5,7 @@ kind: reference
 
 # Python API: Sensors
 
-`valdrada.actors.Sensor` and `valdrada.sensor_data`: five camera blueprints, one callback per delivered frame, and a
+`spatialtwin.actors.Sensor` and `spatialtwin.sensor_data`: five camera blueprints, one callback per delivered frame, and a
 `SensorData` subclass per output format. The server produces pixels; the client wraps each event and dispatches it on
 the transport reader thread.
 
@@ -70,7 +70,7 @@ The Omniverse ladder was observed on an RTX 3090 on 2026-12-08 with `conformance
 request that can exhaust GPU memory, so run the ladder last in a session. `internal` is transient: by default
 `World.tick()` does not raise it; the row stays in `last_tick["timing"]["sensors"]`.
 
-## `valdrada.Sensor`
+## `spatialtwin.Sensor`
 
 | call | what it does |
 |---|---|
@@ -98,7 +98,7 @@ delivered.
 Only sensors this client listens to are checked, so another client's sensor cannot fail the tick. `last_tick` keeps one
 row per failed sensor with `sensors` (`[id]`), `type_id`, `error`, `outputs`, `renderer` (or `null`) and `available`.
 
-## `valdrada.SensorData`
+## `spatialtwin.SensorData`
 
 `from_event(meta, blobs)` chooses the class from the event's `format` key (`rgba8`, `class_u8`, `instance_rgba8`,
 `depth_f32`, `labels`, else the base `SensorData`).
@@ -128,7 +128,7 @@ Depths are float32 metres along the camera's view axis, rows top to bottom; sky 
 a `Pf` header, scale `-1.0`, rows bottom-up; `.npy` and `.png` are top-down. `filter(classes=...)` matches
 `ObjectLabel.class_name` strings, not ids; `min_area` applies after the renderer's `min_pixels`.
 
-### `valdrada.ObjectLabel`
+### `spatialtwin.ObjectLabel`
 
 | Field | Default | Meaning |
 |---|---|---|
@@ -180,7 +180,7 @@ Vehicles carry `location`, `yaw` and `extent`; pedestrians `location` and `exten
 `SensorData._path()` substitutes the frame number when the path contains `%` (`path % self.frame`), so `%06d` and `%d`
 both work, and creates parent directories. `save_to_disk` returns the written path, except
 `InstanceSegmentationImage.save_to_disk` returns the PNG path although it also writes the JSON. The dependency-free
-`valdrada.png` writer is behind these methods.
+`spatialtwin.png` writer is behind these methods.
 
 ## Errors
 
@@ -191,7 +191,7 @@ both work, and creates parent directories. `save_to_disk` returns the written pa
 | `renderer_timeout`, `renderer_exiting`, `renderer_gone` | `World.tick()` with `raise_on_sensor_error=True` | No answer in 180 s plus `spp × 1000` ms, shutdown, or disconnect |
 | `ImportError` | `to_numpy()`, `instance_ids()`, `mask()`, `.npy`/`.png` depth | numpy is not installed: `"<method> needs numpy (pip install numpy)"` |
 | `ModuleNotFoundError` | `draw_boxes_rgb` | Imports numpy directly, so the message is Python's own (`No module named 'numpy'`); it is an `ImportError` subclass |
-| `ValueError` | `valdrada.png.encode_png` | Unsupported channel count, or data length not equal to `width·height·channels·bitdepth/8` |
+| `ValueError` | `spatialtwin.png.encode_png` | Unsupported channel count, or data length not equal to `width·height·channels·bitdepth/8` |
 
 Codes, backend routing and the full `last_tick` row are in [Errors](/reference/errors) and
 [API behaviour per backend](/reference/api-per-backend#sensors-and-camera-attributes).

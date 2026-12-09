@@ -5,7 +5,7 @@ kind: reference
 
 # API behaviour per backend
 
-The `valdrada` Python package (`PythonAPI/valdrada`, version `0.2.1`) has one public surface, but a call is answered
+The `spatialtwin` Python package (`PythonAPI/spatialtwin`, version `0.3.0`) has one public surface, but a call is answered
 by one of three deployments: the **browser/Electron page** whose simulation and three.js renderer live in the page, the
 **Unreal Engine 5** renderer client, or the **Omniverse** renderer client. All three are answered by the same `bridge.js` handler table: the page runs it directly, while the UE and
 Omniverse clients attach to a headless core that runs it.
@@ -26,7 +26,7 @@ Omniverse.*
 | Written as | Means |
 |---|---|
 | `bridge.js` | `client/src/api/bridge.js` (the handler table both hosts run) |
-| `world.py`, `client.py`, `actors.py`, `sensor_data.py`, `transport.py`, `util.py`, `geometry.py` | `PythonAPI/valdrada/<file>` |
+| `world.py`, `client.py`, `actors.py`, `sensor_data.py`, `transport.py`, `util.py`, `geometry.py` | `PythonAPI/spatialtwin/<file>` |
 | `Valdrada*.cpp`, `Valdrada*.h` | `ue_client/ValdradaUE/Plugins/ValdradaRender/Source/ValdradaRender/{Private,Public}/<file>` |
 | `capture.py`, `labels.py`, `pools.py`, `walker_pool.py`, `protocol.py`, `scene.py`, `kit_host.py` | `tools/usd/omniverse/valdrada_omni/<file>` |
 | `OV/<file>` | `tools/usd/omniverse/valdrada_omni/<file>` |
@@ -55,7 +55,7 @@ shared path once.
 | `renderer` name in the protocol | — | `"unreal"` | `"omniverse"` |
 | `server_version` (`Client.get_server_version`) | `0.6.1` (`server/main.js:23,123`) | `0.1.0` (`core/api/server.mjs:12,40`) | `0.1.0` (`core/api/server.mjs:12,40`) |
 | API version | `0.1.0` (`bridge.js:26`) | `0.1.0` | `0.1.0` |
-| Python package | `0.2.1` (`PythonAPI/valdrada/__init__.py:10`) | `0.2.1` | `0.2.1` |
+| Python package | `0.3.0` (`PythonAPI/spatialtwin/__init__.py:10`) | `0.3.0` | `0.3.0` |
 | What `get_server_info()["renderer"]` returns | Key absent (`bridge.js:1131-1138`) | `[{renderer, version, outputs, tier, pending}]` or `null` (`core/api/session.mjs:157-160`) | Same list (`core/api/session.mjs:157-160`) |
 
 The browser and the headless core run the *same* `bridge.js` handler table, so `World`, `Map`, `Actor`, controls,
@@ -63,7 +63,7 @@ takes, weather state and traffic queries are not three implementations. The diff
 involved.
 
 ::: warning `server_version` is not the API version
-`Client.get_client_version()` is always `0.2.1`. `Client.get_server_version()` returns the Electron host's `0.6.1` on
+`Client.get_client_version()` is always `0.3.0`. `Client.get_server_version()` returns the Electron host's `0.6.1` on
 the browser backend and the core's `0.1.0` on the UE and Omniverse backends. Use `get_server_info()["api_version"]`
 when a script needs the wire/API version.
 :::
@@ -116,7 +116,7 @@ member's result is identical on all three backends; "camera" points at the secti
 | `TrafficLightState` | `state`, `time_left`, `cycle`, `axis` | SERVED as data; lenses are unlit in UE and Omniverse |
 | `WorldSnapshot` | `frame`, `timestamp`, `len`, iteration, `find(actor_id)` | SERVED |
 | `SensorData` | `frame`, `timestamp`, `sensor_id`, `type_id`, `transform`, `width`, `height`, `fov`, `raw_data`; factory `from_event(meta, blobs)` | Camera: see [Outputs](#outputs-and-formats) |
-| `valdrada.sensor_data` constants | `ID_MUL=3635641`, `ID_INV=5029001`, `ID_MOD=1<<24` | SERVED; protocol-wide instance codec |
+| `spatialtwin.sensor_data` constants | `ID_MUL=3635641`, `ID_INV=5029001`, `ID_MOD=1<<24` | SERVED; protocol-wide instance codec |
 | `Image` | `to_numpy()`, `save_to_disk(path, alpha=False)` | SERVED; pixels differ by renderer |
 | `SemanticSegmentationImage` | class attribute `classes`; `to_numpy`, `colorize`, `save_to_disk(path, colorize=True)` | PARTIAL: class rules differ |
 | `BoundingBoxes` | `labels`, `camera`, `classes`; `filter`, `to_dict`, `save_to_disk` | PARTIAL: row set and amodal differ |
@@ -128,9 +128,9 @@ member's result is identical on all three backends; "camera" points at the secti
 | `Transform` | `location`, `rotation`, `transform_point`, `inverse_transform_point`, `get_matrix`, `get_inverse_matrix`, vector getters, `to_dict`, `from_dict` | SERVED (client-side) |
 | `BoundingBox` | `location`, `extent`, `rotation`, `get_local_vertices`, `get_world_vertices`, `from_dict` | SERVED |
 | `GeoLocation` | `latitude`, `longitude`, `altitude` | SERVED |
-| `valdrada.util` | `camera_intrinsics(width, height, fov)`, `project_point(point, camera, width, height, fov)`, `project_bbox(actor_transform, bbox, camera, width, height, fov)`, `CocoWriter(classes, thing_only=True)` with `add(...)`/`save(path)`, `draw_boxes_rgb(image, labels, color_of=None, thickness=2)`, `label_vertices(label)`, `kitti_calib(width, height, fov)`, `kitti_object(label, camera, types=None)`, `KITTI_TYPES` | SERVED (client-side) |
-| `valdrada.png` | `encode_png(width, height, data, channels=4, bitdepth=8, level=6)`, `write_png(path, width, height, data, channels=4, bitdepth=8)` | SERVED (client-side) |
-| Errors | `ValdradaError(code, message)`, `ConnectionClosed`; alias `BoundlessError` | Codes differ where a renderer fails; see [Errors](#errors-and-failure-routing) |
+| `spatialtwin.util` | `camera_intrinsics(width, height, fov)`, `project_point(point, camera, width, height, fov)`, `project_bbox(actor_transform, bbox, camera, width, height, fov)`, `CocoWriter(classes, thing_only=True)` with `add(...)`/`save(path)`, `draw_boxes_rgb(image, labels, color_of=None, thickness=2)`, `label_vertices(label)`, `kitti_calib(width, height, fov)`, `kitti_object(label, camera, types=None)`, `KITTI_TYPES` | SERVED (client-side) |
+| `spatialtwin.png` | `encode_png(width, height, data, channels=4, bitdepth=8, level=6)`, `write_png(path, width, height, data, channels=4, bitdepth=8)` | SERVED (client-side) |
+| Errors | `SpatialTwinError(code, message)`, `ConnectionClosed`; alias `BoundlessError` | Codes differ where a renderer fails; see [Errors](#errors-and-failure-routing) |
 
 ## Client and transport
 
@@ -138,7 +138,7 @@ member's result is identical on all three backends; "camera" points at the secti
 |---|---|---|---|---|
 | `Client(host, port, timeout=120, worker_threads=0)` | SERVED | SERVED | SERVED | Retries `socket.create_connection` once a second until `timeout`; raises `ConnectionError` with the last `OSError` as cause (`client.py:13-31`). `worker_threads` is accepted but never read. |
 | `set_timeout(seconds)` | SERVED | SERVED | SERVED | Sets the transport's per-call wait (`client.py:34-36`; `transport.py:85-117`). |
-| `get_client_version()` | `0.2.1` | `0.2.1` | `0.2.1` | `__init__.py:10`; `client.py:38-39`. |
+| `get_client_version()` | `0.3.0` | `0.3.0` | `0.3.0` | `__init__.py:10`; `client.py:38-39`. |
 | `get_server_version()` | `0.6.1` | `0.1.0` | `0.1.0` | Page's `server.status` (`server/main.js:23,123`) versus core's `SERVER_VERSION` (`core/api/server.mjs:12,40`). |
 | `get_server_info()` | PARTIAL | SERVED | SERVED | Page: `api_version`, `engine: "valdrada"`, `map`, `resolution`, `gpu`, `fps`, frame/settings/geo, but **no `renderer` key** (`bridge.js:1131-1138`). Core adds `engine: "valdrada-core"`, `renderer` (hub list or `null`) and `sensors` (`core/api/session.mjs:157-160`). |
 | `wait_until_ready(timeout=300)` | SERVED | SERVED | SERVED | Polls `server.status.ready` once a second, then `server.info` (`client.py:42-52`). |
@@ -159,7 +159,7 @@ member's result is identical on all three backends; "camera" points at the secti
 | `get_map()` | SERVED | SERVED | SERVED | `map.info` → `Map(name, geo_origin)` (`world.py:292-293`). |
 | `get_spectator()` | SERVED | SERVED | SERVED | Actor id 1 (`world.py:295-296`). |
 | `get_blueprint_library()` | SERVED | SERVED | SERVED | Cached list; each call returns fresh `ActorBlueprint` copies (`world.py:298-301`), but within one library `find` returns the library's own object each time, so `set_attribute` on it persists for later `find` calls of the same id. Vehicles: `vehicle.<kind>`; walkers: `walker.pedestrian.NNNN` (or one procedural); `controller.ai.walker`; five cameras (`bridge.js:96-120`). |
-| `spawn_actor`, `try_spawn_actor` | SERVED | SERVED | SERVED | Vehicles/walkers snap to the ground; sensors/controllers use `attach_to` (`world.py:303-315`; `bridge.js:1173-1187`). `try_spawn_actor` returns `None` on any `ValdradaError`. |
+| `spawn_actor`, `try_spawn_actor` | SERVED | SERVED | SERVED | Vehicles/walkers snap to the ground; sensors/controllers use `attach_to` (`world.py:303-315`; `bridge.js:1173-1187`). `try_spawn_actor` returns `None` on any `SpatialTwinError`. |
 | `get_actors(filter=None)`, `get_actor(id)` | SERVED | SERVED | SERVED | `get_actor` returns `None` on `no_such_actor` (`world.py:318-325`); glob filter (`bridge.js:1171-1172`). |
 | `Actor.destroy()` | SERVED | SERVED | SERVED | Destroys attached sensors/controllers; second call returns `False` (`actors.py:92-96`). |
 
@@ -173,9 +173,9 @@ member's result is identical on all three backends; "camera" points at the secti
 | `last_tick["timing"]` shape | `step_ms`, `sensors[]` with per-group `switch` or `switch_ms`, `rgb_ms`, `labels_ms`, `labels` (the capture's own timing), `encode_send_ms`, `total_ms` (`bridge.js:678-682,831-899`) | Core `step_ms`, `sensors[]` with `switch`, `render_ms`, `renderer` (the UE timing block), `total_ms`; failure rows add `unserved` (`bridge.js:777-829`) | Same core envelope; the renderer block is the Omniverse one |
 | Renderer timing keys | — | `depth_ms`, `exposure_ev`, `render_ms`, `readback_ms`, `convert_ms`, `renders`, `rgb_ms`, `semantic_ms`, `albedo_ms`, `normal_ms`, `instance_ms`, `instance_px`, `instance_unknown_px`, `total_ms` (`ValdradaCapture.cpp:305-321,397,575-620`) | `step_ms`, `read_ms`, `read_ms_by`, `convert_ms`, `subframes`, `first`, `fov_y_deg`, `aspect`, `focal_mm`, `near`, `far`, plus `instance_ms`, `labels_ms`, `instance_px`, `instance_unknown_px` (present only when non-zero), `night_light_ms`, and on rgb groups the M3 exposure block `exposure_ev`, `exposure_camera_ev`, `exposure_preset`, `exposure_mode`, `exposure_compensation`, `exposure_cut`, `exposure_apply_ms`, `exposure_path`, `exposure_median`, `exposure_next_ev`, `exposure_meter_ms`, `exposure_samples`; the core adds `ground_ms`/`ground_px` to captures that use its ground fill (semantic + depth) (`capture.py:581-595`; `core/api/render.mjs:470-477`) |
 | Failure reporting | `sensor` rows only for a renderer-backed core; the in-page capture path has no `needs_renderer` entry (it has pixels) | One row per affected sensor in `timing.sensors`, with `sensors`, `type_id`, `error`, `outputs`, `renderer`, `available`, `message` | Same |
-| `World.tick` raising | Raises `ValdradaError("needs_renderer", …)` for this client's listening sensors whose group the chosen renderer does not serve; in-page it does not arise | Raises the same by default; transient codes stay in `last_tick` | Raises the same by default; transient codes stay in `last_tick` |
+| `World.tick` raising | Raises `SpatialTwinError("needs_renderer", …)` for this client's listening sensors whose group the chosen renderer does not serve; in-page it does not arise | Raises the same by default; transient codes stay in `last_tick` | Raises the same by default; transient codes stay in `last_tick` |
 
-`World.tick` raising `needs_renderer` by default is new in the `0.2.0` wheel (`PythonAPI/valdrada/world.py:248-276`).
+`World.tick` raising `needs_renderer` by default is new in the `0.2.0` wheel (`PythonAPI/spatialtwin/world.py:248-276`).
 On `0.1.x` the tick returned and the sensor simply never delivered.
 
 ## Environment and traffic
@@ -285,10 +285,10 @@ The 37-class table has no train class, so the page cannot label one as a train e
 
 ## Errors and failure routing
 
-The Python exception is one class, `ValdradaError`, with `.code` and `.message` (`transport.py:43-54`). The backend
+The Python exception is one class, `SpatialTwinError`, with `.code` and `.message` (`transport.py:43-54`). The backend
 changes which code arrives. Python-side failures that never cross the wire are `ConnectionError` from `Client(...)`,
 `TimeoutError` from a call or `wait_until_ready`, `KeyError` from `BlueprintLibrary.find`, `ImportError` from a
-numpy-backed method, `ValueError` from `valdrada.png.encode_png`, and `ValueError` from the transport's request encoder
+numpy-backed method, `ValueError` from `spatialtwin.png.encode_png`, and `ValueError` from the transport's request encoder
 when an argument is a non-finite float (`NaN`/`Infinity`, named in the message); they are the same on every backend.
 
 | Condition | Browser / Electron | UE5 | Omniverse | Notes |

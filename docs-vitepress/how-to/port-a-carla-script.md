@@ -6,7 +6,7 @@ kind: how-to
 # How to port a CARLA script to Valdrada
 
 Goal: take a CARLA 0.9.15/0.9.16 Python script that spawns a vehicle, attaches RGB and semantic cameras, listens for
-frames, ticks in synchronous mode and saves images, and make it run against `valdrada` with the same outputs. The
+frames, ticks in synchronous mode and saves images, and make it run against `spatialtwin` with the same outputs. The
 conversion is mostly mechanical, but four things must change: blueprint ids, the body-frame offset of the rig, the
 semantic id plane, and the save calls. Everything else either keeps its name or is listed as unsupported on
 [CARLA and Valdrada API compared](/reference/carla-vs-valdrada).
@@ -39,12 +39,12 @@ pose, a synchronous loop, PNG output.
 
 ```diff
 -import carla
-+import valdrada
-+from valdrada import Location, Rotation, Transform
++import spatialtwin
++from spatialtwin import Location, Rotation, Transform
 
 -client = carla.Client("127.0.0.1", 2000)
 -client.set_timeout(10.0)
-+client = valdrada.Client("127.0.0.1", 2000)
++client = spatialtwin.Client("127.0.0.1", 2000)
 +client.set_timeout(120.0)
  world = client.get_world()
 ```
@@ -52,7 +52,7 @@ pose, a synchronous loop, PNG output.
 `Client(host, port, timeout=120.0)` uses `timeout` both to retry the initial TCP connection and as the default answer
 timeout of later calls. `get_world()` waits for the page or core to finish loading; the first run compiles shaders and
 can take a minute or two. `worker_threads` is accepted for CARLA-shaped call sites and ignored. The client is a
-context manager, so `with valdrada.Client(...) as client:` also works.
+context manager, so `with spatialtwin.Client(...) as client:` also works.
 
 ## 3. Apply settings through a fresh `WorldSettings`
 
@@ -69,7 +69,7 @@ settings instead:
 -settings.fixed_delta_seconds = 0.05
 -world.apply_settings(settings)
 +original = world.get_settings()
-+settings = valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05)
++settings = spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05)
 +world.apply_settings(settings)
 ```
 
@@ -104,7 +104,7 @@ Three differences matter:
   use `40.80955, -73.95905` (W 120th St and Amsterdam Ave) — then park the spectator over that centre and call
   `wait_until_loaded()`. Map queries only see streamed tiles; spawning before the tiles arrive can find no spawn point.
 - `spawn_actor` raises `unknown_blueprint`, `pool_full`, `no_traffic` or `no_walkers`; `try_spawn_actor` turns any
-  `ValdradaError` into `None`. CARLA's `spawn_actor` has no equivalent pool cap per kind.
+  `SpatialTwinError` into `None`. CARLA's `spawn_actor` has no equivalent pool cap per kind.
 - A CARLA model name is not a Valdrada blueprint id. Query the library and filter at runtime
   (`lib.filter("vehicle.*")`, `lib.filter("walker.pedestrian.*")`) rather than hardcoding a model.
 
@@ -241,7 +241,7 @@ That makes it safe to collect in the callback and save after the tick, which is 
 `world.tick()` returns the new frame number (CARLA also returns one). Its optional `seconds` bounds the wait; the
 default is the client timeout, not CARLA's 10 s. `World.last_tick` keeps the whole answer, including
 `last_tick["timing"]["sensors"]`; if a sensor's capture failed, the row names the sensor, its `type_id`, the error and
-the outputs that were missing. By default `tick()` raises `ValdradaError('needs_renderer')` only for a deterministic
+the outputs that were missing. By default `tick()` raises `SpatialTwinError('needs_renderer')` only for a deterministic
 capability gap of this client's sensors and lets transient failures stay in `last_tick`;
 `tick(raise_on_sensor_error=True)` raises for every capture failure. A sensor that fails delivers no event for that
 frame, so do not assume `latest` has every key on every iteration unless the port has checked for errors. The same
@@ -410,12 +410,12 @@ The unified diff of the running example:
  import os
  
 -import carla
-+import valdrada
-+from valdrada import Location, Transform
++import spatialtwin
++from spatialtwin import Location, Transform
  
 -client = carla.Client("127.0.0.1", 2000)
 -client.set_timeout(10.0)
-+client = valdrada.Client("127.0.0.1", 2000)
++client = spatialtwin.Client("127.0.0.1", 2000)
 +client.set_timeout(120.0)
  world = client.get_world()
 -settings = world.get_settings()
@@ -425,7 +425,7 @@ The unified diff of the running example:
  
 -settings.synchronous_mode = True
 -settings.fixed_delta_seconds = 0.05
-+settings = valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05)
++settings = spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05)
  world.apply_settings(settings)
  
  lib = world.get_blueprint_library()
@@ -487,15 +487,15 @@ The same script after conversion, ready to run:
 # valdrada_collect.py
 import os
 
-import valdrada
-from valdrada import Location, Transform
+import spatialtwin
+from spatialtwin import Location, Transform
 
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 client.set_timeout(120.0)
 world = client.get_world()
 original = world.get_settings()
 
-settings = valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05)
+settings = spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05)
 world.apply_settings(settings)
 
 lib = world.get_blueprint_library()

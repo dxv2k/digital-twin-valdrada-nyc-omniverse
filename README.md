@@ -57,7 +57,7 @@ measured ground; extract them into the same folder, start the server and run an 
 
 ```
 StartServer.bat
-pip install PythonAPI/dist/valdrada-0.1.0-py3-none-any.whl
+pip install PythonAPI/dist/spatialtwin-0.3.0-py3-none-any.whl
 python PythonAPI/examples/intersection_120_amsterdam.py
 ```
 
@@ -75,12 +75,12 @@ cd client && npm run dev        # http://127.0.0.1:5219
 ## Python API
 
 ```python
-import valdrada
-from valdrada import Location, Rotation, Transform
+import spatialtwin
+from spatialtwin import Location, Rotation, Transform
 
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 world = client.get_world()
-world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 
 # tiles stream around the spectator: place it, then wait for the area to load
 m = world.get_map()
@@ -151,7 +151,7 @@ src/                    building-generator library shared with the client (@nyc 
 core/                   the simulation core shared by the client and the headless tools: streaming, fleet, takes
 server/                 simulation server (Electron): TCP API, content serving, release builder
 ue_client/              ValdradaUE: the Unreal Engine 5 renderer client (project, plugins) and its packaging and release scripts
-PythonAPI/              `valdrada` Python client, examples
+PythonAPI/              `spatialtwin` Python client (`valdrada` and `boundless` kept as import aliases), examples
 space/                  the Hugging Face Space: static server for the dataset's Content/
 tools/                  figures, web packaging, headless rendering, film recorder and render QA, perception export, asset build scripts
   ue/                   the whole city in Unreal Engine 5: the city build, the material library, the cell actor plugin, render_take

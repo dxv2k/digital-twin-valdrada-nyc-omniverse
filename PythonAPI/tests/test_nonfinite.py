@@ -19,9 +19,9 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import valdrada  # noqa: E402
-from valdrada import Location, Rotation, Transform  # noqa: E402
-from valdrada.transport import KIND_JSON, _first_nonfinite  # noqa: E402
+import spatialtwin  # noqa: E402
+from spatialtwin import Location, Rotation, Transform  # noqa: E402
+from spatialtwin.transport import KIND_JSON, _first_nonfinite  # noqa: E402
 
 PORT = os.environ.get("VALDRADA_TEST_PORT", os.environ.get("BOUNDLESS_TEST_PORT"))
 HOST = os.environ.get("VALDRADA_TEST_HOST", os.environ.get("BOUNDLESS_TEST_HOST", "127.0.0.1"))
@@ -63,7 +63,7 @@ class EncoderTest(unittest.TestCase):
 class NonFiniteLiveTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.client = valdrada.Client(HOST, int(PORT), timeout=60.0)
+        cls.client = spatialtwin.Client(HOST, int(PORT), timeout=60.0)
         cls.client.set_timeout(60.0)
         cls.world = cls.client.get_world()
 
@@ -96,7 +96,7 @@ class NonFiniteLiveTest(unittest.TestCase):
         self.assertRefused(lambda: self.world.spawn_actor(car, Transform(Location(float("inf"), 0.0, 0.0))),
                            "params.transform.location.x")
         self.assertRefused(lambda: self.world.try_spawn_actor(car, Transform(Location(0.0, float("nan"), 0.0))),
-                           "params.transform.location.y")      # only ValdradaError becomes None
+                           "params.transform.location.y")      # only SpatialTwinError becomes None
 
     def test_set_transform_nonfinite(self):
         spectator = self.world.get_spectator()

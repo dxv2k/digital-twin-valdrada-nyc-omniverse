@@ -98,7 +98,7 @@
 
   <!-- API lane -->
   <rect class="violet" x="822" y="230" width="268" height="120" rx="6"/>
-  <text class="h3" x="836" y="252">valdrada.Client(...)</text>
+  <text class="h3" x="836" y="252">spatialtwin.Client(...)</text>
   <text class="mono" x="836" y="272">get_world()</text>
   <text class="mono" x="836" y="290">apply_settings(sync, 0.05)</text>
   <text class="mono" x="836" y="308">spawn sensor.camera.rgb</text>

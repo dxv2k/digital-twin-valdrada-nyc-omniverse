@@ -113,7 +113,7 @@ signs and billboards come from the model; the street, the buildings' masses and 
 </figure>
 
 ```python
-world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=1 / 30))
+world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=1 / 30))
 lib = world.get_blueprint_library()
 cameras = {kind: world.spawn_actor(lib.find(f"sensor.camera.{kind}"), pose)
            for kind in ("rgb", "depth", "semantic_segmentation")}

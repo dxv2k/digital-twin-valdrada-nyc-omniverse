@@ -6,7 +6,7 @@ from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 
 from .actors import Actor, Sensor, Spectator, make_actor
 from .geometry import BoundingBox, GeoLocation, Location, Rotation, Transform, Vector3D, _loc
-from .transport import ValdradaError
+from .transport import SpatialTwinError
 
 
 class WorldSettings:
@@ -375,7 +375,7 @@ class World:
         Returns the frame number; `World.last_tick` keeps the whole answer, including `timing` (where the tick's
         milliseconds went: the step frame, then each sensor group's switch / RGB / label passes).
 
-        By default raises `ValdradaError('needs_renderer', ...)` when a sensor this client listens to needs outputs its
+        By default raises `SpatialTwinError('needs_renderer', ...)` when a sensor this client listens to needs outputs its
         renderer does not serve: a deterministic capability gap that would otherwise wait for a frame that never
         arrives. Transient capture failures (`renderer_timeout`, `renderer_exiting`, `renderer_gone`, `internal`) do
         not raise; they stay in `last_tick["timing"]["sensors"]` and the core logs one throttled warning. Pass
@@ -404,7 +404,7 @@ class World:
             kind = f" ({e['type_id']})" if e.get("type_id") else ""
             todo = f" needs {', '.join(e['outputs'])}" if e.get("outputs") else ""
             parts.append(f"sensor {sensor}{kind}{todo}: {e.get('message') or 'the capture failed'}")
-        raise ValdradaError(failed[0].get("error") or "needs_renderer", "; ".join(parts))
+        raise SpatialTwinError(failed[0].get("error") or "needs_renderer", "; ".join(parts))
 
     def wait_until_loaded(self, timeout: float = 180.0) -> dict:
         """Render (without advancing time) until the tiles, buildings and landmarks around the spectator are in."""
@@ -437,7 +437,7 @@ class World:
     def try_spawn_actor(self, blueprint: ActorBlueprint, transform: Transform = None, attach_to: Actor = None) -> Optional[Actor]:
         try:
             return self.spawn_actor(blueprint, transform, attach_to)
-        except ValdradaError:
+        except SpatialTwinError:
             return None
 
     def get_actors(self, filter: Optional[str] = None) -> ActorList:
@@ -446,7 +446,7 @@ class World:
     def get_actor(self, actor_id: int) -> Optional[Actor]:
         try:
             return make_actor(self, self._call("world.get_actor", id=actor_id))
-        except ValdradaError:
+        except SpatialTwinError:
             return None
 
     # ---- buildings (served from the metadata sidecar: no renderer and no streamed tiles needed)
@@ -465,7 +465,7 @@ class World:
         tile: `'1_-5'` or a list. near: a Location; with it the buildings whose footprint comes within `radius` metres
         (default 150, radius needs near), nearest first, each with `distance`. limit: an integer >= 1. footprint=True
         adds each building's outline (Building.footprint, Building.holes).
-        Raises ValdradaError('bad_request') for an unknown or ill-typed filter or an empty list."""
+        Raises SpatialTwinError('bad_request') for an unknown or ill-typed filter or an empty list."""
         p = {}
         for k, v in (("text", filter), ("use", use), ("landuse", landuse), ("bldgclass", bldgclass), ("name", name),
                      ("address", address), ("tile", tile), ("limit", limit)):

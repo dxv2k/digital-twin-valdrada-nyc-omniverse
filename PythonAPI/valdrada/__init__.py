@@ -1,29 +1,19 @@
-"""valdrada — the Python API of the Valdrada simulator.
+"""valdrada: the former name of the spatialtwin package (the Python API of the Valdrada simulator).
 
-    import valdrada
-    client = valdrada.Client("127.0.0.1", 2000)
-    world = client.get_world()
-
-Frames: ENU metres (x east, y north, z up) from 40.7831 N, 73.9712 W; Rotation(pitch, yaw, roll) in degrees with yaw
-counter-clockwise from east. Attachments: x forward, y left, z up. See docs/api/ for the full reference.
+Scripts written for valdrada keep working: this package imports spatialtwin, maps the old submodule names onto the new
+ones (valdrada.util, valdrada.png, ...) and keeps the old error class name, ValdradaError (the same class as
+spatialtwin.SpatialTwinError). Import spatialtwin instead.
 """
-__version__ = "0.2.1"
+import importlib as _importlib
+import sys as _sys
+import warnings as _warnings
 
-from .geometry import BoundingBox, GeoLocation, Location, Rotation, Transform, Vector3D
-from .transport import ValdradaError, ConnectionClosed
-BoundlessError = ValdradaError  # the former class name, kept for older scripts
-from .actors import Actor, Sensor, Spectator, Vehicle, VehicleControl, Walker, WalkerAIController, WalkerControl
-from .world import (ActorBlueprint, ActorList, BlueprintLibrary, Building, BuildingList, Junction, JunctionArm, Map, TrafficLightState, Waypoint,
-                    WeatherParameters, World, WorldSettings, WorldSnapshot)
-from .sensor_data import (BoundingBoxes, DepthImage, Image, InstanceSegmentationImage, ObjectLabel, SemanticSegmentationImage,
-                          SensorData)
-from .client import Client, RendererInfo
-from . import util
+_warnings.warn("the valdrada Python package is now spatialtwin; import spatialtwin instead (valdrada remains as an alias)",
+               DeprecationWarning, stacklevel=2)
 
-__all__ = [
-    "Actor", "ActorBlueprint", "ActorList", "BlueprintLibrary", "BoundingBox", "BoundingBoxes", "Building", "BuildingList", "ValdradaError", "Client",
-    "ConnectionClosed", "DepthImage", "GeoLocation", "Image", "InstanceSegmentationImage", "Junction", "JunctionArm",
-    "Location", "Map", "ObjectLabel", "RendererInfo", "Rotation", "SemanticSegmentationImage", "Sensor", "SensorData", "Spectator",
-    "TrafficLightState", "Transform", "Vector3D", "Vehicle", "VehicleControl", "Walker", "WalkerAIController",
-    "WalkerControl", "Waypoint", "WeatherParameters", "World", "WorldSettings", "WorldSnapshot", "util",
-]
+from spatialtwin import *  # noqa: E402,F401,F403
+from spatialtwin import __all__, __version__, SpatialTwinError, ValdradaError, BoundlessError  # noqa: E402,F401
+
+for _m in ("actors", "client", "geometry", "png", "sensor_data", "transport", "util", "world",):
+    _sys.modules[__name__ + "." + _m] = _importlib.import_module("spatialtwin." + _m)
+    globals()[_m] = _sys.modules[__name__ + "." + _m]

@@ -5,7 +5,7 @@ kind: reference
 
 # Python API: Map
 
-`valdrada.world.Map`, `Waypoint`, `Junction`, `JunctionArm` and `TrafficLightState`, and the building queries
+`spatialtwin.world.Map`, `Waypoint`, `Junction`, `JunctionArm` and `TrafficLightState`, and the building queries
 `World.get_buildings`, `get_building` and `get_building_at` with `Building` and `BuildingList`. A `Map` is returned by
 `World.get_map()` and queries the city that has streamed in around the spectator; it is not a full-city database. The
 [building queries](#buildings) are the exception: they read a data file, not the streamed city.
@@ -35,7 +35,7 @@ b.name, b.use, b.bldgclass, b.address, b.bin, b.bbl, b.floors, b.height
 *Queries see the streamer's loaded ring, not the renderer's stage. The signal cycle is global: 40 s, with two green
 windows and two all-red intervals.*
 
-## `valdrada.Map`
+## `spatialtwin.Map`
 
 | call | returns |
 |---|---|
@@ -62,7 +62,7 @@ windows and two all-red intervals.*
 The server works in a three-style frame (**x east, y up, z south**); the Python API converts to ENU
 (**x east, y north, z up**). Altitude is metres.
 
-## `valdrada.Waypoint`
+## `spatialtwin.Waypoint`
 
 | Attribute | Default | Meaning |
 |---|---|---|
@@ -88,7 +88,7 @@ onward road, carrying the same lane where the onward road has it. The list can b
 | `Junction` | `id`, `location`, `signalized`, `arms` | `id` is the first node key; `location` is the ground centre; `signalized` when any node has a signal; `arms: List[JunctionArm]` |
 | `JunctionArm` | `road_id`, `heading`, `lanes`, `oneway`, `road_class` | Outgoing arm; `heading` in degrees, `lanes` from the arm's edge |
 
-## `valdrada.TrafficLightState`
+## `spatialtwin.TrafficLightState`
 
 Returned by `World.get_traffic_light_state(heading)`; every signalized junction runs the same cycle.
 
@@ -114,7 +114,7 @@ The lenses are unlit in **UE5** and **Omniverse**; the call returns simulation d
 ## Buildings
 
 What each building is: its name, PLUTO class, plain-words use, BIN, BBL, address and year, with the footprint centroid and
-box in the API's ENU world frame. The calls live on `valdrada.World`, not on `Map`, and answer from the sidecar
+box in the API's ENU world frame. The calls live on `spatialtwin.World`, not on `Map`, and answer from the sidecar
 `client/public/data/buildings_meta.json`, which the core loads at session start: **no renderer, no sensor and no streamed
 tile is needed**, and the answer is the same wherever the spectator is. They cover the 24 compiled tiles of the Harlem
 block, 5,845 buildings. Where the fields come from, their coverage and the licences are on
@@ -154,7 +154,7 @@ The raw request `map.get_buildings` also takes `id` or `ids` (not both), `bin` a
 exact), `center` and `contains`; see the [wire protocol](/reference/wire-protocol#map-and-geo). It answers
 `{total, matched, count, buildings}`; the Python list holds `buildings` only. An unknown key is a `bad_request`.
 
-### `valdrada.Building`
+### `spatialtwin.Building`
 
 All positions are in the API's world frame (ENU metres: x east, y north, z up).
 
@@ -186,7 +186,7 @@ All positions are in the API's world frame (ENU metres: x east, y north, z up).
 `repr(building)` reads `Building(1_-5:39 'hospital', class=I1, 1091 AMSTERDAM AVENUE)`: the name, else the use, else
 `building`.
 
-### `valdrada.BuildingList`
+### `spatialtwin.BuildingList`
 
 A `list` of `Building`, returned by `get_buildings`.
 
@@ -206,7 +206,7 @@ and `map.*` from `bridge.js`, which has no building handler: there the call fail
 |---|---|---|
 | `ValueError` | `get_buildings` | `radius` given without `near`, or a non-finite coordinate in `near` or `location`; raised locally |
 | `ValueError` | `BuildingList.filter` | The pattern is empty or longer than 128 characters |
-| `bad_request` | any building call, via `ValdradaError` | an unknown parameter; an empty list or an empty or over-long pattern; a wrong type (`limit` a `bool`, float or string, or below 1; `footprint` not a boolean); a negative or non-numeric `radius`; `radius` without a centre; `id` and `ids` together; a `bin` or `bbl` that is not digits; a point that is not `{x, y}` |
+| `bad_request` | any building call, via `SpatialTwinError` | an unknown parameter; an empty list or an empty or over-long pattern; a wrong type (`limit` a `bool`, float or string, or below 1; `footprint` not a boolean); a negative or non-numeric `radius`; `radius` without a centre; `id` and `ids` together; a `bin` or `bbl` that is not digits; a point that is not `{x, y}` |
 | `no_building_metadata` | any building call | `client/public/data/buildings_meta.json` is missing; build it with `tools/metadata/build_building_meta.py` |
 | `unknown_method` | any building call | The server is the browser/Electron backend |
 | `TimeoutError` | any call | No answer within the client timeout |

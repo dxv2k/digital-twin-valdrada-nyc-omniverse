@@ -20,17 +20,17 @@ car has no row in this file.*
 ```python
 import os
 
-import valdrada
-from valdrada import Location, Rotation, Transform
+import spatialtwin
+from spatialtwin import Location, Rotation, Transform
 
 HOST, PORT = "127.0.0.1", 2000
 OUT = "_out/boxes"
 
-client = valdrada.Client(HOST, PORT)
+client = spatialtwin.Client(HOST, PORT)
 client.set_timeout(120.0)
 world = client.get_world()
 original = world.get_settings()
-world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 
 m = world.get_map()
 here = m.geolocation_to_location(40.80955, -73.95905)
@@ -106,7 +106,7 @@ wider than the solid box inside it; it reads as the visible-versus-amodal distin
 ## 4. Project the 3D box into the image
 
 ```python
-from valdrada.util import label_vertices, project_point
+from spatialtwin.util import label_vertices, project_point
 
 for label in users:
     corners = label_vertices(label)             # None when the label has no location or extent
@@ -132,15 +132,15 @@ are far away, not because the projection is wrong. The foreground car has no cub
 
 ```python
 classes = [c for c in world.get_semantic_classes() if c["name"] in ("car", "bus", "truck", "pedestrian")]
-coco = valdrada.util.CocoWriter(classes)
+coco = spatialtwin.util.CocoWriter(classes)
 coco.add("rgb.png", users, boxes.width, boxes.height, frame=boxes.frame)
 coco.save(os.path.join(OUT, "annotations_coco.json"))
 
 for label in users:
-    line = valdrada.util.kitti_object(label, boxes.transform)   # None without a 3D pose
+    line = spatialtwin.util.kitti_object(label, boxes.transform)   # None without a 3D pose
     if line:
         print(line)
-calib = valdrada.util.kitti_calib(boxes.width, boxes.height, boxes.fov)
+calib = spatialtwin.util.kitti_calib(boxes.width, boxes.height, boxes.fov)
 with open(os.path.join(OUT, "kitti_calib.txt"), "w", encoding="utf-8") as f:
     f.write(calib)
 ```
@@ -166,7 +166,7 @@ Put step 6 in a `finally` in a script: cameras stay in the world after the clien
 - **Only your actors.** `boxes.filter(min_area=1, actors_only=True)` excludes the city's own objects.
 - **Masks as well as boxes.** Use `sensor.camera.instance_segmentation`: it returns the same labels plus the instance
   codes. See [How to decode segmentation planes](/how-to/decode-segmentation).
-- **Draw the boxes.** `valdrada.util.draw_boxes_rgb(rgb, users, color_of=lambda l: (255, 60, 60))` returns an
+- **Draw the boxes.** `spatialtwin.util.draw_boxes_rgb(rgb, users, color_of=lambda l: (255, 60, 60))` returns an
   `(H, W, 3)` array.
 
 ::: warning Label coverage depends on the renderer

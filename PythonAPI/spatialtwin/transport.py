@@ -57,7 +57,7 @@ def no_renderer_help(host: Optional[str] = None, port: Optional[int] = None) -> 
         f"Then block until it is attached: client.wait_for_renderer(timeout=900); client.get_renderer_info() shows what it serves.")
 
 
-class ValdradaError(RuntimeError):
+class SpatialTwinError(RuntimeError):
     """An error reported by the simulator (``code`` is a short machine-readable tag).
 
     A ``needs_renderer`` error ends with what to start, or, when a renderer is attached that lacks the output, with where
@@ -74,8 +74,22 @@ class ValdradaError(RuntimeError):
         self.code = code
         self.message = message
 
+    def __reduce__(self):
+        return (_rebuild_error, (type(self), self.code, self.message))
 
-class ConnectionClosed(ValdradaError):
+
+def _rebuild_error(cls, code: str, message: str):
+    """Unpickle an error without running __init__ again (it would re-append the needs_renderer help text)."""
+    err = cls.__new__(cls)
+    RuntimeError.__init__(err, f"{code}: {message}")
+    err.code, err.message = code, message
+    return err
+
+
+ValdradaError = BoundlessError = SpatialTwinError   # the former class names, kept for older scripts
+
+
+class ConnectionClosed(SpatialTwinError):
     def __init__(self, message: str = "the connection to the simulator closed"):
         super().__init__("connection_closed", message)
 
@@ -106,7 +120,7 @@ class Transport:
         self._listeners: Dict[int, Callable[[dict, List[memoryview]], None]] = {}
         self._closed = False
         self._close_reason = "the connection to the simulator closed"
-        self._reader = threading.Thread(target=self._run, name="valdrada-reader", daemon=True)
+        self._reader = threading.Thread(target=self._run, name="spatialtwin-reader", daemon=True)
         self._reader.start()
 
     # ------------------------------------------------------------------ sending
@@ -141,7 +155,7 @@ class Transport:
         if slot.error is not None:
             if slot.error.get("code") == "connection_closed":
                 raise ConnectionClosed(slot.error.get("message", ""))
-            raise ValdradaError(slot.error.get("code", "error"), slot.error.get("message", ""))
+            raise SpatialTwinError(slot.error.get("code", "error"), slot.error.get("message", ""))
         return slot.result
 
     # ------------------------------------------------------------------ listeners

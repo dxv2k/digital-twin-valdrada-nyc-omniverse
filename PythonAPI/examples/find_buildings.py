@@ -9,7 +9,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))   # run from a source checkout
-import valdrada  # noqa: E402
+import spatialtwin  # noqa: E402
 
 
 def show(b):
@@ -22,7 +22,7 @@ def main():
     ap.add_argument("--port", type=int, default=2000)
     a = ap.parse_args()
 
-    world = valdrada.Client(a.host, a.port).get_world()
+    world = spatialtwin.Client(a.host, a.port).get_world()
     print(f"{len(world.get_buildings())} buildings in the sidecar")
 
     for use in ("hospital", "police station", "school"):

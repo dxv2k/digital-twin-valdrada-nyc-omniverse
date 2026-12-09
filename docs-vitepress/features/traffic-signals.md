@@ -70,9 +70,9 @@ complementary apart from the two shared all-red intervals.*
 ### Read the state from a script
 
 ```python
-import valdrada
+import spatialtwin
 
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 world = client.get_world()
 
 for heading in (0.0, 90.0):          # yaw: 0 = eastbound, 90 = northbound
@@ -112,9 +112,9 @@ flag, or through the wire byte if it is writing a renderer. Pedestrian timing is
 walker model as `walkTimeLeft`.
 
 ```python
-import valdrada
+import spatialtwin
 
-world = valdrada.Client("127.0.0.1", 2000).get_world()
+world = spatialtwin.Client("127.0.0.1", 2000).get_world()
 here = world.get_map().geolocation_to_location(40.80955, -73.95905)
 for junction in world.get_map().get_junctions(center=here, radius=120):
     if junction.signalized:

@@ -110,7 +110,7 @@ bytes]`; kind 1 is a UTF-8 JSON object, kind 2 a binary blob. The default endpoi
 is 1 GiB, and Nagle is disabled. A JSON message followed by blobs announces `"blobs": n`; the receiver reads exactly
 that many kind-2 frames before dispatching it. Requests carry an `id`, responses echo it, and events carry no `id`.
 Sensor events for a synchronous tick are emitted before that tick's `world.tick` response. The Python package
-`PythonAPI/valdrada` implements the client side with one reader thread; `server.status` and `server.ping` answer even
+`PythonAPI/spatialtwin` implements the client side with one reader thread; `server.status` and `server.ping` answer even
 while the city is loading. The exact fields are in [The wire protocol](/reference/wire-protocol).
 
 The render protocol rides the same port and the same framing, with its own message set. `render.hello` is the first

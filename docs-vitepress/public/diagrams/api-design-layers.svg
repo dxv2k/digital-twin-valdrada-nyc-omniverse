@@ -9,12 +9,12 @@
 <text x="30" y="52" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">One script-side package, one wire protocol, one core; the renderer is the replaceable half.</text>
 <rect x="30" y="68" width="1100" height="86" rx="8" fill="#ffffff" stroke="#0969da"/>
 <text x="48" y="94" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#0969da" text-anchor="start">1  Your script</text>
-<text x="48" y="116" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start">import valdrada  ·  Client -&gt; World -&gt; actors, sensors, map  ·  a sensor callback decodes planes</text>
+<text x="48" y="116" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#1f2328" text-anchor="start">import spatialtwin  ·  Client -&gt; World -&gt; actors, sensors, map  ·  a sensor callback decodes planes</text>
 <text x="48" y="136" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">The script never names a renderer. Portability is limited to the surfaces in the API reference.</text>
 <line x1="580" y1="154" x2="580" y2="188" stroke="#0969da" stroke-width="1.8" marker-end="url(#a)"/>
 <text x="596" y="177" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">method calls; events and blobs on a reader thread</text>
 <rect x="30" y="190" width="1100" height="124" rx="8" fill="#ffffff" stroke="#0969da"/>
-<text x="48" y="216" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#0969da" text-anchor="start">2  Python package  PythonAPI/valdrada</text>
+<text x="48" y="216" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#0969da" text-anchor="start">2  Python package  PythonAPI/spatialtwin</text>
 <rect x="48" y="228" width="250" height="72" rx="6" fill="#f6f8fa" stroke="#d0d7de"/>
 <text x="60" y="250" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#1f2328" text-anchor="start">geometry.py</text>
 <text x="60" y="270" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#57606a" text-anchor="start">Location, Rotation, Transform,</text>

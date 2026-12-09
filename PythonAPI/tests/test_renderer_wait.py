@@ -22,8 +22,8 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(HERE, ".."))
-import valdrada  # noqa: E402
-from valdrada.client import RendererInfo  # noqa: E402
+import spatialtwin  # noqa: E402
+from spatialtwin.client import RendererInfo  # noqa: E402
 
 NODE = os.environ.get("VALDRADA_TEST_NODE") or shutil.which("node")
 
@@ -75,7 +75,7 @@ class RendererWaitTest(unittest.TestCase):
         cls.core = subprocess.Popen([NODE, os.path.join(REPO, "tools/core/serve.mjs"), "--port", str(cls.port), "--host", "127.0.0.1",
                                      "--seed", "1", "--idle-fps", "0", "--pedestrians", "procedural"],
                                     stdout=cls.log, stderr=subprocess.STDOUT, env=env, cwd=REPO)
-        client = valdrada.Client("127.0.0.1", cls.port, timeout=60)
+        client = spatialtwin.Client("127.0.0.1", cls.port, timeout=60)
         try:
             client.wait_until_ready(120)
         except Exception:
@@ -95,7 +95,7 @@ class RendererWaitTest(unittest.TestCase):
         cls.log.close()
 
     def setUp(self):
-        self.client = valdrada.Client("127.0.0.1", self.port, timeout=10)
+        self.client = spatialtwin.Client("127.0.0.1", self.port, timeout=10)
         self.addCleanup(self.client.close)
         self.renderers = []
         self.addCleanup(self._detach_all)
@@ -120,7 +120,7 @@ class RendererWaitTest(unittest.TestCase):
 
     def test_wait_times_out_and_says_what_to_start(self):
         started = time.time()
-        with self.assertRaises(valdrada.ValdradaError) as ctx:
+        with self.assertRaises(spatialtwin.SpatialTwinError) as ctx:
             self.client.wait_for_renderer(timeout=2.0)
         took = time.time() - started
         self.assertGreaterEqual(took, 1.9)
@@ -134,15 +134,15 @@ class RendererWaitTest(unittest.TestCase):
         self.assertIn("wait_for_renderer", text)
 
     def test_wait_with_a_name_says_which_one(self):
-        with self.assertRaises(valdrada.ValdradaError) as ctx:
+        with self.assertRaises(spatialtwin.SpatialTwinError) as ctx:
             self.client.wait_for_renderer(timeout=1.0, name="unreal")
         self.assertIn("(wanted 'unreal')", str(ctx.exception))
 
     def test_sensor_listen_without_a_renderer_says_what_to_start(self):
         world = self.client.get_world()
-        cam = world.spawn_actor(world.get_blueprint_library().find("sensor.camera.rgb"), valdrada.Transform(valdrada.Location(0, 0, 20)))
+        cam = world.spawn_actor(world.get_blueprint_library().find("sensor.camera.rgb"), spatialtwin.Transform(spatialtwin.Location(0, 0, 20)))
         self.addCleanup(cam.destroy)
-        with self.assertRaises(valdrada.ValdradaError) as ctx:
+        with self.assertRaises(spatialtwin.SpatialTwinError) as ctx:
             cam.listen(lambda image: None)
         self.assertEqual(ctx.exception.code, "needs_renderer")
         self.assertIn("run_omniverse.py", str(ctx.exception))
@@ -151,7 +151,7 @@ class RendererWaitTest(unittest.TestCase):
     def test_refused_connection_names_the_launcher(self):
         port = _free_port()
         with self.assertRaises(ConnectionError) as ctx:
-            valdrada.Client("127.0.0.1", port, timeout=1.0)
+            spatialtwin.Client("127.0.0.1", port, timeout=1.0)
         self.assertIn(f"no Valdrada server on 127.0.0.1:{port}", str(ctx.exception))
         self.assertIn("run_omniverse.py", str(ctx.exception))
 
@@ -180,7 +180,7 @@ class RendererWaitTest(unittest.TestCase):
         self._attach("unreal")
         self.assertTrue(self.client.wait_for_renderer(timeout=15.0).attached)
         self.assertFalse(self.client.get_renderer_info(name="omniverse").attached)
-        with self.assertRaises(valdrada.ValdradaError) as ctx:
+        with self.assertRaises(spatialtwin.SpatialTwinError) as ctx:
             self.client.wait_for_renderer(timeout=1.5, name="omniverse")
         self.assertEqual(ctx.exception.code, "needs_renderer")
         self.assertIn("attached: unreal", str(ctx.exception))

@@ -46,7 +46,7 @@
   <text x="654" y="268" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">path = ai.go_to_location(target)</text>
   <text x="654" y="288" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">plans over sidewalks and crosswalks; waits at the kerb</text>
   <text x="654" y="310" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">direct=True skips the graph and walks a straight line</text>
-  <text x="654" y="330" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">no sidewalk route raises ValdradaError with code no_route</text>
+  <text x="654" y="330" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">no sidewalk route raises SpatialTwinError with code no_route</text>
 
   <rect x="640" y="358" width="432" height="100" rx="7" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
   <text x="654" y="382" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#92400e">3. Watch the state</text>

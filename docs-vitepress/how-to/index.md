@@ -20,6 +20,8 @@ first; if you want the reasoning behind a step, follow the links into [Explanati
   a headless server, the Python client, and the check that the server is really ready.
 - [How to build from source](/how-to/build-from-source) — the development client and server, the city assets, the
   release archive and the Python wheel.
+- [How to migrate to spatialtwin](/how-to/migrate-to-spatialtwin) — the `valdrada` → `spatialtwin` rename, what it
+  leaves alone, and how to find or silence the alias warning.
 
 ## Capture images and labels
 

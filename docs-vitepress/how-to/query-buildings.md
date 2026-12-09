@@ -31,14 +31,14 @@ node tools/core/serve.mjs --port 2000 --host 127.0.0.1 --start-lat 40.80955 --st
 (Captured from a run with `--port 2392`; the Python below was run against that port, with `2000` in the listing.)
 
 `--idle-fps 0` turns off the core's idle frames; building queries are plain requests and work either way. Run the Python below from any directory with the client on the path (`PythonAPI/` of the checkout, or
-the installed `valdrada` package). Output is pasted from a run against a core on this checkout.
+the installed `spatialtwin` package). Output is pasted from a run against a core on this checkout.
 
 ## 1. Connect and count
 
 ```python
-import valdrada
+import spatialtwin
 
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 world = client.get_world()
 
 everything = world.get_buildings()
@@ -170,8 +170,8 @@ frame is `(d, -(u - cx) * d / f, -(v - cy) * d / f)`:
 
 ```python
 import math
-from valdrada import Location, Rotation, Transform
-from valdrada.util import camera_intrinsics
+from spatialtwin import Location, Rotation, Transform
+from spatialtwin.util import camera_intrinsics
 
 W, H, FOV = 1280, 720, 90.0
 f, cx, cy = camera_intrinsics(W, H, FOV)[0][0], W / 2, H / 2
@@ -361,7 +361,7 @@ rather than an empty result, and `radius` without `near` fails locally:
 for bad in (dict(limit=0), dict(use=""), dict(use="x" * 129), dict(limit=True)):
     try:
         world.get_buildings(**bad)
-    except valdrada.ValdradaError as e:
+    except spatialtwin.SpatialTwinError as e:
         print(e.code, "-", e)
 try:
     world.get_buildings(radius=10)

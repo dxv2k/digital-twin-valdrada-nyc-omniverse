@@ -95,9 +95,9 @@ independent.
 ### Chase or bonnet
 
 ```python
-import valdrada
+import spatialtwin
 
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 client.set_timeout(120)
 world = client.get_world()
 lib = world.get_blueprint_library()
@@ -118,7 +118,7 @@ attach a camera as below.
 ### An attached camera at a body-frame offset
 
 ```python
-from valdrada import Location, Rotation, Transform
+from spatialtwin import Location, Rotation, Transform
 
 bp = world.get_blueprint_library().find("sensor.camera.rgb")
 bp.set_attribute("fov", 90)                          # horizontal degrees
@@ -135,7 +135,7 @@ captures every 0.5 simulated seconds while the world still steps at 0.05 s.
 ### A scripted camera path and the spectator
 
 ```python
-from valdrada import Location, Rotation, Transform
+from spatialtwin import Location, Rotation, Transform
 
 for i in range(60):
     t = i / 59
@@ -169,13 +169,13 @@ The Python route is the one above: spectator transforms and follows, camera spaw
 and tick. A minimal follow and read-back:
 
 ```python
-import valdrada
+import spatialtwin
 
-world = valdrada.Client("127.0.0.1", 2000).get_world()
+world = spatialtwin.Client("127.0.0.1", 2000).get_world()
 spectator = world.get_spectator()
 print(spectator.get_transform())
-spectator.set_transform(valdrada.Transform(location=valdrada.Location(1024, 2939, 30),
-                                            rotation=valdrada.Rotation(pitch=-20, yaw=90)))
+spectator.set_transform(spatialtwin.Transform(location=spatialtwin.Location(1024, 2939, 30),
+                                            rotation=spatialtwin.Rotation(pitch=-20, yaw=90)))
 world.wait_until_loaded()
 ```
 

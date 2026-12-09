@@ -130,7 +130,7 @@ while the renderer or the ring was still working.
 ### Python API
 
 ```python
-from valdrada import WorldSettings
+from spatialtwin import WorldSettings
 
 settings = world.get_settings()               # what is in force
 world.apply_settings(WorldSettings(True, 0.1))# 0.1 s per tick, clamped to 0.001-0.5

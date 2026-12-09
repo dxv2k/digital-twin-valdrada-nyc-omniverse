@@ -111,7 +111,7 @@ cross-packages a Linux server; it is not tested for release. Every option is lis
 ## 6. Build the Python wheel and the static package
 
 ```bash
-uv build --wheel PythonAPI          # -> PythonAPI/dist/valdrada-<version>-py3-none-any.whl
+uv build --wheel PythonAPI          # -> PythonAPI/dist/spatialtwin-<version>-py3-none-any.whl
 node tools/package.mjs --zip --verify   # -> dist-package/: static client + server, one frame shot
 (cd client && npm test)                 # geometry and tiling checks
 ```

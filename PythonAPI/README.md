@@ -1,6 +1,6 @@
-# valdrada: the Python API of the Valdrada simulator
+# spatialtwin: the Python API of the Valdrada simulator
 
-`valdrada` drives a running **Valdrada** server (the Valdrada
+`spatialtwin` (formerly `valdrada`; `import valdrada` and `import boundless` still work as aliases) drives a running **Valdrada** server (the Valdrada
 digital twin of New York City, packaged as a
 desktop simulator) over TCP, the way the `carla` package drives a CARLA server:
 
@@ -20,11 +20,17 @@ helpers.
 ## Install
 
 ```sh
-pip install dist/valdrada-0.2.1-py3-none-any.whl      # from a release
+pip install dist/spatialtwin-0.3.0-py3-none-any.whl      # from a release
 pip install -e PythonAPI                                # from a source checkout
 ```
 
 ## Release notes
+
+### 0.3.0
+
+The package is now `spatialtwin` (`import spatialtwin`; `pip install spatialtwin`). `import valdrada` keeps working as an
+alias that re-exports everything and emits one `DeprecationWarning`; `import boundless` is repointed to `spatialtwin` the
+same way. The error base class is `SpatialTwinError`; `ValdradaError` and `BoundlessError` are the same class.
 
 ### 0.2.1
 
@@ -44,7 +50,7 @@ waiting; the Electron host still answers `id: null`.
 
 ### 0.2.0
 
-`World.tick()` now raises `ValdradaError("needs_renderer", ...)` when a sensor this client listens to needs outputs the
+`World.tick()` now raises `SpatialTwinError("needs_renderer", ...)` when a sensor this client listens to needs outputs the
 renderer chosen for its group does not serve (a deterministic capability gap, docs/specs/render-protocol.md 8). This is a
 behaviour change for scripts that listened to a camera their renderer could not serve and previously received no frame
 silently (or waited):
@@ -67,8 +73,8 @@ logs: there is no `tick()` to raise from.
 ## Five lines
 
 ```python
-import valdrada
-client = valdrada.Client("127.0.0.1", 2000)
+import spatialtwin
+client = spatialtwin.Client("127.0.0.1", 2000)
 world = client.get_world()
 here = world.get_map().geolocation_to_location(40.80955, -73.95905)    # W 120th St & Amsterdam Ave
 print(world.get_map().get_junctions(center=here, radius=60)[0])
@@ -80,7 +86,7 @@ The core simulates and draws nothing; a renderer process (Omniverse, Unreal) att
 cameras. Start both with `tools/usd/omniverse/run_omniverse.py`, then in the script:
 
 ```python
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 info = client.wait_for_renderer(timeout=900)   # blocks until one attaches; raises needs_renderer, saying what to start, on timeout
 print(info)                                    # e.g. omniverse valdrada_omni 0.1.0 on <GPU> at 127.0.0.1:2000: serves rgb, depth, semantic, ...
 ```

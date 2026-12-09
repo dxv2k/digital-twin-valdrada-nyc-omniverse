@@ -19,14 +19,14 @@ call.*
 ## 1. Spawn on a corner
 
 ```python
-import valdrada
-from valdrada import Location, Rotation, Transform
+import spatialtwin
+from spatialtwin import Location, Rotation, Transform
 
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 client.set_timeout(120.0)
 world = client.get_world()
 original = world.get_settings()
-world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 
 m = world.get_map()
 here = m.geolocation_to_location(40.80955, -73.95905)
@@ -86,12 +86,12 @@ if ai.get_state() == "arrived":
 ```
 
 `go_to_location(location, direct=True)` skips the graph and walks a straight line. If there is no sidewalk route it
-raises `ValdradaError` with code `no_route`; that usually means the tiles around the start or end are not loaded.
+raises `SpatialTwinError` with code `no_route`; that usually means the tiles around the start or end are not loaded.
 
 ## 4. Take direct control
 
 ```python
-from valdrada import WalkerControl
+from spatialtwin import WalkerControl
 
 walker.apply_control(WalkerControl(direction=target - walker.get_location(), speed=1.4))
 for _ in range(40):

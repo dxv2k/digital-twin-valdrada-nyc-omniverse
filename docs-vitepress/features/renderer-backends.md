@@ -103,9 +103,9 @@ Attaching two clients is supported and is the intended way to compare implementa
 attach each client to the same API port. `get_server_info()["renderer"]` lists what is attached:
 
 ```python
-import valdrada
+import spatialtwin
 
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 print(client.get_server_info()["renderer"])
 # [{'renderer': 'unreal', 'version': '0.7.1', 'outputs': ['rgb', 'depth', 'semantic', 'instance', 'labels'],
 #   'tier': 'high', 'pending': 0},
@@ -127,9 +127,9 @@ waits for both, so a slow client delays the call even when the chosen renderer i
 The Python API exposes the renderer set but does not choose it:
 
 ```python
-import valdrada
+import spatialtwin
 
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 info = client.get_server_info()
 print(info["renderer"])          # attached renderers, or None
 print(info["sensors"])           # 'served by the renderer client' or 'need a renderer client'

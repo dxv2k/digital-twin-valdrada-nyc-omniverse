@@ -13,8 +13,8 @@ parent every tick.
 ```python
 import math
 
-import valdrada
-from valdrada import Location, Rotation, Transform
+import spatialtwin
+from spatialtwin import Location, Rotation, Transform
 
 def look_at(eye, target):
     d = target - eye
@@ -22,11 +22,11 @@ def look_at(eye, target):
         pitch=math.degrees(math.atan2(d.z, math.hypot(d.x, d.y))),
         yaw=math.degrees(math.atan2(d.y, d.x))))
 
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 client.set_timeout(120.0)
 world = client.get_world()
 original = world.get_settings()
-world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 
 m = world.get_map()
 here = m.geolocation_to_location(40.80955, -73.95905)

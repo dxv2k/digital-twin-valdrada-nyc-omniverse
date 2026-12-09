@@ -9,14 +9,14 @@ You will start the simulation core and the headless Omniverse renderer with one 
 script that asks for an rgb camera over W 120th St & Amsterdam Ave and saves the frame it returns. At the end you open
 `rgb.png` and see the intersection.
 
-The script imports `valdrada` and nothing else: the camera, the pose and the file all come from the Python API. The
+The script imports `spatialtwin` and nothing else: the camera, the pose and the file all come from the Python API. The
 renderer is started once, here, and the next two tutorials use the same session.
 
 ## What runs where
 
 ```mermaid
 flowchart LR
-  S["<b>your script</b><br/>import valdrada"]
+  S["<b>your script</b><br/>import spatialtwin"]
   C["<b>core</b> (node)<br/>simulates, draws nothing"]
   K["<b>renderer</b> (Docker: Isaac Sim 4.5)<br/>draws"]
   S -- "Valdrada API · 127.0.0.1:2000" --> C
@@ -77,7 +77,7 @@ renderer: starting container valdrada-omni-renderer (shader cache warm)
 renderer: omniverse valdrada_omni 0.1.0; outputs rgb, semantic, instance, depth, labels; max image 3840x2160; GPU NVIDIA GeForce RTX 3090; tier high
 
 READY in 9:31. Use this address in your script (the only one):
-    client = valdrada.Client("127.0.0.1", 2000)
+    client = spatialtwin.Client("127.0.0.1", 2000)
 ```
 
 Kit opens `out/usd/scene.usda` and waits for its textures. Most of the wait is the stage: on a cold shader cache opening
@@ -124,7 +124,7 @@ Your own scripts start with the same two lines the launcher's banner prints; the
 safe to start before the renderer is up:
 
 ```python
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 client.wait_for_renderer()     # blocks until Kit has attached; client.get_renderer_info() says what it serves
 ```
 

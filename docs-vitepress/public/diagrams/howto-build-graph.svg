@@ -59,7 +59,7 @@
   <rect x="784" y="232" width="328" height="112" rx="7" fill="#e0f2fe" stroke="#0369a1" stroke-width="1.5"/>
   <text x="798" y="256" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#075985">4b. Python wheel</text>
   <text x="798" y="280" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">uv build --wheel PythonAPI</text>
-  <text x="798" y="302" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">-&gt; PythonAPI/dist/valdrada-*.whl</text>
+  <text x="798" y="302" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">-&gt; PythonAPI/dist/spatialtwin-*.whl</text>
   <text x="798" y="324" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">without uv: pip install -e PythonAPI</text>
 
   <rect x="784" y="364" width="328" height="112" rx="7" fill="#ecfccb" stroke="#4d7c0f" stroke-width="1.5"/>

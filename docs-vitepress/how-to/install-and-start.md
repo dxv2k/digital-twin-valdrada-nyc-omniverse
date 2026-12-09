@@ -15,7 +15,7 @@ There is one port, and the Python client uses it. What stands behind it depends 
 
 ```mermaid
 flowchart LR
-  S["<b>your script</b><br/>import valdrada"]
+  S["<b>your script</b><br/>import spatialtwin"]
   subgraph Linux["Linux checkout: three processes"]
     C["<b>core</b> (node)<br/>simulates, draws nothing"]
     K["<b>renderer</b><br/>Omniverse (Docker) or Unreal"]
@@ -103,23 +103,27 @@ Use the wheel from the release folder, or the source tree if you have a checkout
 package; `numpy` is optional but needed for `to_numpy()`, `instance_ids()`, `mask()`, the depth PNG and the drawing helpers.
 
 ```bash
-pip install PythonAPI/dist/valdrada-0.2.1-py3-none-any.whl numpy   # release
+pip install PythonAPI/dist/spatialtwin-0.3.0-py3-none-any.whl numpy   # release
 pip install -e PythonAPI numpy                                    # source checkout
 ```
+
+From 0.3.0 the package and the wheel are `spatialtwin`. `import valdrada` still works and prints a
+`DeprecationWarning`; [How to migrate to spatialtwin](/how-to/migrate-to-spatialtwin) has the rename, what it leaves
+alone, and the before/after.
 
 ## 3. Connect and wait for the renderer
 
 ```python
-import valdrada
+import spatialtwin
 
-client = valdrada.Client("127.0.0.1", 2000)        # the address run_omniverse.py printed
+client = spatialtwin.Client("127.0.0.1", 2000)        # the address run_omniverse.py printed
 print(client.wait_for_renderer(timeout=900))       # blocks until a renderer has attached
 print(client.get_server_info()["gpu"])
 ```
 
 `wait_for_renderer` prints something like `omniverse valdrada_omni 0.1.0 on NVIDIA GeForce RTX 3090 at 127.0.0.1:2000:
 serves rgb, depth, semantic, up to 3840x2160`. Pass `name="omniverse"` or `name="unreal"` to wait for a particular one.
-If none attaches in time it raises `ValdradaError('needs_renderer', …)` that says what to start. The GPU line must name a
+If none attaches in time it raises `SpatialTwinError('needs_renderer', …)` that says what to start. The GPU line must name a
 real GPU; if it contains `SwiftShader`, Chromium fell back to software rendering: a smoke test works, data collection does
 not.
 

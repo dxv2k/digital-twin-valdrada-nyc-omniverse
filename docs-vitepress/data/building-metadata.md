@@ -27,7 +27,7 @@ by the core and the USD exporter.*
 
 ## The fields
 
-Each field of a `Building` (`PythonAPI/valdrada/world.py`), what it is, and where it comes from. Counts are over the
+Each field of a `Building` (`PythonAPI/spatialtwin/world.py`), what it is, and where it comes from. Counts are over the
 5,845 buildings.
 
 | Field | What it is | Source | Present on |

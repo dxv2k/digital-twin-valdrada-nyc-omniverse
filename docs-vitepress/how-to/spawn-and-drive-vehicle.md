@@ -11,14 +11,14 @@ turn.
 ## 1. Connect, load the junction, and pick a lane pose
 
 ```python
-import valdrada
-from valdrada import Location, Transform
+import spatialtwin
+from spatialtwin import Location, Transform
 
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 client.set_timeout(120.0)
 world = client.get_world()
 original, ambient = world.get_settings(), world.get_ambient_traffic()
-world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 
 m = world.get_map()
 here = m.geolocation_to_location(40.80955, -73.95905)
@@ -61,7 +61,7 @@ exception. Vehicle methods and fields are in [Python API: Actors](/reference/pyt
 A freshly spawned vehicle is manual. `apply_control` stores a control that stays in force until the next call.
 
 ```python
-from valdrada import VehicleControl
+from spatialtwin import VehicleControl
 
 taxi.apply_control(VehicleControl(throttle=0.6))
 for _ in range(40):
@@ -123,7 +123,7 @@ are server-wide and outlive the client.
   [How to move a camera or attach it to an actor](/how-to/move-camera-and-attach).
 
 ::: warning Two ways to lose control
-`apply_control` on an autopilot car raises `ValdradaError` with code `autopilot`; call `set_autopilot(False)` first.
+`apply_control` on an autopilot car raises `SpatialTwinError` with code `autopilot`; call `set_autopilot(False)` first.
 `set_autopilot(True)` fails with `off_road` when the car is more than 12 m from a lane it can drive, and leaves the
 car manual. Keep `try_spawn_actor` for pool and placement failures.
 :::

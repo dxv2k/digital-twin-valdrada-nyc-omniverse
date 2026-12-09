@@ -12,15 +12,15 @@ are free-form and may change.
 
 | Exception | Where | Carries | Meaning |
 |---|---|---|---|
-| `valdrada.ValdradaError` | Any API call | `.code: str`, `.message: str`; `str(e)` is `"<code>: <message>"` | An error reported by the simulator |
-| `valdrada.ConnectionClosed` | Transport | Subclass of `ValdradaError`; code `connection_closed` | The TCP connection died or was closed; pending calls receive it |
+| `spatialtwin.SpatialTwinError` | Any API call | `.code: str`, `.message: str`; `str(e)` is `"<code>: <message>"` | An error reported by the simulator |
+| `spatialtwin.ConnectionClosed` | Transport | Subclass of `SpatialTwinError`; code `connection_closed` | The TCP connection died or was closed; pending calls receive it |
 | `ConnectionError` | `Client(...)` | The last `OSError` as `__cause__` | No server answered on the host and port within the constructor timeout |
 | `TimeoutError` | Any call, `Client.wait_until_ready` | — | No answer within the call's timeout (`"<method>: no answer from the simulator within N s"`), or the readiness deadline passed |
 | `KeyError` | `BlueprintLibrary.find` | — | No blueprint with that id: `"no blueprint '<id>'"` |
 | `ImportError` | numpy-backed methods | — | numpy is not installed: `"<method> needs numpy (pip install numpy)"` |
-| `ValueError` | Any API call (transport request encoder); `valdrada.png.encode_png` | — | A non-finite float in a request, named in the message: `"map.get_surface: params.location.x is not a finite float (nan); NaN and Infinity cannot be sent"`. Nothing is sent and the call does not wait. Also an unsupported channel count or data length in `encode_png` |
+| `ValueError` | Any API call (transport request encoder); `spatialtwin.png.encode_png` | — | A non-finite float in a request, named in the message: `"map.get_surface: params.location.x is not a finite float (nan); NaN and Infinity cannot be sent"`. Nothing is sent and the call does not wait. Also an unsupported channel count or data length in `encode_png` |
 
-`BoundlessError` is an alias of `ValdradaError`, kept for older scripts.
+`BoundlessError` is an alias of `SpatialTwinError`, kept for older scripts.
 
 ## Error frame on the wire
 
@@ -86,7 +86,7 @@ the Python client.
 ## Sensor capture failures
 
 With a renderer client attached, a capture that fails is reported for every sensor the calling client listens to.
-`World.tick()` raises `ValdradaError` by default only for `needs_renderer` — a deterministic capability gap: the
+`World.tick()` raises `SpatialTwinError` by default only for `needs_renderer` — a deterministic capability gap: the
 renderer chosen for the group does not announce the sensor's outputs (another attached renderer serving them does not
 help; one renderer serves a group). The exception names the sensor, its missing outputs and the chosen renderer's
 outputs. Transient failures — `renderer_timeout`, `renderer_exiting`, `renderer_gone`, `internal` — do not raise by

@@ -28,7 +28,7 @@ constructor; the server validates `time_of_day` when `set_weather` is called. `r
 
 **`time_of_day`**
 A string, one of `day`, `golden`, `dusk` or `night`. Default `"day"`. The comparison is exact and case-sensitive. An
-unknown value makes `set_weather` raise `ValdradaError('bad_weather')` and leaves the previous weather in force. Each
+unknown value makes `set_weather` raise `SpatialTwinError('bad_weather')` and leaves the previous weather in force. Each
 name selects a preset with its own sun elevation and azimuth, exposure and night factor.
 
 **`rain`**
@@ -100,10 +100,10 @@ stay wet for a few simulated seconds after it returns to zero. The data-collecti
 original weather and ticks another 200 steps before it exits.
 
 ```python
-import valdrada
-from valdrada import WeatherParameters
+import spatialtwin
+from spatialtwin import WeatherParameters
 
-with valdrada.Client("127.0.0.1", 2000) as client:
+with spatialtwin.Client("127.0.0.1", 2000) as client:
     world = client.get_world()
     original = world.get_weather()
 
@@ -247,7 +247,7 @@ Valdrada.exe --port 2000 --time dusk          # the Electron server also accepts
 ### Python API
 
 ```python
-from valdrada import WeatherParameters
+from spatialtwin import WeatherParameters
 
 world.set_weather(WeatherParameters.Night)
 world.set_weather(WeatherParameters("golden", rain=0.0))

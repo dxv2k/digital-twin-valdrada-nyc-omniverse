@@ -21,7 +21,7 @@ paper (y south, z up) and is left-handed. The vehicle panel is a side profile: i
 
 ## Why there are so many frames
 
-The API follows a driving-simulator convention (`PythonAPI/valdrada/geometry.py:1-6`): locations are ENU metres, yaw is degrees counter-clockwise from
+The API follows a driving-simulator convention (`PythonAPI/spatialtwin/geometry.py:1-6`): locations are ENU metres, yaw is degrees counter-clockwise from
 east, and a camera looks along its body +X with +Z up. That is a robotics convention, and it is what existing client
 scripts expect.
 

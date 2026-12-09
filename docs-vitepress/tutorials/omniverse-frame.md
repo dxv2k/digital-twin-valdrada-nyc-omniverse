@@ -14,7 +14,7 @@ If you want the three-lesson sequence that keeps one session alive from a first 
 
 ```mermaid
 flowchart LR
-  S["<b>your script</b><br/>import valdrada"]
+  S["<b>your script</b><br/>import spatialtwin"]
   C["<b>core</b> (node)<br/>simulates, draws nothing"]
   K["<b>renderer</b> (Docker: Isaac Sim 4.5)<br/>draws"]
   S -- "Valdrada API · 127.0.0.1:2000" --> C
@@ -74,7 +74,7 @@ It connects, waits for the renderer (which has attached already), spawns one rgb
 same pose, ticks until both planes of the same frame arrive, and writes two PNGs:
 
 ```text
-connected  : core 0.1.0 / client 0.2.1; renderers ['omniverse']
+connected  : core 0.1.0 / client 0.3.0; renderers ['omniverse']
 loaded     : True around junction 1022_-2910 at (1011.7, 2910.3, 3.4)
 cameras    : rgb=104 semantic=105 at one pose (1280x720, fov 75)
 tick 1     : frame 5; rgb frame 5, semantic frame 5
@@ -116,7 +116,7 @@ core.
 ## What you did
 
 You started a core and made Kit its renderer with one command, and captured an rgb frame and its semantic plane from one script that
-imports only `valdrada`. Both PNGs are in `out/tutorial-frame/`, and the session is closed.
+imports only `spatialtwin`. Both PNGs are in `out/tutorial-frame/`, and the session is closed.
 
 For the renderer's flags and lifecycle, read [How to run the Omniverse renderer](/how-to/run-omniverse-renderer); for
 the design and its current limits, [Why the Omniverse backend is built this

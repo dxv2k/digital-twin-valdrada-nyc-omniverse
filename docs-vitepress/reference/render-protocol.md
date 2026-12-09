@@ -319,7 +319,7 @@ announced the most of its outputs; if none matches, it rejects with `needs_rende
 nothing served) and `available` (what the attached renderers do serve). Because captures happen inside a tick, the
 failure is recorded in `timing.sensors` as one entry per affected sensor — `{sensors: [id], type_id, error, outputs,
 renderer, available, message}` — and the sensors that were served still get their events. The Python API's
-`world.tick()` raises `ValdradaError` for `needs_renderer` by default, after the served sensors have delivered;
+`world.tick()` raises `SpatialTwinError` for `needs_renderer` by default, after the served sensors have delivered;
 `renderer_timeout`, `renderer_gone`, `renderer_exiting` and `internal` stay in `last_tick` and log one throttled warning
 unless `world.tick(raise_on_sensor_error=True)` asks for every failure. `last_tick` keeps the whole answer. A renderer
 that serves every output records no such entry. In asynchronous mode there is no `tick()`: the core logs every failure

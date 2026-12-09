@@ -118,9 +118,9 @@ in, asks for depth with every semantic capture, and returns the finer classes. I
 semantic plane and the timing:
 
 ```python
-import valdrada
+import spatialtwin
 
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 world = client.get_world()
 cam = world.spawn_actor(world.get_blueprint_library().find("sensor.camera.semantic_segmentation"))
 cam.listen(lambda image: print(image.frame, image.classes[0]["name"]))

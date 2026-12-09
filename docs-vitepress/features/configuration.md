@@ -171,14 +171,14 @@ The Python API changes runtime world state that would otherwise be startup defau
 process arguments:
 
 ```python
-import valdrada
+import spatialtwin
 
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 world = client.get_world()
 
-world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 world.set_ambient_traffic(vehicles=120, walkers=80)
-world.set_weather(valdrada.WeatherParameters(time_of_day="dusk", rain=0.0))
+world.set_weather(spatialtwin.WeatherParameters(time_of_day="dusk", rain=0.0))
 ```
 
 `apply_settings` clamps the step to 0.001–0.5 s. `set_ambient_traffic` counts background actors only; API-spawned

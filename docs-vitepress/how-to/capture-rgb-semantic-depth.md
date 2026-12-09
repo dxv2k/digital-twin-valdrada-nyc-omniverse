@@ -20,17 +20,17 @@ three outputs of one sensor group. Look for the same four crosswalks and the sam
 ```python
 import os
 
-import valdrada
-from valdrada import Location, Rotation, Transform
+import spatialtwin
+from spatialtwin import Location, Rotation, Transform
 
 HOST, PORT = "127.0.0.1", 2000
 OUT = "_out/capture"
 
-client = valdrada.Client(HOST, PORT)
+client = spatialtwin.Client(HOST, PORT)
 client.set_timeout(120.0)
 world = client.get_world()
 original = world.get_settings()
-world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 
 m = world.get_map()
 here = m.geolocation_to_location(40.80955, -73.95905)   # height 0: the junction carries the ground height

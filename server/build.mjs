@@ -5,7 +5,7 @@
 //   Valdrada_<version>_<platform>/
 //     Valdrada(.exe)          the simulation server (Electron: Chromium + the Valdrada page, TCP API on :2000)
 //     Content/                    the built app and the streamed city (tools/package.mjs --content-only; no raw data)
-//     PythonAPI/                  the `valdrada` package (source + wheel), examples, README
+//     PythonAPI/                  the `spatialtwin` package (+ `valdrada`, `boundless` aliases) (source + wheel), examples, README
 //     Docs/                       getting started, Python API reference, wire protocol
 //     StartServer.bat / .sh       launchers (window / headless)
 //     README.md LICENSE LICENSING.md ACKNOWLEDGEMENTS.md CITATION.cff
@@ -125,7 +125,7 @@ if (!flag('skip-content') || !existsSync(path.join(rel, 'Content', 'index.html')
   if (!wheelOk && existsSync(path.join(src, 'dist'))) {
     for (const f of await fs.readdir(path.join(src, 'dist'))) if (f.endsWith('.whl')) { await fs.copyFile(path.join(src, 'dist', f), path.join(dst, 'dist', f)); wheelOk = true; }
   }
-  for (const d of ['build', 'valdrada.egg-info']) await fs.rm(path.join(src, d), { recursive: true, force: true });
+  for (const d of ['build', 'spatialtwin.egg-info', 'valdrada.egg-info']) await fs.rm(path.join(src, d), { recursive: true, force: true });
   log(wheelOk ? '  wheel in PythonAPI/dist' : '  ! no wheel (install uv, or `pip install -e PythonAPI` works from the source)');
 }
 

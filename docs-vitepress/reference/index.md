@@ -26,7 +26,7 @@ workflow and do not argue a design; for those, see [Tutorials](/tutorials/) and 
 | Types | `Optional[T]` means `T` or `None`; `List[T]` and `dict` are Python built-ins; a JSON result is written with its keys |
 | Table columns | Data fields use **Name \| Type \| Default \| Meaning**; callables use **Name \| Signature \| Returns \| Meaning**. The default column is `—` when a member has none |
 | Defaults | The value used when the argument is omitted; for wire attributes, the server's default when the key is absent |
-| Errors | Python raises `ValdradaError` with `.code`; see [Errors](/reference/errors) |
+| Errors | Python raises `SpatialTwinError` with `.code`; see [Errors](/reference/errors) |
 
 ## Pages
 
@@ -36,7 +36,7 @@ workflow and do not argue a design; for those, see [Tutorials](/tutorials/) and 
 | [Python API: Actors](/reference/python-api/actors) | `Actor`, `Vehicle`, `Walker`, `WalkerAIController`, `Spectator`, controls, `ActorList` |
 | [Python API: Sensors](/reference/python-api/sensors) | `Sensor`, camera blueprints and attributes, `SensorData` subclasses, `ObjectLabel` |
 | [Python API: Map](/reference/python-api/map) | `Map`, `Waypoint`, `Junction`, `JunctionArm`, `TrafficLightState`, geo conversions |
-| [Python API: Utilities](/reference/python-api/utilities) | Geometry classes, `valdrada.util`, `valdrada.png` |
+| [Python API: Utilities](/reference/python-api/utilities) | Geometry classes, `spatialtwin.util`, `spatialtwin.png` |
 | [Command lines and environment](/reference/cli-and-env) | Flags and environment variables of the server, headless core, Omniverse tools and container |
 | [Errors](/reference/errors) | Python exceptions, API codes, transport and renderer error codes |
 | [Wire protocol](/reference/wire-protocol) | Framing, request/response shape, methods, sensor events |

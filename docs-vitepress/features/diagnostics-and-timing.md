@@ -97,7 +97,7 @@ plane there. Look at the crosshair, not at the whole frame — it is an assertio
 
 | Surface | Where it goes | Prefix and lines to look for |
 |---|---|---|
-| Python client | Your process, from exceptions | `ValdradaError.code`, `TimeoutError`, `ConnectionClosed`; `World.last_tick` |
+| Python client | Your process, from exceptions | `SpatialTwinError.code`, `TimeoutError`, `ConnectionClosed`; `World.last_tick` |
 | Headless core | stdout; append to a file with `--log FILE` | `[core-api] listening on …`, `world ready in …`, `renderer #N: <kind> <version> (<outputs>; tier <tier>)`, `renderer #N (<kind>) detached`, `client #N connected/disconnected`; warnings `[api] sensor …: <code>: <message>` |
 | Electron server | stdout / `--log`; page console messages under `page:` | `[valdrada] listening on …`, `world ready in … s (api …); N queued request(s)`, `client #N …`, `ERROR cannot listen on …`, `ERROR renderer gone: …` |
 | Omniverse renderer | The container's stdout; checks redirect it to `renderer.log` | `[m0]` prefix: `m1capture … total_ms= … step= … read= … convert= …`, `m1state … ms= … pose_write= …`, `m1sem …`, `capture : FIRST …`, `capture : … failed (…); re-stepping (n/3)`, `renderer : stopped …` |
@@ -230,11 +230,11 @@ different diagnosis: read the tail of `renderer.log` and see [How to fix Kit han
 **Python API.** The timing block is part of the tick answer; no extra call, no flag.
 
 ```python
-import valdrada
+import spatialtwin
 
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 world = client.get_world()
-world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 world.tick()
 
 timing = world.last_tick["timing"]

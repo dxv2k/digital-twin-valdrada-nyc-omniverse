@@ -40,6 +40,6 @@
 <text x="42" y="602" font-size="13" fill="#1f2328">three.js/browser, Unreal 5 and Omniverse (M2) serve all five API cameras; Omniverse amodal is opt-in (--amodal-cuboid).</text>
 <text x="42" y="622" font-size="13" fill="#1f2328">Takes record in every backend because the core owns the recorder. Omniverse cannot replay a take live yet (M5); the Unreal replay tool</text>
 <text x="42" y="642" font-size="13" fill="#1f2328">and the offline export can.</text>
-<text x="28" y="769" font-size="13" fill="#57606a">Sources: PythonAPI/valdrada/world.py start_take/stop_take; client/src/api/bridge.js world.start_take/stop_take; client/src/game/control.js</text>
+<text x="28" y="769" font-size="13" fill="#57606a">Sources: PythonAPI/spatialtwin/world.py start_take/stop_take; client/src/api/bridge.js world.start_take/stop_take; client/src/game/control.js</text>
 <text x="28" y="786" font-size="13" fill="#57606a">TakeRecorder/createReplay; tools/core/replay.mjs; docs/specs/omniverse-renderer-proposal.md M5.</text>
 </svg>

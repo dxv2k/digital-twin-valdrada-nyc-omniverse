@@ -143,13 +143,13 @@ reads their callbacks at different moments.
 The following rig is the cheapest way to get colour, classes and metric depth from the same instant:
 
 ```python
-import valdrada
-from valdrada import Location, Rotation, Transform
+import spatialtwin
+from spatialtwin import Location, Rotation, Transform
 
-client = valdrada.Client("127.0.0.1", 2000)
+client = spatialtwin.Client("127.0.0.1", 2000)
 client.set_timeout(120.0)
 world = client.get_world()
-world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 
 pose = Transform(Location(997.1, 2884.1, 28.4), Rotation(pitch=-38.7, yaw=60.9))
 lib = world.get_blueprint_library()
@@ -219,7 +219,7 @@ passes rather than sixteen. Do not use exposure as a cross-backend pixel calibra
 
 Start with `World.last_tick["timing"]["sensors"]`. A served group records `sensors`, `switch` (page path), `render_ms`
 and the renderer's own timing; a failed group records `sensors`, `type_id`, `error`, `outputs`, `renderer`, `available`
-and a message. `World.tick()` raises `ValdradaError` for a deterministic failure such as `needs_renderer`; transient
+and a message. `World.tick()` raises `SpatialTwinError` for a deterministic failure such as `needs_renderer`; transient
 failures stay in the timing block and produce one throttled core-log warning per failure per 5 s.
 
 | Symptom | What to read | Likely cause |

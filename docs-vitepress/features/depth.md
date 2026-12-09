@@ -39,7 +39,7 @@ point. The lower right warning is the rule that matters most: `depth_max` is "no
 | Python type | `DepthImage`; `raw_data` is the plane, `depth_max` is the sentinel |
 | Event fields | `frame`, `timestamp`, `sensor_id`, `type_id`, `transform`, `width`, `height`, `fov`, `depth_max` |
 
-The view-axis convention matches the rest of the API: `valdrada.util.project_point` returns the camera-space `x` as its
+The view-axis convention matches the rest of the API: `spatialtwin.util.project_point` returns the camera-space `x` as its
 third value, and that is the same quantity stored in the plane. For a camera looking along `+x`, a pixel at `(u, v)`
 with depth `d` is at body-frame `(x, y, z) = (d, -(u-cx)·d/fx, -(v-cy)·d/fy)`, because image right is the camera's
 `-y` and image down is its `-z`.
@@ -115,8 +115,8 @@ value at a different maximum.
 The most common use is to ask "how far away is the object whose box centre I projected?":
 
 ```python
-import valdrada
-from valdrada.util import project_point
+import spatialtwin
+from spatialtwin.util import project_point
 
 latest = {}
 cam = world.spawn_actor(lib.find("sensor.camera.depth"), pose)

@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "valdrada"
-version = "0.2.1"
-description = "Python API of the Valdrada simulator: spawn and control vehicles and pedestrians, and record RGB, semantic / instance segmentation, depth and bounding boxes"
+name = "spatialtwin"
+version = "0.3.0"
+description = "spatialtwin: the Python API of the Valdrada simulator (formerly the valdrada package): spawn and control vehicles and pedestrians, and record RGB, semantic / instance segmentation, depth and bounding boxes"
 readme = "README.md"
 requires-python = ">=3.8"
 license = {text = "MIT"}
@@ -23,4 +23,4 @@ dependencies = []
 numpy = ["numpy>=1.21"]
 
 [tool.setuptools]
-packages = ["valdrada", "boundless"]
+packages = ["spatialtwin", "valdrada", "boundless"]

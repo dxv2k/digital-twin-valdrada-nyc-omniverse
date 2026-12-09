@@ -61,7 +61,7 @@
   <!-- rules -->
   <rect x="60" y="536" width="786" height="118" rx="7" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
   <text x="74" y="560" font-family="Helvetica Neue, Arial, sans-serif" font-size="15" font-weight="700" fill="#334155">Two ways to lose control</text>
-  <text x="74" y="584" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">apply_control on an autopilot car raises ValdradaError with code autopilot.</text>
+  <text x="74" y="584" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">apply_control on an autopilot car raises SpatialTwinError with code autopilot.</text>
   <text x="74" y="604" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">Call set_autopilot(False) first; it returns a zeroed VehicleControl.</text>
   <text x="74" y="624" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">set_autopilot(True) fails with off_road beyond 12 m from a drivable lane; the car stays manual.</text>
   <text x="74" y="644" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">A spawn beyond the blueprint's capacity fails with pool_full; try_spawn_actor returns None instead.</text>
