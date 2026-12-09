@@ -74,6 +74,20 @@ here = world.get_map().geolocation_to_location(40.80955, -73.95905)    # W 120th
 print(world.get_map().get_junctions(center=here, radius=60)[0])
 ```
 
+## Sensors need a renderer
+
+The core simulates and draws nothing; a renderer process (Omniverse, Unreal) attaches to the same address and serves the
+cameras. Start both with `tools/usd/omniverse/run_omniverse.py`, then in the script:
+
+```python
+client = valdrada.Client("127.0.0.1", 2000)
+info = client.wait_for_renderer(timeout=900)   # blocks until one attaches; raises needs_renderer, saying what to start, on timeout
+print(info)                                    # e.g. omniverse valdrada_omni 0.1.0 on <GPU> at 127.0.0.1:2000: serves rgb, depth, semantic, ...
+```
+
+`client.get_renderer_info()` never waits: it returns a `RendererInfo` (`name`, `gpu`, `outputs`, `max_size`; name `none` when
+nothing is attached).
+
 ## Frames and units
 
 | | |
@@ -88,6 +102,7 @@ print(world.get_map().get_junctions(center=here, radius=60)[0])
 
 | script | what it shows |
 |---|---|
+| `examples/omniverse_quickstart.py` | against the Omniverse (or Unreal) renderer: connect, `client.wait_for_renderer()`, spawn rgb + depth + semantic cameras at one pose, save one frame of each. Start the core and renderer first with `tools/usd/omniverse/run_omniverse.py` |
 | `examples/quickstart.py` | connect, stream the tiles in, spawn a taxi on autopilot with a chase camera, save frames |
 | `examples/intersection_120_amsterdam.py` | a scripted scenario at W 120th St & Amsterdam Ave: a taxi under direct control that stops for the light, autopilot cars with planned turns, pedestrians crossing with AI routes, a pole-mounted camera writing RGB, semantic, instance and COCO boxes, and a dashcam |
 | `examples/generate_traffic.py` | fill an area with autopilot vehicles and wandering pedestrians |

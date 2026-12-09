@@ -45,6 +45,28 @@ Chromium is started with the high-performance GPU, GPU blocklist ignored, vsync 
 device scale factor 1, renderer backgrounding and background timer throttling disabled, an 8 GB JS heap, and D3D11
 ANGLE on Windows.
 
+## Core + Omniverse launcher — `tools/usd/omniverse/run_omniverse.py`
+
+One command that starts the headless core and the Omniverse container, follows Kit's start-up and exits when the renderer
+has attached; see [How to run the Omniverse renderer](/how-to/run-omniverse-renderer). Standard library only. Flags after
+`--` go to `kit_host.py`.
+
+| Flag | Type | Default | Effect |
+|---|---|---|---|
+| `--port` | `int` | `2000` (`--status`/`--stop`: the port it last started) | The core's API port; the one address a script uses |
+| `--status` | flag | off | Shows core, container, renderer, other Kit processes and GPU; exit 0 when a renderer is attached, else 1 |
+| `--stop` | flag | off | Stops the container (log kept in `/tmp/valdrada-omniverse/renderer.log`) and the core it started |
+| `--attach` | flag | off | Starts only the renderer, against a Valdrada core already running on `--port` |
+| `--scene` | path | `out/usd/scene.usda` | Stage to open, inside the repository |
+| `--no-actors` | flag | off | Passes `--no-actors` to `kit_host.py`; needs only the scene export |
+| `--seed` | `int` | `1` | The core's random seed |
+| `--timeout` | `float` | `1800` | Seconds to wait for the renderer before giving up (the processes keep running) |
+| `--force` | flag | off | Skips the GPU-memory check (under 8 GiB free refuses) |
+
+Exit codes: 0 ready, 1 started but no renderer (container died or timeout), 2 refused before starting (another Kit, busy
+GPU, port taken, missing exports or image), 130 interrupted (nothing is stopped). State lives in `/tmp/valdrada-omniverse/`
+(`state.json`, `core-<port>.log`, `renderer.log`).
+
 ## Headless core — `tools/core/serve.mjs`
 
 `node tools/core/serve.mjs [options]`. The core runs the page's API module against the headless simulation; it has no

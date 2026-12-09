@@ -43,26 +43,15 @@ only the export's road, sidewalk and terrain. Compare the class inventory, not p
 
 ## Keep the renderer's own labels
 
-Pass the flag to the renderer, from the repository root so `$PWD` is the tree to mount:
+Pass the flag to the renderer through the launcher; everything after `--` goes to `kit_host.py`:
 
 ```bash
-docker run --rm --name omni-renderer --network host --runtime nvidia --ipc host --shm-size 8g \
-  -e NVIDIA_DRIVER_CAPABILITIES=all -e OMNI_KIT_ACCEPT_EULA=YES -e OMNI_KIT_ALLOW_ROOT=1 \
-  -v "$PWD":/workspace/valdrada:ro -v valdrada-omniverse_omni-cache:/opt/ov \
-  --entrypoint /usr/local/bin/entrypoint.sh valdrada-omniverse:4.5.0 \
-  /opt/isaac/bin/python /workspace/valdrada/tools/usd/omniverse/valdrada_omni/kit_host.py \
-  --host 127.0.0.1 --port 2000 --renderer-ground-labels
+tools/usd/omniverse/run_omniverse.py -- --renderer-ground-labels
 ```
 
-or append `-e VALDADA_RENDERER_GROUND_LABELS=1` to that `docker run` line. The environment variable accepts `1`,
-`true`, `yes` or `on`.
-
-With compose, add the environment for one run:
-
-```bash
-docker compose -f tools/usd/omniverse/docker/docker-compose.yml run --rm \
-  -e VALDADA_RENDERER_GROUND_LABELS=1 renderer
-```
+(If the renderer already runs, `--stop` first.) A hand-written `docker run` also accepts
+`-e VALDADA_RENDERER_GROUND_LABELS=1` for the same effect; the variable accepts `1`, `true`, `yes` or `on`; see
+[Without the launcher](/how-to/run-omniverse-renderer#without-the-launcher) for the command.
 
 The renderer then logs:
 
@@ -82,9 +71,10 @@ If you write your own Kit host, the flag alone is not enough: after building the
 The core has a master switch:
 
 ```bash
-env -u DISPLAY VALDRADA_GROUND_CLASSES=0 node tools/core/serve.mjs --port 2000 --host 127.0.0.1 \
-    --start-lat 40.80955 --start-lon -73.95905 --seed 1 --idle-fps 0
+VALDRADA_GROUND_CLASSES=0 tools/usd/omniverse/run_omniverse.py
 ```
+
+The launcher starts the core with your environment (with a core you started by hand, set the variable there).
 
 With it the core never fills, whichever value the hello declares. It is the blunt instrument; prefer the renderer flag
 when only this backend should change.

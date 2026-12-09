@@ -5,16 +5,52 @@ kind: how-to
 
 # How to install and start the simulator
 
-Goal: a server listening on `127.0.0.1:2000` with the city loaded, and a Python client that can query it. This page
-gets you there on Windows from the release and on Linux from a source checkout. For a first image after this, go to
-[How to capture RGB, semantic and depth](/how-to/capture-rgb-semantic-depth).
+Goal: a server listening on `127.0.0.1:2000` with the city loaded and a renderer attached, and a Python client that can
+query it. This page gets you there on Windows from the release and on Linux from a source checkout. For a first image
+after this, go to [How to capture RGB, semantic and depth](/how-to/capture-rgb-semantic-depth).
 
-![What runs where after the start recipe: the start command, the server process with the core API on port 2000, the Python client, the three readiness checks and the first frame](/diagrams/howto-install-start.svg)
+## What runs where
 
-*What runs where: one server process owns the API and the renderer; the Python client is a separate process. The three
-checks in the middle are the gate between "the process is up" and "the simulator is usable".*
+There is one port, and the Python client uses it. What stands behind it depends on the platform:
+
+```mermaid
+flowchart LR
+  S["<b>your script</b><br/>import valdrada"]
+  subgraph Linux["Linux checkout: three processes"]
+    C["<b>core</b> (node)<br/>simulates, draws nothing"]
+    K["<b>renderer</b><br/>Omniverse (Docker) or Unreal"]
+  end
+  W["<b>Windows release</b><br/>Valdrada.exe: core and renderer in one process"]
+  S -- "Valdrada API · 127.0.0.1:2000" --> C
+  K -- "valdrada.render/0 · the same port" --> C
+  S -. "same API, same port" .-> W
+```
+
+On Linux the *core* simulates and the *renderer* draws; the renderer is a second client of the core's port, and it
+attaches last. On Windows both live in `Valdrada.exe`, so there is nothing to wait for. A script cannot tell the two
+apart except through `client.get_renderer_info()`, which reports the Windows server's own renderer as `builtin`.
+
+## The path
+
+1. **Start the server.** Windows release, or on Linux one command for the core plus the Omniverse renderer (below).
+2. **Install the Python client.** `pip install -e PythonAPI numpy`.
+3. **Connect and wait for the renderer.** `client.wait_for_renderer()`.
+4. **Check the city is loaded.** The GPU line and the junction list.
+5. **Ask for a frame.** [`omniverse_quickstart.py`](https://github.com/mkturkcan/valdrada/blob/main/PythonAPI/examples/omniverse_quickstart.py)
+   or [Your first frame](/tutorials/first-frame).
 
 ## 1. Start the server
+
+### Linux: core and Omniverse renderer (one command)
+
+```bash
+git clone https://github.com/mkturkcan/valdrada.git && cd valdrada
+tools/usd/omniverse/run_omniverse.py            # prints the one address your script uses
+```
+
+It needs Docker with the NVIDIA runtime, the image `valdrada-omniverse:4.5.0` and the exports in `out/usd/`; it checks
+them and says what is missing. The first start takes 10 to 13 minutes (Kit opens the whole city). Everything about it is in
+[Run the Omniverse renderer](/how-to/run-omniverse-renderer); stop it with `tools/usd/omniverse/run_omniverse.py --stop`.
 
 ### Windows release
 
@@ -31,14 +67,12 @@ Valdrada.exe --port 2000 --res 1280x720 --time day --pedestrians procedural
 without one. The first start takes a minute or two to compile shaders; the log ends in
 `world ready in … s (api 0.1.0)`.
 
-### Linux source checkout
+### Linux: the Electron server from a checkout
 
 The release has no Linux executable. The same Electron server runs from a checkout with the release's `Content/`
 downloaded from the dataset.
 
 ```bash
-git clone https://github.com/mkturkcan/valdrada.git
-cd valdrada
 (cd server && npm install)
 ls server/node_modules/electron/dist/electron    # if missing:
 # (cd server && node node_modules/electron/install.js)
@@ -50,11 +84,8 @@ env -u ELECTRON_RUN_AS_NODE npx electron . --content ../Content
 ```
 
 `env -u ELECTRON_RUN_AS_NODE` matters when your shell or editor exports that variable: Electron then behaves as Node
-and exits immediately.
-
-### A Linux server without a display
-
-Add Chromium's headless platform and the Vulkan backend; the GPU still renders.
+and exits immediately. On a server without a display add Chromium's headless platform and the Vulkan backend; the GPU
+still renders:
 
 ```bash
 cd server
@@ -69,28 +100,33 @@ harmless if the GPU check in step 3 names your GPU.
 ## 2. Install the Python client
 
 Use the wheel from the release folder, or the source tree if you have a checkout. Both install the same pure-Python
-package; `numpy` is optional but needed for `to_numpy()`, `instance_ids()`, `mask()` and the drawing helpers.
+package; `numpy` is optional but needed for `to_numpy()`, `instance_ids()`, `mask()`, the depth PNG and the drawing helpers.
 
 ```bash
 pip install PythonAPI/dist/valdrada-0.2.1-py3-none-any.whl numpy   # release
 pip install -e PythonAPI numpy                                    # source checkout
 ```
 
-## 3. Check that the server is ready
-
-```bash
-python -c "import valdrada; print(valdrada.Client('127.0.0.1', 2000).get_server_info()['gpu'])"
-```
-
-The answer must name a real GPU. If it contains `SwiftShader`, Chromium fell back to software rendering: a smoke test
-works, data collection does not.
-
-Then connect and read something the core owns:
+## 3. Connect and wait for the renderer
 
 ```python
 import valdrada
 
-world = valdrada.Client("127.0.0.1", 2000).get_world()
+client = valdrada.Client("127.0.0.1", 2000)        # the address run_omniverse.py printed
+print(client.wait_for_renderer(timeout=900))       # blocks until a renderer has attached
+print(client.get_server_info()["gpu"])
+```
+
+`wait_for_renderer` prints something like `omniverse valdrada_omni 0.1.0 on NVIDIA GeForce RTX 3090 at 127.0.0.1:2000:
+serves rgb, depth, semantic, up to 3840x2160`. Pass `name="omniverse"` or `name="unreal"` to wait for a particular one.
+If none attaches in time it raises `ValdradaError('needs_renderer', …)` that says what to start. The GPU line must name a
+real GPU; if it contains `SwiftShader`, Chromium fell back to software rendering: a smoke test works, data collection does
+not.
+
+## 4. Check that the city is loaded
+
+```python
+world = client.get_world()
 here = world.get_map().geolocation_to_location(40.80955, -73.95905)   # W 120th St & Amsterdam Ave
 junctions = world.get_map().get_junctions(center=here, radius=60)
 print(here, junctions[0] if junctions else "no junction loaded yet")
@@ -105,6 +141,28 @@ empty, the city around the spectator has not loaded: move the spectator and call
 Omniverse renderer, not against the Windows release, but it is the same readiness test: the tiles around the camera are
 loaded and the junction is present. Look for the four zebra crossings and the white box truck; a blank sky where
 buildings should be means the tiles around the spectator have not streamed in.*
+
+## Expected timings
+
+| Step | Time |
+| --- | --- |
+| Windows release or Electron server, first start (shaders) | 1 to 2 min |
+| Headless core, `world ready` | about 10 s |
+| Omniverse renderer attached (`run_omniverse.py` returns) | 10 to 13 min |
+| First camera frame after the Omniverse renderer attached | once 47 s to 3 min (Kit compiles its materials), then about 0.2 s per frame |
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `ConnectionError: no Valdrada server on 127.0.0.1:2000` | nothing listens on that port, or the script uses another | start the server; `tools/usd/omniverse/run_omniverse.py --status` |
+| `ERROR cannot listen on 127.0.0.1:2000` | another process holds the port | another `--port`, or stop the old server; [port and uv errors](/how-to/fix-port-and-uv-errors) |
+| `needs_renderer` … `No renderer is attached` | the core is up, the renderer is not (yet) | `client.wait_for_renderer()`; start the renderer if it is not running |
+| `needs_renderer` … `serves … but not …` | the attached renderer does not serve that plane | `client.get_renderer_info().outputs` |
+| `get_world()` takes minutes | cold start: shaders (server) or the city (core) | wait; the timings above are the normal range |
+| `run_omniverse.py` exits 2 | a known precondition failed (another Kit, busy GPU, port, exports) | its message names the fix; table in [Run the Omniverse renderer](/how-to/run-omniverse-renderer) |
+| the GPU line says `SwiftShader` | software rendering | fix the GPU/driver; frames from it are not usable for data |
+| the junction list is empty | tiles around the spectator have not streamed in | `world.wait_until_loaded()` |
 
 ## Adapt it
 
@@ -121,8 +179,3 @@ buildings should be means the tiles around the spectator have not streamed in.*
   works.
 - **Editing the client.** Run the Vite dev server and pass `--dev-url=http://127.0.0.1:5219`; the `=` form is
   required. See [How to build from source](/how-to/build-from-source).
-
-::: warning A busy port looks like a broken server
-`ERROR cannot listen on 127.0.0.1:2000` means another process holds the port, not that the city failed to load.
-Pick another port or stop the old server; see [How to fix port and uv errors](/how-to/fix-port-and-uv-errors).
-:::

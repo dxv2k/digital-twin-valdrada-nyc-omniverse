@@ -12,9 +12,10 @@ started until the last step, which stops the session.
 
 ## 1. Run the script
 
-In the terminal where you ran the previous script:
+In the same terminal:
 
 ```bash
+export REPO=/path/to/valdrada
 cd /tmp
 uv run --no-config --no-project --with numpy python \
     "$REPO/tools/usd/omniverse/valdrada_omni/tutorial_drive_record.py"
@@ -26,63 +27,59 @@ behind, 3 m up, looking slightly down. `sensor_tick` is 0.5 s, so the cameras ca
 output, trimmed to every tenth tick and the summary:
 
 ```text
-taxi       : Vehicle(id=104, type_id='vehicle.taxi2') at (1024.6, 2824.2)
-tick 10    : frame 12, taxi at (1024.4, 2824.3), 0.9 m/s, 1/20 frames
-tick 100   : frame 102, taxi at (1007.6, 2833.4), 5.7 m/s, 10/20 frames
-tick 190   : frame 192, taxi at (998.2, 2838.5), 0.1 m/s, 19/20 frames
+taxi       : Vehicle(id=109, type_id='vehicle.taxi2') at (1024.6, 2824.2)
+tick 10    : frame 16, taxi at (1024.4, 2824.3), 0.9 m/s, 1/20 frames
+tick 100   : frame 106, taxi at (1009.2, 2832.5), 3.5 m/s, 10/20 frames
+tick 190   : frame 196, taxi at (1005.3, 2834.6), 0.0 m/s, 19/20 frames
 wrote      : 20 rgb frames to /media/ubuntu_data/self-project/valdrada/out/tutorial-drive-record/rgb and 20 semantic frames to /media/ubuntu_data/self-project/valdrada/out/tutorial-drive-record/semantic
-taxi       : 0.9 m/s at the first sample, 0.1 m/s at the last
-done       : 20 frames over 191 ticks in 114.7 s
+taxi       : 0.9 m/s at the first sample, 0.0 m/s at the last
+done       : 20 frames over 191 ticks in 104.8 s
 ```
 
-The taxi accelerates from under 1 m/s to about 6 m/s, then slows to a near stop by the last frames; 191 ticks are
+The taxi accelerates from under 1 m/s to about 5.6 m/s, then slows to a stop by the last frames; 191 ticks are
 9.55 s of simulation and 20 captures. Each capture is a full Kit render from the moving camera's own pose, so the recording
-costs about 5.7 s of wall time per frame here, much more than the single still frame in the first tutorial.
+costs about 5.2 s of wall time per frame here, much more than the single still frame in the first tutorial.
 
-Files land as `rgb/000003.png` … `rgb/000193.png` and the same names under `semantic/`. The names are frame numbers,
-so the sequence starts at `000003.png`, not `000001.png`.
+Files land as `rgb/000007.png` … `rgb/000197.png` and the same names under `semantic/`. The names are frame numbers, so
+the sequence starts at the frame of the first capture (here `000007.png`), not `000001.png`; yours differ by a few frames
+because the actor ids and the first frame depend on what ran before. A folder from an earlier run keeps its old files.
 
 ## 2. Look at the frames
 
-Open the last rgb frame, `out/tutorial-drive-record/rgb/000193.png`:
+Open the last rgb frame, here `out/tutorial-drive-record/rgb/000197.png`:
 
-- The taxi is centred in the lower half, seen from behind: a yellow NYC cab body with a black roof and glass, a
-  full-width red tail-light bar and dark bumper.
-- Directly ahead, a black high-roof van is stopped at a white zebra crossing; pedestrians cross in front of it and
-  walk on both sidewalks, and a large bare tree trunk stands at the right edge.
-- The street runs to a signalled intersection with a tan brick block ahead, a grey concrete building on the right and
-  trees on the left. Shadows are strong and the light is sunny.
+- The taxi is centred in the lower half, seen from behind and above: a yellow cab with a black rear window and a red
+  tail-light bar.
+- Ahead of it a blue SUV waits at a white zebra crossing with pedestrians on it; a second yellow cab is in the left
+  lane, and a white van fills the right lane beside the taxi, with a pedestrian in a dark suit at its rear corner.
+- The street runs to a signalled intersection with a tall brick block ahead, grey-violet blocks on both sides and
+  street trees on the left and right. Shadows are hard and the light is sunny.
 
-Open `out/tutorial-drive-record/semantic/000193.png` for the same frame as classes. The taxi body is the blue `car`
-class, the van ahead a darker navy `truck` class, pedestrians crimson, road purple, sidewalks magenta, buildings dark
-grey and trees olive. The crosswalk and lane paint are white. There are no large black, unlabelled regions.
+Open the same frame under `semantic/`. The vehicles are the blue and navy classes, pedestrians crimson, road purple,
+sidewalks magenta, the lawn green and trees olive; the blue-violet strips along the kerbs are `gutter`, the core's ground
+fill. Buildings and sky are the dark grey background; the crosswalk paint is white. There are no large black, unlabelled
+regions.
 
-Compare `rgb/000003.png` with `rgb/000193.png`: the first is the view at the start of the run and the last after the
-taxi has moved about 30 m. The whole block between them is in the sequence.
+Compare `rgb/000007.png` with `rgb/000197.png`: the first is the view at the start of the run and the last after the
+taxi has moved about 22 m and stopped behind the queue. The whole block between them is in the sequence.
 
 ## 3. Stop what you started
 
-Stop the renderer first, then the core. In the second terminal:
+One command stops the container (Kit gets up to 20 s; its log is kept in `/tmp/valdrada-omniverse/renderer.log`) and then
+the core:
 
 ```bash
-docker rm -f tuta
+tools/usd/omniverse/run_omniverse.py --stop
 ```
 
 ```text
-tuta
+stopping container valdrada-omni-renderer (Kit gets up to 20 s)
+renderer log kept in /tmp/valdrada-omniverse/renderer.log
+stopping the core (pid 1250084)
+stopped.
 ```
 
-The core terminal prints the detach:
-
-```text
-[core-api] renderer #1 (omniverse) detached
-```
-
-Then press `Ctrl-C` in the core terminal:
-
-```text
-[core-api] stopping
-```
+The core's log shows the detach (`[core-api] renderer #… (omniverse) detached`) and `[core-api] stopping`.
 
 Both processes are gone. The frames stay in `out/tutorial-drive-record/`.
 

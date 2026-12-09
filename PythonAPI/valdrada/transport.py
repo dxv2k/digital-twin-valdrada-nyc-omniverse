@@ -40,10 +40,36 @@ def _first_nonfinite(value: Any, path: str):
     return None
 
 
+# The address of the core this process most recently connected to: the one a renderer has to attach to, named in the
+# needs_renderer message (World.tick raises it without knowing the connection).
+_last_core = ("127.0.0.1", 2000)
+
+
+def no_renderer_help(host: Optional[str] = None, port: Optional[int] = None) -> str:
+    """What to do when a sensor needs a renderer and none is attached (the text a needs_renderer error ends with)."""
+    host, port = (host or _last_core[0]), (port or _last_core[1])
+    return (
+        f"\nNo renderer is attached to the core at {host}:{port}. The core simulates the city and draws nothing; a renderer "
+        f"process attaches to this same address and draws.\n"
+        f"  Omniverse (from the Valdrada checkout): tools/usd/omniverse/run_omniverse.py --attach --port {port}\n"
+        f"      (the same command without --attach starts the core and the renderer; a cold start takes 10-13 min)\n"
+        f"  Unreal: start the packaged ValdradaUE with -ValdradaHost={host} -ValdradaPort={port}\n"
+        f"Then block until it is attached: client.wait_for_renderer(timeout=900); client.get_renderer_info() shows what it serves.")
+
+
 class ValdradaError(RuntimeError):
-    """An error reported by the simulator (``code`` is a short machine-readable tag)."""
+    """An error reported by the simulator (``code`` is a short machine-readable tag).
+
+    A ``needs_renderer`` error ends with what to start, or, when a renderer is attached that lacks the output, with where
+    to read what it serves."""
 
     def __init__(self, code: str, message: str):
+        if code == "needs_renderer" and "run_omniverse" not in message and "get_renderer_info" not in message:
+            low = message.lower()
+            if "no renderer" in low or "needs a renderer client" in low:
+                message += no_renderer_help()
+            else:
+                message += "\nWhat the attached renderer serves: client.get_renderer_info().outputs."
         super().__init__(f"{code}: {message}")
         self.code = code
         self.message = message
@@ -67,9 +93,11 @@ class Transport:
     """One TCP connection to a Valdrada server, with a reader thread."""
 
     def __init__(self, host: str, port: int, timeout: float = 60.0):
+        global _last_core
         self.host, self.port = host, port
         self.timeout = timeout
         self._sock = socket.create_connection((host, port), timeout=min(timeout, 10.0))
+        _last_core = (host, port)
         self._sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         self._sock.settimeout(None)
         self._send_lock = threading.Lock()

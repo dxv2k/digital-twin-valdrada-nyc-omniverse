@@ -5,6 +5,11 @@ kind: how-to
 
 # How to fix Kit hangs or crashes
 
+Start with `tools/usd/omniverse/run_omniverse.py --status` (what runs, whether the renderer is attached) and its exit code: 2
+means it refused to start and printed the fix, 1 means the container died and it printed the cause and the last log lines
+([How to run the Omniverse renderer](/how-to/run-omniverse-renderer) has the table). `--stop` keeps the container's log in
+`/tmp/valdrada-omniverse/renderer.log`. The sections below are for what it cannot name.
+
 Most of these are not bugs in the client: Kit compiles for minutes on a cold cache, two Kit processes make the machine
 unusable, and a bad stage path or a missing export kills the process before it ever connects. Work through the
 symptom you have.

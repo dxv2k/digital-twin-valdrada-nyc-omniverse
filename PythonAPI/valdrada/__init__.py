@@ -17,13 +17,13 @@ from .world import (ActorBlueprint, ActorList, BlueprintLibrary, Building, Build
                     WeatherParameters, World, WorldSettings, WorldSnapshot)
 from .sensor_data import (BoundingBoxes, DepthImage, Image, InstanceSegmentationImage, ObjectLabel, SemanticSegmentationImage,
                           SensorData)
-from .client import Client
+from .client import Client, RendererInfo
 from . import util
 
 __all__ = [
     "Actor", "ActorBlueprint", "ActorList", "BlueprintLibrary", "BoundingBox", "BoundingBoxes", "Building", "BuildingList", "ValdradaError", "Client",
     "ConnectionClosed", "DepthImage", "GeoLocation", "Image", "InstanceSegmentationImage", "Junction", "JunctionArm",
-    "Location", "Map", "ObjectLabel", "Rotation", "SemanticSegmentationImage", "Sensor", "SensorData", "Spectator",
+    "Location", "Map", "ObjectLabel", "RendererInfo", "Rotation", "SemanticSegmentationImage", "Sensor", "SensorData", "Spectator",
     "TrafficLightState", "Transform", "Vector3D", "Vehicle", "VehicleControl", "Walker", "WalkerAIController",
     "WalkerControl", "Waypoint", "WeatherParameters", "World", "WorldSettings", "WorldSnapshot", "util",
 ]

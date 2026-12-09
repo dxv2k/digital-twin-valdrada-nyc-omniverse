@@ -9,14 +9,15 @@ With the simulator from [Your first frame](/tutorials/first-frame) still running
 pose and take one capture that carries three planes: the beauty frame, a semantic class for every pixel, and metric
 depth. You will save four PNGs and count the road and building pixels yourself.
 
-Nothing new is started in this tutorial. If the core and `tuta` are not running, go back and do steps 2 and 3 of the
-first tutorial.
+Nothing new is started in this tutorial. If the core and the renderer are not running (`tools/usd/omniverse/run_omniverse.py
+--status` says), go back and do step 2 of the first tutorial: `tools/usd/omniverse/run_omniverse.py`.
 
 ## 1. Run the script
 
-In the terminal where you ran the previous script:
+In the same terminal:
 
 ```bash
+export REPO=/path/to/valdrada
 cd /tmp
 uv run --no-config --no-project --with numpy python \
     "$REPO/tools/usd/omniverse/valdrada_omni/tutorial_labels_depth.py"
@@ -27,13 +28,13 @@ field of view, so the core asks the renderer for one capture with three planes. 
 three with one frame, writes the files, and counts two classes:
 
 ```text
-frame      : 2; rgb, semantic and depth all on frame 2
+frame      : 6; rgb, semantic and depth all on frame 6
 image      : 1280x720, fov 75
-road       :   182314 pixels  19.8 % of the frame
-building   :   429848 pixels  46.6 % of the frame
-depth      : 5th / 50th / 95th percentile 19.3 / 33.5 / 101.3 m; sky 0.3 %
+road       :   181784 pixels  19.7 % of the frame
+building   :   429820 pixels  46.6 % of the frame
+depth      : 5th / 50th / 95th percentile 19.3 / 33.4 / 100.6 m; sky 0.4 %
 wrote      : /media/ubuntu_data/self-project/valdrada/out/tutorial-labels-depth/rgb.png, semantic.png, depth.png, depth_colour.png
-done       : in 17.1 s
+done       : in 7.5 s
 ```
 
 The numbers are pixel counts over the 1280 × 720 frame: `road` covers a fifth of the view, `building` almost half.

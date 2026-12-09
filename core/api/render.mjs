@@ -532,6 +532,7 @@ export function createRenderHub({ server, W, sky, weather, classes, walkerVarian
   }
   // every attached renderer has the current load set in (world.wait_until_loaded)
   const idle = () => [...renderers.values()].every((R) => R.loadedFrame >= R.loadFrame && R.pending === 0);
-  const info = () => [...renderers.values()].map((R) => ({ renderer: R.renderer, version: R.hello.version || null, outputs: [...R.outputs], tier: R.tier, pending: Number.isFinite(R.pending) ? R.pending : null }));
+  const info = () => [...renderers.values()].map((R) => ({ renderer: R.renderer, version: R.hello.version || null, outputs: [...R.outputs], tier: R.tier, pending: Number.isFinite(R.pending) ? R.pending : null,
+    max_size: Array.isArray(R.hello.max_size) ? R.hello.max_size.slice(0, 2) : null, gpu: R.hello.gpu ? String(R.hello.gpu) : null }));
   return { handle, bye, afterStep, capture, idle, info, isRenderer: (cid) => renderers.has(cid), get count() { return renderers.size; } };
 }

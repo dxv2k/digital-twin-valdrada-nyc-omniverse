@@ -113,6 +113,9 @@ print(client.get_server_info()["renderer"])
 #   'tier': 'high', 'pending': 0}]
 ```
 
+`client.get_renderer_info(name="unreal")` reads one of them as a typed object (name, gpu, outputs, max size), and
+`client.wait_for_renderer(name="omniverse")` blocks until that one has attached; without `name` they use the first renderer.
+
 With both attached, a group that asks for all five outputs goes to the first renderer that announced all five; a
 group that asks only for RGB also goes to the first, because both tie on coverage. If one client serves RGB and depth
 and the other serves only RGB, an RGB+depth group goes to the first. There is no per-camera renderer selector and no

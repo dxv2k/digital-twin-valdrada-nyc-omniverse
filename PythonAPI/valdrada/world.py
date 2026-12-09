@@ -456,7 +456,7 @@ class World:
         """Buildings of the compiled city (the 24-tile Harlem block), every filter optional and ANDed. Needs no renderer.
 
         filter (named for CARLA's `get_blueprint_library().filter()`, though it shadows the builtin): free text matched
-        against the use, class description, name, address and class code, e.g. 'hospital' or 'amsterdam*'. A pattern is a
+        against the use, class description, name, address and class code, e.g. 'hospital' or '*amsterdam*' (a wildcard must match a whole field). A pattern is a
         case-insensitive substring, or a whole-string wildcard when it holds * (any run of characters) or ? (one
         character); at most 128 characters; the same semantics for use, name and address below.
         use: the plain-words use label only (`'hospital'`, `'police station'`, `'school'`); a str or a list (any).

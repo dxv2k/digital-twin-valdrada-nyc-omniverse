@@ -13,12 +13,12 @@ Do them in order. They share one simulator session.
 
 | Tutorial | You will produce | Measured here |
 |---|---|---|
-| [Your first frame](/tutorials/first-frame) | the core and the renderer running; one 1280 × 720 rgb PNG of W 120th St & Amsterdam Ave | 17 s for the script, after a 7.7 s core boot and a 9 min 41 s renderer boot |
-| [See labels and depth](/tutorials/labels-and-depth) | a semantic PNG, a depth PNG and a colour-mapped depth PNG of the same frame, plus road and building pixel counts | 17 s |
-| [Drive a taxi and record data](/tutorials/drive-and-record) | an autopilot taxi followed by a camera; 20 rgb and 20 semantic frames in two folders; everything stopped | 115 s |
+| [Your first frame](/tutorials/first-frame) | the core and the renderer running; one 1280 × 720 rgb PNG of W 120th St & Amsterdam Ave | 11 s for the script on a warm renderer (47 s to 3 min more for the renderer's first capture, once), after a 9 s core boot and a 9 min 31 s launcher run |
+| [See labels and depth](/tutorials/labels-and-depth) | a semantic PNG, a depth PNG and a colour-mapped depth PNG of the same frame, plus road and building pixel counts | 8 s |
+| [Drive a taxi and record data](/tutorials/drive-and-record) | an autopilot taxi followed by a camera; 20 rgb and 20 semantic frames in two folders; everything stopped | 105 s |
 
 The measured column is from one session on an RTX 3090 with the renderer's cache volume warm. Wall clock for the
-three script runs, `uv` start-up included, was 17.6 s, 17.3 s and 114.9 s. The first boot after a cold cache is
+three script runs, `uv` start-up included, was 11.6 s, 7.7 s and 105.0 s. The first boot after a cold cache is
 slower; most of the renderer's time is opening the USD stage, not connecting.
 
 ## What you need
@@ -35,10 +35,11 @@ Only one Kit process at a time; the first tutorial checks for stray containers b
 
 ## How the three fit together
 
-[Your first frame](/tutorials/first-frame) is the only one that starts processes: the core on port 2020 and the Kit
-container `tuta`. It ends with both still running. [See labels and depth](/tutorials/labels-and-depth) and
+[Your first frame](/tutorials/first-frame) is the only one that starts processes: one command,
+`tools/usd/omniverse/run_omniverse.py`, starts the core and the Kit container (three processes with your script, one port,
+2000). It ends with both still running. [See labels and depth](/tutorials/labels-and-depth) and
 [Drive a taxi and record data](/tutorials/drive-and-record) assume that session and add only a script; the last
-tutorial stops the container and the core. If you stop early, the stop commands are at the end of the third tutorial.
+tutorial stops them with `tools/usd/omniverse/run_omniverse.py --stop`. If you stop early, that is the one command to run.
 
 Every frame comes from the same Python API, whether the renderer behind it is Omniverse or another client that speaks
 the [render protocol](/reference/render-protocol). [Render a frame in Omniverse](/tutorials/omniverse-frame) is a

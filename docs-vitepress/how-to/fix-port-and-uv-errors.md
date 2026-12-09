@@ -16,6 +16,10 @@ separate unreadable global `uv.toml`.*
 
 ## A port is already in use
 
+If you started the renderer with `tools/usd/omniverse/run_omniverse.py`, it checks the port first and exits 2 with
+`port N is taken by …`; pick another with `--port N` (the script uses the same one), or `run_omniverse.py --status` to see
+whether the holder is its own core. `run_omniverse.py --stop` stops the core and the container it started.
+
 The checks refuse to share a core:
 
 ```text
@@ -48,7 +52,8 @@ docker rm -f m0host m1host m1walkers
 
 ## The renderer starts but the core never sees it
 
-The renderer must reach the core's loopback address, so the container needs the host network:
+The renderer must reach the core's loopback address, so the container needs the host network. `run_omniverse.py` always
+starts it that way and uses one port for both; the notes below are for a hand-started container:
 
 - Compose: the `renderer` service already uses `network_mode: host`.
 - Direct `docker run`: pass `--network host`. A default bridge network cannot route to `127.0.0.1` on the host.

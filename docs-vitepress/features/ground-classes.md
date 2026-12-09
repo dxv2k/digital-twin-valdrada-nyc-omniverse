@@ -138,18 +138,19 @@ default (`check_m1.py --ground-labels renderer`); `--ground-labels core` runs th
 its cost.
 
 ```bash
-docker run --rm --network host --runtime nvidia --ipc host \
-  -e OMNI_KIT_ACCEPT_EULA=YES -e VALDADA_RENDERER_GROUND_LABELS=1 \
-  -v "$PWD":/workspace/valdrada:ro valdrada-omniverse:4.5.0 \
-  /opt/isaac/bin/python /workspace/valdrada/tools/usd/omniverse/valdrada_omni/kit_host.py --port 2000
+tools/usd/omniverse/run_omniverse.py -- --renderer-ground-labels
 ```
+
+(Flags after `--` go to `kit_host.py`; the launcher is described in [How to run the Omniverse
+renderer](/how-to/run-omniverse-renderer).)
 
 ### Turn the fill off everywhere
 
 ```bash
-env -u DISPLAY VALDRADA_GROUND_CLASSES=0 node tools/core/serve.mjs --port 2000 \
-    --start-lat 40.80955 --start-lon -73.95905 --seed 1 --idle-fps 0
+VALDRADA_GROUND_CLASSES=0 tools/usd/omniverse/run_omniverse.py
 ```
+
+(The launcher starts the core with your environment; with a hand-started core, set the variable there.)
 
 The semantic plane then carries only what the renderer labelled, for every backend.
 

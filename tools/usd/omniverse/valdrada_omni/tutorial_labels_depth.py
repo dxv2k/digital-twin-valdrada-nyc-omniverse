@@ -13,6 +13,7 @@ the beauty frame, a class id per pixel and a metric depth. The script writes `<o
 """
 from __future__ import annotations
 
+import argparse
 import sys
 import time
 from pathlib import Path
@@ -26,7 +27,6 @@ sys.path.insert(0, str(REPO / "PythonAPI"))
 import valdrada  # noqa: E402
 from valdrada.png import write_png  # noqa: E402
 
-PORT = 2020
 OUT = REPO / "out/tutorial-labels-depth"
 
 def turbo(x):
@@ -38,12 +38,17 @@ def turbo(x):
     return (np.clip(np.stack([r, g, b], -1), 0, 1) * 255 + 0.5).astype(np.uint8)
 
 def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=2000, help="the address run_omniverse.py printed")
+    args = ap.parse_args()
     started = time.time()
     out = OUT.resolve()
     out.mkdir(parents=True, exist_ok=True)
 
-    client = valdrada.Client("127.0.0.1", PORT, timeout=30.0)
+    client = valdrada.Client(args.host, args.port, timeout=30.0)
     client.set_timeout(900.0)
+    client.wait_for_renderer(timeout=900.0, progress=print)
     world = client.get_world()
 
     m = world.get_map()
@@ -53,7 +58,7 @@ def main() -> int:
     pose = valdrada.Transform(valdrada.Location(j.x - 30.0, j.y - 30.0, j.z + 18.0),
                               valdrada.Rotation(pitch=-20.0, yaw=45.0))
     world.get_spectator().set_transform(pose)
-    world.wait_until_loaded(timeout=300.0)
+    world.wait_until_loaded(timeout=15.0)       # prompt once the renderer has settled; a fresh one is busy until its first capture
 
     lib = world.get_blueprint_library()
     latest, sensors = {}, []

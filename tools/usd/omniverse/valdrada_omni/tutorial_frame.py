@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """One frame through the headless Omniverse renderer: one rgb camera, one semantic camera, two PNGs.
 
-This script starts nothing. The tutorial runs the core and the renderer container first, then:
+This script starts nothing. The tutorial runs `tools/usd/omniverse/run_omniverse.py` (core + renderer) first, then:
 
     cd /tmp    # uv fails on the broken /media/ubuntu_data/.venv ancestor symlink from inside the repo
     uv run --no-config --no-project --with numpy python \\
-        /path/to/valdrada/tools/usd/omniverse/valdrada_omni/tutorial_frame.py --port 2030
+        /path/to/valdrada/tools/usd/omniverse/valdrada_omni/tutorial_frame.py [--port 2000]
 
 It imports only `valdrada`; nothing in it knows that an Omniverse Kit container is the renderer. It connects to the
 core, asks for one `sensor.camera.rgb` and one `sensor.camera.semantic_segmentation` at the same pose (one sensor
@@ -30,7 +30,7 @@ import valdrada  # noqa: E402
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--host", default="127.0.0.1")
-    ap.add_argument("--port", type=int, default=2030)
+    ap.add_argument("--port", type=int, default=2000, help="the address run_omniverse.py printed")
     ap.add_argument("--out", default=str(REPO / "out/tutorial-frame"))
     ap.add_argument("--width", type=int, default=1280, help="label camera width; rgb uses the core's resolution")
     ap.add_argument("--height", type=int, default=720, help="label camera height; rgb uses the core's resolution")
@@ -43,6 +43,7 @@ def main() -> int:
 
     client = valdrada.Client(args.host, args.port, timeout=30.0)
     client.set_timeout(900.0)
+    client.wait_for_renderer(timeout=900.0, progress=print)
     world = client.get_world()
     renderers = client.get_server_info().get("renderer") or []
     print(f"connected  : core {client.get_server_version()} / client {client.get_client_version()}; "
@@ -57,7 +58,7 @@ def main() -> int:
     pose = valdrada.Transform(valdrada.Location(j.x - 30.0, j.y - 30.0, j.z + 18.0),
                               valdrada.Rotation(pitch=-20.0, yaw=45.0))
     world.get_spectator().set_transform(pose)                      # streams the tiles near the camera
-    loaded = world.wait_until_loaded(timeout=300.0)
+    loaded = world.wait_until_loaded(timeout=15.0)   # prompt once the renderer has settled; a fresh one is busy until its first capture
     print(f"loaded     : {loaded.get('loaded')} around junction {junction.id} at "
           f"({j.x:.1f}, {j.y:.1f}, {j.z:.1f})", flush=True)
 

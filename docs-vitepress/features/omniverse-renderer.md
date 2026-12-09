@@ -9,7 +9,8 @@ The Omniverse renderer is Valdrada's Kit client: a headless Isaac Sim 4.5 proces
 exported city as OpenUSD, draws the core's live road users, and answers the same camera captures as Unreal. It is the
 project's second implementation of `valdrada.render/0` and its route into the USD and Isaac Sim ecosystem. The process
 is `tools/usd/omniverse/valdrada_omni/kit_host.py`; the capture loop is `capture.py`, the stage and base look are `scene.py`, the environment and exposure are `env.py` and
-`night.py`, the actor pools are `pools.py` and `walker_pool.py`, and the label block is `labels.py`. It attaches to a headless core
+`night.py`, the actor pools are `pools.py` and `walker_pool.py`, and the label block is `labels.py`. `tools/usd/omniverse/run_omniverse.py` starts the core and this process with one command ([How to run the Omniverse
+renderer](/how-to/run-omniverse-renderer)). It attaches to a headless core
 on the core's API port, so a Python script changes nothing but the `valdrada.Client` host and port it connects to. It
 is not the GUI viewing path: that path opens the same stage in a Kit window, plays the recorded take, and does not
 attach to the core.
