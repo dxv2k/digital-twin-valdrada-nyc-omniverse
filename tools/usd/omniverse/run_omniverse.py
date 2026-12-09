@@ -10,7 +10,7 @@ What it starts (three processes, ONE port; your script is the third process and 
     your script --valdrada API--> core (node, 127.0.0.1:PORT) <--valdrada.render/0-- Kit container (host network)
 
 The script exits 0 once the renderer has said hello to the core, leaving both running in the background, and prints the one
-line your script needs (`valdrada.Client("127.0.0.1", PORT)`). Re-running it while they run just prints that line again.
+line your script needs (`spatialtwin.Client("127.0.0.1", PORT)`). Re-running it while they run just prints that line again.
 Run it from anywhere; it needs only Docker with the NVIDIA runtime, `node`, and the exports in out/usd (see
 docs-vitepress/how-to/export-usd.md). Standard library only.
 
@@ -359,7 +359,7 @@ def banner(port: int, seconds: float | None) -> None:
     say("")
     say("=" * 78)
     say(f"READY{f' in {clock(seconds)}' if seconds is not None else ''}. Use this address in your script (the only one):")
-    say(f"    client = valdrada.Client(\"127.0.0.1\", {port})")
+    say(f"    client = spatialtwin.Client(\"127.0.0.1\", {port})")
     say(f"    client.wait_for_renderer()          # returns at once now")
     say(f"Try it:   cd /tmp && uv run --no-config --no-project --with numpy --with pillow python {REPO}/PythonAPI/examples/omniverse_quickstart.py --port {port}")
     say(f"Logs:     core {STATE_DIR}/core-{port}.log   renderer: docker logs -f {CONTAINER}")
@@ -443,7 +443,7 @@ def cmd_status(args) -> int:
     if STALE_SHM.exists() and cstat != "running" and not others:
         say(f"warning   : stale {STALE_SHM} (removed automatically at the next start)")
     if attached:
-        say(f"\nuse: valdrada.Client(\"127.0.0.1\", {port})")
+        say(f"\nuse: spatialtwin.Client(\"127.0.0.1\", {port})")
     return 0 if attached else 1
 
 

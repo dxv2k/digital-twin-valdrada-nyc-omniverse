@@ -16,7 +16,7 @@
 Writes out/usd/sim/sim.usda and (live path only) out/usd/sim/sim_recording.npz.
 
 Frame. The API speaks ENU metres from the project origin (client/src/shared/geo.js LAT0/LON0): x east, y north,
-z up, yaw degrees counter-clockwise from east (PythonAPI/valdrada/geometry.py). The shared tile frame is metres,
+z up, yaw degrees counter-clockwise from east (PythonAPI/spatialtwin/geometry.py). The shared tile frame is metres,
 x east, y up, z south (geo.js project()). The mapping is a coordinate permutation with no offset or scale:
 
     x_shared =  x_api          (east)
@@ -73,10 +73,10 @@ import peds_to_usd  # tools/usd, this script's directory
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(REPO, "PythonAPI"))   # as PythonAPI/examples/quickstart.py does
 try:                                    # --from-npz needs no API/core: the recording already carries the sim
-    import valdrada  # noqa: E402
-    from valdrada import Location, Rotation, Transform  # noqa: E402
+    import spatialtwin  # noqa: E402
+    from spatialtwin import Location, Rotation, Transform  # noqa: E402
 except Exception:                       # the live path below checks for None with a clear message
-    valdrada = None
+    spatialtwin = None
     Location = Rotation = Transform = None
 
 # client/src/shared/geo.js
@@ -241,7 +241,7 @@ def spawn_traffic(world, m, lib, center, radius, n_vehicles, n_walkers, rng):
         ai.set_max_speed(rng.uniform(1.1, 1.6))
         try:
             ai.go_to_location(rng.choice(corners))
-        except valdrada.ValdradaError:
+        except spatialtwin.SpatialTwinError:
             pass
         walkers.append((w, ai))
     print(f"pedestrians: {len(walkers)} walking ({len(set(w.type_id for w, _ in walkers))} blueprints)")
@@ -603,11 +603,11 @@ def main():
 
     rng = random.Random(a.seed)
 
-    client = valdrada.Client(a.host, a.port)
+    client = spatialtwin.Client(a.host, a.port)
     client.set_timeout(300.0)
     world = client.get_world()
     print(f"core       : API {client.get_server_version()} / client {client.get_client_version()}")
-    world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=a.dt))
+    world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=a.dt))
     m = world.get_map()
     here = m.geolocation_to_location(a.lat, a.lon)
     back = m.transform_to_geolocation(here)
@@ -814,7 +814,7 @@ def main():
     for act in reversed(controllers + actors):
         try:
             act.destroy()
-        except valdrada.ValdradaError:
+        except spatialtwin.SpatialTwinError:
             pass
 
 

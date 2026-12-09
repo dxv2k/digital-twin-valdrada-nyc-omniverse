@@ -152,7 +152,7 @@ case $MODE in
   core) start_core ;;
   renderer) start_renderer ;;
 esac
-[ "$MODE" = renderer ] || say "connect with: import valdrada; client = valdrada.Client(\"localhost\", $PORT)"
+[ "$MODE" = renderer ] || say "connect with: import spatialtwin; client = spatialtwin.Client(\"localhost\", $PORT)"
 say "Ctrl+C stops $([ "$MODE" = both ] && echo both || echo it)"
 
 # wait until either process exits, then stop the other

@@ -1,7 +1,7 @@
 from valdrada_omni import capture as capture_mod
 import numpy as np, math
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux
-from valdrada.png import write_png
+from spatialtwin.png import write_png
 EXP0 = 0.02
 def set_ev(ev):
     cs.set("/rtx/post/tonemap/exposureTime", EXP0 * 2 ** ev)

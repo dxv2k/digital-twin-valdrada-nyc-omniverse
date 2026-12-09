@@ -36,7 +36,7 @@ The first start compiles shaders and streams the city: allow a minute or two. `s
 ## Install the Python package
 
 ```
-pip install PythonAPI/dist/valdrada-0.1.0-py3-none-any.whl
+pip install PythonAPI/dist/spatialtwin-0.3.0-py3-none-any.whl
 pip install numpy          # optional: arrays, masks and drawing
 ```
 
@@ -46,9 +46,9 @@ it in place; the example scripts also run without it, since they add `PythonAPI/
 ## A first script
 
 ```python
-import valdrada
+import spatialtwin
 
-client = valdrada.Client("127.0.0.1", 2000)      # retries until the server accepts the connection
+client = spatialtwin.Client("127.0.0.1", 2000)      # retries until the server accepts the connection
 world = client.get_world()
 m = world.get_map()
 here = m.geolocation_to_location(40.80955, -73.95905)     # W 120th St & Amsterdam Ave
@@ -65,10 +65,10 @@ The server starts in synchronous mode: the world advances one fixed step per `wo
 When `tick()` returns, every listening sensor that was due on that step has delivered its data.
 
 ```python
-from valdrada import Location, Rotation, Transform
+from spatialtwin import Location, Rotation, Transform
 
 settings = world.get_settings()
-world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 lib = world.get_blueprint_library()
 car = world.spawn_actor(lib.find("vehicle.taxi2"), m.get_spawn_points(center=here, radius=100)[0])
 car.set_autopilot(True)

@@ -21,7 +21,7 @@ archive of the five boroughs would exceed GitHub's 2 GiB limit for a release fil
 3. Open a terminal in that folder and install the Python package:
 
     ```
-    pip install PythonAPI\dist\valdrada-0.1.0-py3-none-any.whl numpy
+    pip install PythonAPI\dist\spatialtwin-0.3.0-py3-none-any.whl numpy
     ```
 
 4. Save the example at the end of this page as `first_frame.py` and run it with `python first_frame.py`.
@@ -101,10 +101,10 @@ Both cameras deliver their data for that step before `world.tick()` returns. The
 `PythonAPI/examples/data_collection/first_frame.py`.
 
 ```python
-import valdrada
-from valdrada import Location, Rotation, Transform
+import spatialtwin
+from spatialtwin import Location, Rotation, Transform
 
-world = valdrada.Client("127.0.0.1", 2000).get_world()
+world = spatialtwin.Client("127.0.0.1", 2000).get_world()
 spot = world.get_map().geolocation_to_location(40.80955, -73.95905)   # W 120th St and Amsterdam Ave
 pose = Transform(spot + Location(-30, -30, 12), Rotation(pitch=-15, yaw=45))
 world.get_spectator().set_transform(pose)                              # the city streams in around the spectator

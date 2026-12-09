@@ -11,8 +11,8 @@ python PythonAPI/examples/quickstart.py
 ```
 
 ```python
-import valdrada
-client = valdrada.Client("localhost", 2000)
+import spatialtwin
+client = spatialtwin.Client("localhost", 2000)
 world = client.get_world()
 ```
 
@@ -25,7 +25,7 @@ machines. Logs go to `logs/`. Ctrl+C stops both processes.
 | `ValdradaUE.sh`, `ValdradaUE.bat` | the launcher |
 | `core/` | the headless core: a Node runtime, the simulation and API server, the compiled city's tiles |
 | `renderer/` | the Unreal Engine 5 application and its cooked content (`renderer/ValdradaUE/Content/Paks/`) |
-| `PythonAPI/` | the `valdrada` package and the examples |
+| `PythonAPI/` | the `spatialtwin` package and the examples |
 | `fetch_valdrada_ue.py` | downloads, checks and assembles a release (`--verify` checks this folder) |
 
 The full guide, with the system requirements and what differs from the three.js build, is `docs/ue-client.md`

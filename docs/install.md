@@ -13,7 +13,7 @@ first frame, see the [quick start](quickstart.md).
 | Memory | 16 GB of RAM; the page's JavaScript heap may grow to 8 GB |
 | Disk | Release archives 2.5 GB, 5.9 GB extracted. Source checkout with the downloaded tiles, models and textures 3.8 GB more; compiling the tiles needs about 2.4 GB of raw downloads |
 | Node.js | 22.12 or later with npm, for a source checkout and for the Linux server (tested with 24.19) |
-| Python | 3.8 or later for the `valdrada` package; `numpy` is optional and used by most examples |
+| Python | 3.8 or later for the `spatialtwin` package; `numpy` is optional and used by most examples |
 | Downloads | `huggingface_hub` 1.0 or later for the `hf` command: `pip install -U "huggingface_hub>=1.0"` |
 
 The Python package has no required dependencies and runs on any machine that can reach the server over TCP.
@@ -31,7 +31,7 @@ folder `Valdrada_0.7.1_win64`, the second only its `Content/tiles/` and the last
 | `Valdrada.exe` | the server: a window, or no window with `--headless`; TCP API on port 2000 |
 | `StartServer.bat`, `StartServer_Headless.bat` | launchers that pass their arguments on to `Valdrada.exe` |
 | `Content/` | the built client and the compiled city |
-| `PythonAPI/` | the `valdrada` package (source and wheel) and the examples |
+| `PythonAPI/` | the `spatialtwin` package (source and wheel) and the examples |
 | `Docs/` | getting started, the Python API reference and the wire protocol |
 
 Start the server by double-clicking `StartServer.bat`, or from a terminal with options:
@@ -43,7 +43,7 @@ Valdrada.exe --port 2000 --res 1280x720 --time day --pedestrians procedural
 Install the Python package from the same folder:
 
 ```
-pip install PythonAPI\dist\valdrada-0.1.0-py3-none-any.whl numpy
+pip install PythonAPI\dist\spatialtwin-0.3.0-py3-none-any.whl numpy
 ```
 
 On laptops with two GPUs the server requests the discrete one. If Windows asks whether `Valdrada.exe` may use the
@@ -90,7 +90,7 @@ What you should see in `server.log`: `listening on 127.0.0.1:2000` at once, then
 harmless when the check below names your GPU. To confirm that the GPU renders:
 
 ```bash
-python -c "import valdrada; print(valdrada.Client('127.0.0.1', 2000).get_server_info()['gpu'])"
+python -c "import spatialtwin; print(spatialtwin.Client('127.0.0.1', 2000).get_server_info()['gpu'])"
 ```
 
 The answer should name the GPU, for example `ANGLE (NVIDIA, Vulkan 1.4.312 (NVIDIA NVIDIA RTX 6000 Ada Generation ...))`.

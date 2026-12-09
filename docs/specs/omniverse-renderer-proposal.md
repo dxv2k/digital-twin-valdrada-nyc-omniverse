@@ -11,7 +11,7 @@ confirmed by the spikes of section 8.
 
 ## 0. Deliverable and scope
 
-**The deliverable is the CARLA-modelled Valdrada Python API (`valdrada`, protocol `valdrada.render/0`) served by an
+**The deliverable is the CARLA-modelled Valdrada Python API (`spatialtwin`, protocol `valdrada.render/0`) served by an
 Omniverse / Isaac Sim client instead of the Unreal Engine 5 client.** The simulation, the actor table, `world.tick`,
 `spawn_actor` and actor transforms, the map and the signals stay in the Node core; the Omniverse client is a renderer
 that draws the core's state and answers the cameras (rgb, semantic, instance, depth, boxes). Python scripts do not change.
@@ -364,7 +364,7 @@ Determinism: labels and depth should be bit-identical between two runs of the sa
 
 | milestone | content | acceptance (each automated where possible) | effort [I] |
 |---|---|---|---|
-| M0 link and RGB | package skeleton, link, hello, load (static block, pending 0), state parsing, one RGB group, headless container on the host network | `valdrada.Client(...)`, `world.wait_until_loaded()` returns; spawn a vehicle with an RGB camera; 100 `world.tick()` calls return frames; p95 tick <= 250 ms | 2-3 wk |
+| M0 link and RGB | package skeleton, link, hello, load (static block, pending 0), state parsing, one RGB group, headless container on the host network | `spatialtwin.Client(...)`, `world.wait_until_loaded()` returns; spawn a vehicle with an RGB camera; 100 `world.tick()` calls return frames; p95 tick <= 250 ms | 2-3 wk |
 | M1 road users | vehicle pools for all kinds (reconverted prototypes, wheels, steering, bend, paint, lamps), parked vehicles, walkers per 3.3 | an API vehicle driven by autopilot appears where `actor.get_transform` says (reprojected centre within 5 px); wheels turn; 200 ticks with traffic without a leak in prim count | 3-5 wk |
 | M2 labels | label_semantics.py to the class table, the instancer fix from S2, ground per Q7 (hub change if G2), semantic, depth, instance, labels, amodal | same pose in Omniverse and Unreal: class histogram L1 distance <= 0.10 and road, sidewalk, building, sky, vegetation, car shares within 3 points; depth of a known ground pixel within 2 cm; the spawned vehicle's label row has key `veh:<kind>:api<id>`, bbox IoU >= 0.8 against its projected box; labels bit-identical over two runs | 3-5 wk |
 | M3 environment | four times of day, night emission, exposure modes | the four presets render; auto exposure converges within 10 ticks; night street readable | 2-3 wk |
@@ -488,12 +488,12 @@ design: the architecture stays section 2.
 
 ### A.1 What "CARLA-compatible" means here
 
-The deliverable is the **Valdrada Python API** (`valdrada`, `PythonAPI/`, reference `docs/api/python_api.md`), which is
+The deliverable is the **Valdrada Python API** (`spatialtwin`, `PythonAPI/`, reference `docs/api/python_api.md`), which is
 modelled on CARLA's `carla` package (same object model and verbs where the NYC simulator has them: `Client`, `World`,
 `Map`, blueprints, `spawn_actor`, `Actor`, `Vehicle`, `Walker`, `Sensor.listen`, synchronous `world.tick`), and its wire
 protocol (`docs/api/protocol.md`) with the renderer protocol `valdrada.render/0` behind it. It is **not** CARLA's `carla`
 package, its RPC protocol or its server: a script written against `import carla` runs only if it stays inside the
-surfaces below, with `valdrada` as the module and the Valdrada blueprint ids (`vehicle.taxi2`, `walker.pedestrian.NNNN`).
+surfaces below, with `spatialtwin` as the module and the Valdrada blueprint ids (`vehicle.taxi2`, `walker.pedestrian.NNNN`).
 A third-party tool that imports `carla` directly (for example CARLA's ROS bridge or the Scenario Runner) is out of scope.
 
 ### A.2 Who serves what (the Omniverse client's part)
@@ -514,7 +514,7 @@ A third-party tool that imports `carla` directly (for example CARLA's ROS bridge
 
 ### A.3 CARLA surfaces this deliverable does NOT cover
 
-**Not in the Valdrada API on any backend** (checked in `PythonAPI/valdrada` and `docs/api/python_api.md`; the names are
+**Not in the Valdrada API on any backend** (checked in `PythonAPI/spatialtwin` and `docs/api/python_api.md`; the names are
 CARLA's):
 
 | CARLA surface | status here |
@@ -554,4 +554,4 @@ core with the Omniverse client attached and no other renderer:
 5. Any API call the client cannot serve fails with the documented error (`needs_renderer`), never a hang or a silent
    black frame.
 
-Status on 2026-12-03: items 1 to 3 are not yet run. The M0 part of item 4 has run (section 12). Absence in A.3 was checked by searching `PythonAPI/valdrada`, `docs/api/python_api.md` and `core/api` for the CARLA names.
+Status on 2026-12-03: items 1 to 3 are not yet run. The M0 part of item 4 has run (section 12). Absence in A.3 was checked by searching `PythonAPI/spatialtwin`, `docs/api/python_api.md` and `core/api` for the CARLA names.

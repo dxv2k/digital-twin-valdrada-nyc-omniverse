@@ -16,7 +16,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'PythonAPI'))   # run from a source checkout
-import valdrada  # noqa: E402
+import spatialtwin  # noqa: E402
 
 # (lat, lon, height over the street m, pitch, yaw): yaw counter-clockwise from east; the Manhattan grid's streets run
 # 29 degrees off the parallels, so 151 looks west along 125th Street (from the Apollo) and 241 south down Broadway and
@@ -41,7 +41,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     rep = {'started': time.strftime('%Y-%m-%d %H:%M:%S'), 'places': PLACES}
 
-    client = valdrada.Client(a.host, a.port)
+    client = spatialtwin.Client(a.host, a.port)
     client.set_timeout(max(600.0, a.load_timeout + 60))
     world = client.get_world()
     # a headless core serves sensors once a renderer client has attached (the three.js build has its own)
@@ -53,7 +53,7 @@ def main():
         time.sleep(2)
     rep['renderer'] = info.get('renderer') or info.get('gpu')
     print('renderer:', rep['renderer'], flush=True)
-    world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+    world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
     m = world.get_map()
     lib = world.get_blueprint_library()
 
@@ -67,15 +67,15 @@ def main():
         # the core simulates and samples the ground round the spectator: go there first (the first place last, so the
         # taxi's street is the one simulated)
         loc = m.geolocation_to_location(lat, lon)
-        spectator.set_transform(valdrada.Transform(valdrada.Location(loc.x, loc.y, loc.z + 60), valdrada.Rotation(pitch=-30, yaw=yaw)))
+        spectator.set_transform(spatialtwin.Transform(spatialtwin.Location(loc.x, loc.y, loc.z + 60), spatialtwin.Rotation(pitch=-30, yaw=yaw)))
         print(name, 'spectator there:', world.wait_until_loaded(timeout=a.load_timeout), flush=True)
         wp = m.get_waypoint(loc, max_distance=60)
         if wp is not None:
-            loc = valdrada.Location(wp.transform.location.x, wp.transform.location.y, loc.z)
+            loc = spatialtwin.Location(wp.transform.location.x, wp.transform.location.y, loc.z)
         h = m.get_surface(loc).get('height')
         if h is None:
             raise SystemExit(f'{name}: no ground under {lat}, {lon}')
-        tf = valdrada.Transform(valdrada.Location(loc.x, loc.y, h + up), valdrada.Rotation(pitch=pitch, yaw=yaw))
+        tf = spatialtwin.Transform(spatialtwin.Location(loc.x, loc.y, h + up), spatialtwin.Rotation(pitch=pitch, yaw=yaw))
         for kind in ('rgb', 'depth', 'semantic_segmentation'):
             bp = lib.find('sensor.camera.' + kind)
             bp.set_attribute('fov', 90)
@@ -89,7 +89,7 @@ def main():
     # the taxi: the lane point nearest to 40 m ahead of the 125th Street camera
     lat, lon, up, pitch, yaw = PLACES.get('w125') or next(iter(PLACES.values()))
     c = m.geolocation_to_location(lat, lon)
-    ahead = valdrada.Location(c.x + 40 * math.cos(math.radians(yaw)), c.y + 40 * math.sin(math.radians(yaw)), c.z)
+    ahead = spatialtwin.Location(c.x + 40 * math.cos(math.radians(yaw)), c.y + 40 * math.sin(math.radians(yaw)), c.z)
     sps = m.get_spawn_points(center=ahead, radius=60)
     taxi = None
     for sp in sps:
@@ -118,7 +118,7 @@ def main():
         return cb
 
     if a.time != 'day':
-        world.set_weather(valdrada.WeatherParameters(time_of_day=a.time))
+        world.set_weather(spatialtwin.WeatherParameters(time_of_day=a.time))
     rep['time'] = a.time
     loaded = world.wait_until_loaded(timeout=10)
     frame0 = world.get_snapshot().frame

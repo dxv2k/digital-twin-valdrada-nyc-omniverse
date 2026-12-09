@@ -6,7 +6,7 @@ buildings, signals, traffic and pedestrians) behind a CARLA-style API.
 
 ```
 StartServer.bat                                        (or: Valdrada.exe --port 2000 --res 1280x720)
-pip install PythonAPI/dist/valdrada-0.1.0-py3-none-any.whl
+pip install PythonAPI/dist/spatialtwin-0.3.0-py3-none-any.whl
 python PythonAPI/examples/intersection_120_amsterdam.py
 ```
 
@@ -14,7 +14,7 @@ python PythonAPI/examples/intersection_120_amsterdam.py
 |---|---|
 | `Valdrada.exe` | the server (window or `--headless`; TCP API on port 2000) |
 | `Content/` | the city: the built client and its streamed tiles, textures and models |
-| `PythonAPI/` | the `valdrada` package (source and wheel) and the examples |
+| `PythonAPI/` | the `spatialtwin` package (source and wheel) and the examples |
 | `Docs/` | `getting_started.md`, `python_api.md`, `protocol.md` |
 
 The release comes in two archives, `Valdrada-{{VERSION}}-win64.zip` and `Valdrada-{{VERSION}}-win64-tiles.zip` (the

@@ -122,7 +122,7 @@ try {
     $rendProc = Start-Process -FilePath $exe.FullName -ArgumentList $a -PassThru
     Say "renderer started (pid $($rendProc.Id), tier $tier, ${w}x${h}$(if ($o.offscreen) { ', off screen' }))"
   }
-  if ($o.mode -ne 'renderer') { Say "connect with: import valdrada; client = valdrada.Client(""localhost"", $($o.port))" }
+  if ($o.mode -ne 'renderer') { Say "connect with: import spatialtwin; client = spatialtwin.Client(""localhost"", $($o.port))" }
   Say 'Ctrl+C stops it'
   while ($true) {
     if ($coreProc -and $coreProc.HasExited) { Say "the core exited (code $($coreProc.ExitCode))"; break }

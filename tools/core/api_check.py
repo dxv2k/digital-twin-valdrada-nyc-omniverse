@@ -12,15 +12,15 @@ import sys
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'PythonAPI'))
-import valdrada  # noqa: E402
-from valdrada.transport import ValdradaError  # noqa: E402
+import spatialtwin  # noqa: E402
+from spatialtwin.transport import SpatialTwinError  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--host', default='127.0.0.1')
 ap.add_argument('--port', type=int, default=2000)
 ap.add_argument('--json', default=None)
 a = ap.parse_args()
-client = valdrada.Client(a.host, a.port, timeout=60)
+client = spatialtwin.Client(a.host, a.port, timeout=60)
 client.set_timeout(120)
 T = client._transport
 rows = []
@@ -35,7 +35,7 @@ def check(method, fn, expect_error=None):
     try:
         r = fn()
         ok, note = (False, 'expected the error %s' % expect_error) if expect_error else (True, r if isinstance(r, str) else '')
-    except ValdradaError as e:
+    except SpatialTwinError as e:
         ok, note = (e.code == expect_error), '%s: %s' % (e.code, str(e)[:90])
     except AssertionError as e:
         ok, note = False, 'check failed: %s' % e

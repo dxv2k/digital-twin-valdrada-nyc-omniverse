@@ -20,7 +20,7 @@ For building the application and its content from source, see [Building the Unre
 | Driver | Linux: the NVIDIA proprietary driver with its Vulkan ICD (tested with 580.159.03). Windows: a current vendor driver with Direct3D 12 |
 | Memory | 16 GB or more: in a run at 1280 × 720 with two places loaded, the renderer held 13.1 GB and the core 0.8 GB |
 | Disk | Linux: 52.9 GB installed (the renderer's content 32.2 GB, the kit tables 15.7 GB, the core with the city's tiles 4.6 GB); the download is kept until the install has finished, and the script asks for 89 GB free |
-| Python | 3.8 or later for the `valdrada` package; `numpy` is optional and used by most examples |
+| Python | 3.8 or later for the `spatialtwin` package; `numpy` is optional and used by most examples |
 | Network | The download, 35.3 GB in 35 files for Linux; afterwards none, unless the core and the renderer run on different machines |
 
 The core alone (`--core-only`) needs no GPU: it simulates, answers map queries and moves actors, and answers sensor
@@ -72,7 +72,7 @@ The installed folder:
 | `ValdradaUE.sh`, `ValdradaUE.bat` | the launcher |
 | `core/` | the core: `node/` (Node.js 24.19.0) and `app/` (the simulation, the API server and the city's tiles) |
 | `renderer/` | the Unreal Engine application; its content in `renderer/ValdradaUE/Content/Paks/`, the city manifest and the kit tables in `renderer/ValdradaUE/Data/` |
-| `PythonAPI/` | the `valdrada` package and the examples |
+| `PythonAPI/` | the `spatialtwin` package and the examples |
 | `logs/` | the last run's `core.log`, the renderer's console output `renderer.out`, and `renderer.log` from a renderer built with logging (the Development package) |
 
 ## Run
@@ -117,9 +117,9 @@ python PythonAPI/examples/quickstart.py
 ```
 
 ```python
-import valdrada
+import spatialtwin
 
-client = valdrada.Client("localhost", 2000)
+client = spatialtwin.Client("localhost", 2000)
 world = client.get_world()
 m = world.get_map()
 here = m.geolocation_to_location(40.80955, -73.95905)
@@ -127,7 +127,7 @@ world.wait_until_loaded()            # the core's cells and the renderer's
 lib = world.get_blueprint_library()
 car = world.spawn_actor(lib.find("vehicle.taxi2"), m.get_spawn_points(center=here, radius=100)[0])
 car.set_autopilot(True)
-cam = world.spawn_actor(lib.find("sensor.camera.rgb"), valdrada.Transform(valdrada.Location(-6, 0, 3), valdrada.Rotation(pitch=-12)), attach_to=car)
+cam = world.spawn_actor(lib.find("sensor.camera.rgb"), spatialtwin.Transform(spatialtwin.Location(-6, 0, 3), spatialtwin.Rotation(pitch=-12)), attach_to=car)
 cam.listen(lambda image: image.save_to_disk(f"_out/{image.frame:06d}.png"))
 for _ in range(200):
     world.tick()

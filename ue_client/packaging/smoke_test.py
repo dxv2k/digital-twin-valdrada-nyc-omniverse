@@ -19,13 +19,13 @@ def main():
     ap.add_argument('--ticks', type=int, default=6)
     a = ap.parse_args()
     sys.path.insert(0, os.path.join(os.path.abspath(a.package), 'PythonAPI'))
-    import valdrada
-    from valdrada import Location, Rotation, Transform
+    import spatialtwin
+    from spatialtwin import Location, Rotation, Transform
     os.makedirs(a.out, exist_ok=True)
     t0 = time.time()
-    client = valdrada.Client('127.0.0.1', a.port)
+    client = spatialtwin.Client('127.0.0.1', a.port)
     world = client.get_world(); m = world.get_map(); lib = world.get_blueprint_library()
-    world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+    world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
     bad = 0
     for name, (lat, lon) in {'amsterdam120': (40.80955, -73.95905), 'timessq': (40.7580, -73.9855)}.items():
         here = m.geolocation_to_location(lat, lon)

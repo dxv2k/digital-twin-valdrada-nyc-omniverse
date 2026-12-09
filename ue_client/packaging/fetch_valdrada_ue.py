@@ -269,7 +269,7 @@ def install(man, args):
         shutil.rmtree(dl, ignore_errors=True)
     run = './ValdradaUE.sh' if plat == 'linux' else 'ValdradaUE.bat'
     log(f'installed in {dest}\n  start:   {run}\n  Python:  pip install {os.path.join(dest, "PythonAPI")}\n  then:    '
-        f'import valdrada; client = valdrada.Client("localhost", 2000)')
+        f'import spatialtwin; client = spatialtwin.Client("localhost", 2000)')
 
 
 def verify(man, args):

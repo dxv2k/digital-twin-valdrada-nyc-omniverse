@@ -24,8 +24,8 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'PythonAPI'))   # run from a source checkout
-import valdrada  # noqa: E402
-from valdrada import Location, Rotation, Transform, VehicleControl  # noqa: E402
+import spatialtwin  # noqa: E402
+from spatialtwin import Location, Rotation, Transform, VehicleControl  # noqa: E402
 
 AMST_120 = (40.80955, -73.95905)
 LENOX_125 = (40.80765, -73.94518)
@@ -72,7 +72,7 @@ def main():
             fails.append(what)
         return ok
 
-    client = valdrada.Client(a.host, a.port)
+    client = spatialtwin.Client(a.host, a.port)
     client.set_timeout(600.0)
     world = client.get_world()
     # a headless core serves sensors once a renderer client has attached (e2e_check.py)
@@ -85,7 +85,7 @@ def main():
     report['renderer'] = info.get('renderer') or info.get('gpu')
     check(bool(report['renderer']), f'a renderer attached ({report["renderer"]}, {time.time() - t:.0f} s)')
     original = world.get_settings()
-    world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=DT))
+    world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=DT))
     m = world.get_map()
     lib = world.get_blueprint_library()
     classes = {c['id']: c for c in (m if hasattr(m, 'get_semantic_classes') else world).get_semantic_classes()}
@@ -406,7 +406,7 @@ def main():
             d = os.path.join(a.out, 'lamps'); os.makedirs(d, exist_ok=True)
             here = m.geolocation_to_location(*AMST_120)
             world.get_spectator().set_transform(Transform(here + Location(0, 0, 30), Rotation(pitch=-50)))
-            world.set_weather(valdrada.WeatherParameters('night'))
+            world.set_weather(spatialtwin.WeatherParameters('night'))
             world.wait_until_loaded()
             sp = m.get_spawn_points(center=here, radius=120, spacing=8)
             sp = sp[len(sp) // 2:] + sp[:len(sp) // 2]
@@ -457,7 +457,7 @@ def main():
                 report['lamps'][kind] = best
                 lit = best['lit_px'] if best else None
                 check(lit is not None and lit >= 30, f"{'a taxi' if kind == 'taxi2' else 'an ' + name}'s headlamps lit at night ({lit} pixels on the car at four times its median brightness, {best and best['car_px']} px of it seen, {tries} spawn points)")
-            world.set_weather(valdrada.WeatherParameters('day'))
+            world.set_weather(spatialtwin.WeatherParameters('day'))
     finally:
         for x in sorted(spawned, key=lambda q: 0 if q.type_id.startswith(('sensor.', 'controller.')) else 1):
             try:
