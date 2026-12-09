@@ -13,7 +13,7 @@ from .geometry import BoundingBox, GeoLocation, Location, Rotation, Transform, V
 from .transport import ValdradaError, ConnectionClosed
 BoundlessError = ValdradaError  # the former class name, kept for older scripts
 from .actors import Actor, Sensor, Spectator, Vehicle, VehicleControl, Walker, WalkerAIController, WalkerControl
-from .world import (ActorBlueprint, ActorList, BlueprintLibrary, Junction, JunctionArm, Map, TrafficLightState, Waypoint,
+from .world import (ActorBlueprint, ActorList, BlueprintLibrary, Building, BuildingList, Junction, JunctionArm, Map, TrafficLightState, Waypoint,
                     WeatherParameters, World, WorldSettings, WorldSnapshot)
 from .sensor_data import (BoundingBoxes, DepthImage, Image, InstanceSegmentationImage, ObjectLabel, SemanticSegmentationImage,
                           SensorData)
@@ -21,7 +21,7 @@ from .client import Client
 from . import util
 
 __all__ = [
-    "Actor", "ActorBlueprint", "ActorList", "BlueprintLibrary", "BoundingBox", "BoundingBoxes", "ValdradaError", "Client",
+    "Actor", "ActorBlueprint", "ActorList", "BlueprintLibrary", "BoundingBox", "BoundingBoxes", "Building", "BuildingList", "ValdradaError", "Client",
     "ConnectionClosed", "DepthImage", "GeoLocation", "Image", "InstanceSegmentationImage", "Junction", "JunctionArm",
     "Location", "Map", "ObjectLabel", "Rotation", "SemanticSegmentationImage", "Sensor", "SensorData", "Spectator",
     "TrafficLightState", "Transform", "Vector3D", "Vehicle", "VehicleControl", "Walker", "WalkerAIController",

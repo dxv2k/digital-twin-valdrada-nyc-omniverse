@@ -5,7 +5,7 @@ import fnmatch
 from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 
 from .actors import Actor, Sensor, Spectator, make_actor
-from .geometry import GeoLocation, Location, Rotation, Transform, Vector3D, _loc
+from .geometry import BoundingBox, GeoLocation, Location, Rotation, Transform, Vector3D, _loc
 from .transport import ValdradaError
 
 
@@ -197,6 +197,83 @@ class Map:
         return GeoLocation(d["lat"], d["lon"], d["alt"])
 
 
+class Building:
+    """One building of the city, from the building metadata sidecar (tools/metadata/build_building_meta.py).
+
+    id is `<tile>:<index>` (tile `1_-5`, compiled record 39: the key of USD prim /Tile/Buildings/B0039 in that tile).
+    name is None when the source has none (the NYC footprint layer names 1.4 % of buildings; a landmark takes the
+    registry's name). bldgclass is the PLUTO building class (`I1`), class_description its official text, use the
+    plain-words use ('hospital', 'police station', 'church, synagogue or chapel'), landuse the PLUTO land-use code and
+    landuse_label its name. bin / bbl / address / year are the city's; None where unknown. floors and height (m, roof)
+    are what the renderers draw. location is the footprint centroid at the base elevation (ENU metres), bounding_box
+    the axis-aligned box in the same frame (location its centre at mid-height, extent its half sizes), area the
+    footprint area in m2. match says how the identity was found: 'footprint' (the compiled footprint overlaps a city
+    footprint) or 'lot' (only the PLUTO tax lot that holds it: no BIN or footprint name). distance (m from the
+    `near` point to the footprint, 0 inside) is set by a query with `near`; footprint (the closed outer ring, z the base)
+    by a query with footprint=True."""
+
+    __slots__ = ("id", "tile", "index", "name", "name_source", "bldgclass", "class_description", "landuse", "landuse_label",
+                 "use", "bin", "bbl", "address", "year", "floors", "height", "base_height", "location", "bounding_box",
+                 "area", "match", "distance", "footprint")
+
+    def __init__(self, d: dict):
+        self.id: str = d["id"]
+        self.tile: str = d["tile"]
+        self.index: int = d["index"]
+        self.name: Optional[str] = d.get("name")
+        self.name_source: Optional[str] = d.get("name_source")
+        self.bldgclass: Optional[str] = d.get("bldgclass")
+        self.class_description: Optional[str] = d.get("class_description")
+        self.landuse: Optional[str] = d.get("landuse")
+        self.landuse_label: Optional[str] = d.get("landuse_label")
+        self.use: Optional[str] = d.get("use")
+        self.bin: Optional[str] = d.get("bin")
+        self.bbl: Optional[str] = d.get("bbl")
+        self.address: Optional[str] = d.get("address")
+        self.year: Optional[int] = d.get("year")
+        self.floors: int = d["floors"]
+        self.height: float = d["height"]
+        self.base_height: float = d["base_height"]
+        self.location: Location = Location.from_dict(d["location"])
+        self.bounding_box: BoundingBox = BoundingBox.from_dict(d["bounding_box"])
+        self.area: float = d["area"]
+        self.match: Optional[str] = d.get("match")
+        self.distance: Optional[float] = d.get("distance")
+        self.footprint: Optional[List[Location]] = ([Location(x, y, d["base_height"]) for x, y in d["footprint"]]
+                                                    if d.get("footprint") else None)
+
+    def __repr__(self):
+        what = self.name or self.use or "building"
+        return f"Building({self.id} {what!r}, class={self.bldgclass}, {self.address or 'no address'})"
+
+
+class BuildingList(list):
+    """A list of Building with CARLA-style helpers."""
+
+    def filter(self, pattern: str) -> "BuildingList":
+        """The buildings whose use, class description, name, address or class code contains `pattern` (a glob when it
+        holds * or ?), case-insensitively."""
+        glob = any(c in pattern for c in "*?")
+        pat = pattern.lower()
+        return BuildingList(b for b in self if any(
+            (fnmatch.fnmatchcase(v.lower(), pat) if glob else pat in v.lower())
+            for v in (b.use, b.class_description, b.name, b.address, b.bldgclass) if v))
+
+    def find(self, building_id: str) -> Optional[Building]:
+        for b in self:
+            if b.id == building_id:
+                return b
+        return None
+
+    def count_by(self, attr: str = "use") -> Dict[Optional[str], int]:
+        """How many buildings per value of an attribute ('use', 'bldgclass', 'landuse_label', 'tile', ...)."""
+        out: Dict[Optional[str], int] = {}
+        for b in self:
+            k = getattr(b, attr)
+            out[k] = out.get(k, 0) + 1
+        return out
+
+
 class WorldSnapshot:
     def __init__(self, d: dict):
         self.frame: int = d["frame"]
@@ -323,6 +400,44 @@ class World:
             return make_actor(self, self._call("world.get_actor", id=actor_id))
         except ValdradaError:
             return None
+
+    # ---- buildings (served from the metadata sidecar: no renderer and no streamed tiles needed)
+    def get_buildings(self, filter: Optional[str] = None, near: Optional[Location] = None, radius: Optional[float] = None, *,
+                      use=None, bldgclass=None, name: Optional[str] = None, address: Optional[str] = None, tile=None,
+                      limit: Optional[int] = None, footprint: bool = False) -> BuildingList:
+        """Buildings of the compiled city (the 24-tile Harlem block), every filter optional and ANDed.
+
+        filter: free text matched (substring, or glob with * or ?, case-insensitive) against the use, class description,
+        name, address and class code, e.g. 'hospital' or 'amsterdam*'. use: the plain-words use (`'hospital'`,
+        `'police station'`, `'school'`) or the land-use name; a str or a list (any). bldgclass: PLUTO class code prefix,
+        `'I1'` or `'I'` (a str or a list). name / address: substring or glob. tile: `'1_-5'` or a list.
+        near: a Location; with it the buildings whose footprint comes within `radius` metres (default 150), nearest
+        first, each with `distance`. limit: at most that many. footprint=True adds each building's outline."""
+        p = {}
+        for k, v in (("text", filter), ("use", use), ("bldgclass", bldgclass), ("name", name), ("address", address),
+                     ("tile", tile), ("limit", limit)):
+            if v is not None:
+                p[k] = v
+        if near is not None:
+            p["center"] = _loc(near)
+            if radius is not None:
+                p["radius"] = radius
+        elif radius is not None:
+            raise ValueError("radius needs near")
+        if footprint:
+            p["footprint"] = True
+        return BuildingList(Building(b) for b in self._call("map.get_buildings", **p)["buildings"])
+
+    def get_building(self, building_id: str) -> Optional[Building]:
+        """The building with this id (`'1_-5:39'`), or None."""
+        r = self._call("map.get_buildings", id=building_id)["buildings"]
+        return Building(r[0]) if r else None
+
+    def get_building_at(self, location: Location) -> Optional[Building]:
+        """The building whose footprint holds the (x, y) of `location`, or None (a street, a park, an uncompiled tile).
+        Pair it with a depth image to name what a pixel shows: unproject the pixel to a Location, ask here."""
+        r = self._call("map.get_buildings", contains=_loc(location), limit=1)["buildings"]
+        return Building(r[0]) if r else None
 
     # ---- takes (a recorded run that tools/ad/record.mjs and the offline export replay)
     def start_take(self, actor: Actor, name: str = "api_take") -> dict:

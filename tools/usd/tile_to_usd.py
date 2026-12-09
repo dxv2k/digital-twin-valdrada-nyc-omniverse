@@ -921,6 +921,7 @@ class Builder:
         self.uv_meshes = 0
         self.meshes = 0
         self.origin = (0.0, 0.0)
+        self.meta = {}             # building index -> its metadata row (building_meta_rows), written as valdrada:* attributes
 
     def colored_material(self, rgb):
         key = tuple(round(v * 24.0) / 24.0 for v in rgb)
@@ -1624,6 +1625,12 @@ class Builder:
                  gfam[0] if gfam else f"v{variant}"),
                 ("atlasPhase", Sdf.ValueTypeNames.Int2, Gf.Vec2i(phase_u, phase_v)))):
             cp.CreateAttribute(name, typ).Set(val)
+        row = self.meta.get(int(idx))
+        if cp is not None and row is not None:
+            # the building's identity from the sidecar (tools/metadata/build_building_meta.py); "" where the city has none
+            for name, val in (("valdrada:name", row["name"]), ("valdrada:bldgclass", row["bldgclass"]),
+                              ("valdrada:use", row["use"]), ("valdrada:bin", row["bin"]), ("valdrada:bbl", row["bbl"])):
+                cp.CreateAttribute(name, Sdf.ValueTypeNames.String).Set(val or "")
         self.tris += nt
         self.tris_buildings += nt
         self.buildings += 1
@@ -1812,14 +1819,36 @@ class Builder:
     _road_mat = None
 
 
+BUILDING_META = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "client", "public", "data", "buildings_meta.json")
+
+
+def building_meta_rows(path, key):
+    """Building index -> {name, bldgclass, use, bin, bbl} for one tile from the building sidecar; {} when there is no
+    sidecar (the tile then carries no valdrada:* building identity)."""
+    if not path or not os.path.isfile(path):
+        return {}
+    doc = json.load(open(path))
+    f = {k: i for i, k in enumerate(doc["fields"])}
+    out = {}
+    for r in doc["rows"]:
+        if r[f["tile"]] != key:
+            continue
+        cls = r[f["bldgclass"]]
+        out[int(r[f["index"]])] = {"name": r[f["name"]], "bldgclass": cls, "bin": r[f["bin"]], "bbl": r[f["bbl"]],
+                                   "use": (doc["classes"].get(cls) or {}).get("use", "")}
+    return out
+
+
 def build(tile_path, out_dir, key, tex_dir=None, tex_src=None, log=None,
-          furniture=True):
+          furniture=True, building_meta=None):
     """Write one tile layer.
 
     `tex_dir` is the shared texture folder (default <out_dir>/textures);
     `tex_src` the client texture folder the jpgs are converted from.
     `furniture=False` omits the street-furniture point instancers (their shared
     prototypes too), for a pipeline where another writer supplies real models.
+    `building_meta` is the building sidecar (default client/public/data/buildings_meta.json; "" for none): each
+    building prim gets valdrada:name / bldgclass / use / bin / bbl string attributes from it.
     """
     header, S = parse_tile(tile_path)
     origin = [float(v) for v in header["origin"]]
@@ -1866,6 +1895,7 @@ def build(tile_path, out_dir, key, tex_dir=None, tex_src=None, log=None,
     prefix = usd_tex.rel_prefix(os.path.abspath(out_dir), tex_dir)
     b = Builder(stage, tex_prefix=prefix, key=key)
     b.origin = (origin[0], origin[1])
+    b.meta = building_meta_rows(BUILDING_META if building_meta is None else (building_meta or None), key)
     b._road_mat = usd_tex.ground_material(stage, TILE_ROOT + "/Looks/G_Asphalt", "Asphalt", prefix)
     terrain_mat = usd_tex.ground_material(stage, TILE_ROOT + "/Looks/G_Terrain", "Terrain", prefix)
     ground_mats = {}
@@ -2055,12 +2085,14 @@ def main(argv=None):
                     help="client texture folder the jpgs are converted from")
     ap.add_argument("--no-furniture", action="store_true",
                     help="omit the street-furniture point instancers and prototypes")
+    ap.add_argument("--building-meta", default=None,
+                    help="building metadata sidecar (default client/public/data/buildings_meta.json; '' for none)")
     a = ap.parse_args(argv)
     tile_path = os.path.join(a.tiles, f"t_{a.tile}.bin")
     if not os.path.isfile(tile_path):
         raise SystemExit(f"no such tile: {tile_path}")
     st = build(tile_path, a.out, a.tile, tex_dir=a.textures, tex_src=a.texture_src,
-               furniture=not a.no_furniture)
+               furniture=not a.no_furniture, building_meta=a.building_meta)
     print(f"tile        : {st['key']}  origin={st['header']['origin']}  res={st['header'].get('res')}")
     print(f"buildings   : {st['buildings']} (unbuildable: {st['unbuildable']})")
     print(f"roads       : {st['roads']}")
