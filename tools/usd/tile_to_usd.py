@@ -962,26 +962,31 @@ class Builder:
             self.pmats[path] = mat
         return mat
 
-    def _add_roof(self, key, pts, counts, indices, normals, st):
+    def _add_roof(self, key, pts, counts, indices, normals, st, idx=-1):
         """Append one building's roof to the tile's merged mesh for its membrane
         (one roof mesh per membrane per tile instead of one per building: the
-        prim budget goes to the facade materials' normal/roughness nodes)."""
-        acc = self.roof_acc.setdefault(key, dict(pts=[], counts=[], idx=[], nrm=[], st=[]))
+        prim budget goes to the facade materials' normal/roughness nodes). `bid`
+        records the building index of every face (written as the uniform primvar
+        primvars:valdrada:buildingId), so a roof hit resolves to /Tile/Buildings/B<idx>."""
+        acc = self.roof_acc.setdefault(key, dict(pts=[], counts=[], idx=[], nrm=[], st=[], bid=[]))
         off = len(acc["pts"])
         acc["pts"].extend(pts)
         acc["counts"].extend(counts)
         acc["idx"].extend(i + off for i in indices)
         acc["nrm"].extend(normals)
         acc["st"].extend(st)
+        acc["bid"].extend([int(idx)] * len(counts))
 
     def flush_roofs(self):
         for key in sorted(self.roof_acc):
             acc = self.roof_acc[key]
             p = np.array([[v[0], v[1], v[2]] for v in acc["pts"]], dtype=np.float64)
             lo, hi = p.min(axis=0), p.max(axis=0)
-            add_mesh(self.stage, f"{self.root}/Buildings/Roof_{key}", acc["pts"], acc["counts"],
-                     acc["idx"], acc["nrm"], None, self.roof_material(key),
-                     (tuple(float(v) for v in lo), tuple(float(v) for v in hi)), st=acc["st"])
+            mesh = add_mesh(self.stage, f"{self.root}/Buildings/Roof_{key}", acc["pts"], acc["counts"],
+                            acc["idx"], acc["nrm"], None, self.roof_material(key),
+                            (tuple(float(v) for v in lo), tuple(float(v) for v in hi)), st=acc["st"])
+            UsdGeom.PrimvarsAPI(mesh.GetPrim()).CreatePrimvar(
+                "valdrada:buildingId", Sdf.ValueTypeNames.IntArray, UsdGeom.Tokens.uniform).Set(Vt.IntArray(acc["bid"]))
             self.meshes += 1
             self.uv_meshes += 1
         self.roof_acc = {}
@@ -1586,7 +1591,7 @@ class Builder:
 
         prim = None
         if rcounts:
-            self._add_roof(mat_key, rpts, rcounts, rindex, rnorm, rst)
+            self._add_roof(mat_key, rpts, rcounts, rindex, rnorm, rst, idx)
         if wcounts:
             prim = add_mesh(self.stage, mesh_path, wpts, wcounts, windex, wnorm, None,
                             self.wall_material(family, win_b, floor_b, tint, variant, gfam),

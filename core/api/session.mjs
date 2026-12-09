@@ -150,6 +150,7 @@ export async function createApiSession({ server, seed = 1, time = 'day', start, 
   if (!readyInfo || !onReq) throw new Error('bridge.js did not start');
 
   const buildings = createBuildingService(path.join(PUBLIC, 'data/buildings_meta.json'));
+  try { log(`building metadata: ${buildings.load()} buildings loaded`); } catch (e) { log(`building metadata: ${e.message}`); }
   // the requests: sensor captures need a renderer client; server.info says what serves it; the rest is bridge.js
   server.attach((cid, msg) => {
     const m = msg.method, p = msg.params || {};

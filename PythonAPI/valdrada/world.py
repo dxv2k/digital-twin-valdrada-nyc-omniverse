@@ -197,24 +197,60 @@ class Map:
         return GeoLocation(d["lat"], d["lon"], d["alt"])
 
 
+_MAX_PATTERN = 128   # the longest text pattern the core accepts (core/api/buildings.mjs MAX_PATTERN)
+
+
+def _wildcard_match(pattern: str, text: str) -> bool:
+    """Whole-string wildcard match, the core's semantics (core/api/buildings.mjs wildcardMatch): `*` any run of
+    characters, `?` exactly one, nothing else is special (`[` is a plain character). Both sides must be lower-case.
+    Two pointers and one backtrack point: never exponential."""
+    p = t = 0
+    star, mark = -1, 0
+    while t < len(text):
+        if p < len(pattern) and (pattern[p] == "?" or pattern[p] == text[t]):
+            p += 1
+            t += 1
+        elif p < len(pattern) and pattern[p] == "*":
+            star, mark = p, t
+            p += 1
+        elif star >= 0:
+            mark += 1
+            p, t = star + 1, mark
+        else:
+            return False
+    while p < len(pattern) and pattern[p] == "*":
+        p += 1
+    return p == len(pattern)
+
+
 class Building:
     """One building of the city, from the building metadata sidecar (tools/metadata/build_building_meta.py).
 
     id is `<tile>:<index>` (tile `1_-5`, compiled record 39: the key of USD prim /Tile/Buildings/B0039 in that tile).
     name is None when the source has none (the NYC footprint layer names 1.4 % of buildings; a landmark takes the
-    registry's name). bldgclass is the PLUTO building class (`I1`), class_description its official text, use the
-    plain-words use ('hospital', 'police station', 'church, synagogue or chapel'), landuse the PLUTO land-use code and
-    landuse_label its name. bin / bbl / address / year are the city's; None where unknown. floors and height (m, roof)
-    are what the renderers draw. location is the footprint centroid at the base elevation (ENU metres), bounding_box
-    the axis-aligned box in the same frame (location its centre at mid-height, extent its half sizes), area the
-    footprint area in m2. match says how the identity was found: 'footprint' (the compiled footprint overlaps a city
-    footprint) or 'lot' (only the PLUTO tax lot that holds it: no BIN or footprint name). distance (m from the
-    `near` point to the footprint, 0 inside) is set by a query with `near`; footprint (the closed outer ring, z the base)
-    by a query with footprint=True."""
+    registry's name; name_source says which). bldgclass is the PLUTO building class (`I1`), class_description its
+    official text, use the plain-words use ('hospital', 'police station', 'church, synagogue or chapel'), landuse the
+    PLUTO land-use code and landuse_label its name. bin / bbl / address / year are the city's; None where unknown.
+    floors and height (m, roof) are what the renderers draw.
+
+    Frame: every position is in the API's world frame (ENU metres, x east, y north, z up), not a body-local frame.
+    location is the footprint centroid at the base elevation. transform is Transform(location) with no rotation (CARLA's
+    EnvironmentObject.transform). bounding_box is the axis-aligned box in WORLD coordinates (unlike Actor.bounding_box,
+    which is local to the actor): bounding_box.location is its centre at mid-height, extent its half sizes. area is the
+    footprint area in m2.
+
+    match says how the identity was found: 'footprint' (the compiled footprint overlaps a city footprint) or 'lot'
+    (only the PLUTO tax lot that holds it: no BIN or footprint name). pluto_join says how the PLUTO facts (class, land
+    use, address) were joined: 'bbl' (the footprint's BBL is a MapPLUTO lot), 'lot' (the lot under the building: the
+    footprint's BBL is no MapPLUTO lot, e.g. a condominium billing BBL) or None (no PLUTO lot).
+
+    distance (m from the query's `near` point to the footprint; 0 inside) is set by a query with `near`. footprint (the
+    outer ring) and holes (the courtyards, a list of rings) are set by a query with footprint=True: lists of Location at
+    the base elevation; a ring is NOT closed (the last vertex does not repeat the first)."""
 
     __slots__ = ("id", "tile", "index", "name", "name_source", "bldgclass", "class_description", "landuse", "landuse_label",
-                 "use", "bin", "bbl", "address", "year", "floors", "height", "base_height", "location", "bounding_box",
-                 "area", "match", "distance", "footprint")
+                 "use", "bin", "bbl", "address", "year", "floors", "height", "base_height", "location", "transform",
+                 "bounding_box", "area", "match", "pluto_join", "distance", "footprint", "holes")
 
     def __init__(self, d: dict):
         self.id: str = d["id"]
@@ -235,12 +271,16 @@ class Building:
         self.height: float = d["height"]
         self.base_height: float = d["base_height"]
         self.location: Location = Location.from_dict(d["location"])
+        self.transform: Transform = Transform(Location.from_dict(d["location"]), Rotation())
         self.bounding_box: BoundingBox = BoundingBox.from_dict(d["bounding_box"])
         self.area: float = d["area"]
         self.match: Optional[str] = d.get("match")
+        self.pluto_join: Optional[str] = d.get("pluto_join")
         self.distance: Optional[float] = d.get("distance")
-        self.footprint: Optional[List[Location]] = ([Location(x, y, d["base_height"]) for x, y in d["footprint"]]
-                                                    if d.get("footprint") else None)
+        z = d["base_height"]
+        self.footprint: Optional[List[Location]] = [Location(x, y, z) for x, y in d["footprint"]] if "footprint" in d else None
+        self.holes: Optional[List[List[Location]]] = ([[Location(x, y, z) for x, y in h] for h in d["holes"]]
+                                                      if "holes" in d else None)
 
     def __repr__(self):
         what = self.name or self.use or "building"
@@ -251,13 +291,21 @@ class BuildingList(list):
     """A list of Building with CARLA-style helpers."""
 
     def filter(self, pattern: str) -> "BuildingList":
-        """The buildings whose use, class description, name, address or class code contains `pattern` (a glob when it
-        holds * or ?), case-insensitively."""
-        glob = any(c in pattern for c in "*?")
-        pat = pattern.lower()
+        """The buildings whose use, class description, name, address or class code matches `pattern`, case-insensitively:
+        a substring, or a whole-string wildcard when it holds * (any run) or ? (one character). The same semantics as the
+        `filter` of World.get_buildings, which the core evaluates. A pattern is 1 to 128 characters."""
+        if not isinstance(pattern, str) or not pattern.strip() or len(pattern) > _MAX_PATTERN:
+            raise ValueError(f"pattern must be a string of 1 to {_MAX_PATTERN} characters")
+        pat = pattern.strip().lower()
+        if "*" in pat or "?" in pat:
+            while "**" in pat:
+                pat = pat.replace("**", "*")
+            least = len(pat.replace("*", ""))   # each non-* character consumes one character of the text
+            hit = lambda v: len(v) >= least and _wildcard_match(pat, v)  # noqa: E731
+        else:
+            hit = lambda v: pat in v  # noqa: E731
         return BuildingList(b for b in self if any(
-            (fnmatch.fnmatchcase(v.lower(), pat) if glob else pat in v.lower())
-            for v in (b.use, b.class_description, b.name, b.address, b.bldgclass) if v))
+            hit(v.lower()) for v in (b.use, b.class_description, b.name, b.address, b.bldgclass) if v))
 
     def find(self, building_id: str) -> Optional[Building]:
         for b in self:
@@ -403,19 +451,24 @@ class World:
 
     # ---- buildings (served from the metadata sidecar: no renderer and no streamed tiles needed)
     def get_buildings(self, filter: Optional[str] = None, near: Optional[Location] = None, radius: Optional[float] = None, *,
-                      use=None, bldgclass=None, name: Optional[str] = None, address: Optional[str] = None, tile=None,
-                      limit: Optional[int] = None, footprint: bool = False) -> BuildingList:
-        """Buildings of the compiled city (the 24-tile Harlem block), every filter optional and ANDed.
+                      use=None, landuse=None, bldgclass=None, name: Optional[str] = None, address: Optional[str] = None,
+                      tile=None, limit: Optional[int] = None, footprint: bool = False) -> BuildingList:
+        """Buildings of the compiled city (the 24-tile Harlem block), every filter optional and ANDed. Needs no renderer.
 
-        filter: free text matched (substring, or glob with * or ?, case-insensitive) against the use, class description,
-        name, address and class code, e.g. 'hospital' or 'amsterdam*'. use: the plain-words use (`'hospital'`,
-        `'police station'`, `'school'`) or the land-use name; a str or a list (any). bldgclass: PLUTO class code prefix,
-        `'I1'` or `'I'` (a str or a list). name / address: substring or glob. tile: `'1_-5'` or a list.
-        near: a Location; with it the buildings whose footprint comes within `radius` metres (default 150), nearest
-        first, each with `distance`. limit: at most that many. footprint=True adds each building's outline."""
+        filter (named for CARLA's `get_blueprint_library().filter()`, though it shadows the builtin): free text matched
+        against the use, class description, name, address and class code, e.g. 'hospital' or 'amsterdam*'. A pattern is a
+        case-insensitive substring, or a whole-string wildcard when it holds * (any run of characters) or ? (one
+        character); at most 128 characters; the same semantics for use, name and address below.
+        use: the plain-words use label only (`'hospital'`, `'police station'`, `'school'`); a str or a list (any).
+        landuse: the PLUTO land-use code (`'08'`) or name (`'public facilities'`); a str or a list (any).
+        bldgclass: PLUTO class code prefix, `'I1'` or `'I'`; a str or a list (any). name / address: pattern as above.
+        tile: `'1_-5'` or a list. near: a Location; with it the buildings whose footprint comes within `radius` metres
+        (default 150, radius needs near), nearest first, each with `distance`. limit: an integer >= 1. footprint=True
+        adds each building's outline (Building.footprint, Building.holes).
+        Raises ValdradaError('bad_request') for an unknown or ill-typed filter or an empty list."""
         p = {}
-        for k, v in (("text", filter), ("use", use), ("bldgclass", bldgclass), ("name", name), ("address", address),
-                     ("tile", tile), ("limit", limit)):
+        for k, v in (("text", filter), ("use", use), ("landuse", landuse), ("bldgclass", bldgclass), ("name", name),
+                     ("address", address), ("tile", tile), ("limit", limit)):
             if v is not None:
                 p[k] = v
         if near is not None:
