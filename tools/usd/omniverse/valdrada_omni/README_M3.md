@@ -314,3 +314,23 @@ memory; the host-memory failure of the walkers configuration (below).
 * True p50/p95: preset switch 133 ms / max 149; emission switch 121 / 137; lamp update 2.2 / 2.7; tick 1,006 / 1,147.
 * Walkers configuration, emission on, `world.tick` p50 199.0 / p95 201.0 ms (220 ticks; the earlier emission-off control
   was 189.3 / 190.6), GPU 8.6 GiB flat, RSS 14.8 GiB flat.
+
+## Preset luma at four views (2026-12-09, conformance F3; measured, no code change)
+
+Default (auto) exposure, one camera per view, 60 settle ticks per preset, `out/spikes/f1fix/f3_meter.json`. Median
+luma (key 38.3 / 33.2 / 23.0 / 15.3), mean luma, metered EV:
+
+| view | day | golden | dusk | night |
+|---|---|---|---|---|
+| aerial (matrix) | 38.6 / mean 57.4 / EV -0.10 | 35.4 / 58.8 / -1.47 | 22.4 / 42.4 / -1.22 | 15.8 / 35.2 / +0.11 |
+| `weather_time.py` (low, pitch -8) | 38.4 / 49.6 / -0.59 | 34.2 / 62.3 / **-1.94** | **33.8** / 50.1 / **-1.50 (floor)** | 16.6 / 20.0 / -0.54 |
+| Lenox eye level | 39.1 / 51.6 / -0.10 | 33.6 / 60.5 / -1.83 | 26.2 / 53.3 / **-1.50 (floor)** | 15.3 / 31.9 / +0.04 |
+| avenue from above | 40.1 / 54.0 / +0.13 | 33.8 / 55.6 / -1.55 | 23.8 / 49.3 / -1.12 | 16.0 / 38.3 / +0.68 |
+
+Reading: the **mean** is not ordered at any view (golden > day at all four) because the spec meters the median to a key,
+and a golden sun lights more facade; no spec clause orders means, so that part of the matrix bar is an artefact of the
+bar. The **median** is on its key at the aerial and avenue views. At the two low views dusk is pinned at its -1.5 EV
+floor (spec clamp) and the median stays above the key (26.2 at Lenox, 33.8 at `weather_time.py`, where the bright dusk
+sky fills the frame, equal to golden's 34.2). That is the calibration limit README_M3 5.4 predicted (dome scalar fitted
+on one view), not a metering defect: lowering the dusk floor toward golden's -2 would meet the key there; it was not
+changed here (`env.py` clamps are the spec's) and has not been run against the M3 bars.

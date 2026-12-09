@@ -87,6 +87,9 @@ class Capturer:
         self._instance_params: dict | None = None
         self._instance_map_cache: tuple | None = None
         self._instance_map_verified = False
+        self.instance_map_rebuilds = 0      # uid tables built from the node (first build included)
+        self.rendered_set_changed = False   # set by the host when the cull toggled prims: validate the uid table once
+        self._map_repaired = False
         self.width = 0
         self.height = 0
         self.new_product = False
@@ -355,11 +358,13 @@ class Capturer:
         plane = (ctypes.c_uint32 * (height * width)).from_address(ptr)
         return np.ctypeslib.as_array(plane).reshape(height, width)
 
-    def _instance_label_map(self) -> dict:
+    def _instance_label_map(self, force: bool = False) -> dict:
         """uid -> prim path, cached until the labelled prim set changes (LabelState.generation).
 
-        The node's `inputs:sdIM*` attributes describe the full stage token map; their count/min index guard a
-        relabelled stage even when the actor root set is unchanged. A 46 k-entry dict is built once, not per frame.
+        The key cannot see the rendered set changing (Kit mints uids for prims that come into view; the node's
+        `inputs:sdIM*` attributes read 0 here and `outputs:ids` differs between captures at the same pose), so the table
+        goes incomplete, and in the 24 captures measured never wrong: `_remap_stale_instance` rebuilds it (`force`) when
+        a plane uid is missing. A 205 k-entry dict costs ~100 ms to build, once per miss, not per frame.
         """
         node = self.annotators["instance"].get_node()
         min_attr = node.get_attribute("inputs:sdIMMinInstanceIndex")
@@ -368,7 +373,7 @@ class Capturer:
         count = int(num_attr.get() or 0) if num_attr is not None else 0
         generation = self.labels.generation
         cached = self._instance_map_cache
-        if cached is not None and cached[0] == generation and cached[1] == min_uid and cached[2] == count:
+        if not force and cached is not None and cached[0] == generation and cached[1] == min_uid and cached[2] == count:
             return cached[3]
         ids_attr = node.get_attribute("outputs:ids")
         labels_attr = node.get_attribute("outputs:labels")
@@ -381,7 +386,50 @@ class Capturer:
                 for uid, label in zip(np.asarray(ids).reshape(-1).tolist(), label_values):
                     mapping[int(uid)] = str(label)
         self._instance_map_cache = (generation, min_uid, count, mapping)
+        self.instance_map_rebuilds += 1
         return mapping
+
+    def _remap_stale_instance(self, request, inst: dict, unmapped: int) -> tuple[np.ndarray, int]:
+        """A plane uid the cached uid -> path table does not know means the table is incomplete (F1). Kit mints a uid
+        for a prim when it first renders it and drops it when the prim leaves the rendered set (the frustum cull's
+        visibility toggles after a pose change), so a table built at another pose lacks the uids this plane shows, while
+        its key (the actor-root generation) did not change; the uids it does hold keep their labels (measured: 0 wrong
+        of 24 captures). Rebuild the table from the node once and decode again; a plane whose every uid is still
+        unmapped is a broken frame and raises, so the capture re-steps instead of delivering it empty."""
+        uid_px = int(self.labels.last_stats.get("uid_px", 0))
+        info = {"idToLabels": self._instance_label_map(force=True)}
+        inst["info"] = info
+        ids, after = self.labels.instance_ids(inst.get("data"), info, self.width, self.height)
+        self.log(f"capture    : {request.capture} frame {request.frame}: stale uid table ({unmapped} of {uid_px} uid px "
+                 f"unmapped); rebuilt ({len(info['idToLabels'])} uids), {after} px still unmapped")
+        if after and after > 0.01 * uid_px:
+            raise RuntimeError(f"instance plane: {after} of {uid_px} uid pixels unmapped after rebuilding the uid table")
+        return ids, after
+
+    def _map_matches_node(self, buffer, mapping: dict) -> bool:
+        """True when every uid of the plane maps, in `mapping`, to the label the node holds now. A uid the cull's
+        toggles re-minted, or one that now names another prim, would make a stale table mislabel a frame silently (the
+        unmapped count cannot see that), so a capture that follows a cull change checks the plane's ~700 uids against
+        `outputs:ids`/`outputs:labels` (a sort of the ids, ~15 ms) and rebuilds only when they differ."""
+        node = self.annotators["instance"].get_node()
+        ids_attr = node.get_attribute("outputs:ids")
+        labels_attr = node.get_attribute("outputs:labels")
+        if ids_attr is None or labels_attr is None:
+            return True
+        ids = np.asarray(ids_attr.get_array(False, False, 0)).reshape(-1)
+        labels = labels_attr.get_array(False, False, 0)
+        if labels is None or not len(ids) or len(ids) != len(labels):
+            return True
+        present = np.unique(np.asarray(buffer).reshape(-1))
+        present = present[present > 0]
+        order = np.argsort(ids, kind="stable")
+        sorted_ids = ids[order]
+        pos = np.minimum(np.searchsorted(sorted_ids, present), len(sorted_ids) - 1)
+        found = sorted_ids[pos] == present
+        for uid, idx in zip(present[found].tolist(), order[pos[found]].tolist()):
+            if mapping.get(int(uid)) != str(labels[idx]):
+                return False
+        return True
 
     def _read_instance_fast(self) -> dict:
         """`get_data()` without the per-frame stage-wide idToLabels, verified against it on the first capture."""
@@ -389,6 +437,13 @@ class Capturer:
         node = ann.get_node()
         buffer = self._instance_buffer()
         mapping = self._instance_label_map()
+        if self.rendered_set_changed:
+            self.rendered_set_changed = False
+            if mapping and not self._map_matches_node(buffer, mapping):
+                mapping = self._instance_label_map(force=True)
+                self._map_repaired = True
+                self.log(f"capture    : the cull changed the rendered set and the uid table no longer matched the node; "
+                         f"rebuilt ({len(mapping)} uids)")
         if not self._instance_map_verified and (mapping or np.any(np.asarray(buffer))):
             legacy = ann.get_data()
             legacy_info = (legacy or {}).get("info") or {}
@@ -510,11 +565,15 @@ class Capturer:
             self.new_product = False
             self.log(f"capture    : warm-up step {self.warmup_ms:.0f} ms on a new product")
 
+        t_pose0 = time.perf_counter()
         near, far, fov_y, aspect, focal = self._pose(request)
+        t_pose = time.perf_counter()
         exposure_block = None
+        prepare_ms = 0.0
         if self.exposure is not None:
             # the group's camera EV is written before the step, from the previous readback's meter
             exposure_block = self.exposure.prepare(request)
+            prepare_ms = (time.perf_counter() - t_pose) * 1000.0
             warm_passes = 0
             if exposure_block.get("exposure_cut") and exposure_block["exposure_mode"] == "auto" and "rgb" in outs:
                 # Unreal meters up to WarmFramesOnCut frames after a cut so the first delivered frame is not stale;
@@ -532,6 +591,7 @@ class Capturer:
                 exposure_block["exposure_cut"] = True
                 exposure_block["exposure_warm_passes"] = warm_passes
         t_apply = time.perf_counter()
+        warm_ms = (t_apply - t_pose) * 1000.0 - prepare_ms
         # One re-render retry: Kit's semantic label table occasionally fails an internal lookup on a single frame
         # (measured: 4 of 200 frames, IndexError) and the same frame renders clean on the next step. A failed
         # capture means the core gets no sensor data for that tick, so retrying here is what keeps the frame
@@ -566,12 +626,17 @@ class Capturer:
                 instance_ids = None
                 labels = None
                 instance_ms = labels_ms = 0.0
+                map_stale = self._map_repaired
+                self._map_repaired = False
                 if need_instance:
                     t_inst0 = time.perf_counter()
                     if self.label_source == "instance":
                         inst = data.get("instance") or {}
-                        instance_ids, _ = self.labels.instance_ids(
+                        instance_ids, unmapped = self.labels.instance_ids(
                             inst.get("data"), inst.get("info") or {}, self.width, self.height)
+                        if unmapped and self.instance_readout == "fast":
+                            instance_ids, unmapped = self._remap_stale_instance(request, inst, unmapped)
+                            map_stale = True
                     else:
                         sem = data.get("semantic") or {}
                         instance_ids, _ = self.labels.instance_ids_from_semantic(
@@ -608,6 +673,9 @@ class Capturer:
             "near": near, "far": far,
         }
         msg["read_ms_by"] = dict(getattr(self, "last_read_ms", {}))
+        msg["pose_ms"] = round((t_pose - t_pose0) * 1000.0, 2)
+        msg["prepare_ms"] = round(prepare_ms, 2)
+        msg["warm_ms"] = round(warm_ms, 2)
         if exposure_block:
             msg.update(exposure_block)
         if exposure_meter:
@@ -618,6 +686,9 @@ class Capturer:
         if need_instance:
             msg["instance_ms"] = round(instance_ms, 2)
             msg["labels_ms"] = round(labels_ms, 2)
+            msg["instance_map_rebuilds"] = self.instance_map_rebuilds
+            if map_stale:
+                msg["instance_map_stale"] = True
             msg["instance_px"] = int(self.labels.last_stats.get("instance_px", 0))
             if self.labels.last_stats.get("unmapped_uid_px"):
                 msg["instance_unknown_px"] = int(self.labels.last_stats["unmapped_uid_px"])

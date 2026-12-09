@@ -59,7 +59,7 @@ class Host:
     """RendererClient handlers: the capture side, the M0 state bookkeeping and the M1 vehicle pool (when enabled)."""
 
     def __init__(self, capturer: capture_mod.Capturer, *, pool=None, writer=None, walkers=None, log=_log,
-                 state_every: int = 100, env=None, night=None):
+                 state_every: int = 100, env=None, night=None, cull_union: bool = True):
         self.capturer = capturer
         self.env = env
         self.night = night
@@ -78,6 +78,8 @@ class Host:
         self.peak: dict = {}                      # per (kind, paint) bucket high-water (the pool's bound)
         self.last_table = None
         self._labels_dirty = True
+        from valdrada_omni.pools import CullHistory
+        self._cull_history = CullHistory() if cull_union else None
 
     # ---------------------------------------------------------------- messages
     def on_hello(self, hello) -> None:
@@ -309,9 +311,18 @@ class Host:
                 sync()
         return (time.perf_counter() - t0) * 1000.0
 
+    def _cull_cameras(self, request):
+        """The camera blocks this capture's cull must keep drawn (`pools.CullHistory`)."""
+        camera = getattr(request, "camera", None)
+        if self._cull_history is None:
+            return camera
+        return self._cull_history.cameras(camera, getattr(request, "frame", None))
+
     def _on_capture(self, request):
+        t_night0 = time.perf_counter()
         if self.night is not None:
             self.night.update_lights(getattr(request, "camera", None), self.pool)
+        night_ms = (time.perf_counter() - t_night0) * 1000.0
         outs = {str(o) for o in getattr(request, "outputs", ())}
         if outs & {"instance", "labels"} and self._labels_dirty and self.last_table is not None:
             self.capturer.labels.update(self.pool, self.walkers, self.last_table)
@@ -323,9 +334,12 @@ class Host:
             # Visibility is authored like the pool's own writes: into the session layer, never the read-only export.
             from pxr import Usd
             with Usd.EditContext(self.capturer.stage, self.capturer.stage.GetSessionLayer()):
-                cull = self.pool.apply_cull(getattr(request, "camera", None))
+                cameras = self._cull_cameras(request)
+                cull = self.pool.apply_cull(cameras)
                 if self.walkers is not None:
-                    wcull = self.walkers.apply_cull(getattr(request, "camera", None))
+                    wcull = self.walkers.apply_cull(cameras)
+            if (cull and cull.get("changed")) or (wcull and wcull.get("changed")):
+                self.capturer.rendered_set_changed = True      # the instance uid table is validated on the next read
         cull_ms = (time.perf_counter() - t_cull0) * 1000.0
         settle_ms = self._settle_attach(request)
         t0 = time.perf_counter()
@@ -343,7 +357,9 @@ class Host:
             timing = (reply.params or {}).get("timing") or {}
             self.log(f"m1capture frame={getattr(request, 'frame', 0)} capture={getattr(request, 'capture', 0)} "
                      f"total_ms={(time.perf_counter() - t0) * 1000.0:.1f} cull_ms={cull_ms:.2f} "
-                     f"settle={settle_ms:.1f} "
+                     f"settle={settle_ms:.1f} night_ms={night_ms:.2f} pose_ms={timing.get('pose_ms')} "
+                     f"prepare_ms={timing.get('prepare_ms')} warm_ms={timing.get('warm_ms')} "
+                     f"warm_passes={timing.get('exposure_warm_passes')} "
                      f"step={timing.get('step_ms')} read={timing.get('read_ms')} convert={timing.get('convert_ms')} "
                      f"instance={timing.get('instance_ms')} labels={timing.get('labels_ms')} "
                      f"instance_px={timing.get('instance_px')} "
@@ -435,6 +451,10 @@ def parse_args(argv=None) -> argparse.Namespace:
                          "merged class-only export; actor pool roots keep their uids)")
     ap.add_argument("--amodal-cuboid", action="store_true",
                     help="opt in to the experimental projected-cuboid amodal fields (hello amodal:true)")
+    ap.add_argument("--cull-union", action=argparse.BooleanOptionalAction, default=True,
+                    help="cull against the cameras of this and the previous frame (default on: capture groups at "
+                         "different poses do not toggle each other's prims, 5-20 s per capture); --no-cull-union is the "
+                         "old one-camera cull")
     ap.add_argument("--cull-frustum", action=argparse.BooleanOptionalAction, default=True,
                     help="hide vehicles whose bounding sphere is outside the capture camera's frustum (default on; "
                          "exact: a hidden prim has no projection in the image)")
@@ -565,7 +585,7 @@ def main(argv=None) -> int:
     capturer.warmup(args.width, args.height)
 
     host = Host(capturer, pool=pool, writer=writer, walkers=walkers, log=_log, state_every=args.state_every,
-                env=applier, night=night)
+                env=applier, night=night, cull_union=args.cull_union)
     _log_sim_inventory(stage, pool=pool, walkers=walkers)
     client = RendererClient(args.host, args.port, handlers=host, outputs=list(SERVED),
                             renderer="omniverse", amodal=bool(args.amodal_cuboid), log=_log)

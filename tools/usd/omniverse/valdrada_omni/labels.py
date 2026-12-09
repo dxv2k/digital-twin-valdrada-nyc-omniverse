@@ -415,6 +415,7 @@ class LabelState:
         ids = values[inv].reshape(height, width)
         unmapped = int(np.count_nonzero(missing[inv]))
         self.last_stats["unmapped_uid_px"] = unmapped
+        self.last_stats["uid_px"] = int(np.count_nonzero(flat))
         self.last_stats["instance_px"] = int(np.count_nonzero(ids))
         self.last_stats["mapped_static_px"] = int(np.count_nonzero(
             (flat != 0) & ~missing[inv] & (values[inv] == 0)))

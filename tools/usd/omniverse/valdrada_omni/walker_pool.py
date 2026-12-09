@@ -63,7 +63,7 @@ import numpy as np
 from pxr import Sdf, Usd, UsdGeom
 
 from .actors import API_IDS_BELOW
-from .pools import CullPolicy, _rotate
+from .pools import CullPolicy, _frusta, _outside_all
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
@@ -750,11 +750,7 @@ class WalkerPool:
         if policy is None or not camera or not n or (not policy.frustum and policy.distance_m <= 0.0):
             return {"drawn": n, "culled": 0, "changed": 0}
         try:
-            cam = np.asarray(camera.get("pos") or (0.0, 0.0, 0.0), dtype=np.float64).reshape(3)
-            cam_quat = np.asarray(camera.get("quat") or (0.0, 0.0, 0.0, 1.0), dtype=np.float64).reshape(4)
-            fov_y = float(camera.get("fov_y_deg") or 90.0)
-            aspect = float(camera.get("aspect") or (16.0 / 9.0))
-            near = float(camera.get("near", 0.1))
+            frusta = _frusta(camera)
         except (TypeError, ValueError):
             return {"drawn": n, "culled": 0, "changed": 0}
         pos = self._pose_pos if self._pose_paths == [s.path for s in active] else None
@@ -763,22 +759,10 @@ class WalkerPool:
             quat = np.asarray([s.quat or (0.0, 0.0, 0.0, 1.0) for s in active], dtype=np.float64)
         else:
             quat = self._pose_quat
-        tan_y = float(np.tan(np.deg2rad(fov_y) * 0.5))
-        tan_x = tan_y * aspect
-        axes = _rotate(cam_quat[None, :], np.eye(3, dtype=np.float64))
-        right, up, back = axes[0], axes[1], axes[2]
-        forward = -back
         height = np.asarray([(s.scale[1] if s.scale else 1.0) for s in active], dtype=np.float64)
-        rel = pos + np.asarray([0.0, 0.9, 0.0]) * height[:, None] - cam
+        centre = pos + np.asarray([0.0, 0.9, 0.0]) * height[:, None]
         radius = 1.0 * height + float(policy.margin_m)
-        outside = np.zeros(n, dtype=bool)
-        if policy.frustum:
-            depth = (rel @ forward) + radius
-            outside |= depth <= near
-            outside |= np.abs(rel @ right) - radius > depth * tan_x
-            outside |= np.abs(rel @ up) - radius > depth * tan_y
-        if policy.distance_m > 0.0:
-            outside |= np.linalg.norm(rel, axis=1) - radius > float(policy.distance_m)
+        outside = _outside_all(frusta, centre, radius, frustum=policy.frustum, distance_m=policy.distance_m)
         visible = ~outside
         current = np.fromiter((s.visible for s in active), dtype=bool, count=n)
         flip = np.nonzero(visible != current)[0]

@@ -317,5 +317,78 @@ capture total 92.2 -> 208.3 ms, `world.tick` p95) was the 0.5th/0.95th percentil
 re-measured numbers (M3 build with night emission on, 8 samples per side, `check_m2.py` 30/31, the same single failure):
 capture total p50 116.9 -> 231.8 ms (+114.9), **p95 124.3 -> 249.1 ms (+124.9 ms)**; renderer step p95 110.5 -> 194.7 ms;
 plane decode+labels p50 37.2 / p95 41.3 ms; `world.tick` p95 3,427 -> 3,554 ms (+127 ms). The +30 ms target remains unmet;
-the earlier figures in this file are kept as history. The baseline moved up (92 -> 117 ms) partly because emission and
+the earlier figures in this file are kept as history. Final run after the F1/F2 changes (`check_m2.py`, 30/31, the same single failure): **+102.7 ms p95** (baseline p95 123.6 ms, with instance 226.3 ms); the headline of this file is +102.7 ms, not the +124.9 ms above. The baseline moved up (92 -> 117 ms) partly because emission and
 the env are now on in the baseline; the added instance cost is about the same.
+
+## Pose changes between captures (2026-12-09, conformance F1) and several capture groups (F2)
+
+**F1: instance/labels frames with 0 rows after a pose change (fixed).** Measured cause: the uid -> prim-path table is
+cached under `(labels.generation, sdIMMinInstanceIndex, sdIMNumInstances)`. The two `sdIM*` attributes read 0 on this
+node and `outputs:ids` differs between captures at the same pose, so only the actor-root generation moves. Kit mints
+a uid for a prim when it first renders it and drops it when the frustum cull hides it, so the table built at one pose
+lacks the uids of the next pose's plane. Log of one tick of three groups (key `(1, 0, 0)` throughout):
+capture 1 plane 60 uids, 60 in the table, 0 unmapped px; capture 2 (another pose) 47 uids, **23 in the table, 40,512
+unmapped px, `instance_px 0`**; `get_data()` maps 47/47 of them. Of the uids that are in the table, none had a different
+label from the node's fresh `ids`/`labels` (0 wrong in 24 captures), so the table goes incomplete, not wrong.
+
+* `capture.py`: `labels.instance_ids` already returned the unmapped uid pixel count and the capture discarded it. Now
+  a non-zero count forces one rebuild of the table (`_remap_stale_instance`, ~100 ms) and a re-decode; a plane whose
+  uid pixels are all still unmapped raises, so the existing 3-attempt re-step runs instead of delivering an empty frame.
+  The timing block carries `instance_map_rebuilds` and, on repaired frames, `instance_map_stale: true`. The valid-map
+  readout stays 0.8 ms.
+* A capture that follows a cull change (`changed > 0` from the vehicle or walker cull; the host sets
+  `capturer.rendered_set_changed`) also compares its plane's ~700 uids with the node's `outputs:ids`/`outputs:labels`
+  (`_map_matches_node`: argsort + searchsorted, ~15 ms plus the array read) and rebuilds only if a label differs, so a
+  stale-but-mapped uid (the table naming another prim) is caught too, not only a missing one. The unmapped repair stays as
+  the backstop and now also raises when more than 1 % of the uid pixels are still unmapped after the rebuild.
+  A fingerprint of `outputs:ids` in the key was measured and rejected: its crc (0.7 ms) differs between consecutive
+  captures at the same pose and its length alternates between the groups' poses, so it would rebuild nearly every capture.
+* Why `e2e_api.py` labels never saw it: its 960x540 `back` camera differs in size from the other cameras, so the single
+  capturer re-creates its render product every tick, which resets the cache. `out/spikes/f1fix/e2e_api_samesize.py` is the
+  same script with that camera at 1280x720 (fov 70 keeps it its own group).
+
+**F2: the cost of a second capture group at another pose was visibility toggling.** Per-phase timing is now in the
+`m1capture` log line (`cull_ms`, `settle`, `night_ms`, `pose_ms`, `prepare_ms`, `warm_ms`, `step`). `warm_ms` 0 and
+`night_ms` ~0 in every steady capture; the seconds sit in the first render after the cull toggled prims
+(about 50-60 ms per toggled prim, 30-70 ms between runs; 495 toggles inside the first metered pass gave `warm_ms` 28.8 s), so `--no-cull-frustum`
+removes it, and so does the fix: `Host._cull_cameras` culls against the union of the cameras of this and the previous
+frame (`pools._frusta`/`_outside_all`, vehicles and walkers). It never hides a prim the current camera sees (it only draws more), but a hidden prim's shadow or reflection in another group's
+image now depends on the other groups' cameras (an off-screen caster is drawn when any recent camera sees it). The union is the
+current camera plus the newest others of frames {frame, frame-1}: at most 8 cameras (`CullHistory`), at most 8 remembered per
+frame, a frame number that goes backwards clears it and an unknown frame gets no history, so a very large camera fleet or
+non-consecutive frame numbers shrink it towards the current camera's own frustum (`--no-cull-union` is the old cull). A camera
+cut to a region never drawn before still pays the one-time shows (~10 s; 8.5 s in `check_pose_change.py`'s cut tick). Measured (RTX 3090, same session):
+
+| scenario | before | union cull | cull off |
+|---|---|---|---|
+| pole + dashcam moving 3 m/tick, 20 ticks (p50 per tick) | 6.57 s | **0.49 s** | 0.48 s |
+| 3 groups at -200/0/+200 m (`check_pose_change.py`, p50 per tick) | 2.47 s | **0.91 s** | 0.97 s |
+| `intersection_120_amsterdam.py --frames 60` | 1,227 s (20 s/tick) | **176 s** | |
+
+**`check_pose_change.py`** (new; starts its own core + container like `check_m2.py`, or `--attach`): 3 groups 200 m
+apart, each with a taxi, a lincoln and a walker on a spawn point, instance/boxes/rgb/depth cameras of fov 90/75/60,
+12 ticks (5 label captures per tick: 3 instance + 2 bounding-box cameras). In the middle tick group 1's cameras and
+vehicles jump 150 m across the avenue into a region no camera drew (`--cut-shift`); the run must repair the uid table at
+least once there and keep every row. It fails if a capture lacks a row for an actor in front of its camera, names another group's actor, has an
+empty plane (< 500 actor px) or more than 1 % unknown px, or if the readout p50 > 5 ms, plane+labels p50 > 60 ms,
+rebuilds > 34 % of captures or tick p50 > 8 s. Old code (guard off, old cull): **0 of 30 captures complete**, 0 of 18
+planes with actor pixels, up to 72,245 unknown px. Final code (review round, `--ticks 12` default, with the cut): **14/14**, 60 of 60 captures complete, readout p50
+0.83 ms, plane+labels p50 34.0 ms, 3 rebuilds in 60 captures after the warm-up (2 stale-table repairs, both at the cut), tick p50
+0.91 s (the cut tick 8.65 s). The same run against `--no-cull-union` (`--expect-no-union`, the guard alone): 0 incomplete
+captures, 58 stale-table repairs, 36 rebuilds in 60 captures, tick p50 2.47 s, readout p50 149 ms: the guard alone is
+enough for correctness, the union is what keeps it fast. Final run: 0 stale repairs in steady state. (A walker moved 150 m by
+`set_transform` had no row afterwards, with and without the union; the cut moves cameras and vehicles only.)
+
+```sh
+cd /tmp
+PYTHONPATH=<repo>/PythonAPI ~/.local/bin/uv run --no-config --no-project --with numpy --with pillow python -u \
+  <repo>/tools/usd/omniverse/valdrada_omni/check_pose_change.py --port 2090
+```
+
+`check_cull_union_host.py` (host only, `--with usd-core`) covers `CullHistory`, including more than 8 cameras per frame.
+
+`e2e_api.py --only labels` on the final code, 60 frames each (renderer log `out/spikes/f1fix/`): the shipped script
+(960x540 back camera resizing the product every tick) passes every check, 721 rows, but takes 20 m 42 s (16-24 s per
+tick, the product re-creation); the same-size copy (no resize masking, the cache is live across the pose changes
+between its cameras) passes the same checks with 780 rows in 2 m 36 s (about 1 s per tick). The resize cost per tick
+was not changed: keep a script's cameras one size.

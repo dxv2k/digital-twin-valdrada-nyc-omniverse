@@ -763,18 +763,9 @@ class VehiclePool:
         if policy is None or not camera or not n or (not policy.frustum and policy.distance_m <= 0.0):
             return {"drawn": n, "culled": 0, "changed": 0}
         try:
-            cam = np.asarray(camera.get("pos") or (0.0, 0.0, 0.0), dtype=np.float64).reshape(3)
-            cam_quat = np.asarray(camera.get("quat") or (0.0, 0.0, 0.0, 1.0), dtype=np.float64).reshape(4)
-            fov_y = float(camera.get("fov_y_deg") or 90.0)
-            aspect = float(camera.get("aspect") or (16.0 / 9.0))
-            near = float(camera.get("near", 0.1))
+            frusta = _frusta(camera)
         except (TypeError, ValueError):
             return {"drawn": n, "culled": 0, "changed": 0}
-        tan_y = float(np.tan(np.deg2rad(fov_y) * 0.5))
-        tan_x = tan_y * aspect
-        axes = _rotate(cam_quat[None, :], np.eye(3, dtype=np.float64))   # camera-local x, y, z in world
-        right, up, back = axes[0], axes[1], axes[2]                      # the camera looks down its local -Z
-        forward = -back
 
         # the pose arrays the state already built (same sorted active set), else the slots' own kept poses
         pos = self._pose_pos if self._pose_paths is active else None
@@ -798,17 +789,9 @@ class VehiclePool:
             c, r = self.bounds_for_kind(slot.kind)
             centre_local[i] = c
             radius[i] = r
-        rel = pos + _rotate(quat, centre_local) - cam
+        centre = pos + _rotate(quat, centre_local)
         r = radius + float(policy.margin_m)
-        outside = np.zeros(n, dtype=bool)
-        if policy.frustum:
-            z = rel @ forward                      # positive in front of the camera
-            depth = z + r                          # the near end of the expanded sphere
-            outside |= depth <= near
-            outside |= np.abs(rel @ right) - r > depth * tan_x
-            outside |= np.abs(rel @ up) - r > depth * tan_y
-        if policy.distance_m > 0.0:
-            outside |= np.linalg.norm(rel, axis=1) - r > float(policy.distance_m)
+        outside = _outside_all(frusta, centre, r, frustum=policy.frustum, distance_m=policy.distance_m)
         visible = placeable & ~outside
         current = np.fromiter((s.visible for s in active), dtype=bool, count=n)
         flip = np.nonzero(visible != current)[0]
@@ -854,6 +837,90 @@ def _rotate(q: np.ndarray, v: np.ndarray) -> np.ndarray:
     qv = q[..., 0:3]
     t = 2.0 * np.cross(qv, v)
     return v + w * t + np.cross(qv, t)
+
+def _frusta(camera) -> list[tuple]:
+    """(position, right, up, forward, tan_x, tan_y, near) of each capture camera block (one mapping or a sequence).
+
+    The block is the capture request's own: `pos`, `quat` xyzw, `fov_y_deg`, `aspect`, `near`, in the protocol's camera
+    frame (the camera looks down its local -Z). A sequence is the cameras the cull must keep drawn together.
+    """
+    cameras = camera if isinstance(camera, (list, tuple)) else (camera,)
+    out = []
+    for block in cameras:
+        cam = np.asarray(block.get("pos") or (0.0, 0.0, 0.0), dtype=np.float64).reshape(3)
+        quat = np.asarray(block.get("quat") or (0.0, 0.0, 0.0, 1.0), dtype=np.float64).reshape(4)
+        tan_y = float(np.tan(np.deg2rad(float(block.get("fov_y_deg") or 90.0)) * 0.5))
+        tan_x = tan_y * float(block.get("aspect") or (16.0 / 9.0))
+        axes = _rotate(quat[None, :], np.eye(3, dtype=np.float64))     # camera-local x, y, z in world
+        out.append((cam, axes[0], axes[1], -axes[2], tan_x, tan_y, float(block.get("near", 0.1))))
+    return out
+
+
+def _outside_all(frusta: Sequence[tuple], centre: np.ndarray, radius: np.ndarray, *, frustum: bool,
+                 distance_m: float) -> np.ndarray:
+    """Spheres (centre (n, 3), radius (n,)) that no camera of `frusta` can see: outside every frustum (when the
+    frustum rule is on), or farther than `distance_m` from every camera (when it is set). One camera is the usual case;
+    several keep the union drawn, so a tick of capture groups at different poses does not toggle prims between them."""
+    n = len(centre)
+    out_frustum = np.ones(n, dtype=bool) if frustum else np.zeros(n, dtype=bool)
+    out_distance = np.ones(n, dtype=bool) if distance_m > 0.0 else np.zeros(n, dtype=bool)
+    for cam, right, up, forward, tan_x, tan_y, near in frusta:
+        rel = centre - cam
+        if frustum:
+            depth = rel @ forward + radius                  # the near end of the expanded sphere
+            out_frustum &= ((depth <= near) | (np.abs(rel @ right) - radius > depth * tan_x)
+                            | (np.abs(rel @ up) - radius > depth * tan_y))
+        if distance_m > 0.0:
+            out_distance &= np.linalg.norm(rel, axis=1) - radius > float(distance_m)
+    return out_frustum | out_distance
+
+
+class CullHistory:
+    """The cameras one capture's cull must keep drawn: its own plus those of the previous frame.
+
+    A tick with several capture groups at different poses used to hide and show hundreds of prims between its captures
+    (a USD visibility change is a Hydra resync, ~50 ms per prim: 5-20 s per capture). Culling against the union of the
+    cameras of this and the previous frame keeps the set stable from the second tick on. The current camera is always
+    in the list (never dropped by the caps); only the older ones are: at most `per_frame` distinct cameras are
+    remembered per frame and at most `max_cameras` returned (the current one plus the newest others), so a very large
+    camera fleet shrinks the union towards the current camera. Only frames {frame, frame-1} are kept: a frame number
+    that goes backwards (a restarted core) clears the history, and an unknown frame (None) gets no history at all.
+    """
+
+    def __init__(self, max_cameras: int = 8, per_frame: int = 8):
+        self.max_cameras = max(1, int(max_cameras))
+        self.per_frame = max(1, int(per_frame))
+        self._frames: dict[int, dict] = {}
+
+    @staticmethod
+    def key(camera) -> tuple:
+        return (tuple(camera.get("pos") or ()), tuple(camera.get("quat") or ()), camera.get("fov_y_deg"),
+                camera.get("aspect"), camera.get("near"))
+
+    def cameras(self, camera, frame):
+        """`camera` alone (a mapping) when there is nothing else to keep drawn, else a list ending with `camera`."""
+        if not camera or frame is None:
+            return camera
+        frame = int(frame)
+        if self._frames and frame < max(self._frames):
+            self._frames.clear()
+        for old in [f for f in self._frames if f < frame - 1]:
+            del self._frames[old]
+        key = self.key(camera)
+        row = self._frames.setdefault(frame, {})
+        if key in row or len(row) < self.per_frame:
+            row[key] = camera
+        others: dict = {}
+        for f in sorted(self._frames):
+            for k, c in self._frames[f].items():
+                if k != key:
+                    others.pop(k, None)
+                    others[k] = c
+        if not others:
+            return camera
+        keep = self.max_cameras - 1
+        return (list(others.values())[-keep:] if keep else []) + [camera]
+
 
 def _resolve(path: str | Path) -> Path:
     p = Path(path)
