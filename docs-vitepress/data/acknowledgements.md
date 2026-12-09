@@ -37,10 +37,15 @@ requires. [Licensing](/data/licensing) gives the licence of each part of the pro
 - NYSERDA Statewide Distributed Solar Projects (locations, module counts)
 
 **OpenStreetMap contributors.** The project uses `building:colour` tags, gap-fill building footprints, the Columbia
-University campus micro-map and elevated-rail alignments. © OpenStreetMap contributors, available under the Open
-Database Licence (ODbL 1.0), <https://www.openstreetmap.org/copyright>. Data derived from OpenStreetMap is contained in
-the compiled tiles and in `client/public/data/`, and is available under the ODbL 1.0. The attribution must accompany any
-distribution of the compiled city or imagery rendered from it.
+University campus micro-map and elevated-rail alignments. Attribution: **© OpenStreetMap contributors, ODbL 1.0**,
+linked to <https://www.openstreetmap.org/copyright>. Data derived from OpenStreetMap is contained in the compiled tiles
+and in `client/public/data/`, and is available under the ODbL 1.0. The attribution must accompany any distribution of the
+compiled city or imagery rendered from it.
+
+**Backdrop data.** The far-field backdrop chunks, which are not in the repository, are built from Geofabrik OpenStreetMap
+extracts and OSM land polygons (osmdata.openstreetmap.de), both © OpenStreetMap contributors, ODbL 1.0; Microsoft Global
+ML Building Footprints (ODbL); the USGS 3D Elevation Program (public domain); NOAA Office of Coast Survey Electronic
+Navigational Charts (public domain); and the USFS and MRLC NLCD 2021 Tree Canopy Cover.
 
 **U.S. Geological Survey.** 3DEP elevation (via AWS Terrain Tiles) for park relief. Public domain.
 
@@ -77,7 +82,22 @@ Traffic Control Devices (Series C) glyph outlines, extracted from the official P
 - **Alma Mater photogrammetry scan** by M. K. Turkcan (<https://doi.org/10.5281/zenodo.10312053>), **CC BY 4.0**:
   `client/public/models/landmarks/alma_mater.glb`, the statue on the Low Library steps (Daniel Chester French, 1903),
   cut to the bronze, its throne and the stone die and simplified by `tools/assets/alma_mater.mjs`.
-- **"Statue Of Liberty Bronze Model"** by jerryfisher (Sketchfab, obtained via Objaverse 1.0), **CC BY 4.0**, a
+- **Vehicle bodies** (Sketchfab, obtained via Objaverse 1.0), each **CC BY 4.0**
+  (<https://creativecommons.org/licenses/by/4.0/>) and modified for this project:
+  - **"Dhl delivery van"** (Nissan NV200) by **memoov**,
+    <https://sketchfab.com/3d-models/6f952a34d1f44905af42c803cba2805f>: re-proportioned, re-wheeled, glazed and fitted
+    with a cab interior, roof equipment and a TLC livery into `client/public/models/fleet24/taxinv200.glb`
+    (`client/tools/ar34/vehicles/taxi/build_nv200.py`).
+  - **"Isuzu FFR"** by **mekanismo**, <https://sketchfab.com/3d-models/29931659dfe84909a226a625cf5a8f75>: the cab and
+    chassis, re-materialised and lengthened to a 6.10 m wheelbase, with a 26 ft box built here, in
+    `client/public/models/fleet24/boxtruck26_vh36.glb` (`client/tools/ar34/vehicles/vh36/build_ftr26.py`).
+- **Bethesda Fountain figures** by noe-3d.at (Sketchfab, obtained via Objaverse 1.0), cut and simplified into
+  `client/public/models/cp33/bethesda/`: **"Engel"** (`angel.glb`), **CC BY 4.0**,
+  <https://sketchfab.com/3d-models/15edd1e0e422482586dd4dd4aebe8d55>; **"Putto auf Fisch"** (`cherub.glb`), CC0 1.0,
+  <https://sketchfab.com/3d-models/8ba656b736a54a24904d163c7097c3c9>.
+- **"Statue Of Liberty Bronze Model"** by jerryfisher
+  (<https://sketchfab.com/3d-models/statue-of-liberty-bronze-model-5b9aa58d51624f01b9009b52379bf18a>; Sketchfab, obtained
+  via Objaverse 1.0), **CC BY 4.0** (<https://creativecommons.org/licenses/by/4.0/>), a
   photogrammetry scan of a 19th-century bronze model of the statue:
   `client/public/models/landmarks/liberty_statue_l0.glb` to `_l3.glb`, scaled and fitted to the Historic American
   Engineering Record's drawings (HAER NY-138, 44.93 m from the statue's base to the flame), the scan's base removed,

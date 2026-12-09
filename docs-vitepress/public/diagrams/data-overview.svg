@@ -113,7 +113,7 @@
   <!-- building row -->
   <text class="k" x="60" y="548">Low Memorial Library</text>
   <text class="s" x="60" y="568">raw: footprint BIN 1084472 · PLUTO BBL (Manhattan) · FISP filing by BIN · LANDMARKS point 40.80800, −73.96188</text>
-  <text class="s" x="60" y="588">compiled: tile 1_-6, record 8 — landmarkId 1, 40.9 m, 11 floors, style 1 (PREWAR_APT), roofKind 18, area 11,988 m²</text>
+  <text class="s" x="60" y="588">compiled: tile 1_-6, record 8 — landmarkId 1, 40.9 m, 11 floors, style 1 (PREWAR_APT), roofKind 18, area 2,997 m²</text>
   <text class="s" x="60" y="608">USD: /Tile/Buildings/B0008 — buildingId 8, floors 11, style 1, landmarkId 1; name only in src/shared/landmarkSpec.js</text>
   <path class="thin" d="M 60 624 L 1140 624"/>
   <!-- road row -->

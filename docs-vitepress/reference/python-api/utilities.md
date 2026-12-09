@@ -18,7 +18,9 @@ t.transform_point(valdrada.Vector3D(1, 0, 0))          # body -> world
 t.inverse_transform_point(p)                            # world -> body
 
 K = valdrada.util.camera_intrinsics(1280, 720, 90)      # 3x3 pinhole K
-u, v, depth = valdrada.util.project_point(p, camera, 1280, 720, 90)
+hit = valdrada.util.project_point(p, camera, 1280, 720, 90)
+if hit is not None:                                     # None when the point is behind the camera
+    u, v, depth = hit
 box = valdrada.util.project_bbox(
     actor.get_transform(), actor.bounding_box, camera, 1280, 720, 90)
 
@@ -104,7 +106,8 @@ For `bitdepth=16`, samples must already be big-endian. Rows are top-down, with f
 
 | Exception | Raised by | Meaning |
 |---|---|---|
-| `ImportError` | `draw_boxes_rgb`, any numpy-backed helper | numpy is not installed: `"<method> needs numpy (pip install numpy)"` |
+| `ImportError` | `to_numpy()` and the other numpy-backed helpers | numpy is not installed: `"<method> needs numpy (pip install numpy)"` |
+| `ModuleNotFoundError` | `draw_boxes_rgb` | Imports numpy directly, so the message is Python's own (`No module named 'numpy'`); it is an `ImportError` subclass |
 | `ValueError` | `encode_png`, `write_png` | Unsupported channel count, or a data length that does not match the declared size |
 | `ValueError` | Any API call built from these objects | A non-finite float in a `Location`, `Transform`, `Vector3D` or plain float argument, named in the message before anything is sent |
 

@@ -11,12 +11,16 @@ export default withMermaid(defineConfig({
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
     ['meta', { name: 'theme-color', content: '#0b1119' }],
+    // the browser chrome follows the site's own light/dark switch (the `dark` class), not the OS preference
+    ['script', {}, "(function(){var m=document.querySelector('meta[name=\"theme-color\"]');if(!m)return;var d=document.documentElement;function s(){m.setAttribute('content',d.classList.contains('dark')?'#0b1119':'#ffffff')}new MutationObserver(s).observe(d,{attributes:true,attributeFilter:['class']});s()})()"],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:title', content: 'Valdrada' }],
     ['meta', { property: 'og:description', content: 'A digital twin simulator of New York City, with an Isaac Sim / Omniverse renderer.' }],
   ],
   // Tables sit in a bordered card that scrolls sideways instead of breaking the page (see .vd-table in the theme).
   markdown: {
+    // light code theme chosen for >= 4.5:1 token contrast on the page's #f3f5f8 code background
+    theme: { light: 'github-light-high-contrast', dark: 'github-dark' },
     config(md) {
       const plain = (tokens, i, options, _env, self) => self.renderToken(tokens, i, options)
       const open = md.renderer.rules.table_open || plain
@@ -42,7 +46,7 @@ export default withMermaid(defineConfig({
   "text": "Data",
   "items": [
    {
-    "text": "Data",
+    "text": "Overview",
     "link": "/data/"
    },
    {
@@ -74,7 +78,7 @@ export default withMermaid(defineConfig({
   "text": "Features",
   "items": [
    {
-    "text": "Features",
+    "text": "Overview",
     "link": "/features/"
    },
    {
@@ -162,7 +166,7 @@ export default withMermaid(defineConfig({
    "text": "Tutorials",
    "items": [
     {
-     "text": "Tutorials",
+     "text": "Overview",
      "link": "/tutorials/"
     },
     {
@@ -189,7 +193,7 @@ export default withMermaid(defineConfig({
    "text": "How-to guides",
    "items": [
     {
-     "text": "How-to guides",
+     "text": "Overview",
      "link": "/how-to/"
     },
     {
@@ -272,7 +276,7 @@ export default withMermaid(defineConfig({
    "text": "Reference",
    "items": [
     {
-     "text": "Reference",
+     "text": "Overview",
      "link": "/reference/"
     },
     {
@@ -367,7 +371,7 @@ export default withMermaid(defineConfig({
    "text": "Explanation",
    "items": [
     {
-     "text": "Explanation",
+     "text": "Overview",
      "link": "/explanation/"
     },
     {

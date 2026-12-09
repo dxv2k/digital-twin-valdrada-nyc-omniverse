@@ -6,8 +6,8 @@ kind: reference
 # Python API: Client and World
 
 `valdrada.Client` and `valdrada.World`: connect to a running server, own simulated time, and read or change the city.
-The package is 0.2.1, pure Python 3.8+; numpy is optional and only `to_numpy()`, `instance_ids()`, `mask()`, `.npy`
-depth and `draw_boxes_rgb` need it.
+The package is 0.2.1, pure Python 3.8+; numpy is optional and only `to_numpy()`, `instance_ids()`, `mask()`, `.npy` and
+`.png` depth and `draw_boxes_rgb` need it.
 
 ## Reference map
 
@@ -101,10 +101,10 @@ world.set_ambient_traffic(vehicles=620, walkers=520)
 | `get_map() -> Map` | A `Map` over the city loaded around the spectator; see [Map](/reference/python-api/map). |
 | `get_spectator() -> Spectator` | Actor id 1: the streaming centre and the window's view when no camera is attached. |
 | `get_blueprint_library() -> BlueprintLibrary` | Built on first call from the server, then fresh copies on each call; overrides made through an earlier library are not copied. Within one library, `find` returns the same object, so its `set_attribute` persists. |
-| `spawn_actor(blueprint, transform=None, attach_to=None) -> Actor` / `try_spawn_actor(...)` | Places an actor. Vehicles and walkers snap to the ground under `transform.location`; a sensor or controller with `attach_to` uses a relative transform. `try_spawn_actor` turns every `ValdradaError` into `None`. |
-| `get_actors(filter=None) -> ActorList` / `get_actor(id)` | `filter` is a glob on `type_id` with `*` as the only wildcard, e.g. `"vehicle.*"`; `get_actor` returns `None` on `no_such_actor`. |
+| `spawn_actor(blueprint, transform=None, attach_to=None) -> Actor` / `try_spawn_actor(...)` | Places an actor. Vehicles and walkers snap to the ground under `transform.location`; a sensor or controller with `attach_to` uses a relative transform. `try_spawn_actor` turns any `ValdradaError`, `ConnectionClosed` included, into `None`. |
+| `get_actors(filter=None) -> ActorList` / `get_actor(id)` | `filter` is a glob on `type_id` with `*` as the only wildcard, e.g. `"vehicle.*"`; `get_actor` returns `None` on any `ValdradaError`, not only `no_such_actor` (a dead connection included). |
 | `set_weather(weather)` / `get_weather() -> WeatherParameters` | Time of day and rain. The page draws rain; **UE5** and **Omniverse** parse it and leave the streets dry. |
-| `set_ambient_traffic(vehicles=None, walkers=None) -> dict` / `get_ambient_traffic()` | Background population kept around the spectator; defaults 620 vehicles and 520 walkers, `0` empties the streets. API actors are never counted or removed. Returns targets plus `vehicles_now` / `walkers_now`. |
+| `set_ambient_traffic(vehicles=None, walkers=None) -> dict` / `get_ambient_traffic() -> dict` | Background population kept around the spectator; defaults 620 vehicles and 520 walkers, `0` empties the streets. API actors are never counted or removed. `set_ambient_traffic` returns `{vehicles, walkers}`, the target counts now in force (`None` leaves a count unchanged); `get_ambient_traffic` returns the targets plus `vehicles_now` and `walkers_now`, the ambient actors currently alive. |
 | `get_traffic_light_state(heading) -> TrafficLightState` | Signal state for traffic travelling at that yaw in degrees; one 40 s cycle. Lenses are unlit in **UE5** and **Omniverse**; the query is simulation data. |
 | `get_semantic_classes() -> List[dict]` | Cached `[{id, name, rgb, isthing}]`, a 37-class Cityscapes-compatible table. |
 | `start_take(actor, name="api_take") -> dict` / `stop_take(path=None) -> dict` | Records a vehicle or walker and the view every tick, resampled to 30 fps. `stop_take` returns the take and writes it as JSON to `path`; it returns `{frames: 0}` when fewer than two frames were sampled. |
@@ -147,6 +147,27 @@ Presets are ready-made instances: `WeatherParameters.Day` (`"day", 0.0`), `.Gold
 Positions use the client's internal frame (**x east, y up, z south**); quaternions are camera rotation; `heading` is
 radians. The same JSON is replayed by `tools/ad/record.mjs` and the offline export; the Python API has no replayer.
 See [Actor track format](/reference/actor-tracks).
+
+### `valdrada.WorldSnapshot`
+
+Returned by `World.get_snapshot()`.
+
+| Name | Type | Meaning |
+|---|---|---|
+| `frame` | `int` | Frame the snapshot was taken at |
+| `timestamp` | `float` | Simulated seconds |
+| `len(snapshot)` | `int` | Number of actors |
+| `iter(snapshot)` | iterator of `dict` | Each `{id, type_id, transform, velocity}`; controllers are excluded |
+| `find(actor_id)` | `Optional[dict]` | One actor's entry, or `None` |
+
+### `valdrada.ActorList`
+
+A `list` subclass returned by `World.get_actors()`.
+
+| Name | Returns | Meaning |
+|---|---|---|
+| `filter(pattern)` | `ActorList` | Actors whose `type_id` matches the glob, via `fnmatch` |
+| `find(actor_id)` | `Actor` or `None` | The actor with that id |
 
 ## Blueprints
 

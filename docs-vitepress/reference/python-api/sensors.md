@@ -49,8 +49,8 @@ thread, before the producing tick returns.*
 | `min_pixels` | `30` | Smallest visible area, in pixels, that receives a label |
 | `exposure_mode` | `"auto"` | RGB only; `"manual"` uses the time of day's fixed exposure. Not served by the **browser**; served by **UE5** and **Omniverse** (M3) |
 | `exposure_compensation` | `0.0` | RGB only, EV; added to the camera's exposure. Same backend support as `exposure_mode` |
-| `render_mode` | `"raster"` | Advertised as `"raster"` or `"pathtrace"`, but dropped at spawn on every backend; the Python API cannot select the path tracer |
-| `samples_per_pixel` | `64` | Advertised path-tracer sample count; dropped with `render_mode` on every backend |
+| `render_mode` | `"raster"` | RGB only. Advertised as `"raster"` or `"pathtrace"`, but dropped at spawn on every backend; the Python API cannot select the path tracer |
+| `samples_per_pixel` | `64` | RGB only. Advertised path-tracer sample count; dropped with `render_mode` on every backend |
 
 Cameras with the same parent, relative transform, `fov` and image size share one capture per tick. The **primary**
 camera is the first listening RGB camera, else the first listening camera, else the first RGB camera, else the
@@ -74,7 +74,7 @@ request that can exhaust GPU memory, so run the ladder last in a session. `inter
 
 | call | what it does |
 |---|---|
-| `listen(callback) -> None` | Registers the callback and asks the server to start. The callback runs on the client transport's reader thread once per delivered frame, before the producing `tick()` returns. The first semantic-segmentation `listen` fills `SemanticSegmentationImage.classes` from `World.get_semantic_classes()` when empty. A user exception is printed and does not kill the connection. On the headless core with no attached renderer it raises `needs_renderer`. |
+| `listen(callback) -> None` | Registers the callback locally, then asks the server to start. The callback runs on the client transport's reader thread once per delivered frame, before the producing `tick()` returns. The first semantic-segmentation `listen` fills `SemanticSegmentationImage.classes` from `World.get_semantic_classes()` when empty. A user exception is printed and does not kill the connection. On the headless core with no attached renderer the server call raises `needs_renderer`; the local registration is not rolled back, so `is_listening` stays `True` and the callback stays registered until `stop()` or `destroy()`. |
 | `stop() -> None` | Asks the server to stop and removes the local listener |
 | `is_listening` | Read-only property: whether a callback is registered |
 | `destroy() -> bool` | Removes the listener, then destroys the actor |
@@ -121,7 +121,7 @@ row per failed sensor with `sensors` (`[id]`), `type_id`, `error`, `outputs`, `r
 | `Image` | `rgba8`, `rgb` | `raw_data` RGBA; `to_numpy() -> (H, W, 4) uint8`; `save_to_disk(path, alpha=False)` writes PNG, RGB or RGBA |
 | `SemanticSegmentationImage` | `class_u8`, `semantic` | Class attribute `classes` (`[{id, name, rgb, isthing}]`); `to_numpy() -> (H, W) uint8`; `colorize(classes=None) -> bytes` in the palette; `save_to_disk(path, colorize=True)` palette PNG, or raw ids as an 8-bit gray PNG |
 | `InstanceSegmentationImage` | `instance_rgba8`, `instance` | Inherits `BoundingBoxes` (`labels`, `camera`, `classes`, `filter`); `instance_ids() -> (H, W) uint32`, 0 for background and stuff; `mask(label_or_id) -> (H, W) bool`; `save_to_disk(path, labels=True)` writes the codes as an RGB PNG and the labels as JSON beside it |
-| `DepthImage` | `depth_f32`, `depth` | `depth_max` (`1000.0` here; **Omniverse** reports its `far`, 20000 m by default); `to_numpy() -> (H, W) float32`; `to_array() -> array.array('f')`; `save_to_disk(path)`: `.pfm` and `.npy` exact, `.png` 16-bit millimetres saturating at 65.535 m |
+| `DepthImage` | `depth_f32`, `depth` | `depth_max` (`1000.0` here; **Omniverse** reports its `far`, 20000 m by default); `to_numpy() -> (H, W) float32`; `to_array() -> array.array('f')`; `save_to_disk(path)`: `.pfm` and `.npy` exact, `.png` 16-bit millimetres saturating at 65.535 m; `.npy` and `.png` need numpy, and any other extension is written as the 16-bit PNG |
 | `BoundingBoxes` | `labels`, `bounding_boxes` | `labels: List[ObjectLabel]`; `camera`; `classes`; `filter(classes=None, min_area=0, actors_only=False)`; `to_dict()`; `save_to_disk(path)` JSON |
 
 Depths are float32 metres along the camera's view axis, rows top to bottom; sky is `depth_max`. `.pfm` is written with
@@ -189,7 +189,8 @@ both work, and creates parent directories. `save_to_disk` returns the written pa
 | `needs_renderer` | `Sensor.listen()`, `World.tick()` | No renderer serves the sensor group, or the chosen one lacks an output; `tick()` raises after served sensors delivered |
 | `internal` | Capture above the Omniverse size ceiling | Transient; stays in `last_tick` unless `raise_on_sensor_error=True` |
 | `renderer_timeout`, `renderer_exiting`, `renderer_gone` | `World.tick()` with `raise_on_sensor_error=True` | No answer in 180 s plus `spp × 1000` ms, shutdown, or disconnect |
-| `ImportError` | `to_numpy()`, `instance_ids()`, `mask()`, `.npy`/`.png` depth, `draw_boxes_rgb` | numpy is not installed: `"<method> needs numpy (pip install numpy)"` |
+| `ImportError` | `to_numpy()`, `instance_ids()`, `mask()`, `.npy`/`.png` depth | numpy is not installed: `"<method> needs numpy (pip install numpy)"` |
+| `ModuleNotFoundError` | `draw_boxes_rgb` | Imports numpy directly, so the message is Python's own (`No module named 'numpy'`); it is an `ImportError` subclass |
 | `ValueError` | `valdrada.png.encode_png` | Unsupported channel count, or data length not equal to `width·height·channels·bitdepth/8` |
 
 Codes, backend routing and the full `last_tick` row are in [Errors](/reference/errors) and

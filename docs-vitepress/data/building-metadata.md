@@ -51,7 +51,7 @@ address, a BIN, a BBL or a PLUTO building class. The raw fields and the counts a
 
 The record is exactly 44 bytes: `start` u32, `len` u16, `landmarkId` i16, `baseY` f32, `height` f32, `floors` u8,
 `style` u8, `r/g/b` u8, `roofKind` u8, `flags` u8, `lit` u8, `floorH` f32, `winW` f32, `storeH` f32, `blind` u32,
-`area` u16, `colorVar` u8, `frontIdx` u8. The writer is `compile.mjs:2065-2089`; the reader's dtype is
+`area` u16, `colorVar` u8, `frontIdx` u8. The writer is `compile.mjs:5842-5859`; the reader's dtype is
 `tile_to_usd.py:118-127`. `lit` is a per-building night-lighting seed, not an occupancy estimate.
 
 ## Use: what PLUTO knows and what the tile keeps
@@ -90,7 +90,10 @@ The block's facility classes, counted from the PLUTO join:
 | `P7` | museum | 2 | 8 `CIVIC_STONE` |
 | `P8` | library | 5 | 8 `CIVIC_STONE` |
 | `H8` | dormitory | 24 | 1 `PREWAR_APT` or 3 `MODERN_GLASS` |
-| `Z3` | post office | 4 | 8 `CIVIC_STONE` |
+| `Z3` | post office | 4 | 0 `TENEMENT` (≤ 60 m) or 3 `MODERN_GLASS` (> 60 m); `classify.mjs` has no `Z` case, so it takes the default branch |
+
+Styles in this table are the class branch of `classify.mjs`. A FISP wall material or an OSM `building:colour` can still
+override the style or the tint afterwards, so a particular building's byte can differ.
 
 ## The 24-tile block, measured
 
@@ -123,9 +126,16 @@ The block is the 5 × 5 ring around W 120th St and Amsterdam Ave less the absent
 | Tallest | 124.6 m, 34 floors | tile `4_-4`, record 251 |
 | Flat roofs | 5,630 | `roofKind & 7 == 0` |
 | Gabled / hipped / other roof shapes | 183 / 27 / 5 | `roofKind & 7` |
-| Rooftop tanks (DOB BINs) | 102 | `roofKind & 32` |
-| Solar roofs | 74 | `roofKind & 64` |
-| Green roofs | 110 | `roofKind & 128` |
+| Rooftop tanks (DOB BINs) | 199 | `roofKind & 32` |
+| Solar roofs | 145 | `roofKind & 64` |
+| Green roofs | 19 | `roofKind & 128` |
+
+Every row of this table, the facade styles below and the flag counts are recomputed by parsing the `bldg` section of the
+24 checked-in `t_*.bin` tiles (44-byte records, layout above) and applying the masks shown. The roof bits mean: shape
+`& 7`, membrane `& 24`, tank `& 32`, solar `& 64`, green `& 128`. The compiler sets the solar and green bits only on flat
+roofs (shape 0). The frontage-spec counts come from importing the seven loaded segment files in `client/src/city/fk/specs/`
+(`west`, `bid1`–`bid4`, `east`, `hpt`; the `_kit` test specs and specs marked `skip` are not counted) and testing each
+`comp` tile key against the block's 24 tiles.
 
 Facade styles in the same 5,845 records:
 
@@ -248,7 +258,7 @@ section reproduces `(tile, index)` exactly; adding it after the fact needs the s
 | **A. Compile-time sidecar** | 100 % BIN/BBL, 99.6 % class/address/owner, 1.42 % name | ~1 day of code plus one recompile; no new data |
 | **B. Spatial join to the live footprint, no recompile** | 5,617 / 5,845 = 96.1 % matched; 5,598 inherit a class; 81 inherit a name | 1–2 days for a one-off `buildings.json`; needs the Manhattan footprint export, absent from the checkout |
 | **C. OSM `name` + `amenity`/`shop`/`healthcare`** | unmeasured; high on commercial/civic corridors, low on residential | 2–4 days, ODbL |
-| **C. NYC Facilities Database / agency layers** | exact for public facilities: 6 police, 4 fire, 7 hospital, 34 school footprints in the block | ~1 day, NYC Open Data terms |
+| **D. NYC Facilities Database / agency layers** | exact for public facilities: 6 police, 4 fire, 7 hospital, 34 school footprints in the block | ~1 day, NYC Open Data terms |
 
 Option B is the only route that works without touching the compiler, and it still recovers a name for only 1.4 % of
 buildings. The class, address and owner, however, come back for 95.8 % of the compiled city.
@@ -259,12 +269,12 @@ buildings. The class, address and owner, however, come back for 95.8 % of the co
 |---|---:|---|
 | Footprint `NAME` | 84 of 5,900 (1.42 %); 81 recovered by the spatial join | the mapped building name, often blank |
 | `LANDMARKS` registry | 13 of 5,845 (0.22 %) | the building's public name (library, church, theater) |
-| `fk/specs/*.js` frontage specs | 153 specs, 151 distinct `tile:index` footprints | shopfront and address names on the 125th Street corridor, not necessarily the building's name |
+| `fk/specs/*.js` frontage specs | 163 specs, each keyed to a distinct `tile:index` footprint in the block (216 specs and 214 keyed footprints across all loaded files, which also cover tiles outside the block) | shopfront and address names, not necessarily the building's name |
 | OSM gap-fill `name` | unmeasured, and dropped | a mapped name; the compile keeps it in memory and never writes it |
 | PLUTO `address` | 99.5 %, and dropped | a street address, not a name |
 | `client/public/data/landmarks.json` | 59 names citywide, 5 in the block | a far-LOD geometry sidecar, not a per-building query |
 
-The 153 frontage specs are the largest hand-authored name set, but they describe shopfronts: “Nelson Cleaners”,
+The 163 frontage specs in the block are the largest hand-authored name set, but they describe shopfronts: “Nelson Cleaners”,
 “Good Health Family Pharmacy”, “Harlem Fresh Market”. They answer “what is on the ground floor?” better than “what is
 this building?”.
 
@@ -287,9 +297,9 @@ four non-zero `landmarkId`s: 1, 2, 3 and −14. That is the whole name surface i
 
 | Source | Licence | Notice |
 |---|---|---|
-| NYC Open Data (footprints, PLUTO, FISP, CSCL, trees, hydrants, parks, …) | NYC Open Data terms of use; public domain | none required, courtesy attribution |
+| NYC Open Data (footprints, PLUTO, FISP, CSCL, trees, hydrants, parks, …) | NYC Open Data terms of use; no use restrictions | none required, courtesy attribution |
 | New York State data (MTA entrances, NYSERDA solar) | NYS open data terms | none required |
-| OpenStreetMap (colours, gap-fill, campus, Central Park, 125th St, marinas) | ODbL 1.0 | “© OpenStreetMap contributors”; share-alike on a derived database |
+| OpenStreetMap (colours, gap-fill, campus, Central Park, 125th St, marinas) | ODbL 1.0 | “© OpenStreetMap contributors, ODbL 1.0” with a link to [openstreetmap.org/copyright](https://www.openstreetmap.org/copyright); share-alike on a derived database |
 | USGS 3DEP, NAIP; NOAA ENC; FHWA MUTCD | public domain | none |
 | CARLA models | CC BY 4.0 | “CARLA Simulator (carla.org), CC BY 4.0” |
 | 100STYLE clips | CC BY 4.0 | “100STYLE dataset, Mason, Starke and Komura (2022), CC BY 4.0” |

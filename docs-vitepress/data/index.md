@@ -18,7 +18,7 @@ footprint becomes a building record, and where most of the record's context is d
 
 <div class="vd-stats">
 <div class="vd-stat"><b>1,085,937</b><span>building records in 3,532 near tiles</span></div>
-<div class="vd-stat"><b>19</b><span>NYC and New York State datasets in the city tables</span></div>
+<div class="vd-stat"><b>19</b><span>NYC and NYS dataset rows in Data sources (one row bundles 7 planimetric layers)</span></div>
 <div class="vd-stat"><b>5,845</b><span>buildings in the 24-tile research block</span></div>
 <div class="vd-stat"><b>13</b><span>of them carry a landmark name</span></div>
 <div class="vd-stat"><b>84</b><span>raw footprint NAME fields in the block (1.4 %)</span></div>

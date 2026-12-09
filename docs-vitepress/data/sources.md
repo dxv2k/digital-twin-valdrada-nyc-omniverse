@@ -28,7 +28,7 @@ tax lot.*
 
 ## NYC Open Data
 
-Socrata, `data.cityofnewyork.us`; public domain under the NYC Open Data terms of use.
+Socrata, `data.cityofnewyork.us`; the NYC Open Data terms of use place no restrictions on use.
 
 | Dataset | ID | Cache file | What we use | Where it lands |
 |---|---|---|---|---|
@@ -72,7 +72,7 @@ ODbL 1.0, © OpenStreetMap contributors. Attribution is required on any distribu
 | **Hedges, planted beds, scrub** | Overpass via `client/tools/ar35/veg/osm_vg37.mjs` | `src/world/vg37Data.js` | `barrier=hedge`, `landuse=flowerbed`, `natural=scrub` outlines in Central Park, Columbia and Gantry Plaza | runtime walker/bench exclusion and vegetation placement; no tile and no USD |
 | **Docks and marinas** | Geofabrik `new-york-latest.osm.pbf` through `tools/pipeline/marinas/extract_docks.py` | `osm_docks.json` → `public/data/marinas/marinas.json` | `man_made=pier` lines and areas, `floating`, `leisure=marina`, mooring points | runtime marina kit (`src/city/marinaKit.js`); no tile and no USD |
 | **Bridge landings and Gateway parkland** | Main OSM API `map` calls via `tools/pipeline/fetch_osm_extras.mjs` | `osm_extras/`, `osm_landings.json`, `osm_gateway.json` | four New Jersey bridge alignments and their shore; Gateway units with their land cover | landing terrain and bridge geometry in `terrain`/`roads`; Gateway cover laid as `grass` and trees in the tile |
-| **Backdrop extracts of New Jersey, New York and Connecticut** | Geofabrik `.osm.pbf`, md5-checked, plus OSM land polygons | `backdrop/osm/*.osm.pbf`, `backdrop/coast/` | buildings and parts, land use, water, piers, roads, railways, waterways, runways, trees; the city's administrative line | far LoD chunks `BD<lv>_<i>_<j>.bin` outside the repository, not near tiles and not USD |
+| **Backdrop extracts of New Jersey, New York and Connecticut** | Geofabrik `.osm.pbf`, md5-checked, plus OSM land polygons (osmdata.openstreetmap.de) and Microsoft Global ML Building Footprints (ODbL 1.0) | `backdrop/osm/*.osm.pbf`, `backdrop/coast/`, `backdrop/footprints/` | buildings and parts, land use, water, piers, roads, railways, waterways, runways, trees; the city's administrative line; footprints no OSM building covers | far LoD chunks `BD<lv>_<i>_<j>.bin` outside the repository, not near tiles and not USD; the chunks are ODbL |
 
 ## Research inventories, elevation and federal standards
 
@@ -101,7 +101,7 @@ ODbL 1.0, © OpenStreetMap contributors. Attribution is required on any distribu
 | `src/shared/landmarkSpec.js` | 96 landmark lat/lons, 4 style districts, read-time building overrides (wall, stone base, roof) | `bldg.landmarkId` (positive = replace, negative = decorate); USD `landmarkId`; the name stays in the JS registry, not in the tile |
 | `BRIDGE_DEFS` in `tools/pipeline/compile.mjs` | per-bridge type, clearance and tower parameters; alignments come from CSCL | `roads` and bridge meshes; USD road prims |
 | `EXTRA_LAWNS` in `compile.mjs` | private Columbia grounds absent from Parks data | `grass` soup |
-| `client/src/city/fk/specs/*.js` | 204 hand-authored 125th Street frontage specs, 198 of them keyed to a `tile:index` footprint | runtime facades and shop signs; `name` and `addr` are for authoring, not tile fields |
+| `client/src/city/fk/specs/*.js` | 216 hand-authored frontage specs loaded by the client (`west`, `bid1`–`bid4`, `east`, `hpt`), 214 of them keyed to a distinct `tile:index` footprint; counted by importing each file and skipping `skip: true` entries and the `_kit` test specs | runtime facades and shop signs; `name` and `addr` are for authoring, not tile fields |
 | Palettes and probabilities in `classify.mjs` | fallback facade appearance where no FISP or OSM colour exists | `bldg.style`, `bldg.r/g/b`, `bldg.flags` |
 
 ## Assets and textures

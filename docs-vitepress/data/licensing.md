@@ -28,9 +28,11 @@ Release builds spell `client/public/…` as `Content/…`; the table uses the re
 | Source code | everything in the repository not listed below | MIT (`LICENSE`) | keep the notice |
 | Documentation, figures and original media | `docs/`, the READMEs, `docs/assets/figures/`, `client/public/luts/` | CC BY 4.0 | attribution |
 | Compiled city: tiles, derived data, sky-occlusion bake | `client/public/tiles/`, `client/public/data/`, `client/public/textures/cityao.*` | ODbL 1.0 | contains OpenStreetMap data; share-alike, attribution |
+| Backdrop chunks (far levels outside the city) | `BD<lv>_<i>_<j>.bin`, built by `tools/lod/build_backdrop.mjs`; not in the repository and not near tiles | ODbL 1.0 | built from OpenStreetMap, OSM land polygons and Microsoft Global ML Building Footprints (ODbL); a published chunk set carries the same notice |
 | OSM-derived data modules | `client/src/city/cpLandData.js`, `cpFloraData.js`, `cpReliefData.js`, `cpLandmarks*.js`, `cpBethesdaKit.js`, `w125eData.js`, `w125wData.js`, `hptSignData.js`, `hptSignSouth.js`, `hptShoreData.js`, `bryantParkData.js`, `client/src/world/vg37Data.js` | ODbL 1.0 for the data; MIT for the code around it | each file's header carries the notice |
 | Vehicle and prop models | `client/public/models/carla/`, the CARLA-derived models in `client/public/models/fleet24/` | CC BY 4.0, CARLA Simulator | “CARLA Simulator (carla.org), CC BY 4.0” |
-| Vehicle bodies from Sketchfab | `fleet24/taxinv200.glb`, `boxtruck26_vh36.glb` | CC BY 4.0, memoov and mekanismo | see [Acknowledgements](/data/acknowledgements) |
+| Vehicle bodies from Sketchfab | `fleet24/taxinv200.glb`, `boxtruck26_vh36.glb` | CC BY 4.0: "Dhl delivery van" by memoov (Nissan NV200) and "Isuzu FFR" by mekanismo | author, title, licence and link in [Acknowledgements](/data/acknowledgements#_3d-models-and-animation); both modified |
+| Statue of Liberty | `models/landmarks/liberty_statue_l0.glb` to `_l3.glb` | CC BY 4.0, "Statue Of Liberty Bronze Model" by jerryfisher (Sketchfab, via Objaverse 1.0) | author, title and link in [Acknowledgements](/data/acknowledgements#_3d-models-and-animation); changes in `NOTICE_liberty.md` |
 | Original NYC buses, service and delivery vehicles, tree sets | `fleet24/` (`mtalfs`, `mtalfsa`, `mtalfsal`, `mtaxd40`, `mtaxd60`, `nypd`, `uspsllv`, `uspsngdv`, `dsny`, `schoolbus`, `stepvan`, `cargovan`, `boxtruck26`, `foodtruck`, `icecream`), `trees36/`, `bxtrees/`, Blender tree sets | CC BY 4.0, M. K. Turkcan; leaf and bark textures CC0 1.0 | attribution |
 | Bethesda Fountain figures | `models/cp33/bethesda/` | `angel.glb` CC BY 4.0, “Engel” by noe-3d.at; `cherub.glb` CC0 1.0, “Putto auf Fisch” by noe-3d.at | |
 | Central Park boulders | `models/cp33/rocks/` | CC0 1.0, Poly Haven scans | |
@@ -49,9 +51,9 @@ Release builds spell `client/public/…` as `Content/…`; the table uses the re
 
 | Source | What we use | Licence | What it obliges |
 |---|---|---|---|
-| NYC Open Data (Socrata) | footprints, PLUTO, FISP, CSCL, trees, hydrants, parks, boundaries, shelters, kiosks, racks, rail, planimetric, bus lanes | NYC Open Data terms of use; public domain | none; courtesy attribution |
+| NYC Open Data (Socrata) | footprints, PLUTO, FISP, CSCL, trees, hydrants, parks, boundaries, shelters, kiosks, racks, rail, planimetric, bus lanes | NYC Open Data terms of use (no use restrictions) | none; courtesy attribution |
 | New York State, `data.ny.gov` | MTA subway entrances, NYSERDA solar | NYS open data terms | none |
-| OpenStreetMap | building colours, gap-fill footprints, Columbia campus, Central Park, 125th Street, Hunters Point, Bryant Park, hedges, marinas, backdrop | **ODbL 1.0** | “© OpenStreetMap contributors”; a derived database published is ODbL |
+| OpenStreetMap | building colours, gap-fill footprints, Columbia campus, Central Park, 125th Street, Hunters Point, Bryant Park, hedges, marinas, backdrop | **ODbL 1.0** | “© OpenStreetMap contributors, ODbL 1.0”, linked to <https://www.openstreetmap.org/copyright>; a derived database published is ODbL |
 | USGS | 3DEP elevation, NAIP orthoimagery | public domain | none |
 | NOAA | Electronic Navigational Charts | public domain | none |
 | FHWA | MUTCD 2009 Figure 3B-24, Standard Alphabets Series C | public domain | none |
@@ -61,19 +63,33 @@ Release builds spell `client/public/…` as `Content/…`; the table uses the re
 | Sketchfab authors via Objaverse | bags, Statue of Liberty, NV200 and box-truck bodies | CC BY 4.0 (the models used) | author and model attribution |
 | Poly Haven, ambientCG | textures, HDRIs, boulders | CC0 1.0 | none |
 | Google Fonts | sign and display typefaces | SIL OFL 1.1; Apache 2.0 for Roboto Slab and Yellowtail | licence text with the files |
+| The Nature Conservancy (Treglia et al., 2016, Zenodo 1469674) | building identification numbers of green roofs, read into one roof bit; the cached file is not in the repository | the record's own terms of use, not an open licence: authors acknowledged as data contributors; sale, distribution or loan of the data itself needs the Conservancy's approval | credit Treglia et al. and The Nature Conservancy; the tiles carry a derived one-bit flag, not the footprints |
+| Roofpedia (Wu and Biljecki, 2021) | detected green and solar roofs, read into two roof bits; the cached file is not in the repository | code MIT; the data's licence is on its figshare record (doi:10.6084/m9.figshare.19314422) and is not recorded in the repository | cite the paper |
+| USFS and MRLC NLCD 2021 Tree Canopy Cover | percent cover for tree crowns on the Unreal backdrop packages | U.S. federal data, public domain | none; courtesy credit to USFS and MRLC |
+| OSM land polygons (osmdata.openstreetmap.de) and Geofabrik extracts | backdrop coastline, buildings, land use, roads, docks and marinas | **ODbL 1.0** | “© OpenStreetMap contributors, ODbL 1.0” |
+| Microsoft Global ML Building Footprints | backdrop footprints no OSM building covers | ODbL 1.0 | “Microsoft Global ML Building Footprints (ODbL)” |
 
 ## The compiled city
 
-The tiles combine NYC Open Data and New York State open data with OpenStreetMap data: building colours, footprints the
-city file lacks, the Columbia campus map, the elevated-rail alignments and the backdrop. The data modules listed above
-carry further OpenStreetMap data (Central Park, 125th Street, Hunters Point, Bryant Park, hedges and beds) into the
-client. A database derived from OpenStreetMap must be shared under the Open Database License, so the compiled city is
-released under **ODbL 1.0**. Redistributions and derived databases must carry “© OpenStreetMap contributors” and remain
-under the ODbL.
+The near tiles in `client/public/tiles/` combine NYC Open Data and New York State open data with OpenStreetMap data:
+building colours, footprints the city file lacks, the Columbia campus map and the elevated-rail alignments. The
+backdrop is not in them: its far chunks (`BD<lv>_<i>_<j>.bin`) are built outside the repository from OpenStreetMap
+extracts, OSM land polygons and Microsoft Global ML Building Footprints, and are ODbL as well. The data modules listed
+above carry further OpenStreetMap data (Central Park, 125th Street, Hunters Point, Bryant Park, hedges and beds) into
+the client. A database derived from OpenStreetMap must be shared under the Open Database License, so the compiled city
+is released under **ODbL 1.0**. Redistributions and derived databases must carry “© OpenStreetMap contributors, ODbL
+1.0” (with a link to <https://www.openstreetmap.org/copyright>) and remain under the ODbL.
 
-Images, videos and labels rendered from the compiled city are **Produced Works** under the ODbL. They may be licensed as
-the producer chooses, provided they carry “© OpenStreetMap contributors”. Where vehicles or pedestrians appear they must
-also carry “CARLA Simulator (carla.org), CC BY 4.0”. The MetaHuman notice still applies to the photoreal pedestrians.
+Images and video rendered from the compiled city are **Produced Works** under the ODbL. They may be licensed as the
+producer chooses, provided they carry “© OpenStreetMap contributors, ODbL 1.0” with a link to
+<https://www.openstreetmap.org/copyright>. Where vehicles or pedestrians appear they must also carry “CARLA Simulator
+(carla.org), CC BY 4.0”. The MetaHuman notice still applies to the photoreal pedestrians.
+
+Labels and other vector exports are not covered by that statement. Labels that carry per-object world `location`,
+`extent` or footprint geometry can let the OpenStreetMap-derived geometry be rebuilt, which makes the label set a
+possible Derived Database under the ODbL. Share such a dataset under the ODbL with the same attribution unless you have
+checked that it contains no OpenStreetMap-derived geometry. The compiled tiles mix NYC Open Data and OpenStreetMap
+geometry, so a box cannot be assumed to come from the unrestricted source.
 
 ## MetaHuman notice
 
@@ -138,8 +154,11 @@ constraint as well as a renderer design choice.
 |---|---|
 | code | MIT notice |
 | documentation and original media | CC BY 4.0 |
-| compiled city, derived databases, produced images of the city | “© OpenStreetMap contributors”, ODbL 1.0 |
+| compiled city, derived databases (including label or vector datasets that can rebuild its geometry) | “© OpenStreetMap contributors, ODbL 1.0”, linked to <https://www.openstreetmap.org/copyright>; share-alike |
+| produced images and video of the city | “© OpenStreetMap contributors, ODbL 1.0”, linked to <https://www.openstreetmap.org/copyright> |
 | CARLA-derived vehicles or pedestrians | “CARLA Simulator (carla.org), CC BY 4.0” |
+| NV200 taxi and box-truck bodies | CC BY 4.0, "Dhl delivery van" by memoov and "Isuzu FFR" by mekanismo, with the Sketchfab links in Acknowledgements |
+| Statue of Liberty | CC BY 4.0, "Statue Of Liberty Bronze Model" by jerryfisher, with the Sketchfab link in Acknowledgements |
 | Rocketbox walkers | MIT, Microsoft Rocketbox Avatar Library |
 | 100STYLE clips | “100STYLE dataset, Mason, Starke and Komura (2022), CC BY 4.0” |
 | MetaHuman-derived pedestrians | the attributions above plus Epic's MetaHuman terms |

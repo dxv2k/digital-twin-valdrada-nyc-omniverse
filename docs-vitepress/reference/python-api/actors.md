@@ -20,7 +20,7 @@ cab.destroy()                                # also destroys attached sensors an
 
 walker = world.spawn_actor(lib.find("walker.pedestrian.0007"), transform)
 ai = world.spawn_actor(lib.find("controller.ai.walker"), None, attach_to=walker)
-ai.go_to_location(valdrada.Location(120, 0, -40))   # walk over sidewalks and crosswalks
+ai.go_to_location(valdrada.Location(120, 40, 0))    # ENU: 120 m east, 40 m north; walk over sidewalks and crosswalks
 
 cam = world.spawn_actor(lib.find("sensor.camera.rgb"), relative, attach_to=cab)  # see Sensors
 ```
@@ -63,7 +63,7 @@ Base class for everything addressable by id, including the spectator (id 1).
 | `set_location(location) -> Transform` | Sets position and keeps the current rotation |
 | `get_velocity() -> Vector3D` | World-frame velocity, m/s |
 | `get_speed() -> float` | `get_velocity().length()`, m/s |
-| `set_target_velocity(velocity) -> Vector3D` | Sets a target velocity and returns the resulting one; on a vehicle with autopilot on it raises `autopilot`; on a walker it sets direction and speed and cancels any route |
+| `set_target_velocity(velocity) -> Vector3D` | Sets a target velocity and returns the actor's **current** velocity at the time of the call, not the target; the target takes effect on later steps. On a vehicle with autopilot on it raises `autopilot`; on a walker it sets direction and speed and cancels any route |
 | `destroy() -> bool` | Destroys attached sensors and controllers first; a second call returns `False`; the spectator returns `False` but marks its Python object dead |
 
 Actors compare equal and hash by `id`.
@@ -153,7 +153,7 @@ removes the listener and then the actor. Camera attributes, data classes and ren
 
 | Code or exception | Raised by | Meaning |
 |---|---|---|
-| `no_such_actor` | Any actor call | The id is not in the API actor table; `World.get_actor` turns it into `None` |
+| `no_such_actor` | Any actor call | The id is not in the API actor table; `World.get_actor` turns every `ValdradaError`, this one included, into `None` |
 | `wrong_actor_type` | `apply_control`, controller methods, `follow`, `start_take` | The actor is not the kind the call needs |
 | `autopilot` | `apply_control`, `set_target_velocity` | The vehicle's autopilot is on; call `set_autopilot(False)` first |
 | `off_road` | `set_autopilot(True)` | More than 12 m from a lane the vehicle may drive |

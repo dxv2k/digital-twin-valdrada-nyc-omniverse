@@ -9,12 +9,12 @@ Valdrada is developed and maintained by Mehmet Kerem Turkcan. If you use Valdrad
 with it, please cite Valdrada itself:
 
 ```bibtex
-@software{turkcan2026valdrada,
-  author  = {Turkcan, Mehmet Kerem},
-  title   = {{Valdrada}: a real-data, real-time digital twin of New York City},
-  year    = {2026},
-  version = {0.7.1},
-  url     = {https://github.com/mkturkcan/valdrada}
+@misc{turkcan2026valdrada,
+  author       = {Turkcan, Mehmet Kerem},
+  title        = {{Valdrada}: a real-data, real-time digital twin of New York City},
+  year         = {2026},
+  howpublished = {Software, version 0.7.1},
+  url          = {https://github.com/mkturkcan/valdrada}
 }
 ```
 
@@ -80,7 +80,8 @@ as it is in the repository, not as it should be.
 :::
 
 Imagery rendered from the compiled city must carry the attributions listed under
-[Acknowledgements](/data/acknowledgements), in particular “© OpenStreetMap contributors” and, where CARLA assets appear,
+[Acknowledgements](/data/acknowledgements), in particular “© OpenStreetMap contributors, ODbL 1.0”
+(linked to <https://www.openstreetmap.org/copyright>) and, where CARLA assets appear,
 “CARLA Simulator (carla.org), CC BY 4.0”. The MetaHuman notice also applies if the photoreal pedestrian bank appears; see
 [Licensing](/data/licensing).
 

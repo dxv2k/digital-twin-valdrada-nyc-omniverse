@@ -110,7 +110,7 @@
   <text class="bad" x="408" y="610">name · address · owner · BIN · BBL</text>
   <text class="bad" x="408" y="628">building class · year built · land use</text>
   <text class="s" x="408" y="650">Class and year are read to choose style, flags, colour and roof, then dropped.</text>
-  <text class="m" x="408" y="676">client/tools/pipeline/compile.mjs:2065</text>
+  <text class="m" x="408" y="676">client/tools/pipeline/compile.mjs:5842-5859</text>
   <text class="m" x="408" y="694">tools/usd/tile_to_usd.py:118 BLDG_DTYPE</text>
 
   <path class="flow" d="M 758 290 L 802 290" marker-end="url(#a)"/>
