@@ -28,7 +28,7 @@ footprint becomes a building record, and where most of the record's context is d
 
 <div class="vd-cards">
 <a class="vd-card" href="/data/sources"><span class="vd-card__kicker">Provenance</span><span class="vd-card__title">Data sources</span><span class="vd-card__text">Every dataset and ID, the cache file, what we take and the tile, API or USD field it becomes.</span></a>
-<a class="vd-card" href="/data/building-metadata"><span class="vd-card__kicker">Buildings</span><span class="vd-card__title">Names and uses</span><span class="vd-card__text">What each building record knows, what it drops, and how BIN/BBL joins a name or a use back.</span></a>
+<a class="vd-card" href="/data/building-metadata"><span class="vd-card__kicker">Buildings</span><span class="vd-card__title">Names and uses</span><span class="vd-card__text">The name, use, BIN, BBL and address of 5,845 buildings: where they come from, how complete they are, and why the tile record has none.</span></a>
 <a class="vd-card" href="/data/licensing"><span class="vd-card__kicker">Terms</span><span class="vd-card__title">Licensing</span><span class="vd-card__text">MIT code, CC BY documentation, ODbL city, per-asset terms and the MetaHuman restriction.</span></a>
 <a class="vd-card" href="/data/acknowledgements"><span class="vd-card__kicker">Attribution</span><span class="vd-card__title">Acknowledgements</span><span class="vd-card__text">Every external source and the notice its licence requires in a release or a rendered image.</span></a>
 <a class="vd-card" href="/data/citation"><span class="vd-card__kicker">Credit</span><span class="vd-card__title">Citation</span><span class="vd-card__text">The BibTeX entry, the CFF record, and what imagery rendered from the city must carry.</span></a>

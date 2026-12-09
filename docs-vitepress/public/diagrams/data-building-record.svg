@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 860" width="1200" height="860" role="img" aria-labelledby="t d">
   <title id="t">What survives of a building's record</title>
-  <desc id="d">The raw footprint, PLUTO, FISP, OpenStreetMap and landmark inputs on the left; the 44-byte compiled building record in the middle with every field and byte offset; the tile, Python API and OpenUSD outputs on the right. Names, addresses, BIN and BBL do not enter the record; only a landmark id can recover a name.</desc>
+  <desc id="d">The raw footprint, PLUTO, FISP, OpenStreetMap and landmark inputs on the left; the 44-byte compiled building record in the middle with every field and byte offset; the tile, Python API and OpenUSD outputs on the right. Names, addresses, BIN and BBL do not enter the record; a sidecar keyed by tile and index keeps them, and only a landmark id names a building in the tile itself.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
@@ -28,7 +28,7 @@
 
   <rect class="bg" x="0" y="0" width="1200" height="860"/>
   <text class="h1" x="40" y="42">A building, from record to prim</text>
-  <text class="sub" x="40" y="68">The compiler joins four sources, then writes one fixed 44-byte record. Whatever has no byte in the last column cannot be recovered downstream.</text>
+  <text class="sub" x="40" y="68">The compiler joins four sources, then writes one fixed 44-byte record. What it drops is kept in a sidecar keyed by tile:index.</text>
 
   <!-- raw sources -->
   <rect class="src" x="40" y="96" width="300" height="388" rx="8"/>
@@ -130,10 +130,10 @@
   <text class="s" x="822" y="308">buildingId 8 · floors 11 · style 1</text>
   <text class="s" x="822" y="326">height 40.9 · area 2997 · landmarkId 1</text>
   <text class="s" x="822" y="344">wallFamily · floorH · storeH · roofMembrane</text>
-  <text class="s" x="822" y="362">no name, no use, no address</text>
+  <text class="s" x="822" y="362">valdrada:name/use/bin/bbl</text>
 
   <text class="k" x="822" y="396">Python API</text>
-  <text class="s" x="822" y="416">no building query, no building label</text>
+  <text class="s" x="822" y="416">get_buildings: name, use, BIN, BBL</text>
   <text class="s" x="822" y="434">semantic class building; instances are actors</text>
   <text class="s" x="822" y="452">Map exposes roads, lanes and junctions</text>
 
@@ -147,12 +147,12 @@
   <text class="s" x="822" y="618">PLUTO bldgclass picks the style:</text>
   <text class="m" x="822" y="638">Y2 police → style 8 CIVIC_STONE</text>
   <text class="m" x="822" y="656">I1 hospital → style 8 CIVIC_STONE</text>
-  <text class="bad" x="822" y="680">The tile cannot tell them apart.</text>
+  <text class="bad" x="822" y="680">The tile can't; the sidecar can.</text>
   <text class="m" x="822" y="700">classify.mjs:278</text>
 
   <!-- bottom answer -->
   <rect x="40" y="736" width="1120" height="92" rx="8" fill="#ffffff" stroke="#c7d2de"/>
   <text class="k" x="60" y="762">The short answer</text>
   <text class="s" x="60" y="784">For a building, the records hold a use class (PLUTO) and sometimes a name (OpenStreetMap, a landmark, or a 125th Street frontage spec).</text>
-  <text class="s" x="60" y="804">The compiled tile holds neither: it holds the look that class and height imply, plus a landmark id into a 96-entry registry. To recover a name or a use, join BIN/BBL at compile time.</text>
+  <text class="s" x="60" y="804">The compiled tile holds neither: it holds the look that class and height imply, plus a landmark id into a 96-entry registry. A sidecar keyed by tile:index holds them.</text>
 </svg>

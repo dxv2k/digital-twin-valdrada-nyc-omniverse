@@ -39,6 +39,11 @@ first; if you want the reasoning behind a step, follow the links into [Explanati
 - [How to get bounding boxes](/how-to/get-bounding-boxes) — visible and amodal boxes, occlusion, 3D boxes, COCO and
   KITTI exports.
 
+## Query the city
+
+- [How to find buildings by name and use](/how-to/query-buildings) — hospitals, schools and police stations, the building
+  nearest a point or under a depth pixel, and the same facts read back from a USD tile.
+
 ## Record data
 
 <div style="display:flex; gap:14px; flex-wrap:wrap; margin:10px 0 18px;">

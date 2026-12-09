@@ -21,10 +21,10 @@ tax lot.*
 | Stage | What it is | What it keeps | What it loses |
 |---|---|---|---|
 | Raw cache | one file per dataset under `data/raw/` | every fetched column, feature and geometry | nothing; it is the archive |
-| Compiled tile | `CTL1` binary, 512 m, 21 sections for `2_-6` | 44-byte building records, rings, road records, furniture, ground soups, road names | name, BIN, BBL, address, owner, building class, year, land use; see [what we know about each building](/data/building-metadata) |
+| Compiled tile | `CTL1` binary, 512 m, 21 sections for `2_-6` | 44-byte building records, rings, road records, furniture, ground soups, road names | no name, BIN, BBL, address, owner, building class, year or land use: these live in the building sidecar `client/public/data/buildings_meta.json`, joined to the tile by `(tile, index)`; see [what we know about each building](/data/building-metadata) |
 | Cell package | 128 m glTF + `cell.json` sidecar, content-addressed | kit instances, material ids, per-cell metadata | the same record context, baked into instances |
 | Runtime data | `client/public/data/*.json`, `gf38/*.bin` | overlays the tile does not carry: forestry, campus, marinas | nothing extra by construction; loaded by URL |
-| OpenUSD | `tile_to_usd.py` → `/Tile/...` | building and road attributes, materials, furniture instances | species, trunk diameter, BIN/BBL and names |
+| OpenUSD | `tile_to_usd.py` → `/Tile/...` | building and road attributes, materials, furniture instances | species, trunk diameter, owner, address and year; the building's name, class, use, BIN and BBL are the `valdrada:*` string attributes from the sidecar |
 
 ## NYC Open Data
 
@@ -32,8 +32,8 @@ Socrata, `data.cityofnewyork.us`; the NYC Open Data terms of use place no restri
 
 | Dataset | ID | Cache file | What we use | Where it lands |
 |---|---|---|---|---|
-| **Building Footprints (BUILDING)** | `5zhs-2jue` | `buildings_<boro>.geojson` | footprint ring, `height_roof` (ft), `ground_elevation`, `construction_year`, `bin`, `mappluto_bbl`, `name` (filled for 0.21 % citywide) | `bldgXZ` ring; `bldg.height`, `bldg.baseY`, `bldg.area`; USD `/Tile/Buildings/B####` `height`, `area`, `baseY`. `name`, `bin`, `mappluto_bbl` and `construction_year` are read at compile time and are not written |
-| **PLUTO** | `64uk-42ks` | `pluto_<boro>.csv` | `numfloors`, `yearbuilt`, `bldgclass`, `landuse`, `histdist`, `address`; also fetches `ownername`, `landmark`, `lotarea`, `bldgarea`, `unitsres`, `unitstotal`, `numbldgs`, `bldgfront`, `builtfar`, `zonedist1` | `bldg.floors`, `bldg.style`, `bldg.flags`, `bldg.storeH`, `bldg.roofKind`; USD `floors`, `style`, `flags`, `storeH`, `roofMembrane`. `yearbuilt`, `address`, `histdist` and the class string are read and dropped; `ownername`, `landmark` and the remaining fetched columns are never loaded into the compile map |
+| **Building Footprints (BUILDING)** | `5zhs-2jue` | `buildings_<boro>.geojson` | footprint ring, `height_roof` (ft), `ground_elevation`, `construction_year`, `bin`, `mappluto_bbl`, `name` (filled for 0.21 % citywide) | `bldgXZ` ring; `bldg.height`, `bldg.baseY`, `bldg.area`; USD `/Tile/Buildings/B####` `height`, `area`, `baseY`. `name`, `bin`, `mappluto_bbl` and `construction_year` are read at compile time and are not written to the tile; the building sidecar (`client/public/data/buildings_meta.json`) reads them from the city's own footprint layer and keeps them, see [what we know about each building](/data/building-metadata) |
+| **PLUTO** | `64uk-42ks` | `pluto_<boro>.csv` | `numfloors`, `yearbuilt`, `bldgclass`, `landuse`, `histdist`, `address`; also fetches `ownername`, `landmark`, `lotarea`, `bldgarea`, `unitsres`, `unitstotal`, `numbldgs`, `bldgfront`, `builtfar`, `zonedist1` | `bldg.floors`, `bldg.style`, `bldg.flags`, `bldg.storeH`, `bldg.roofKind`; USD `floors`, `style`, `flags`, `storeH`, `roofMembrane`. `yearbuilt`, `address`, `histdist` and the class string are read and dropped; `ownername`, `landmark` and the remaining fetched columns are never loaded into the compile map. The building sidecar re-joins `bldgclass`, `landuse`, `address` and `yearbuilt` from MapPLUTO by BBL and keeps them |
 | **DOB NOW: Safety – Facades Compliance Filings (FISP/LL11)** | `xubg-57si` | `fisp.csv` | `bin`, `exterior_wall_material_s_`, `exterior_wall_type_s_`, `filing_date`; latest filing per BIN wins | `bldg.style` and `bldg.r/g/b` through the real-wall override; USD `wallFamily`. The material token and filing date are not carried |
 | **Street Centerlines (CSCL)** | `inkn-q76z` | `streets_<boro>.geojson` | geometry, `streetwidth`, `number_travel_lanes`, `number_park_lanes`, `trafdir`, `posted_speed`, `bike_lane`, `rw_type`, `from/to_level_code`, names | `roadVerts`; `roads.start/len/rclass/oneway/width/lanes/park/level/speed/nameIdx`; `header.names[]`; `header.nodes` lane graph; ground soups for asphalt, sidewalks, lane paint; USD `/Tile/Roads/R####` `rclass`, `oneway`, `lanes`, `width`, `segId`, `roadName`, `level`; Python API `Map` waypoints |
 | **2015 Street Tree Census** | `uvpi-gqnh` | `trees_<boro>.csv` | `spc_common`, `tree_dbh`, lat/lon of living street trees | `furn` kind 1 (`Tree`), `p0` species archetype, `p1` trunk diameter, `p2` bit 0 = census tree; USD `/Tile/Furniture/K01_Tree` PointInstancer (species and diameter are not USD attributes) |
@@ -134,7 +134,7 @@ this repository. The file names, dataset IDs, field lists and destination code p
 
 ## Related
 
-- [What we know about each building](/data/building-metadata) — the join keys and what the tile drops.
+- [What we know about each building](/data/building-metadata) — the building sidecar, its sources and coverage, and what the tile drops.
 - [Licensing](/data/licensing) — the terms behind each row.
 - [Explanation: tile translation](/explanation/conversion/tiles) — the CTL1 sections in full.
 - [Reference: licensing and data](/reference/licensing-and-data) — the per-asset reference table.

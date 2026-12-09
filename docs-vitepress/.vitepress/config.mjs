@@ -217,6 +217,10 @@ export default withMermaid(defineConfig({
      "link": "/how-to/get-bounding-boxes"
     },
     {
+     "text": "Find buildings by name and use",
+     "link": "/how-to/query-buildings"
+    },
+    {
      "text": "Record a dataset",
      "link": "/how-to/record-a-dataset"
     },
