@@ -404,7 +404,7 @@ class World:
             kind = f" ({e['type_id']})" if e.get("type_id") else ""
             todo = f" needs {', '.join(e['outputs'])}" if e.get("outputs") else ""
             parts.append(f"sensor {sensor}{kind}{todo}: {e.get('message') or 'the capture failed'}")
-        raise SpatialTwinError(failed[0].get("error") or "needs_renderer", "; ".join(parts))
+        raise SpatialTwinError(failed[0].get("error") or "needs_renderer", "; ".join(parts), (self._client.host, self._client.port))
 
     def wait_until_loaded(self, timeout: float = 180.0) -> dict:
         """Render (without advancing time) until the tiles, buildings and landmarks around the spectator are in."""

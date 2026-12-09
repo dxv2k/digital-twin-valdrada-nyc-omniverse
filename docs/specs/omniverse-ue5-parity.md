@@ -452,7 +452,7 @@ that has the Omniverse client attached; no UE is involved.
 - **`e2e_api.py`** — `python3 ue_client/ValdradaUE/Tools/e2e_api.py --host 127.0.0.1 --port <core port> --out <dir>
   [--frames 60] [--actor-frames 200] [--only labels] [--core-log <core.log>]` (one group per `--only` value:
   `labels`, `actors`, `wheels`, or `lamps`). It imports
-  `PythonAPI/valdrada` from the source checkout, waits up to 900 s for `get_server_info().renderer`, sets a 20 Hz
+  `PythonAPI/spatialtwin` from the source checkout, waits up to 900 s for `get_server_info().renderer`, sets a 20 Hz
   synchronous world, and runs four groups: **labels** at W 120th St & Amsterdam (taxi on autopilot; RGB, semantic,
   instance, depth and bounding-box cameras at 1280×720, `amodal=4`; a second instance camera at 960×540; checks every
   row in its instance plane, row area inside its box, the API taxi named in the back camera's labels, road/sidewalk

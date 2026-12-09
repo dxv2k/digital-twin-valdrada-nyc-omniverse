@@ -2,7 +2,7 @@
 //
 // The CARLA-style server half: it runs the digital twin (the built Valdrada app, served from a content folder
 // through the privileged boundless:// scheme) in a GPU-accelerated Chromium window and exposes its API on a TCP port.
-// Clients (PythonAPI/valdrada) speak the framed JSON protocol in docs/api/protocol.md:
+// Clients (PythonAPI/spatialtwin) speak the framed JSON protocol in docs/api/protocol.md:
 //
 //   [u32 big-endian length N][u8 kind][N-1 payload bytes]      kind 1 = JSON (UTF-8), kind 2 = binary blob
 //

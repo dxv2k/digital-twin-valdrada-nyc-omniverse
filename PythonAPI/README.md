@@ -20,15 +20,21 @@ helpers.
 ## Install
 
 ```sh
-pip install dist/spatialtwin-0.3.0-py3-none-any.whl      # from a release
+pip install dist/spatialtwin-0.3.0-py3-none-any.whl      # from a release (the wheel in the release folder)
 pip install -e PythonAPI                                # from a source checkout
 ```
+
+The package is not published on PyPI: install the release wheel or the checkout. Upgrading from `valdrada` 0.2.x: run
+`pip uninstall valdrada` first, then install `spatialtwin` (a wheel install shares the `valdrada/` folder with the old
+package, so uninstalling it afterwards would delete the alias); editable installs need `pip install -e PythonAPI` again.
+Without installing, `uv run --with-editable /path/to/valdrada/PythonAPI --with numpy script.py` puts `spatialtwin` on the
+path of one run.
 
 ## Release notes
 
 ### 0.3.0
 
-The package is now `spatialtwin` (`import spatialtwin`; `pip install spatialtwin`). `import valdrada` keeps working as an
+The package is now `spatialtwin` (`import spatialtwin`; install the wheel or `pip install -e PythonAPI`, see Install). `import valdrada` keeps working as an
 alias that re-exports everything and emits one `DeprecationWarning`; `import boundless` is repointed to `spatialtwin` the
 same way. The error base class is `SpatialTwinError`; `ValdradaError` and `BoundlessError` are the same class.
 
@@ -83,7 +89,9 @@ print(world.get_map().get_junctions(center=here, radius=60)[0])
 ## Sensors need a renderer
 
 The core simulates and draws nothing; a renderer process (Omniverse, Unreal) attaches to the same address and serves the
-cameras. Start both with `tools/usd/omniverse/run_omniverse.py`, then in the script:
+cameras. Start both, whichever applies to you: from a source checkout `tools/usd/omniverse/run_omniverse.py` (Omniverse), from
+the packaged Unreal build `ValdradaUE.sh` (Windows: `ValdradaUE.ps1` or `.bat`; `--renderer-only --core-host H --port P` attaches
+it to a core that already runs), or on Windows the release's `Valdrada.exe`, which draws for itself. Then in the script:
 
 ```python
 client = spatialtwin.Client("127.0.0.1", 2000)

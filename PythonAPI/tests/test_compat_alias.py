@@ -77,6 +77,34 @@ class CompatAlias(unittest.TestCase):
         self.assertIs(_wildcard_match, spatialtwin.world._wildcard_match)
         self.assertEqual(KIND_JSON, spatialtwin.transport.KIND_JSON)
 
+    def test_stub_files_exist_for_ides_and_the_alias_is_still_the_real_module(self):
+        names = ("actors", "client", "geometry", "png", "sensor_data", "transport", "util", "world")
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            import valdrada
+            import boundless
+        for pkg in (valdrada, boundless):
+            for name in names:
+                path = os.path.join(ROOT, pkg.__name__, name + ".py")
+                self.assertTrue(os.path.isfile(path), path)
+                # what an IDE reads: a star re-export of the spatialtwin module, nothing else
+                with open(path, encoding="utf-8") as f:
+                    source = f.read()
+                self.assertIn(f"from spatialtwin.{name} import *", source)
+                ns = {}
+                exec(compile(source, path, "exec"), ns)
+                real = getattr(spatialtwin, name)
+                exported = [n for n in getattr(real, "__all__", None) or dir(real) if not n.startswith("_")]
+                self.assertTrue(exported)
+                for n in exported:
+                    self.assertIs(ns[n], getattr(real, n), f"{pkg.__name__}/{name}.py {n}")
+                # at run time the alias is the real module, never the stub file
+                self.assertIs(getattr(pkg, name), real)
+                self.assertIs(sys.modules[f"{pkg.__name__}.{name}"], real)
+        out, _ = run_isolated("import valdrada.world, spatialtwin.world\nprint(valdrada.world is spatialtwin.world, "
+                              "valdrada.world.__file__.endswith('spatialtwin/world.py'))")
+        self.assertEqual(out.split(), ["True", "True"])
+
     def test_error_aliases(self):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")

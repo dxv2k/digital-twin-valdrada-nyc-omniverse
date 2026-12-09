@@ -3,6 +3,9 @@
 Scripts written for valdrada keep working: this package imports spatialtwin, maps the old submodule names onto the new
 ones (valdrada.util, valdrada.png, ...) and keeps the old error class name, ValdradaError (the same class as
 spatialtwin.SpatialTwinError). Import spatialtwin instead.
+
+The submodule files next to this one (world.py, ...) are one-line re-exports for IDEs and type checkers; at run time the
+loop below puts the spatialtwin modules themselves into sys.modules, so `valdrada.world is spatialtwin.world`.
 """
 import importlib as _importlib
 import sys as _sys

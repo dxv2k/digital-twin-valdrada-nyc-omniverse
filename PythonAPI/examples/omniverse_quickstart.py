@@ -4,8 +4,9 @@ First start the core and the Omniverse renderer with ONE command (from the Valdr
 
     tools/usd/omniverse/run_omniverse.py             # prints the address this script uses, e.g. 127.0.0.1:2000
 
-Then, from outside the checkout's .venv (uv needs a readable tree):  cd /tmp &&
-    uv run --no-config --no-project --with numpy python /path/to/valdrada/PythonAPI/examples/omniverse_quickstart.py [--port 2000]
+Then run it from anywhere (the script finds the package in its own checkout; `uv run --with-editable "$REPO/PythonAPI"` gives
+the same package to a script of your own):
+    uv run --with-editable "$REPO/PythonAPI" --with numpy python "$REPO/PythonAPI/examples/omniverse_quickstart.py" [--port 2000]
 
 It writes rgb.png, depth.png (16-bit millimetres) and semantic.png (class colours) to --out (default _out/omniverse). The same script
 works unchanged with the Unreal renderer: only the process you start before it differs.

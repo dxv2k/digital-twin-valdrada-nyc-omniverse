@@ -93,12 +93,12 @@ is a standalone variant that captures rgb and semantic and stops the session.
 
 ## 3. Run the script
 
-In the same terminal, from `/tmp` (`uv` aborts inside this checkout because an ancestor `.venv` symlink is unreadable):
+In the same terminal. `--with-editable` puts the `spatialtwin` package from your checkout on the path for this run (the same
+line runs a script of your own, see below):
 
 ```bash
 export REPO=/path/to/valdrada
-cd /tmp
-uv run --no-config --no-project --with numpy python \
+uv run --with-editable "$REPO/PythonAPI" --with numpy python \
     "$REPO/tools/usd/omniverse/valdrada_omni/tutorial_first_frame.py"
 ```
 
@@ -110,7 +110,7 @@ camera at the same pose, ticks until that camera delivers a frame, waits for the
 connected  : core 0.1.0; renderer omniverse (rgb, semantic, instance, depth, labels)
 loaded     : True around junction 1022_-2910
 frame      : 4; 1280x720
-wrote      : /media/ubuntu_data/self-project/valdrada/out/tutorial-first-frame/rgb.png
+wrote      : /path/to/valdrada/out/tutorial-first-frame/rgb.png
 done       : in 11.4 s
 ```
 
@@ -120,10 +120,12 @@ back its first planes. In the recorded session that cost 47 s (it was the quicks
 the tiles on purpose: a renderer that has not captured yet can report itself busy, and waiting first would sit out the whole
 timeout. Do not stop the script while it waits.
 
-Your own scripts start with the same two lines the launcher's banner prints; the second one is what makes a script
-safe to start before the renderer is up:
+Your own scripts start with the same two lines the launcher's banner prints, after the import; the second one is what makes
+a script safe to start before the renderer is up. Run such a script with the same `uv run --with-editable` line as above:
 
 ```python
+import spatialtwin
+
 client = spatialtwin.Client("127.0.0.1", 2000)
 client.wait_for_renderer()     # blocks until Kit has attached; client.get_renderer_info() says what it serves
 ```
@@ -167,7 +169,7 @@ unchanged with any renderer that speaks the same protocol ([Rendering clients](/
 | the launcher exits 1 and prints a cause | the container died before it attached | the cause line names the fix; [Fix Kit hangs or crashes](/how-to/fix-kit-hangs-or-crashes) |
 | the script raises `needs_renderer` … `No renderer is attached` | the script ran before Kit attached | wait for the launcher to return, or put `client.wait_for_renderer()` first |
 | the script raises `no Valdrada server on 127.0.0.1:2000` | nothing runs on that port | `run_omniverse.py --status` |
-| `uv` aborts with a `.venv` error | script started inside the checkout | run it from `/tmp` |
+| your own script raises `ModuleNotFoundError: No module named 'spatialtwin'` | the package is not on that Python's path | run it with `uv run --with-editable "$REPO/PythonAPI" --with numpy python your_script.py`, or `pip install -e PythonAPI` once |
 
 ## What you did
 

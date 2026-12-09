@@ -28,11 +28,13 @@ class RendererInfo:
     tier: Optional[str] = None
     pending: Optional[int] = None               # streaming work it still has queued (0 = everything loaded)
     address: str = ""                           # the core's host:port this was read from
+    wanted: Optional[str] = None                # the name asked for with get_renderer_info(name=...), when it was not the one attached
+    others: Tuple[str, ...] = ()                # with `wanted`: the renderers that are attached instead
 
     @classmethod
-    def _from_core(cls, row: Optional[dict], address: str) -> "RendererInfo":
+    def _from_core(cls, row: Optional[dict], address: str, wanted: Optional[str] = None, rows: Tuple[dict, ...] = ()) -> "RendererInfo":
         if not row:
-            return cls("none", False, address=address)
+            return cls("none", False, address=address, wanted=wanted, others=tuple(_row_name(r) for r in rows) if wanted else ())
         if row.get("builtin"):   # the Electron server (Valdrada.exe) draws for itself: no renderer process to wait for
             return cls("builtin", True, gpu=row.get("gpu"), address=address)
         size = row.get("max_size")
@@ -41,6 +43,10 @@ class RendererInfo:
 
     def __str__(self) -> str:
         if not self.attached:
+            if self.wanted and self.others:
+                return f"no '{self.wanted}' renderer attached to {self.address} (attached: {', '.join(self.others)})"
+            if self.wanted:
+                return f"no '{self.wanted}' renderer attached to {self.address} (no renderer is attached)"
             return f"no renderer attached to {self.address}"
         if self.name == "builtin":
             return f"built-in renderer of the server at {self.address}" + (f" on {self.gpu}" if self.gpu else "")
@@ -49,17 +55,28 @@ class RendererInfo:
         return f"{self.name} {self.version or ''}{gpu} at {self.address}: serves {', '.join(self.outputs)}{size}".replace("  ", " ")
 
 
+def _is_builtin(info: dict) -> bool:
+    """Whether a server.info answer comes from the Electron server (Valdrada.exe), which draws for itself, rather than from the
+    headless core (`engine` "valdrada-core"). A server that reports no `engine` is told apart by its missing `renderer` key."""
+    engine = info.get("engine")
+    return engine == "valdrada" if engine is not None else "renderer" not in info
+
+
 def _renderer_rows(info: dict) -> list:
     """The attached renderers in a server.info answer. The headless core lists them under `renderer` (null when none); the
-    Electron server (Valdrada.exe) has no such key because it draws for itself."""
-    if "renderer" not in info:
+    Electron server (Valdrada.exe) has a built-in one."""
+    if _is_builtin(info):
         return [{"builtin": True, "gpu": info.get("gpu")}]
     return info.get("renderer") or []
 
 
+def _row_name(row: dict) -> str:
+    return str(row.get("renderer") or "builtin").lower()
+
+
 def _pick(rows: list, want: Optional[str]) -> Optional[dict]:
     """The first attached renderer, or the first one named `want` (lower case)."""
-    return next((r for r in rows if want is None or str(r.get("renderer") or "builtin").lower() == want), None)
+    return next((r for r in rows if want is None or _row_name(r) == want), None)
 
 
 class Client:
@@ -82,13 +99,15 @@ class Client:
             except OSError as e:
                 if time.time() > deadline:
                     raise ConnectionError(
-                        f"no Valdrada server on {host}:{port} after {timeout:.0f} s ({e}). Start the core (and the renderer) first: "
-                        f"from the Valdrada checkout, `tools/usd/omniverse/run_omniverse.py --port {port}` starts both and prints "
-                        f"the address to use; `tools/usd/omniverse/run_omniverse.py --status` shows what is running.") from e
+                        f"no Valdrada server on {host}:{port} after {timeout:.0f} s ({e}). Start one on that port:\n"
+                        f"  Source checkout, Omniverse: tools/usd/omniverse/run_omniverse.py --port {port} (core and renderer; --status shows what runs)\n"
+                        f"  Packaged Unreal: ValdradaUE.sh --port {port} (core and renderer; Windows: ValdradaUE.ps1 or ValdradaUE.bat)\n"
+                        f"  Windows release: Valdrada.exe --port {port} (core and renderer in one process)") from e
                 if not told and time.time() - started > 5.0:
                     told = True
                     print(f"spatialtwin: still waiting for a server on {host}:{port} ({e}); retrying for {timeout:.0f} s. "
-                          f"Is `tools/usd/omniverse/run_omniverse.py` (or the core) running on that port?", file=sys.stderr, flush=True)
+                          f"Is the Valdrada server (the Omniverse launcher, ValdradaUE or Valdrada.exe) running on that port?",
+                          file=sys.stderr, flush=True)
                 time.sleep(1.0)
         self._world: Optional[World] = None
 
@@ -109,52 +128,63 @@ class Client:
 
     def get_renderer_info(self, name: Optional[str] = None, timeout: Optional[float] = None) -> RendererInfo:
         """The renderer attached to the core: name ("omniverse", "unreal", or "none"), version, gpu, the outputs it serves
-        and its maximum image size. With `name`, the attached renderer of that name (else "none"), so a script can ask
-        for the one it started. Never waits for a renderer; `wait_for_renderer()` does."""
+        and its maximum image size. With `name`, the attached renderer of that name (else "none"; its text then says which
+        renderers are attached instead), so a script can ask for the one it started. Never waits for a renderer;
+        `wait_for_renderer()` does."""
         rows = _renderer_rows(self._transport.call("server.info", timeout=timeout))
         want = name.lower() if name else None
-        row = _pick(rows, want)
-        return RendererInfo._from_core(row, f"{self.host}:{self.port}")
+        return RendererInfo._from_core(_pick(rows, want), f"{self.host}:{self.port}", want, tuple(rows))
 
     def wait_for_renderer(self, timeout: float = 900.0, name: Optional[str] = None,
                           progress: Optional[Callable[[str], None]] = None) -> RendererInfo:
         """Block until a renderer (of that `name`, if given) is attached to the core, and return its RendererInfo.
 
         Omniverse's cold start takes 10-13 minutes (it opens the whole city stage first and attaches last), so the
-        default timeout is 15 minutes; a warm start is shorter. `progress`, if given, is
-        called with a status line every 15 s while waiting (`progress=print`). On timeout raises
-        `SpatialTwinError('needs_renderer', ...)` that says what to start and how. Works the same for every renderer."""
+        default timeout is 15 minutes; a warm start hardly shortens it. `progress`, if given, is called with a status
+        line at once and then every 15 s while waiting (`progress=print`). On timeout raises
+        `SpatialTwinError('needs_renderer', ...)` that says what to start and how. Fails at once, without waiting, when
+        a `name` was asked for but the server is the Windows release (Valdrada.exe), whose built-in renderer is the only
+        one it will ever have. Works the same for every renderer.
+
+        The returned info is a snapshot: a renderer that detaches right after this returns is not noticed here; the next
+        sensor call or `world.tick()` then raises `needs_renderer`."""
         started = time.time()
         deadline = started + timeout
-        next_note = started + 15.0
+        next_note = started
         attached = ""
+        want = name.lower() if name else None
         while True:
             try:
                 # the first call also waits for the world to finish loading (the core queues requests until then)
-                rows = _renderer_rows(self._transport.call("server.info", timeout=max(1.0, deadline - time.time())))
+                if progress is not None and time.time() >= next_note:   # before the call: it can block for minutes
+                    next_note = time.time() + 15.0
+                    progress(f"waiting for {name or 'a renderer'} to attach to {self.host}:{self.port} "
+                             f"({time.time() - started:.0f} s of {timeout:.0f} s{f'; attached: {attached}' if attached else ''})")
+                info = self._transport.call("server.info", timeout=max(1.0, deadline - time.time()))
+                rows = _renderer_rows(info)
             except TimeoutError:
                 rows = []
                 attached = "the core was still loading its world"
             else:
-                want = name.lower() if name else None
                 row = _pick(rows, want)
                 if row:
                     return RendererInfo._from_core(row, f"{self.host}:{self.port}")
-                attached = ", ".join(str(r.get("renderer") or "builtin") for r in rows)
+                attached = ", ".join(_row_name(r) for r in rows)
+                if want and _is_builtin(info):
+                    raise SpatialTwinError(
+                        "needs_renderer", f"the server at {self.host}:{self.port} is the Windows release (Valdrada.exe) with its built-in "
+                        f"renderer; no '{name}' renderer will attach to it. Drop name=, or connect to a headless core.")
             now = time.time()
             if now >= deadline:
                 break
-            if progress is not None and now >= next_note:
-                next_note = now + 15.0
-                progress(f"waiting for {name or 'a renderer'} to attach to {self.host}:{self.port} "
-                         f"({now - started:.0f} s of {timeout:.0f} s{f'; attached: {attached}' if attached else ''})")
             time.sleep(min(0.5, max(0.0, deadline - now)))
+        address = (self.host, self.port)
         wanted = f" (wanted '{name}')" if name else ""
         if attached and name and rows:
             raise SpatialTwinError("needs_renderer", f"renderer '{name}' did not attach to {self.host}:{self.port} within {timeout:.0f} s; "
-                                f"attached: {attached}. See client.get_renderer_info().")
+                                   f"attached: {attached}. See client.get_renderer_info().", address)
         raise SpatialTwinError("needs_renderer", f"no renderer{wanted} attached to {self.host}:{self.port} within {timeout:.0f} s"
-                            f"{f' ({attached})' if attached else ''}.")
+                               f"{f' ({attached})' if attached else ''}.", address)
 
     def wait_until_ready(self, timeout: float = 300.0) -> dict:
         """Block until the simulator page has booted (the first run compiles shaders: ~1-2 minutes)."""

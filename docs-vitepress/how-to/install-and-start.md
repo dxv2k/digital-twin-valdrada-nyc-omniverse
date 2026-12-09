@@ -101,15 +101,23 @@ harmless if the GPU check in step 3 names your GPU.
 
 Use the wheel from the release folder, or the source tree if you have a checkout. Both install the same pure-Python
 package; `numpy` is optional but needed for `to_numpy()`, `instance_ids()`, `mask()`, the depth PNG and the drawing helpers.
+`spatialtwin` is not on PyPI, so `pip install spatialtwin` does not work.
 
 ```bash
 pip install PythonAPI/dist/spatialtwin-0.3.0-py3-none-any.whl numpy   # release
 pip install -e PythonAPI numpy                                    # source checkout
 ```
 
+To run one script without installing anything, let uv put the checkout's package on the path for that run:
+
+```bash
+export REPO=/path/to/valdrada
+uv run --with-editable "$REPO/PythonAPI" --with numpy python your_script.py
+```
+
 From 0.3.0 the package and the wheel are `spatialtwin`. `import valdrada` still works and prints a
 `DeprecationWarning`; [How to migrate to spatialtwin](/how-to/migrate-to-spatialtwin) has the rename, what it leaves
-alone, and the before/after.
+alone, the upgrade steps for an installed `valdrada`, and the before/after.
 
 ## 3. Connect and wait for the renderer
 
@@ -122,10 +130,12 @@ print(client.get_server_info()["gpu"])
 ```
 
 `wait_for_renderer` prints something like `omniverse valdrada_omni 0.1.0 on NVIDIA GeForce RTX 3090 at 127.0.0.1:2000:
-serves rgb, depth, semantic, up to 3840x2160`. Pass `name="omniverse"` or `name="unreal"` to wait for a particular one.
-If none attaches in time it raises `SpatialTwinError('needs_renderer', …)` that says what to start. The GPU line must name a
-real GPU; if it contains `SwiftShader`, Chromium fell back to software rendering: a smoke test works, data collection does
-not.
+serves rgb, depth, semantic, up to 3840x2160`. Pass `name="omniverse"` or `name="unreal"` to wait for a particular one,
+and `progress=print` to see a line at once and every 15 s while it waits. Against `Valdrada.exe` it returns at once with
+the built-in renderer, and a `name=` there raises `needs_renderer` immediately instead of waiting. If none attaches in time
+it raises `SpatialTwinError('needs_renderer', …)` that says what to start for the address you connected to. The GPU line
+must name a real GPU; if it contains `SwiftShader`, Chromium fell back to software rendering: a smoke test works, data
+collection does not.
 
 ## 4. Check that the city is loaded
 
@@ -161,8 +171,8 @@ buildings should be means the tiles around the spectator have not streamed in.*
 | --- | --- | --- |
 | `ConnectionError: no Valdrada server on 127.0.0.1:2000` | nothing listens on that port, or the script uses another | start the server; `tools/usd/omniverse/run_omniverse.py --status` |
 | `ERROR cannot listen on 127.0.0.1:2000` | another process holds the port | another `--port`, or stop the old server; [port and uv errors](/how-to/fix-port-and-uv-errors) |
-| `needs_renderer` … `No renderer is attached` | the core is up, the renderer is not (yet) | `client.wait_for_renderer()`; start the renderer if it is not running |
-| `needs_renderer` … `serves … but not …` | the attached renderer does not serve that plane | `client.get_renderer_info().outputs` |
+| `needs_renderer: … sensor data needs a renderer client; this server is the headless core …` and `No renderer is attached to the core at 127.0.0.1:2000` | the core is up, the renderer is not (yet) | `client.wait_for_renderer()`; start the renderer if it is not running; the message lists the command for the address you used |
+| `needs_renderer` … `no attached renderer serves any of … (attached renderers serve …)` or `serves … but not …` | the attached renderer does not serve that plane | `client.get_renderer_info().outputs` |
 | `get_world()` takes minutes | cold start: shaders (server) or the city (core) | wait; the timings above are the normal range |
 | `run_omniverse.py` exits 2 | a known precondition failed (another Kit, busy GPU, port, exports) | its message names the fix; table in [Run the Omniverse renderer](/how-to/run-omniverse-renderer) |
 | the GPU line says `SwiftShader` | software rendering | fix the GPU/driver; frames from it are not usable for data |

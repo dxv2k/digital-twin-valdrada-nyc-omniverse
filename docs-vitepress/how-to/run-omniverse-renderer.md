@@ -28,7 +28,8 @@ port.** The renderer attaches last: Kit opens the whole city stage first, so for
 
 ## The path
 
-Run the commands from the repository root; the script itself needs only `numpy` for the depth PNG.
+Run steps 1 and 5 from the repository root. A script needs `numpy` only for the depth PNG, and `spatialtwin` on its path
+(step 4 shows how).
 
 1. **Start the core and the renderer with one command.**
 
@@ -60,6 +61,8 @@ Run the commands from the repository root; the script itself needs only `numpy` 
 2. **Connect and wait for the renderer.** The first two lines of every script:
 
    ```python
+   import spatialtwin
+
    client = spatialtwin.Client("127.0.0.1", 2000)
    print(client.wait_for_renderer(timeout=900))   # omniverse valdrada_omni 0.1.0 on <GPU> at 127.0.0.1:2000: serves rgb, semantic, instance, depth, labels, up to 3840x2160
    ```
@@ -71,10 +74,13 @@ Run the commands from the repository root; the script itself needs only `numpy` 
 3. **Spawn a camera and tick.** [`PythonAPI/examples/omniverse_quickstart.py`](https://github.com/mkturkcan/valdrada/blob/main/PythonAPI/examples/omniverse_quickstart.py)
    is the whole thing in about 40 commented lines: it spawns three cameras at one pose and ticks once.
 
-4. **Run it** from `/tmp` or any directory outside `/media/ubuntu_data` (`uv` aborts inside this checkout):
+4. **Run it.** `$REPO` is your checkout. `--with-editable` puts the `spatialtwin` package on the path for this run, so the
+   same line also runs a script of your own (one that starts with `import spatialtwin`); `pip install -e PythonAPI` once
+   does the same for plain `python`:
 
    ```bash
-   cd /tmp && uv run --no-config --no-project --with numpy python /path/to/valdrada/PythonAPI/examples/omniverse_quickstart.py --port 2000
+   export REPO=/path/to/valdrada
+   uv run --with-editable "$REPO/PythonAPI" --with numpy python "$REPO/PythonAPI/examples/omniverse_quickstart.py" --port 2000
    ```
 
    The first frame takes 47 s to 3 minutes (Kit compiles its materials on its first capture), the next ones about 0.2 s. It writes `rgb.png`, `depth.png` (16-bit millimetres) and `semantic.png` (class colours) to `_out/omniverse/`. Swap
@@ -121,7 +127,8 @@ strips are `gutter`, added by the core's ground fill.*
 The stage open dominates and does not shrink much with a warm shader cache (the run above used an existing cache volume);
 a new cache volume adds shader compilation on top, see [Fix Kit hangs or crashes](/how-to/fix-kit-hangs-or-crashes).
 
-The default `--timeout` of the launcher is 30 minutes; the script's `wait_for_renderer(timeout=900)` is 15 minutes.
+The default `--timeout` of the launcher is 30 minutes; the script's `wait_for_renderer(timeout=900)` is 15 minutes, and
+`wait_for_renderer(progress=print)` prints a line at once and every 15 s while it waits.
 Raise either if the machine is slower. Do not restart Kit while it is silent during the stage open: that is the long
 phase, and a restart loses it.
 
@@ -153,15 +160,15 @@ Exit **1** means it started but got no renderer: the container died (the cause a
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `needs_renderer` … `No renderer is attached to the core at 127.0.0.1:2000` | the core is up, the renderer is not (yet) | `run_omniverse.py --status`; if the container is `running`, wait: `client.wait_for_renderer()` blocks until it attaches |
-| `needs_renderer` … `serves rgb, depth, semantic but not instance` | a renderer is attached but does not serve that plane | `client.get_renderer_info().outputs`; use a plane it serves (see below) |
+| `needs_renderer: … sensor data needs a renderer client; this server is the headless core …` followed by `No renderer is attached to the core at 127.0.0.1:2000` | the core is up, the renderer is not (yet); the address is the one of the connection that failed | `run_omniverse.py --status`; if the container is `running`, wait: `client.wait_for_renderer()` blocks until it attaches |
+| `needs_renderer` … `no attached renderer serves any of instance, labels (attached renderers serve depth, rgb, semantic)` | a renderer is attached but serves none of the planes this sensor needs | `client.get_renderer_info().outputs`; use a plane it serves (see below) |
+| `needs_renderer` … `renderer 'omniverse' serves depth, rgb, semantic but not instance, labels` | the renderer answered the capture of a group that mixed this sensor with others, but cannot draw this sensor's planes | the same: `client.get_renderer_info().outputs` |
 | `ConnectionError: no Valdrada server on 127.0.0.1:2000` | the core is not running, or your script uses another port | `run_omniverse.py --status`; use the port the launcher printed |
 | `wait_for_renderer` times out | Kit is still opening the stage (cold cache), or the container died | `docker logs -f valdrada-omni-renderer`; on a cold cache raise `timeout=` |
 | the launcher prints `still starting … no news is normal` | Kit is opening the stage (the long, silent phase) | wait; [Fix Kit hangs or crashes](/how-to/fix-kit-hangs-or-crashes) if it passes the timings above |
 | the container exits at once | missing scene or exports, root-user guard, or a full GPU | the launcher prints the matching cause; the full list is [Fix Kit hangs or crashes](/how-to/fix-kit-hangs-or-crashes) |
 | `world.tick()` takes minutes the first time | Kit compiles its materials and builds the render product on the first capture | normal, 47 s to 3 min once; set `client.set_timeout(900)` (the default 120 s can expire); later ticks take ~0.2 s |
 | `world.wait_until_loaded()` returns `loaded: False` after its whole timeout | a renderer build that reports itself busy (`pending 1 (compiling 1)` in its log) until its first capture is done | tick once first, then `wait_until_loaded` (the scripts here do; it then returns in 0.1 s) |
-| `uv` aborts with a `.venv` error | script run from inside the checkout | run from `/tmp` ([port and uv errors](/how-to/fix-port-and-uv-errors)) |
 | Ctrl-C on the launcher | the launcher stops following; nothing is stopped | `--status`, then `--stop` |
 
 ## Know what is served

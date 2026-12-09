@@ -101,7 +101,7 @@ The core's walkable surface kinds are `sidewalk`, `path`, `brick`, `plaza`, `gra
 (`core/world/simTile.mjs:227`); walkers are generated on sidewalk offsets of the road graph
 (`client/src/sim/peds.js`). There is no indoor walk graph, no door portal, no floor polygon and no elevator/stair
 model. `Map.get_waypoint`, `get_spawn_points`, `get_junctions` and `get_surface` all answer from the outdoor lane and
-surface graph (`PythonAPI/valdrada/world.py:165-190`). There is no landmark API that could "enter" a building.
+surface graph (`PythonAPI/spatialtwin/world.py:165-190`). There is no landmark API that could "enter" a building.
 **[R]**
 
 ### 1.6 UE5 parity
@@ -510,7 +510,7 @@ threshold; for the demo it is invisible if the threshold is 0.15 m. **[R][I]**
 ### 4.6 API surface and labels
 
 **Current API.** `world.get_map()`, `map.get_waypoint`, `get_spawn_points`, `get_junctions`, `get_surface` are
-outdoor; there is no landmark or interior API (`PythonAPI/valdrada/world.py:165-190`). **[R]**
+outdoor; there is no landmark or interior API (`PythonAPI/spatialtwin/world.py:165-190`). **[R]**
 
 **Minimal additive surface for the demo (no core change):**
 
