@@ -11,14 +11,13 @@ instance code, and a code of 0 means background or a stuff class. Beside the pla
 block: one row per labelled object with its id, class, `actor_id`, visible box, area, truncation flag and, when known,
 3D pose. The plane and the rows are two views of the same object set; the id to join them is the row's `id`.
 
-::: warning Known bug: empty instance/labels after a camera pose change (Omniverse)
-On the Omniverse backend, a capture taken at a camera pose different from the previous capture's can return **0 label
-rows and an all-zero instance plane**, with no error (`world.tick()` returns normally). It reproduces with one camera
-group moving between captures and in a shipped example (`intersection_120_amsterdam.py`: 11 of 15 saved frames had no
-objects and black instance PNGs); the renderer reports every pixel of the plane as unmapped. The cause is under
-investigation (the uid-to-prim table cache goes stale when the frustum cull renumbers instances), tracked as F1 in
-`tools/usd/omniverse/valdrada_omni/README_conformance.md`. Until the fix lands, keep one camera pose per tick and check
-`instance_ids().max()` or `len(image.labels)` before trusting a frame.
+::: tip Fixed: empty instance/labels after a camera pose change (Omniverse)
+Until 2026-12-10 a capture at a camera pose different from the previous one could return 0 label rows and an all-zero
+instance plane with no error (`intersection_120_amsterdam.py`: 11 of 15 frames empty). The client's uid-to-prim table went
+stale between poses. It now rebuilds the table once when the plane has unmapped pixels, and re-steps if every pixel is
+still unmapped, so a frame is never delivered empty by this path. After the fix the same example has objects in all 15
+frames, and a three-pose check delivers all actor rows in 60 of 60 captures. Still worth checking `len(image.labels)` on a
+scene you expect to be non-empty.
 :::
 
 ![The rgb frame and its decoded instance plane from the M2 tutorial dataset run](/img/feat/instance-segmentation-pair.jpg)
