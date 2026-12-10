@@ -16,3 +16,6 @@ R Old FW old_walk walk "--speed 0.9 --headup 6"
 R Old ID old_idle idle "--seconds 8"
 R Neutral FW neutral_walk_fast walk "--speed 1.6 --headup 10"
 R Neutral FW neutral_walk_slow walk "--speed 1.0 --headup 10"
+# Run: one stride cycle of the fastest straight stretch of Rushed_FR (~2.7 m/s). The result, S100_rushed_run.anim.json, is kept in
+# tools/usd/walker_clips/ (not in the client bank): tools/usd/walkers_to_usd.py appends it to the gen2 clip table as s_rushed_run.
+R Rushed FR rushed_run run "--speed 3.0 --headup 6"

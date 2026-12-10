@@ -1,7 +1,7 @@
 // 100STYLE (Mason, Starke, Komura 2022; Zenodo 8127870; CC-BY 4.0) BVH -> CARLA GEN2 skeleton clips, written as
 // ueextract-style .anim.json (tracks by bone name, local rotations/translations in glTF space) so build_clips.mjs takes
 // them like any CARLA clip.
-//   node tools/assets/retarget_bvh.mjs <bvh> <outName> <walk|idle> [--speed 1.3] [--seconds 8] [--start f]
+//   node tools/assets/retarget_bvh.mjs <bvh> <outName> <walk|run|idle> [--speed 1.3] [--seconds 8] [--start f]
 //
 // Method: per mapped bone, rotations transfer as deltas from each side's NEUTRAL STANDING pose (mean global orientation
 // over 100STYLE's Neutral idle and over CARLA's AS_GEN2_idle): G_tgt = G_src * inv(G_srcNeutral) * G_tgtNeutral, which
@@ -10,6 +10,7 @@
 // Hips translation is scaled by the hips-height ratio. WALKS: one gait cycle (left toe-off to the next) from a straight
 // stretch of the take, at the cycle speed nearest --speed, made in-place (heading and forward travel removed), with
 // its end-to-start difference distributed over the cycle so it loops seamlessly; speed = distance / time.
+// RUNS (Neutral_FR) take the same cycle search as walks with a shorter minimum cycle (a run cycle is ~0.7 s).
 // IDLES: --seconds from the middle of the take (or --start), heading removed, loop-corrected the same way.
 // Fingers/eyes (not in the BVH) take a relaxed hand from CARLA's own walk clip.
 import fs from 'node:fs';
@@ -245,20 +246,37 @@ function heading(S) {
 const fps = 1 / B.dt;
 let f0, f1;
 const hipsXZ = (f) => { const p = bvhFrame(B, f)[sIdx.get('Hips')].p; return [p[0] * 0.01, p[2] * 0.01]; };
-if (kind === 'walk') {
-  // left-toe lift-offs: toe height rises through a threshold after contact
+if (kind === 'walk' || kind === 'run') {
+  // walks: left-toe lift-offs (toe height rises through a threshold after contact)
   const toeY = [];
   for (let f = 0; f < B.frames; f++) toeY.push(bvhFrame(B, f)[sIdx.get('LeftToe')].p[1]);
-  const minToe = Math.min(...toeY);
+  // walks: the take's lowest toe + 1.5 cm. Runs bounce the toe twice per stride, so a run cycle runs between consecutive
+  // forward-most positions of the left ankle relative to the hips (along the body heading), at least 0.45 s apart.
   const offs = [];
-  for (let f = 1; f < B.frames; f++) if (toeY[f - 1] <= minToe + 1.5 && toeY[f] > minToe + 1.5) offs.push(f);
+  if (kind === 'run') {
+    const reach = [];
+    for (let f = 0; f < B.frames; f++) {
+      const S0 = bvhFrame(B, f), h = S0[sIdx.get('Hips')].p, la = S0[sIdx.get('LeftAnkle')].p;
+      const yaw = heading(S0) * Math.PI / 180;
+      reach.push((la[0] - h[0]) * Math.sin(yaw) + (la[2] - h[2]) * Math.cos(yaw));
+    }
+    const hw = Math.round(0.2 * fps);
+    for (let f = hw; f < B.frames - hw; f++) {
+      let peak = true;
+      for (let k = -hw; k <= hw && peak; k++) if (reach[f + k] > reach[f]) peak = false;
+      if (peak && (!offs.length || f - offs[offs.length - 1] >= 0.45 * fps)) offs.push(f);
+    }
+  } else {
+    const minToe = Math.min(...toeY);
+    for (let f = 1; f < B.frames; f++) if (toeY[f - 1] <= minToe + 1.5 && toeY[f] > minToe + 1.5) offs.push(f);
+  }
   // candidate cycles between consecutive lift-offs: speed, straightness
   const want = opt('speed', 1.3);
   let best = null;
   for (let k = 0; k + 1 < offs.length; k++) {
     const a = offs[k], b = offs[k + 1];
     const n = b - a;
-    if (n < 0.7 * fps || n > 1.6 * fps) continue;
+    if (n < (kind === 'run' ? 0.4 : 0.7) * fps || n > 1.6 * fps) continue;
     const pa = hipsXZ(a), pb = hipsXZ(b);
     const dist = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
     const speed = dist / (n / fps);
@@ -294,7 +312,7 @@ for (let k = 0; k <= nOut; k++) {
   const t = k / nOut;
   const f = Math.min(B.frames - 1, Math.round(f0 + t * (f1 - f0)));
   const yaw = yaw0 + dyaw * t;
-  const origin = kind === 'walk' ? [pA[0] + (pB[0] - pA[0]) * t, pA[1] + (pB[1] - pA[1]) * t] : [pA[0], pA[1]];
+  const origin = kind !== 'idle' ? [pA[0] + (pB[0] - pA[0]) * t, pA[1] + (pB[1] - pA[1]) * t] : [pA[0], pA[1]];
   frames.push(retargetFrame(f, yaw, origin));
 }
 // loop correction: distribute (last -> first) difference over the cycle, then drop the duplicate last frame

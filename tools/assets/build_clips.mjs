@@ -32,8 +32,9 @@ const CLIPS = [
   { name: 'turnL_c', file: 'AS_cturnL02revG3', skel: 'gen3', kind: 'turnL' },
   { name: 'turnR_c', file: 'AS_cturnR03G3', skel: 'gen3', kind: 'turnR' },
   { name: 'idle_c', file: 'AS_idleAXz03_G3', skel: 'gen3', kind: 'idle' },
-  // 100STYLE retargets (tools/assets/retarget_bvh.mjs, CC-BY 4.0)
-  ...fs.readdirSync(ANIM).filter((f) => /^S100_.*.anim.json$/.test(f)).map((f) => { const n = f.replace('.anim.json', ''); return { name: n.replace(/^S100_/, 's_'), file: n, skel: 'gen2', kind: /_idle/.test(n) ? 'idle' : 'walk' }; }),
+  // 100STYLE retargets (tools/assets/retarget_bvh.mjs, CC-BY 4.0). Run retargets (S100_*_run) are not part of this bank:
+  // tools/usd/walkers_to_usd.py reads them from tools/usd/walker_clips/.
+  ...fs.readdirSync(ANIM).filter((f) => /^S100_.*.anim.json$/.test(f) && !/_run\.anim\.json$/.test(f)).map((f) => { const n = f.replace('.anim.json', ''); return { name: n.replace(/^S100_/, 's_'), file: n, skel: 'gen2', kind: /_idle/.test(n) ? 'idle' : 'walk' }; }),
 ];
 
 // ---- tiny math

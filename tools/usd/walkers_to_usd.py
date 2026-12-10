@@ -12,10 +12,11 @@ Writes, under out/usd/walkers/:
                               translations, scales, NO time samples) and two skinned meshes `/Walker/Body` and
                               `/Walker/Hair` (4 influences, textured UsdPreviewSurface looks from the variant's atlas
                               slices, PNG <= 1024). Front +X, feet on y=0 at the rest pose, metres, Y up.
-  clips.npz                   gen2 walk and idle clips resampled to uniform 30 fps, flat float32 arrays
+  clips.npz                   gen2 walk, idle and run clips resampled to uniform 30 fps, flat float32 arrays
                               rotations [frames, 66, 4] xyzw and translations [frames, 66, 3], a validity mask, per-clip
                               fps / natural speed / hips height, and per-body per-frame ground offsets (the vertical
-                              root translation that puts the lowest skinned sole point on y=0).
+                              root translation that puts the lowest skinned sole point on y=0). The run clip
+                              (`s_rushed_run`, kind `run`) comes from tools/usd/walker_clips/ (see RUN_DIR below).
   manifest.json               blueprint -> body/variant/layer, height and scale, hips height, style and clip names per
                               walk style, and the CARLA-variant substitution table.
   README.md                   the live-drive contract (attributes per tick, joint order, phase/pace -> frame, ground
@@ -27,10 +28,12 @@ tools/usd/peds_to_usd.py (the earlier static export); this script only changes t
 that a live client overwrites every tick, and clips as CPU arrays instead of baked UsdSkel time samples.
 """
 import argparse
+import glob
 import json
 import math
 import os
 import struct
+import re
 import subprocess
 import sys
 import tempfile
@@ -62,6 +65,13 @@ WS27 = {"s_neutral_walk": 80, "s_onphoneleft_walk": 4, "s_onphoneright_walk": 4,
 # can be cleared for dataset use (client/public/models/peds24/NOTICE.md, LICENSING.md). Their walk/idle roles map to
 # the 100STYLE neutral pair: walk_m/walk_f -> s_neutral_walk, idle_a/idle_b -> s_neutral_idle.
 CLIP_SOURCE = "S100_"
+# The peds24 bank holds no 100STYLE run clip (its only runs, run_f/run_g, are CARLA AS_* clips and so excluded above).
+# Unreal plays its run clip past 2.6 m/s (ValdradaCrowd.cpp:184); the same role is filled by a 100STYLE run retargeted
+# onto the gen2 skeleton by tools/assets/retarget_bvh.mjs (`run` kind: Rushed_FR.bvh, see retarget_all.sh) and kept as
+# <name>.anim.json under RUN_DIR (CC BY 4.0, same terms as the walk/idle clips). Every file there is appended to the
+# bank's gen2 clip table as an `s_<name>` clip of kind `run` (a stem ending `_run`); its natural speed is measured the way
+# tools/assets/build_clips.mjs measures it (stance foot on the reference body).
+RUN_DIR = os.path.join(HERE, "walker_clips")
 
 
 def log(*a):
@@ -135,10 +145,116 @@ def resample_clip(S, clip, fps=FPS):
             "q": q.astype(np.float32), "t": t.astype(np.float32), "valid": ok.astype(np.uint8)}
 
 
+def _fk_positions(S, q, t):
+    """Global joint positions [F, nb, 3] of local rotations q [F, nb, 4] (xyzw) and translations t [F, nb, 3]."""
+    nb = S["nb"]
+    gq, gp = np.empty_like(q), np.empty_like(t)
+    for b in range(nb):
+        p = S["parents"][b]
+        if p < 0:
+            gq[:, b], gp[:, b] = q[:, b], t[:, b]
+            continue
+        gp[:, b] = gp[:, p] + np.einsum("fij,fj->fi", pu.quat_mat(gq[:, p]), t[:, b])
+        gq[:, b] = pu.qmul(gq[:, p], q[:, b])
+        gq[:, b] /= np.linalg.norm(gq[:, b], axis=-1, keepdims=True)
+    return gp
+
+
+def measure_speed(S, d, fps, run=False):
+    """build_clips.mjs: a clip's natural ground speed (m/s) from its planted foot on the reference body, or 0.
+
+    d = raw rows [F, nb, 8] (quat xyzw, translation, valid). The body keeps its reference translations except the hips,
+    whose clip translation is scaled to the body's hips length; the lower foot is the planted one (within 2 cm of the
+    lower foot's height) and slides backward at the clip's ground speed. That test counts the swinging foot whenever it
+    is the lower one, which is harmless in a walk but dilutes a run's short stance to about half its speed (the bank's
+    CARLA run_f reads 1.24 m/s); with `run` a foot is planted while it is within 3 cm of its own lowest height in the
+    clip, and the planted feet's slides are averaged.
+    """
+    F, nb = d.shape[:2]
+    ref = next((B for B in S["bodies"] if B["height"] > 1.5), S["bodies"][0])
+    refT = np.asarray(ref["refT"], np.float64).reshape(nb, 3)
+    refR = np.asarray(ref["refR"], np.float64).reshape(nb, 4)
+    h = S["hips"]
+    q = np.where(d[..., 7:8] > 0.5, d[..., 0:4], refR[None]).astype(np.float64)
+    t = np.broadcast_to(refT, (F, nb, 3)).copy()
+    hips_scale = np.linalg.norm(refT[h]) / max(1e-3, float(np.linalg.norm(d[0, h, 4:7])))
+    t[:, h] = np.where(d[:, h, 7:8] > 0.5, d[:, h, 4:7] * hips_scale, refT[h])
+    G = _fk_positions(S, q, t)
+    feet = [next(i for i, n in enumerate(S["bones"]) if re.search(f"foot__{s}$", n)) for s in "LR"]
+    pos = np.stack([G[:, f] for f in feet], axis=1)          # [F, 2, 3]
+    vs = []
+    if run:
+        for foot in range(2):
+            low = pos[:, foot, 1].min()
+            for i in range(F):
+                j = (i + 1) % F
+                if pos[i, foot, 1] < low + 0.03 and pos[j, foot, 1] < low + 0.03:
+                    vs.append(((pos[j, foot, 0] - pos[i, foot, 0]) * fps, (pos[j, foot, 2] - pos[i, foot, 2]) * fps))
+    else:
+        for i in range(F):
+            j = (i + 1) % F
+            k = 0 if pos[i, 0, 1] < pos[i, 1, 1] else 1
+            if pos[i, k, 1] - pos[i].min(axis=0)[1] > 0.02:
+                continue
+            vs.append(((pos[j, k, 0] - pos[i, k, 0]) * fps, (pos[j, k, 2] - pos[i, k, 2]) * fps))
+    if not vs:
+        return 0.0
+    m = np.mean(vs, axis=0)
+    return float(math.hypot(m[0], m[1]))
+
+
+def add_run_clips(S, run_dir=RUN_DIR):
+    """Append every `<run_dir>/*_run.anim.json` (retarget_bvh.mjs output) to the gen2 clip table as an `s_*` run clip.
+
+    The rows are laid out as the peds24 bank's (clips_gen2.bin: quat, translation, valid per bone) and get the same
+    loop treatment Bank gives its loop clips (crowd.js fixLoop: the hips' horizontal path centred), so `resample_clip`
+    handles them like a walk. Returns the added clips' names.
+    """
+    added = []
+    for fn in sorted(glob.glob(os.path.join(run_dir, "*.anim.json"))):
+        stem = os.path.basename(fn)[:-len(".anim.json")]
+        if not stem.startswith(CLIP_SOURCE) or not stem.endswith("_run"):
+            raise SystemExit(f"{fn}: a run clip file is named S100_<style>_run.anim.json")
+        a = json.load(open(fn))
+        by_bone = {t["bone"]: t for t in a["tracks"]}
+        F = int(a["numFrames"])
+        d = np.zeros((F, S["nb"], 8), np.float32)
+        for b, name in enumerate(S["bones"]):
+            tr = by_bone.get(name)
+            if tr is None or not tr.get("r"):
+                continue
+            d[:, b, 0:4] = np.asarray(tr["r"], np.float32)
+            d[:, b, 4:7] = np.asarray(tr["t"], np.float32) if tr.get("t") else 0.0
+            d[:, b, 7] = 1.0
+        missing = int((d[0, :, 7] < 0.5).sum())
+        if missing:
+            raise SystemExit(f"{fn}: {missing} of {S['nb']} joints have no track")
+        fps = float(a["fps"])
+        speed = measure_speed(S, d, fps, run=True)
+        h = S["hips"]
+        hips_h = float(np.linalg.norm(d[:, h, 4:7], axis=-1).mean())
+        d[:, h, 4:6] -= d[:, h, 4:6].mean(axis=0)
+        name = "s_" + stem[len(CLIP_SOURCE):]
+        clip = {"name": name, "skeleton": S["name"], "kind": "run", "age": "child" if hips_h < 0.8 else "adult",
+                "hipsH": round(hips_h, 4), "frames": F, "fps": fps, "row": int(len(S["data"])), "loop": True,
+                "loopDup": False, "speed": round(speed, 3), "src": stem, "missingBones": 0}
+        S["data"] = np.concatenate([S["data"], d])
+        S["clips"].append(clip)
+        S["by"][name] = clip
+        added.append(name)
+    return added
+
+
 def clip_names(S):
-    """The walk/idle clips exported from the peds24 bank: 100STYLE (``S100_`` sources) only, never CARLA ``AS_*``."""
+    """The walk/idle/run clips exported from the gen2 clip table: 100STYLE (``S100_`` sources) only, never CARLA ``AS_*``."""
     return [c for c in S["clips"]
-            if c["kind"] in ("walk", "idle") and str(c.get("src") or "").startswith(CLIP_SOURCE)]
+            if c["kind"] in ("walk", "idle", "run") and str(c.get("src") or "").startswith(CLIP_SOURCE)]
+
+
+def export_run_for(P, clip_by):
+    """The body's run clip (Unreal: ``C.Anim[2]`` where the body has one), or None: the age's own, else an adult one."""
+    runs = [c for c in clip_by.values() if c["kind"] == "run"]
+    return next((c for c in runs if c["age"] == P["age"]), next((c for c in runs if c["age"] == "adult"), None))
 
 
 def export_clip_for(P, walking, speed, clip_by):
@@ -419,7 +535,7 @@ SOFTWARE.
 
 ## Motion clips (CC BY 4.0, 100STYLE)
 
-`clips.npz` contains only the 100STYLE walk and idle clips (`s_*`; every clip's `clips.json` source begins `S100_`).
+`clips.npz` contains only the 100STYLE walk, idle and run clips (`s_*`; every clip's `clips.json` source begins `S100_`).
 The 100STYLE dataset is by M. Mason, S. Starke and T. Komura, "Real-time style modelling of human locomotion via
 feature-wise transformations", Proceedings of the ACM on Computer Graphics and Interactive Techniques (2022), and is
 released under the Creative Commons Attribution 4.0 International licence (CC BY 4.0),
@@ -429,7 +545,8 @@ root turn, loop centring of the hips' horizontal path, per-body hips scaling and
 (`ground` in `clips.npz` and the 49 layer rest poses). The full licence text is at the URL above.
 
 The 100STYLE clips do not include child-proportioned locomotion; children are drawn with the adult neutral pair
-(`walk_f`/`walk_m` map to `s_neutral_walk`, `idle_b` to `s_neutral_idle`, as does `idle_a`).
+(`walk_f`/`walk_m` map to `s_neutral_walk`, `idle_b` to `s_neutral_idle`, as does `idle_a`) and the adult run
+`s_rushed_run`, which is the 100STYLE `Rushed_FR` take (forward run, one stride cycle) retargeted like the others.
 
 ## CARLA Simulator (CC BY 4.0) and MetaHuman terms — not redistributed here
 
@@ -463,6 +580,8 @@ def main():
     S = bank.skel["gen2"]
     if S["nb"] != 66:
         raise SystemExit(f"expected the 66-joint gen2 skeleton, got {S['nb']}")
+    if not add_run_clips(S):
+        raise SystemExit(f"no run clip under {RUN_DIR}")
     os.makedirs(args.out, exist_ok=True)
     rb = rb27_variants(bank)
     if len(rb) != N_RB27:
@@ -471,7 +590,7 @@ def main():
     log(f"  rb27    : {len(rb)} variants (walker.pedestrian.{FIRST_RB27:04d}..{FIRST_RB27 + len(rb) - 1:04d}), "
         f"gen2 {S['nb']} joints, {len(bank.rb27['bodies'])} bodies")
 
-    # ---- clips (walk + idle, resampled to uniform 30 fps)
+    # ---- clips (walk + idle + run, resampled to uniform 30 fps)
     clips = [resample_clip(S, c) for c in clip_names(S)]
     clip_by = {c["name"]: c for c in clips}
     if REST_CLIP not in clip_by:
@@ -481,7 +600,7 @@ def main():
     for c in clips:
         offsets.append(o)
         o += c["frames"]
-    log(f"clips     : {len(clips)} walk/idle gen2 clips -> {total_frames} frames at {FPS:g} fps "
+    log(f"clips     : {len(clips)} walk/idle/run gen2 clips -> {total_frames} frames at {FPS:g} fps "
         f"({', '.join(c['name'] for c in clips[:3])}, ...)")
 
     # ---- per-body geometry, soles and ground offsets
@@ -547,6 +666,8 @@ def main():
             e["layer_bytes"] = int(e.get("layerBytes", 0))
             e["walkClip"], e["idleClip"] = walk["name"], idle["name"]
             log(f"  layer {V['name']:28s} reused ({e['triangles']} tris)")
+        run = export_run_for(P, clip_by)
+        e["runClip"] = run["name"] if run else None
         entries[V["name"]] = e
 
     # ---- manifest
@@ -570,7 +691,7 @@ def main():
             "layer": e["layer"], "gender": V.get("gender"), "age": V.get("age"), "build": V.get("build"),
             "uniform": V.get("uniform"), "bodyHeight": B["height"], "scale": float(P["scale"]),
             "height": float(P["height"]), "hipsH": float(B["hipsH"]), "gaitK": float(P["gaitK"]),
-            "style": int(P["style"]), "walkClip": e["walkClip"], "idleClip": e["idleClip"],
+            "style": int(P["style"]), "walkClip": e["walkClip"], "idleClip": e["idleClip"], "runClip": e["runClip"],
             "restRootY": -float(e["restGround"]), "triangles": e["triangles"], "tris": e["tris"],
             "layerBytes": e["layer_bytes"], "lod": rec["lod"]}
     entries_by_blueprint = {}
@@ -695,7 +816,7 @@ MetaHuman terms) are never exported or drawn; a renderer substitutes a Rocketbox
 * @@NB@@ layers `<variant>.usda`, one per rb27 body reachable from `walker.pedestrian.0037..0085`
   (`variant index = 37 + rb27 index`), @@TMIN@@..@@TMAX@@ triangles each (budget 40 000; over-budget LOD0 bodies
   are index-only decimated with meshoptimizer as `peds_to_usd.py` does).
-* `clips.npz` (@@NPZ@@ MB): @@NC@@ 100STYLE walk/idle clips (`s_*` sources only; the CARLA `AS_*` clips were
+* `clips.npz` (@@NPZ@@ MB): @@NC@@ 100STYLE walk/idle/run clips (`s_*` sources only; the CARLA `AS_*` clips were
   removed, NOTICE.md), @@NF@@ frames at @@FPS@@ fps, plus per-body ground offsets.
 * `manifest.json`: blueprint -> body/variant/layer, height and scale, hips height, style and its walk/idle clips, the
   substitution table, the clip sources/licenses and the joint order.
@@ -733,7 +854,9 @@ Until the first record row for a walker, the layer's prototype scale is the fall
 
 The walker record (docs/specs/actor-tracks.md) gives `phase` [0,1), `hz`, `v`, `amp`, `pace`, `sxz`, `sy`; the add
 record gives the variant, outfit and tint. Per tick, pick a walk clip (walk while `amp > 0.5`, else the idle) from
-`manifest.byBody.<body>.walkClip` / `idleClip`, or from the style table, and write **only** `/Walker/Anim.rotations`
+`manifest.byBody.<body>.walkClip` / `idleClip`, or from the style table; a walker above 2.6 m/s plays the body's
+`runClip` instead of its walk clip (Unreal `ValdradaCrowd.cpp:184`; `runClip` is null where the body has none, and
+then the walk plays). Write **only** `/Walker/Anim.rotations`
 and `/Walker/Anim.translations` (66 values each); `scales` stays all ones. One rule governs the clip time: a per-slot
 clip clock, exactly `client/src/sim/crowd.js`'s `st.tA`.
 
@@ -743,7 +866,7 @@ clip clock, exactly `client/src/sim/crowd.js`'s `st.tA`.
      (`variant` is the add record's skin); a reused slot starts over the same way;
    * every state: `t += dt * fps * rate * (pace if walk else 1)` with `fps = 30`, `pace` = the record's `pace`
      (already / 10000), `gaitK = body.hipsH / 1.05008 * sy`, `rate = clamp(v / (clip.speed * gaitK), 0.5, 2.3)`
-     for a walk clip and `rate = 1` for an idle;
+     for a walk or run clip and `rate = 1` for an idle (`pace` scales walk clips only);
    * sample phase `= (t % clip.frames) / clip.frames`.
    Do **not** use the record's `phase` as clip time: the core's gait cycle is one per 1.43 m walked whatever the
    speed, while the exported loops cover their own (different) stride; reading `phase` directly slides the feet.
@@ -825,14 +948,17 @@ thing the procedural mode needs: the clip, scale and semantics rules are the sam
 * **What the source bank held.** `client/public/models/peds24/clips.json` has 42 exported gen2 walk/idle clips: four
   with CARLA `AS_*` sources (`walk_m` = `AS_male2_WalkCicle0E`, `walk_f` = `AS_Girl_walkCicle0C`, `idle_a` =
   `AS_GEN2_idle`, `idle_b` = `AS_Girl_IdleCicle0C`) plus the CARLA child set (`walk_c` = `AS_ShortWalkingG3`, ...);
-  every 100STYLE clip has an `S100_*` source.
+  every 100STYLE clip has an `S100_*` source. Its two run clips (`run_f`, `run_g`) are `AS_*` too, so the bank holds no
+  100STYLE run: `s_rushed_run` is retargeted from `Rushed_FR.bvh` by `tools/assets/retarget_bvh.mjs ... run` and kept in
+  `tools/usd/walker_clips/`, which this script appends to the gen2 clip table. Its `speed` is the planted-foot slide of
+  its stance phases on the reference body (the walk clips' lower-foot test reads a run at about half its speed).
 * **The doubt.** `LICENSING.md` credits "Pedestrian motion clips ... CC BY 4.0, 100STYLE" and separately flags the
   whole peds24 bank (bodies, `_MH` materials) for Epic's MetaHuman terms; `peds24/NOTICE.md` repeats the MetaHuman
   restriction on "animation curves" and the ban on using them to build/train datasets. The CARLA `AS_*` walk/idle
   clips' provenance (whether they are MetaHuman-derived animation) cannot be established from `clips.json`.
-* **Decision.** Remove the CARLA `AS_*` clips and export only the `S100_` 100STYLE clips (`clips.npz` has 38 clips).
+* **Decision.** Remove the CARLA `AS_*` clips and export only the `S100_` 100STYLE clips (`clips.npz` has 39 clips).
   The removed clips' walk/idle roles map to the 100STYLE neutral pair: `walk_m`/`walk_f` -> `s_neutral_walk`;
-  `idle_a`/`idle_b` -> `s_neutral_idle`. This is why no `walk_m`/`idle_a` appear in the manifest or the npz.
+  `idle_a`/`idle_b` -> `s_neutral_idle`; `run_f`/`run_g` -> `s_rushed_run`. This is why no `walk_m`/`idle_a`/`run_f` appear in the manifest or the npz.
 
 ## Verification (host, no Kit)
 
