@@ -173,6 +173,10 @@ def _label_row(rows, actor_id: int):
     return max(hits, key=lambda r: r.area) if hits else None
 
 
+from valdrada_omni import kit_dev  # noqa: E402
+kit_dev.install(globals())   # VALDRADA_KIT_DEV=1: the renderer helpers talk to the persistent Kit; otherwise a no-op
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=2080)
@@ -184,7 +188,7 @@ def main(argv=None) -> int:
     ap.add_argument("--renderer-timeout", type=float, default=3600.0)
     ap.add_argument("--load-timeout", type=float, default=300.0)
     ap.add_argument("--subframes", type=int, default=2)
-    ap.add_argument("--aa", choices=("default", "off", "taa"), default="off")
+    ap.add_argument("--aa", choices=("off", "taa", "fxaa", "dlss", "dlaa"), default="off")
     ap.add_argument("--dlss", type=int, choices=(0, 1, 2), default=0)
     ap.add_argument("--scene", default=None)
     ap.add_argument("--renderer-arg", action="append", default=[], help="extra kit_host argument (repeatable)")

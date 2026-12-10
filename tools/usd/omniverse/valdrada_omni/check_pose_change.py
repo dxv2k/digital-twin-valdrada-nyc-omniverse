@@ -93,6 +93,10 @@ def _ground(m, loc, fallback_z: float):
     return spatialtwin.Location(loc.x, loc.y, z)
 
 
+from valdrada_omni import kit_dev  # noqa: E402
+kit_dev.install(globals())   # VALDRADA_KIT_DEV=1: the renderer helpers talk to the persistent Kit; otherwise a no-op
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=2090)
@@ -111,7 +115,7 @@ def main(argv=None) -> int:
     ap.add_argument("--core-timeout", type=float, default=900.0)
     ap.add_argument("--renderer-timeout", type=float, default=3600.0)
     ap.add_argument("--load-timeout", type=float, default=300.0)
-    ap.add_argument("--aa", choices=("default", "off", "taa"), default="off")
+    ap.add_argument("--aa", choices=("off", "taa", "fxaa", "dlss", "dlaa"), default="off")
     ap.add_argument("--renderer-arg", action="append", default=[], help="extra kit_host argument (repeatable)")
     ap.add_argument("--cut-shift", type=float, default=150.0,
                     help="metres group 1 (cameras and actors) jumps across the avenue at --cut-tick, into a region no "

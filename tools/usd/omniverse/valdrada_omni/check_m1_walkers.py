@@ -110,7 +110,7 @@ def main(argv=None) -> int:
     ap.add_argument("--renderer-timeout", type=float, default=3600.0)
     ap.add_argument("--load-timeout", type=float, default=300.0)
     ap.add_argument("--subframes", type=int, default=2)
-    ap.add_argument("--aa", choices=("default", "off", "taa"), default="off")
+    ap.add_argument("--aa", choices=("off", "taa", "fxaa", "dlss", "dlaa"), default="off")
     ap.add_argument("--dlss", type=int, choices=(0, 1, 2), default=0)
     ap.add_argument("--scene", default=None)
     ap.add_argument("--renderer-arg", action="append", default=[], help="extra kit_host argument (repeatable)")

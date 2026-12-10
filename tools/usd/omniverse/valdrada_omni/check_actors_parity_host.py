@@ -11,7 +11,8 @@ Synthetic ATRK frame blocks go through the real `ActorTable`, `VehiclePool` (+ `
     (class car/truck/bus by the kind rule, key, actor id), written by the pose path, recycled through the freelist,
     hidden by the cull through the writer; lamps are not written to it;
   * the fleet glass override: every prototype Glass mesh binds the opaque dark glossy material, except the faces over a
-    lamp lens (a LampCovers subset bound to a cutout material); a lamp change writes only the roles whose level changed;
+    lamp lens (a LampCovers subset bound to a cutout material) unless that glass piece is a window (the boxtruck); the
+    Kit check's windshield and cabin faces (row 68's geometry); a lamp change is one write of the merged lens's values;
   * the lamp flash clock: blinkers 1.5 Hz at 50 % duty, sirens alternating red/blue at 2.3 Hz;
   * walkers: a missing body layer is a 0.42 x 1.72 m capsule with the pedestrian class and the ped key, sized by the
     record's sxz/sy, posed, recycled and labelled through the same `pose_for` the label builder reads; Rocketbox bodies are
@@ -267,19 +268,74 @@ def test_vehicles() -> None:
           and cover_sh.GetInput("opacity").Get() == 0.0 and cover_sh.GetInput("opacityThreshold").Get() == 0.5
           and 0 < len(faces) < len(tri) and top not in faces and family == UsdGeom.Tokens.nonOverlapping,
           f"{len(faces)} of {len(tri)} faces, family {family}, highest face {top} a cover: {top in faces}")
-    # lamp writes: only the roles whose level changed are written, into the edit layer's spec
+    # the glass check's geometry (row 68): the windshield faces and the cabin faces behind them, on the lincoln
+    from valdrada_omni.pools import _face_frames, cabin_faces, lamp_cover_faces, windshield_faces
+
+    lstage = Usd.Stage.Open(str(VEHICLES / "lincoln.usda"))
+    lroot = lstage.GetDefaultPrim()
+    shield = windshield_faces(lroot)
+    lcovers = lamp_cover_faces(lroot)
+    s_cen = np.concatenate([_face_frames(lroot.GetChild("Glass").GetChild(n))[0][np.asarray(f)] for n, f in shield.items()]) \
+        if shield else np.zeros((0, 3))
+    cabin = cabin_faces(lroot)
+    d_cen = {n: _face_frames(lroot.GetChild("BodyDetail").GetChild(n))[0] for n in cabin}
+    all_d = np.concatenate([_face_frames(m)[0] for m in lroot.GetChild("BodyDetail").GetChildren()])
+    front = all_d[np.argmax(all_d[:, 2])]                           # the foremost detail face (bumper/grille)
+    in_cabin = np.concatenate([d_cen[n][np.asarray(f)] for n, f in cabin.items()]) if cabin else np.zeros((0, 3))
+    seat = ((np.abs(in_cabin[:, 0]) < 0.6) & (in_cabin[:, 1] > 0.6) & (in_cabin[:, 1] < 1.2)
+            & (np.abs(in_cabin[:, 2]) < 0.8)).sum() if len(in_cabin) else 0
+    check("the glass check's windshield is the front glass above the hood, cover faces excluded; its cabin faces lie "
+          "behind it (seats, dash) and exclude the front bumper",
+          len(s_cen) > 20 and s_cen[:, 1].min() > 0.8 and s_cen[:, 2].min() > 0.0
+          and not any(set(int(i) for i in f) & set(int(i) for i in lcovers.get(n, [])) for n, f in shield.items())
+          and seat > 100 and not (np.abs(in_cabin - front).sum(axis=1) < 1e-9).any(),
+          f"{len(s_cen)} windshield faces (y {s_cen[:, 1].min():.2f}..{s_cen[:, 1].max():.2f} m, z "
+          f"{s_cen[:, 2].min():.2f}..{s_cen[:, 2].max():.2f} m); {len(in_cabin)} cabin faces, {seat} in the seat box"
+          if len(s_cen) else "no windshield faces")
+    # the boxtruck's Lamps/Head carries a sheet behind its windshield: the window cap keeps that windshield glass
+    # (one 2.9 m2 piece) out of the covers while its head and tail lamp covers stay cut out
+    from valdrada_omni.pools import LAMP_COVER_WINDOW_M2, _face_pieces
+
+    bstage = Usd.Stage.Open(str(VEHICLES / "boxtruck.usda"))
+    broot = bstage.GetDefaultPrim()
+    bcov = lamp_cover_faces(broot)
+    bmesh = broot.GetChild("Glass").GetChildren()[0]
+    b_cen, _bn, b_area = _face_frames(bmesh)
+    b_piece = _face_pieces(bmesh)
+    big = int(np.argmax(np.bincount(b_piece, weights=b_area)))
+    b_faces = np.asarray(bcov.get(bmesh.GetName(), []), dtype=np.int64)
+    check(f"a glass piece whose lamp-near faces exceed {LAMP_COVER_WINDOW_M2} m2 is a window, not a lamp cover "
+          "(boxtruck: the windshield stays glass, its lamp covers stay cut out)",
+          len(b_faces) and not (b_piece[b_faces] == big).any() and b_area[b_faces].sum() > 0.5
+          and b_cen[b_faces, 1].max() < 1.2,
+          f"{len(b_faces)} cover faces, {b_area[b_faces].sum():.2f} m2, highest {b_cen[b_faces, 1].max():.2f} m; "
+          f"largest piece {np.bincount(b_piece, weights=b_area)[big]:.2f} m2" if len(b_faces) else "no covers")
+    # lamp writes: the merged lens (LampLens, the role meshes hidden) takes one write per lamp change, into the edit
+    # layer's spec: the per-role values of the indexed uniform displayColor
     layer = stage.GetEditTarget().GetLayer()
     h = writer.handles(p23)
     writer.set_lamps(p23, 0)
     before = writer.writes
-    writer.set_lamps(p23, 4)                                       # brake: only the tail role changes
-    tail_attr, tail_colour = h.lamps["Tail"]
-    spec = layer.GetAttributeAtPath(tail_attr.GetPath())
-    tail_value = tuple(spec.default[0]) if spec is not None else None
-    check("a lamp change writes only the roles whose level changed (brake: the tail lens at full level)",
-          writer.writes - before == 1 and tail_value is not None
-          and np.allclose(tail_value, tail_colour, atol=1e-6) and h.lamp_mask == 4,
-          f"{writer.writes - before} writes, tail {tail_value} vs colour {tail_colour}")
+    writer.set_lamps(p23, 4)                                       # brake: the tail lens at full level
+    lens_prim = stage.GetPrimAtPath(f"{p23}/LampLens")
+    lens_pv = UsdGeom.PrimvarsAPI(lens_prim).GetPrimvar("displayColor") if lens_prim else None
+    lens = writer._lens.get(h.kind)
+    spec = layer.GetAttributeAtPath(h.lens.GetPath()) if h.lens is not None else None
+    _tail_attr, tail_colour = h.lamps["Tail"]
+    values = np.asarray(spec.default) if spec is not None else np.zeros((0, 3))
+    k_tail = lens.roles.index("Tail") if lens is not None and "Tail" in lens.roles else -1
+    bound = UsdShade.MaterialBindingAPI(lens_prim).ComputeBoundMaterial()[0] if lens_prim else None
+    check("a lamp change is one write of the merged lens's per-role values (brake: the tail at full level, the rest "
+          "off); the lens is the role meshes' faces, bound to the vehicle's Lamp material, which replace them",
+          writer.writes - before == 1 and k_tail >= 0 and np.allclose(values[k_tail], tail_colour, atol=1e-6)
+          and lens_pv.IsIndexed() and lens_pv.GetInterpolation() == UsdGeom.Tokens.uniform
+          and len(lens_pv.GetIndices()) == len(UsdGeom.Mesh(lens_prim).GetFaceVertexCountsAttr().Get())
+          and bound is not None and str(bound.GetPath()) == f"{p23}/Materials/Lamp"
+          and UsdGeom.Imageable(stage.GetPrimAtPath(f"{p23}/Lamps")).ComputeVisibility() == UsdGeom.Tokens.invisible
+          and UsdGeom.Imageable(lens_prim).ComputeVisibility() == UsdGeom.Tokens.inherited
+          and writer.read_lamp(p23, "Tail") == tuple(round(float(c), 4) for c in tail_colour) and h.lamp_mask == 4,
+          f"{writer.writes - before} writes, tail {values[k_tail] if k_tail >= 0 else None} vs colour {tail_colour}, "
+          f"roles {lens.roles if lens else None}, material {bound.GetPath() if bound else None}")
     # flash clock
     from valdrada_omni.writers import LAMP_BLINKL, LAMP_BLINKR, LAMP_SIREN, LAMP_SIREN_BLUE, LAMP_SIREN_RED
 

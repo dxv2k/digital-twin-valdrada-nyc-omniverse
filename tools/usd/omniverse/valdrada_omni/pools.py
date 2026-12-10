@@ -110,6 +110,11 @@ GLASS_ROUGHNESS = 0.04
 # A glass face whose centroid lies within this distance of a lamp lens point is a lamp cover (measured on the fleet: the
 # covers sit 0.3-4 cm in front of the lenses; windows are decimetres away from any lens).
 LAMP_COVER_M = 0.08
+# ...unless the covered faces of one connected glass piece add up to more than this: that piece is a window over a lens
+# mesh that is not a lamp. Measured on the fleet (out/usd/vehicles): the largest real cover piece is 0.66 m2 (the
+# firetruck's light bar); boxtruck's Lamps/Head carries a 2.77 m2 sheet just behind the windshield, which made 2.83 m2
+# of its windshield a cutout (the cab seen through it, the +6 % lit-surface mask and -0.25 EV of check_m3's view).
+LAMP_COVER_WINDOW_M2 = 1.0
 LAMP_COVER_MATERIAL = "/Sim/Looks/LampCoverCutout"
 
 
@@ -786,15 +791,17 @@ class VehiclePool:
         t_slots = t_write                                 # no per-slot pose loop: the arrays are the cull's input
 
         t = float(getattr(diff, "timestamp", 0.0) or 0.0)
+        flashed = self._flash_many(masks & 0xFF, t)
+        held = np.fromiter((s.lamps for s in active), dtype=np.int64, count=n)
+        todo = np.nonzero((flashed != held) & ~self._is_box)[0]      # a box has no lamp prims
         with Sdf.ChangeBlock():                             # one change notice for every lamp written this tick
-            for j, slot in enumerate(active):
-                if slot.box:
-                    continue                                # a box has no lamp prims
-                mask = self._flash(int(masks[j]) & 0xFF, t)
-                if mask != slot.lamps:
-                    self.writer.set_lamps(slot.path, mask)
-                    slot.lamps = mask
-                    self.stats["lamp_writes"] += 1
+            for j in todo.tolist():
+                slot = active[j]
+                mask = int(flashed[j])
+                self.writer.set_lamps(slot.path, mask)
+                slot.lamps = mask
+            self.stats["lamp_writes"] += len(todo)
+            t_set = time.perf_counter()                     # the writes; closing the block delivers the change notice
         t_end = time.perf_counter()
 
         rows_visible = int(visible_mask.sum())
@@ -809,6 +816,8 @@ class VehiclePool:
                           "write_ms": (t_write - t_filter) * 1000.0,
                           "slots_ms": (t_slots - t_write) * 1000.0,
                           "lamps_ms": (t_end - t_slots) * 1000.0,
+                          "lamps_set_ms": (t_set - t_slots) * 1000.0,
+                          "lamps_notice_ms": (t_end - t_set) * 1000.0,
                           "total_ms": (t_end - t_start) * 1000.0}
 
     def _write_shown(self, paths: Sequence[str]) -> None:
@@ -855,13 +864,17 @@ class VehiclePool:
         rest), so the pooled lamp state stays a pure function of the state's timestamp. The ATRK byte has one siren
         bit; the pool turns it into the internal red/blue phase bits the writer reads.
         """
-        if self.flash and mask & (LAMP_BLINKL | LAMP_BLINKR):
-            if (t * 1.5) % 1.0 < 0.5:
-                mask &= ~(LAMP_BLINKL | LAMP_BLINKR)
-        if mask & LAMP_SIREN:
-            mask &= ~LAMP_SIREN
-            mask |= LAMP_SIREN_RED if (t * 2.3) % 1.0 >= 0.5 else LAMP_SIREN_BLUE
-        return mask
+        return int(self._flash_many(np.array([mask], dtype=np.int64), t)[0])
+
+    def _flash_many(self, masks: np.ndarray, t: float) -> np.ndarray:
+        """`_flash` for an array of lamp bytes at one state time (the pool's per-tick lamp phase)."""
+        out = np.asarray(masks, dtype=np.int64).copy()
+        if self.flash and (t * 1.5) % 1.0 < 0.5:
+            out &= ~(LAMP_BLINKL | LAMP_BLINKR)
+        siren = (out & LAMP_SIREN) != 0
+        if siren.any():
+            out[siren] = (out[siren] & ~LAMP_SIREN) | (LAMP_SIREN_RED if (t * 2.3) % 1.0 >= 0.5 else LAMP_SIREN_BLUE)
+        return out
 
 
     # ---------------------------------------------------------------- view cull
@@ -978,7 +991,8 @@ def _ensure_api(prim: Usd.Prim, api: str) -> bool:
 
 def lamp_cover_faces(root: Usd.Prim) -> dict:
     """{glass mesh name: Vt.IntArray of its faces lying over a lamp lens} of a vehicle prototype (its root prim): a
-    face whose centroid is within LAMP_COVER_M of a lens point (vertex or face centroid) of any ``Lamps/*`` mesh."""
+    face whose centroid is within LAMP_COVER_M of a lens point (vertex or face centroid) of any ``Lamps/*`` mesh, in a
+    connected glass piece whose covered faces total at most LAMP_COVER_WINDOW_M2 (a larger one is a window)."""
     out: dict = {}
     lamps = root.GetChild("Lamps") if root else None
     glass = root.GetChild("Glass") if root else None
@@ -993,7 +1007,7 @@ def lamp_cover_faces(root: Usd.Prim) -> dict:
     for mesh in glass.GetChildren():
         if not mesh.IsA(UsdGeom.Mesh):
             continue
-        _pts, centroids = _face_points(mesh)
+        centroids, _nrm, area = _face_frames(mesh)
         near = np.zeros(len(centroids), dtype=bool)
         todo = np.nonzero(((centroids >= lo) & (centroids <= hi)).all(axis=1))[0]
         for start in range(0, len(todo), 1024):
@@ -1001,9 +1015,117 @@ def lamp_cover_faces(root: Usd.Prim) -> dict:
             c = centroids[rows]
             d2 = ((c ** 2).sum(axis=1)[:, None] + l2[None, :] - 2.0 * (c @ lens_pts.T)).min(axis=1)
             near[rows] = d2 <= LAMP_COVER_M ** 2
+        if not near.any():
+            continue
+        piece = _face_pieces(mesh)
+        covered = np.bincount(piece[near], weights=area[near], minlength=int(piece.max()) + 1)
+        near &= covered[piece] <= LAMP_COVER_WINDOW_M2
         if near.any():
             out[mesh.GetName()] = Vt.IntArray([int(i) for i in np.nonzero(near)[0]])
     return out
+
+
+def _face_pieces(prim: Usd.Prim) -> np.ndarray:
+    """Per face of a mesh, the label of its connected piece (faces sharing a vertex position, welded at 1 mm)."""
+    mesh = UsdGeom.Mesh(prim)
+    pts = np.asarray(mesh.GetPointsAttr().Get() or [], dtype=np.float64).reshape(-1, 3)
+    counts = np.asarray(mesh.GetFaceVertexCountsAttr().Get() or [], dtype=np.int64)
+    idx = np.asarray(mesh.GetFaceVertexIndicesAttr().Get() or [], dtype=np.int64)
+    if not len(counts):
+        return np.zeros(0, dtype=np.int64)
+    weld = np.unique(np.round(pts, 3), axis=0, return_inverse=True)[1].ravel()[idx]
+    parent = list(range(int(weld.max()) + 1))
+
+    def find(a: int) -> int:
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    starts = np.concatenate([[0], np.cumsum(counts)[:-1]])
+    for s, n in zip(starts.tolist(), counts.tolist()):
+        r0 = find(int(weld[s]))
+        for v in weld[s + 1:s + n].tolist():
+            r = find(v)
+            if r != r0:
+                parent[r] = r0
+    roots = np.array([find(int(weld[s])) for s in starts.tolist()], dtype=np.int64)
+    return np.unique(roots, return_inverse=True)[1].ravel()
+
+
+WINDSHIELD_MIN_FORWARD = 0.3   # a windshield face's outward normal leans forward (+z) and up at least this much
+CABIN_BEHIND_M = 0.03          # a cabin face lies at least this far behind the windshield's plane
+
+
+def windshield_faces(root: Usd.Prim) -> dict:
+    """{glass mesh name: Vt.IntArray} of a vehicle prototype's windshield: the glass faces (lamp covers excluded) of the
+    front half whose outward normal (away from the glass's centre) points forward (+z) and up. Parity row 68's check
+    measures the cabin through these faces."""
+    out: dict = {}
+    glass = root.GetChild("Glass") if root else None
+    if not glass:
+        return out
+    covers = lamp_cover_faces(root)
+    meshes = [m for m in glass.GetChildren() if m.IsA(UsdGeom.Mesh)]
+    geo = {m.GetName(): _face_frames(m) for m in meshes}
+    allc = np.concatenate([g[0] for g in geo.values()]) if geo else np.zeros((0, 3))
+    if not len(allc):
+        return out
+    centre = allc.mean(axis=0)
+    for name, (cen, nrm, _area) in geo.items():
+        nrm = np.where(((cen - centre) * nrm).sum(axis=1)[:, None] < 0.0, -nrm, nrm)     # outward
+        pick = ((cen[:, 2] > centre[2]) & (nrm[:, 2] > WINDSHIELD_MIN_FORWARD)
+                & (nrm[:, 1] > WINDSHIELD_MIN_FORWARD))
+        pick[np.asarray(covers.get(name, []), dtype=np.int64)] = False
+        if pick.any():
+            out[name] = Vt.IntArray([int(i) for i in np.nonzero(pick)[0]])
+    return out
+
+
+def cabin_faces(root: Usd.Prim) -> dict:
+    """{detail mesh name: Vt.IntArray} of the ``BodyDetail`` faces behind the windshield's plane (by CABIN_BEHIND_M) and
+    behind its front edge: everything the windshield shows when it is see-through (seats, dashboard, steering wheel), and
+    nothing that lies on or in front of it (wipers, hood, grille and bumper, which a steep plane would otherwise reach)."""
+    out: dict = {}
+    shield = windshield_faces(root)
+    detail = root.GetChild("BodyDetail") if root else None
+    if not shield or not detail:
+        return out
+    cs, ns, ws = [], [], []
+    for name, faces in shield.items():
+        cen, nrm, area = _face_frames(root.GetChild("Glass").GetChild(name))
+        idx = np.asarray(faces, dtype=np.int64)
+        cs.append(cen[idx])
+        ns.append(nrm[idx] * np.sign(nrm[idx, 2:3] + 1e-9))      # forward-facing
+        ws.append(area[idx])
+    cen, nrm, w = np.concatenate(cs), np.concatenate(ns), np.concatenate(ws)
+    c = (cen * w[:, None]).sum(axis=0) / max(w.sum(), 1e-12)
+    n = (nrm * w[:, None]).sum(axis=0)
+    n /= max(np.linalg.norm(n), 1e-12)
+    for mesh in detail.GetChildren():
+        if not mesh.IsA(UsdGeom.Mesh):
+            continue
+        dcen, _n, _a = _face_frames(mesh)
+        behind = (((dcen - c) @ n) < -CABIN_BEHIND_M) & (dcen[:, 2] < cen[:, 2].max())
+        if behind.any():
+            out[mesh.GetName()] = Vt.IntArray([int(i) for i in np.nonzero(behind)[0]])
+    return out
+
+
+def _face_frames(prim: Usd.Prim) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Per-face centroids, unit normals (from each face's first three vertices, winding as authored) and areas of a
+    mesh, in its stage's world frame (the prototype frame)."""
+    pts, centroids = _face_points(prim)
+    mesh = UsdGeom.Mesh(prim)
+    counts = np.asarray(mesh.GetFaceVertexCountsAttr().Get() or [], dtype=np.int64)
+    idx = np.asarray(mesh.GetFaceVertexIndicesAttr().Get() or [], dtype=np.int64)
+    if not len(counts):
+        return centroids, np.zeros((0, 3)), np.zeros(0)
+    starts = np.concatenate([[0], np.cumsum(counts)[:-1]])
+    a, b, c = pts[idx[starts]], pts[idx[starts + 1]], pts[idx[starts + 2]]
+    cross = np.cross(b - a, c - a)
+    norm = np.linalg.norm(cross, axis=1)
+    return centroids, cross / np.maximum(norm, 1e-12)[:, None], 0.5 * norm
 
 
 def _face_points(prim: Usd.Prim) -> tuple[np.ndarray, np.ndarray]:

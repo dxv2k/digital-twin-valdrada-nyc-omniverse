@@ -441,6 +441,19 @@ that could touch the night frame are the default aerial fog (0.8 % on the sky) a
 run a control (this host gave one Kit slot per run) so the cause is **unverified**; the night preset, `night.py` and the
 lamp/window gains are unchanged, and the lamp/beam/window checks all pass at their baseline numbers.
 
+**Resolution of that failing check (2026-12-10, `out/kitgate/`).** Control runs on the same stage found two separate causes.
+(1) The `high` tier wrote RTX values Kit 106.5 leaves unset (AO / GI sample counts, bounce counts, streaming budget; `maxMipCount` is 15, not
+16), which lowered the raw night median by 0.15 EV and made the meter raise the night EV (+0.09 against -0.06), brightening lamps and the mean.
+`kit_host.apply_quality` now writes nothing for `high`: night mean 33.2, dusk 35.8 (X2, 33 pass / 0 fail). The default aerial fog is not a
+cause (`--no-default-aerial`: night mean 34.8, the same as the failing 35.0). The night dome file was also channel-swapped by `sky_presets.py`
+(fixed in code, EXR regenerated 2026-12-10).
+(2) On later code the mean ordering failed again (day 59.1-59.5 / golden 47.7-48.3 / dusk 32.5-33.0 / night 33.3-34.1; metered day EV 0.32 against
+0.55) in three runs (S2, S1b, C1). `--no-glass` (new `kit_host` flag) restores 63.2 / 51.2 / 36.7 / 33.5 and day EV 0.61, so the vehicle-glass
+binding of `pools.py` (parity row 68) was lighting the day frame's lit surfaces about 0.22 EV more (the boxtruck's windshield was classed as a
+lamp cover and cut out); its fix was landed by the pools' owner after these runs and has **not** been re-measured on Kit. The multiview bar
+"no EV within 0.2 EV of its clamp" also fails in the same runs (`weather_time` dusk EV -1.32 against the -1.5 clamp) and is open with the mean
+ordering. `check_m3` now skips the replay stage with a reason when `sharp` is not resolvable.
+
 ### 8.5 Not reproducible / unchanged
 
 Cloud shadows and volumetric clouds (rows 43, 67): the clouds are pixels of the dome texture; RTX raster has no cloud actor

@@ -90,7 +90,7 @@
       <text x="624" y="221">--scene / --repo</text>
       <text x="624" y="242">--width / --height 1280x720</text>
       <text x="624" y="263">--subframes 2</text>
-      <text x="624" y="284">--aa default|off|taa</text>
+      <text x="624" y="284">--aa fxaa|off|taa|dlss|dlaa</text>
       <text x="624" y="305">--dlss 0|1|2</text>
       <text x="624" y="326">--state-every 100</text>
       <text x="624" y="347">--load-timeout 300</text>

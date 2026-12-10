@@ -496,6 +496,16 @@ def replay_look_stage(args, check, data, report_path: Path, cam_pos, basis) -> N
     except ImportError:
         check("replay_look: Pillow importable (run check_m3 with --with pillow)", False, "no PIL")
         return
+    # replay.mjs requires `sharp` from tools/assets (plus NODE_PATH): without it every run dies at start-up, which says
+    # nothing about the renderer. Probe the same resolution and skip, loudly, instead of failing five runs.
+    probe_env = {**os.environ, **({"NODE_PATH": args.node_path} if args.node_path else {})}
+    probe = subprocess.run(["node", "-e", "require('module').createRequire(process.argv[1])('sharp')",
+                            str(REPO / "tools" / "assets" / "package.json")], env=probe_env, capture_output=True, text=True)
+    if probe.returncode != 0:
+        check("replay_look: replay.mjs delivered its frames and every look key was applied", None,
+              "SKIPPED: the node module `sharp` is not installed under tools/assets and not on NODE_PATH; install it "
+              "(npm i sharp) or pass --node-path / $VALDRADA_NODE_PATH to a node_modules that has it")
+        return
     work = Path(tempfile.mkdtemp(prefix="m3look_"))
     takes, cellcache = work / "takes", work / "cellcache"
     fov_y = math.degrees(2.0 * math.atan(math.tan(math.radians(FOV_H_DEG) * 0.5) * RES[1] / RES[0]))
@@ -655,6 +665,10 @@ def replay_look_stage(args, check, data, report_path: Path, cam_pos, basis) -> N
     shutil.rmtree(work / "cellcache", ignore_errors=True)
 
 
+from valdrada_omni import kit_dev  # noqa: E402
+kit_dev.install(globals())   # VALDRADA_KIT_DEV=1: the renderer helpers talk to the persistent Kit; otherwise a no-op
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=2220)
@@ -665,7 +679,7 @@ def main(argv=None) -> int:
     ap.add_argument("--renderer-timeout", type=float, default=3600.0)
     ap.add_argument("--load-timeout", type=float, default=300.0)
     ap.add_argument("--subframes", type=int, default=2)
-    ap.add_argument("--aa", choices=("default", "off", "taa"), default="off")
+    ap.add_argument("--aa", choices=("off", "taa", "fxaa", "dlss", "dlaa"), default="off")
     ap.add_argument("--dlss", type=int, choices=(0, 1, 2), default=0)
     ap.add_argument("--scene", default=None)
     ap.add_argument("--renderer-arg", action="append", default=[], help="extra kit_host argument (repeatable)")

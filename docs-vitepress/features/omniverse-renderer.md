@@ -474,7 +474,7 @@ needs a labelling strategy — stage split, merged clutter or a wider table — 
 | Stage | `$VALDADA_SCENE` or `out/usd/scene.usda` | 24 tiles plus far skyline |
 | Window / warm-up product | 1280 × 720 | `--width`, `--height` |
 | Subframes | The tier's: 1 / 2 / 2 / 4 | `--subframes` overrides; S1's shipping setting is 2 with AA off |
-| Anti-aliasing | Kit's default | `--aa off` removes temporal smear; `--aa taa` sets 3 |
+| Anti-aliasing | FXAA (`--aa fxaa`, op 2) | Spatial only: a lamp change shows on the next frame. `off` (0), `taa` (1), `dlss` (3, Kit's own former default, never settles a lamp change within 8 ticks), `dlaa` (4) |
 | DLSS | 0 (off) | Modes 1/2 cost +28/+60 ms per step |
 | Actors | Vehicles and walkers drawn | `--no-actors` or `--no-walkers` disables |
 | Pose writer | `fabric` | `usd` is the slow, measured alternative |

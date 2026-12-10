@@ -133,6 +133,41 @@ def apply_quality(settings, tier: str, *, log=None) -> dict:
     return {"tier": str(tier).lower(), "subframes": int(q["subframes"]), "set": readback}
 
 
+# ---------------------------------------------------------------- anti-aliasing hold (rows 20, 21; Lamps2, Lamps3)
+# Kit 106.5 ships /rtx-transient/post/aa/limitedOps = True: only the DLSS family is an allowed /rtx/post/aa/op, so an
+# `--aa off` write (op 0) was taken back to 3 once rendering started (read back 3 mid-run; startup still logged 0). The
+# `--aa` value now holds: limitedOps off for a non-DLSS op (on for `dlss`, Kit's own profile), the op read back after the
+# warm-up (fatal if it did not take) and re-asserted, loudly, before every capture.
+# The default is FXAA (Lamps3, check_actors_parity.py lampaa, 3 police cars, brake and blinker, lens-interior lag in
+# ticks to 50 % / 90 % of the change, on/off; still-frame noise as mean |dRGB| per channel and px changed by > 60):
+#   fxaa (op 2)  0/0, 0/0    0.418/255, 598 px   spatial only: no history, no temporal ghost on moving actors/labels
+#   off  (op 0)  0/0, 0/0    0.386/255, 280 px   aliased edges
+#   taa  (op 1)  0/0, 2/1    0.535/255, 900 px
+#   dlss (op 3)  2/-, 7/-    0.720/255, 1443 px  Kit's own default before: a lamp change never settled off in 8 ticks
+#   dlaa (op 4)  1/-, 5/-    0.443/255, 41 px
+AA_KEY = "/rtx/post/aa/op"
+AA_LIMITED_KEY = "/rtx-transient/post/aa/limitedOps"
+AA_OPS = {"off": 0, "taa": 1, "fxaa": 2, "dlss": 3, "dlaa": 4}
+
+
+def hold_aa(settings, op: int | None) -> None:
+    """Write the anti-aliasing op: Kit's limitedOps profile (the DLSS family only) for DLSS (3), off for any other."""
+    if op is None:
+        return
+    settings.set(AA_LIMITED_KEY, op == AA_OPS["dlss"])
+    settings.set(AA_KEY, int(op))
+
+
+def verify_aa(settings, op: int | None, where: str, *, log=None) -> bool:
+    """True when the anti-aliasing op is the one asked for; otherwise log it, write it again and say if it took."""
+    if op is None or settings.get(AA_KEY) == op:
+        return True
+    (log or _log)(f"rtx        : AA REVERTED at {where}: {AA_KEY}={settings.get(AA_KEY)} (asked {op}, "
+                  f"limitedOps={settings.get(AA_LIMITED_KEY)}); writing it again")
+    hold_aa(settings, op)
+    return settings.get(AA_KEY) == op
+
+
 def read_quality_flag(path) -> str | None:
     """The tier in an A/B flag file (the --night-lights-flag pattern); None when absent or not a tier name."""
     try:
@@ -210,6 +245,7 @@ class Host:
         self.view: dict = {}                      # the hello's view block (row 6)
         self.train_kinds: list[str] = []          # the hello's train kinds, for the trains draw (row 6)
         self.states = 0
+        self.aa_op: int | None = None               # main(): the explicit --aa op, re-asserted before every capture
         self.loads = 0
         self.last_load = None
         self.pending = 0                          # render.loaded pending, from Kit's asset/hydra status
@@ -583,6 +619,9 @@ class Host:
         cull_ms = (time.perf_counter() - t_cull0) * 1000.0
         settle_ms = self._settle_attach(request)
         t0 = time.perf_counter()
+        if self.aa_op is not None:
+            import carb.settings
+            verify_aa(carb.settings.get_settings(), self.aa_op, f"capture {getattr(request, 'capture', 0)}", log=self.log)
         reply = self.capturer(request)
         if self.night is not None and isinstance(getattr(reply, "params", None), dict):
             timing_block = reply.params.get("timing")
@@ -671,9 +710,9 @@ def parse_args(argv=None) -> argparse.Namespace:
     ap.add_argument("--height", type=int, default=720, help="SimulationApp window height")
     ap.add_argument("--subframes", type=int, default=None,
                     help="Replicator rt_subframes per capture (default: the quality tier's, high/cinematic as before)")
-    ap.add_argument("--aa", choices=("default", "off", "taa"), default="default",
-                    help="/rtx/post/aa/op: default keeps Kit's (TAA in this profile), off = 0 (S1: no temporal ghost), "
-                         "taa = 3")
+    ap.add_argument("--aa", choices=tuple(AA_OPS), default="fxaa",
+                    help="/rtx/post/aa/op: fxaa = 2 (default: spatial, no history; a lamp change shows on the next "
+                         "frame), off = 0, taa = 1, dlss = 3 (Kit's own profile, limitedOps on), dlaa = 4")
     ap.add_argument("--dlss", type=int, choices=(0, 1, 2), default=0,
                     help="/rtx/post/dlss/execMode (S1: 0 off; 1/2 cost +28/+60 ms per step)")
     ap.add_argument("--state-every", type=int, default=100, help="log every Nth render.state when counts hold")
@@ -684,6 +723,9 @@ def parse_args(argv=None) -> argparse.Namespace:
                     help="M0 behaviour: do not draw the core's vehicles or walkers (no pools, no Fabric writes)")
     ap.add_argument("--no-walkers", action="store_true",
                     help="draw the vehicles but not the walkers (skips the WalkerPool and its skeleton writes)")
+    ap.add_argument("--glass", action=argparse.BooleanOptionalAction, default=True,
+                    help="bind the vehicles' glass to Unreal's opaque dark glossy material (default on; --no-glass keeps the "
+                         "prototypes' own translucent glass: the A/B control)")
     ap.add_argument("--writer", choices=("fabric", "usd"), default="fabric",
                     help="pose writer when actors are drawn (default fabric: the S3 crash-free path)")
     ap.add_argument("--renderer-ground-labels", action="store_true",
@@ -731,51 +773,40 @@ def parse_args(argv=None) -> argparse.Namespace:
     ap.add_argument("--pt-warmup", action="store_true",
                     help="render one path-traced frame at start: its shaders compile on the first one (minutes on a cold "
                          "cache) and the core waits 180 s for a capture; use it on a host that serves path-traced cameras")
+    ap.add_argument("--dev-session", default=None, metavar="DIR",
+                    help="persistent dev renderer: poll DIR for kit_session.py requests (reload the valdrada_omni code, "
+                         "re-attach to another core) between messages; off by default (README_dev_session.md)")
     return ap.parse_args(argv)
 
 
-def main(argv=None) -> int:
-    args = parse_args(argv)
-    subframes_explicit = args.subframes is not None
+def normalize_args(args: argparse.Namespace) -> argparse.Namespace:
+    """rt_subframes is the quality tier's unless --subframes was given (a dev-session reload's flags go through here too)."""
+    args.subframes_explicit = args.subframes is not None
     args.subframes = int(args.subframes) if args.subframes is not None else int(quality_settings(args.quality)["subframes"])
-    faulthandler.enable()                       # a hard Kit crash still dumps the Python stacks to the container log
-    t_proc = time.perf_counter()
-    # Fabric transforms are only rendered by the OmniHydra fast scene delegate (S3 pitfall 1); with actors off the
-    # renderer stays exactly M0's (the USD scene delegate).
-    extra_args = [] if args.no_actors else ["--/omnihydra/useFastSceneDelegate=true"]
-    app_config = {"headless": True, "width": args.width, "height": args.height,
-                  "create_new_stage": False, "extra_args": extra_args}
-    if args.gpu is not None:
-        app_config["active_gpu"] = int(args.gpu)        # Kit's --/renderer/activeGpu=N (row 71)
-    _log(f"starting SimulationApp (headless {args.width}x{args.height}, create_new_stage=False, "
-         f"gpu {args.gpu if args.gpu is not None else 'default'}, args {extra_args or 'none'})")
-    from isaacsim import SimulationApp
+    return args
 
-    simulation_app = SimulationApp(app_config)
-    _log(f"SimulationApp ready in {time.perf_counter() - t_proc:.1f} s")
 
-    import carb.settings  # noqa: F401,E402
-    import omni.kit.app  # noqa: E402
-    import omni.replicator.core as rep  # noqa: F401,E402
-    import omni.usd  # noqa: E402
+def configure_rtx(args):
+    """The AA / DLSS / quality-tier carb settings of a start; returns (carb settings, the --aa op)."""
+    import carb.settings
 
     # The anti-aliasing / DLSS settings S1 measured (s1_report.md sections 2, 4 and 7): AA off (op 0) removes the
     # temporal smear entirely (S1 ghost mean 0.022 at k=2, 0.147 at k=1, vs 0.5-0.7 with TAA) and is 8-18 ms/step
     # cheaper; DLSS execMode 0 is the default and 1/2 only cost time.
     cs = carb.settings.get_settings()
-    aa_op = {"default": None, "off": 0, "taa": 3}[args.aa]
-    if aa_op is not None:
-        cs.set("/rtx/post/aa/op", aa_op)
+    aa_op = AA_OPS[args.aa]
+    hold_aa(cs, aa_op)
     cs.set("/rtx/post/dlss/execMode", int(args.dlss))
     applied = apply_quality(cs, args.quality, log=_log)     # row 3/72: the tier's RTX settings, read back
-    _log(f"rtx        : aa {args.aa} (/rtx/post/aa/op={cs.get('/rtx/post/aa/op')}), "
-         f"dlss execMode={cs.get('/rtx/post/dlss/execMode')}, rt_subframes={args.subframes} "
-         f"(tier {applied['tier']})")
+    _log(f"rtx        : aa {args.aa} (/rtx/post/aa/op={cs.get('/rtx/post/aa/op')}, "
+         f"limitedOps={cs.get(AA_LIMITED_KEY)}), dlss execMode={cs.get('/rtx/post/dlss/execMode')}, "
+         f"rt_subframes={args.subframes} (tier {applied['tier']})")
+    return cs, aa_op
 
-    app = omni.kit.app.get_app()  # noqa: F841 - imported for its side effect (the app is the process)
-    ctx = omni.usd.get_context()
+
+def open_scene(args, ctx, simulation_app):
+    """The static stage: opened (or empty with --no-scene), semantic uid budget fitted. The slow part of a cold start."""
     repo = scene_mod.repo_root(args.repo)
-
     if args.no_scene:
         ctx.new_stage()
         for _ in range(2):
@@ -789,6 +820,18 @@ def main(argv=None) -> int:
         budget = args.instance_label_budget or scene_mod.instance_label_budget()
         if budget != "full":
             scene_mod.release_instance_labels(stage, budget, log=_log)
+    return stage
+
+
+def build_host(args, simulation_app, stage, cs, aa_op):
+    """Everything the renderer creates on the open stage (look, env, night, pools, capturer, warm-up, Host, client).
+
+    The part of a start that follows `open_scene`; the dev session runs it again after a code reload. Returns a
+    namespace of the parts; the client is built, not started.
+    """
+    from types import SimpleNamespace
+
+    repo = scene_mod.repo_root(args.repo)
     scene_mod.setup_look(stage, repo=repo, log=_log, env=not args.no_env)
     applier = None
     night = None
@@ -815,7 +858,7 @@ def main(argv=None) -> int:
                 writer = FabricWriter(stage, prototypes, log=_log)
             else:
                 writer = UsdWriter(stage, prototypes, log=_log)
-            pool = VehiclePool(stage, writer, log=_log, cull=cull)
+            pool = VehiclePool(stage, writer, log=_log, cull=cull, glass=args.glass)
         _log(f"pool       : {args.writer} writer, root {pool.root_path}, prototypes {prototypes}; cull "
              f"frustum={cull.frustum} distance={cull.distance_m} m margin={cull.margin_m} m")
     walkers = None
@@ -848,11 +891,23 @@ def main(argv=None) -> int:
     for _ in range(3):
         simulation_app.update()
     capturer.warmup(args.width, args.height)
+    if not verify_aa(cs, aa_op, "warm-up"):
+        raise RuntimeError(f"--aa {args.aa}: {AA_KEY} reads {cs.get(AA_KEY)} after the warm-up, not {aa_op}")
+    _log(f"rtx        : after the warm-up {AA_KEY}={cs.get(AA_KEY)} limitedOps={cs.get(AA_LIMITED_KEY)}")
 
-    host = Host(capturer, pool=pool, writer=writer, walkers=walkers, log=_log, state_every=args.state_every,
-                env=applier, night=night, cull_union=args.cull_union,
-                status_fn=kit_load_status, stage_levels=stage_level_count(stage))
-    _log_sim_inventory(stage, pool=pool, walkers=walkers)
+    parts = SimpleNamespace(args=args, stage=stage, cs=cs, aa_op=aa_op, applier=applier, night=night, pool=pool,
+                            writer=writer, walkers=walkers, capturer=capturer, host=None, client=None)
+    parts.host, parts.client = connect_core(args, parts)
+    return parts
+
+
+def connect_core(args, parts):
+    """The Host (message handlers) and the not-yet-started RendererClient for the core at args.host:args.port."""
+    host = Host(parts.capturer, pool=parts.pool, writer=parts.writer, walkers=parts.walkers, log=_log,
+                state_every=args.state_every, env=parts.applier, night=parts.night, cull_union=args.cull_union,
+                status_fn=kit_load_status, stage_levels=stage_level_count(parts.stage))
+    host.aa_op = parts.aa_op
+    _log_sim_inventory(parts.stage, pool=parts.pool, walkers=parts.walkers)
     _log(f"load       : {host.stage_levels} stage level(s) open; render.loaded reports Kit's asset/streaming status")
     client = RendererClient(args.host, args.port, handlers=host, outputs=list(SERVED),
                             renderer="omniverse", amodal=bool(args.amodal_cuboid), tier=args.quality, log=_log,
@@ -860,6 +915,52 @@ def main(argv=None) -> int:
     if scene_mod.renderer_ground_labels():
         scene_mod.hello_with_renderer_ground_labels(client)
         _log("renderer   : --renderer-ground-labels: hello says ground_classes renderer (the core fills nothing)")
+    return host, client
+
+
+def main(argv=None) -> int:
+    args = normalize_args(parse_args(argv))
+    if args.dev_session and __name__ == "__main__":
+        # dev session hook: this __main__ copy cannot be importlib.reload()ed, so the session runs the importable one
+        from valdrada_omni import kit_host as importable
+        return importable.main(argv)
+    faulthandler.enable()                       # a hard Kit crash still dumps the Python stacks to the container log
+    t_proc = time.perf_counter()
+    # Fabric transforms are only rendered by the OmniHydra fast scene delegate (S3 pitfall 1); with actors off the
+    # renderer stays exactly M0's (the USD scene delegate).
+    extra_args = [] if args.no_actors else ["--/omnihydra/useFastSceneDelegate=true"]
+    app_config = {"headless": True, "width": args.width, "height": args.height,
+                  "create_new_stage": False, "extra_args": extra_args}
+    if args.gpu is not None:
+        app_config["active_gpu"] = int(args.gpu)        # Kit's --/renderer/activeGpu=N (row 71)
+    _log(f"starting SimulationApp (headless {args.width}x{args.height}, create_new_stage=False, "
+         f"gpu {args.gpu if args.gpu is not None else 'default'}, args {extra_args or 'none'})")
+    from isaacsim import SimulationApp
+
+    simulation_app = SimulationApp(app_config)
+    _log(f"SimulationApp ready in {time.perf_counter() - t_proc:.1f} s")
+
+    import carb.settings  # noqa: F401,E402
+    import omni.kit.app  # noqa: E402
+    import omni.replicator.core as rep  # noqa: F401,E402
+    import omni.usd  # noqa: E402
+
+    dev = None                                  # dev session hook 1/4: Kit's own state before this host writes any of it
+    if args.dev_session:
+        from valdrada_omni import dev_session
+        dev = dev_session.DevSession(args.dev_session, args, simulation_app, log=_log)
+    cs, aa_op = configure_rtx(args)
+
+    app = omni.kit.app.get_app()  # noqa: F841 - imported for its side effect (the app is the process)
+    ctx = omni.usd.get_context()
+    stage = open_scene(args, ctx, simulation_app)
+    if dev is not None:                         # dev session hook 2/4: the stage as a cold start leaves it before the host
+        dev.stage_opened(stage)
+    b = build_host(args, simulation_app, stage, cs, aa_op)
+    client, host, writer, walkers, capturer = b.client, b.host, b.writer, b.walkers, b.capturer
+    if dev is not None:                         # dev session hook 3/4: baseline census, status "ready"
+        dev.built(b, time.perf_counter() - t_proc)
+    del b                                       # the cold start's parts must not outlive a reload (the loop's locals are swapped)
     stop = threading.Event()
 
     def _terminate(signum, frame):                       # noqa: ARG001 - signal handler signature
@@ -877,6 +978,11 @@ def main(argv=None) -> int:
         last_update = 0.0
         last_flag_check = 0.0
         while not stop.is_set():
+            if dev is not None:                  # dev session hook 4/4: a reload / attach request swaps the parts
+                swapped = dev.poll()
+                if swapped is not None:
+                    args, client, host, writer, walkers, capturer = (swapped.args, swapped.client, swapped.host,
+                                                                     swapped.writer, swapped.walkers, swapped.capturer)
             # pump() blocks on the link while the queue is empty, so a capture's step() runs as soon as it arrives.
             # An active render product renders on *every* app.update() (S1), so idle updates are throttled: a frame
             # goes to Kit only when no message was dispatched and the last idle update is older than IDLE_UPDATE_S.
@@ -902,7 +1008,7 @@ def main(argv=None) -> int:
                 if flagged and flagged != args.quality:
                     args.quality = flagged
                     apply_quality(carb.settings.get_settings(), flagged, log=_log)   # A/B only; hello tier fixed
-                    if not subframes_explicit:         # the tier's rt_subframes follow it (a --subframes value stays)
+                    if not args.subframes_explicit:    # the tier's rt_subframes follow it (a --subframes value stays)
                         capturer.rt_subframes = int(quality_settings(flagged)["subframes"])
                         _log(f"rtx        : rt_subframes {capturer.rt_subframes} (tier {flagged})")
             capturer.release_idle_tile_product()       # a tile product (up to 4096^2 + guides) must not outlive its captures
@@ -915,6 +1021,8 @@ def main(argv=None) -> int:
                      f"first capture={'-' if first is None else f'{first:.0f} ms'}  "
                      f"last counts={host.last_counts}")
     finally:
+        if dev is not None:
+            dev.close()
         try:
             answered = client.stop()
         except Exception as exc:                         # noqa: BLE001 - still close the app

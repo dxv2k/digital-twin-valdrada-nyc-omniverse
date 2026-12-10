@@ -37,8 +37,10 @@ core ──render.state──► RendererClient (client.py, B1) ──ActorTable
     /Body                                   primvars:displayColor <- the add record's linear `col`
     /Wheels/W_FL, W_FR, W_RL, W_RR[, W_RL2, W_RR2]
         xformOp:rotateY (steer, front pair only), xformOp:rotateX (spin)  every tick (written when changed)
-    /Lamps/Head, Tail, BlinkerFL/FR/RL/RR, SirenRed/Blue, Reverse, Other
-        primvars:displayColor <- the role's prototype colour x 1 (on) or x 0.04 (off)
+    /Lamps/Head, Tail, BlinkerFL/FR/RL/RR, SirenRed/Blue, Reverse, Other   the prototype's lens meshes, hidden
+    /LampLens                              Mesh: every role's faces merged (a per-kind spec copied in, bound to the
+                                           vehicle's own /Materials/Lamp); primvars:displayColor uniform, indexed
+                                           face -> role, values <- one per role: its colour x level (0.04 when off)
 ```
 
 * **Frame.** The prototypes are in the ATRK vehicle frame (metres, +Y up, +Z forward, +X left, footprint origin on the
@@ -55,7 +57,9 @@ core ──render.state──► RendererClient (client.py, B1) ──ActorTable
   (`step(0.5, fract(t*1.5))`, `fract(t*2.3)`); the single ATRK siren bit becomes the writer's internal
   `LAMP_SIREN_RED`/`LAMP_SIREN_BLUE` phase bits. Emissive levels follow the client too: head 7.0, brake 6.0, tail 1.6,
   blinkers 6.0, sirens 9.0 (relative to the prototype's own lamp colour, which the material reads as emissive). Reverse
-  has no ATRK bit and stays dark; parked vehicles send no lamp byte and stay dark.
+  has no ATRK bit and stays dark; parked vehicles send no lamp byte and stay dark. A lamp change is ONE USD write per
+  vehicle: the LampLens values array (cached per kind and byte), written only when the flashed byte changed
+  (`UsdWriter(lamp_mode="merged")`; `"roles"`, one write per changed role mesh, is the measured alternative).
 * **Paint.** The add record's linear `col` becomes `/Body`'s constant `primvars:displayColor`, which the prototype's
   Paint material reads. `metal`, `grime` and `rough` cannot be expressed by one constant primvar with UsdPreviewSurface,
   so they are kept as `valdrada:metal` / `valdrada:grime` / `valdrada:rough` floats on the root for the per-slot
@@ -317,10 +321,30 @@ Reading the numbers:
 
 ## What stays to do
 
-* **Per-actor lamps in Fabric.** Lamp `displayColor` is authored in USD; after a prim's first draw a primvar re-tint
-  did not refresh in S3's trials (1-2 frames), so lamp state changes are not claimed for Kit: the first-draw lamp state
-  is correct, a later change has no measured refresh path (paint is solved instead by colour buckets, which do not apply
-  to lamps).
+* **Lamps in Kit (rows 20, 21; Lamps3, 2026-12-10, dev-session Kit, `check_actors_parity.py`, logs `/tmp/lamps3/s1.log`,
+  `/tmp/lamps3/s2.log`, `/tmp/lamps3/s3.log`).** A lamp change on a drawn car reaches the image on the next capture
+  with the renderer's default anti-aliasing (FXAA, `kit_host --aa fxaa`) and with AA off: lens interior (the
+  prototype's lens faces where the depth plane shows them, eroded 1 px) at 50 % and 90 % of the steady change, on and
+  off, 0/0 ticks for brake, tail, both blinkers and head on all 3 police cars by day; the flashing blinker and the
+  siren match the state clock on 27/27 ticks per car. Kit's former default (op 3, DLSS profile) never settles a lamp
+  change off within 8 ticks, which is why the default changed:
+
+  | `--aa` | lag 50 % on/off | lag 90 % on/off | still-frame noise (mean, px > 60) |
+  |---|---|---|---|
+  | fxaa (default) | 0/0 | 0/0 | 0.418/255, 598 px |
+  | off | 0/0 | 0/0 | 0.386/255, 280 px |
+  | taa (op 1) | 0/0 | 2/1 | 0.535/255, 900 px |
+  | dlss (op 3, former default) | 2/never | 7/never | 0.720/255, 1443 px |
+  | dlss + forceParamReset | 0/0 | 4/never | 4.945/255, 40729 px |
+  | dlaa (op 4) | 1/never | 5/never | 0.443/255, 41 px |
+
+  Cost, 92 frame-block vehicles toggling every lamp every tick (pool lamp phase p50): merged lens 4.09 ms (92 USD
+  writes: Python 1.51 + change notice 2.56 ms), per-role meshes 17.00 ms (523 writes: 5.47 + 11.50 ms); render-step
+  and tick times of those runs are shared-GPU numbers and not claimed.
+  Open: in the night sets (after the night overlay sublayer re-syncs the stage) and after a lamp-mode switch, one car
+  of three kept a static lens although its USD and Fabric values were right (`lampprims` log); 16 day reuse cycles
+  showed no such car (`lampstick`). The day/night-alternating `lampstick` repeat could not render (GPU shared with
+  other work: Kit out of device memory), so the cause is not settled.
 * **Walkers** (`RocketboxWalkers`, another agent): a separate pool with `Ped/<body>/S<slot>` SkelRoots and live
   `SkelAnimation`.
 * **Labels and instance segmentation (M2):** the `valdrada:key` and the per-vehicle root subtree are the instance
@@ -330,7 +354,7 @@ Reading the numbers:
   keeps the turntable pivot for a later split.
 * **Paint fidelity:** `metal`/`grime`/`rough` need per-slot materials (S6); livery kinds could rebind the unbound livery
   material instead of white.
-* **Lamps:** siren red/blue alternation; signal lenses (post-MVP, as Unreal); reverse lamps have no ATRK bit.
+* **Lamps:** signal lenses (post-MVP, as Unreal); reverse lamps have no ATRK bit.
 * **`instanceable`** stays False until S3 says a writer can write the wheels inside one.
 
 ## Not verified

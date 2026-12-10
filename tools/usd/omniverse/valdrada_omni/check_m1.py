@@ -500,7 +500,7 @@ def main(argv=None) -> int:
     ap.add_argument("--cull-distance", type=float, default=0.0,
                     help="also hide vehicles farther than this from the camera (metres; 0 = off)")
     ap.add_argument("--subframes", type=int, default=2, help="Replicator rt_subframes per capture (2 like M0)")
-    ap.add_argument("--aa", choices=("default", "off", "taa"), default="off",
+    ap.add_argument("--aa", choices=("off", "taa", "fxaa", "dlss", "dlaa"), default="off",
                     help="the renderer's /rtx/post/aa/op: off (0, S1's ghost-free and cheapest setting), taa (3, Kit's "
                          "default) or default (leave it)")
     ap.add_argument("--dlss", type=int, choices=(0, 1, 2), default=0,

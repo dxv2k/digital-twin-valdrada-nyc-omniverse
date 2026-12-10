@@ -31,7 +31,7 @@ from typing import Iterable, Sequence
 
 import numpy as np
 
-from pxr import Gf, Sdf, Usd, UsdGeom, Vt
+from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, Vt
 
 # ATRK vehicle record's lamp byte (core/tracks/format.mjs, core/tracks/recorder.mjs L.*).
 LAMP_HEAD = 1
@@ -152,11 +152,26 @@ class _Handles:
     lamps: dict[str, tuple[Usd.Attribute, tuple[float, float, float]]] = field(default_factory=dict)
     lamp_specs: dict[str, Sdf.AttributeSpec] = field(default_factory=dict)   # the edit layer's spec, after the 1st write
     lamp_scales: dict[str, float] = field(default_factory=dict)              # the scale last written per role
+    lens: Usd.Attribute | None = None               # LampLens primvars:displayColor (one value per role), "merged"
+    lens_spec: Sdf.AttributeSpec | None = None
     last_pos: tuple | None = None
     last_quat: tuple | None = None
     last_spin: tuple | None = None
     last_steer: tuple | None = None
     lamp_mask: int = -1
+
+
+@dataclass
+class _Lens:
+    """A prototype's lamp lenses merged into one mesh (an anonymous layer, shared by every vehicle of the kind): the
+    roles in face order and their own colours; the mesh's displayColor is uniform and indexed (face -> role)."""
+
+    layer: Sdf.Layer
+    roles: list[str]
+    colours: list[tuple[float, float, float]]
+    face_role: np.ndarray                                                    # per face, its role's index
+    indices: Vt.IntArray                                                     # the same as the primvar's indices
+    values: dict[tuple, Vt.Vec3fArray] = field(default_factory=dict)        # (lamp byte, indexed) -> the values
 
 
 class UsdWriter(PoseWriter):
@@ -176,18 +191,22 @@ class UsdWriter(PoseWriter):
     refresh_paint_on_reuse = True          # the over opinion carries the new colour on the next composition
 
     def __init__(self, stage: Usd.Stage, prototype_dir: str | Path, *, instanceable: bool = False,
-                 lamp_off_scale: float = OFF_SCALE, log=None):
+                 lamp_off_scale: float = OFF_SCALE, lamp_mode: str = "merged", log=None):
         if instanceable:
             raise ValueError("UsdWriter cannot write wheel Xforms inside an instanceable reference; "
                              "keep instanceable=False until spike S3 recommends the Fabric path")
+        if lamp_mode not in ("merged", "merged_flat", "roles"):
+            raise ValueError(f"lamp_mode {lamp_mode!r}: 'merged', 'merged_flat' or 'roles'")
         self.stage = stage
         self.prototype_dir = Path(prototype_dir)
         self.instanceable = False
         self.lamp_off_scale = float(lamp_off_scale)
+        self.lamp_mode = lamp_mode
         self.log = log or (lambda msg: None)
         self._handles: dict[str, _Handles] = {}
         self._kinds: dict[str, str] = {}
         self._lamp_defaults: dict[str, dict[str, tuple[float, float, float]]] = {}
+        self._lens: dict[str, _Lens | None] = {}      # kind -> its merged lens (None: no lamp meshes)
         self._visible: dict[str, bool] = {}          # the visibility this writer last authored per prim
         self._order: list[str] = []
         self.writes = 0
@@ -215,6 +234,7 @@ class UsdWriter(PoseWriter):
             if not prim.IsActive():
                 prim.SetActive(True)
             UsdGeom.Imageable(prim).MakeVisible()
+        self._ensure_lens(path, proto_kind, rebound or path not in self._kinds)
         # Deactivation expires every cached attribute of the subtree, and a reused prim's lamp values are our own
         # authored off/paint state, not the prototype's defaults: rebuild the handles and read the defaults from the
         # prototype layer, once per kind.
@@ -225,6 +245,131 @@ class UsdWriter(PoseWriter):
         self._handles[path] = h
         self._kinds[path] = proto_kind
         self._visible[path] = True
+
+    # ---------------------------------------------------------------- the merged lamp lens
+    def _lens_for(self, kind: str) -> _Lens | None:
+        """The kind's lamp lenses merged into one mesh, built once per kind into an anonymous layer: the role meshes'
+        points (prototype frame), faces and vertex normals in LAMP_ROLES order, and a uniform displayColor indexed by
+        face (one value per role, the off level)."""
+        if kind in self._lens:
+            return self._lens[kind]
+        proto = Usd.Stage.Open(self.prototype_asset(kind))
+        lamps = proto.GetDefaultPrim().GetChild("Lamps")
+        defaults = self._lamp_colours(kind)
+        roles, colours, pts, nrm, counts, idx, face_role = [], [], [], [], [], [], []
+        offset = 0
+        for role in LAMP_ROLES:
+            prim = lamps.GetChild(role) if lamps else None
+            if not prim or not prim.IsA(UsdGeom.Mesh):
+                continue
+            mesh = UsdGeom.Mesh(prim)
+            p = np.asarray(mesh.GetPointsAttr().Get() or [], dtype=np.float64).reshape(-1, 3)
+            c = np.asarray(mesh.GetFaceVertexCountsAttr().Get() or [], dtype=np.int32)
+            if not len(p) or not len(c):
+                continue
+            m = np.array(UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default()), dtype=np.float64)
+            n = mesh.GetNormalsAttr().Get()
+            n = (np.asarray(n, dtype=np.float64).reshape(-1, 3) if n is not None and len(n) == len(p)
+                 and mesh.GetNormalsInterpolation() == UsdGeom.Tokens.vertex else None)
+            value = prim.GetAttribute("primvars:displayColor").Get()
+            colour = defaults.get(role) or (tuple(float(v) for v in value[0]) if value else (1.0, 1.0, 1.0))
+            k = len(roles)
+            roles.append(role)
+            colours.append(colour)
+            pts.append(p @ m[:3, :3] + m[3, :3])
+            nrm.append(None if n is None else n @ m[:3, :3])
+            counts.append(c)
+            idx.append(np.asarray(mesh.GetFaceVertexIndicesAttr().Get(), dtype=np.int32) + offset)
+            face_role.append(np.full(len(c), k, dtype=np.int32))
+            offset += len(p)
+        if not roles:
+            self._lens[kind] = None
+            return None
+        layer = Sdf.Layer.CreateAnonymous(f"valdrada_lens_{kind}.usda")
+        stage = Usd.Stage.Open(layer)
+        mesh = UsdGeom.Mesh.Define(stage, "/LampLens")
+        points = Vt.Vec3fArray.FromNumpy(np.concatenate(pts).astype(np.float32))
+        mesh.CreatePointsAttr(points)
+        mesh.CreateExtentAttr(UsdGeom.Mesh.ComputeExtent(points))
+        mesh.CreateFaceVertexCountsAttr(Vt.IntArray.FromNumpy(np.concatenate(counts)))
+        mesh.CreateFaceVertexIndicesAttr(Vt.IntArray.FromNumpy(np.concatenate(idx)))
+        if all(n is not None for n in nrm):
+            mesh.CreateNormalsAttr(Vt.Vec3fArray.FromNumpy(np.concatenate(nrm).astype(np.float32)))
+            mesh.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
+        mesh.CreateSubdivisionSchemeAttr(UsdGeom.Tokens.none)
+        mesh.CreateOrientationAttr(UsdGeom.Tokens.rightHanded)
+        mesh.CreateDoubleSidedAttr(False)
+        face_role = np.concatenate(face_role)
+        lens = _Lens(layer=layer, roles=roles, colours=colours, face_role=face_role,
+                     indices=Vt.IntArray.FromNumpy(face_role))
+        pv = UsdGeom.PrimvarsAPI(mesh).CreatePrimvar("displayColor", Sdf.ValueTypeNames.Color3fArray,
+                                                     UsdGeom.Tokens.uniform)
+        pv.Set(self._lens_value(lens, 0, indexed=True))
+        pv.SetIndices(lens.indices)
+        self._lens[kind] = lens
+        return lens
+
+    def _lens_value(self, lens: _Lens, mask: int, indexed: bool | None = None) -> Vt.Vec3fArray:
+        """The LampLens displayColor for a lamp byte: one value per role (indexed), or per face ("merged_flat")."""
+        indexed = self.lamp_mode != "merged_flat" if indexed is None else indexed
+        key = (mask, indexed)
+        value = lens.values.get(key)
+        if value is None:
+            per_role = np.array([[c * _lamp_scale(role, mask, self.lamp_off_scale) for c in colour]
+                                 for role, colour in zip(lens.roles, lens.colours)], dtype=np.float32)
+            value = lens.values[key] = Vt.Vec3fArray.FromNumpy(per_role if indexed else per_role[lens.face_role])
+        return value
+
+    def _ensure_lens(self, path: str, kind: str, fresh: bool) -> None:
+        """The vehicle's own LampLens: a copy of the kind's merged lens spec (Sdf.CopySpec shares the arrays) bound to
+        the vehicle's Lamp material, shown in the merged modes with the role meshes (Lamps) hidden, and the reverse in
+        "roles" mode. Re-copied when the prim is new or changes kind."""
+        lens = self._lens_for(kind)
+        lens_path = f"{path}/LampLens"
+        layer = self.stage.GetEditTarget().GetLayer()
+        if fresh or not self.stage.GetPrimAtPath(lens_path):
+            if layer.GetPrimAtPath(lens_path):
+                self.stage.RemovePrim(lens_path)
+            if lens is None:
+                return
+            Sdf.CopySpec(lens.layer, "/LampLens", layer, lens_path)
+            prim = self.stage.GetPrimAtPath(lens_path)
+            material = UsdShade.Material(self.stage.GetPrimAtPath(f"{path}/Materials/Lamp"))
+            if material:
+                UsdShade.MaterialBindingAPI.Apply(prim).Bind(material)
+            else:
+                self.log(f"writer: {path} has no Materials/Lamp; LampLens unbound")
+        self._show_lens(path, lens)
+
+    def _show_lens(self, path: str, lens: _Lens | None) -> None:
+        """Visibility and indexing of a vehicle's lamp meshes for the current lamp_mode."""
+        merged = self.lamp_mode != "roles" and lens is not None
+        lamps = self.stage.GetPrimAtPath(f"{path}/Lamps")
+        if lamps:
+            UsdGeom.Imageable(lamps).GetVisibilityAttr().Set(UsdGeom.Tokens.invisible if merged
+                                                              else UsdGeom.Tokens.inherited)
+        prim = self.stage.GetPrimAtPath(f"{path}/LampLens")
+        if prim and lens is not None:
+            UsdGeom.Imageable(prim).GetVisibilityAttr().Set(UsdGeom.Tokens.inherited if merged
+                                                             else UsdGeom.Tokens.invisible)
+            indices = prim.GetAttribute("primvars:displayColor:indices")
+            if self.lamp_mode == "merged_flat":
+                indices.Block()
+            else:
+                indices.Set(lens.indices)
+
+    def set_lamp_mode(self, mode: str) -> None:
+        """Switch every vehicle between the merged lens ("merged": indexed per-role values, "merged_flat": per-face
+        values) and the per-role lens meshes ("roles"); the next set_lamps writes every lamp again (the A/B control of
+        check_actors_parity's lamp sections)."""
+        if mode not in ("merged", "merged_flat", "roles"):
+            raise ValueError(f"lamp_mode {mode!r}")
+        self.lamp_mode = mode
+        for path, h in self._handles.items():
+            self._show_lens(path, self._lens.get(h.kind))
+            h.lamp_mask = -1
+            h.lamp_scales.clear()
+            h.lens_spec = None
 
     def remove(self, path: str) -> None:
         """Hide with `visibility` (not deactivation): the prim stays composed, so Fabric keeps it and a reuse is a
@@ -300,8 +445,10 @@ class UsdWriter(PoseWriter):
             lamps[role] = (attr, colour)
         if not lamps:
             self.log(f"writer: {path} has no lamp prims under /Lamps")
+        lens_prim = self.stage.GetPrimAtPath(f"{path}/LampLens")
+        lens = lens_prim.GetAttribute("primvars:displayColor") if lens_prim else None
         return _Handles(path=path, kind=kind, translate=translate, orient=orient, body=body,
-                        wheels=wheels, lamps=lamps)
+                        wheels=wheels, lamps=lamps, lens=lens or None)
 
     def _lamp_colours(self, kind: str) -> dict[str, tuple[float, float, float]]:
         """The prototype layer's own lamp colours per role: the composed value may be a pooled prim's off state."""
@@ -380,12 +527,12 @@ class UsdWriter(PoseWriter):
         self.writes += 1
 
     def set_lamps(self, path: str, mask: int) -> None:
-        """Write the lens `primvars:displayColor` of the roles whose level changed.
+        """Light the lamp roles of the ATRK byte: one write per vehicle in the merged modes (the LampLens values for
+        the byte, cached per (kind, byte)), one per role whose level changed in "roles" mode.
 
-        Kit redraws an already drawn lens from this write on the next frame (measured by `check_actors_parity.py`,
-        lag 0-1 tick on a lens the camera sees directly). The first write of a role goes through the USD attribute and
-        creates its spec in the edit layer; later writes set that spec's default, the cheaper Sdf path. The caller may
-        wrap many vehicles' calls in one `Sdf.ChangeBlock` (the pool does), so Kit processes one change notice per tick.
+        The first write goes through the USD attribute and creates its spec in the edit layer; later writes set that
+        spec's default, the cheaper Sdf path. The caller may wrap many vehicles' calls in one `Sdf.ChangeBlock` (the
+        pool does), so Kit processes one change notice per tick.
         """
         h = self._handles.get(path)
         if h is None:
@@ -394,6 +541,17 @@ class UsdWriter(PoseWriter):
         if mask == h.lamp_mask:
             return
         layer = self.stage.GetEditTarget().GetLayer()
+        lens = self._lens.get(h.kind) if self.lamp_mode != "roles" else None
+        if lens is not None and h.lens is not None:
+            value = self._lens_value(lens, mask)
+            if h.lens_spec is None:
+                h.lens.Set(value)
+                h.lens_spec = layer.GetAttributeAtPath(h.lens.GetPath())
+            else:
+                h.lens_spec.default = value
+            self.writes += 1
+            h.lamp_mask = mask
+            return
         with Sdf.ChangeBlock():
             for role, (attr, colour) in h.lamps.items():
                 scale = _lamp_scale(role, mask, self.lamp_off_scale)
@@ -411,6 +569,24 @@ class UsdWriter(PoseWriter):
                 h.lamp_scales[role] = scale
                 self.writes += 1
         h.lamp_mask = mask
+
+    def read_lamp(self, path: str, role: str) -> tuple | None:
+        """The USD composed lens displayColor of one role as an RGB tuple, or None (the parity check's readback)."""
+        h = self._handles.get(path)
+        if h is None:
+            return None
+        lens = self._lens.get(h.kind) if self.lamp_mode != "roles" else None
+        if lens is not None and h.lens is not None:
+            if role not in lens.roles:
+                return None
+            value = h.lens.Get()
+            k = lens.roles.index(role)
+            if self.lamp_mode == "merged_flat":
+                k = int(np.argmax(lens.face_role == k))
+            return tuple(round(float(c), 4) for c in value[k]) if value is not None and len(value) > k else None
+        entry = h.lamps.get(role)
+        value = entry[0].Get() if entry is not None else None
+        return tuple(round(float(c), 4) for c in value[0]) if value else None
 
     def flush(self) -> None:
         """Nothing to flush: every batch is its own `Sdf.ChangeBlock` and USD composes writes immediately."""
@@ -447,8 +623,12 @@ class FabricWriter(PoseWriter):
     warp/`XFormPrim` path is deliberately absent: S3 measured that it deadlocks a following `app.update()` and
     SIGSEGVs in long `rep.orchestrator.step` loops.
 
-    The per-tick sequence stays `set_vehicle_poses` (+ paint/lamp USD writes on adds) -> `rep.orchestrator.step(
+    The per-tick sequence stays `set_vehicle_poses` (+ paint/lamp USD writes) -> `rep.orchestrator.step(
     rt_subframes=2)` from the capture side; this class never calls `app.update()` except in the bounded attach retry.
+
+    Lamps stay USD writes (`UsdWriter.set_lamps`, one merged-lens write per vehicle): a Fabric Set of a lens
+    `primvars:displayColor` reaches Fabric in the same state and never the image (Lamps2, the parity check's readback;
+    OmniHydra's fast scene delegate takes transforms from Fabric, primvars from USD).
     """
 
     can_write_instanceable = False

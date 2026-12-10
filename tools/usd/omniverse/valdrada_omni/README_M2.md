@@ -415,3 +415,11 @@ capture (`Capturer.release_idle_tile_product`), so idle updates do not keep rend
 within the grace reuses it. The planes of a tiled capture are encoded and released one by one (peak host memory at
 8192x8192 is the largest plane and its blob, not the sum of all planes).
 
+
+## Re-measured on the final code (2026-12-10, `out/kitgate/S1_m2.log`, `S1_pose_change.log`)
+
+`check_m2.py` (1280x720, aa off, RTX 3090): **30/31**, the one miss is the +30 ms bar. Capture total (step + read + convert)
+p50 179.4 -> 295.8 ms (+116 ms), p95 203.4 -> 970.2 ms (+766.8 ms; the p95 of 8 measured ticks is effectively their maximum: renderer step p95 179.8 -> 888.5 ms against a p50 +116 ms, so one tick
+of the 8 spikes; the cause of that tick was not isolated); plane decode + labels p50 46.9 / p95 55.5 ms; reads
+(1.2-2.8 ms p50) are not the cost; `world.tick` p95 4,875.9 -> 5,790.1 ms. `check_pose_change.py` (`--attach` not used, own core + container):
+**14/14**. `check_m3.py --regressions` ran `check_m2.py` (30/31) and `check_m1_walkers.py` (12/12) again inside its session.
