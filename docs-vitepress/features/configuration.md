@@ -108,6 +108,28 @@ debug depth switch):
 | `--env-report PATH` | off | Write the effective environment (latest + history) as JSON |
 | `--no-night-emission` | off | Disable windows, street lamps and vehicle beams for an A/B |
 | `--exposure-k EV` | `0.0` | Add a calibration EV to the exposure scale |
+| `--aa MODE` | `fxaa` | `fxaa`, `off`, `taa`, `dlss` or `dlaa`; FXAA shows a lamp change on the next frame |
+| `--quality-flag FILE` | unset | A file naming a tier, re-applied when it changes (A/B control) |
+| `--glass` / `--no-glass` | on | Opaque dark vehicle glass; `--no-glass` keeps the prototypes' own glass |
+| `--default-aerial` / `--no-default-aerial` | on | Unreal's default aerial-perspective fog before a take sets a look |
+| `--cull-union` / `--no-cull-union` | on | Cull against this and the previous frame's cameras |
+| `--pt-warmup` | off | Render one path-traced frame at start so the first path-traced capture is not slow |
+| `--dev-session DIR` | unset | Make the renderer reloadable by `kit_session.py` |
+
+**Omniverse launcher** (`tools/usd/omniverse/run_omniverse.py`; starts the core and the renderer container; flags after
+`--` go to `kit_host.py`):
+
+| Flag | Default | Why you change it |
+|---|---|---|
+| `--port N` | 2000 (a running container's own port) | The core's API port, the one address a script uses |
+| `--attach` | off | Start only the renderer, against a core already running on `--port` |
+| `--status`, `--stop` | off | Show what is running, or stop what this script started |
+| `--scene FILE` | `out/usd/scene.usda` | A stage inside the repository |
+| `--no-actors` | off | Draw no vehicles or walkers (skips their exports and pools) |
+| `--seed N` | 1 | The core's random seed |
+| `--timeout S` | 1800 | Give up waiting for the renderer after this many seconds |
+| `--force` | off | Skip the GPU-memory check |
+| `--clean-shm` | off | Delete `/dev/shm/sem.carbonite-sharedmemory` when no Kit can be proven to hold it |
 
 **Unreal launcher** (`ValdradaUE.sh`; starts the core and the renderer together):
 

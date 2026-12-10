@@ -18,7 +18,7 @@ runs its own in-process API, and Blender consumes a recorded take's USD instead.
 
 *Top left: the browser reference frame from the quickstart (`docs/assets/guide/first_frame.jpg`). Top right: an Unreal
 Engine 5.8 Movie Render Queue take of `t7ArchSoffit` (`docs/assets/guide/unreal_frame.jpg`), an offline cinematic rather
-than a live tick. Bottom left: our Omniverse Kit capture of view 1 in the 2026-12-05 showcase (`out/showcase/rgb_1.png`,
+than a live tick. Bottom left: an Omniverse Kit capture of view 1 in the 2026-12-05 showcase (`out/showcase/rgb_1.png`,
 `valdrada_omni/showcase.py`), a live Python-API frame. Bottom right: Blender Cycles frame 54 of the same `t7ArchSoffit`
 take (`docs/assets/guide/cycles_frame.jpg`). Unreal and Cycles share that shot and camera; the browser and Omniverse
 frames are different scenes, so compare material and lighting treatment, not pixels.*
@@ -52,10 +52,10 @@ non-RGB capture as one product; Omniverse renders a side above 4096 as tiles of 
 larger request no longer fails the group unless one tile cannot be allocated.
 
 **`tier`.** A quality/load-set hint: `low`, `medium`, `high` or `cinematic`, default `high`. Unreal applies it to
-streaming pools, shadows, Lumen and ray tracing. Omniverse has `--quality` since the parity work and announces it; the
-tier sets its RTX ambient occlusion, indirect diffuse, reflections, texture-resolution ceiling, streaming budget and
-subframe count (measured effect: step 157.15 → 143.85 ms median, high → low). The tier also selects the core's
-streaming parameters, so it changes what is loaded even when a renderer ignores the look.
+streaming pools, shadows, Lumen and ray tracing. Omniverse has `--quality` and announces it; the tier sets its RTX
+ambient occlusion, indirect diffuse, reflections, texture-resolution ceiling, streaming budget and subframe count (`high`
+is Kit's own state and writes nothing; the effect of the tiers on the image and the tick time is unmeasured). The tier
+also selects the core's streaming parameters, so it changes what is loaded even when a renderer ignores the look.
 
 **`ground_classes`.** Who labels ground pixels: `"core"` (the core fills them from depth and its surface query),
 `"renderer"` (the client keeps its own labels), or the booleans `true`/`false`. With no field, `unreal` and
@@ -84,7 +84,7 @@ simulator](/how-to/install-and-start), [How to run the Omniverse renderer](/how-
 |---|---|---|---|---|
 | **Browser three.js** | The authoring and reference client: three.js r185/WebGL2, the whole compiled city in 512 m tiles, in-process traffic and perception | `cd client && npm run dev`, or the Electron server (`server/main.js`) | RGB, depth, semantic, instance, labels; all at the window/server size | Complete for its own world. Not attachable to the headless core: no `render.hello`/`render.state` path. The Electron server exposes the page's API over TCP |
 | **Unreal Engine 5** | Production live renderer, release 0.7.1: cells and 1–8 km far chunks, Nanite, Lumen, virtual shadow maps, hardware ray tracing | `./ValdradaUE.sh` (or `--core-only` / `--renderer-only`) | RGB and depth always; semantic when the material loads; instance and labels for road users; path-traced RGB on request; albedo and normal unannounced | Widest live set. First tick 2.4–2.5 s with RGB and depth at 1280 × 720 (`--quality low`), then 0.14–0.26 s; 52.9 GB installed |
-| **Omniverse Kit** | USD-ecosystem client and second protocol implementation: a static 24-tile block, pooled vehicles, Rocketbox walkers, one cached render product | `kit_host.py` in Isaac Sim 4.5, normally through the container, or the one-command launcher | RGB, depth, semantic, instance, labels; path-traced RGB; unannounced albedo and normal guides | M0–M3, S4 and the replay look measured; one sensor group per capture; four presets and night emission since M3; captures tiled above 4096; no streaming, trains, lit lens refresh or rain. See [The Omniverse renderer](/features/omniverse-renderer) |
+| **Omniverse Kit** | USD-ecosystem client and second protocol implementation: a static 24-tile block, pooled vehicles (a box for a kind without a model), train boxes, Rocketbox walkers, one cached render product | `kit_host.py` in Isaac Sim 4.5, normally through the container, or the one-command launcher | RGB, depth, semantic, instance, labels; path-traced RGB; unannounced albedo and normal guides | M0–M3, S4 and the replay look measured; one sensor group per capture; four presets and night emission since M3; captures tiled above 4096 (8192² run on Kit); lamps by day, one open night item; no streaming, lit signal lenses or rain. See [The Omniverse renderer](/features/omniverse-renderer) |
 | **Blender Cycles 4.5** | Offline quality path: renders a recorded take's USD with Cycles and writes frames and depth to disk | `tools/ad` harvest → USD writer → `blender -b` | RGB JPEG and depth, per frame; no labels or instance plane | No API, no tick and no sensor event; the contract is the take folder, not `valdrada.render/0` |
 
 The Cycles route is documented in the repository's `docs/blender-cycles.md`, not on this site: it is the offline
@@ -97,7 +97,7 @@ take pipeline, so it has no API page here.
 | Author a building, material, weather look or a shot | Browser | The full city, all five planes and the simulation in one process; fastest feedback |
 | Record a take in the city and inspect labels while authoring | Browser / Electron server | Same API surface as the live clients, no separate renderer to start |
 | Serve a production Python API with streaming, path tracing and the widest sensor set | Unreal 5 | Cells and far chunks, all five outputs, quality tiers, 0.7.1 release |
-| Work in USD or Isaac Sim, check the protocol against a second implementation, or need Rocketbox-only walkers | Omniverse Kit | All five outputs on a static block, with a measured and honest scope |
+| Work in USD or Isaac Sim, check the protocol against a second implementation, or need Rocketbox-only walkers | Omniverse Kit | All five outputs on a static block, with a measured scope |
 | Deliver a hero frame or a high-quality offline sequence with depth | Blender Cycles | Path-traced quality without a tick budget; RGB and depth only |
 | Run map, actor, traffic or signal logic in CI | Core only | No GPU or renderer needed; sensors answer `needs_renderer` by design |
 
@@ -155,12 +155,13 @@ then sends `render.load`, `render.state` and `render.capture`. The full message 
 protocol](/reference/render-protocol); the class table is in [Semantic classes](/reference/semantic-classes).
 
 Command-line and environment routes are per client: `--quality`, `--time`, `--pedestrians` and `--res` on the Electron
-server and Unreal launcher; `--host`, `--port`, `--scene`, `--subframes`, `--aa`, `--dlss`, `--no-actors`,
-`--no-walkers`, `--writer`, `--label-source`, `--instance-readout`, `--instance-label-budget`, `--amodal-cuboid`,
-`--renderer-ground-labels`, the cull flags and the M3 `--no-env`, `--env-report`, `--exposure-k`,
-`--no-night-emission`, `--night-lights-flag` on `kit_host.py`; the harvest, USD and Blender flags in the Cycles
-guide. [Command lines and environment](/reference/cli-and-env) is the full reference (it now covers the M3 Omniverse
-flags; the host's `--help` and `kit_host.py` source are authoritative for those).
+server and Unreal launcher; `--host`, `--port`, `--quality`, `--gpu`, `--quality-flag`, `--scene`, `--repo`, `--width`,
+`--height`, `--subframes`, `--aa`, `--dlss`, `--state-every`, `--load-timeout`, `--no-scene`, `--no-actors`,
+`--no-walkers`, `--glass`/`--no-glass`, `--writer`, `--renderer-ground-labels`, `--label-source`, `--instance-readout`,
+`--instance-label-budget`, `--amodal-cuboid`, the cull flags (`--cull-union`, `--cull-frustum`, `--cull-distance`,
+`--cull-margin`), `--no-env`, `--env-report`, `--default-aerial`/`--no-default-aerial`, `--exposure-k`,
+`--no-night-emission`, `--night-lights-flag`, `--pt-warmup` and `--dev-session` on `kit_host.py`; the harvest, USD and
+Blender flags in the Cycles guide. [Command lines and environment](/reference/cli-and-env) is the full reference.
 
 ## Debugging
 
@@ -201,7 +202,8 @@ Per-tick timing is in `World.last_tick["timing"]`; the renderer's own timing obj
 
 None of the live clients serves lidar, radar, IMU, GNSS, collision or lane-invasion sensors; those are absent from the
 API on every backend, not renderer gaps. Albedo and normal are served unannounced by both live renderers. Traffic-light
-lens state is not drawn live on either renderer; trains are drawn rigid in Unreal and not at all in Omniverse.
+lens state is not drawn live on either renderer; trains are drawn rigid in Unreal and as boxes in Omniverse, with no
+class and no label row on either.
 
 ## Default conditions
 

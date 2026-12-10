@@ -257,6 +257,10 @@ export default withMermaid(defineConfig({
      "link": "/how-to/run-omniverse-checks"
     },
     {
+     "text": "Iterate with the dev-kit session",
+     "link": "/how-to/iterate-with-the-dev-kit-session"
+    },
+    {
      "text": "Choose where ground classes come from",
      "link": "/how-to/choose-ground-class-source"
     },

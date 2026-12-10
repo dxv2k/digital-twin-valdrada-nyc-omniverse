@@ -105,7 +105,7 @@ stage, attaches to the core as a renderer client and serves captures.
 |---|---|---|---|
 | `--host` | `str` | `127.0.0.1` | Core host |
 | `--port` | `int` | `2000` | Core renderer port |
-| `--quality` | `low`\|`medium`\|`high`\|`cinematic` | `high` | RTX tier and the `tier` sent in `render.hello`; `high` is Kit 106.5's defaults |
+| `--quality` | `low`\|`medium`\|`high`\|`cinematic` | `high` | RTX tier and the `tier` sent in `render.hello`; `high` is Kit 106.5's own state and writes nothing |
 | `--gpu` | `int` | unset | Render GPU index, passed to `SimulationApp` as `active_gpu` (Kit `/renderer/activeGpu`); unset = the first GPU |
 | `--quality-flag` | path | none | A/B file whose text names a tier, re-applied when it changes; changes the RTX settings, not the hello's `tier` |
 | `--scene` | path | `$VALDADA_SCENE` or `out/usd/scene.usda` | Stage to open |
@@ -113,13 +113,14 @@ stage, attaches to the core as a renderer client and serves captures.
 | `--width` | `int` | `1280` | SimulationApp window width (warm-up product size) |
 | `--height` | `int` | `720` | SimulationApp window height |
 | `--subframes` | `int` | the tier's: 1/2/2/4 | Replicator `rt_subframes` per capture; S1 used 2 with AA off |
-| `--aa` | `default`\|`off`\|`taa` | `default` | `/rtx/post/aa/op`: leave Kit's value, 0 (no temporal ghost), or 3 (TAA) |
+| `--aa` | `fxaa`\|`off`\|`taa`\|`dlss`\|`dlaa` | `fxaa` | `/rtx/post/aa/op`: 2 (FXAA, spatial; a lamp change shows on the next frame), 0, 1 (TAA), 3 (Kit's own DLSS-family profile, which smears a lamp change over many frames) or 4 (DLAA) |
 | `--dlss` | `0`\|`1`\|`2` | `0` | `/rtx/post/dlss/execMode`; 1/2 cost about +28/+60 ms per step |
 | `--state-every` | `int` | `100` | Log every Nth `render.state` when counts hold |
 | `--load-timeout` | `float` | `300.0` | Seconds to wait for the stage's file loads |
 | `--no-scene` | flag | off | Debug: skip the stage (empty world, no tiles) |
 | `--no-actors` | flag | off | M0 behaviour: draw no vehicles or walkers, no pools or Fabric writes |
 | `--no-walkers` | flag | off | Draw vehicles but not walkers; skips the walker pool |
+| `--glass` / `--no-glass` | flag | on | Bind the vehicles' glass to Unreal's opaque dark glossy material; `--no-glass` keeps the prototypes' own translucent glass (the A/B control) |
 | `--writer` | `fabric`\|`usd` | `fabric` | Pose writer when actors are drawn |
 | `--renderer-ground-labels` | flag | off | Keep the renderer's own ground classes and tell the core not to fill; also `$VALDADA_RENDERER_GROUND_LABELS` |
 | `--label-source` | `instance`\|`semantic` | `instance` | `instance` uses `instance_id_segmentation_fast`; `semantic` uses the experimental one-annotator class+`valdrada_key` path. No environment variable |
@@ -135,6 +136,9 @@ stage, attaches to the core as a renderer client and serves captures.
 | `--exposure-k` | `float` | `0.0` | Additive EV calibration of Kit's exposure scale |
 | `--no-night-emission` | flag | off | Disable the window emissive, the 64 street lamps and the 12 vehicle beams (the A/B control) |
 | `--night-lights-flag` | path | none | Check-only A/B file: `0` none, `l` lamps only, `b` beams only, else both; windows always stay. Read at every capture |
+| `--default-aerial` / `--no-default-aerial` | flag | on | Unreal's default aerial perspective (scale 0.25 from 100 m) as RTX distance fog before a take sets a look; `--no-default-aerial` is the A/B control |
+| `--pt-warmup` | flag | off | Render one path-traced frame at start; its shaders compile on the first one (minutes on a cold cache) and the core waits 180 s for a capture |
+| `--dev-session` | path | none | Persistent dev renderer: poll this directory for `kit_session.py` requests between messages; see [Iterate with the dev-kit session](/how-to/iterate-with-the-dev-kit-session) |
 
 The host logs `sim` state and exits non-zero if the core or stage cannot be reached. It never writes to the
 repository; the stage and assets are read-only.
@@ -200,7 +204,7 @@ open, and run the core with `DISPLAY` removed. `check_m0.py` writes `out/spikes/
 | `--frustum-cull` / `--no-frustum-cull` | flag | on | Let the pool hide vehicles outside the capture frustum |
 | `--cull-distance` | `float` | `0.0` | Extra distance cull, metres; 0 off |
 | `--subframes` | `int` | `2` | Replicator subframes per capture |
-| `--aa` | `default`\|`off`\|`taa` | `off` | Anti-aliasing mode passed to `kit_host.py` |
+| `--aa` | `off`\|`taa`\|`fxaa`\|`dlss`\|`dlaa` | `off` | Anti-aliasing mode passed to `kit_host.py` (the host's own default is `fxaa`) |
 | `--dlss` | `0`\|`1`\|`2` | `0` | DLSS mode |
 | `--write-budget-ms` | `float` | `10.0` | Pool-write p50 bar the run is judged against |
 | `--render-radius` | `float` | `0.0` | Core render radius in metres, exported to the core as `VALDRADA_RENDER_RADIUS` (0 = the core's 300 m default) |
@@ -220,7 +224,7 @@ open, and run the core with `DISPLAY` removed. `check_m0.py` writes `out/spikes/
 | `--renderer-timeout` | `float` | `3600.0` | Kit budget |
 | `--load-timeout` | `float` | `300.0` | Load budget |
 | `--subframes` | `int` | `2` | Replicator subframes |
-| `--aa` | `default`\|`off`\|`taa` | `off` | Anti-aliasing |
+| `--aa` | `off`\|`taa`\|`fxaa`\|`dlss`\|`dlaa` | `off` | Anti-aliasing |
 | `--dlss` | `0`\|`1`\|`2` | `0` | DLSS |
 | `--scene` | path | `out/usd/scene.usda` | Stage |
 | `--renderer-arg` | str, repeatable | `[]` | Extra `kit_host.py` argument |
@@ -244,7 +248,7 @@ PythonAPI tutorials.
 | `--renderer-timeout` | `float` | `3600.0` | Kit budget |
 | `--load-timeout` | `float` | `300.0` | `world.wait_until_loaded` budget |
 | `--subframes` | `int` | `2` | Replicator subframes |
-| `--aa` | `default`\|`off`\|`taa` | `off` | Anti-aliasing |
+| `--aa` | `off`\|`taa`\|`fxaa`\|`dlss`\|`dlaa` | `off` | Anti-aliasing |
 | `--dlss` | `0`\|`1`\|`2` | `0` | DLSS |
 | `--scene` | path | renderer default | Stage; must be inside the repository |
 | `--renderer-arg` | str, repeatable | `[]` | Extra `kit_host.py` argument |
@@ -286,13 +290,18 @@ mounts a writable `/m3out` for `--env-report`, passes `--night-lights-flag` and 
 | `--ticks` | `int` | `12` | Measured captures per preset |
 | `--warmup` | `int` | `10` | Unmeasured captures after each preset change |
 | `--core-timeout` / `--renderer-timeout` / `--load-timeout` | `float` | `900` / `3600` / `300` s | Budgets |
-| `--subframes` / `--aa` / `--dlss` | `int` / choice / `int` | `2` / `off` / `0` | Replicator and RTX settings |
+| `--subframes` / `--aa` / `--dlss` | `int` / `off`\|`taa`\|`fxaa`\|`dlss`\|`dlaa` / `int` | `2` / `off` / `0` | Replicator and RTX settings |
 | `--scene` | path | renderer default | Stage; must be inside the repository |
 | `--renderer-arg` | str, repeatable | `[]` | Extra `kit_host.py` argument |
+| `--code-overlay` | path | none | Bisect control: a directory of `valdrada_omni` (for example a `git archive` of an older commit) mounted over the repository's in the container, so Kit runs that code against this checkout's stage and exports |
 | `--regressions` / `--no-regressions` | flag | on | Run `check_m2.py` and `check_m1_walkers.py` afterwards |
 | `--regression-timeout` | `float` | `3600.0` | Seconds per nested regression |
+| `--multiview` / `--no-multiview` | flag | on | Key, ordering and no-pinned-EV checks on three more views (parity row 42) |
+| `--replay-look` / `--no-replay-look` | flag | on | Replay a synthetic take through `tools/core/replay.mjs` (parity rows 10, 43, 46, 67) |
+| `--node-path` | path | `$VALDRADA_NODE_PATH` | `NODE_PATH` for `replay.mjs` when the node module `sharp` is not installed under the repository; without `sharp` the replay stage is skipped with a reason instead of failing five runs |
+| `--replay-timeout` | `float` | `900.0` | Seconds per `replay.mjs` run |
 
-`check_env_host.py` has no arguments. It runs on the host with `usd-core` and a stub `carb`, in 24 checks: Unreal-unit
+`check_env_host.py` has no arguments. It runs on the host with `usd-core` and a stub `carb`, in 46 checks: Unreal-unit
 sun, direction kept when omitted, look precedence on a preset change, `film.Expo`, omitted fields keeping previous
 values, no-op detection, moon at 45°, the dome scalar, edit-target restoration after an exception, stable lamp slots,
 lights-off writing nothing, and the beam origin from the bbox.
@@ -314,10 +323,11 @@ and writes PNGs, take/timing JSON and `matrix.json` to `--out`.
 
 ### `conformance_sizes.py`
 
-The `image_size` ladder (640×360, 960×540, 1920×1080, 3840×2160, 3841×2160, 3840×2161, 4000×2200, 8192×8192). Run it
-**last** in a session: a new product's allocation is what can exhaust GPU memory. Since the tiling work a side above
-4096 is rendered as tiles, so 8192 × 8192 is attempted rather than refused; the run is unverified until it is repeated
-on Kit. It prints one JSON row per size and writes `sizes.json`.
+The `image_size` ladder (640×360, 960×540, 1920×1080, 3840×2160, 3841×2160, 3840×2161, 4000×2200, 4096×4096, 5120×5120,
+6144×6144 and 8192×8192; 11 sizes). Run it **last** in a session: a new product's allocation is what can exhaust GPU
+memory. A side above 4096 is rendered as tiles, so 8192 × 8192 is attempted rather than refused. On a shared GPU the run
+delivered 4 of 11 sizes because the capture guard refused products that no longer fit; sizes from 1920×1080 up to
+8192² delivered in the quiet-GPU `check_outputs_parity.py` run. It prints one JSON row per size and writes `sizes.json`.
 
 | Flag | Type | Default | Effect |
 |---|---|---|---|
@@ -326,7 +336,71 @@ on Kit. It prints one JSON row per size and writes `sizes.json`.
 | `--out` | path | `out/spikes/conformance2/sizes` | Output directory for `sizes.json` |
 
 The host-only checks — `check_against_core.py`, `check_ground_classes.py`, `check_unsupported_outputs.py`,
-`check_pools_host.py`, `check_walkers_pool_host.py` — start their own core on their own `--port` and need no Kit.
+`check_pools_host.py`, `check_walkers_pool_host.py`, `check_walkers_run_host.py`, `check_actors_parity_host.py`,
+`check_outputs_host.py`, `check_ops_host.py`, `check_cull_union_host.py` — start their own core on their own `--port`
+(where they need one) and need no Kit.
+
+### `check_outputs_parity.py`
+
+The outputs, protocol and operations check (parity rows 2, 9, 15, 31, 32, 37, 40, 41, 64, 65): a protocol proxy between
+the core and Kit, the error codes, the guides, `depth_max`, warm frames, path tracing and the capture-size ladder up to
+8192². It prints `N/N checks passed` and the failed checks again at the end, and exits 0 only if all pass.
+
+| Flag | Type | Default | Effect |
+|---|---|---|---|
+| `--port` | `int` | `2350` | The core's port; the renderer's proxy listens on `--port + 1` |
+| `--container` | `str` | `paroutputs` | Renderer container |
+| `--core-timeout` / `--renderer-timeout` / `--load-timeout` | `float` | `900` / `3600` / `300` s | Budgets |
+| `--aa` | `off`\|`taa`\|`fxaa`\|`dlss`\|`dlaa` | `off` | Anti-aliasing |
+| `--pt-size` | `WxH` | `640x360` | Path-traced test frame size |
+| `--ref-spp` | `int` | `512` | The path tracer's reference sample count |
+| `--sizes` | list | `1920x1080,3840x2160,4096x4096,5120x5120,6144x6144` | Non-RGB capture sizes to try, smallest first; the first failure ends the list |
+| `--skip-sizes` | flag | off | Skip the size ladder and the 8192² tiled section |
+| `--example-timeout` | `float` | `900.0` | Seconds per PythonAPI example run |
+| `--no-pt-warmup` | flag | off | Do not start the renderer with `--pt-warmup` |
+| `--renderer-arg` | str, repeatable | `[]` | Extra `kit_host.py` argument |
+
+### `check_pose_change.py`
+
+Labels after the camera pose changes and three capture groups at three poses (the F1/F2 conformance findings).
+
+| Flag | Type | Default | Effect |
+|---|---|---|---|
+| `--port` | `int` | `2090` | Core/renderer port |
+| `--container` | `str` | `pc1` | Renderer container |
+| `--attach` | flag | off | Use the core and renderer already running on `--port` |
+| `--warmup` / `--ticks` | `int` | `2` / `12` | Unmeasured and measured ticks (3 groups, 5 label captures each) |
+| `--spacing` | `float` | `200.0` | Metres between the three poses along the avenue |
+| `--max-unknown-share` | `float` | `0.01` | `instance_unknown_px` / plane pixels |
+| `--max-read-p50-ms` / `--max-plane-p50-ms` | `float` | `5.0` / `60.0` | Read and plane-decode p50 bars |
+| `--max-rebuild-share` | `float` | `0.34` | Captures that rebuilt the uid table / captures |
+| `--max-tick-s` | `float` | `1.5` | p50 seconds of a tick with three groups at three poses |
+| `--aa` | `off`\|`taa`\|`fxaa`\|`dlss`\|`dlaa` | `off` | Anti-aliasing |
+| `--cut-shift` / `--cut-tick` | `float` / `int` | `150.0` / `-1` | Metres group 1 jumps at the cut (0 = no cut), and the measured tick of the cut (default the middle one) |
+| `--expect-no-union` | flag | off | The renderer runs with `--no-cull-union`: the tick-time and rebuild-share bars are dropped |
+| `--core-timeout` / `--renderer-timeout` / `--load-timeout` | `float` | `900` / `3600` / `300` s | Budgets |
+| `--renderer-arg` | str, repeatable | `[]` | Extra `kit_host.py` argument |
+
+### `check_actors_parity.py`
+
+The actor checks of parity rows 16, 20, 21, 24, 27, 68 and 69, in sections: `lamps`, `trains`, `boxes`, `walkers`,
+`glass`, `glassev` and `lampcost` (the default set), plus the diagnostic sections `lampaa` and `lampstick`.
+
+| Flag | Type | Default | Effect |
+|---|---|---|---|
+| `--port` | `int` | `2340` | Core/renderer port |
+| `--container` | `str` | `paractors` | Renderer container |
+| `--sections` | list | the default set | Comma list of sections to run |
+| `--no-scene` | flag | off | Empty stage (fast start, for iterating) |
+| `--lamp-cars` | list | `police,police,police` | Kinds of the lamp section's cars, side by side 5 m apart (at most 3) |
+| `--aa-conditions` | list | all | `lampaa`: comma list of anti-aliasing conditions |
+| `--no-proto-kind` | `str` | `mercedes` | The vehicle kind treated as having no prototype |
+| `--aa` | `fxaa`\|`off`\|`taa`\|`dlss`\|`dlaa` | `fxaa` | The renderer's anti-aliasing |
+| `--keep` | flag | off | Leave the container and the core running |
+| `--stub` | flag | off | No Kit: the pools on an in-memory stage with solid-colour captures (tests the script's own paths; the measurements are meaningless) |
+| `--preflight` | flag | off | Start the core, check the blueprints the sections spawn, stop |
+| `--control-dir` | path | `/tmp/paractors` | Directory of the renderer's control file (one per concurrent run) |
+| `--core-timeout` / `--renderer-timeout` | `float` | `900` / `3600` s | Budgets |
 
 ### `showcase.py`
 
@@ -391,6 +465,16 @@ buffer, for `check_step0.py --negative-control`. `env.py` reads `VALDRADA_EXPOSU
 unregistered `OmniRtxCameraExposureAPI_1` schema; anything else keeps the global `/rtx/post/tonemap/exposureTime` path,
 which is the default and the only path the checks exercise. `--label-source` and `--instance-readout` have no
 environment variables.
+
+### Checks and the dev session
+
+| Variable | Default | Effect |
+|---|---|---|
+| `VALDRADA_NODE_PATH` | unset | `NODE_PATH` for `check_m3.py`'s `replay.mjs` runs when `sharp` is not installed under the repository; `--node-path` wins |
+| `VALDRADA_KIT_DEV` | unset | `1` makes the checks that call `kit_dev.install` use the persistent dev renderer instead of starting a container |
+| `VALDRADA_KIT_PORT` | unset | The core port a `kit_session.py run` check talks to (set by `run`) |
+| `VALDRADA_KIT_CTL` | `/tmp/valdrada-kit-dev-<uid>` | The dev session's control directory |
+| `VALDRADA_KIT_LOCKED` | unset | `1` when the caller already holds the Kit lock (`/tmp/valdrada-kit.lock`), so the check does not take it again |
 
 ## Docker helper scripts
 

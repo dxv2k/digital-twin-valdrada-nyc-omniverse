@@ -39,7 +39,7 @@ an error is caught by comparing it with another.
 
 *Top to bottom: the browser three.js reference frame from the quickstart (`docs/assets/guide/first_frame.jpg`), an
 Unreal Engine 5.8 Movie Render Queue take of `t7ArchSoffit` (`docs/assets/guide/unreal_frame.jpg`, described in
-`docs/unreal.md`), and our Omniverse Kit capture (showcase 2026-12-05, view 4, `out/showcase/rgb_4.png`;
+`docs/unreal.md`), and an Omniverse Kit capture (showcase 2026-12-05, view 4, `out/showcase/rgb_4.png`;
 `valdrada_omni/showcase.py`). These are different cameras and paths; the Unreal image is a different scene and an offline
 cinematic, not a live tick. Compare the material and lighting treatment, not pixels. The empty foreground and sparse traffic
 in the first and third frames are the chosen camera, not a renderer failure.*
@@ -140,25 +140,37 @@ and its USD — rather than `valdrada.render/0`; [USD scene layout](/reference/u
 
 ## How close the Omniverse client is to Unreal
 
-The parity matrix (`docs/specs/omniverse-ue5-parity.md`) compares the two clients row by row. This summary is from
-2026-12-10 and rests on Omniverse-side measurements (RTX 3090, Kit 106.5) and on reading Unreal's source; nothing was
-captured from a running Unreal.
+The parity matrix (`docs/specs/omniverse-ue5-parity.md`) compares the two clients row by row. This summary rests on
+Omniverse-side measurements (RTX 3090, Kit 106.5) and on reading Unreal's source; nothing was captured from a running
+Unreal. The matrix says for each number whether it came from a cold start on a quiet GPU (the accepted evidence), from
+the persistent dev session (functional only) or from a host check.
 
 - **The same contract.** Both clients announce their outputs, answer `bad_request`, `unsupported_output`, `internal` and
   `renderer_exiting`, report `depth_max = min(far, 1000)`, apply the same semantic sky rule, return Unreal's timing keys,
   honour `warm` with the same cut rule, and return label rows with keys and 3D pose. Both serve the albedo and normal
-  guides, and a Python `render_mode="pathtrace"` reaches both.
+  guides, accept non-RGB captures up to 8192 per axis, and a Python `render_mode="pathtrace"` reaches both.
+- **The same drawn content, with differences.** Both draw vehicles (a box for a kind without a model), train cars as
+  unlabelled boxes, walkers with Unreal's height rule and a run clip above 2.6 m/s, a cylinder stand-in for a walker
+  without a body, and opaque dark vehicle glass. Omniverse draws Rocketbox bodies where Unreal's default draws a crowd
+  whose licence forbids dataset use, and it cuts the glass over lamp lenses out so the lamps show. Only the host
+  checks cover the box, the run clip and the stand-in on the final code.
 - **Approximate.** The images come from different renderers (Lumen against RTX raster) and cannot be compared pixel by
-  pixel. Omniverse's path-traced frame comes from RTX's tracer with the OptiX denoiser and rounds `spp` up to whole
-  32-sample frames; its albedo guide is half resolution; a replay's grade, vignette, grain and fog are fitted RTX
-  settings, not Unreal's; its `--quality` tiers are its own table of RTX settings with an unmeasured effect; its
-  `render.loaded` follows Kit's file loads but not shader compiles; its amodal fields are off by default and, when on, a
-  projected cuboid.
+  pixel. Omniverse's path-traced frame comes from RTX's tracer with the OptiX denoiser and rounds `spp` up to a whole
+  number of frames of at most 32 samples; its albedo guide is half resolution; a replay's grade, vignette, grain and fog
+  are fitted RTX settings, not Unreal's; its `--quality` tiers are its own table of RTX settings (`high` writes nothing)
+  with an unmeasured effect; its `render.loaded` follows Kit's file loads but not shader compiles; its amodal fields are
+  off by default and, when on, a projected cuboid; its default anti-aliasing is FXAA, which keeps a lamp change from
+  smearing and adds slightly more still-frame noise than AA off (0.418 against 0.386 of 255).
 - **Not reproducible on RTX raster.** Fog in-scatter (far geometry darkens where Unreal hazes toward the sky colour),
   atmosphere scattering, volumetric clouds and cloud shadows, Lumen quality settings, a real-time sky-light capture and a
   shader-compile counter. Rain is undrawn on both clients.
-- **Not yet run on Kit.** Tiled captures above 4096 (a non-RGB sensor can ask for up to 8192 per axis; host tests only),
-  the effect of the `--quality` tiers, a replay of a real take, and two Kit renderers on one core.
+- **Open on Omniverse.** At night one car in three can keep a static lamp lens after a stage-wide re-sync; two
+  `check_m3.py` checks (the mean-luma ordering and the no-pinned-EV bar) fail on Kit with the cause found and the fix not
+  re-measured; and the final cold-start acceptance re-runs were skipped because the GPU is shared, so the earlier
+  quiet-GPU results stand.
+- **Not yet run on Kit.** The effect of the `--quality` tiers, a replay of a real take, and two Kit renderers on one core.
+- **Run on Kit.** Tiled captures above 4096: 8192² came back in 4 tiles with no real seam (cold start, quiet GPU,
+  `check_outputs_parity.py` 97/97).
 - **Out of scope by decision.** Streaming: cells, chunks, landmarks and whole-city coverage are not planned, so the
   24-tile block plus the far ring is the Omniverse coverage tier.
 
@@ -204,10 +216,11 @@ the Omniverse coverage tier rather than a step toward whole-city parity. The des
 is in [Why the Omniverse backend is built this way](/explanation/omniverse-design#content-tiles-before-cells).
 
 **Path tracing everywhere.** Unreal and Omniverse both serve a path-traced RGB capture (`mode: "pathtrace"`), and the
-Python API forwards `render_mode` and `samples_per_pixel` to either. Path tracing multiplies capture cost: on Omniverse a path-traced RGB capture at 8 spp took
-334 ms in total against 145 ms for a raster RGB, depth and semantic capture of the same view, and the other planes of a
-path-traced capture stay raster. It is not a label requirement and no frame was compared with Unreal's path tracer. For
-offline quality, Cycles already provides it without a tick budget.
+Python API forwards `render_mode` and `samples_per_pixel` to either. Path tracing multiplies capture cost: on Omniverse a
+path-traced RGB capture at 8 spp took 324.6 ms in total against 170.9 ms for a raster RGB, depth and semantic capture of
+the same view in the same run, and the other planes of a path-traced capture stay raster. It is not a label requirement
+and no frame was compared with Unreal's path tracer. For offline quality, Cycles already provides it without a tick
+budget.
 
 The result is not four equivalent renderers. It is one protocol with four different cost and coverage profiles, chosen
 per job, and a rule that the differences are documented rather than smoothed over. [Ground truth](/explanation/ground-truth)

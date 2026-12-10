@@ -80,7 +80,10 @@ first; if you want the reasoning behind a step, follow the links into [Explanati
 - [How to export the city to USD](/how-to/export-usd) — write the loaded scene as OpenUSD for Kit.
 - [How to open the city in the Omniverse GUI](/how-to/open-in-omniverse-gui) — inspect the exported scene in Isaac
   Sim before running the client.
-- [How to run the Omniverse checks](/how-to/run-omniverse-checks) — the M0, M1 and S4 checks against a live Kit.
+- [How to run the Omniverse checks](/how-to/run-omniverse-checks) — the M0 to M3, outputs, pose-change and actor checks
+  against a live Kit, and the host checks.
+- [How to iterate with the dev-kit session](/how-to/iterate-with-the-dev-kit-session) — reload the renderer code in a
+  running Kit in seconds instead of restarting it.
 - [How to choose where ground classes come from](/how-to/choose-ground-class-source) — the core's class fill or the
   renderer's own labels.
 

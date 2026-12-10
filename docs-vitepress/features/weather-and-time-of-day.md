@@ -137,7 +137,7 @@ values; applying them is a renderer capability.
 | Omniverse `valdrada_omni` | applied (M3) | **parsed, not drawn** | four presets from Unreal's sun table, per-preset dome, ACES, per-camera auto/manual exposure, lit windows, 64 street lamps and 12 vehicle beam lights; rain stays dry |
 | Headless core, no renderer | stored only | stored only | no pixels; useful for checking the decision and driving a renderer later |
 
-The Omniverse row used to be the honest gap. M3 closed the presets and exposure on 2026-12-07, and the replay look
+The Omniverse row was once a gap. M3 closed the presets and exposure on 2026-12-07, and the replay look
 followed: `env.py` applies the preset, the night factor, a replay's `sun`, `film`, fog, aerial perspective, atmosphere
 and `skylight_realtime` with the statuses in [the table below](#the-replay-look-what-each-key-becomes);
 `night.py` drives the window emission, the street lamps and the vehicle beams from `env.night`. Rain is still parsed
@@ -263,13 +263,18 @@ actor and no cheap moving sun gobo on a distant light.
 - The preset switch costs p50 133 ms / max 149 ms in the M3 run and p50 139 / max 186 ms in the 2026-12-09 replay-look
   run, dominated by Kit resyncing 4,498 changed shader prims; the budget was raised from 100 to 250 ms. The meter
   itself is p50 1.5 / p95 2.1 ms.
-- Vehicle lens refresh after a first draw is still unmeasured. The beams are real lights; the lens emissive is not
-  re-tinted after the actor has been drawn.
+- Vehicle lenses follow their lamp bit on the next capture by day (dev session, 3 of 3 cars, FXAA default). At night,
+  after a stage-wide re-sync, one car in three can keep a static lens; the cause is unknown. The beams are real lights
+  and refresh.
 - Streaming (M4) and AgX tone mapping are not built; ACES was the owner's decision. Rain is not drawn.
 - The 2026-12-07 M3 acceptance run is 33 passed / 0 failed / 3 skipped; the three skips are the nested regressions,
-  run separately (`check_m2.py` 30/31, `check_m1_walkers.py` 12/12). The 2026-12-09 replay-look run (50 checks) is
-  45 passed / 1 failed / 3 skipped: the failure is the old mean-ordering check, night 35.0 against dusk 35.3, and its
-  cause was not isolated (night's preset, `night.py` and the lamp/window gains were unchanged).
+  run separately (`check_m2.py` 30/31, `check_m1_walkers.py` 12/12). The final cold-start runs (50 checks with the
+  four-view and replay-look checks, `sharp` available) read 44 passed / 2 failed / 3 skipped. The failures are the
+  mean-luma ordering (day 59.1, golden 48.3, dusk 32.9, night 33.4) and the no-pinned-EV bar at the `weather_time` view
+  (dusk −1.32 against the −1.5 clamp). Control
+  runs traced them to the `high` quality tier's RTX writes (fixed) and to the vehicle-glass binding (`--no-glass`
+  restores 63.2 / 51.2 / 36.7 / 33.5 and the ordering passes); the glass fix and the FXAA default were not re-measured on
+  Kit. The default aerial fog is not a cause.
 
 ### Startup versus runtime
 

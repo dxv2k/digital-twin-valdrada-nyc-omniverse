@@ -9,17 +9,25 @@ The Omniverse backend is partly built and measured. This page separates what pas
 condition, what the owner accepted as a deviation, and what does not exist yet. The milestone definitions are in
 section 8.2 of `docs/specs/omniverse-renderer-proposal.md`; the evidence is in
 `tools/usd/omniverse/valdrada_omni/README_M0.md`, `README_M1.md`, `README_M1_walkers.md`, `README_M2.md`,
-`README_M3.md` and the four spike reports in
-`tools/usd/omniverse/spikes/`. Numbers from different scenes are not ranked against each other; a row is useful for the
-cost or behaviour it isolates.
+`README_M3.md`, `README_conformance.md`, `tools/usd/omniverse/README_dev_session.md` and the four spike reports in
+`tools/usd/omniverse/spikes/`. The gate logs are in `out/kitgate/` (table: `RESULTS.md`) and
+`out/spikes/actors_parity/NOTES.md`; both directories are gitignored. Numbers from different scenes are not ranked
+against each other; a row is useful for the cost or behaviour it isolates.
+
+Every figure names where it was measured. A **cold start on a quiet GPU** is a Kit run that began with a fresh process
+while nothing else used the GPU; it is the accepted evidence. The **dev session** is the persistent Kit of
+[Iterate with the dev-kit session](/how-to/iterate-with-the-dev-kit-session): functional evidence only. **Host** means a
+`usd-core` check with no Kit. The RTX 3090 is shared with other work, so the final cold-start acceptance re-runs were
+not repeated; the owner accepted the earlier quiet-GPU results as the evidence ([Evidence on the final code](#evidence-on-the-final-code)).
 
 ![Milestones M0 to M4 and spikes S1 to S4 with pass, partial and open status](/diagrams/exB-status-board.svg)
 
-*The status board updated to 2026-12-07. Green is a pass, amber is partial, grey is open. Read the two different M1
-verdicts: walkers passed 12/12, while vehicles passed 3 of 4 acceptance items and 9 of 11 checks — the owner accepted
-its 334 ms p95 on 2026-12-04, which is a budget waiver, not a pass. S3 is amber for a scope reason: the synthetic
-500-vehicle layout missed the 10 ms criterion, while the shipping pool's p50 is 7.65 ms. M2 and M3 are amber for
-measured residuals (instance cost; fitted dome scalar and no rain), not for missing capability.*
+*The status board as drawn at the M3 acceptance; the sections below carry the later results. Green is a pass, amber is
+partial, grey is open. Read the two different M1 verdicts: walkers passed 12/12, while vehicles passed 3 of 4
+acceptance items and 9 of 11 checks — the owner accepted its 334 ms p95 on 2026-12-04, which is a budget waiver, not a
+pass. S3 is amber for a scope reason: the synthetic 500-vehicle layout missed the 10 ms criterion, while the shipping
+pool's p50 is 7.65 ms. M2 and M3 are amber for measured residuals (instance cost; fitted dome scalar and no rain), not
+for missing capability.*
 
 ## M0: link, load and three planes
 
@@ -119,10 +127,12 @@ returning the previous capture in its rig, which is now a known caveat rather th
 ## What is built and what is not
 
 M2, instance segmentation and bounding boxes, is built (`README_M2.md`). The hello advertises all five outputs
-(`capture.py:30`; `kit_host.py:48,526`), and `instance` and `labels` are produced from the same cached render product
+(`capture.SERVED`, passed by `kit_host`), and `instance` and `labels` are produced from the same cached render product
 as RGB, depth and semantic, with `code = id × 3,635,641 mod 2^24`. The scope limit is identity: only pool actor roots
 get per-instance ids, so static scenery is class 0, and amodal fields are off unless the host runs `--amodal-cuboid`.
-The acceptance run passed 30 of 31 checks; the one failure is the +30 ms cost target.
+The acceptance run passed 30 of 31 checks; the one failure is the +30 ms cost target (+102.7 ms at p95 in the run after
+the pose-change work; +116 ms at p50 and +766.8 ms at p95 in the final cold-start run on a quiet GPU, where the p95 of
+8 ticks is one spike with an unisolated cause; `README_M2.md`, `out/kitgate/S1_m2.log`).
 
 ::: tip Fixed: instance/labels empty after a camera pose change
 The 2026-12-08 conformance re-run (F1) found frames with 0 label rows after the camera pose changed. Cause: the cached
@@ -136,30 +146,32 @@ A cut to a never-drawn region still pays about 10 s once.
 
 M3, environment, is built and measured (`README_M3.md`). The client applies the four presets from Unreal's sun table,
 one dome per preset, a sun and a moon, ACES, per-camera auto/manual exposure with Unreal's meter, and night emission
-from `env.night` (4,498 emissive window material slots, 64 street lamps, 12 vehicle beam lights). Since 2026-12-10 it
-also applies a replay's look as far as RTX raster allows: `sun`, `film` (exposure, saturation, a fitted colour
-correction, vignette and grain) and `fog`/`aerial`/`atmosphere` as distance fog, extinction only. Every key is recorded
-as applied, approximated, equivalent or unsupported, with a reason, and the capture's timing block carries the list.
-Rain is parsed and not drawn. The original acceptance run is **33 passed / 0 failed / 3 skipped**; the three skips are
-the two nested regressions and the tick-vs-M2 line, run separately as **check_m2.py 30/31** and
-**check_m1_walkers.py 12/12**. The 2026-12-10 run with the four-view and replay-look checks added is **45 passed /
-1 failed / 3 skipped (50 checks)**; the failure is the mean-luma ordering, described below. The unguarded edges are
-listed in the next sections.
+from `env.night` (4,498 emissive window material slots, 64 street lamps, 12 vehicle beam lights). It also applies a
+replay's look as far as RTX raster allows: `sun`, `film` (exposure, saturation, a fitted colour correction, vignette
+and grain) and `fog`/`aerial`/`atmosphere` as distance fog, extinction only. Every key is recorded as applied,
+approximated, equivalent or unsupported, with a reason, and the capture's timing block carries the list. Rain is
+parsed and not drawn. The original acceptance run is **33 passed / 0 failed / 3 skipped**; the three skips are the two
+nested regressions and the tick-vs-M2 line, run separately as **check_m2.py 30/31** and **check_m1_walkers.py 12/12**.
+The run with the four-view and replay-look checks added was **45 passed / 1 failed / 3 skipped (50 checks)**. The final
+cold-start runs of `check_m3.py` read **44 passed / 2 failed / 3 skipped** with the node module `sharp` available
+(37 / 3 / 0 without it, where the replay stage cannot run and is now skipped with a reason): the mean-luma ordering and
+the multiview no-pinned-EV bar fail, described below. The unguarded edges are listed in the next sections.
 
 M4, streaming, is out of scope by owner decision (recorded 2026-12-10), not open work. The stage is one static 24-tile
 block; a camera outside it sees the far ring and nothing near. M5, product hardening, is partly built: a one-command
-launcher (`run_omniverse.py`) and the Python API's `get_renderer_info()` and `wait_for_renderer()` exist, but there is
-no packaged release, no WebRTC viewing path and no CI smoke test. Of M6's options, path-traced RGB, albedo and normal
-and a render-GPU choice are now built (next section); rain stays undrawn by decision; signal lenses, trains and the
-other actor items in the next sentence are unchanged by this update. Within the drawn content, trains are parsed for
-state size but not drawn; signal bytes are received but lenses are not lit; articulated-bus bend, wheel-accurate
-trains, livery materials, per-slot metal/grime/roughness, seated walker poses, bags, umbrellas and outfit bits are
-missing or approximated.
+launcher (`run_omniverse.py`), the Python API's `get_renderer_info()` and `wait_for_renderer()`, an API conformance
+matrix (`README_conformance.md`) and a persistent dev session for iterating on the renderer code exist, but there is no
+packaged release, no WebRTC viewing path and no CI smoke test. Of M6's options, path-traced RGB, albedo and normal, a
+render-GPU choice, trains, vehicle boxes, lamps, vehicle glass, the walker run clip and height rule and the walker
+stand-in are now built (the next two sections); rain stays undrawn by decision. Signal bytes are received but lenses
+are not lit; articulated-bus bend, livery materials, per-slot metal/grime/roughness, seated walker poses, bags,
+umbrellas and outfit bits are missing or approximated, and no train model is exported, so trains draw as boxes.
 
-## Outputs, protocol and operations (2026-12-10)
+## Outputs, protocol and operations
 
-Measured on Kit (RTX 3090, 1280 × 720 unless stated), from `out/spikes/outputs_parity/results.json` and
-`renderer.log` unless another source is named:
+Measured on Kit (RTX 3090, 1280 × 720 unless stated) in the cold-start `check_outputs_parity.py` run on a quiet GPU
+that passed 97/97 (`out/kitgate/P3_outputs_parity.log`; the check runs with `--aa off`; results in
+`out/spikes/outputs_parity/results.json`), unless another source is named:
 
 - **Capture contract.** A capture without a camera, with a `pos` or `quat` that is not finite numbers of the right
   length, or with a zero quaternion answers `bad_request`; an unknown output answers `unsupported_output`; the next
@@ -167,35 +179,84 @@ Measured on Kit (RTX 3090, 1280 × 720 unless stated), from `out/spikes/outputs_
   class 0 at a depth of at least 0.999 × `depth_max`. The timing block carries Unreal's keys (`render_ms`,
   `readback_ms`, `renders`, `rgb_ms`, `depth_ms`, `semantic_ms`, `albedo_ms`, `normal_ms`, `total_ms`).
 - **Path tracing.** `render_mode="pathtrace"` with `samples_per_pixel` reaches the renderer through the Python API. A
-  path-traced RGB capture at 8 spp took 334 ms in total, against
-  145 ms for the raster rgb + depth + semantic capture of the same view. The RMS error against a 512-spp denoised
-  reference falls from 67.7 at 1 spp to 21.0 at 64 spp with the denoiser off, and the denoiser at 4 spp lowers it from
-  56.2 to 17.4. `spp` is rounded up to whole 32-sample frames, the other planes of that capture stay raster, and no
-  frame was compared with Unreal's path tracer.
-- **Guides.** `albedo` and `normal` are served although not announced: 27,993 distinct albedo colours on the test view,
-  unit normals that are world-space (a straight-down camera reads (128, 255, 127) at yaw 0 and 90). Kit's albedo AOV is
-  half resolution and is upsampled by nearest neighbour; it is not shown to equal Unreal's base colour.
+  path-traced RGB capture at 8 spp took 324.6 ms in total, against 170.9 ms for the raster rgb + depth + semantic
+  capture of the same view in that run. The RMS error against a 512-spp denoised reference falls from 67.7 at 1 spp to
+  21.0 at 64 spp with the denoiser off, and the denoiser at 4 spp lowers it from 56.2 to 17.4. A Kit frame adds at most
+  32 samples and `spp` is spread evenly over `ceil(spp / 32)` frames (33 renders 2 × 17), the other planes of that
+  capture stay raster, and no frame was compared with Unreal's path tracer.
+- **Guides.** `albedo` and `normal` are served although not announced: 27,713 distinct albedo colours on the test view,
+  unit normals that are world-space (a straight-down camera reads (128, 255, 127) at yaw 0 and 90), and a cost of 17.3 ms
+  (albedo) and 37.3 ms (normal) in a four-plane capture. Kit's albedo AOV is half resolution and is upsampled by nearest
+  neighbour; it is not shown to equal Unreal's base colour.
 - **Warm frames.** `warm` is honoured: a first capture is a cut (16 warm frames, 18 renders), the same pose renders 2
   frames, and `warm` 5 renders 6. `burst` is accepted and changes nothing.
 - **Load report.** `render.loaded` carries Kit's file-loading count. In one Kit session with nothing loading it read 0 at
   attach and `world.wait_until_loaded()` before any tick returned in 0.37 s. Kit 106.5 exposes no shader-compile counter,
   so the first capture can still take 47 s to 3 min after the report reads 0.
 - **Operations.** `--quality low | medium | high | cinematic` writes a table of RTX settings (AO, global illumination,
-  reflections, texture ceiling, subframes) and reads it back; only the default `high` ran on Kit, so the effect of the
-  others on the image and the tick time is **unmeasured**. `--gpu N` selects the render GPU (index 0 ran). The launcher
-  starts the core and the renderer; one recorded session took 10 min 31 s from the command to the first frame
+  reflections, texture ceiling, subframes) and reads it back; `high` is Kit's own state and writes nothing. Only the
+  default `high` ran on Kit, so the effect of the others on the image and the tick time is **unmeasured**: no artifact
+  holds an A/B run. `--gpu N` selects the render GPU (index 0 ran). The launcher starts the core and the renderer; three
+  cold launcher runs read `READY in 9:31`, `9:36` and `12:45`
   (`docs-vitepress/how-to/run-omniverse-renderer.md`).
+- **Tiled captures above 4096.** A side above 4096 is rendered as tiles of at most 4096 and stitched, so a non-RGB sensor
+  can ask for up to 8192 per axis. This ran on Kit: 1920 × 1080 to 6144² all answered, and 8192² came back in 4 tiles
+  of 4096² in 15.9 s of capture time (22.3 s wall). Against a direct 2048² capture of the same view the depth differs by
+  0.007 % at p99 and the semantic plane agrees on 99.993 %. The vertical aperture offset sign the code assumes is
+  confirmed (a 1280 × 720 frame rendered as four 640 × 360 tiles equals the untiled frame), and there is no real tile
+  seam: the difference along the tile borders is as large between two untiled captures as between tiled and untiled,
+  because the band holds the image centre's edges, whose pixels change between renders. Before tiling, one product at
+  6144² ran the 24 GiB GPU out of memory and killed Kit. Under foreign GPU load the guard refuses products that no
+  longer fit, and a dev-session Kit that had been reloaded 17 times died in a tile the guard had approved; the cold
+  start on a quiet GPU did not fail.
 
-Not run on Kit: **tiled captures above 4096.** A side above 4096 is rendered as tiles of at most 4096 and stitched, so a
-non-RGB sensor can ask for up to 8192 per axis. The tiling is covered by host tests (tile cover, frustum geometry, a
-synthetic end-to-end stitch); whether RTX honours the vertical aperture offset the way the code assumes, whether the seams
-are invisible and whether 8192² fits the GPU are unverified. Before tiling, one product at 6144² ran the 24 GiB GPU out of
-memory and killed Kit.
+## Actors: lamps, trains, walkers, glass and boxes
+
+These were rebuilt after the outputs work. The **dev session** produced the Kit figures (`out/spikes/actors_parity/NOTES.md`),
+so they show that the code path works and are not acceptance evidence; the host checks pass on the final code
+(`check_actors_parity_host.py` 39/39, `check_pools_host.py` 15/15, `check_walkers_pool_host.py` 20/20,
+`check_walkers_run_host.py` 24/24).
+
+- **Lamps.** Each vehicle has one merged `LampLens` mesh, so a lamp change is one USD write per vehicle instead of one
+  per role. By day, brake, tail, both blinkers and head lamps reach 50 % and 90 % of the change in 0 ticks, on and off,
+  on 3 police cars, and the blinker and siren match the state clock on 27/27 ticks per car. The earlier delay came
+  from Kit's own DLSS-family anti-aliasing, which smears a change for many frames, so the default is now FXAA
+  (`kit_host --aa fxaa`). The lamp phase costs 4.09 ms p50 for 92 vehicles toggling every lamp every tick, against
+  17.00 ms for the per-role meshes.
+
+  | `--aa` | lag 50 % on/off | lag 90 % on/off | still-frame noise (mean, pixels above 60) |
+  |---|---|---|---|
+  | `fxaa` (default, op 2) | 0/0 | 0/0 | 0.418/255, 598 px |
+  | `off` (op 0) | 0/0 | 0/0 | 0.386/255, 280 px |
+  | `taa` (op 1) | 0/0 | 2/1 | 0.535/255, 900 px |
+  | `dlss` (op 3, Kit's former default) | 2/never | 7/never | 0.720/255, 1443 px |
+  | `dlss` with a history reset | 0/0 | 4/never | 4.945/255, 40,729 px |
+  | `dlaa` (op 4) | 1/never | 5/never | 0.443/255, 41 px |
+
+  Lag is in ticks; “never” is not within 8 ticks. At night `off` and FXAA were also 0/0 except for the open item below.
+- **Open at night.** After a stage-wide re-sync (switching to night adds a sublayer, and switching lamp mode has the same
+  effect) one car in three can keep a static lens although its USD and Fabric values are right. Once a pooled prim is
+  stuck it stays stuck; 16 day-only reuse cycles showed none. The day/night-alternating repeat could not render because
+  Kit ran out of GPU memory beside other jobs, so the cause is unknown, and so is whether the per-role path does the
+  same. The night colour test was loosened after its first run (the night grade pushes amber toward yellow and blue toward
+  white) and was not re-run.
+- **Trains.** Train cars are drawn as rigid boxes of 15.5 × 2.6 × 3.6 m (no model is exported), class 0, no label rows,
+  as in Unreal. The coverage check gave 1.000 for each of 3 cars (17,503 / 5,517 / 1,988 visible pixels); 4/4 checks.
+- **Vehicle boxes and glass.** A kind without a prototype is drawn as a labelled box of the hello's size. Vehicle glass is
+  one opaque dark glossy material, as in Unreal, with the glass over lamp lenses cut out so the lamps show; a glass piece
+  whose lamp-near area exceeds 1 m² counts as a window. The cap fixed the box truck, whose `Lamps/Head` mesh holds a
+  2.77 m² sheet behind the windshield and had made 2.83 m² of its windshield a cutout. An A/B on the M3 avenue view
+  measured the same metered exposure with the override and with the prototype's own glass (0.375 EV and 0.375 EV).
+- **Walkers.** Bodies use Unreal's height rule (target 1.77 m male, 1.65 m female, 1.22 m child; scale clamped to
+  0.7–1.1). A walker above 2.6 m/s plays the run clip `s_rushed_run`, retargeted from the 100STYLE `Rushed_FR` take
+  (23 frames at 30 fps, natural speed 2.795 m/s) for all 49 Rocketbox bodies; 2.6 m/s and below walks. A walker whose
+  body layer is missing is drawn as a 0.42 × 1.72 m cylinder, labelled and keyed like a body. None of these ran on Kit
+  with the final code: `kit_host.py` does not log the clip a walker plays.
 
 ## M3: what passed and what is not guarded
 
 The original run measured the four presets on one fixed avenue view (three API vehicles, a parked truck, 1280 × 720, AA
-off), with `dome_k` golden 0.7 and dusk 0.55; the 2026-12-10 re-fit follows the table's discussion:
+off), with `dome_k` golden 0.7 and dusk 0.55; the later re-fit follows the table's discussion:
 
 | Preset | Median Y | Mean Y | Metered EV | Key error (luma) |
 |---|---:|---:|---:|---:|
@@ -239,8 +300,9 @@ control was 189.3 / 190.6 ms, so emission costs about 10 ms there.
 - **No live-motion or multi-camera night coverage.** The M3 check uses dt = 0 and one camera. Lamp/beam selection
   thrashes between cameras more than 10 m apart, and `RESELECT_M` is per layer, not per camera. The walkers regression
   covers its own configuration, not the M3 view.
-- **Vehicle lens refresh is still first-draw-only.** The beams are real lights and refresh; the vehicle's own lens
-  emissive uses the ATRK `displayColor` path and has no measured refresh after the actor is drawn.
+- **Vehicle lens refresh.** By day the lens follows its lamp bit on the next capture (see Actors above). At night one
+  car in three can keep a static lens after a stage-wide re-sync; the cause is unknown. The beams are real lights and
+  refresh.
 - **The first 10–60 captures after a light or preset change settle through RTX history.** The check always waits 10
   warm + 12 measured captures; there is no `env_settling` flag a script could read.
 - **4 warm passes on a cut, not Unreal's 16.** A large exposure error after a cut may not be fully converged on the
@@ -260,15 +322,20 @@ control was 189.3 / 190.6 ms, so emission costs about 10 ms there.
   ceiling and the `roof_structure` release still govern labelling at scale.
 - **AgX is a decision, not a gap.** The owner chose ACES for the Omniverse client, so the page's AgX look is not
   reproduced. Streaming is out of scope by owner decision.
-- **The mean-luma ordering check fails.** On the 2026-12-10 run the old check "luma ordering (mean, gaps ≥ 2)" read day
-  63.4, golden 49.1, dusk 35.3, night 35.0. The dusk mean does not depend on `dome_k`; the night mean is 35.0 against
-  30.9 in the baseline run, with a metered night EV of +0.09 against −0.35 and the same median. The night preset, `night.py`
-  and the lamp and window gains are unchanged and every lamp, beam and window check passes at its baseline number, so the
-  cause is **unverified** (no control run; the default aerial fog and the disabled post effects are the changes that could
-  touch the night frame).
-- **The night dome file may be channel-swapped.** `README_M3.md` §8.5 records that `tools/usd/sky_presets.py` writes the
-  night dome's glow through `cv2.imwrite` in RGB order, so Kit would see a bluish horizon instead of the warm glow. It
-  was not fixed and not verified here.
+- **The mean-luma ordering and the multiview no-pinned-EV bar fail.** The old check "luma ordering (mean, gaps ≥ 2)"
+  read day 59.1, golden 48.3, dusk 32.9, night 33.4 in three independent final cold-start runs (the median ordering
+  passes at 39.4 / 33.5 / 23.8 / 15.1), and the multiview bar failed at `weather_time` dusk (−1.32 against the −1.5
+  clamp). Control runs on the same stage found two causes. First, the `high` tier wrote RTX values Kit leaves unset,
+  which lowered the night frame's raw median by 0.15 EV; it now writes nothing (night mean 33.2, dusk 35.8, 33 passed /
+  0 failed). The default aerial fog is not a cause (`--no-default-aerial` still read a night mean of 34.8). Second, on
+  later code the vehicle-glass binding lowered the day frame's metered EV from 0.55 to 0.32 (`--no-glass` restores means
+  of 63.2 / 51.2 / 36.7 / 33.5 and the ordering passes); the box truck's windshield had been classed as a lamp cover and
+  cut out, and the 1 m² window cap removes that classification (host-checked; a dev-session A/B on the avenue view reads
+  the same exposure with the override and with the prototype's own glass). **Neither the cap nor the FXAA default has
+  been re-measured with `check_m3.py` on Kit**, so both failures stay open.
+- **The night dome was channel-swapped.** `tools/usd/sky_presets.py` wrote the night dome's glow into `cv2.imwrite` in
+  RGB order, so Kit saw a bluish horizon instead of the warm glow. The writer now flips the channels and the EXR was
+  regenerated (mean 0.02, median 0.0176); a rendered frame with the corrected dome was not inspected for horizon colour.
 
 ## Open risks
 
@@ -292,18 +359,19 @@ teleported an actor between ticks through the Python API and found depth, semant
 capture at subframes 1 and 2, with a failing negative control, so a depth sensor is not one capture late. Depth values
 were not compared with Unreal's.
 
-**Lamps after first draw.** First-draw lamp state is correct. A `displayColor` re-tint of an already drawn prim did not
-refresh in S3's trials, and one attempt changed a neighbouring car to an unexplained dark red. Paint avoids the problem
-by never reusing a slot across colours; lamps cannot, so a lamp changing state after its actor is drawn has no measured
-refresh path. M3 does not close this: the 64 street lamps and 12 beam lights are separate real lights and do refresh,
-but the vehicle's own lens emissive still follows `displayColor` and is effectively a spawn-time property. A dataset
-that needs a headlamp to switch on while the car is visible has no proven path.
+**Lamps after first draw: closed by day, open at night.** The old finding was that a `displayColor` re-tint of an already
+drawn prim did not refresh in S3's trials, so a lamp changing state after its actor was drawn had no refresh path. With
+one merged lens mesh per vehicle bound to the vehicle's own material, and FXAA instead of Kit's DLSS-family default, a
+lamp change reaches the image on the next capture by day (dev session, 3 of 3 cars). At night, after a stage-wide
+re-sync, one car in three can keep a static lens. A dataset that needs a headlamp to switch on at night while the car is
+visible therefore has no fully proven path yet. The street lamps and the 12 beam lights are separate real lights and
+refresh.
 
 **The environment is fitted on four views.** The preset switch, the dome scalars and the meter's keys were accepted on
 one avenue view and the dome scalars were then re-fitted on four. Nothing was measured for a moving camera, a high
 camera beyond the aerial view, Lenox eye level or several night cameras; lamp/beam selection is per layer and thrashes
-when cameras are far apart. The mean-luma ordering check fails, with an unverified cause. Treat the frames as a
-credible look, not a reproduction claim.
+when cameras are far apart. The mean-luma ordering check fails; its causes are found and the fix has not been
+re-measured on Kit. Treat the frames as a credible look, not a reproduction claim.
 
 **A preset or light change settles over 10–60 captures.** RTX temporal history means the first seconds after a preset
 or light change are not the steady image. There is no `env_settling` flag; a dataset script that captures immediately
@@ -325,12 +393,19 @@ neither of which exists.
 
 **Cold start.** A new Kit process can spend minutes compiling PSO/MDL shaders before its first frame: ~7.3 min in S3,
 ~13 min in M0 with a cold cache, against a documented 5–10 min budget. The process spins at several hundred percent CPU
-with 0 % GPU, which is not a hang. Through the launcher one recorded session read `READY in 9:31` (stage open
-535.7 s) and reached the first frame 631 s after the command; two earlier runs read `READY in 9:36` and `12:45`, and the
-first capture took 3:06 in one session (`docs-vitepress/how-to/run-omniverse-renderer.md`, "Expected timings"). The
-`render.loaded` report does not count shader compiles, so it can read 0 before the first capture has paid them. A warm
-cache helps, and one Kit process at a time is an operational rule on this machine because concurrent runs distorted the
-measurements.
+with 0 % GPU, which is not a hang. Through the launcher three cold runs read `READY in 9:31`, `9:36` and `12:45`, and the
+first capture took 47 s, 59 s and 3:06 (`docs-vitepress/how-to/run-omniverse-renderer.md`, "Expected timings"). The
+dev session measured 648 s and 1,216 s inside Kit for two cold starts, and one launcher cold start on a shared GPU took
+14.4 min. The `render.loaded` report does not count shader compiles, so it can read 0 before the first capture has paid
+them. A warm cache helps, and one Kit process at a time is an operational rule on this machine because concurrent runs
+distorted the measurements.
+
+**GPU memory on a shared card.** A Kit process holds 6.5–7 GiB with the stage idle, and a capture product raises that
+(14.2 GiB after a 4096² product). The capture guard checks free memory before it creates a product and refuses one that
+does not fit with `internal`, instead of letting Kit die. It sees only memory in use at that moment, gives no credit for
+memory Kit keeps after a 4K-or-larger capture, and cannot see another process allocating at the same time. With 3 to 8
+Blender jobs on the card (14–19 GiB) Kit died of `ERROR_OUT_OF_DEVICE_MEMORY` twice and the guard refused products. Run
+the renderer on a GPU that nothing else uses.
 
 **One sensor group per capture.** Two products in one step cost +396 to +522 ms, and pausing a product breaks its
 annotators. A tick with several full-rate groups is therefore not served. Sequential groups each pay their own render
@@ -373,16 +448,48 @@ Recorded 2026-12-10: **streaming stays out.** Cells, chunks, landmarks and whole
 of scope by decision, not open work, and the 24-tile block plus the far ring is the coverage tier. The Python package is
 `spatialtwin` (0.3.0) with `valdrada` as a deprecated alias, and the product name stays Valdrada.
 
+Recorded 2026-12-11: **final cold-start acceptance re-runs are skipped because the GPU is shared** with other work. The
+earlier quiet-GPU results are the accepted evidence: `check_outputs_parity.py` 97/97 (including the tiled 8192²
+capture), `check_m2.py` 30/31, `check_pose_change.py` 14/14.
+
+## Evidence on the final code
+
+Passed on the final code, host only: `check_env_host.py` 46/46, `check_ops_host.py` 43/43, `check_outputs_host.py`
+126/126, `check_pools_host.py` 15/15, `check_walkers_pool_host.py` 20/20, `check_walkers_run_host.py` 24/24,
+`check_actors_parity_host.py` 39/39 and `test_kit_session.py` 38/38.
+
+Accepted from the earlier cold starts on a quiet GPU: `check_outputs_parity.py` 97/97 (with `--aa off`), `check_m2.py`
+30/31, `check_pose_change.py` 14/14 (tick p50 0.91 s; 13/14 on the shared GPU, where only the 1.5 s tick bar failed at
+1.55 s), the replay-look stage of `check_m3.py` (10/10 with `sharp`) and the size ladder up to 8192².
+
+**Not re-run on the final code:**
+
+- `check_m3.py` after the glass window cap and the FXAA default (the mean-luma ordering and the no-pinned-EV bar stay
+  open).
+- The night lamp test after its colour bar was loosened, the stuck-lens test and the glass cabin-marker test.
+- Any Kit run of the vehicle box fallback, the walker run clip, the height rule and the walker stand-in.
+- The output planes, the exposure and `check_m2.py`'s capture cost with FXAA as the default anti-aliasing.
+- The timing bars on a quiet GPU: the +30 ms instance cost, the 1.5 s tick bar of `check_pose_change.py` and the 3 s
+  three-group tick bar of `conformance_api.py`. A shared-GPU run of `conformance_api.py` read 32 PASS / 3 FAIL / 2
+  UNSUPPORTED; the three failures are that tick time (3.2–3.8 s), large captures refused by the guard and the async row
+  after the refusal.
+- Unreal's `e2e_api.py` and `e2e_check.py`, every `PythonAPI/examples` script and `find_buildings.py`: the sessions in
+  which they started had no usable renderer. They passed against the earlier client (20 of 20 exit 0 after harness
+  fixes).
+- A replay of a real take and two Kit renderers on one core.
+
 ## What would change this status
 
 M2 and M3 have landed: all five outputs are served, and the environment, exposure and night emission pass their
-checks except the mean-luma ordering. The remaining known failures are the M2 instance-cost target (+124.9 ms true p95
-against +30 ms), the M1 vehicle p95 waiver and the M3 mean-luma ordering. A cheaper instance-segmentation source, not a
-re-export, is the lever for the cost. A run of the tiled captures on Kit would confirm or refute the 8192² claim, a
-measurement of the `--quality` tiers would say what they do, and a replay of a real take would replace the synthetic
-one. A held-out second view would turn the `dome_k` fit and the preset ordering from a fitted result into an independent
-one, and a moving-camera night run would cover the lamp/beam selection. A re-run of S2's fixed layout would replace the
-last extrapolation. A move to Isaac Sim 5.x would need S1, S3 and S4 repeated before any of these numbers can be reused.
+checks except the mean-luma ordering and the no-pinned-EV bar. The remaining known failures are the M2 instance-cost
+target (+102.7 ms at p95 in one run, +116 ms at p50 in the final run, against +30 ms), the M1 vehicle p95 waiver and the
+two M3 failures. A cheaper instance-segmentation source, not a re-export, is the lever for the cost. A `check_m3.py` run
+on a quiet GPU with the final glass code and FXAA would close or confirm the M3 failures; a quiet-GPU repeat of the
+night stuck-lens test would show whether the stuck lens is real; a measurement of the `--quality` tiers would say what
+they do; and a replay of a real take would replace the synthetic one. A held-out second view would turn the `dome_k` fit
+and the preset ordering from a fitted result into an independent one, and a moving-camera night run would cover the
+lamp/beam selection. A re-run of S2's fixed layout would replace the last extrapolation. A move to Isaac Sim 5.x would
+need S1, S3 and S4 repeated before any of these numbers can be reused.
 
 The measured figures are collected in [Measurements](/reference/measurements); the code map is in
 [Omniverse client modules](/reference/omniverse-client); the design reasons are in

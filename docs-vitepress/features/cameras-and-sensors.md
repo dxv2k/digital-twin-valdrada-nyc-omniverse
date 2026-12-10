@@ -54,7 +54,7 @@ different attributes are still separate actors, but only `fov` and the image siz
 | **`exposure_mode`** | string | `"auto"` | RGB only. `"auto"` meters each frame; `"manual"` drops the metered term and keeps the time of day's base exposure plus compensation. The browser page keeps its own fixed exposure and does not apply it; Unreal and Omniverse (M3) apply it. |
 | **`exposure_compensation`** | float | `0.0` | RGB only. Exposure compensation in EV, added in both modes. Same backend application as `exposure_mode`; Omniverse reports the result as `exposure_camera_ev`. |
 | **`render_mode`** | string | `"raster"` | RGB only. `"raster"` or `"pathtrace"`; the spawned sensor keeps it and the capture sends `mode: "pathtrace"` for the group's RGB camera. UE5 and Omniverse render that RGB plane with their RTX path tracer; the browser has no path tracer and draws its usual frame. Every other plane of the same capture still comes from a raster pass at the same pose. |
-| **`samples_per_pixel`** | int | `64` | RGB only, 1–4096, the path tracer's samples when `render_mode="pathtrace"`. Omniverse reports the samples it rendered (`spp_rendered`, rounded up to whole 32-sample frames) in the capture's timing block. |
+| **`samples_per_pixel`** | int | `64` | RGB only, 1–4096, the path tracer's samples when `render_mode="pathtrace"`. Omniverse renders at most 32 samples per Kit frame and spreads `spp` evenly over `ceil(spp / 32)` frames, so it reports the samples it rendered (`spp_rendered`) in the capture's timing block: 33 renders 2 × 17 = 34, 64 renders 2 × 32. |
 
 A blueprint also carries `tags` and, for RGB, the exposure keys; `spawn_actor` copies the attributes into the actor's
 `attributes` dict. Reading `camera.attributes` is the reliable way to see what a spawned sensor will use.
@@ -221,19 +221,21 @@ subframes costs 2 extra steps and reports `warm_frames: 5, warm_steps: 2, render
 reports `renders: 2`. `renders` counts every frame the capture drew, warm and read, and a path-traced capture replaces
 the warm frames with its own `spp` frames.
 
-The sampled result on Omniverse (RTX 3090, 24-tile stage, 640 × 360, AA off, RTX path tracer at 3 bounces) is a
-monotone error ladder against a 512-spp denoised reference:
+The sampled result on Omniverse (RTX 3090, 24-tile stage, 640 × 360, AA off, RTX path tracer at 3 bounces; cold start on
+a quiet GPU, section F of `check_outputs_parity.py`, 2026-12-10) is a monotone error ladder against a 512-spp denoised
+reference:
 
 | `spp` | 1 | 4 | 16 | 64 | 512 (reference, denoised) |
 |---|---:|---:|---:|---:|---:|
 | RMS against the reference (0–255) | 67.70 | 56.20 | 48.00 | 20.97 | — |
-| `pt_step_ms` | 117.1 | 103.9 | 180.6 | 494.7 | 3,668.8 |
+| `pt_step_ms` | 109.0 | 99.4 | 184.6 | 491.4 | 3,719.9 |
 
 At `spp` 4 the denoiser is the difference between usable and not: RMS 17.37 with `denoise` on against 56.20 with it
-off. A path-traced frame differs from the raster frame at the same pose by mean absolute 8.10 (luma correlation 0.976),
-so it is a different image, not a re-rendered copy. The measurements are `out/spikes/outputs_parity/results.json` from
-`check_outputs_parity.py` (2026-12-10). A 512-spp reference takes seconds, which is why `spp` above a few dozen is an
-offline setting, not a tick budget.
+off. A path-traced frame differs from the raster frame at the same pose by mean absolute 12.42 at 640 × 360 and 8.22
+through the API at 1280 × 720 (luma correlation 0.974 and 0.976), so it is a different image, not a re-rendered copy. A
+path-traced API capture at 8 spp took 324.6 ms in total against 170.9 ms for the raster rgb + depth + semantic capture of
+the same view. The measurements are in `out/kitgate/P3_outputs_parity.log` and `out/spikes/outputs_parity/results.json`.
+A 512-spp reference takes seconds, which is why `spp` above a few dozen is an offline setting, not a tick budget.
 
 ## Other ways to reach the same feature
 
@@ -281,11 +283,11 @@ fails: it lists the outputs the core will route captures against. See
 | `render_mode="pathtrace"`, `samples_per_pixel` | not served: no path tracer | path-traced RGB, 1–4096 spp | path-traced RGB, 1–4096 spp, OptiX denoiser |
 | `exposure_mode`, `exposure_compensation` | page keeps its own fixed exposure | applied per camera, metered toward the preset key | applied per camera (M3); gain 1.0, ±0.1 EV dead-band, 4 warm passes on a cut |
 
-::: warning The parity matrix predates M2 and M3 in places
-`docs/specs/omniverse-ue5-parity.md` was written before `README_M2.md` and `README_M3.md`; its Omniverse evidence for
-instance, labels, environment and exposure can lag the code. The M2 run serves `rgb, semantic, instance, depth, labels`
-from one product, and the M3 run applies the four presets, night emission and per-camera exposure. Where the matrix and
-a run disagree, the run and the page's own `available` fields govern.
+::: warning The parity matrix is the reference for differences
+`docs/specs/omniverse-ue5-parity.md` compares the two clients row by row, with the evidence for each row. The Omniverse
+run serves `rgb, semantic, instance, depth, labels` from one product, applies the four presets, night emission and
+per-camera exposure, and draws vehicles, trains and walkers. Where the matrix and a run disagree, the run and the page's
+own `available` fields govern.
 :::
 
 ::: warning `denoise`, `warm` and `burst` are not camera attributes

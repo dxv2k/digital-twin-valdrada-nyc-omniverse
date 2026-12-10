@@ -38,17 +38,19 @@ labels at open; the stage on disk is untouched. A camera outside the block sees 
 out of scope for this client.
 
 **The road users.** Vehicles are drawn from pooled prims by kind, with body pose, wheel spin, front-wheel steer, paint
-colour and a lamp mask. Walkers are Rocketbox rb27 bodies (MIT) animated from 66-joint clips, with a pool of 150+ live
-walkers in the measured run. Trains are parsed for state size but not drawn; signal bytes are decoded but no lens prim
-is driven; articulated-bus bend, livery materials, per-slot metal/grime/roughness, bags, umbrellas and seated poses are
-missing or approximated.
+colour and lamps; a kind without a prototype is drawn as a labelled box of the hello's size. Train cars are drawn as
+rigid boxes with class 0 and no label rows, as Unreal draws them. Walkers are Rocketbox rb27 bodies (MIT) animated from
+66-joint clips, scaled by Unreal's height rule, with a run clip above 2.6 m/s and a cylinder stand-in where a body
+layer is missing; the measured run had a pool of 150+ live walkers. Signal bytes are decoded but no lens prim is driven;
+articulated-bus bend, livery materials, per-slot metal/grime/roughness, bags, umbrellas and seated poses are missing or
+approximated.
 
 **The look.** M3 applies the core's environment: four presets from Unreal's sun table (`day`, `golden`, `dusk`,
 `night`), one clamped sky EXR per preset, a sun and a moon, ACES, per-camera auto/manual exposure with Unreal's meter,
 and night emission (lit windows, 64 street lamps, 12 vehicle beam lights). A replayed take's film grade, vignette,
 grain, fog, aerial perspective and atmosphere are applied through the closest RTX equivalents, each with a per-key
 status. Rain is parsed and not drawn. The preset switch costs about 133–186 ms depending on the run and the meter about
-1.5 ms. The captures, the preset table, the replay-look table and the honest limits are on
+1.5 ms. The captures, the preset table, the replay-look table and the limits are on
 [Weather and time of day](/features/weather-and-time-of-day#omniverse-m3-environment-what-is-applied).
 
 **The capture loop.** One render product at the requested size, created once and reused; RGB, distance-to-image-plane
@@ -108,8 +110,10 @@ not force a capture size.
 **`--subframes`** — Replicator `rt_subframes` per capture. Default is the tier's count: 1 at `low`, 2 at `medium` and
 `high`, 4 at `cinematic`. S1 measured 2 with AA off as the shipping setting; 1 is cheaper but has more temporal ghost.
 
-**`--aa`** — `default`, `off` or `taa`, default `default`. `off` sets `/rtx/post/aa/op = 0` and removes temporal smear;
-`taa` sets 3. S1 used off.
+**`--aa`** — `fxaa`, `off`, `taa`, `dlss` or `dlaa`, default `fxaa`. It writes `/rtx/post/aa/op` (fxaa 2, off 0, taa 1,
+dlss 3 with Kit's limited-ops profile, dlaa 4). FXAA is spatial and has no history, so a lamp change shows on the next
+frame; Kit's own DLSS-family default smeared a lamp change over many frames. S1 used `off`. See
+[Default conditions](#default-conditions) for the measured lag and noise of each mode.
 
 **`--dlss`** — `0`, `1` or `2`, default `0` (off). Modes 1 and 2 cost about +28 and +60 ms per step in S1.
 
@@ -159,6 +163,32 @@ frustum; default on. A hidden prim has no projection in the image, so the cull i
 **`--cull-margin`** — extra metres added to each frustum half-space; default `0` (conservative). A positive value is a
 testing aid, not a shipping setting.
 
+**`--glass` / `--no-glass`** — bind the vehicles' glass to Unreal's opaque dark glossy material; default on.
+`--no-glass` keeps the prototypes' own translucent glass and is the A/B control for the exposure difference the glass
+binding once caused.
+
+**`--no-env`** — the M0–M2 static look: no preset, night or look application and no per-camera exposure.
+
+**`--env-report`** — a JSON path; the effective environment is written after every change (latest plus a 200-entry
+history).
+
+**`--default-aerial` / `--no-default-aerial`** — Unreal's default aerial perspective (scale 0.25 from 100 m) as RTX
+distance fog before a take sets a look; default on. `--no-default-aerial` is the A/B control.
+
+**`--exposure-k`** — an additive EV calibration of Kit's exposure scale; default `0.0`.
+
+**`--no-night-emission`** — no window emissive, street lamps or vehicle beams (the A/B control).
+
+**`--night-lights-flag`** — a file for `check_m3` A/B runs: `0` no lights, `l` street lamps only, `b` beams only, any
+other text both; windows always stay; read at every capture.
+
+**`--pt-warmup`** — render one path-traced frame at start. Its shaders compile on the first one (minutes on a cold
+cache) and the core waits 180 s for a capture, so use it on a host that serves path-traced cameras.
+
+**`--dev-session DIR`** — the persistent dev renderer: poll `DIR` for `kit_session.py` requests (reload the
+`valdrada_omni` code, re-attach to another core) between messages; off by default. See
+[Iterate with the dev-kit session](/how-to/iterate-with-the-dev-kit-session).
+
 **Debug environment.** `VALDADA_DEBUG_STALE_DEPTH=1` makes the capture serve the previous depth buffer instead of the
 current one, so `check_step0.py` can prove its classifier reports a lag. It is a negative control, not a feature.
 
@@ -168,34 +198,27 @@ current one, so `check_step0.py` can prove its classifier reports a lag. It is a
 
 `--quality` selects one of four RTX tiers and the `tier` the hello announces. The tiers follow the direction of
 Unreal's `Data/tiers.json`: `low` switches the expensive lighting off, `cinematic` buys samples. `high` is Kit 106.5's
-own default, so the default run is byte-for-byte the previous behaviour.
+own state and **writes nothing** (Kit has ambient occlusion, indirect diffuse and reflections on and `maxMipCount` 15;
+its sample, bounce and streaming-budget keys are unset there, and writing the table's numbers for them lowered the night
+frame's raw median by 0.15 EV), so the default run leaves Kit's settings as they are.
 
 | Tier | Ambient occlusion | Indirect diffuse (GI) | Reflections | Texture ceiling (`maxMipCount`) | Streaming budget | `rt_subframes` |
 |---|---|---|---|---|---|---|
 | `low` | off | off | off | 11 (1024 px) | 0.35 | 1 |
 | `medium` | on, 2–6 samples | off | off | 12 (2048 px) | 0.50 | 2 |
-| `high` | on, 3–9 samples | on, 2 bounces, 1 sample | on, 1 bounce, 1 spp | 16 (32768 px) | 0.60 | 2 |
+| `high` | Kit's own (on) | Kit's own (on) | Kit's own (on) | Kit's own, 15 | Kit's own | 2 |
 | `cinematic` | on, 6–18 samples | on, 3 bounces, 2 samples | on, 2 bounces, 2 spp | 16 (32768 px) | 0.80 | 4 |
 
 Kit 106.5 exposes no global render-target resolution scale for a headless render product, so the tier's resolution
 budget is the texture-resolution ceiling (`/rtx-transient/resourcemanager/maxMipCount`) and the streaming memory budget,
-Kit's counterpart of Unreal's streaming pool. Every value is written and read back: `apply_quality()` logs one
-`tier : …` line with the six settings and the subframe count, and `--quality-flag FILE` re-applies a tier when the file
-changes (the hello's `tier` does not change with the flag).
+Kit's counterpart of Unreal's streaming pool. `apply_quality()` writes the values of a tier that is not `high`, reads
+them back and logs one `tier : …` line with the settings and the subframe count, and `--quality-flag FILE` re-applies a
+tier when the file changes (the hello's `tier` does not change with the flag).
 
-The measured effect on Kit (RTX 3090, same camera, 10 ticks per tier, high → low) is real but modest:
-
-| Measure | `high` | `low` |
-|---|---:|---:|
-| Renderer `step_ms` median | 157.15 ms | 143.85 ms (−8.5 %) |
-| Tick wall | 0.385 s | 0.346 s |
-| Frame-to-frame mean absolute difference (0–255) | 0.439 (within tier) | 0.338 (within tier) |
-| Cross-tier mean absolute difference | 1.128 (2.6× the within-tier noise) | |
-| Pixels changed by more than 8 levels | 1.42 % | 0.24 % / 0.13 % (within tier) |
-
-`medium` and `cinematic` were checked by readback only, not measured in a run. The in-session A/B changed the RTX
-settings, not the subframe count, so `low`'s measured delta excludes its subframe reduction. `--gpu N` is passed to
-`SimulationApp` as `active_gpu`; on this host (one GPU) the device selection itself is **untested**.
+**The effect of the tiers on the image and the tick time is unmeasured.** No artifact holds an A/B run: the settings
+were checked by readback and `check_ops_host.py` (43/43, host), and the Kit sessions ran at `high`, which writes
+nothing. `--gpu N` is passed to `SimulationApp` as `active_gpu`; on this host (one GPU) the device selection itself is
+**untested**.
 
 ### Load status: `pending`, `resident` and `compiling`
 
@@ -219,7 +242,7 @@ not captured yet reports the streaming flag busy forever, which would hold `worl
 tick. **PSO/shader compilation is not counted**: Kit 106.5 exposes no such counter.
 
 `world.wait_until_loaded()` returns only when every attached renderer has the current load set in and reports
-`pending: 0`. Measured on the 2026-12-09 run (core 2370, `--gpu 0 --quality high`): on attach, with the warm-up renders
+`pending: 0`. Measured in one Kit session (cold start, `--gpu 0 --quality high`): on attach, with the warm-up renders
 finished and no tick, camera or capture yet, the renderer row read `pending 0 (compiling 0)` and
 `wait_until_loaded()` returned `{'loaded': True, 'seconds': 0.4, 'tiles': 17, 'macro': 0}` in **0.37 s**; three captures
 after that ran cleanly. On a stage with real file loads in flight the answer is not zero: the host check holds
@@ -227,16 +250,19 @@ after that ran cleanly. On a stage with real file loads in flight the answer is 
 
 ### Capture size: one product, tiling above 4096
 
-The hello declares `3840 × 2160`, as Unreal does, but the capture path clamps each side to 1–8192
-(`capture.py:381-386`). One render product is cached at the requested size and only recreated when the size changes; a
-recreation pays one warm-up render.
+The hello declares `3840 × 2160`, as Unreal does, but the capture path clamps each side to 1–8192 (`Capturer._clamp_size`).
+One render product is cached at the requested size and only recreated when the size changes; a recreation pays one
+warm-up render.
 
-Before creating a product the renderer checks free GPU memory. The estimate is 450 MiB per megapixel plus a 1 GiB
-reserve, credited with the memory of the product it replaces; a product that does not fit is refused with `internal`
-instead of letting Kit die on `VK_ERROR_OUT_OF_DEVICE_MEMORY`. The estimate comes from measured products on the 24 GiB
-RTX 3090: 1920 × 1080 used 10,271 MiB, 3840 × 2160 used 12,410 MiB and 4096 × 4096 used 15,976 MiB. The largest
-single product measured is 4096 × 4096; 6144 × 6144 as one product ran the GPU out of memory and **killed Kit**, which
-is why the renderer tiles a side above 4096 instead of scaling the product.
+Before creating a product the renderer checks free GPU memory (`gpu_headroom_error`). The estimate is 450 MiB per
+megapixel plus 96 MiB per megapixel for the instance annotator and 48 for each guide, and a 1 GiB reserve, credited with
+the memory of the product it replaces (the path tracer adds its own margin); a product that does not fit is refused with
+`internal` instead of letting Kit die on `VK_ERROR_OUT_OF_DEVICE_MEMORY`. The estimate comes from measured products on
+the 24 GiB RTX 3090: 1920 × 1080 used 10,271 MiB, 3840 × 2160 used 12,410 MiB and 4096 × 4096 used 15,976 MiB, and the
+annotators measured 72.5 MiB per megapixel for instance and 42.2 for each guide. 6144 × 6144 as one product ran the GPU
+out of memory and **killed Kit**, which is why the renderer tiles a side above 4096 instead of scaling the product. The
+guard sees only the memory in use when it runs: under 15.7 GiB of other jobs' use it refused products that no longer
+fit, and it cannot see another process allocating at the same time.
 
 A capture with a side above 4096 is rendered as equal tiles of at most 4096 a side: 8192 × 8192 becomes 2 × 2 tiles of
 4096 × 4096, 5120 × 5120 becomes 2 × 2 of 2560 × 2560. Every tile uses the same pose, near, far and focal length, a
@@ -247,9 +273,17 @@ crossing a tile border is one row whose area and box cover all tiles. An `rgb` r
 `bad_request`, because RGB renders at the server's `--res`; the core never asks for it. A tiled capture adds `tiled`,
 `tiles`, `tile_size` and `renders` to the timing block.
 
-The tiling grid, the per-tile frustum and the stitch are host-tested (`check_outputs_host.py`, 116/116). The parity
-check that would compare an 8192 × 8192 capture with a 2048 × 2048 one, and check the seams, has **not run on Kit**:
-8192² capture is unverified on the renderer, and so is the sign convention of the vertical aperture offset.
+Tiled captures **ran on Kit** (cold start, quiet GPU, `check_outputs_parity.py` 97/97, `out/kitgate/P3_outputs_parity.log`).
+1920 × 1080, 3840 × 2160, 4096², 5120² and 6144² all answered; 8192² answered in 4 tiles of 4096² in 15.9 s of capture
+time (22.3 s wall) with 9.8 GiB of GPU memory in use. Against a direct 2048 × 2048 capture of the same view, the depth of
+the 4 × 4 block means differs by 0.007 % at p99 and the semantic plane agrees on 99.993 %. The sign of the vertical
+aperture offset is confirmed: a 1280 × 720 frame rendered as four 640 × 360 tiles equals the untiled frame (depth within
+0.5 % on 99.7 % of pixels). There is no real tile seam: at 4096² the difference along the tile borders is as large
+between two untiled captures as between tiled and untiled (normal band 1.795 against a render-to-render floor of 1.470;
+depth within 0.5 % on 97.9 % of the band against 98.4 % untiled-against-untiled), because the band holds the image
+centre's edges, whose pixels change between renders. The grid, the per-tile frustum and the stitch are also host-tested
+(`check_outputs_host.py`, 126/126). The idle tile product is released after a short grace period (logged by the
+renderer).
 
 ### Guides: `albedo` and `normal`
 
@@ -258,12 +292,12 @@ Like Unreal, this renderer serves the two denoiser guides without announcing the
 
 | Guide | Encoding | Source and cost |
 |---|---|---|
-| `albedo` | RGB = the surface's diffuse albedo, alpha 255 | Replicator's `DiffuseAlbedo` AOV. Kit 106.5 delivers it at half the product's resolution and it is nearest-neighbour resampled, so every value is a colour a surface has. Measured 27,993 distinct colours at 1280 × 720 |
-| `normal` | RGB = `round(255 × (0.5 + 0.5 n))`, alpha 255, `n` the **world** normal | Replicator's `normals` AOV, converted in row bands so an 8192² plane needs no float temporary. A straight-down camera reads 128,255,128 on the ground (measured at yaw 0° and 90°) |
+| `albedo` | RGB = the surface's diffuse albedo, alpha 255 | Replicator's `DiffuseAlbedo` AOV. Kit 106.5 delivers it at half the product's resolution and it is nearest-neighbour resampled, so every value is a colour a surface has. Measured 27,713 distinct colours at 1280 × 720 |
+| `normal` | RGB = `round(255 × (0.5 + 0.5 n))`, alpha 255, `n` the **world** normal | Replicator's `normals` AOV, converted in row bands so an 8192² plane needs no float temporary. A straight-down camera reads 128,255,127 on the ground (measured at yaw 0° and 90°) |
 
 Both AOVs are attached lazily to the same cached product the first time a capture asks for them, so a run that never
-asks pays nothing. The readback and conversion cost in the measured 1280 × 720 capture was 13.7 ms for albedo and
-30.9 ms for normal (`out/spikes/outputs_parity/results.json`, 2026-12-10).
+asks pays nothing. The readback and conversion cost in the measured 1280 × 720 four-plane capture was 17.3 ms for
+albedo and 37.3 ms for normal (`check_outputs_parity.py`, cold start, quiet GPU, `out/spikes/outputs_parity/results.json`).
 
 ### Ground labels: core fill or the export's own
 
@@ -382,8 +416,7 @@ The wire route is the render protocol. A renderer opens with a hello that names 
 
 The command-line route is the flag list above; the environment routes are `VALDADA_SCENE`, `VALDADA_REPO`,
 `VALDADA_RENDERER_GROUND_LABELS`, `VALDADA_INSTANCE_LABEL_BUDGET`, the debug `VALDADA_DEBUG_STALE_DEPTH` and the opt-in
-`VALDRADA_EXPOSURE_API=1` (the unregistered per-camera schema; the global tonemap path is the default). The M3 flags are
-`--no-env`, `--env-report PATH`, `--exposure-k`, `--no-night-emission` and `--night-lights-flag PATH`.
+`VALDRADA_EXPOSURE_API=1` (the unregistered per-camera schema; the global tonemap path is the default).
 [Command lines and environment](/reference/cli-and-env) has the full table. [Omniverse client modules](/reference/omniverse-client)
 maps every file.
 
@@ -397,16 +430,18 @@ The measured milestones, on Kit 106.5 / Isaac Sim 4.5, RTX 3090, 1280 × 720:
 | **M0 + core ground fill** | 8/9 checks, 2026-12-04 | tick p50 1,276 ms / p95 2,806 ms; fill 1,504 ms for 530,740 px; first tick 28,180 ms |
 | **M1 vehicles** | 3 of 4 acceptance items, 9 of 11 checks, 2026-12-04 | tick p50 216 ms / p95 334 ms (owner accepted the p95); pool write 7.65 ms p50 / 19.62 ms p95; wheels 85.63 rad over 217 steps |
 | **M1 walkers** | 12/12, 220 ticks | tick p50 184.2 ms / p95 185.8 ms; 150+ walkers; pedestrian share 0.567%; RSS flat at 16,414.72 MiB; 220/220 projection and depth checks |
-| **M2 instance and labels** | 30/31 checks with the fast readout; all three tutorials | readout 0.8 ms p50 (was 364.7 ms); instance step +69.0 ms p95; capture p50 92.2 → 208.3 ms; 99.94% of nonzero instance pixels in a label row; IoU 0.61 taxi / 0.54 walker |
+| **M2 instance and labels** | 30/31 checks with the fast readout; all three tutorials | readout 0.8 ms p50 (was 364.7 ms); instance step +69.0 ms p95; the +30 ms cost bar fails on every run: +102.7 ms p95 after the pose-change work, and in the final cold run on a quiet GPU capture total p50 179.4 → 295.8 ms (+116 ms) and p95 203.4 → 970.2 ms (one spike among 8 ticks); 99.94% of nonzero instance pixels in a label row; IoU 0.61 taxi / 0.54 walker |
 | **M3 environment** | 33 passed / 0 failed / 3 skipped, 2026-12-07; regressions run separately | preset medians 39.3 > 35.0 > 24.2 > 15.6; meter p50 1.5 / p95 2.1 ms; preset switch p50 133 / max 149 ms; emission switch 121 / 137 ms; night tick p50 1,006 ms |
-| **Replay look** (parity rows 10, 42, 43, 46, 67) | 45 passed / 1 failed / 3 skipped (50 checks), 2026-12-09 | `dome_k` golden 0.7 → 0.25, dusk 0.55 → 0.30; grade \|Kit − page\| 4.64 /255 against 8.41 ungraded; 26/26 keys recorded, 6 unsupported; preset switch p50 139 / max 186 ms; the failure is the old mean-ordering check (night 35.0 against dusk 35.3, gap below 2) |
+| **Replay look and the final M3 runs** (parity rows 10, 42, 43, 46, 67) | 45 passed / 1 failed / 3 skipped (50 checks) on the run that added the four-view and replay-look checks; **44 passed / 2 failed / 3 skipped** in the final cold runs with `sharp` available | `dome_k` golden 0.7 → 0.25, dusk 0.55 → 0.30; grade \|Kit − page\| 4.64 /255 against 8.41 ungraded; 26/26 keys recorded, 6 unsupported; preset switch p50 139 / max 186 ms. The two failures are the mean-luma ordering (day 59.1, golden 48.3, dusk 32.9, night 33.4) and the multiview no-pinned-EV bar; they traced to the `high` tier's RTX writes (fixed) and to the vehicle-glass binding (`--no-glass` passes), and the glass fix and the FXAA default were not re-measured |
+| **Outputs parity** | 97/97, cold start, quiet GPU | `bad_request` and `unsupported_output` paths, `depth_max`, warm frames, guides, path tracing, 8192² in 4 tiles in 15.9 s with no real seam |
+| **Pose changes** | 14/14, cold start, quiet GPU | tick p50 0.91 s for three groups at three poses; 13/14 on the shared GPU, where only the 1.5 s tick bar failed at 1.55 s |
 | **S4 live walker skinning** | Pass | Fabric joint arrays 2.03 ms p50 / 2.32 ms p95 for 150 walkers against a 15 ms bar; 600 ticks, no leak |
 
-The M2 row is the 2026-12-06 fast-readout run; an earlier full-scene run passed 21/25 before the readout and IoU fixes.
-The M3 row is the 2026-12-07 run with the true percentiles; its nested regressions were run separately. M2 and M3 were
-built after parts of the parity table were written, so rows that say instance, labels, environment or exposure are
-missing are superseded by `README_M2.md`, `README_M3.md` and the code. The parity table remains the reference for what
-is still different from Unreal.
+The M2 row's first figures are the 2026-12-06 fast-readout run; an earlier full-scene run passed 21/25 before the readout
+and IoU fixes. The M3 row is the 2026-12-07 run with the true percentiles; its nested regressions were run separately.
+The final cold-start runs of 2026-12-10 were on a quiet GPU; the GPU was shared with other work afterwards, so the last
+acceptance re-runs were not repeated (see [Omniverse status and open risks](/explanation/omniverse-status-and-risks#evidence-on-the-final-code)).
+The parity table (`docs/specs/omniverse-ue5-parity.md`) is the reference for what is still different from Unreal.
 
 ## Debugging
 
@@ -441,10 +476,10 @@ If no such line appears, nothing is attached and every sensor fails `needs_rende
 | GUI shows the recording but the API sees nothing | The GUI path does not attach to the core | Use [How to run the Omniverse renderer](/how-to/run-omniverse-renderer) for API frames |
 
 The checks are the fastest way to prove health: `check_m0.py`, `check_m1.py`, `check_m1_walkers.py`, `check_m2.py`,
-`check_m3.py`, `check_env_host.py`, `check_ground_classes.py`, `check_step0.py` and `check_pools_host.py`. The Kit checks start the core and the container;
+`check_m3.py`, `check_outputs_parity.py`, `check_pose_change.py`, `check_actors_parity.py`, `check_env_host.py`,
+`check_ground_classes.py`, `check_step0.py` and `check_pools_host.py`. The Kit checks start the core and the container;
 the host checks need neither. Each prints `[PASS]`/`[FAIL]` per check, and the Kit runs write logs under
-`out/spikes/<run>/`. [How to run the Omniverse
-checks](/how-to/run-omniverse-checks) has the commands.
+`out/spikes/<run>/`. [How to run the Omniverse checks](/how-to/run-omniverse-checks) has the commands.
 
 ## Limits and availability
 
@@ -452,11 +487,11 @@ checks](/how-to/run-omniverse-checks) has the commands.
 |---|---|---|
 | Coverage | Static 24-tile block plus far skyline | M4 streaming; whole-city 3,532 near tiles; cells/chunks/landmarks |
 | Environment | Four presets, per-preset dome, sun/moon, ACES, auto/manual exposure, night windows/lamps/beams (M3); a replay's film grade, vignette, grain, fog, aerial perspective, atmosphere and skylight, with per-key status | Rain (parsed, not drawn); six replay-look keys with no RTX counterpart; dynamic clouds and cloud shadows; AgX; a held-out view for `dome_k`; live-motion night coverage |
-| Actors | Pooled vehicles with wheels, steer, paint, lamp mask; Rocketbox walkers | Trains; articulated bend; livery/metal/grime/roughness; bags/umbrellas/seated poses; run clip |
+| Actors | Pooled vehicles with wheels, steer, paint, lamps (merged lens), boxes for kinds without a prototype, opaque glass; train cars as unlabelled boxes; Rocketbox walkers with the height rule, a run clip above 2.6 m/s and a cylinder stand-in | Train models; articulated bend; livery/metal/grime/roughness; bags/umbrellas/seated poses; a reliable lens at night on a reused car; a Kit run of the box, run-clip and stand-in code on the final build |
 | Signals | State bytes decoded and exposed | Lit lenses; signal heads driven by the cycle |
 | Sensors | RGB, depth, semantic, instance, labels; path-traced RGB; the unannounced `albedo` and `normal` guides | More than one full-rate group; any output the hello does not announce |
 | Labels | Visible boxes, area, truncation, pose, keys; opt-in projected-cuboid amodal | Unreal-style scene-hidden amodal; label rows for static scenery |
-| Size | Declared 3840 × 2160, accepts up to 8192 per axis; non-RGB sides above 4096 are tiled | A proven 8192 × 8192 capture on Kit (the tiling check is host-tested only) |
+| Size | Declared 3840 × 2160, accepts up to 8192 per axis; non-RGB sides above 4096 are tiled (run on Kit: 8192² in 4 tiles) | RGB above the server's `--res`; a guaranteed capture on a GPU that other jobs fill (the guard refuses a product that does not fit) |
 | Platforms | Kit 106.5 / Isaac Sim 4.5, one GPU, one process | Isaac Sim 5.x (needs S1/S3/S4 re-runs); multi-GPU routing |
 | Viewing | GUI window, recordings, command channel | WebRTC viewing path; packaged release |
 
@@ -469,27 +504,31 @@ needs a labelling strategy — stage split, merged clutter or a wider table — 
 | Setting | Default | Notes |
 |---|---|---|
 | Host / port | `127.0.0.1` / `2000` | Container must share the core's network namespace |
-| Quality tier | `high` | `--quality low`/`medium`/`high`/`cinematic`; the hello announces it |
+| Quality tier | `high` | `--quality low`/`medium`/`high`/`cinematic`; the hello announces it; `high` writes nothing (Kit's own RTX state) |
 | GPU | Kit's first | `--gpu N` passes `active_gpu` to `SimulationApp` |
 | Stage | `$VALDADA_SCENE` or `out/usd/scene.usda` | 24 tiles plus far skyline |
 | Window / warm-up product | 1280 × 720 | `--width`, `--height` |
 | Subframes | The tier's: 1 / 2 / 2 / 4 | `--subframes` overrides; S1's shipping setting is 2 with AA off |
-| Anti-aliasing | FXAA (`--aa fxaa`, op 2) | Spatial only: a lamp change shows on the next frame. `off` (0), `taa` (1), `dlss` (3, Kit's own former default, never settles a lamp change within 8 ticks), `dlaa` (4) |
+| Anti-aliasing | FXAA (`--aa fxaa`, op 2) | Spatial only: a lamp change shows on the next frame. Lag in ticks to 50 % / 90 % of a lamp change, on / off, and still-frame noise: `fxaa` 0/0, 0/0, 0.418/255; `off` (0) 0/0, 0/0, 0.386; `taa` (1) 0/0, 2/1, 0.535; `dlss` (3, Kit's own former default) 2/never, 7/never, 0.720; `dlaa` (4) 1/never, 5/never, 0.443 (dev session, day, 3 police cars; “never” = not within 8 ticks) |
 | DLSS | 0 (off) | Modes 1/2 cost +28/+60 ms per step |
-| Actors | Vehicles and walkers drawn | `--no-actors` or `--no-walkers` disables |
+| Actors | Vehicles, walkers and train cars drawn | `--no-actors` or `--no-walkers` disables |
+| Vehicle glass | Opaque dark glossy override | `--no-glass` keeps the prototypes' own glass |
 | Pose writer | `fabric` | `usd` is the slow, measured alternative |
 | Ground classes | Core fill | `--renderer-ground-labels` opts out |
 | Label source | `instance_id_segmentation_fast` | `semantic` is the failed experimental path |
 | Instance readout | `fast` (raw plane + cached map) | `legacy` is ~364.7 ms per capture |
 | Label budget | `full` | `instancers` / `static` for the uid experiment |
 | Amodal | Off | `--amodal-cuboid` opts in |
-| Frustum cull | On | `--cull-distance 0`, `--cull-margin 0` |
+| Frustum cull | On, union of this and the previous frame's cameras | `--no-cull-frustum`, `--no-cull-union`, `--cull-distance 0`, `--cull-margin 0` |
 | Capture timeout | 180 s in the core | A slow Kit start is not a capture timeout |
 | Outputs | rgb, depth, semantic, instance, labels; albedo and normal unannounced | More than one full-rate group |
 | Environment | on, `day` from the core | `--no-env` restores the M0–M2 static look; the preset comes from the core's `env`, not a renderer flag |
 | Night emission | on | `--no-night-emission` disables windows, lamps and beams for an A/B control |
 | Exposure | auto, `base_ev + EV + compensation` | `--exposure-k` adds a calibration EV; `VALDRADA_EXPOSURE_API=1` opts into the unregistered per-camera schema |
 | Env report | off | `--env-report PATH` writes the effective env after every change (latest + 200-entry history) |
+| Default aerial | on | `--no-default-aerial` removes Unreal's default aerial-perspective fog (the A/B control) |
+| Path-tracer warm-up | off | `--pt-warmup` renders one path-traced frame at start |
+| Dev session | off | `--dev-session DIR` makes the renderer reloadable |
 | Maximum size | Declared 3840 × 2160, accepted up to 8192 per axis | A capture that needs a 4096² tile the GPU cannot hold fails `internal` |
 
 ::: warning Two different products share one name

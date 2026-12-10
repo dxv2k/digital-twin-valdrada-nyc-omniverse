@@ -52,12 +52,15 @@ own skeleton:
 |---|---|---|---|
 | Browser (three.js) | 37 peds24 + 49 Rocketbox = 86 | `?rb27=0` removes Rocketbox; `?crowd=0` uses the MIT mannequins | seated clips and props in the crowd renderer |
 | Unreal 5 | 37 peds24 variants | `--pedestrians procedural` (mannequins/capsules) | walk, idle and run clips; no props or seated pose |
-| Omniverse (live) | 49 Rocketbox UsdSkel bodies | none | a CARLA variant is substituted by gender/age and index; no capsule fallback |
+| Omniverse (live) | 49 Rocketbox UsdSkel bodies | none | a CARLA variant is substituted by gender/age and index; a walker with no body layer is a labelled cylinder; walk, idle and run clips; Unreal's height rule |
 
 **Animation.** The browser crossfades walk and idle clips and plays the walk at the speed the simulation moves the
 walker. Unreal picks walk, idle or run by amp and speed, with a run clip above 2.6 m/s where the body has one, and
-matches the clip rate to speed. Omniverse samples a 66-joint clip per tick from the record's phase, blends to idle as amp
-falls, scales the body by the record's `sx`/`sy`, and has walk and idle only.
+matches the clip rate to speed. Omniverse samples a 66-joint clip per tick on its own clip clock (the record's phase only
+seeds it), blends to idle as amp falls, plays the run clip `s_rushed_run` above 2.6 m/s (every body has it, children
+included; 2.6 m/s and below walks), and scales every Rocketbox body by Unreal's height rule: a uniform scale from a
+target of 1.77 m (male), 1.65 m (female) or 1.22 m (child), clamped to 0.7–1.1. The record's `sx`/`sy` size only the
+cylinder stand-in.
 
 ### Send a walker somewhere
 
@@ -148,8 +151,9 @@ walker.apply_control(WalkerControl(direction=Vector3D(1, 0, 0), speed=1.2))
 - `get_state()` staying `idle` after `start()` is expected: start arms the controller, but a destination is what makes
   it walk.
 - A walker that disappears at 330 m was despawned as ambient population; API walkers are not despawned by distance.
-- In Omniverse, a missing body layer skips the walker instead of drawing a capsule; `--pedestrians procedural` changes
-  the blueprint set but still maps every record onto the same 49 Rocketbox bodies.
+- In Omniverse, a walker whose body layer is missing is drawn as a 0.42 × 1.72 m cylinder, labelled and keyed like a
+  body, instead of being skipped; `--pedestrians procedural` changes the blueprint set but still maps every record onto
+  the same 49 Rocketbox bodies.
 - If the crowd looks wrong for a dataset, check the bank before the animation: a peds24 body in Unreal or the browser is
   a licence problem even when the labels are correct.
 
@@ -159,15 +163,16 @@ walker.apply_control(WalkerControl(direction=Vector3D(1, 0, 0), speed=1.2))
 |---|---|---|
 | Browser (three.js) | 86 variants, seated clips, props, live signals | not dataset-safe with the default bank |
 | Unreal 5 | 37 photoreal variants, walk/run/idle, labels for walkers | props, seated pose, per-actor outfit beyond the variant |
-| Omniverse (live) | 49 Rocketbox bodies, walk/idle, scale from the record, instance codes and label rows | run clip, gender/child height rule, props, seated pose, capsule fallback; amodal boxes off by default |
+| Omniverse (live) | 49 Rocketbox bodies, walk/idle/run, Unreal's height rule, a cylinder stand-in, instance codes and label rows | props, seated pose; amodal boxes off by default |
 | Headless core | the crowd, controllers and routes, no pixels | any rendering |
 
 **What is still missing.** Omniverse does serve instance and labels from its M2 pipeline: a walker pool root carries the
 pedestrian class and its `ped:api<id>` / `ped:<id>` key, so a live Omniverse walker gets an instance code and a visible
 label row. Amodal boxes are off by default (`hello` says `amodal: false`); `--amodal-cuboid` is the opt-in, so a dataset
-should not expect `amodal_bbox` unless the run enabled it. Its walker pool has no run clip and no capsule fallback, and it
-ignores the seated pose and outfit bits. Unreal ignores the seated pose and props too. The browser's crowd renderer does
-have seated clips and props for ambient walkers, but the API has no call that seats a walker.
+should not expect `amodal_bbox` unless the run enabled it. Its walker pool ignores the seated pose and outfit bits.
+Unreal ignores the seated pose and props too. The run clip, the height rule and the stand-in are covered by host checks
+on the final code and have not been run on Kit with it. The browser's crowd renderer does have seated clips and props
+for ambient walkers, but the API has no call that seats a walker.
 
 ::: warning The same crowd, different bodies
 Do not compare a peds24 frame from Unreal with a Rocketbox frame from Omniverse and call the difference a renderer

@@ -47,7 +47,11 @@ imported in full on a host without usd-core.
 | `writers.py` | numpy, pxr | `PoseWriter`, `UsdWriter`, `FabricWriter`, lamp/wheel constants, `kind_asset` |
 | `walker_pool.py` | numpy, pxr | `pose_at`, `procedural_body_index`, `WalkerPool` |
 | `walker_writers.py` | numpy, pxr | `SkelWriter`, `UsdSkelWriter`, `FabricSkelWriter`, `UsdSkelAnimation` |
+| `rigid.py` | numpy, pxr | `RigidDrawer`: pooled boxes, cylinders and models drawn from a pose array (train cars, vehicle boxes, walker stand-ins) |
+| `trains.py` | numpy, pxr | `TrainPool`: the frame block's train cars as rigid prims; `BOX_DIMS`, `BOX_LIFT`, `BOX_COLOR` |
 | `__main__.py` | — | `main(argv=None)`; the host-only stub entry point |
+| `dev_session.py`, `kit_dev.py` | stdlib; `omni` lazily | the persistent dev renderer: the in-Kit reload/attach side and the checks' helper (`kit_dev.install`); see the dev-kit session how-to |
+| `kit_parity_host.py` | as `kit_host.py` | the Kit renderer of `check_actors_parity.py`: `kit_host.main` with controlled inputs (lamp bytes, train cars, a kind with no prototype, a walker with no body) from environment variables and a control file; not used outside that check |
 | `conformance_api.py` | `spatialtwin` (PythonAPI) | 37-surface API harness: `unit`, `code_of`, `record`, `exercise`, `drain`, `timing_errors`, `main` |
 | `conformance_sizes.py` | `spatialtwin` (PythonAPI) | `image_size` ladder 640×360 to 8192×8192: delivered frame or per-sensor error row, GPU MiB, `sizes.json` |
 
@@ -827,9 +831,9 @@ pixel-centre count inside the projected cuboid's convex hull, clipped to the ima
 | `fit_semantic_budget` | `total`, `limit`, `budget`, `released` (`{class: {prims, instances, deactivated}}`), `estimate`, `ground_labels` |
 | `setup_look` | `sky` (path or `None`), `sun` (path, when present), `settings` (the RTX keys set) |
 
-`setup_look` sets `/rtx/post/tonemap/op = 6` (ACES), ambient occlusion on with a 150 m ray, fog off,
-`/rtx/post/aa/op = 0`, and `/rtx/post/dlss/execMode = 0`. A missing sky EXR logs and leaves a plain dome at intensity
-2.0; a missing `/Sun` is logged and skipped.
+`setup_look` sets `/rtx/post/tonemap/op = 6` (ACES), ambient occlusion on with a 150 m ray and fog off; it does not write the
+anti-aliasing or DLSS keys, which `kit_host.configure_rtx` owns. A missing sky EXR logs and leaves a plain dome at
+intensity 2.0; a missing `/Sun` is logged and skipped.
 
 ## `valdrada_omni.env`
 
@@ -934,7 +938,7 @@ It writes `out/usd/night/lamps.json` (2,728 heads) and logs `night : <n> lamp he
 | `log` | `_log` | sink prefixed `[m0]` |
 | `state_every` | `100` | log every Nth state when counts do not change |
 | `env`, `night` | `None` | the `EnvApplier` and `NightLayer`, when enabled |
-| `cull_union` | `False` | cull against this and the previous frame's cameras |
+| `cull_union` | `True` | cull against this and the previous frame's cameras (`CullHistory`) |
 | `status_fn` | `None` | Kit's load-status probe (`kit_load_status` in the host, zeros in host checks) |
 | `stage_levels` | `None` | the stage's tile-prim count underneath, for `resident.levels` |
 | `streaming_grace_s` | `2.0` | how long a capture's streaming-busy flag counts as `compiling` |
@@ -986,14 +990,14 @@ Host log prefixes and their key sets:
 | Flag | Default | Meaning |
 |---|---|---|
 | `--host`, `--port` | `127.0.0.1`, `2000` | core renderer address |
-| `--quality` | `"high"` | the hello's `tier` and the RTX tier: `low`, `medium`, `high`, `cinematic` |
+| `--quality` | `"high"` | the hello's `tier` and the RTX tier: `low`, `medium`, `high`, `cinematic`; `high` is Kit's own state and writes nothing |
 | `--gpu` | `None` | render GPU index, passed to `SimulationApp` as `active_gpu` |
 | `--quality-flag` | `None` | A/B file whose text names a tier; re-applied when it changes, hello `tier` unchanged |
 | `--scene` | `None` | stage path; default `$VALDADA_SCENE` or `out/usd/scene.usda` |
 | `--repo` | `None` | repo root; default `$VALDADA_REPO` or the file's repository |
 | `--width`, `--height` | `1280`, `720` | `SimulationApp` window and warm-up product size |
 | `--subframes` | `None` → the tier's 1/2/2/4 | Replicator `rt_subframes` per capture |
-| `--aa` | `"default"` | `/rtx/post/aa/op`: default keeps Kit's TAA, `off` = 0, `taa` = 3 |
+| `--aa` | `"fxaa"` | `/rtx/post/aa/op` through `AA_OPS`: `off` = 0, `taa` = 1, `fxaa` = 2, `dlss` = 3 (with Kit's limited-ops profile), `dlaa` = 4 |
 | `--dlss` | `0` | `/rtx/post/dlss/execMode`: 0, 1 or 2 |
 | `--state-every` | `100` | log every Nth unchanged state |
 | `--load-timeout` | `300.0` s | stage load wait |
@@ -1015,24 +1019,34 @@ Host log prefixes and their key sets:
 | `--exposure-k` | `0.0` | additive EV calibration of Kit's exposure scale |
 | `--no-night-emission` | off | no window emissive, street lamps or vehicle beams |
 | `--night-lights-flag` | `None` | check-only A/B file: `0`, `l`, `b`, else both; windows stay |
+| `--glass`, `--no-glass` | on | bind the vehicles' glass to the opaque dark glossy material; `--no-glass` keeps the prototypes' own glass (A/B control) |
+| `--default-aerial`, `--no-default-aerial` | on | Unreal's default aerial perspective as RTX distance fog before a take sets a look |
+| `--pt-warmup` | off | render one path-traced frame at start so its shaders compile before the first capture |
+| `--dev-session` | `None` | directory the dev session polls for `kit_session.py` requests (see the dev-kit session how-to) |
 
 `parse_args` returns the `argparse.Namespace`; `main` uses it.
 
-::: warning `--aa` and `--dlss` are overwritten later in startup
-`main` applies the two flags immediately after `SimulationApp`, then calls `scene.setup_look`, whose fixed settings set
-`/rtx/post/aa/op = 0` and `/rtx/post/dlss/execMode = 0` unconditionally. The effective values for the session are
-therefore AA off and DLSS off regardless of `--aa`/`--dlss`; the flags are read and logged but do not survive startup.
+::: tip Anti-aliasing is held for the session
+`configure_rtx` writes `/rtx/post/aa/op` (and `/rtx/post/dlss/execMode`) right after `SimulationApp`, before the stage
+opens. `scene.setup_look` does not write those keys. The host checks the value after the warm-up and before every
+capture (`verify_aa`); if Kit changed it, the host logs `AA REVERTED`, writes it again and says whether it took. The
+`--aa` flag is therefore the effective anti-aliasing of the session.
 :::
 
 `main` startup order: `faulthandler.enable()`; `SimulationApp({"headless": True, "width", "height",
 "create_new_stage": False, "extra_args": ["--/omnihydra/useFastSceneDelegate=true"] unless --no-actors})` plus
-`active_gpu` when `--gpu` is given; AA/DLSS settings and `apply_quality(..., args.quality)` with its readback; open the stage (unless `--no-scene`), `fit_semantic_budget`, the optional instance budget, `setup_look(env=not args.no_env)`; the optional `EnvApplier` and `NightLayer` (unless `--no-env`, and the emission also disabled by `--no-night-emission`); the optional `VehiclePool` + writer and `WalkerPool` + skeleton writer in session edit contexts; `Capturer` with the `ExposureController`;
-`attach_stage`, `pose_from_scene_camera`, three updates, `warmup(width, height)`; `Host` and `RendererClient` with
-`outputs=list(SERVED)`, `tier=args.quality` and `amodal=bool(args.amodal_cuboid)`; optional hello override;
-`client.link.start()` (after the warm-up, so the attach-time loading answer is settled) then a `pump(timeout=0.05)`
-loop, which re-applies `--quality-flag` when that file changes. On no message it calls `simulation_app.update()` at most every `IDLE_UPDATE_S`, then
+`active_gpu` when `--gpu` is given; `configure_rtx` (the AA and DLSS keys, then `apply_quality(..., args.quality)` with its
+readback); `open_scene` (the stage unless `--no-scene`, `fit_semantic_budget`, the optional instance budget); `build_host`
+(`setup_look(env=not args.no_env)`; the optional `EnvApplier` and `NightLayer`, unless `--no-env` and, for the emission,
+`--no-night-emission`; the optional `VehiclePool` + writer and `WalkerPool` + skeleton writer in session edit contexts;
+`Capturer` with the `ExposureController`; `attach_stage`, `pose_from_scene_camera`, three updates,
+`warmup(width, height)`; the `Host`); `connect_core` (`RendererClient` with `outputs=list(SERVED)`, `tier=args.quality`
+and `amodal=bool(args.amodal_cuboid)`; optional hello override; `client.link.start()` after the warm-up, so the
+attach-time loading answer is settled). A `pump(timeout=0.05)` loop then re-applies `--quality-flag` when that file
+changes. On no message it calls `simulation_app.update()` at most every `IDLE_UPDATE_S`, then
 `rendered()` on both writers; a 60 s stat line reports counts. SIGINT/SIGTERM set a stop event. Shutdown calls
-`client.stop()`, arms a 15 s `os._exit(0)` watchdog, calls `simulation_app.close()` and exits with `os._exit(0)`.
+`client.stop()`, arms a 15 s `os._exit(0)` watchdog, calls `simulation_app.close()` and exits with `os._exit(0)`. With
+`--dev-session` the loop also serves the session's reload and attach requests between messages.
 
 ### `python -m valdrada_omni`
 
@@ -1071,6 +1085,9 @@ either. `VALDRADA_GROUND_CLASSES=0` is the core's switch for its ground fill, no
 | `VEHICLES_JSON` / `SEMANTIC_CLASSES_JSON` | `out/usd/vehicles/vehicles.json` / `tools/usd/omniverse/semantic_classes.json` | default manifest and class table |
 | `_BUS_KINDS` | `{"bus", "minibus"}` | literal bus kinds |
 | `_TRUCK_RE` | `sprinter\|ambulance\|vwvan\|van\|truck\|firetruck\|carlacola\|cybertruck` | case-insensitive truck-name rule |
+| `BOX_DEFAULT_SIZE` / `BOX_COLOR` | `(1.9, 1.5, 4.6)` m / `(0.55, 0.55, 0.57)` | the box drawn for a kind without a prototype layer when the hello gives no size; its grey when the add record has no paint |
+| `GLASS_MATERIAL` | `/Sim/Looks/ClientGlass` | the shared opaque dark glossy glass (`GLASS_BASE_COLOR` 0.012 / 0.015 / 0.018, `GLASS_ROUGHNESS` 0.04) |
+| `LAMP_COVER_M` / `LAMP_COVER_WINDOW_M2` | `0.08` m / `1.0` m² | a glass face within `LAMP_COVER_M` of a lamp lens point is a lamp cover; a connected glass piece whose covered area exceeds `LAMP_COVER_WINDOW_M2` is a window |
 
 `classify_vehicle(kind)` returns `bus` for the literal bus/minibus kinds, `truck` for a truck-word match, else `car`.
 `VehiclePool.class_for_kind` uses `KIND_CLASS` when the kind is in the fleet table, else the same rule.
@@ -1105,10 +1122,15 @@ in a session `Usd.EditContext`).
 | `batch` | `4` | prims pre-created per `(kind, paint)` bucket |
 | `cull` | `None` | `CullPolicy` |
 | `log` | `None` | sink |
+| `trains` | `True` | draw the frame block's train cars through a `TrainPool` (`self.trains`) |
+| `trains_dir` | `None` | folder of train model layers (`out/usd/trains` by default) |
+| `glass` | `True` | re-bind every prototype's `Glass/*` meshes to `GLASS_MATERIAL`, cutting out the lamp covers through a `LampCovers` subset |
 
 | Method / property | Signature | Returns | Meaning |
 |---|---|---|---|
 | `set_kinds` | `(kind_names)` | `None` | accepts mapping rows or name strings; resolves prototypes |
+| `set_train_kinds` | `(train_kinds)` | `None` | registers the hello's `train_kinds` with the train pool |
+| `lamp_cover_faces` | `(kind)` | `dict` | `{glass mesh name: face indices}` of the lamp covers of a prototype (module function `lamp_cover_faces(root)` does the work) |
 | `prototype_for` | `(kind)` | `Path \| None` | prototype layer, or `None` when missing |
 | `kind_name` | `(index)` | `str \| None` | index → hello name |
 | `class_for_kind` | `(kind)` | `str` | `car`/`bus`/`truck` |
@@ -1132,8 +1154,9 @@ in a session `Usd.EditContext`).
 | `drawn_triangles` | `()` | `int` | manifest triangles of visible active slots |
 | `apply_cull` | `(camera=None)` | `dict` | `{drawn, culled, changed}`; camera is the capture's `camera` block |
 
-`update` requires an `ActorDiff` (`ValueError` otherwise). An add is skipped (`stats["skipped"]`) when it has no id,
-is not a vehicle/parked type, or its kind has no prototype; walkers and trains are other pools. A remove hides the prim
+`update` requires an `ActorDiff` (`ValueError` otherwise). An add is skipped (`stats["skipped"]`) when it has no id or is
+not a vehicle/parked type; walkers are another pool, and train cars come from the frame block through the train pool.
+A kind with no prototype layer is drawn as a box of the hello's `size` (never skipped). A remove hides the prim
 and returns the path to the `(kind, paint)` freelist. A new bucket creates `batch` prims: the first is returned, the
 rest stay hidden until an actor takes them.
 
@@ -1217,6 +1240,7 @@ simply skips the attach step.
 | `prototype_dir` | required | directory of `<kind>.usda` |
 | `instanceable` | `False` | `ValueError` when true |
 | `lamp_off_scale` | `0.04` | off-lamp emissive scale |
+| `lamp_mode` | `"merged"` | `"merged"`: one `LampLens` mesh per vehicle, `displayColor` uniform and indexed face → role, one write per vehicle per lamp change; `"merged_flat"`: the same mesh with per-face values; `"roles"`: one write per changed role mesh (523 writes against 92 for 92 vehicles; lamp phase p50 17.00 ms against 4.09 ms on the dev session). `set_lamp_mode(mode)` switches it |
 | `log` | `None` | sink |
 
 | Member | Signature | Returns | Meaning |
@@ -1236,7 +1260,8 @@ raises `ValueError` when the array lengths disagree with the path count and `Key
 Positions/quaternions are compared to the last written tuple; a quaternion is normalised when non-zero.
 
 Lamp scale: brake `1.0` overrides tail; tail `1.6/6`; head `7/6`; blinkers `1.0`; sirens `9/6`; every other off/on role
-is `off_scale` or `1.0`. `Reverse` has no ATRK bit and stays at `off_scale`.
+is `off_scale` or `1.0`. `Reverse` has no ATRK bit and stays at `off_scale`. In `"merged"` mode the lens values array is
+cached per kind and lamp byte and written only when the flashed byte changed.
 
 ### `FabricWriter(PoseWriter)`
 
@@ -1287,6 +1312,11 @@ tick.
 | `WALKERS_DIR` | `out/usd/walkers` | manifest, clips and body layers |
 | `CROWD_MANIFEST` / `RB27_MANIFEST` | `client/public/models/peds24/manifest.json` and `.../rb27/manifest.json` | crowd weights and Rocketbox bodies |
 | `SEMANTIC_CLASSES_JSON` | `tools/usd/omniverse/semantic_classes.json` | default class table |
+| `TARGET_H` | `{"m": 1.77, "f": 1.65, "child": 1.22}` m | Unreal's target height by gender and age (`ValdradaCrowd.cpp`, `crowd.js` `TARGET_H`) |
+| `SCALE_MIN` / `SCALE_MAX` | `0.7` / `1.1` | clamp of the uniform body scale `K = clamp(target × (0.96 + 0.08 × hash(seed, 3)) / body height, 0.7, 1.1)` |
+| `RUN_SPEED` | `2.6` m/s | above it a walker that has a run clip plays it |
+| `CAPSULE_BODY` | `"capsule"` | pool key of a walker drawn as the stand-in |
+| `CAPSULE_DIAMETER` / `CAPSULE_HEIGHT` / `CAPSULE_COLOR` | `0.42` m / `1.72` m / `(0.78, 0.70, 0.62)` | Unreal's cylinder stand-in, scaled by the record's `sxz`/`sy` |
 
 | Function | Signature | Returns | Meaning |
 |---|---|---|---|
@@ -1321,7 +1351,7 @@ tick.
 | `active_actor_ids` | `()` | `list[int]` | label snapshot input |
 | `pose_for` | `(actor_id)` | `dict \| None` | `path`, `body`, `pos`, `quat`, `scale`, `gait`, `visible` |
 | `path_for` / `body_for` | `(actor_id)` | `str \| None` | slot path / body |
-| `scale_for` | `(actor_id)` | `(sxz, sy, sxz) \| None` | last root scale |
+| `scale_for` | `(actor_id)` | `(sx, sy, sz) \| None` | last root scale: `(K, K, K)` for a body, `(sxz, sy, sxz)` for a stand-in |
 | `gait_for` | `(actor_id)` | `dict \| None` | copy of the gait info |
 | `key_for` | `(actor_id)` | `str` | `ped:api<id>` below 1,000,000, else `ped:<id>` |
 | `live_count` | static `(table)` | `int` | frame-block walker rows |
@@ -1331,15 +1361,16 @@ tick.
 | `update` | `(table, diff=None)` | `dict` | applies removes, adds, root poses, scales and 66-joint poses; returns `last_counts` |
 | `apply_cull` | `(camera=None)` | `dict` | `{drawn, culled, changed}`; sphere centre 0.9 m up, radius 1.0 m × height scale + margin |
 
-`update` raises `ValueError` without a diff. Add records are only `type == "walker"`; a missing/unsupported body is
-counted `skipped` and stored in `missing_bodies`; a CARLA substitution increments `carla_substituted`. A reused slot
-restarts its clip clock. `last_counts` keys: `live`, `active`, `slots`, `walkers`.
+`update` raises `ValueError` without a diff. Add records are only `type == "walker"`. A walker whose body layer is missing
+(or whose variant resolves to no body) is drawn as the cylinder stand-in (`_add_capsule`, written by `RigidDrawer`,
+labelled and keyed like a body, counted in `stats["capsules"]`); a CARLA substitution increments `carla_substituted`. A
+reused slot restarts its clip clock. `last_counts` keys: `live`, `active`, `slots`, `walkers`.
 
 | `stats` key | Meaning |
 |---|---|
 | `updates`, `adds`, `removes` | calls and changes |
 | `creates`, `reuses` | new prims / freelist hits |
-| `skipped` | add skipped for a missing body |
+| `skipped`, `capsules` | adds skipped, and walkers drawn as the stand-in |
 | `carla_substituted` | CARLA variant replaced by a Rocketbox body |
 | `writes` | writer's counter at the last write |
 
@@ -1348,11 +1379,12 @@ Variant selection: with a hello table, a skin `v` indexes `variant_pool[min(len�
 `walker.pedestrian.NNNN` uses `byBody`/`substitutions`; an index with no table falls back to `body_order[idx % 49]`.
 Crowd weights come from `variants[].weight`, else police 1, child 2, heavy 4, other 10.
 
-Walker slot record (`_Slot`): `path`, `body`, `actor_id`, `active`, `entry`, `scale` (`sxz, sy, sxz`), `clip_name`,
-`clip_time` (frames), `gait` (info dict), `pos`, `quat` (xyzw), `visible`.
+Walker slot record (`_Slot`): `path`, `body`, `actor_id`, `active`, `entry`, `scale` (`K, K, K`, or `sxz, sy, sxz` for a
+stand-in), `capsule`, `clip_name`, `clip_time` (frames), `gait` (info dict), `pos`, `quat` (xyzw), `visible`.
 
-Gait: `walking = amp > 0.5`; `gait = body.hipsH / 1.05008 · sy`; walk clip minimises
-`|log(max(0.2, v) / max(0.2, clip.speed · gait))|`; idle clip is
+Gait: `walking = amp > 0.5`; `gait = body.hipsH / 1.05008 · K`; walk clip minimises
+`|log(max(0.2, v) / max(0.2, clip.speed · gait))|`; above `RUN_SPEED` a walker whose body has a run clip (`runClip`,
+`s_rushed_run`, kind `run`) plays it; idle clip is
 `cands[min(len−1, int(seed·7.13·len) % len)]`; the clip clock starts at `(phase·13.7 % 1)·frames`, resets to 0 for a
 walk clip or `(variant·97.1 % 1)·frames` for an idle on a clip change, and advances
 `clamp(dt, 0, 0.1)·fps·rate·(pace if walk else 1)`, with `rate = clamp(v/(clip.speed·gait), 0.5, 2.3)`. Pose blend is
@@ -1455,7 +1487,10 @@ real pose; `sync` then replays the newest record into Fabric.
 | `check_step0.py` | Docker Kit, real core | depth frame identity across six teleports (a one-capture lag lands in a crop the previous taxi does not reach) and first-capture-after-spawn for a vehicle and a walker; `--negative-control` must report `depth=LAGS` with `VALDADA_DEBUG_STALE_DEPTH=1` | `--port 2060`, `--subframes 2`, `--teleports 6` |
 | `spike_instance_cost.py` | Docker Kit | instance readout cost against the stage's labelled uid count; variants `full`/`instancers`/`static`; every readout path timed and compared | `--captures 20`, `--actors 12`, `--width 1280`, `--height 720` |
 | `conformance_api.py` | running core + renderer; a second core with no renderer for one row | 37 Annex A.2, M3 and API-semantics surfaces once; `PASS`/`FAIL`/`UNSUPPORTED(expected)` (amodal off by default, rain undrawn); exits non-zero only on a real `FAIL`; writes PNGs, take/timing JSON and `matrix.json` to `--out` | `--host`, `--port 2050`, `--no-renderer-port 0`, `--out`, `--settle 30`, `--hello-out` |
-| `conformance_sizes.py` | running core + renderer | `image_size` ladder: 640×360, 960×540, 1920×1080, 3840×2160, 3841×2160, 3840×2161 and 4000×2200 deliver; 8192×8192 is tiled (unverified on Kit); writes `sizes.json`; run it last (a new product can exhaust GPU memory) | `--host`, `--port 2050`, `--out` |
+| `conformance_sizes.py` | running core + renderer | `image_size` ladder, 11 sizes: 640×360, 960×540, 1920×1080, 3840×2160, 3841×2160, 3840×2161, 4000×2200, 4096², 5120², 6144² and 8192² (tiled above 4096); writes `sizes.json`; run it last (a new product can exhaust GPU memory) | `--host`, `--port 2050`, `--out` |
+| `check_outputs_parity.py` | Docker Kit, real core | outputs, protocol and operations: error codes through a protocol proxy, guides, `depth_max`, warm frames, path tracing, the size ladder and 8192² tiling with seam controls; 97/97 on a cold start with a quiet GPU | `--port 2350`, `--sizes`, `--skip-sizes`, `--aa off` |
+| `check_pose_change.py` | Docker Kit, real core (or `--attach`) | labels after a camera pose change and three capture groups at three poses; 14/14 on a cold start with a quiet GPU | `--port 2090`, `--ticks 12`, `--max-tick-s 1.5` |
+| `check_actors_parity.py` | Docker Kit, real core (or `--stub`) | parity rows 16, 20, 21, 24, 27, 68, 69: lamps, trains, boxes, walkers, glass, glass exposure, lamp cost | `--port 2340`, `--sections`, `--aa fxaa` |
 
 The `check_m*` scripts start and stop the core and the renderer container themselves; the host checks start only the
 core and use usd-core. `check_walkers_host.py` uses neither.
@@ -1470,10 +1505,7 @@ core and use usd-core. `check_walkers_host.py` uses neither.
 ### Conformance surfaces
 
 `conformance_api.py` exercises these 37 surfaces; the assertion is what the script checks. `UNSUPPORTED(expected)`
-marks the decided gaps: amodal fields on a default host and rain (parsed, not drawn). The recorded 2026-12-08 run
-also marked `render_mode`/`samples_per_pixel` UNSUPPORTED because `spawnSensor()` dropped both then; the bridge
-forwards them now, so that surface should pass, and the recorded count of three is historical. Everything else must
-PASS.
+marks the decided gaps: amodal fields on a default host and rain (parsed, not drawn). Everything else must PASS.
 
 | # | Surface | Assertion |
 |---:|---|---|
@@ -1496,9 +1528,9 @@ PASS.
 | 17 | `sensor.camera.bounding_boxes` (amodal) | default host has no amodal fields and no error: `UNSUPPORTED(expected)` |
 | 18 | `set_weather` (API state round trip) | `night` round-trips and the previous weather is restored |
 | 19 | `instance` decode + `ObjectLabel` fields | codec round-trip, row ids in the plane, alpha 255, box/area/extent/yaw/location, `amodal_bbox`/`occlusion` `None` when absent |
-| 20 | labels after the camera moved between captures (single group) | rows keep the parked actor after a capture at another pose (**FAIL on the 2026-12-08 run: F1**) |
-| 21 | labels with three capture groups in one tick | every tick keeps its label rows with three poses alive (**FAIL: F1**) |
-| 22 | `set_weather` presets (auto exposure) | median/mean luma ordering across day/golden/dusk/night at the test view (**FAIL on that view: F3 calibration**) |
+| 20 | labels after the camera moved between captures (single group) | rows keep the parked actor after a capture at another pose |
+| 21 | labels with three capture groups in one tick | every tick keeps its label rows with three poses alive; the median tick after the first (product creation and cuts, 9–13 s) must stay under 3 s |
+| 22 | `set_weather` presets (auto exposure) | median/mean luma ordering across day/golden/dusk/night at the test view |
 | 23 | `set_weather` presets (manual exposure) | night darkest, frames differ, every frame reports `manual` and EV 0 |
 | 24 | `set_weather` rain | parsed, round-trips, not drawn: `UNSUPPORTED(expected)` |
 | 25 | `set_weather` bad `time_of_day` | raises `bad_weather` |
@@ -1506,11 +1538,11 @@ PASS.
 | 27 | `exposure_mode` auto vs manual (night) | auto meters onto the key; manual reports EV 0 and holds still; the two report different modes |
 | 28 | `camera attribute fov` | a parked car's box width follows the pinhole ratio between 90° and 60° |
 | 29 | `camera attribute min_pixels` | a high `min_pixels` drops rows, none under the bar stays |
-| 30 | `render_mode` / `samples_per_pixel` | a `render_mode="pathtrace"` camera reaches the renderer and its frame differs from the raster frame of the same pose (the 2026-12-08 run recorded `UNSUPPORTED(expected)` because the bridge then dropped both attributes) |
+| 30 | `render_mode` / `samples_per_pixel` | a `render_mode="pathtrace"` camera reaches the renderer and its frame differs from the raster frame of the same pose |
 | 31 | `depth_max` / sky value | sky pixels equal `depth_max` (`min(far, 1000 m)`), float32 |
 | 32 | `start_take` / `stop_take` | rows at 30 fps round-trip; a second `stop_take` raises `no_take` |
 | 33 | `World.tick` timing (sync) | p50/p95 with no sensors, with an rgb group, and with `sensor_tick` |
-| 34 | `World.tick` raise semantics | an oversize capture is transient `internal` in `last_tick`; `raise_on_sensor_error=True` raises it; the renderer stays healthy |
+| 34 | large captures | 4000×2200 and 8192×8192 (tiled) semantic captures deliver a plane of the requested size with no error row next to an rgb camera in another group, the tick raises nothing and the renderer stays healthy |
 | 35 | `needs_renderer` (no renderer attached) | on the `--no-renderer-port` core, `sensor.listen()` raises `needs_renderer` |
 | 36 | asynchronous mode | `tick()` raises `not_synchronous`; the core free-runs and delivers frames on its own clock |
 | 37 | `wait_until_loaded` outside the stage block | returns loaded, with the static block's far ring only |
@@ -1527,10 +1559,12 @@ Harness functions in `conformance_api.py`:
 | `timing_errors` | `(world)` | `list[dict]` | `world.last_tick["timing"]["sensors"]` rows with an `error` |
 | `main` | — | `int` | runs the 37 surfaces; 0 when there is no real FAIL |
 
-The 2026-12-08 session in `README_conformance.md` printed **31 PASS, 3 FAIL, 3 UNSUPPORTED(expected)** of 37 in 526 s
-with `--port 2300 --no-renderer-port 2301 --settle 30 --out ...`; the three FAILs are the two labels rows after a
-camera pose change (F1, a client bug) and the auto-preset ordering at the test view (F3). That report is the current
-run, not a pre-M2 record. `conformance_sizes.py` is the separate `image_size` ladder described in the checks table.
+The final runs are in `README_conformance.md`: a cold start with the GPU shared printed **32 PASS, 3 FAIL, 2
+UNSUPPORTED(expected)** of 37, and a dev-session run printed 27 PASS, 2 UNSUPPORTED before Kit ran out of GPU memory.
+The three FAILs of the cold run are the three-group tick time (3.2–3.8 s against the 3 s bar), the large-capture row
+(the capture guard refused products under foreign GPU load) and the async row after that refusal. The 2026-12-08 run
+(31 PASS, 3 FAIL, 3 UNSUPPORTED) predates the pose-change fix and the `render_mode` forwarding.
+`conformance_sizes.py` is the separate `image_size` ladder described in the checks table.
 
 ## Unverified
 
@@ -1538,19 +1572,19 @@ run, not a pre-M2 record. `conformance_sizes.py` is the separate `image_size` la
 - The Kit-side behaviour in this page is read from source and from the recorded checks; it was not executed here (no
   Kit, GPU or container). The exact `AnnotatorCache.get_data` return shapes and the `ctypes` fallback are documented
   from `capture.py` and `README_M2.md`, not re-measured.
-- The 37-surface run is `README_conformance.md` (2026-12-08): 31 PASS, 3 FAIL, 3 UNSUPPORTED(expected). The three FAILs
-  are known defects, not harness gaps: the two labels rows after a camera pose change (F1, client bug under
-  investigation) and the auto-preset luma ordering at the test view (F3, calibration). No green 37-surface run exists
-  yet; `conformance_sizes.py` is the separate size ladder.
+- The final 37-surface run is `README_conformance.md`: 32 PASS, 3 FAIL, 2 UNSUPPORTED(expected) on a cold start with the
+  GPU shared. The FAILs are attributed to the shared GPU (the guard refused products; the three-group tick time moved
+  with the load); a quiet-GPU run of the final code was not made.
 - The core's exact `render.state` `env`/`view` keys are taken from the render protocol and `core/api/render.mjs`; the
   client copies them without validation, so a core addition appears in `raw` and `env`/`view` unchanged.
-- **8192 × 8192 capture is unverified on Kit.** The tile grid, the per-tile frustum, the stitch and the label stitching
-  are host-tested (`check_outputs_host.py`, 116/116); the parity check that compares an 8192² capture with a 2048² one
-  and measures the seams has not run. The vertical aperture-offset sign (`TILE_V_OFFSET_SIGN = -1`) is likewise untested
-  against RTX.
-- **`medium` and `cinematic` are readback-only.** The four tier tables and `apply_quality` are unit-tested; only
-  `high` → `low` was measured in a Kit session (step 157.15 → 143.85 ms median, image difference 1.128 against 0.439
-  within-tier noise). The A/B flag changes settings, not subframes.
+- **8192 × 8192 capture ran on Kit on a quiet GPU.** `check_outputs_parity.py` passed 97/97 (cold start,
+  `out/kitgate/P3_outputs_parity.log`): 8192² in 4 tiles of 4096², depth and semantic against a direct 2048² capture
+  within 0.007 % (p99) and 99.993 %, no real tile seam, and the vertical aperture-offset sign
+  (`TILE_V_OFFSET_SIGN = -1`) confirmed. Runs on a GPU shared with other jobs hit the capture guard or Kit's own
+  out-of-memory.
+- **The `--quality` tiers are not measured.** `high` is Kit's own state and writes nothing; `low`, `medium` and
+  `cinematic` are unit-tested for the write and the readback only. No artifact holds a Kit A/B run of their effect on the
+  image or the tick time.
 - **`--gpu` is untested as a device selector.** It reaches `SimulationApp.active_gpu`; the host has one GPU.
 - **`compiling` is time-boxed.** Kit's streaming flag counts for at most 2 s after a capture and only with no file load
   in flight; under continuous heavy captures `pending` can reach 0 while streaming continues. Kit 106.5 exposes no
