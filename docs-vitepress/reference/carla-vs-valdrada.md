@@ -767,10 +767,11 @@ Everything below is **ABSENT**; the list closes the class inventory so nothing i
 The API above is the Python surface; the renderer decides which outputs are served and announces them in
 `render.hello`. The current Unreal client always serves `rgb` and `depth`, and `semantic` plus `instance`/`labels` when
 its materials load; the current Omniverse client announces all five, attaching its instance/labels annotator lazily. An
-output a renderer does not serve is reported as `needs_renderer`, never a hang. Path tracing is not reachable through
-the Python API: `render_mode`/`samples_per_pixel` are dropped by `spawnSensor()` on every backend. The Unreal render
-protocol handler does honour `mode: "pathtrace"` when a protocol-level client sends it; the Python API cannot, and the
-browser and Omniverse rasterise regardless. See [API behaviour per backend](/reference/api-per-backend) and
+output a renderer does not serve is reported as `needs_renderer`, never a hang. Path tracing is reachable through the
+Python API on both live renderers: a camera with `render_mode="pathtrace"` and `samples_per_pixel` sends `mode` and `spp`
+for the group's RGB camera, and Unreal and Omniverse path-trace that plane while the capture's other planes stay raster.
+The browser has no path tracer and draws its usual frame. Both live renderers also serve the unannounced `albedo` and
+`normal` guides. See [API behaviour per backend](/reference/api-per-backend) and
 [Omniverse status and risks](/explanation/omniverse-status-and-risks).
 
 ## Related

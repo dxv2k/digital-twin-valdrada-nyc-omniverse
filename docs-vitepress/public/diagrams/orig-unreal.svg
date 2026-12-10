@@ -54,7 +54,7 @@
   <text class="b" x="56" y="303">instance, labels (albedo, normal optional)</text>
   <text class="b" x="56" y="324">semantic needs M_client_semantic shaders;</text>
   <text class="b" x="56" y="345">instance/labels need M_client_id</text>
-  <text class="b" x="56" y="366">max 3840 × 2160 · tier from ValdradaTier</text>
+  <text class="b" x="56" y="366">declares 3840 × 2160 · tier from ValdradaTier</text>
   <text class="b" x="56" y="387">answer: classes, kinds, variants, env, load</text>
 
   <!-- load -->

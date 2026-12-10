@@ -55,25 +55,25 @@ distance. The value is per capture and per renderer:
 |---|---|---|
 | Browser three.js page | `1000 m` by default (the perception pass's `depthmax` default) | `client/src/perception/segRender.js`; the depth shader clamps `vViewZ / uDepthMax` |
 | Unreal 5 | `min(camera far, 1000 m)` | `ValdradaCapture.cpp` (`DepthMax = min(J.Far, DepthMaxM)`, `DepthMaxM = 1000`) |
-| Omniverse Kit | the camera's far plane, `20000 m` by default | `capture.py` (`depth_max = float(far)`); the conformance run reports `20000.0 m` |
+| Omniverse Kit | `min(camera far, 1000 m)` | `capture.py` (`DEPTH_MAX_M = 1000`, `depth_plane`); measured `depth_max 1000.0` at `far` 20000 and `500.0` at `far` 500 (`out/spikes/outputs_parity/results.json`) |
 
 Read `DepthImage.depth_max` instead of assuming a value. The Python class falls back to `1000.0` only when the event
-omits the field, which should not happen on a served capture. The amount of sky is not comparable across backends when
-the sentinels differ.
+omits the field, which should not happen on a served capture. All three live backends cap the sentinel at 1000 m, so a
+sky value is comparable unless the camera's `far` is below 1000 m, where Unreal and Omniverse report `far`.
 
 ### Sky and the semantic plane
 
 On the browser the depth pass clears to `depth_max`; on Unreal a pixel with no finite hit or with a depth at/over
-`DepthMax` is stored as `DepthMax`; on Omniverse non-finite or `>= far` is stored as `far`. Sky is therefore a depth
-value, not a separate mask.
+`DepthMax` is stored as `DepthMax`; on Omniverse non-finite, or at/over `min(far, 1000 m)`, is stored as that same
+`depth_max`. Sky is therefore a depth value, not a separate mask.
 
 Two consequences follow:
 
 - **Do not make a point from `depth_max`.** It means "no hit", not "a wall 20 km away". A point cloud that includes it
   gains a sphere of points at the far plane.
-- **The semantic sky rule differs by backend.** Unreal calls a pixel sky when its class is 0 **and** its depth is at
-  least `0.999 × depth_max`; Omniverse uses Replicator's `BACKGROUND` label; the browser labels its sky directly. The
-  depth plane alone cannot tell you which convention produced a class-1 pixel. See
+- **The semantic sky rule is now the same on the two live renderers.** Unreal and Omniverse (since M2's label path was
+  reworked) both call a pixel sky when its class is 0 **and** its depth is at least `0.999 × depth_max`; the browser
+  labels its sky directly. The depth plane alone cannot tell you which convention produced a class-1 pixel. See
   [Semantic segmentation](/features/semantic-segmentation).
 
 ### Exact and lossy encodings
@@ -207,10 +207,15 @@ alignment check.
 |---|---|---|---|
 | `sensor.camera.depth` | yes | yes | yes |
 | Units and axis | metres, view axis | metres, view axis | metres, view axis |
-| `depth_max` | 1000 m default | `min(far, 1000 m)` | `far` (20000 m by default) |
-| Capture size | requested size; RGB is separate | up to 8192 × 8192 accepted | up to 3840 × 2160; larger rejected |
+| `depth_max` | 1000 m default | `min(far, 1000 m)` | `min(far, 1000 m)` |
+| Capture size | requested size; RGB is separate | up to 8192 × 8192 accepted | up to 8192 × 8192 accepted, clamped per axis; a side above 4096 is tiled and stitched |
 | Exact float output | via API conversion | yes | yes |
 | Known timing risk | none measured | none measured | depth annotator returned the previous capture in the S4 rig; verify on moving cameras |
+
+**Above 4096 a side.** A depth camera may ask for up to 8192 per axis. Omniverse renders such a capture as tiles of at
+most 4096 a side and pastes them into one plane; image-plane depth is the same for a pixel in any tile, so there is no
+seam correction to make. The grid, the per-tile frustum and the stitch are host-tested (`check_outputs_host.py`), but
+the 8192 × 8192 parity check has not run on Kit, so 8192² depth is **unverified on the renderer**.
 
 ::: warning PNG depth is not dataset depth
 `depth.png` clips at 65.535 m and maps sky to the same value as a far building. A dataset that trains on `.png` depth
@@ -219,7 +224,8 @@ has a hard 65.5 m horizon. Use `.npy` or `.pfm`, or write your own 32-bit format
 
 ::: warning Sky is not a distance
 A point cloud built from every pixel includes a shell at `depth_max` that looks like geometry. Mask `d >= 0.999 ×
-depth_max` before unprojecting, and do not compare sky fractions across backends whose `depth_max` differs by 20×.
+depth_max` before unprojecting, and read `depth_max` from the event rather than assuming 1000 m: Unreal and Omniverse
+report the camera's `far` when it is below 1000 m.
 :::
 
 ::: warning Omniverse depth can be one capture late
@@ -236,7 +242,7 @@ plane as suspect until `frame` and the image agree. See
 | Plane format | `depth_f32` | float32 little-endian, metres |
 | `depth_max` (browser) | 1000 m | perception pass default |
 | `depth_max` (Unreal) | `min(far, 1000 m)` | `DepthMaxM = 1000` |
-| `depth_max` (Omniverse) | camera `far` (20000 m) | `distance_to_image_plane` |
+| `depth_max` (Omniverse) | `min(camera far, 1000 m)` | `distance_to_image_plane`; `far` 20000 reports 1000 |
 | `DepthImage.depth_max` fallback | 1000.0 | only when the event omits the field |
 | Sky storage | `depth_max` | no NaN or inf sentinel |
 | `.png` | 16-bit mm, clip 65.535 m | lossy; needs numpy |

@@ -157,10 +157,11 @@ before the script has spawned anything.
 The two implementations differ in what they declare, not in the handshake. The Unreal client always announces `rgb`
 and `depth`, adds `semantic` when its semantic material loaded and `instance`/`labels` when its id material loaded, and
 takes its tier from `--quality`. The Omniverse client announces all five outputs — `rgb`, `semantic`, `instance`,
-`depth` and `labels` — since M2 (`capture.py:30`; `kit_host.py:48,526`) and can declare `amodal: true` behind
-`--amodal-cuboid` (the shipped host's default is false); it always says `high`; and it rejects captures above
-3840 × 2160 where Unreal clamps and renders up to
-8192 × 8192. Against the headless core, a script that checks
+`depth` and `labels` — since M2 (`capture.py:30`; `kit_host.py:48,526`), takes its tier from `--quality` and announces
+it, and can declare `amodal: true` behind `--amodal-cuboid` (the shipped host's default is false). Both serve the
+denoiser guides `albedo` and `normal` without announcing them. Both clamp a capture to 8192 per axis; Unreal renders a
+larger non-RGB capture as one product, while Omniverse renders a side above 4096 as tiles of at most 4096 and stitches
+them (host-tested; 8192² is unverified on Kit). Against the headless core, a script that checks
 `server.info()["renderer"]` before a long run sees these declarations, not a guess.
 
 ### spawn_actor

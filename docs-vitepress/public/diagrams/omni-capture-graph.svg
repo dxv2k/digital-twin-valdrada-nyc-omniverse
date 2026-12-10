@@ -31,7 +31,7 @@
   <text x="372" y="220" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">recreated only on a size change,</text>
   <text x="372" y="238" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">with one warm-up step</text>
   <text x="372" y="258" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">never set_updates_enabled(False)</text>
-  <text x="372" y="276" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">max declared size 3840 × 2160</text>
+  <text x="372" y="276" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">accepts up to 8192; tiles >4096</text>
 
   <!-- bus -->
   <line x1="524" y1="286" x2="524" y2="304" stroke="#6d28d9" stroke-width="1.5" marker-end="url(#ap)"/>

@@ -6,7 +6,7 @@ kind: how-to
 # How-to guides
 
 Recipes for a developer who already has a running simulator and a goal. Each guide starts from a sensible point,
-gives numbered steps, and stops when the goal is reached. If you are new, do [Your first frame](/tutorials/first-frame)
+gives numbered steps, and stops when the goal is reached. If you are new, do [Your first Omniverse frame](/tutorials/first-frame)
 first; if you want the reasoning behind a step, follow the links into [Explanation](/explanation/).
 
 ## Set up
@@ -16,6 +16,8 @@ first; if you want the reasoning behind a step, follow the links into [Explanati
 <figure style="margin:0; width:240px;"><a href="/how-to/build-from-source"><img src="/img/howto/build-dev-frame.jpg" width="240" alt="The browser three.js reference frame of the intersection"></a><figcaption style="font-size:13px; color:#57606a;">Build from source: the reference frame</figcaption></figure>
 </div>
 
+- [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer) — start the core and the Omniverse
+  renderer with one command, connect a `spatialtwin` script and capture a frame. Start here for Omniverse.
 - [How to install and start the simulator](/how-to/install-and-start) — the Windows release, a Linux source checkout,
   a headless server, the Python client, and the check that the server is really ready.
 - [How to build from source](/how-to/build-from-source) — the development client and server, the city assets, the
@@ -78,8 +80,6 @@ first; if you want the reasoning behind a step, follow the links into [Explanati
 - [How to export the city to USD](/how-to/export-usd) — write the loaded scene as OpenUSD for Kit.
 - [How to open the city in the Omniverse GUI](/how-to/open-in-omniverse-gui) — inspect the exported scene in Isaac
   Sim before running the client.
-- [How to run the Omniverse renderer](/how-to/run-omniverse-renderer) — start the client against the core and capture
-  a frame.
 - [How to run the Omniverse checks](/how-to/run-omniverse-checks) — the M0, M1 and S4 checks against a live Kit.
 - [How to choose where ground classes come from](/how-to/choose-ground-class-source) — the core's class fill or the
   renderer's own labels.

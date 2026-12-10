@@ -1,23 +1,22 @@
 ---
-title: Drive a taxi and record data
+title: Drive a taxi and record data in Omniverse
 kind: tutorial
 ---
 
-# Drive a taxi and record data
+# Drive a taxi and record data in Omniverse
 
-With the simulator from [Your first frame](/tutorials/first-frame) still running, you will spawn a taxi, let the
+With the simulator from [Your first Omniverse frame](/tutorials/first-frame) still running, you will spawn a taxi, let the
 traffic simulation drive it on a planned route, ride 6.5 m behind it with an rgb camera and a semantic camera, and
 write 20 frames of each to disk. It is the same core and the same renderer as the first two tutorials; nothing new is
 started until the last step, which stops the session.
 
 ## 1. Run the script
 
-In the same terminal:
+In the same terminal, at the checkout root (`$REPO` is set in the first tutorial; in a new terminal run `export
+REPO=/path/to/valdrada` first):
 
 ```bash
-export REPO=/path/to/valdrada
-cd /tmp
-uv run --no-config --no-project --with numpy python \
+uv run --with-editable "$REPO/PythonAPI" --with numpy python \
     "$REPO/tools/usd/omniverse/valdrada_omni/tutorial_drive_record.py"
 ```
 
@@ -31,7 +30,7 @@ taxi       : Vehicle(id=109, type_id='vehicle.taxi2') at (1024.6, 2824.2)
 tick 10    : frame 16, taxi at (1024.4, 2824.3), 0.9 m/s, 1/20 frames
 tick 100   : frame 106, taxi at (1009.2, 2832.5), 3.5 m/s, 10/20 frames
 tick 190   : frame 196, taxi at (1005.3, 2834.6), 0.0 m/s, 19/20 frames
-wrote      : 20 rgb frames to /media/ubuntu_data/self-project/valdrada/out/tutorial-drive-record/rgb and 20 semantic frames to /media/ubuntu_data/self-project/valdrada/out/tutorial-drive-record/semantic
+wrote      : 20 rgb frames to /path/to/valdrada/out/tutorial-drive-record/rgb and 20 semantic frames to /path/to/valdrada/out/tutorial-drive-record/semantic
 taxi       : 0.9 m/s at the first sample, 0.0 m/s at the last
 done       : 20 frames over 191 ticks in 104.8 s
 ```
@@ -65,7 +64,8 @@ taxi has moved about 22 m and stopped behind the queue. The whole block between 
 
 ## 3. Stop what you started
 
-One command stops the container (Kit gets up to 20 s; its log is kept in `/tmp/valdrada-omniverse/renderer.log`) and then
+One command stops the container (Kit gets up to 20 s; its log is kept in `$TMPDIR/valdrada-omniverse-<uid>/`, usually
+`/tmp/valdrada-omniverse-1000/`) and then
 the core:
 
 ```bash
@@ -74,8 +74,8 @@ tools/usd/omniverse/run_omniverse.py --stop
 
 ```text
 stopping container valdrada-omni-renderer (Kit gets up to 20 s)
-renderer log kept in /tmp/valdrada-omniverse/renderer.log
-stopping the core (pid 1250084)
+renderer log kept in /tmp/valdrada-omniverse-1000/renderer-20261210-113012.log
+stopping the core on port 2000 (pid 1250084)
 stopped.
 ```
 

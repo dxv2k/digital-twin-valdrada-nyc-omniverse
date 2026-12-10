@@ -170,20 +170,16 @@ export default withMermaid(defineConfig({
      "link": "/tutorials/"
     },
     {
-     "text": "Your first frame",
+     "text": "Your first Omniverse frame",
      "link": "/tutorials/first-frame"
     },
     {
-     "text": "See labels and depth",
+     "text": "See labels and depth in Omniverse",
      "link": "/tutorials/labels-and-depth"
     },
     {
-     "text": "Drive a taxi and record data",
+     "text": "Drive a taxi and record data in Omniverse",
      "link": "/tutorials/drive-and-record"
-    },
-    {
-     "text": "Render a frame in Omniverse",
-     "link": "/tutorials/omniverse-frame"
     }
    ]
   }
@@ -195,6 +191,10 @@ export default withMermaid(defineConfig({
     {
      "text": "Overview",
      "link": "/how-to/"
+    },
+    {
+     "text": "Connect Python to the Omniverse renderer",
+     "link": "/how-to/run-omniverse-renderer"
     },
     {
      "text": "Install and start the simulator",
@@ -251,10 +251,6 @@ export default withMermaid(defineConfig({
     {
      "text": "Open the city in the Omniverse GUI",
      "link": "/how-to/open-in-omniverse-gui"
-    },
-    {
-     "text": "Run the Omniverse renderer",
-     "link": "/how-to/run-omniverse-renderer"
     },
     {
      "text": "Run the Omniverse checks",
@@ -368,7 +364,7 @@ export default withMermaid(defineConfig({
      "link": "/reference/api-per-backend"
     },
     {
-     "text": "Omniverse client Python API",
+     "text": "Omniverse renderer internals (valdrada_omni)",
      "link": "/reference/omniverse-client-api"
     }
    ]

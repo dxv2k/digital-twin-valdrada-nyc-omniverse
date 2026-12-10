@@ -25,15 +25,14 @@ default, and M1 vehicles passes 9/11 with its 334 ms p95 accepted by the owner.*
 - No other Kit container running. A check waits for a free slot for up to 2,400 s and logs
   `waiting: Kit container(s) running: …`; run one Kit process at a time.
 
-Run every check from `/tmp` (or any directory outside `/media/ubuntu_data`) and pass the script's absolute path:
-`uv` aborts inside the tree. See [Fix port and uv errors](/how-to/fix-port-and-uv-errors).
+Run the checks with `uv run`, from any directory, with `$REPO` set to your checkout (`export REPO=/path/to/valdrada`)
+and the script's path under it. If `uv` aborts with an I/O error, see [Fix port and uv errors](/how-to/fix-port-and-uv-errors).
 
 ## 1. M0: link, load and the three planes
 
 ```bash
-cd /tmp
-uv run --no-config --no-project --with numpy python \
-  /media/ubuntu_data/self-project/valdrada/tools/usd/omniverse/valdrada_omni/check_m0.py
+uv run --with numpy python \
+  "$REPO/tools/usd/omniverse/valdrada_omni/check_m0.py"
 ```
 
 100 synchronous ticks at 1280 × 720 with one RGB, one semantic and one depth camera: the renderer attaches, the world
@@ -45,8 +44,8 @@ A shorter, single-tile run skips the full stage's warm-up, when the spike fixtur
 (`out/spikes/m0/tile_2_-6.usda` is generated, not shipped by the export):
 
 ```bash
-uv run --no-config --no-project --with numpy python \
-  /media/ubuntu_data/self-project/valdrada/tools/usd/omniverse/valdrada_omni/check_m0.py \
+uv run --with numpy python \
+  "$REPO/tools/usd/omniverse/valdrada_omni/check_m0.py" \
   --scene out/spikes/m0/tile_2_-6.usda --ticks 20
 ```
 
@@ -57,8 +56,8 @@ tick and fails the p95 check while the frame, class and depth checks still pass.
 ## 2. M1 vehicles
 
 ```bash
-uv run --no-config --no-project --with numpy python \
-  /media/ubuntu_data/self-project/valdrada/tools/usd/omniverse/valdrada_omni/check_m1.py
+uv run --with numpy python \
+  "$REPO/tools/usd/omniverse/valdrada_omni/check_m1.py"
 ```
 
 200 measured ticks after 20 warm-up, one sensor group, a spawned taxi on autopilot: no prim leak, no stale paint,
@@ -85,8 +84,8 @@ kept with the run.*
 ## 3. M1 walkers
 
 ```bash
-uv run --no-config --no-project --with numpy python \
-  /media/ubuntu_data/self-project/valdrada/tools/usd/omniverse/valdrada_omni/check_m1_walkers.py
+uv run --with numpy python \
+  "$REPO/tools/usd/omniverse/valdrada_omni/check_m1_walkers.py"
 ```
 
 220 ticks with 150 ambient walkers and one stationary API walker. It checks the walker pool's prim count against the
@@ -100,20 +99,20 @@ These start a real core and a stub renderer, so they need no image and no GPU:
 
 ```bash
 # transport and state against the real core (20 ticks)
-uv run --no-config --no-project --with numpy python \
-  /media/ubuntu_data/self-project/valdrada/tools/usd/omniverse/valdrada_omni/check_against_core.py
+uv run --with numpy python \
+  "$REPO/tools/usd/omniverse/valdrada_omni/check_against_core.py"
 
 # vehicle pool on a host usd-core stage (15 checks)
-uv run --no-config --no-project --with usd-core --with numpy python \
-  /media/ubuntu_data/self-project/valdrada/tools/usd/omniverse/valdrada_omni/check_pools_host.py
+uv run --with usd-core --with numpy python \
+  "$REPO/tools/usd/omniverse/valdrada_omni/check_pools_host.py"
 
 # walker pool on a host usd-core stage (20 checks)
-uv run --no-config --no-project --with usd-core --with numpy python \
-  /media/ubuntu_data/self-project/valdrada/tools/usd/omniverse/valdrada_omni/check_walkers_pool_host.py
+uv run --with usd-core --with numpy python \
+  "$REPO/tools/usd/omniverse/valdrada_omni/check_walkers_pool_host.py"
 
 # the core's ground-class fill, 10 hello cases plus a disabled run
-uv run --no-config --no-project --with numpy python \
-  /media/ubuntu_data/self-project/valdrada/tools/usd/omniverse/valdrada_omni/check_ground_classes.py
+uv run --with numpy python \
+  "$REPO/tools/usd/omniverse/valdrada_omni/check_ground_classes.py"
 ```
 
 `check_ground_classes.py` is the fast way to test ground-class behaviour after a change: it synthesises the semantic

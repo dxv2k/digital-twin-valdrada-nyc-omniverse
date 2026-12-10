@@ -35,7 +35,7 @@
   <text x="178" y="204" text-anchor="middle" font-family="Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#166534">_ensure_product(w, h)</text>
   <text x="42" y="227" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">one product at capture size</text>
   <text x="42" y="246" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">recreated only on a size change</text>
-  <text x="42" y="265" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">warm-up step; max 3840 × 2160</text>
+  <text x="42" y="265" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">warm-up step; accepts 8192, tiles above 4096</text>
   <text x="42" y="284" font-family="Menlo, Consolas, monospace" font-size="13" fill="#1f2328">/Valdrada/Sensors/CaptureCam</text>
 
   <rect x="352" y="180" width="300" height="112" rx="7" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>

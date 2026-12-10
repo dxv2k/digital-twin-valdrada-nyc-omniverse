@@ -46,9 +46,11 @@ windows and two all-red intervals.*
 | `get_surface(location)` | `{height, kind, road}`: metres, the surface class string, and whether it is roadway. `kind` and `road` are `None` when the tile has no surface answer; `height` can still be the terrain height. |
 | `geolocation_to_location(latitude, longitude, altitude=0.0)` | `Location` in ENU metres |
 | `transform_to_geolocation(location)` | `GeoLocation(latitude, longitude, altitude)`; the server rounds latitude/longitude to 7 decimals and altitude to 3 |
+| `name`, `geo_origin` | Attributes: `"NYC"` and `{lat, lon}`, the geodetic origin of the ENU frame |
 
-`Map.name` is `"NYC"` and `Map.geo_origin` is `{lat, lon}`. Surface kinds include `sidewalk`, `curb`, `asphalt`,
-`gutter`, `busred`, `paintW`, `paintY` and `grass`.
+`Map.name` is `"NYC"` and `Map.geo_origin` is `{lat, lon}`; `repr(map)` is `Map(NYC)`. `Map`, `Waypoint`, `Junction` and
+`JunctionArm` are built from server answers (`Map(world, d)`, `Waypoint(world, d)`, `Junction(d)`, `JunctionArm(d)`), not by
+your code. Surface kinds include `sidewalk`, `curb`, `asphalt`, `gutter`, `busred`, `paintW`, `paintY` and `grass`.
 
 ### Geo frame
 
@@ -77,9 +79,7 @@ The server works in a three-style frame (**x east, y up, z south**); the Python 
 | `road_class` | `0` | Road class from the lane graph |
 | `oneway` | `False` | One-way road |
 | `speed_limit` | `40.0` | km/h |
-
-`next(distance) -> List[Waypoint]` returns waypoints `distance` metres ahead along the lane; past a junction, one per
-onward road, carrying the same lane where the onward road has it. The list can be empty at the end of the loaded graph.
+| `next(distance) -> List[Waypoint]` | — | Waypoints `distance` metres ahead along the lane; past a junction, one per onward road, carrying the same lane where the onward road has it. The list can be empty at the end of the loaded graph |
 
 ## Junctions
 
@@ -123,7 +123,7 @@ block, 5,845 buildings. Where the fields come from, their coverage and the licen
 | call | what it does |
 |---|---|
 | `World.get_buildings(filter=None, near=None, radius=None, *, use=None, landuse=None, bldgclass=None, name=None, address=None, tile=None, limit=None, footprint=False)` | `BuildingList` of the buildings that pass **every** filter given (they are ANDed); no argument returns all 5,845. Without `near` the order is tile, then compiled index; with `near`, nearest footprint first, and two footprints at the same distance (overlapping ones) put the smaller area first. An empty match is an empty list, not an error. |
-| `World.get_building(building_id)` | `Building` for an id such as `"1_-5:39"`, or `None` for an unknown id |
+| `World.get_building(building_id)` | `Building` for an id such as `"1_-5:39"` (surrounding spaces are ignored), or `None` for a well-formed id `<tile>:<index>` that is not in the city (`"9_9:9"`, `"1_-5:99999"`); a malformed id (`"nope"`, `""`, a non-string) raises `bad_request` |
 | `World.get_building_at(location)` | `Building` whose footprint holds the `x`, `y` of `location` (`z` is ignored; where footprints overlap the smallest wins), or `None` for a street, a park, the water, a **courtyard** or an uncompiled tile. A point exactly on a wall can land either side of it. Pair it with a depth image: unproject the pixel to a `Location` and ask |
 
 Parameters of `get_buildings`. A **pattern** (`filter`, `use`, `name`, `address`, and `landuse` when it is a name) is
@@ -206,7 +206,7 @@ and `map.*` from `bridge.js`, which has no building handler: there the call fail
 |---|---|---|
 | `ValueError` | `get_buildings` | `radius` given without `near`, or a non-finite coordinate in `near` or `location`; raised locally |
 | `ValueError` | `BuildingList.filter` | The pattern is empty or longer than 128 characters |
-| `bad_request` | any building call, via `SpatialTwinError` | an unknown parameter; an empty list or an empty or over-long pattern; a wrong type (`limit` a `bool`, float or string, or below 1; `footprint` not a boolean); a negative or non-numeric `radius`; `radius` without a centre; `id` and `ids` together; a `bin` or `bbl` that is not digits; a point that is not `{x, y}` |
+| `bad_request` | any building call, via `SpatialTwinError` | an unknown parameter; an empty list or an empty or over-long pattern; a wrong type (`limit` a `bool`, float or string, or below 1; `footprint` not a boolean); a negative or non-numeric `radius`; `radius` without a centre; `id` and `ids` together; an `id` that is not `<tile>:<index>` (`World.get_building("nope")`); a `bin` or `bbl` that is not digits; a point that is not `{x, y}` |
 | `no_building_metadata` | any building call | `client/public/data/buildings_meta.json` is missing; build it with `tools/metadata/build_building_meta.py` |
 | `unknown_method` | any building call | The server is the browser/Electron backend |
 | `TimeoutError` | any call | No answer within the client timeout |

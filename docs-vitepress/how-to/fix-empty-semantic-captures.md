@@ -18,12 +18,11 @@ renderer log.
 One `capture : empty frame; re-stepping …` line is not the bug: a fresh render product can return empty first frames,
 and `capture.py` re-steps twice before giving up. The failure is when it keeps happening.
 
-Run the M0 check with a short run to reproduce; the renderer log tells you which cause you have:
+Run the M0 check with a short run to reproduce (`$REPO` is your checkout); the renderer log tells you which cause you have:
 
 ```bash
-cd /tmp
-uv run --no-config --no-project --with numpy python \
-  /media/ubuntu_data/self-project/valdrada/tools/usd/omniverse/valdrada_omni/check_m0.py --ticks 20
+uv run --with numpy python \
+  "$REPO/tools/usd/omniverse/valdrada_omni/check_m0.py" --ticks 20
 ```
 
 If every capture fails, go to step 2. If frames arrive but the classes are wrong, go to step 3.
@@ -71,16 +70,15 @@ deliberately writes none; `tools/usd/label_semantics.py` adds them, and any reru
 export overwrites them.
 
 ```bash
-cd /tmp
-uv run --no-config --no-project --with usd-core python \
-  /media/ubuntu_data/self-project/valdrada/tools/usd/label_semantics.py
+uv run --with usd-core python \
+  "$REPO/tools/usd/label_semantics.py"
 ```
 
 The script is idempotent. Check before writing:
 
 ```bash
-uv run --no-config --no-project --with usd-core python \
-  /media/ubuntu_data/self-project/valdrada/tools/usd/label_semantics.py --dry-run
+uv run --with usd-core python \
+  "$REPO/tools/usd/label_semantics.py" --dry-run
 ```
 
 A labelled tree prints `0 would change` for each zone; a fresh export prints the prims it will tag. Restart Kit after
@@ -91,9 +89,8 @@ labelling: labels are read when the stage opens, not per capture.
 Run the full M0 check again:
 
 ```bash
-cd /tmp
-uv run --no-config --no-project --with numpy python \
-  /media/ubuntu_data/self-project/valdrada/tools/usd/omniverse/valdrada_omni/check_m0.py
+uv run --with numpy python \
+  "$REPO/tools/usd/omniverse/valdrada_omni/check_m0.py"
 ```
 
 The checks to watch are `every tick delivered rgb, semantic and depth frames`, `semantic contains building`, `road`

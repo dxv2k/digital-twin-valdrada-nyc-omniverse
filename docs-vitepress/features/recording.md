@@ -116,7 +116,7 @@ exist yet, the Omniverse take replay. Read the availability table at the end bef
 `World.start_take(actor, name)` begins a one-actor take; `World.stop_take(path)` resamples it to 30 fps and writes JSON.
 The header carries `fps`, `frames`, `duration`, `mode`, `kind`, `time` and `source`; the rows are `cam`
 (`[x, y, z, qx, qy, qz, qw, fov_y]`) and `body` (`[x, y, z, heading, speed, flags]`). The signature and field table
-are in [Client and World](/reference/python-api/client-and-world#takes).
+are in [Client and World](/reference/python-api/client-and-world#take-format).
 
 ![The body path and speed of the real take](/img/feat/recording-take-plot.png)
 

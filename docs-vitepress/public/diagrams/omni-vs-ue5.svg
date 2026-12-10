@@ -48,7 +48,7 @@
     <rect x="520" y="222" width="104" height="24" rx="12" fill="#fde68a" stroke="#b45309"/>
     <text x="572" y="239" text-anchor="middle" font-size="13" font-weight="700" fill="#78350f">PARTIAL</text>
     <text x="672" y="232" fill="#1f2328">Static 24-tile USD block + fixed far ring; render.load</text>
-    <text x="672" y="251" fill="#1f2328">answered pending 0. Streaming is M4, not built.</text>
+    <text x="672" y="251" fill="#1f2328">answers pending/resident from Kit loading; streaming M4.</text>
   </g>
 
   <g font-family="Helvetica Neue, Arial, sans-serif" font-size="13">
@@ -60,7 +60,7 @@
     <rect x="520" y="284" width="104" height="24" rx="12" fill="#fde68a" stroke="#b45309"/>
     <text x="572" y="301" text-anchor="middle" font-size="13" font-weight="700" fill="#78350f">PARTIAL</text>
     <text x="672" y="294" fill="#1f2328">RTX real-time ray tracing (hybrid), one product, AA off, DLSS 0;</text>
-    <text x="672" y="313" fill="#1f2328">path trace, albedo and normal are not served.</text>
+    <text x="672" y="313" fill="#1f2328">path trace, albedo and normal are served.</text>
   </g>
 
   <g font-family="Helvetica Neue, Arial, sans-serif" font-size="13">

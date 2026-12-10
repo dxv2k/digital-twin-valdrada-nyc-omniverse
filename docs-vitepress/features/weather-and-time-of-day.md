@@ -71,9 +71,13 @@ also reads `VALDRADA_TIME` through its generic environment fallback. The flag se
 
 **Rendered weather extras**
 `WeatherParameters` has no cloud, wind, fog, sun-angle or puddle field. The four presets and the rain scalar are the
-entire public weather API. Extra look fields (`fog`, `atmosphere`, `aerial`, `film`, `sun`) exist only in the render
-protocol's replayed-take `env` block. The Unreal client applies all of them; the Omniverse client applies a replay's
-`sun` and `film.Expo`, and logs and ignores the rest (M3).
+entire public weather API. Extra look fields (`fog`, `atmosphere`, `aerial`, `film`, `sun`, `skylight_realtime`) exist
+only in the render protocol's replayed-take `env` block. The Unreal client applies all of them. The Omniverse client
+applies them through the closest RTX equivalents and reports every key as applied, approximated, equivalent or
+unsupported: in `EnvApplier.look_status`, in the `--env-report` JSON and in each capture's timing block as
+`env_look_applied` / `env_look_unsupported`. The keys with no counterpart (six in the measured take, plus
+`skylight_realtime: true`) are listed in
+[The replay look: what each key becomes](#the-replay-look-what-each-key-becomes).
 
 ## The four presets, and rain
 
@@ -133,11 +137,13 @@ values; applying them is a renderer capability.
 | Omniverse `valdrada_omni` | applied (M3) | **parsed, not drawn** | four presets from Unreal's sun table, per-preset dome, ACES, per-camera auto/manual exposure, lit windows, 64 street lamps and 12 vehicle beam lights; rain stays dry |
 | Headless core, no renderer | stored only | stored only | no pixels; useful for checking the decision and driving a renderer later |
 
-The Omniverse row used to be the honest gap. M3 closed it on 2026-12-07: `env.py` applies the preset, the
-night factor, a replay's `sun`/`film.Expo` and the per-camera exposure; `night.py` drives the window emission, the
-street lamps and the vehicle beams from `env.night`. Rain is still parsed and **not drawn** by owner decision — there
-is no wet road, no particle field and no cloud response. The parity table records environment and exposure as
-**PARTIAL**, with the deviations listed under [the M3 section below](#omniverse-m3-environment-what-is-applied).
+The Omniverse row used to be the honest gap. M3 closed the presets and exposure on 2026-12-07, and the replay look
+followed: `env.py` applies the preset, the night factor, a replay's `sun`, `film`, fog, aerial perspective, atmosphere
+and `skylight_realtime` with the statuses in [the table below](#the-replay-look-what-each-key-becomes);
+`night.py` drives the window emission, the street lamps and the vehicle beams from `env.night`. Rain is still parsed
+and **not drawn** by owner decision — there is no wet road, no particle field and no cloud response. The parity table
+records environment and exposure as **PARTIAL**, with the deviations listed under
+[the M3 section below](#omniverse-m3-environment-what-is-applied).
 
 ![Weather decisions and what each renderer applies](/diagrams/feat-weather-and-time-of-day-backends.svg)
 
@@ -154,10 +160,12 @@ auto-exposure key and clamps.
 
 ![The four preset rows as env.PRESETS applies them](/diagrams/m3-presets.svg)
 
-*The numeric master table behind the four frames below. Read the `dome × k` column: golden and dusk carry a measured
-scalar (0.7 and 0.55) because Unreal's sky-light and aerial terms have no Kit counterpart. The `base EV` column is
-`log2(Expo)` from the Unreal film table, and `auto key` is the median-luma target the meter drives toward. The yellow
-box is the honest caveat: the scalar was fitted on one view, and dusk sits on its EV floor.*
+*The numeric master table behind the four frames below. Read the `dome × k` column: golden and dusk carry a fitted
+scalar (0.25 and 0.30) because Unreal's sky-light and aerial terms have no Kit counterpart. The `base EV` column is
+`log2(Expo)` from the Unreal film table, and `auto key` is the median-luma target the meter drives toward. The scalar
+was fitted on four views (2026-12-09): at the old 0.7 / 0.55, golden sat within 0.1 EV of its −2 floor and dusk on its
+−1.5 floor at two views; at 0.25 / 0.30 no metered EV is within 0.2 EV of a clamp, and dusk stays below golden on every
+view (the weather_time view was 33.8 against golden 34.2 before the fit).*
 
 ![The same avenue at day, golden, dusk and night under the Omniverse M3 presets](/img/m3/m3-presets-2x2.jpg)
 
@@ -215,20 +223,53 @@ The timing block reports `exposure_ev` (the metered term plus compensation, excl
 `exposure_meter_ms`, `exposure_samples`, `exposure_next_ev` and `exposure_path`. A camera cut (more than 3 m or 10°)
 warms the meter with up to four extra step+read+pass cycles before delivery; Unreal uses 16.
 
+### The replay look: what each key becomes
+
+A replayed take's `env` can carry a whole Unreal look. Omniverse maps each key to an RTX setting or records why it
+cannot; the state is per key in `EnvApplier.look_status` (`env.py`), which is what `--env-report` writes and what a
+capture's timing block summarises. The states are **applied** (the setting takes the take's value), **approximated**
+(fitted or calibrated), **equivalent** (the take's value asks for work this renderer does not need) and
+**unsupported** (no RTX counterpart; the reason is recorded).
+
+| Key | Status | What Omniverse does | Measured on Kit 106.5 |
+|---|---|---|---|
+| `sun` | applied | `DistantLight` direction, illuminance and colour; the moon when the direction is below the horizon | Applied before the look map, so it is not a `look_status` key. A take's own sun reproduces the preset frame, \|dY\| 0.0067 against frame noise 0.0026 |
+| `film.Expo` | applied | base EV = `log2(Expo)` | — |
+| `film.Sat` | applied | `/rtx/post/colorcorr/saturation` | saturation error 0.0057 at 0 and 0.0087 at 3 |
+| `film.Con`, `film.Blk`, `film.Wht`, `film.Hi`, `film.Warm`, `film.TintG` | approximated | Levenberg-Marquardt fit of the page's display-referred grade onto per-channel `colorcorr` contrast, gamma, gain and offset, ~160 ms per look change | max display error 0.037, rms 0.013 of sRGB; on a real grade mean \|Kit − page\| 4.64 /255 against 8.41 /255 ungraded |
+| `film.Vig` | approximated | `/rtx/post/tvNoise` vignette, strength `-ln((1-Vig)^2.2)/8.3` | radial profile mean error 0.049 (Kit's ramp starts earlier) |
+| `film.Grain` | approximated | tvNoise film grain, amount `0.43 × Grain`, colour amount 0 | added noise std 0.0114 against the calibrated 0.0081 (the calibration is ~40 % low) |
+| `fog.density`, `fog.falloff`, `fog.max_opacity`, `fog.cutoff_m` | approximated | extinction only, as RTX distance fog at the camera's height: `alpha = 1 − exp(−1e−3 · dd · clamp(d − start, 0, end − start))`; the density is re-evaluated per capture | mean \|alpha error\| 0.007 at density 0.0025 and 0.021 at density 0.01 with atmosphere, over 30–600 m |
+| `fog.inscatter` | unsupported | RTX fog's colour term is an additive veil that lifts blacks as much near as far; the fog is extinction only, with no in-scatter colour | far geometry darkens where Unreal hazes toward the sky colour: about 14 % at 600 m at the take's density |
+| `fog.volumetric`, `fog.vol_distance_m` | unsupported | RTX volumetric fog only darkens (the dome and sky light do not scatter into it), so there are no light shafts | — |
+| `aerial.scale`, `aerial.start_km` | approximated | luma of the sky atmosphere's extinction × scale, as distance fog from `start_km`; Unreal's own defaults (scale 0.25, start 0.1 km) are on from startup | a take's aerial of scale 1 starting at 6 km lies beyond the 3 km static block and is reported as applied nowhere in the scene |
+| `atmosphere.rayleigh`, `atmosphere.mie`, `atmosphere.mie_absorption` | approximated | scale the aerial extinction | — |
+| `atmosphere.mie_g`, `atmosphere.multi_scattering`, `atmosphere.ground_albedo` | unsupported | the sky is a fixed dome texture: no phase function, multiple scattering or planet albedo to change | — |
+| `skylight_realtime: false` | equivalent | the dome is a static texture and is never re-captured | — |
+| `skylight_realtime: true` | unsupported | there is no live sky-light capture to re-run | — |
+
+An unsupported key is logged once per key-and-reason pair, not once per capture, and appears in the capture's
+`env_look_unsupported`; the applied, approximated and equivalent keys appear in `env_look_applied`. Cloud shadows and
+volumetric clouds are not reproduced either: the clouds are pixels of the dome texture, and RTX raster has no cloud
+actor and no cheap moving sun gobo on a distant light.
+
 ### What M3 does not claim
 
-- `dome_k` was fitted on the single acceptance view. Dusk's meter sits on its −1.5 EV floor, so its key and the
-  day > golden > dusk > night ordering pass by construction on that view, not as an independent prediction.
-- Live motion, several night cameras and a held-out second view are not covered. Lamp and beam selection thrashes
+- `dome_k` is a fit, not a physical model: golden 0.25 and dusk 0.30 trade dome fill against the fixed sun, lamps and
+  windows. It was fitted on four views (2026-12-09), not on a held-out one.
+- Live motion, several night cameras and a held-out view are not covered. Lamp and beam selection thrashes
   between cameras more than 10 m apart.
 - The first 10–60 captures after a preset or light change settle through RTX temporal history. The check always waits.
-- The preset switch costs p50 133 ms / max 149 ms, dominated by Kit resyncing 4,498 changed shader prims; the budget
-  was raised from 100 to 250 ms. The meter itself is p50 1.5 / p95 2.1 ms.
+- The preset switch costs p50 133 ms / max 149 ms in the M3 run and p50 139 / max 186 ms in the 2026-12-09 replay-look
+  run, dominated by Kit resyncing 4,498 changed shader prims; the budget was raised from 100 to 250 ms. The meter
+  itself is p50 1.5 / p95 2.1 ms.
 - Vehicle lens refresh after a first draw is still unmeasured. The beams are real lights; the lens emissive is not
   re-tinted after the actor has been drawn.
 - Streaming (M4) and AgX tone mapping are not built; ACES was the owner's decision. Rain is not drawn.
-- The acceptance run is 33 passed / 0 failed / 3 skipped. The three skips are the two nested regressions and the
-  tick-vs-M2 comparison, which were run separately (`check_m2.py` 30/31, `check_m1_walkers.py` 12/12).
+- The 2026-12-07 M3 acceptance run is 33 passed / 0 failed / 3 skipped; the three skips are the nested regressions,
+  run separately (`check_m2.py` 30/31, `check_m1_walkers.py` 12/12). The 2026-12-09 replay-look run (50 checks) is
+  45 passed / 1 failed / 3 skipped: the failure is the old mean-ordering check, night 35.0 against dusk 35.3, and its
+  cause was not isolated (night's preset, `night.py` and the lamp/window gains were unchanged).
 
 ### Startup versus runtime
 
@@ -317,7 +358,7 @@ state did not carry the change; see the `env applied` line.
 | Four time-of-day presets | yes | yes | yes (M3) | stores the name |
 | Night windows/lamp heads | yes | yes | yes, plus 64 street lamps and 12 vehicle beams (M3) | night factor only |
 | Rain particles / wet streets | yes | no | parsed, **not drawn** | stores the scalar |
-| Fog, atmosphere, aerial, film from a take | page look | yes | `sun` and `film.Expo` only; `fog`/`aerial`/`atmosphere` logged and ignored | pass-through |
+| Fog, atmosphere, aerial, film from a take | page look | yes | applied with RTX equivalents; six keys unsupported (see below) | pass-through |
 | Per-camera auto/manual exposure and compensation | page keeps its own exposure | yes | yes, with gain 1.0 and 4 warm passes (M3) | groups and forwards the request |
 | Per-degree sun, clouds, wind | no API | no API | no API | no API |
 

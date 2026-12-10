@@ -68,7 +68,7 @@
 <text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="48" y="761" font-size="13" fill="#1f2328">path trace, albedo and normal guides are also served</text>
 <text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="689" font-size="13" fill="#1f2328">all five outputs since M2: rgb, depth, semantic, instance, labels</text>
 <text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="707" font-size="13" fill="#1f2328">amodal true only under --amodal-cuboid; off by default</text>
-<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="725" font-size="13" fill="#1f2328">always tier high; no --quality switch reaches the hello</text>
-<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="743" font-size="13" fill="#1f2328">declares 3840 x 2160 and rejects larger captures</text>
-<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="761" font-size="13" fill="#1f2328">render_mode is parsed and ignored; exposure is metered per camera (M3)</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="725" font-size="13" fill="#1f2328">--quality low..cinematic picks the tier; hello announces it</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="743" font-size="13" fill="#1f2328">declares 3840 x 2160; accepts 8192, tiles above 4096</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="761" font-size="13" fill="#1f2328">render_mode=pathtrace forwarded; exposure metered per camera (M3)</text>
 </svg>

@@ -6,7 +6,7 @@ kind: how-to
 # How to open the city in the Omniverse GUI
 
 This opens `out/usd/scene.usda` in a local Isaac Sim 4.5 window for viewing: textured facades, trees, furniture and the
-recorded 60 s traffic take. It does **not** attach to the core; for API-driven frames use [Run the Omniverse
+recorded 60 s traffic take. It does **not** attach to the core; for API-driven frames use [Connect Python to the Omniverse
 renderer](/how-to/run-omniverse-renderer).
 
 ## Before you start

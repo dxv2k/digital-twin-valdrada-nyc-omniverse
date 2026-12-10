@@ -1,11 +1,11 @@
 ---
-title: See labels and depth
+title: See labels and depth in Omniverse
 kind: tutorial
 ---
 
-# See labels and depth
+# See labels and depth in Omniverse
 
-With the simulator from [Your first frame](/tutorials/first-frame) still running, you will put three cameras at one
+With the simulator from [Your first Omniverse frame](/tutorials/first-frame) still running, you will put three cameras at one
 pose and take one capture that carries three planes: the beauty frame, a semantic class for every pixel, and metric
 depth. You will save four PNGs and count the road and building pixels yourself.
 
@@ -14,12 +14,11 @@ Nothing new is started in this tutorial. If the core and the renderer are not ru
 
 ## 1. Run the script
 
-In the same terminal:
+In the same terminal, at the checkout root (`$REPO` is set in the first tutorial; in a new terminal run `export
+REPO=/path/to/valdrada` first):
 
 ```bash
-export REPO=/path/to/valdrada
-cd /tmp
-uv run --no-config --no-project --with numpy python \
+uv run --with-editable "$REPO/PythonAPI" --with numpy python \
     "$REPO/tools/usd/omniverse/valdrada_omni/tutorial_labels_depth.py"
 ```
 
@@ -33,7 +32,7 @@ image      : 1280x720, fov 75
 road       :   181784 pixels  19.7 % of the frame
 building   :   429820 pixels  46.6 % of the frame
 depth      : 5th / 50th / 95th percentile 19.3 / 33.4 / 100.6 m; sky 0.4 %
-wrote      : /media/ubuntu_data/self-project/valdrada/out/tutorial-labels-depth/rgb.png, semantic.png, depth.png, depth_colour.png
+wrote      : /path/to/valdrada/out/tutorial-labels-depth/rgb.png, semantic.png, depth.png, depth_colour.png
 done       : in 7.5 s
 ```
 
@@ -90,5 +89,5 @@ semantic PNG keeps the palette, and `sem.save_to_disk(path, colorize=False)` wri
 One pose, one capture, three planes: you now have a colour image, a class map and a depth map of the same instant, and
 you know how to turn the class map into counts.
 
-Next: [Drive a taxi and record data](/tutorials/drive-and-record) uses the same session to move a vehicle and write a
-short rgb + semantic sequence.
+Next: [Drive a taxi and record data in Omniverse](/tutorials/drive-and-record) uses the same session to move a vehicle
+and write a short rgb + semantic sequence.

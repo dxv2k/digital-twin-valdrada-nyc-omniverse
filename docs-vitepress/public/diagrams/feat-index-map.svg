@@ -82,7 +82,7 @@
     <text x="740" y="584" fill="#afb8c1">—</text><text x="856" y="584" fill="#1a7f37">●</text><text x="950" y="584" fill="#1a7f37">●</text>
   </g>
   <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">
-    <text x="1000" y="414">all five; exposure ignored</text>
+    <text x="1000" y="414">all five; exposure metered</text>
     <text x="1000" y="448">served; lag check exists</text>
     <text x="1000" y="482">class rules differ</text>
     <text x="1000" y="516">M2; +78 ms step</text>

@@ -12,9 +12,10 @@ description: A digital twin simulator of New York City, with an Isaac Sim / Omni
 <img class="vd-hero__mark no-zoom" src="/logo.svg" alt="">
 <h1 class="vd-hero__title">Valdrada</h1>
 <p class="vd-hero__tag">A digital twin simulator of New York City — with an Isaac Sim / Omniverse renderer</p>
-<p class="vd-hero__lead">Valdrada is an explicit world model of New York City, compiled from public municipal records. Its state is the city as typed records: the 1,085,937 buildings of the five boroughs, the streets, lanes and signals, and the vehicles and pedestrians that move on them. It renders that state in real time in the browser and in Unreal Engine 5, returns ground truth rendered from that state through a Python API modelled on CARLA, and supplies the control channels that sim-to-real video models condition on. A third renderer, Isaac Sim 4.5 on Omniverse Kit, is partly built: it draws a 24-tile block of the city as OpenUSD with pooled vehicles and walkers and returns the same RGB, semantic and depth planes.</p>
+<p class="vd-hero__lead">Valdrada is an explicit world model of New York City, compiled from public municipal records. Its state is the city as typed records: the 1,085,937 buildings of the five boroughs, the streets, lanes and signals, and the vehicles and pedestrians that move on them. It renders that state in real time in the browser and in Unreal Engine 5, returns ground truth rendered from that state through a Python API modelled on CARLA, and supplies the control channels that sim-to-real video models condition on. A third renderer, Isaac Sim 4.5 on Omniverse Kit, is partly built: it draws a 24-tile block of the city as OpenUSD with its vehicles and walkers and returns the same RGB, semantic and depth planes.</p>
 <div class="vd-hero__buttons">
-<a class="vd-btn vd-btn--primary" href="/tutorials/first-frame">Quick start</a>
+<a class="vd-btn vd-btn--primary" href="/how-to/run-omniverse-renderer">Connect Python to Omniverse</a>
+<a class="vd-btn" href="/tutorials/first-frame">Quick start</a>
 <a class="vd-btn" href="/features/">Features</a>
 <a class="vd-btn" href="/reference/python-api/client-and-world">Python API</a>
 <a class="vd-btn" href="/data/">Data</a>
@@ -28,7 +29,7 @@ description: A digital twin simulator of New York City, with an Isaac Sim / Omni
 
 <div class="vd-cards">
 <a class="vd-card" href="/features/"><span class="vd-card__kicker">Features</span><span class="vd-card__title">What Valdrada can do</span><span class="vd-card__text">Each capability, its controls, defaults, limits and which of the three renderers serves it.</span></a>
-<a class="vd-card" href="/tutorials/"><span class="vd-card__kicker">Tutorials</span><span class="vd-card__title">I am new</span><span class="vd-card__text">Take me by the hand: a first frame, a recorded drive, labels and depth, an Omniverse frame.</span></a>
+<a class="vd-card" href="/tutorials/"><span class="vd-card__kicker">Tutorials</span><span class="vd-card__title">I am new</span><span class="vd-card__text">Take me by the hand: a first Omniverse frame, labels and depth, a recorded drive.</span></a>
 <a class="vd-card" href="/how-to/"><span class="vd-card__kicker">How-to guides</span><span class="vd-card__title">I have a goal</span><span class="vd-card__text">Install and start, capture RGB, semantic and depth, drive a vehicle, export USD, fix a hang.</span></a>
 <a class="vd-card" href="/reference/"><span class="vd-card__kicker">Reference</span><span class="vd-card__title">I need the exact facts</span><span class="vd-card__text">Signatures, wire formats, flags, class tables and measured numbers, one table per area.</span></a>
 <a class="vd-card" href="/explanation/"><span class="vd-card__kicker">Explanation</span><span class="vd-card__title">I want to know why</span><span class="vd-card__text">The world model, the simulation core, the tick, the conversion to USD and the Omniverse design.</span></a>
@@ -54,7 +55,7 @@ Recent work on world models separates the evolution of an explicit, persistent w
 
 *The Omniverse renderer, one pose, three planes: RGB, the semantic palette and depth (colour-mapped here for display; the API returns metric depth). A live capture from `valdrada_omni/showcase.py`, view 3, 1280 × 720, cropped and sliced for this page.*
 
-The browser client is the interactive explorer; the Unreal Engine 5 client renders the 128 m cells round the cameras the core names; the Omniverse client is a headless Isaac Sim 4.5 process that opens a static block of the exported city as OpenUSD and answers the same camera captures. A script changes nothing but the host and port it connects to. The Omniverse backend is partly built and honestly measured: the milestone board, the numbers that passed and the ones that did not are in [Omniverse status and open risks](/explanation/omniverse-status-and-risks); the [renderer backends](/features/renderer-backends) page says which feature each client serves.
+The browser client is the interactive explorer; the Unreal Engine 5 client renders the 128 m cells round the cameras the core names; the Omniverse client is a headless Isaac Sim 4.5 process that opens a static block of the exported city as OpenUSD and answers the same camera captures. A script changes nothing but the host and port it connects to; [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer) shows the one command and the one address. The Omniverse backend is partly built: the milestone board, the numbers that passed and the ones that did not are in [Omniverse status and open risks](/explanation/omniverse-status-and-risks); the [renderer backends](/features/renderer-backends) page says which feature each client serves.
 
 ## Ground truth
 
@@ -113,7 +114,7 @@ The city is compiled from public records. Building footprints come from NYC Buil
 
 *The compiled city: buildings shaded by height, the tile grid and the streaming radii around a camera in Harlem.*
 
-The compiled city holds the buildings of the five boroughs, 1,085,937 in 3,532 tiles of 512 m. The client keeps the highest level of detail around the camera and draws coarser far-field tiles beyond it, so the city can be rendered on a laptop GPU. The Omniverse stage is smaller for now: a 24-tile block plus its far skyline, with no tile streaming yet ([World and coverage](/features/world-and-coverage)).
+The compiled city holds the buildings of the five boroughs, 1,085,937 in 3,532 tiles of 512 m. The client keeps the highest level of detail around the camera and draws coarser far-field tiles beyond it, so the city can be rendered on a laptop GPU. The Omniverse stage is a 24-tile block plus its far skyline; tile streaming is out of scope for it ([World and coverage](/features/world-and-coverage)).
 
 ## Gallery
 

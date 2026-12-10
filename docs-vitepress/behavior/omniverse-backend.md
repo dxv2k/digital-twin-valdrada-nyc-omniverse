@@ -10,8 +10,8 @@ The old "System behavior" section was reorganised into the four Divio kinds plus
 - **How it is built (Isaac Sim, Kit, Replicator, USD, Fabric):** [Architecture with Isaac Sim, Kit and Replicator](/explanation/omniverse-architecture)
 - **Why it is built this way:** [Why the Omniverse backend is built this way](/explanation/omniverse-design)
 - **Status, numbers and open risks:** [Omniverse status and open risks](/explanation/omniverse-status-and-risks)
-- **Every module, class and flag:** [Omniverse client modules](/reference/omniverse-client) and [Omniverse client Python API](/reference/omniverse-client-api)
-- **How to run it:** [How to run the Omniverse renderer](/how-to/run-omniverse-renderer)
+- **Every module, class and flag:** [Omniverse client modules](/reference/omniverse-client) and [Omniverse renderer internals](/reference/omniverse-client-api)
+- **How to run it:** [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer)
 
 <script setup>
 import { onMounted } from 'vue'

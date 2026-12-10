@@ -47,12 +47,15 @@ the group asks for; an unannounced output is a capability gap, not a delayed fra
 
 **`max_size`.** The largest capture the client accepts. The core reports its own draw size for RGB cameras, so the
 practical ceiling is reached by depth, semantic, instance and label cameras with an explicit `image_size_x`/
-`image_size_y`. Unreal declares 3840 × 2160 and accepts up to 8192 × 8192; Omniverse declares 3840 × 2160 and rejects a
-larger request for the whole group.
+`image_size_y`. Both live renderers declare 3840 × 2160 and accept up to 8192 per axis. Unreal renders a larger
+non-RGB capture as one product; Omniverse renders a side above 4096 as tiles of at most 4096 and stitches them, so a
+larger request no longer fails the group unless one tile cannot be allocated.
 
 **`tier`.** A quality/load-set hint: `low`, `medium`, `high` or `cinematic`, default `high`. Unreal applies it to
-streaming pools, shadows, Lumen and ray tracing; Omniverse always announces `high` and has no tier flag. The tier also
-selects the core's streaming parameters, so it changes what is loaded even when the renderer ignores the look.
+streaming pools, shadows, Lumen and ray tracing. Omniverse has `--quality` since the parity work and announces it; the
+tier sets its RTX ambient occlusion, indirect diffuse, reflections, texture-resolution ceiling, streaming budget and
+subframe count (measured effect: step 157.15 → 143.85 ms median, high → low). The tier also selects the core's
+streaming parameters, so it changes what is loaded even when a renderer ignores the look.
 
 **`ground_classes`.** Who labels ground pixels: `"core"` (the core fills them from depth and its surface query),
 `"renderer"` (the client keeps its own labels), or the booleans `true`/`false`. With no field, `unreal` and
@@ -65,8 +68,9 @@ boxes on a renderer that does not announce them gets visible-only rows, not inve
 
 **Several renderers on one core.** The hub admits any number of clients. `serving()` in `core/api/render.mjs` gives each
 capture to exactly one of them — the one that announces the most of that group's outputs; ties go to the first attached. A group is never split across
-clients. `world.wait_until_loaded()` returns only when every attached renderer reports `pending: 0`, and a disconnect
-is reported as `renderer_gone`, distinct from a missing capability.
+clients. `world.wait_until_loaded()` returns only when every attached renderer has the current load set in and reports
+`pending: 0`; a renderer's `pending` is its `compiling` count, so a slow client delays the call. A disconnect is
+reported as `renderer_gone`, distinct from a missing capability.
 
 **Start commands.** The browser runs from `client/` with `npm run dev` (or inside the Electron server); Unreal starts
 with `./ValdradaUE.sh`; Omniverse starts `kit_host.py` inside Isaac Sim; Blender runs its own render script against a
@@ -80,7 +84,7 @@ simulator](/how-to/install-and-start), [How to run the Omniverse renderer](/how-
 |---|---|---|---|---|
 | **Browser three.js** | The authoring and reference client: three.js r185/WebGL2, the whole compiled city in 512 m tiles, in-process traffic and perception | `cd client && npm run dev`, or the Electron server (`server/main.js`) | RGB, depth, semantic, instance, labels; all at the window/server size | Complete for its own world. Not attachable to the headless core: no `render.hello`/`render.state` path. The Electron server exposes the page's API over TCP |
 | **Unreal Engine 5** | Production live renderer, release 0.7.1: cells and 1–8 km far chunks, Nanite, Lumen, virtual shadow maps, hardware ray tracing | `./ValdradaUE.sh` (or `--core-only` / `--renderer-only`) | RGB and depth always; semantic when the material loads; instance and labels for road users; path-traced RGB on request; albedo and normal unannounced | Widest live set. First tick 2.4–2.5 s with RGB and depth at 1280 × 720 (`--quality low`), then 0.14–0.26 s; 52.9 GB installed |
-| **Omniverse Kit** | USD-ecosystem client and second protocol implementation: a static 24-tile block, pooled vehicles, Rocketbox walkers, one cached render product | `kit_host.py` in Isaac Sim 4.5, normally through the container | RGB, depth, semantic, instance, labels | M0–M3 and S4 measured; one sensor group per capture; four presets and night emission since M3; no streaming, trains, lit lens refresh, rain or albedo/normal. See [The Omniverse renderer](/features/omniverse-renderer) |
+| **Omniverse Kit** | USD-ecosystem client and second protocol implementation: a static 24-tile block, pooled vehicles, Rocketbox walkers, one cached render product | `kit_host.py` in Isaac Sim 4.5, normally through the container, or the one-command launcher | RGB, depth, semantic, instance, labels; path-traced RGB; unannounced albedo and normal guides | M0–M3, S4 and the replay look measured; one sensor group per capture; four presets and night emission since M3; captures tiled above 4096; no streaming, trains, lit lens refresh or rain. See [The Omniverse renderer](/features/omniverse-renderer) |
 | **Blender Cycles 4.5** | Offline quality path: renders a recorded take's USD with Cycles and writes frames and depth to disk | `tools/ad` harvest → USD writer → `blender -b` | RGB JPEG and depth, per frame; no labels or instance plane | No API, no tick and no sensor event; the contract is the take folder, not `valdrada.render/0` |
 
 The Cycles route is documented in the repository's `docs/blender-cycles.md`, not on this site: it is the offline
@@ -113,7 +117,9 @@ print(client.get_server_info()["renderer"])
 #   'tier': 'high', 'pending': 0}]
 ```
 
-`client.get_renderer_info(name="unreal")` reads one of them as a typed object (name, gpu, outputs, max size), and
+Each row carries `renderer`, `version`, `outputs`, `tier`, `pending`, `gpu` and `max_size`; this example shortens them.
+`client.get_renderer_info(name="unreal")` reads one of them as a typed object (name, gpu, outputs, max size, tier,
+pending), and
 `client.wait_for_renderer(name="omniverse")` blocks until that one has attached; without `name` they use the first renderer.
 
 With both attached, a group that asks for all five outputs goes to the first renderer that announced all five; a
@@ -187,15 +193,15 @@ Per-tick timing is in `World.last_tick["timing"]`; the renderer's own timing obj
 | RGB, depth, semantic | Yes | Yes | Yes | RGB + depth |
 | Instance + labels | Yes | Road users | Road users (M2) | No |
 | Streaming the whole city | Yes (512 m tiles) | Yes (cells/chunks) | No; static 24-tile block | No; a frozen take |
-| Path-traced RGB | No | Yes, at the render protocol level; not reachable through the Python API today (`render_mode` is dropped by `spawnSensor()`) | No (raster) | Yes (Cycles) |
+| Path-traced RGB | No | Yes, through `render_mode="pathtrace"` and `samples_per_pixel` | Yes, through the same two camera attributes (RTX path tracer, OptiX denoiser) | Yes (Cycles) |
 | Day/golden/dusk/night, rain | Yes | Four presets; no rain | Four presets, night emission, per-camera exposure; no rain (M3) | The take's baked light |
 | Attach to the headless core | No | Yes | Yes | No |
 | Several sensor groups per tick | Yes | Yes | One full-rate group | Not applicable |
 | Typical first frame | Page boot, 1–2 min cold | 2.4–2.5 s first tick | Minutes of PSO/MDL compile | Seconds to a minute per frame |
 
 None of the live clients serves lidar, radar, IMU, GNSS, collision or lane-invasion sensors; those are absent from the
-API on every backend, not renderer gaps. Albedo and normal are Unreal-only and unannounced. Traffic-light lens state is
-not drawn live on either renderer; trains are drawn rigid in Unreal and not at all in Omniverse.
+API on every backend, not renderer gaps. Albedo and normal are served unannounced by both live renderers. Traffic-light
+lens state is not drawn live on either renderer; trains are drawn rigid in Unreal and not at all in Omniverse.
 
 ## Default conditions
 
@@ -203,7 +209,7 @@ not drawn live on either renderer; trains are drawn rigid in Unreal and not at a
 |---|---|---|
 | Attached renderer | None | The core is simulation-only; sensors fail `needs_renderer` |
 | Backend choice | By process, not API | No runtime selector; attach the one you want |
-| Tier | `high` | Unreal `--quality`; Omniverse ignores and announces `high` |
+| Tier | `high` | Unreal `--quality`; Omniverse `--quality`, announced in the hello |
 | Capture timeout | 180 s | `VALDRADA_CAPTURE_TIMEOUT_MS`; path tracing adds `spp` seconds |
 | Group routing | One renderer, most outputs, first on a tie | Never split across clients |
 | `wait_until_loaded` | All attached renderers at `pending: 0` | A slow client delays the call |

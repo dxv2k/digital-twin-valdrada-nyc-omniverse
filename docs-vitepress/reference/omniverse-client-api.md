@@ -1,9 +1,15 @@
 ---
-title: "Omniverse client Python API"
+title: "Omniverse renderer internals (valdrada_omni)"
 kind: reference
 ---
 
-# Omniverse client Python API
+# Omniverse renderer internals (`valdrada_omni`)
+
+::: tip To get frames from Python, use `spatialtwin`
+This page documents the renderer process (`valdrada_omni`), which your scripts never import. To get RGB, depth and
+semantic frames from Omniverse in a Python script, use the `spatialtwin` package and follow [Connect Python to the
+Omniverse renderer](/how-to/run-omniverse-renderer).
+:::
 
 `tools/usd/omniverse/valdrada_omni/` is the renderer client for the `omniverse` backend. It speaks
 `valdrada.render/0` on a TCP socket, decodes the core's actor state, draws it into an OpenUSD stage, and answers camera
@@ -31,7 +37,7 @@ imported in full on a host without usd-core.
 | `protocol.py` | numpy | message constants, five dataclasses, param builders, plane codecs, parsers |
 | `actors.py` | numpy | ATRK dtypes and `FrameBlock`, `parse_frame_block`, `ActorDiff`, `ActorTable`, frame/signal helpers |
 | `client.py` | numpy | `CaptureReply`, `SolidCapture`, `RendererClient` |
-| `capture.py` | numpy; `omni`/`pxr` lazily | `SERVED`, `UNSUPPORTED`, `load_class_table`, `Capturer` |
+| `capture.py` | numpy; `omni`/`pxr` lazily | `SERVED`, `GUIDES`, `tile_grid`, `gpu_headroom_error`, `load_class_table`, `Capturer` |
 | `labels.py` | numpy | `Actor`, `LabelState`, `heading`, label constants |
 | `scene.py` | stdlib; `pxr`/`omni` lazily | stage path helpers, `open_stage`, label-budget and look functions |
 | `env.py` | numpy; `pxr`/`carb` lazily | M3 preset table, `EnvState`, `EnvApplier`, `ExposureController`, meter helpers |
@@ -146,7 +152,10 @@ forever while `start()` is active. Pending ids are not cleared by a disconnect; 
 | `ID_MUL` | `3_635_641` | label id → instance code multiplier (`segRender.js`) |
 | `ID_INV` | `5_029_001` | instance code → label id multiplier |
 | `ID_MOD` | `1 << 24` | code modulus |
-| `DEFAULT_MAX_SIZE` | `(3840, 2160)` | default hello `max_size` |
+| `DEFAULT_MAX_SIZE` | `(3840, 2160)` | default hello `max_size`; the capture path accepts `1..ACCEPT_MAX_SIZE` |
+| `ACCEPT_MAX_SIZE` | `8192` | largest capture side, clamped |
+| `MAX_SPP` | `4096` | largest path-tracer sample count, clamped |
+| `GUIDE_OUTPUTS` | `("albedo", "normal")` | denoiser guides: served, never announced |
 
 ### `LoadSet`
 
@@ -196,8 +205,11 @@ forever while `start()` is active. Pending ids are not cleared by a disconnect; 
 | `amodal` | `int = 0` | how many largest rows also get amodal fields |
 | `min_pixels` | `int = 30` | smallest row area, pixels |
 | `exposure` | `dict = {"mode": "auto", "compensation": 0}` | RGB exposure request |
-| `mode` | `str \| None` | `"pathtrace"` for a path-traced RGB camera |
-| `spp` | `int \| None` | path-tracer samples per pixel |
+| `mode` | `str \| None` | `"pathtrace"` for a path-traced RGB camera; anything else is raster |
+| `spp` | `int = 1` | path-tracer samples per pixel, clamped to 1–4096 |
+| `denoise` | `bool = True` | the path tracer's denoiser on the last sample |
+| `warm` | `int \| None` | frames before the one read; `None` = 16 after a cut, else 1 |
+| `burst` | `bool = False` | warm frames in one tick; this renderer always renders them in one call |
 | `raw` | `dict` | original params |
 
 ### `HelloResult`
@@ -229,7 +241,7 @@ forever while `start()` is active. Pending ids are not cleared by a disconnect; 
 
 | Function | Signature | Returns | Meaning |
 |---|---|---|---|
-| `hello_params` | `(outputs=OUTPUTS, *, renderer=RENDERER, version=VERSION, max_size=DEFAULT_MAX_SIZE, tier="high", amodal=True)` | `dict` | hello params; `max_size` is cast to two ints |
+| `hello_params` | `(outputs=OUTPUTS, *, renderer=RENDERER, version=VERSION, max_size=DEFAULT_MAX_SIZE, tier="high", amodal=True, gpu=None)` | `dict` | hello params; `max_size` is cast to two ints; `gpu` is the name of the GPU Kit renders on, read by the host (`capture.gpu_name`, the `--gpu` index; the first NVIDIA GPU by default) and left out when none can be named; `protocol` reads no device state |
 | `loaded_params` | `(frame, seq=None, pending=0, resident=None)` | `dict` | adds `seq` only when not `None`, `resident` only when not `None` |
 | `result_params` | `(capture, frame, width, height, outputs, *, labels=None, depth_max=None, timing=None)` | `dict` | always has `labels`, `depth_max`, `timing` keys |
 | `error_result_params` | `(capture, code, message=None, frame=None)` | `dict` | `{"capture", ["frame"], "error": {"code", ["message"]}}` |
@@ -510,12 +522,22 @@ counts `error` and keeps the thread alive. `RendererClient` is not restartable a
 
 | Constant | Value | Meaning |
 |---|---|---|
-| `SERVED` | `("rgb", "semantic", "instance", "depth", "labels")` | outputs the Kit capturer serves |
-| `UNSUPPORTED` | `("albedo", "normal")` | outputs it refuses explicitly |
+| `SERVED` | `("rgb", "semantic", "instance", "depth", "labels")` | outputs the hello announces |
+| `GUIDES` | `("albedo", "normal")` | denoiser guides served without being announced (`protocol.GUIDE_OUTPUTS`) |
+| `GUIDE_ANNOTATORS` | `{"albedo": "DiffuseAlbedo", "normal": "normals"}` | the Replicator AOV behind each guide |
 | `CLASSES_JSON` | `tools/usd/omniverse/semantic_classes.json` | the 37-class protocol table |
 | `H_APERTURE` | `20.955` mm | horizontal film aperture used for the focal length |
 | `DEFAULT_SIZE` | `(1280, 720)` | warm-up size |
 | `DEFAULT_NEAR` / `DEFAULT_FAR` | `0.1` / `20000.0` m | camera clipping defaults |
+| `DEPTH_MAX_M` | `1000.0` m | `depth_max = min(far, DEPTH_MAX_M)` |
+| `TILE_MAX_SIDE` | `4096` px | a capture with a side above this is tiled |
+| `GPU_MIB_PER_MPX` / `GPU_RESERVE_MIB` | `450.0` / `1024.0` | the GPU-headroom estimate of a product's own cost (rgb, depth, semantic) per megapixel and the reserve |
+| `GPU_ANNOTATOR_MIB_PER_MPX` | `{"instance": 96.0, "albedo": 48.0, "normal": 48.0}` | what each further annotator costs per megapixel (measured 80.3 / 42.2 / 42.2 MiB/Mpx on the RTX 3090, plus a margin) |
+| `GPU_PT_MIB_PER_MPX` / `GPU_PT_RESERVE_MIB` | `150.0` / `1024.0` | free memory a path-traced capture needs: its accumulation and denoiser buffers per megapixel (an estimate) plus a fixed part |
+| `GPU_UNKNOWN_MAX_PX` | `3840 * 2160` | without a readable `nvidia-smi` a product above this is refused |
+| `PT_BOUNCES` / `PT_SPP_PER_FRAME` | `3` / `32` | path-tracer bounces and samples one Kit frame adds |
+| `WARM_ON_CUT` / `WARM_DEFAULT` | `16` / `1` | warm frames after a cut and otherwise |
+| `CUT_DISTANCE_M` / `CUT_ANGLE_DEG` | `3.0` / `10.0` | what makes a capture a cut |
 | `STALE_DEPTH_ENV` | `"VALDADA_DEBUG_STALE_DEPTH"` | debug switch for the negative control |
 
 ### `load_class_table(path=CLASSES_JSON)`
@@ -534,7 +556,6 @@ the Kit main thread.
 | `rt_subframes` | `2` | Replicator subframes per step |
 | `class_table` | `CLASSES_JSON` | class-name table |
 | `camera_path` | `"/Valdrada/Sensors/CaptureCam"` | the one camera prim, authored on the session layer |
-| `max_size` | `(3840, 2160)` | largest capture size accepted |
 | `label_source` | `"instance"` | `"instance"` = `instance_id_segmentation_fast`; `"semantic"` = the experimental class + `valdrada_key` path |
 | `amodal_enabled` | `False` | enables the projected-cuboid amodal fields when the capture asks for `amodal > 0` |
 | `instance_readout` | `"fast"` | `"fast"` = raw uint32 plane + cached uid map; `"legacy"` = Replicator `get_data()` |
@@ -545,7 +566,7 @@ the Kit main thread.
 | `sky_id` / `unlabelled_id` | `int` | `by_name["sky"]` (default 1) / `0` |
 | `stage`, `camera`, `xform_attr` | USD objects | set by `attach_stage` |
 | `rp`, `rp_path` | render product | the one cached product |
-| `annotators` | `dict[str, Annotator]` | `rgb`, `depth`, `semantic`, plus `instance` when attached |
+| `annotators` | `dict[str, Annotator]` | `rgb`, `depth`, `semantic`; `instance`, `albedo` and `normal` are attached lazily, on the first capture that asks |
 | `labels` | `LabelState` | label state and the per-capture label work |
 | `width`, `height` | `int` | current product size |
 | `new_product` | `bool` | the next capture must warm the new product |
@@ -569,6 +590,8 @@ the Kit main thread.
 | `distance_to_image_plane` | with the product | — | float32 depth, metres along the view axis |
 | `semantic_segmentation` | with the product | `{"colorize": False, "semanticTypes": ["class"]}`; adds `"valdrada_key"` when `label_source="semantic"` | id array + `idToLabels` names |
 | `instance_id_segmentation_fast` | lazily, first `instance`/`labels` capture, `label_source="instance"` | `{"colorize": False}` | uid array + uid → prim path |
+| `DiffuseAlbedo` | lazily, first capture that asks for `albedo` | — | diffuse albedo, half the product's resolution in Kit 106.5, nearest-neighbour upsampled to the plane |
+| `normals` | lazily, first capture that asks for `normal` | — | world normals, encoded `0.5 + 0.5 n` |
 
 `_ensure_product` reuses the product while the size matches; a size change detaches and destroys the old product, then
 creates the new one. A product renders on every Kit app update, so the host throttles idle updates rather than disabling
@@ -578,12 +601,14 @@ Capture flow:
 
 ![Capture call graph: request, host cull/settle, one product, four annotators, class and instance conversion, label rows, build_result](/diagrams/api-omni-capture-flow.svg)
 
-*What to notice: one `rep.orchestrator.step` per capture feeds every annotator; labels are arithmetic over the instance plane, not a second render; the depth plane uses `far` as `depth_max`.*
+*What to notice: one `rep.orchestrator.step` per capture feeds every annotator; labels are arithmetic over the instance plane, not a second render; the depth plane uses `min(far, 1000 m)` as `depth_max`.*
 
 | Stage | Behaviour |
 |---|---|
-| output check | any requested output outside `SERVED` returns `unsupported_output` naming it, with no planes |
-| size check | non-positive or above `max_size` raises `ValueError` |
+| camera check | a missing or malformed camera block is raised as `BadRequest` and answered `bad_request` (`capture.py:83-124,1056`) |
+| output check | any requested output outside `SERVED + GUIDES` returns `unsupported_output` naming it, with no planes |
+| size | each side is clamped to `1..8192`; a non-RGB side above 4096 goes to `_capture_tiled` (an `rgb` request there answers `bad_request`) |
+| GPU guard | free memory is read from the GPU Kit renders on (`--gpu`). A product of a new size first releases the current one, then must fit: 450 MiB/megapixel plus 96 (instance) / 48 (albedo) / 48 (normal) per annotator it carries, minus a 1 GiB reserve; annotators added to an existing product are costed alone. A path-traced capture also needs 150 MiB/megapixel + 1 GiB free. A refusal is answered `internal` and Kit is never asked to allocate; without a readable `nvidia-smi` a product above 3840x2160 is refused. A tile (at most 4096x4096) is the largest product ever created |
 | product | `_ensure_product(width, height)`; a new product gets one warm-up step in `__call__` |
 | instance annotator | attached when `instance` or `labels` is requested and `label_source == "instance"` |
 | pose | `camera.pos`/`quat` applied as-is; `focal = (H_APERTURE/2) / (tan(fov_y/2) · aspect)`; vertical aperture `H_APERTURE/aspect`; offsets 0; clipping `near`/`far` |
@@ -591,15 +616,16 @@ Capture flow:
 | read | `_read`: rgb, depth, semantic, plus instance; an empty plane triggers up to two re-steps; after that `RuntimeError` |
 | retry | `__call__` retries the step/read/convert sequence up to three times; the last exception is raised |
 | rgb | shape must be `(height, width, ≥4)`; alpha forced to 255; `protocol.rgba8` |
-| depth | `float32`, reshaped to the product; non-finite or `≥ far` becomes `far`; `protocol.depth_f32` |
-| semantic | `_class_plane`; `protocol.class_u8` |
+| depth | `float32`, reshaped to the product; non-finite or `≥ min(far, 1000)` becomes `depth_max`; `protocol.depth_f32` |
+| semantic | `class_plane`: label name → class id, then class 0 with depth `≥ 0.999 × depth_max` becomes the `sky` id; `protocol.class_u8` |
+| guides | `albedo_plane` (`rgba8`, half-resolution AOV upsampled) and `normal_plane` (`rgba8`, `0.5 + 0.5 n`) |
 | instance | `LabelState.instance_ids` or `instance_ids_from_semantic`; `protocol.instance_rgba8_from_ids` |
 | labels | `LabelState.labels_block` only when `labels` is requested; `labels` params otherwise `None` |
-| result | `protocol.build_result(request, planes, labels=labels, depth_max=far, timing=msg)` |
+| result | `protocol.build_result(request, planes, labels=labels, depth_max=min(far, 1000) if depth was asked, timing=msg)` |
 
-Class mapping in `_class_plane`: the semantic `idToLabels` value's `class` (or the value itself) is split at the first
-comma; `BACKGROUND` maps to `sky_id` where the depth says there is no geometry and to `0` where there is geometry;
-`UNLABELLED`, an empty name, or an unknown name maps to `0`; a known name maps through `by_name`.
+Class mapping in `class_plane`: the semantic `idToLabels` value's `class` (or the value itself) is split at the first
+comma; a known name maps through `by_name`; `BACKGROUND` / `UNLABELLED`, an empty name or an unknown name maps to `0`;
+then Unreal's sky rule turns class 0 with depth `≥ 0.999 × depth_max` into the table's `sky` id (`capture.py:168-182`).
 
 Instance readout, `label_source="instance"`:
 
@@ -610,24 +636,43 @@ Instance readout, `label_source="instance"`:
 
 `_read_instance_fast` raising is non-fatal: `_read_instance` logs and calls `get_data()` that capture.
 
-| Timing key | Unit | Meaning |
-|---|---|---|
-| `step_ms` | ms | `rep.orchestrator.step` |
-| `read_ms` | ms | all annotator reads |
-| `read_ms_by` | `dict[str, float]` | per-annotator read, 2 decimals |
-| `convert_ms` | ms | plane conversion, instance mapping and label rows included |
-| `instance_ms` | ms | instance plane mapping |
-| `labels_ms` | ms | `labels_block` |
-| `subframes` | int | `rt_subframes` |
-| `first` | bool | first capture on a new product |
-| `fov_y_deg`, `aspect`, `focal_mm`, `near`, `far` | — | the pose actually applied |
-| `instance_px` | px | pixels carrying a non-zero label id |
-| `instance_unknown_px` | px | uid pixels with no mapping entry, when non-zero |
-| `depth_stale` | bool | debug stale-depth served |
+| Timing key | Unit | Present when | Meaning |
+|---|---|---|---|
+| `step_ms` | ms | always | `rep.orchestrator.step` |
+| `read_ms` | ms | always | all annotator reads |
+| `read_ms_by` | `dict[str, float]` | single-product capture | per-annotator read, 2 decimals |
+| `convert_ms` | ms | always | plane conversion, instance mapping and label rows included |
+| `subframes` | int | always | `rt_subframes` |
+| `first` | bool | always | first capture on a new product |
+| `renders` | int | always | frames drawn for this capture: warm and read steps × `rt_subframes`, or the path tracer's frames |
+| `cut` | bool | raster, single-product capture | camera never seen, moved > 3 m or turned > 10° |
+| `warm_frames`, `warm_steps` | int | raster, single-product capture | frames requested before the read; throw-away steps they cost |
+| `burst` | bool | raster, single-product capture | the request's flag, echoed (the warm frames always run inside the call) |
+| `render_mode` | str | always | `"raster"` or `"pathtrace"` |
+| `pose_ms`, `prepare_ms`, `warm_ms` | ms | single-product capture | pose write, exposure preparation, warm frames |
+| `fov_y_deg`, `aspect`, `focal_mm`, `near`, `far` | — | always | the pose actually applied |
+| `render_ms`, `readback_ms`, `rgb_ms` | ms | `rgb` | RGB render, readback, total (render + readback + convert + meter) |
+| `depth_ms`, `semantic_ms`, `albedo_ms`, `normal_ms` | ms | that output | per-plane read and conversion |
+| `instance_ms`, `labels_ms` | ms | `instance` or `labels` | instance plane mapping; label block |
+| `instance_map_rebuilds`, `instance_px`, `instance_unknown_px`, `instance_map_stale` | count / px / bool | `instance` or `labels` | uid-map rebuilds, nonzero label pixels, unmapped pixels, a repaired stale map |
+| `spp`, `spp_rendered`, `spp_per_frame`, `pt_frames` | int | `pathtrace` | requested samples, samples rendered (whole 32-sample frames), samples per frame, frames |
+| `denoise`, `pt_ms`, `pt_step_ms`, `pt_read_ms` | bool / ms | `pathtrace` | the denoiser, total, step and read |
+| `tiled`, `tiles`, `tile_size` | bool / int / `[w, h]` | tiled capture | the capture was tiled, how many products, the tile size |
+| `exposure_ev`, `exposure_camera_ev`, `exposure_preset`, `exposure_mode`, `exposure_compensation` | — | single-product capture, env on | metered term + compensation, total applied EV, preset, mode, compensation |
+| `exposure_cut`, `exposure_warm_passes` | bool / int | a camera cut | the meter was warmed, and how many passes ran |
+| `exposure_apply_ms`, `exposure_path` | ms / str | env on | write cost; `global` or the schema path |
+| `exposure_median`, `exposure_meter_ms`, `exposure_samples`, `exposure_next_ev` | — | `rgb`, single product, env on | the meter's median, cost, pixel count and the EV it will use next |
+| `env_look_applied`, `env_look_unsupported` | `list[str]` | a replay look is present, single product | the keys applied/approximated/equivalent, and each unsupported key with its reason |
+| `env_fog_opacity_600m` | float | a fog plan is active, single product | the planned opacity at 600 m |
+| `night_light_ms` | ms | night emission on | the light refresh cost |
+| `depth_stale` | bool | debug | a stale depth plane was served |
+| `total_ms` | ms | always | the whole capture |
 
-Errors: `ValueError` for a bad size or a camera block whose `pos`/`quat` lengths are not 3/4; `RuntimeError` when the
-instance annotator has no product, a frame's planes stay empty, or a requested instance plane is missing;
-`KeyError`/`FileNotFoundError` from the class table; `omni`/`pxr` import errors when called outside Kit.
+Errors: `BadRequest` (a `ValueError`) for a camera block that is missing, not 3/4 finite numbers, a zero quaternion,
+a fov outside `(0, 180)`, a non-positive aspect or `0 < near < far` violated, answered `bad_request`; `RuntimeError`
+when the GPU guard refuses a product, the instance annotator has no product, a frame's planes stay empty, or a requested
+instance plane is missing (answered `internal`); `KeyError`/`FileNotFoundError` from the class table; `omni`/`pxr`
+import errors when called outside Kit.
 
 ## `valdrada_omni.labels`
 
@@ -824,7 +869,10 @@ import without Kit; `EnvApplier` and `ExposureController` import `pxr`/`carb` in
 | Method | Effect |
 |---|---|
 | `apply(env, source="state")` | apply preset → night → replay look; writes only changes; returns the env report |
-| `report(changed=..., source=...)` | the `valdrada.env/1` dict: preset, night, rain, clock, sun, dome, base EV, look, scales, timings |
+| `report(changed=..., source=...)` | the `valdrada.env/1` dict: preset, night, rain, clock, sun, dome, base EV, look, scales, timings, `look_status`, `fog`, `grade` |
+| `look_status` | `dict[str, {"state", "detail"}]`: every replay-look key ends as `applied`, `approximated`, `equivalent` or `unsupported`, with the reason; the per-key table is on [Weather and time of day](/features/weather-and-time-of-day#the-replay-look-what-each-key-becomes) |
+| `look_block()` | `{"env_look_applied": [...], "env_look_unsupported": [...]}` for the capture's timing block |
+| `set_camera_height(h)` | re-plans the fog when a capture's camera moved vertically by 2 m or more |
 | `_write_report()` | atomically writes latest + a 200-entry history to `--env-report` |
 
 `ExposureController(applier, *, log=print, k=EXPOSURE_K)`:
@@ -885,11 +933,18 @@ It writes `out/usd/night/lamps.json` (2,728 heads) and logs `night : <n> lamp he
 | `walkers` | `None` | `WalkerPool` |
 | `log` | `_log` | sink prefixed `[m0]` |
 | `state_every` | `100` | log every Nth state when counts do not change |
+| `env`, `night` | `None` | the `EnvApplier` and `NightLayer`, when enabled |
+| `cull_union` | `False` | cull against this and the previous frame's cameras |
+| `status_fn` | `None` | Kit's load-status probe (`kit_load_status` in the host, zeros in host checks) |
+| `stage_levels` | `None` | the stage's tile-prim count underneath, for `resident.levels` |
+| `streaming_grace_s` | `2.0` | how long a capture's streaming-busy flag counts as `compiling` |
 
 | Method | Signature | Returns | Meaning |
 |---|---|---|---|
-| `on_hello` | `(hello)` | `None` | replaces the capturer's class table and sky id, `pool.set_kinds`, `walkers.set_variants`, `labels.configure` |
-| `on_load` | `(load)` | `dict` | `{"pending": 0, "resident": {"tiles": "static scene.usda", "cells": n, "chunks": n}}` |
+| `on_hello` | `(hello)` | `None` | replaces the capturer's class table and sky id, `pool.set_kinds`, `walkers.set_variants`, `labels.configure`; stores `hello.view` and `hello.train_kinds` and logs them |
+| `on_load` | `(load)` | `dict` | `{"pending": compiling, "resident": {tiles, levels, cells, chunks, levels_pending, cells_pending, compiling, [status]}}` from Kit's asset/streaming status |
+| `load_report` | `(load)` | `(int, dict)` | the same answer without the logging; `compiling` = files loading + a capture's fresh streaming |
+| `refresh_load` | `(client, min_interval=1.0)` | `bool` | re-sends `render.loaded` while `pending` holds (one report per interval) and at once when it reaches 0 |
 | `on_state` | `(table)` | `None` | with a pool, inside one `Usd.EditContext`: `pool.on_state(table)` then `walkers.on_state(table)`; outside it: `writer.sync()`, `walkers.writer.sync()`; without a pool it only records counts. Logs and sets `_labels_dirty` |
 | `on_capture` | `(request)` | `CaptureReply` | `_on_capture`, with a full traceback logged before re-raising |
 | `on_error` | `(err)` | `None` | logs the core error |
@@ -897,6 +952,8 @@ It writes `out/usd/night/lamps.json` (2,728 heads) and logs `night : <n> lamp he
 | Host attribute | Meaning |
 |---|---|
 | `hello` | newest `HelloResult` |
+| `view`, `train_kinds` | the hello's view block and train kinds |
+| `pending`, `resident`, `reported_pending` | the newest `render.loaded` answer |
 | `states`, `loads` | event counts |
 | `last_counts`, `last_table` | newest table summary and table |
 | `update_ms` | per-state pool update time, ms |
@@ -929,10 +986,13 @@ Host log prefixes and their key sets:
 | Flag | Default | Meaning |
 |---|---|---|
 | `--host`, `--port` | `127.0.0.1`, `2000` | core renderer address |
+| `--quality` | `"high"` | the hello's `tier` and the RTX tier: `low`, `medium`, `high`, `cinematic` |
+| `--gpu` | `None` | render GPU index, passed to `SimulationApp` as `active_gpu` |
+| `--quality-flag` | `None` | A/B file whose text names a tier; re-applied when it changes, hello `tier` unchanged |
 | `--scene` | `None` | stage path; default `$VALDADA_SCENE` or `out/usd/scene.usda` |
 | `--repo` | `None` | repo root; default `$VALDADA_REPO` or the file's repository |
 | `--width`, `--height` | `1280`, `720` | `SimulationApp` window and warm-up product size |
-| `--subframes` | `2` | Replicator `rt_subframes` per capture |
+| `--subframes` | `None` → the tier's 1/2/2/4 | Replicator `rt_subframes` per capture |
 | `--aa` | `"default"` | `/rtx/post/aa/op`: default keeps Kit's TAA, `off` = 0, `taa` = 3 |
 | `--dlss` | `0` | `/rtx/post/dlss/execMode`: 0, 1 or 2 |
 | `--state-every` | `100` | log every Nth unchanged state |
@@ -946,6 +1006,7 @@ Host log prefixes and their key sets:
 | `--instance-readout` | `"fast"` | `fast` or `legacy` |
 | `--instance-label-budget` | `None` | `full`, `instancers` or `static`; `None` falls back to `scene.instance_label_budget()` |
 | `--amodal-cuboid` | off | enables the projected-cuboid amodal rows and hello `amodal: true` |
+| `--cull-union`, `--no-cull-union` | on | cull against this and the previous frame's cameras |
 | `--cull-frustum`, `--no-cull-frustum` | on | frustum cull by default |
 | `--cull-distance` | `0.0` m | hide beyond this distance; 0 off |
 | `--cull-margin` | `0.0` m | extra metres on each frustum half-space |
@@ -964,11 +1025,12 @@ therefore AA off and DLSS off regardless of `--aa`/`--dlss`; the flags are read 
 :::
 
 `main` startup order: `faulthandler.enable()`; `SimulationApp({"headless": True, "width", "height",
-"create_new_stage": False, "extra_args": ["--/omnihydra/useFastSceneDelegate=true"] unless --no-actors})`; AA/DLSS
-settings; open the stage (unless `--no-scene`), `fit_semantic_budget`, the optional instance budget, `setup_look(env=not args.no_env)`; the optional `EnvApplier` and `NightLayer` (unless `--no-env`, and the emission also disabled by `--no-night-emission`); the optional `VehiclePool` + writer and `WalkerPool` + skeleton writer in session edit contexts; `Capturer` with the `ExposureController`;
+"create_new_stage": False, "extra_args": ["--/omnihydra/useFastSceneDelegate=true"] unless --no-actors})` plus
+`active_gpu` when `--gpu` is given; AA/DLSS settings and `apply_quality(..., args.quality)` with its readback; open the stage (unless `--no-scene`), `fit_semantic_budget`, the optional instance budget, `setup_look(env=not args.no_env)`; the optional `EnvApplier` and `NightLayer` (unless `--no-env`, and the emission also disabled by `--no-night-emission`); the optional `VehiclePool` + writer and `WalkerPool` + skeleton writer in session edit contexts; `Capturer` with the `ExposureController`;
 `attach_stage`, `pose_from_scene_camera`, three updates, `warmup(width, height)`; `Host` and `RendererClient` with
-`outputs=list(SERVED)` and `amodal=bool(args.amodal_cuboid)`; optional hello override; `client.link.start()` then a
-`pump(timeout=0.05)` loop. On no message it calls `simulation_app.update()` at most every `IDLE_UPDATE_S`, then
+`outputs=list(SERVED)`, `tier=args.quality` and `amodal=bool(args.amodal_cuboid)`; optional hello override;
+`client.link.start()` (after the warm-up, so the attach-time loading answer is settled) then a `pump(timeout=0.05)`
+loop, which re-applies `--quality-flag` when that file changes. On no message it calls `simulation_app.update()` at most every `IDLE_UPDATE_S`, then
 `rendered()` on both writers; a 60 s stat line reports counts. SIGINT/SIGTERM set a stop event. Shutdown calls
 `client.stop()`, arms a 15 s `os._exit(0)` watchdog, calls `simulation_app.close()` and exits with `os._exit(0)`.
 
@@ -1392,8 +1454,8 @@ real pose; `sync` then replays the newest record into Fabric.
 | `check_m2.py` | Docker Kit, real core | M2: six API actors (three vehicles, three walkers), each label row's id/class/key, instance code at the projected centre, area/bbox agreement, ≥99 % instance pixels decoded | `--port 2080`, `--ticks 8`, `--warmup 6` |
 | `check_step0.py` | Docker Kit, real core | depth frame identity across six teleports (a one-capture lag lands in a crop the previous taxi does not reach) and first-capture-after-spawn for a vehicle and a walker; `--negative-control` must report `depth=LAGS` with `VALDADA_DEBUG_STALE_DEPTH=1` | `--port 2060`, `--subframes 2`, `--teleports 6` |
 | `spike_instance_cost.py` | Docker Kit | instance readout cost against the stage's labelled uid count; variants `full`/`instancers`/`static`; every readout path timed and compared | `--captures 20`, `--actors 12`, `--width 1280`, `--height 720` |
-| `conformance_api.py` | running core + renderer; a second core with no renderer for one row | 37 Annex A.2, M3 and API-semantics surfaces once; `PASS`/`FAIL`/`UNSUPPORTED(expected)` (amodal off by default, rain undrawn, `render_mode`/`spp` dropped); exits non-zero only on a real `FAIL`; writes PNGs, take/timing JSON and `matrix.json` to `--out` | `--host`, `--port 2050`, `--no-renderer-port 0`, `--out`, `--settle 30`, `--hello-out` |
-| `conformance_sizes.py` | running core + renderer | `image_size` ladder: 640×360, 960×540, 1920×1080 and 3840×2160 deliver; 3841×2160, 3840×2161, 4000×2200 and 8192×8192 are refused per axis; writes `sizes.json`; run it last (the 4K product can exhaust GPU memory) | `--host`, `--port 2050`, `--out` |
+| `conformance_api.py` | running core + renderer; a second core with no renderer for one row | 37 Annex A.2, M3 and API-semantics surfaces once; `PASS`/`FAIL`/`UNSUPPORTED(expected)` (amodal off by default, rain undrawn); exits non-zero only on a real `FAIL`; writes PNGs, take/timing JSON and `matrix.json` to `--out` | `--host`, `--port 2050`, `--no-renderer-port 0`, `--out`, `--settle 30`, `--hello-out` |
+| `conformance_sizes.py` | running core + renderer | `image_size` ladder: 640×360, 960×540, 1920×1080, 3840×2160, 3841×2160, 3840×2161 and 4000×2200 deliver; 8192×8192 is tiled (unverified on Kit); writes `sizes.json`; run it last (a new product can exhaust GPU memory) | `--host`, `--port 2050`, `--out` |
 
 The `check_m*` scripts start and stop the core and the renderer container themselves; the host checks start only the
 core and use usd-core. `check_walkers_host.py` uses neither.
@@ -1408,8 +1470,10 @@ core and use usd-core. `check_walkers_host.py` uses neither.
 ### Conformance surfaces
 
 `conformance_api.py` exercises these 37 surfaces; the assertion is what the script checks. `UNSUPPORTED(expected)`
-marks the three decided gaps only: amodal fields on a default host, rain (parsed, not drawn) and
-`render_mode`/`samples_per_pixel` (dropped by the bridge on every backend). Everything else must PASS.
+marks the decided gaps: amodal fields on a default host and rain (parsed, not drawn). The recorded 2026-12-08 run
+also marked `render_mode`/`samples_per_pixel` UNSUPPORTED because `spawnSensor()` dropped both then; the bridge
+forwards them now, so that surface should pass, and the recorded count of three is historical. Everything else must
+PASS.
 
 | # | Surface | Assertion |
 |---:|---|---|
@@ -1442,8 +1506,8 @@ marks the three decided gaps only: amodal fields on a default host, rain (parsed
 | 27 | `exposure_mode` auto vs manual (night) | auto meters onto the key; manual reports EV 0 and holds still; the two report different modes |
 | 28 | `camera attribute fov` | a parked car's box width follows the pinhole ratio between 90° and 60° |
 | 29 | `camera attribute min_pixels` | a high `min_pixels` drops rows, none under the bar stays |
-| 30 | `render_mode` / `samples_per_pixel` | the attributes are dropped and the frame equals raster: `UNSUPPORTED(expected)` |
-| 31 | `depth_max` / sky value | sky pixels equal `depth_max` (= the renderer's `far`), float32 |
+| 30 | `render_mode` / `samples_per_pixel` | a `render_mode="pathtrace"` camera reaches the renderer and its frame differs from the raster frame of the same pose (the 2026-12-08 run recorded `UNSUPPORTED(expected)` because the bridge then dropped both attributes) |
+| 31 | `depth_max` / sky value | sky pixels equal `depth_max` (`min(far, 1000 m)`), float32 |
 | 32 | `start_take` / `stop_take` | rows at 30 fps round-trip; a second `stop_take` raises `no_take` |
 | 33 | `World.tick` timing (sync) | p50/p95 with no sensors, with an rgb group, and with `sensor_tick` |
 | 34 | `World.tick` raise semantics | an oversize capture is transient `internal` in `last_tick`; `raise_on_sensor_error=True` raises it; the renderer stays healthy |
@@ -1480,4 +1544,15 @@ run, not a pre-M2 record. `conformance_sizes.py` is the separate `image_size` la
   yet; `conformance_sizes.py` is the separate size ladder.
 - The core's exact `render.state` `env`/`view` keys are taken from the render protocol and `core/api/render.mjs`; the
   client copies them without validation, so a core addition appears in `raw` and `env`/`view` unchanged.
+- **8192 × 8192 capture is unverified on Kit.** The tile grid, the per-tile frustum, the stitch and the label stitching
+  are host-tested (`check_outputs_host.py`, 116/116); the parity check that compares an 8192² capture with a 2048² one
+  and measures the seams has not run. The vertical aperture-offset sign (`TILE_V_OFFSET_SIGN = -1`) is likewise untested
+  against RTX.
+- **`medium` and `cinematic` are readback-only.** The four tier tables and `apply_quality` are unit-tested; only
+  `high` → `low` was measured in a Kit session (step 157.15 → 143.85 ms median, image difference 1.128 against 0.439
+  within-tier noise). The A/B flag changes settings, not subframes.
+- **`--gpu` is untested as a device selector.** It reaches `SimulationApp.active_gpu`; the host has one GPU.
+- **`compiling` is time-boxed.** Kit's streaming flag counts for at most 2 s after a capture and only with no file load
+  in flight; under continuous heavy captures `pending` can reach 0 while streaming continues. Kit 106.5 exposes no
+  shader/PSO compile counter, so a pipeline compile is not visible in `render.loaded`.
 :::

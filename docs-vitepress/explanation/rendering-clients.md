@@ -26,7 +26,7 @@ output is exactly its job.
 Omniverse exists for a different reason: the USD and Isaac Sim ecosystem. The city already exports to OpenUSD for
 offline work; a Kit-based client lets that same content answer the live API, gives the project a second implementation
 to check the protocol against, and opens NVIDIA's renderer, Fabric and synthetic-data tooling. It is deliberately
-narrower than Unreal: a static block, road users, three planes at M0/M1, and labels later.
+narrower than Unreal: a static block, road users, and the five camera outputs (RGB, depth, semantic, instance, labels).
 
 Blender Cycles is the offline quality path. It renders a recorded shot, not a live session, and it writes frames and
 depth to disk. There is no sensor event, no tick budget and no API — and for a hero shot that is the point.
@@ -106,9 +106,9 @@ Several CARLA surfaces are absent from the Valdrada API on every backend: lidar,
 lane-invasion sensors, vehicle physics, the Traffic Manager, traffic lights as actors, other maps and OpenDRIVE,
 batch commands and the CARLA recorder. That absence is a scope decision, not a renderer gap; adding a lidar would need
 a protocol addition and a core request path first. The surfaces that exist but are not served by every renderer are
-narrower: path-traced RGB on Omniverse, rain on every live client, lit signal lenses on every live client, and more than
-one full-rate sensor group per tick on Omniverse. Instance, labels and the four environment presets used to be in this
-list; M2 and M3 closed them.
+narrower: rain on every live client, lit signal lenses on every live client, and more than one full-rate sensor group per
+tick on Omniverse. Instance, labels, the four environment presets and path-traced RGB used to be in this list; M2, M3 and
+the 2026-12-10 work closed them, path tracing as a different tracer rather than an equal one (see below).
 
 ## What each client is good at
 
@@ -126,15 +126,41 @@ depth at 1280 × 720, then 0.14–0.26 s per tick. Known gaps are no rain, stree
 trains and walkers without bags.
 
 **Omniverse / Isaac Sim.** A standalone Kit process that opens a static 24-tile USD block and answers captures with
-RGB, depth, semantic, instance and labels. It is the USD-ecosystem client and a second protocol implementation; its
-design is discussed in [Why the Omniverse backend is built this way](/explanation/omniverse-design). It serves one
-sensor group per capture at full rate, applies the four environment presets, per-camera exposure and night emission
-since M3, and draws Rocketbox walkers only for licensing reasons. Rain and streaming are still open. Its measured
-status is in [Omniverse status and open risks](/explanation/omniverse-status-and-risks).
+RGB, depth, semantic, instance and labels, plus the unannounced albedo and normal guides. It is the USD-ecosystem client
+and a second protocol implementation; its design is discussed in
+[Why the Omniverse backend is built this way](/explanation/omniverse-design). It serves one sensor group per capture at
+full rate, applies the four environment presets, per-camera exposure and night emission, applies a replayed take's look
+as far as RTX raster allows, can render the RGB plane with the RTX path tracer on request, and draws Rocketbox walkers
+only for licensing reasons. Rain is undrawn by decision and streaming is out of scope by decision. Its measured status
+is in [Omniverse status and open risks](/explanation/omniverse-status-and-risks).
 
 **Blender Cycles.** The highest-quality offline frames of a fixed shot, with depth, from a take's USD. It consumes the
 same export as Unreal's offline route but no API and no tick. The offline route has its own contract — the take folder
 and its USD — rather than `valdrada.render/0`; [USD scene layout](/reference/usd-scene-layout) describes the stages.
+
+## How close the Omniverse client is to Unreal
+
+The parity matrix (`docs/specs/omniverse-ue5-parity.md`) compares the two clients row by row. This summary is from
+2026-12-10 and rests on Omniverse-side measurements (RTX 3090, Kit 106.5) and on reading Unreal's source; nothing was
+captured from a running Unreal.
+
+- **The same contract.** Both clients announce their outputs, answer `bad_request`, `unsupported_output`, `internal` and
+  `renderer_exiting`, report `depth_max = min(far, 1000)`, apply the same semantic sky rule, return Unreal's timing keys,
+  honour `warm` with the same cut rule, and return label rows with keys and 3D pose. Both serve the albedo and normal
+  guides, and a Python `render_mode="pathtrace"` reaches both.
+- **Approximate.** The images come from different renderers (Lumen against RTX raster) and cannot be compared pixel by
+  pixel. Omniverse's path-traced frame comes from RTX's tracer with the OptiX denoiser and rounds `spp` up to whole
+  32-sample frames; its albedo guide is half resolution; a replay's grade, vignette, grain and fog are fitted RTX
+  settings, not Unreal's; its `--quality` tiers are its own table of RTX settings with an unmeasured effect; its
+  `render.loaded` follows Kit's file loads but not shader compiles; its amodal fields are off by default and, when on, a
+  projected cuboid.
+- **Not reproducible on RTX raster.** Fog in-scatter (far geometry darkens where Unreal hazes toward the sky colour),
+  atmosphere scattering, volumetric clouds and cloud shadows, Lumen quality settings, a real-time sky-light capture and a
+  shader-compile counter. Rain is undrawn on both clients.
+- **Not yet run on Kit.** Tiled captures above 4096 (a non-RGB sensor can ask for up to 8192 per axis; host tests only),
+  the effect of the `--quality` tiers, a replay of a real take, and two Kit renderers on one core.
+- **Out of scope by decision.** Streaming: cells, chunks, landmarks and whole-city coverage are not planned, so the
+  24-tile block plus the far ring is the Omniverse coverage tier.
 
 ## The offline route is a different contract
 
@@ -173,13 +199,15 @@ runs inside Kit and owns the main loop for that reason.
 **Cells and chunks instead of tiles.** The protocol's streaming units are 128 m cells and L4–L6 chunks, and Unreal uses
 them. The Omniverse client uses the 512 m tile export instead because the cell cache that feeds cells and chunks is not
 present on the build machine and a glTF-to-USD converter for cell packages would be a project of its own. The trade-off
-is coverage and streaming: tiles give a static block now, cells would give whole-city parity later. The design discussion
+is coverage and streaming: tiles give a static block, and the owner has decided that streaming stays out, so the block is
+the Omniverse coverage tier rather than a step toward whole-city parity. The design discussion
 is in [Why the Omniverse backend is built this way](/explanation/omniverse-design#content-tiles-before-cells).
 
-**Path tracing everywhere.** Only Unreal serves a path-traced capture, and only over the render protocol
-(`mode: "pathtrace"`); the Python API cannot ask for one today because `render_mode` is dropped at spawn. Path tracing
-multiplies capture cost and is not a label requirement; the Omniverse client keeps raster RGB and leaves path tracing to
-a later milestone. For offline quality, Cycles already provides it without a tick budget.
+**Path tracing everywhere.** Unreal and Omniverse both serve a path-traced RGB capture (`mode: "pathtrace"`), and the
+Python API forwards `render_mode` and `samples_per_pixel` to either. Path tracing multiplies capture cost: on Omniverse a path-traced RGB capture at 8 spp took
+334 ms in total against 145 ms for a raster RGB, depth and semantic capture of the same view, and the other planes of a
+path-traced capture stay raster. It is not a label requirement and no frame was compared with Unreal's path tracer. For
+offline quality, Cycles already provides it without a tick budget.
 
 The result is not four equivalent renderers. It is one protocol with four different cost and coverage profiles, chosen
 per job, and a rule that the differences are documented rather than smoothed over. [Ground truth](/explanation/ground-truth)

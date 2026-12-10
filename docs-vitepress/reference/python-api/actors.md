@@ -15,14 +15,14 @@ lib = world.get_blueprint_library()
 cab = world.spawn_actor(lib.find("vehicle.taxi2"), transform)
 cab.apply_control(spatialtwin.VehicleControl(throttle=0.4, steer=0.0))
 cab.set_autopilot(True, route=["left", "straight", "right"])
-cab.get_obstacle_ahead(max_distance=30, width=2.2)
+cab.get_obstacle_ahead(max_distance=30, width=2.2)      # None, or {distance, kind, actor_id, speed}
+
+cam = world.spawn_actor(lib.find("sensor.camera.rgb"), relative, attach_to=cab)  # see Sensors
 cab.destroy()                                # also destroys attached sensors and controllers
 
 walker = world.spawn_actor(lib.find("walker.pedestrian.0007"), transform)
 ai = world.spawn_actor(lib.find("controller.ai.walker"), None, attach_to=walker)
 ai.go_to_location(spatialtwin.Location(120, 40, 0))    # ENU: 120 m east, 40 m north; walk over sidewalks and crosswalks
-
-cam = world.spawn_actor(lib.find("sensor.camera.rgb"), relative, attach_to=cab)  # see Sensors
 ```
 
 ![Actor and its five concrete classes, plus the attached-actor transform rule](/diagrams/apiref-actors.svg)
@@ -44,7 +44,7 @@ the composed world pose; `set_transform()` on an attached sensor sets the relati
 
 ## `spatialtwin.Actor`
 
-Base class for everything addressable by id, including the spectator (id 1).
+Base class for everything addressable by id, including the spectator (id 1). Built by `World` (`Actor(world, desc)`), never by your code. `repr(actor)` is `Vehicle(id=118, type_id='vehicle.taxi2')`.
 
 | Attribute | Type | Meaning |
 |---|---|---|
@@ -64,9 +64,9 @@ Base class for everything addressable by id, including the spectator (id 1).
 | `get_velocity() -> Vector3D` | World-frame velocity, m/s |
 | `get_speed() -> float` | `get_velocity().length()`, m/s |
 | `set_target_velocity(velocity) -> Vector3D` | Sets a target velocity and returns the actor's **current** velocity at the time of the call, not the target; the target takes effect on later steps. On a vehicle with autopilot on it raises `autopilot`; on a walker it sets direction and speed and cancels any route |
-| `destroy() -> bool` | Destroys attached sensors and controllers first; a second call returns `False`; the spectator returns `False` but marks its Python object dead |
+| `destroy() -> bool` | Destroys attached sensors and controllers first; a second call returns `False`; the spectator returns `False` but marks its Python object dead. The Python objects of the attached actors keep `is_alive == True`; their calls then raise `no_such_actor` |
 
-Actors compare equal and hash by `id`.
+Actors compare equal and hash by `id`: `world.get_actor(cab.id) == cab`.
 
 ## `spatialtwin.Vehicle`
 
@@ -79,7 +79,9 @@ A car, taxi, van, truck or bus from the loaded fleet.
 | `set_autopilot(enabled=True, route=None) -> None` | Hands the vehicle to the traffic simulation: lanes, signals, car following and yielding to walkers. `route` lists turns at the next junctions — `"left"`, `"straight"`, `"right"`; empty or `None` means no turn plan. Raises `off_road` when the vehicle is more than 12 m from a lane it may drive. |
 | `get_obstacle_ahead(max_distance=30.0, width=2.2) -> dict` or `None` | Nearest road user in a corridor `width` metres wide ahead of the front bumper; `max_distance` clamps to 1–150 m, `width` to 0.5–8 m. Returns `{distance, kind, actor_id, speed}`: metres from the bumper, `"vehicle"` or `"walker"`, API id or 0 for a background road user, m/s (0 for a walker). |
 
-### `VehicleControl` attributes
+### `spatialtwin.VehicleControl`
+
+`VehicleControl(throttle=0.0, steer=0.0, brake=0.0, hand_brake=False, reverse=False)`: the three floats are cast with `float()`, the two flags with `bool()`; `repr` is `VehicleControl(throttle=0.40, steer=0.00, brake=0.00, hand_brake=False, reverse=False)`.
 
 | Field | Default | Range and meaning |
 |---|---|---|
@@ -88,8 +90,9 @@ A car, taxi, van, truck or bus from the loaded fleet.
 | `brake` | `0.0` | 0–1 |
 | `hand_brake` | `False` | Stronger deceleration than `brake` alone |
 | `reverse` | `False` | Drive in reverse |
+| `to_dict() -> dict` | — | The five fields as a dict |
 
-`to_dict()` returns the five fields. A vehicle spawned with `role_name="hero"` or `physics="arcade"` drives with the
+A vehicle spawned with `role_name="hero"` or `physics="arcade"` drives with the
 play mode's dynamics: the steering lock falls with speed (34° standing, about 5° at 30 m/s), tyre grip caps the yaw
 rate, and kerbs, buildings, street furniture and other road users stop it.
 
@@ -104,15 +107,16 @@ A pedestrian.
 A walker with no route and a zero direction stands still. One spawned with `role_name="hero"` or `physics="arcade"`
 uses the play-mode body: it collides with buildings, street furniture and cars, and steps up kerbs.
 
-### `WalkerControl` attributes
+### `spatialtwin.WalkerControl`
+
+`WalkerControl(direction=None, speed=1.3, jump=False)`: `speed` is cast with `float()`, `jump` with `bool()`.
 
 | Field | Default | Meaning |
 |---|---|---|
 | `direction` | `None` → `Vector3D(1, 0, 0)` | World-frame direction; only x and y are used |
 | `speed` | `1.3` | m/s; manual walking clamps to 0–12 m/s, 0–6 m/s on a hero body |
 | `jump` | `False` | Requested jump flag |
-
-`to_dict()` returns `{direction: {x, y, z}, speed, jump}`.
+| `to_dict() -> dict` | — | `{direction: {x, y, z}, speed, jump}` |
 
 ## `spatialtwin.WalkerAIController`
 
@@ -144,10 +148,14 @@ three backends.
 
 ## `spatialtwin.Sensor`
 
-An `Actor` subclass. `listen(callback)` delivers one `SensorData` per due frame on the transport reader thread, before
-the producing `tick()` returns; `stop()` removes the listener; `is_listening` is a read-only property; `destroy()`
-removes the listener and then the actor. Camera attributes, data classes and renderer gaps are on
-[Sensors](/reference/python-api/sensors).
+An `Actor` subclass for the five camera blueprints, built by `World.spawn_actor` (`Sensor(world, desc)`). Camera attributes, data classes and renderer gaps are on [Sensors](/reference/python-api/sensors).
+
+| call | what it does |
+|---|---|
+| `listen(callback: Callable[[SensorData], None]) -> None` | Registers the callback, then asks the server to start: it receives one `SensorData` per due frame on the transport reader thread, before the producing `tick()` returns |
+| `stop() -> None` | Asks the server to stop and removes the listener |
+| `is_listening` | Read-only property: whether a callback is registered |
+| `destroy() -> bool` | Removes the listener, then destroys the actor |
 
 ## Errors
 

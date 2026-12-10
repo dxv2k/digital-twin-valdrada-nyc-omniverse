@@ -68,7 +68,7 @@
     <text x="616" y="474" font-size="12.5">· base EV = log2(film.Expo); per-camera meter writes the tonemap</text>
     <text x="616" y="493" font-size="12.5">· windows 4,498 material slots, 64 street lamps, 12 beam lights (night.py)</text>
     <text x="616" y="519" font-size="12.5" fill="#1a7f37">day/golden/dusk/night change the image; rain is parsed and not drawn</text>
-    <text x="616" y="538" font-size="12.5" fill="#1a7f37">replay: sun and film.Expo applied; fog/aerial/atmosphere ignored</text>
+    <text x="616" y="538" font-size="12.5" fill="#1a7f37">replay: sun, film, fog, aerial, atmosphere applied</text>
     <text x="616" y="564" font-size="12" fill="#57606a">dome scalar fitted on one view; ACES, no dynamic clouds</text>
     <text x="616" y="583" font-size="12" fill="#57606a">Kit 106.5 has no per-camera exposure schema, so the global</text>
     <text x="616" y="601" font-size="12" fill="#57606a">/rtx/post/tonemap/exposureTime is written before each step</text>

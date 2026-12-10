@@ -37,7 +37,7 @@ apart except through `client.get_renderer_info()`, which reports the Windows ser
 3. **Connect and wait for the renderer.** `client.wait_for_renderer()`.
 4. **Check the city is loaded.** The GPU line and the junction list.
 5. **Ask for a frame.** [`omniverse_quickstart.py`](https://github.com/mkturkcan/valdrada/blob/main/PythonAPI/examples/omniverse_quickstart.py)
-   or [Your first frame](/tutorials/first-frame).
+   or [Your first Omniverse frame](/tutorials/first-frame).
 
 ## 1. Start the server
 
@@ -48,9 +48,11 @@ git clone https://github.com/mkturkcan/valdrada.git && cd valdrada
 tools/usd/omniverse/run_omniverse.py            # prints the one address your script uses
 ```
 
-It needs Docker with the NVIDIA runtime, the image `valdrada-omniverse:4.5.0` and the exports in `out/usd/`; it checks
-them and says what is missing. The first start takes 10 to 13 minutes (Kit opens the whole city). Everything about it is in
-[Run the Omniverse renderer](/how-to/run-omniverse-renderer); stop it with `tools/usd/omniverse/run_omniverse.py --stop`.
+Before the first run, build the USD export (about 15 minutes) and the renderer image `valdrada-omniverse:4.5.0` (about
+13 minutes, 17.8 GB); the commands are in step 0 of [Connect Python to the Omniverse
+renderer](/how-to/run-omniverse-renderer#_0-one-time-setup). The launcher needs Docker with the NVIDIA runtime, the image
+and the exports, checks them and says what is missing. The first start takes 9 to 13 minutes (Kit opens the whole city).
+The full path, with every flag, is in that page; stop it with `tools/usd/omniverse/run_omniverse.py --stop`.
 
 ### Windows release
 
@@ -104,7 +106,7 @@ package; `numpy` is optional but needed for `to_numpy()`, `instance_ids()`, `mas
 `spatialtwin` is not on PyPI, so `pip install spatialtwin` does not work.
 
 ```bash
-pip install PythonAPI/dist/spatialtwin-0.3.0-py3-none-any.whl numpy   # release
+pip install spatialtwin-0.3.0-py3-none-any.whl numpy              # the wheel from the release folder
 pip install -e PythonAPI numpy                                    # source checkout
 ```
 
@@ -130,7 +132,8 @@ print(client.get_server_info()["gpu"])
 ```
 
 `wait_for_renderer` prints something like `omniverse valdrada_omni 0.1.0 on NVIDIA GeForce RTX 3090 at 127.0.0.1:2000:
-serves rgb, depth, semantic, up to 3840x2160`. Pass `name="omniverse"` or `name="unreal"` to wait for a particular one,
+serves rgb, semantic, instance, depth, labels, up to 3840x2160` — the maximum it *declares*; captures up to 8192 per
+axis are accepted, and a non-RGB side above 4096 is tiled. Pass `name="omniverse"` or `name="unreal"` to wait for a particular one,
 and `progress=print` to see a line at once and every 15 s while it waits. Against `Valdrada.exe` it returns at once with
 the built-in renderer, and a `name=` there raises `needs_renderer` immediately instead of waiting. If none attaches in time
 it raises `SpatialTwinError('needs_renderer', …)` that says what to start for the address you connected to. The GPU line
@@ -162,8 +165,8 @@ buildings should be means the tiles around the spectator have not streamed in.*
 | --- | --- |
 | Windows release or Electron server, first start (shaders) | 1 to 2 min |
 | Headless core, `world ready` | about 10 s |
-| Omniverse renderer attached (`run_omniverse.py` returns) | 10 to 13 min |
-| First camera frame after the Omniverse renderer attached | once 47 s to 3 min (Kit compiles its materials), then about 0.2 s per frame |
+| Omniverse renderer attached (`run_omniverse.py` returns) | 9 to 13 min |
+| First camera frame after the Omniverse renderer attached | once about 1 to 3 min (Kit compiles its materials), then about 0.2 s per frame |
 
 ## Troubleshooting
 
@@ -174,7 +177,7 @@ buildings should be means the tiles around the spectator have not streamed in.*
 | `needs_renderer: … sensor data needs a renderer client; this server is the headless core …` and `No renderer is attached to the core at 127.0.0.1:2000` | the core is up, the renderer is not (yet) | `client.wait_for_renderer()`; start the renderer if it is not running; the message lists the command for the address you used |
 | `needs_renderer` … `no attached renderer serves any of … (attached renderers serve …)` or `serves … but not …` | the attached renderer does not serve that plane | `client.get_renderer_info().outputs` |
 | `get_world()` takes minutes | cold start: shaders (server) or the city (core) | wait; the timings above are the normal range |
-| `run_omniverse.py` exits 2 | a known precondition failed (another Kit, busy GPU, port, exports) | its message names the fix; table in [Run the Omniverse renderer](/how-to/run-omniverse-renderer) |
+| `run_omniverse.py` exits 2 | a known precondition failed (another Kit, busy GPU, port, exports) | its message names the fix; table in [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer) |
 | the GPU line says `SwiftShader` | software rendering | fix the GPU/driver; frames from it are not usable for data |
 | the junction list is empty | tiles around the spectator have not streamed in | `world.wait_until_loaded()` |
 

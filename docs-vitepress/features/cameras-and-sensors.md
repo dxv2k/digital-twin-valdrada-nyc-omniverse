@@ -53,8 +53,8 @@ different attributes are still separate actors, but only `fov` and the image siz
 | **`min_pixels`** | int | `30` | Smallest visible area, in pixels, that receives a label. Rows below the threshold are omitted from the capture, not deleted from the world. The group uses the minimum value across its sensors. |
 | **`exposure_mode`** | string | `"auto"` | RGB only. `"auto"` meters each frame; `"manual"` drops the metered term and keeps the time of day's base exposure plus compensation. The browser page keeps its own fixed exposure and does not apply it; Unreal and Omniverse (M3) apply it. |
 | **`exposure_compensation`** | float | `0.0` | RGB only. Exposure compensation in EV, added in both modes. Same backend application as `exposure_mode`; Omniverse reports the result as `exposure_camera_ev`. |
-| **`render_mode`** | string | `"raster"` | Advertised as `"raster"` or `"pathtrace"`. The protocol supports `pathtrace`, but the Python API does not copy the attribute onto the spawned sensor, so setting it through `ActorBlueprint.set_attribute` currently has no effect. See the warning below. |
-| **`samples_per_pixel`** | int | `64` | Advertised path-tracer sample count. Like `render_mode`, it is not applied to a sensor spawned through the Python API. The core clamps a protocol `spp` to 1–4096. |
+| **`render_mode`** | string | `"raster"` | RGB only. `"raster"` or `"pathtrace"`; the spawned sensor keeps it and the capture sends `mode: "pathtrace"` for the group's RGB camera. UE5 and Omniverse render that RGB plane with their RTX path tracer; the browser has no path tracer and draws its usual frame. Every other plane of the same capture still comes from a raster pass at the same pose. |
+| **`samples_per_pixel`** | int | `64` | RGB only, 1–4096, the path tracer's samples when `render_mode="pathtrace"`. Omniverse reports the samples it rendered (`spp_rendered`, rounded up to whole 32-sample frames) in the capture's timing block. |
 
 A blueprint also carries `tags` and, for RGB, the exposure keys; `spawn_actor` copies the attributes into the actor's
 `attributes` dict. Reading `camera.attributes` is the reliable way to see what a spawned sensor will use.
@@ -202,6 +202,39 @@ fixed exposure. Omniverse (M3) writes the global tonemap exposure per capture an
 per-camera in effect; its meter uses gain 1.0 and a ±0.1 EV dead-band rather than Unreal's 1.65, and a cut warms four
 passes rather than sixteen. Do not use exposure as a cross-backend pixel calibration knob.
 
+### Path tracing, warm frames and burst
+
+Two attributes select a path-traced RGB frame; three more fields exist only in the render protocol, so a Python sensor
+cannot set them.
+
+| Field | Where it comes from | Default | What it does |
+|---|---|---|---|
+| `mode` | `render_mode="pathtrace"` on the group's RGB camera | `"raster"` | Render this capture's RGB plane with the renderer's path tracer instead of the raster frame |
+| `spp` | `samples_per_pixel` | `64` | Path-tracer samples per pixel, clamped to 1–4096 by the core and again by the renderer |
+| `denoise` | `render.capture` only | `true` | Unreal's OIDN / Omniverse's OptiX denoiser on the last sample |
+| `warm` | `render.capture` only | none: 16 frames after a cut, else 1 | Raster frames rendered before the one that is read |
+| `burst` | `render.capture` only | `false` | Whether those warm frames are rendered inside one tick. Unreal can spread them; Omniverse always renders them inside the capture call, so it echoes the flag without changing the work |
+
+A *cut* is a camera never captured before, moved more than 3 m or turned more than 10°. Omniverse renders the warm
+frames as throw-away Replicator steps: a step renders `rt_subframes` frames and the read step is one, so `warm` 5 at 2
+subframes costs 2 extra steps and reports `warm_frames: 5, warm_steps: 2, renders: 6` in the timing block; `warm` 0
+reports `renders: 2`. `renders` counts every frame the capture drew, warm and read, and a path-traced capture replaces
+the warm frames with its own `spp` frames.
+
+The sampled result on Omniverse (RTX 3090, 24-tile stage, 640 × 360, AA off, RTX path tracer at 3 bounces) is a
+monotone error ladder against a 512-spp denoised reference:
+
+| `spp` | 1 | 4 | 16 | 64 | 512 (reference, denoised) |
+|---|---:|---:|---:|---:|---:|
+| RMS against the reference (0–255) | 67.70 | 56.20 | 48.00 | 20.97 | — |
+| `pt_step_ms` | 117.1 | 103.9 | 180.6 | 494.7 | 3,668.8 |
+
+At `spp` 4 the denoiser is the difference between usable and not: RMS 17.37 with `denoise` on against 56.20 with it
+off. A path-traced frame differs from the raster frame at the same pose by mean absolute 8.10 (luma correlation 0.976),
+so it is a different image, not a re-rendered copy. The measurements are `out/spikes/outputs_parity/results.json` from
+`check_outputs_parity.py` (2026-12-10). A 512-spp reference takes seconds, which is why `spp` above a few dozen is an
+offline setting, not a tick budget.
+
 ## Other ways to reach the same feature
 
 - **Python API:** `world.get_blueprint_library().find("sensor.camera.rgb")`, `ActorBlueprint.set_attribute`,
@@ -229,7 +262,7 @@ failures stay in the timing block and produce one throttled core-log warning per
 | Frames of one rig disagree | `frame` and `timestamp` on each event | They are not in one group (different pose, `fov` or size), or the renderer returned a stale plane. |
 | RGB is the wrong shape | the event's `width` and `height` | RGB ignores `image_size_x/y`; it is the server's `--res`. |
 | `renderer_timeout` | core log, renderer log | The renderer did not answer within 180 s (plus `spp` seconds for a path-traced request). |
-| Exposure changes nothing | the backend's parity row | Browser keeps fixed exposure; Omniverse ignores the block. |
+| Exposure changes nothing | `exposure_mode`, `exposure_camera_ev` in the renderer timing | Browser keeps fixed exposure; on Unreal and Omniverse check that the preset carried the change and that a manual camera is not simply at a large negative compensation. |
 
 The core log line `renderer #N: <kind> <version> (<outputs>; tier <tier>)` is the first thing to check when a sensor
 fails: it lists the outputs the core will route captures against. See
@@ -243,9 +276,9 @@ fails: it lists the outputs the core will route captures against. See
 | `semantic` | yes | yes, if the semantic material loaded | yes |
 | `instance`, `labels` | yes | yes, if the id material loaded | yes, since M2 (`README_M2.md`) |
 | Label scope | every drawn thing within the 600 m id radius | road users | actor-pool roots; static scenery and trains are not instances |
-| Declared `max_size` | server `--res` for RGB; label planes at the requested size | `3840 × 2160` declared, accepts up to `8192 × 8192` | `3840 × 2160`, larger captures are rejected |
+| Declared `max_size` | server `--res` for RGB; label planes at the requested size | `3840 × 2160` declared, accepts up to `8192 × 8192` | `3840 × 2160` declared, accepts up to `8192 × 8192`; non-RGB sides above 4096 are tiled |
 | `amodal` | yes, full-silhouette pass for a limited class set, ~5 ms per object | yes when the id material is loaded; scene hidden, other road users still occlude | off by default; `--amodal-cuboid` opt-in, geometric and approximate |
-| `render_mode="pathtrace"`, `samples_per_pixel` | not applied through the API | path tracer exists; the API does not forward the attribute | raster only; the API does not forward the attribute |
+| `render_mode="pathtrace"`, `samples_per_pixel` | not served: no path tracer | path-traced RGB, 1–4096 spp | path-traced RGB, 1–4096 spp, OptiX denoiser |
 | `exposure_mode`, `exposure_compensation` | page keeps its own fixed exposure | applied per camera, metered toward the preset key | applied per camera (M3); gain 1.0, ±0.1 EV dead-band, 4 warm passes on a cut |
 
 ::: warning The parity matrix predates M2 and M3 in places
@@ -255,10 +288,10 @@ from one product, and the M3 run applies the four presets, night emission and pe
 a run disagree, the run and the page's own `available` fields govern.
 :::
 
-::: warning `render_mode` and `samples_per_pixel` are advertised, not applied
-`blueprints()` puts both keys in the library, but `spawnSensor()` does not copy them onto the spawned sensor, and the
-capture path reads them from the sensor's attributes. Setting them through `ActorBlueprint.set_attribute` currently has
-no effect on any backend. The protocol itself supports `mode: "pathtrace"` and an `spp` clamped to 1–4096.
+::: warning `denoise`, `warm` and `burst` are not camera attributes
+`blueprints()` carries only `render_mode` and `samples_per_pixel`. The other three exist in `render.capture` and a
+Python script cannot set them: Omniverse denoises by default, and renders every warm frame inside the capture call, so
+`burst` changes nothing there. See [Path tracing, warm frames and burst](#path-tracing-warm-frames-and-burst).
 :::
 
 ::: warning A group is served by one renderer, not by the best renderer per output
@@ -278,8 +311,8 @@ attached renderer that could produce the missing output is not used for that gro
 | `min_pixels` | `30` | Group minimum; applied by the renderer |
 | `exposure_mode` | `"auto"` | RGB only; applied by Unreal and Omniverse |
 | `exposure_compensation` | `0.0` | RGB only, EV |
-| `render_mode` | `"raster"` | Advertised; not copied to a spawned sensor |
-| `samples_per_pixel` | `64` | Advertised; not copied to a spawned sensor |
+| `render_mode` | `"raster"` | RGB only; `"pathtrace"` on UE5 and Omniverse |
+| `samples_per_pixel` | `64` | RGB only, clamped to 1–4096 |
 | capture timeout | `180 s` | Core-side, plus `spp` seconds for a path-traced request |
 | primary camera | first listening RGB, else first listening, else first RGB, else spectator | Its group is the tick's own frame |
 

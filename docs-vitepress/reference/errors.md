@@ -75,6 +75,7 @@ the Python client.
 |---|---|
 | `needs_renderer` | No attached renderer serves any of the group's outputs, or the renderer chosen for the group does not announce one of them |
 | `unsupported_output` | A renderer cannot serve one requested output in a capture |
+| `bad_request` | The renderer rejects the capture as malformed. Unreal and Omniverse both answer this for a missing camera block, a `pos`/`quat` that is not 3 or 4 finite numbers, a zero-length quaternion, a `fov_y_deg` outside `(0, 180)`, a non-positive `aspect`, or `near`/`far` that is not `0 < near < far` (`capture.py:83-124`; `UECapture.cpp:33-46`). Omniverse also answers it for an `rgb` request on a tiled capture (a side above 4096). The core always fills a valid camera, so a Python sensor does not reach this code |
 | `not_a_renderer` | A `render.*` request other than `render.hello` arrives on a connection that has not said hello |
 | `bad_protocol` | `render.hello` names a protocol other than the core's `valdrada.render/0` |
 | `renderer_timeout` | No `render.result` arrived within `VALDRADA_CAPTURE_TIMEOUT_MS` (default 180 s), plus `spp × 1000` ms for a path-trace capture |

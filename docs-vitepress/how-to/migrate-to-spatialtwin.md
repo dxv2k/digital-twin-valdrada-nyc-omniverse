@@ -32,20 +32,23 @@ valdrada.ValdradaError` and `except spatialtwin.SpatialTwinError` catch the same
 ## Upgrade the installation
 
 `spatialtwin` is not published on PyPI: `pip install spatialtwin` finds nothing. Install it from the wheel in the release
-folder or from a checkout. Which steps you need depends on how `valdrada` 0.2.x got onto your machine.
+folder or from a checkout (a checkout builds the wheel with `uv build --wheel PythonAPI`, which writes
+`PythonAPI/dist/spatialtwin-<version>-py3-none-any.whl`). Which steps you need depends on how `valdrada` 0.2.x got onto
+your machine.
 
-**Installed from the wheel.** Remove the old distribution first, then install the new wheel:
+**Installed from the wheel.** Remove the old distribution first, then install the new wheel (the file from the release
+folder, or the one built above):
 
 ```bash
 pip uninstall valdrada
-pip install PythonAPI/dist/spatialtwin-0.3.0-py3-none-any.whl
+pip install spatialtwin-0.3.0-py3-none-any.whl
 ```
 
 The order matters. The new wheel carries the alias package `valdrada/` itself, in the same folder the old wheel used, so
 it overwrites the old files in place. The old distribution still owns those files, though: a later `pip uninstall
 valdrada` deletes them, and `import valdrada` then fails with `ModuleNotFoundError` while `import spatialtwin` keeps
 working. If that is where you are, reinstall the wheel: `pip install --force-reinstall --no-deps
-PythonAPI/dist/spatialtwin-0.3.0-py3-none-any.whl`.
+spatialtwin-0.3.0-py3-none-any.whl`.
 
 **Editable install from a checkout (`pip install -e PythonAPI`).** The old editable install only knows the name
 `valdrada`, so after you pull 0.3.0 `import spatialtwin` fails until you install again:

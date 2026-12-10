@@ -64,18 +64,24 @@ must not assume they are.
 
 | Omniverse (`capture.py`) | Unreal 5 (`ValdradaCapture.cpp`) | Browser page |
 |---|---|---|
-| `step_ms` | `depth_ms` | `switch`, `rgb_ms`, `labels_ms`, `encode_send_ms` |
-| `read_ms` + `read_ms_by` (`rgb`, `depth`, `semantic`, `instance`) | `exposure_ev` | — |
-| `convert_ms` | `render_ms`, `readback_ms`, `convert_ms` | — |
-| `subframes`, `first` | `renders` | — |
-| `fov_y_deg`, `aspect`, `focal_mm`, `near`, `far` | `rgb_ms`, `semantic_ms` | — |
-| `instance_ms`, `labels_ms`, `instance_px`, `instance_unknown_px` | `instance_ms`, `instance_px`, `instance_unknown_px` | — |
-| `exposure_ev`, `exposure_camera_ev`, `exposure_preset`, `exposure_mode`, `exposure_compensation`, `exposure_median`, `exposure_meter_ms`, `exposure_samples`, `exposure_next_ev`, `exposure_path` (M3) | `exposure_ev` | — |
-| `ground_ms`, `ground_px` (added by the core's fill) | `albedo_ms`, `normal_ms` (served, not announced) | — |
-| `depth_stale` (debug) | `total_ms` | — |
+| `step_ms`, `read_ms`, `read_ms_by` (`rgb`, `depth`, `semantic`, `instance`), `convert_ms`, `total_ms` | `render_ms`, `readback_ms`, `convert_ms`, `depth_ms`, `semantic_ms`, `rgb_ms`, `total_ms` | `switch`, `rgb_ms`, `labels_ms`, `encode_send_ms` |
+| `subframes`, `first`, `renders`, `cut`, `warm_frames`, `warm_steps`, `burst`, `render_mode` | `renders`, `exposure_ev`, `instance_ms`, `instance_px`, `instance_unknown_px` | — |
+| `pose_ms`, `prepare_ms`, `warm_ms`, `fov_y_deg`, `aspect`, `focal_mm`, `near`, `far` | `albedo_ms`, `normal_ms` (served, not announced) | — |
+| RGB: `rgb_ms`, `render_ms`, `readback_ms`; planes: `depth_ms`, `semantic_ms`, `albedo_ms`, `normal_ms` | — | — |
+| instance: `instance_ms`, `labels_ms`, `instance_map_rebuilds`, `instance_px`, `instance_unknown_px`, `instance_map_stale` | — | — |
+| path trace: `spp`, `spp_rendered`, `spp_per_frame`, `pt_frames`, `denoise`, `pt_ms`, `pt_step_ms`, `pt_read_ms` | — | — |
+| tiled: `tiled`, `tiles`, `tile_size` | — | — |
+| exposure: `exposure_ev`, `exposure_camera_ev`, `exposure_preset`, `exposure_mode`, `exposure_compensation`, `exposure_cut`, `exposure_warm_passes`, `exposure_apply_ms`, `exposure_path`, `exposure_median`, `exposure_meter_ms`, `exposure_samples`, `exposure_next_ev` | `exposure_ev` | — |
+| environment: `env_look_applied`, `env_look_unsupported`, `env_fog_opacity_600m`, `night_light_ms` | — | — |
+| debug: `depth_stale` (`VALDADA_DEBUG_STALE_DEPTH=1`) | — | — |
+| `ground_ms`, `ground_px` (added by the core's fill) | — | — |
 
-The Omniverse `read_ms_by` values are per-annotator reads for that capture (`rgb`, `depth`, `semantic`, and `instance`
-when the label path used the instance annotator). Since M3 the same block carries the exposure state: `exposure_ev` is
+The Omniverse list is complete for one capture: a field appears only when the output that produces it was asked for,
+so an RGB-only capture carries `render_ms`/`readback_ms`/`rgb_ms` but no `depth_ms` or `semantic_ms`, and only a tiled
+capture carries `tiled`/`tiles`/`tile_size`. A tiled capture has its own message: no `read_ms_by`, warm, cut, exposure or
+look fields, but it does carry `night_light_ms`. `total_ms` is always there. `renders` counts every frame the capture drew,
+warm frames and path-tracer frames included; `warm_ms` is the time spent on them. `read_ms_by` values are per-annotator
+reads for that capture (`rgb`, `depth`, `semantic`, and `instance` when the label path used the instance annotator). Since M3 the same block carries the exposure state: `exposure_ev` is
 the metered term plus compensation (excluding the preset base, Unreal's semantics), `exposure_camera_ev` is the total
 applied EV, `exposure_median` and `exposure_samples` describe the meter, and `exposure_meter_ms` times the histogram
 and median separately. `exposure_cut` and `exposure_warm_passes` appear on a camera cut. `first: true` marks the first
@@ -159,6 +165,9 @@ one `[PASS]`/`[FAIL]` line per assertion followed by a summary. Exit code 0 mean
 | `check_m1_walkers.py` | 150 ambient walkers + one API walker: projection, depth, leak, GPU and RSS | 2013 | 220 + 20 warm-up | `out/spikes/m1_walkers/` |
 | `check_m2.py` | Instance and label outputs: row area/bbox/pose, plane codes, IoU, determinism, the three tutorials, and the cost delta | 2080 | 8 measured + 6 warm-up, 8 baseline | `out/spikes/m2_labels/` |
 | `check_m3.py` | Environment: four presets, ordering and key, exposure convergence/±1 EV/manual/two cameras, rain undrawn, domes and preset switch, window/lamp/beam A/B, meter and switch cost, night readability | 2220 | 12 measured + 10 warm-up per preset | `out/spikes/m3/`, `out/spikes/m3_env/` |
+| `check_outputs_host.py` | Host-only (no Kit, no GPU): capture request fields, camera validation and `bad_request`, `depth_max`/sky rule, guide encodings, warm-frame arithmetic and the spp split, GPU headroom, tiled stitching, and `render_mode` forwarding through the real core | — | one scripted run | stdout |
+| `check_outputs_parity.py` | Kit: outputs and error codes, guides, depth/sky numbers, warm frames, the path-tracer spp ladder and denoise, the size ladder and 8192 tiling with seam checks; exits 0 only when every check passes | 2350 (proxy on 2351) | per section | `out/spikes/outputs_parity/` |
+| `check_ops_host.py` | Host-only: the four tier tables and their readback, `--quality`/`--gpu`/`--quality-flag`, `render.loaded` pending/resident/compiling, and two renderers' tier routing and `serving()` | — | one scripted run | stdout |
 | `check_env_host.py` | Host-only (usd-core + stub `carb`): Unreal-unit sun, replay look precedence, `film.Expo`, no-op detection, moon and dome scalar, stable lamp slots, beam origin | — | 24 checks | stdout |
 | `check_step0.py` | First-capture and depth-lag behaviour, with a negative control that serves the previous depth | 2060 | 8 warm-up, 6 teleports | `out/spikes/step0/` |
 | `check_against_core.py` | Transport and state half against the real core with stub captures; no Kit | 2012 | one scripted run | temporary files |
@@ -180,6 +189,7 @@ line names the measurement and the bar it missed.
 | `renderer_exiting` | Renderer shutting down while a capture is pending | Sensor row; renderer's shutdown tally |
 | `renderer_gone` | Renderer disconnected with a capture pending | Sensor row; core's `renderer #N detached` line |
 | `unsupported_output` | Renderer, when asked for an output it cannot serve | Becomes `needs_renderer` in the Python API |
+| `bad_request` | Renderer, when the capture is malformed (no camera, a bad `pos`/`quat`/`fov`/near/far; Omniverse also for `rgb` on a tiled capture) | Sensor row with the message; not raised by `World.tick()` by default |
 | `internal` | Either side, an unexpected exception | Sensor row; the message is the exception text |
 | `server_closing` | Electron server, window gone | Request error frame |
 | `TimeoutError` | Python client, no answer in the call's timeout | The exception, with `"<method>: no answer … within N s"` |
@@ -301,12 +311,12 @@ condition with the number, or do not compare.
 | Surface | Browser (Electron) | Unreal 5 | Omniverse |
 |---|---|---|---|
 | `last_tick.timing` | Yes, in-process sensor rows | Yes, renderer rows from the plugin | Yes, renderer rows from `capture.py` |
-| Renderer self-timing | Page capture timings (`rgb_ms`, `labels_ms`, `encode_send_ms`) | `depth_ms`, `render_ms`, `readback_ms`, `convert_ms`, `*_ms`, `renders`, `exposure_ev`, `total_ms` | `step_ms`, `read_ms`, `read_ms_by`, `convert_ms`, `subframes`, `first`, instance/label costs, and the M3 exposure fields (`exposure_ev`, `exposure_camera_ev`, `exposure_median`, `exposure_meter_ms`, …) |
+| Renderer self-timing | Page capture timings (`rgb_ms`, `labels_ms`, `encode_send_ms`) | `depth_ms`, `render_ms`, `readback_ms`, `convert_ms`, `*_ms`, `renders`, `exposure_ev`, `total_ms` | `step_ms`, `read_ms`, `read_ms_by`, `convert_ms`, `subframes`, `first`, `renders`, `cut`, `warm_frames`, `warm_steps`, `burst`, `render_mode`, instance/label costs, the path-tracer fields (`spp`, `spp_rendered`, `pt_*`, `denoise`), `tiled`/`tiles`/`tile_size`, the exposure fields (`exposure_ev`, `exposure_camera_ev`, `exposure_median`, `exposure_meter_ms`, …) and the look fields (`env_look_applied`, `env_look_unsupported`, `env_fog_opacity_600m`, `night_light_ms`) |
 | Core log | `[core-api]` | `[core-api]` (the same core) | `[core-api]` (the same core) |
 | Renderer log | Page console under `page:` | `logs/renderer.out`, plus `renderer.log` in a Development build | Container stdout / `renderer.log` |
 | Kit command channel | — | — | Viewing mode only (`load_scene.py`); not the headless renderer |
-| Acceptance checks | No live-sensor acceptance script; `tools/core/boot_check.mjs` checks a world boot | No M-series acceptance script; `ue_client/packaging/smoke_test.py` is a launch smoke test | `check_m0`–`check_m2`, `check_step0`, host checks |
-| Per-plane split | Yes, page passes | Yes (`rgb_ms`, `semantic_ms`, `albedo_ms`, `normal_ms`) | Yes (`read_ms_by`), plus per-capture exposure fields |
+| Acceptance checks | No live-sensor acceptance script; `tools/core/boot_check.mjs` checks a world boot | No M-series acceptance script; `ue_client/packaging/smoke_test.py` is a launch smoke test | `check_m0`–`check_m3`, `check_step0`, `check_outputs_host`, `check_outputs_parity`, `check_ops_host`, host checks |
+| Per-plane split | Yes, page passes | Yes (`rgb_ms`, `semantic_ms`, `albedo_ms`, `normal_ms`) | Yes (`read_ms_by`, per-plane `*_ms`), plus per-capture exposure, path-trace, tiling and look fields |
 
 ### Default conditions
 
@@ -320,6 +330,8 @@ condition with the number, or do not compare.
 | Check warm-up | 0 / 20 / 20 / 6 | `check_m2` has 6 warm-up ticks after adding the instance sensors |
 | Tick p95 bar (M1) | 250 ms | Failed at 334 ms; owner-accepted on 2026-12-04 |
 | Pool-write bar (M1) | 10 ms p50 | `--write-budget-ms` |
+| Quality tier | `high` | `--quality` on `kit_host.py`; announced in the hello |
+| Capture size | 1–8192 per axis | A side above 4096 is tiled; the hello declares 3840 × 2160 |
 | First capture on a new product | 1.26 s measured | Warm-up step; not steady state |
 | First tick, 150 walkers | 15.5 s measured | First-sight prim creation and Fabric attaches |
 | Cold PSO/MDL cache | ~13 min | `README_M0`; one-time shader compile |

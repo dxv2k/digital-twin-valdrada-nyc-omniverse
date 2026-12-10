@@ -92,15 +92,18 @@ The five most-used settings per surface are below; every flag and default is in
 | `--idle-fps` | `0` | Frames of `dt = 0` per second; 0 steps only on request |
 | `--quality` | `high` | `medium` adds crowd LOD distances |
 
-**Omniverse renderer** (`kit_host.py`; six `VALDADA_` fallbacks):
+**Omniverse renderer** (`kit_host.py`; `VALDADA_` fallbacks for scene, repo, ground labels, label budget and the
+debug depth switch):
 
 | Flag | Default | Why you change it |
 |---|---|---|
+| `--quality` | `high` | `low`/`medium`/`high`/`cinematic`: RTX tier and the hello's `tier` |
+| `--gpu` | unset | Index of the render GPU (`SimulationApp` `active_gpu`) |
 | `--scene` | `$VALDADA_SCENE` or `out/usd/scene.usda` | Stage to open |
 | `--repo` | `$VALDADA_REPO` or the file's repository | Repository root for assets |
 | `--no-actors` | off | M0 behaviour: static stage only, no pools |
 | `--renderer-ground-labels` | off | Keep the export's ground classes; the core fills nothing |
-| `--subframes` | `2` | Replicator subframes per capture |
+| `--subframes` | the tier's (1/2/2/4) | Replicator subframes per capture |
 | `--no-env` | off | Restore the M0–M2 static sun/dome and no exposure hook |
 | `--env-report PATH` | off | Write the effective environment (latest + history) as JSON |
 | `--no-night-emission` | off | Disable windows, street lamps and vehicle beams for an A/B |
@@ -219,7 +222,7 @@ are ordinary methods in the [wire protocol](/reference/wire-protocol); there is 
 
 | Surface | Electron server | Headless core | Omniverse renderer | Unreal launcher |
 |---|---|---|---|---|
-| Flags | 13 | 12 | 28 | 17 plus the Unreal passthrough |
+| Flags | 13 | 12 | 32 | 17 plus the Unreal passthrough |
 | Environment fallback | Every flag (`VALDRADA_`, then `BOUNDLESS_`) | None for its own flags; modules read `VALDRADA_*` | Scene, repo, ground labels, label budget, debug depth (`VALDADA_*`); `VALDRADA_EXPOSURE_API` opts into the per-camera schema | None documented |
 | Config file | None | None | None (Kit's `omniverse.toml` is paths only) | None |
 | Runtime changes | Through the page's API | Through the API | Through the API | Through the API |
@@ -232,7 +235,7 @@ are ordinary methods in the [wire protocol](/reference/wire-protocol); there is 
 | API host | `127.0.0.1` | Use `0.0.0.0` deliberately; there is no authentication |
 | Start position | `40.80955, -73.95905` | W 120th St & Amsterdam Ave |
 | Time of day | `day` | Passed to the page and the core; Omniverse applies the core's `env` (M3) |
-| Quality | `high` | `medium` adds crowd LOD distances |
+| Quality | `high` | The core's `--quality medium` adds crowd LOD distances; the Omniverse and Unreal renderers have their own `--quality` tier |
 | Pedestrians | `photoreal` | `procedural` adds `crowd=0` |
 | Simulation seed | `1` | Core and UE launcher only |
 | Render radius | `300 m` | `VALDRADA_RENDER_RADIUS` |

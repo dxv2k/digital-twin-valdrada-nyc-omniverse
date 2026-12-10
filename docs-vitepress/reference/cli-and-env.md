@@ -48,24 +48,30 @@ ANGLE on Windows.
 ## Core + Omniverse launcher — `tools/usd/omniverse/run_omniverse.py`
 
 One command that starts the headless core and the Omniverse container, follows Kit's start-up and exits when the renderer
-has attached; see [How to run the Omniverse renderer](/how-to/run-omniverse-renderer). Standard library only. Flags after
-`--` go to `kit_host.py`.
+has attached; see [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer). Standard library only.
+Flags after `--` go to `kit_host.py`. `--status` and `--stop` cannot be combined.
 
 | Flag | Type | Default | Effect |
 |---|---|---|---|
 | `--port` | `int` | `2000` (`--status`/`--stop`: the port it last started) | The core's API port; the one address a script uses |
 | `--status` | flag | off | Shows core, container, renderer, other Kit processes and GPU; exit 0 when a renderer is attached, else 1 |
-| `--stop` | flag | off | Stops the container (log kept in `/tmp/valdrada-omniverse/renderer.log`) and the core it started |
+| `--stop` | flag | off | Stops the container (log kept as `renderer-<time>.log`, see below) and the core it started |
 | `--attach` | flag | off | Starts only the renderer, against a Valdrada core already running on `--port` |
 | `--scene` | path | `out/usd/scene.usda` | Stage to open, inside the repository |
 | `--no-actors` | flag | off | Passes `--no-actors` to `kit_host.py`; needs only the scene export |
 | `--seed` | `int` | `1` | The core's random seed |
 | `--timeout` | `float` | `1800` | Seconds to wait for the renderer before giving up (the processes keep running) |
 | `--force` | flag | off | Skips the GPU-memory check (under 8 GiB free refuses) |
+| `--clean-shm` | flag | off | Deletes `/dev/shm/sem.carbonite-sharedmemory` even when the launcher cannot prove no Kit holds it; you assert that no Kit is running, and a holder it can see still refuses |
 
-Exit codes: 0 ready, 1 started but no renderer (container died or timeout), 2 refused before starting (another Kit, busy
-GPU, port taken, missing exports or image), 130 interrupted (nothing is stopped). State lives in `/tmp/valdrada-omniverse/`
-(`state.json`, `core-<port>.log`, `renderer.log`).
+Exit codes. Start: 0 ready (or already running), 1 started but no renderer (container died or timeout), 2 refused before
+starting (another Kit, busy GPU, port taken, missing exports or image, `--scene` outside the repository), 128+N when
+signal N interrupts it (130 Ctrl-C, 143 SIGTERM; the core and the container keep running). `--status`: 0 a renderer is
+attached, 1 none is, 2 refused. `--stop`: 0 done (also when there was nothing to stop), 2 refused.
+
+State and logs live in `$TMPDIR/valdrada-omniverse-<uid>/` (`/tmp/valdrada-omniverse-1000/` for user 1000; mode 0700):
+`state.json`, `core-<port>-<time>.log` for each core the launcher starts, and `renderer-<time>.log`, saved from the
+container before `--stop` or the next start removes it.
 
 ## Headless core — `tools/core/serve.mjs`
 
@@ -99,11 +105,14 @@ stage, attaches to the core as a renderer client and serves captures.
 |---|---|---|---|
 | `--host` | `str` | `127.0.0.1` | Core host |
 | `--port` | `int` | `2000` | Core renderer port |
+| `--quality` | `low`\|`medium`\|`high`\|`cinematic` | `high` | RTX tier and the `tier` sent in `render.hello`; `high` is Kit 106.5's defaults |
+| `--gpu` | `int` | unset | Render GPU index, passed to `SimulationApp` as `active_gpu` (Kit `/renderer/activeGpu`); unset = the first GPU |
+| `--quality-flag` | path | none | A/B file whose text names a tier, re-applied when it changes; changes the RTX settings, not the hello's `tier` |
 | `--scene` | path | `$VALDADA_SCENE` or `out/usd/scene.usda` | Stage to open |
 | `--repo` | path | `$VALDADA_REPO` or the file's repository | Repository root |
 | `--width` | `int` | `1280` | SimulationApp window width (warm-up product size) |
 | `--height` | `int` | `720` | SimulationApp window height |
-| `--subframes` | `int` | `2` | Replicator `rt_subframes` per capture; S1 used 2 with AA off |
+| `--subframes` | `int` | the tier's: 1/2/2/4 | Replicator `rt_subframes` per capture; S1 used 2 with AA off |
 | `--aa` | `default`\|`off`\|`taa` | `default` | `/rtx/post/aa/op`: leave Kit's value, 0 (no temporal ghost), or 3 (TAA) |
 | `--dlss` | `0`\|`1`\|`2` | `0` | `/rtx/post/dlss/execMode`; 1/2 cost about +28/+60 ms per step |
 | `--state-every` | `int` | `100` | Log every Nth `render.state` when counts hold |
@@ -117,6 +126,7 @@ stage, attaches to the core as a renderer client and serves captures.
 | `--instance-readout` | `fast`\|`legacy` | `fast` | `fast` reads the raw uint32 uid plane and a cached uid→path map; `legacy` calls Replicator's `get_data()`, which rebuilds the stage-wide `idToLabels` dict every capture |
 | `--instance-label-budget` | `full`\|`instancers`\|`static` | `full` | Static-scenery label budget: `instancers` releases tree/furniture PointInstancer labels, `static` releases every class outside `/Sim` (simulates a merged class-only export); also `$VALDADA_INSTANCE_LABEL_BUDGET`, flag wins |
 | `--amodal-cuboid` | flag | off | Opt in to the experimental projected-cuboid amodal fields |
+| `--cull-union` / `--no-cull-union` | flag | on | Cull against this and the previous frame's cameras, so groups at different poses do not toggle each other's prims |
 | `--cull-frustum` / `--no-cull-frustum` | flag | on | Hide vehicles outside the capture camera's frustum |
 | `--cull-distance` | `float` | `0.0` | Also hide vehicles farther than this from the camera, metres; 0 off |
 | `--cull-margin` | `float` | `0.0` | Extra metres added to each frustum half-space |
@@ -305,8 +315,9 @@ and writes PNGs, take/timing JSON and `matrix.json` to `--out`.
 ### `conformance_sizes.py`
 
 The `image_size` ladder (640×360, 960×540, 1920×1080, 3840×2160, 3841×2160, 3840×2161, 4000×2200, 8192×8192). Run it
-**last** in a session: the 4K product is the request that can exhaust GPU memory. It prints one JSON row per size and
-writes `sizes.json`.
+**last** in a session: a new product's allocation is what can exhaust GPU memory. Since the tiling work a side above
+4096 is rendered as tiles, so 8192 × 8192 is attempted rather than refused; the run is unverified until it is repeated
+on Kit. It prints one JSON row per size and writes `sizes.json`.
 
 | Flag | Type | Default | Effect |
 |---|---|---|---|

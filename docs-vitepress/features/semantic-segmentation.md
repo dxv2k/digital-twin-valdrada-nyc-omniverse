@@ -96,7 +96,7 @@ semantic capture that uses the fill.
 | Value | Meaning | How it arises |
 |---|---|---|
 | `0 unlabeled` | The pixel has no class from any pass | The renderer did not label it and the ground fill had no answer; or the renderer deliberately released the label; or the geometry is a roof, ledge or prop that is not on the simulation's ground |
-| `1 sky` | Background with no geometry behind it | Browser: the sky/background is labelled; Unreal: class 0 **and** depth at least `0.999 × depth_max`; Omniverse: Replicator's `BACKGROUND` label |
+| `1 sky` | Background with no geometry behind it | Browser: the sky/background is labelled; Unreal and Omniverse: class 0 **and** depth at least `0.999 × depth_max` |
 
 Class 0 is therefore ambiguous. A roof pixel, a released `roof_structure` instance, a tree canopy above the ground and a
 genuinely unlabelled wall all read 0. Do not treat 0 as a single semantic class in a dataset without checking the
@@ -169,7 +169,7 @@ misaligned or missing label; it is not a substitute for the id plane.*
 | The capture is empty, not just unlabelled | renderer log for the semantic uid error | The stage exceeded the 65,533-uid table and the annotator produced no data at all; see [Fix empty semantic captures](/how-to/fix-empty-semantic-captures) |
 | Large black patches | the backend's class set | `roof_structure` released on Omniverse; unlabelled ground on Unreal; a prop off the ground |
 | Ground classes are missing or coarse | `ground_ms`/`ground_px`, the streamer's load state | Fill disabled, depth missing, or the camera is far from the loaded tiles; see [Ground classes](/features/ground-classes) |
-| Sky share differs from another backend | `depth_max` and the sky rule | Unreal's sky is depth-based at `min(far, 1000)`; Omniverse's is label-based at `far` |
+| Sky share differs from another backend | `depth_max` and the sky rule | Both live renderers use class 0 + depth ≥ 0.999 × `depth_max`; the values differ when a camera's `far` is below 1000 m |
 | A class id is outside the table | `classes` on the sensor, `map.get_semantic_classes()` | A stale or foreign class table; the client did not receive the hello's table |
 
 The core log's `semantic: releasing <class> labels (...)` line is the direct evidence for a released class. The
@@ -185,6 +185,9 @@ The core log's `semantic: releasing <class> labels (...)` line is the direct evi
   its pixels are 0. A larger stage can lose more classes, or lose the annotator entirely.
 - **Omniverse coverage is the static block.** Classes outside the 24 tiles are not in the stage; a camera that leaves the
   block sees no near geometry.
+- **Omniverse capture size.** A semantic camera may ask for up to 8192 per axis. A side above 4096 is rendered as tiles
+  of at most 4096 and stitched, with the labels rebuilt from the stitched instance plane, so a vehicle crossing a tile
+  border is one row. This is host-tested only: 8192 × 8192 semantic has not been measured on Kit.
 
 ### The per-backend class sets
 
@@ -197,7 +200,7 @@ The core log's `semantic: releasing <class> labels (...)` line is the direct evi
 | `lane_marking_yellow` (8) | yes | paint reads as `road` | yes (`PaintYellow` kept) |
 | `crosswalk` (7) | yes, split from paint | no | no (`PaintWhite` maps to `road_marking`) |
 | `roof_structure` (34) | where the drawn content has it | where the content has it | released: pixels arrive as 0 |
-| Sky (1) | labelled background | class 0 + depth ≥ 0.999 × `depth_max` | `BACKGROUND` label |
+| Sky (1) | labelled background | class 0 + depth ≥ 0.999 × `depth_max` | class 0 + depth ≥ 0.999 × `depth_max` |
 | Other things (vehicles, pedestrians, furniture) | every drawn thing | components it labels | actor-pool roots only; trains are not instances |
 
 The sets are not identical, so a histogram is comparable only within one backend and one class-ownership setting.

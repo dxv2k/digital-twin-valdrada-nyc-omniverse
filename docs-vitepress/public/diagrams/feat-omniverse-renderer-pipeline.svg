@@ -50,17 +50,17 @@
 <text x="656" y="142" font-size="13" font-weight="700" fill="#1e3a8a">rgb · rgba8</text>
 <text x="656" y="160" font-size="13" fill="#374151">RTX raster, alpha forced opaque; the same product as depth and semantic</text>
 <text x="656" y="184" font-size="13" font-weight="700" fill="#1e3a8a">depth · depth_f32</text>
-<text x="656" y="202" font-size="13" fill="#374151">distance_to_image_plane, metres; depth_max is far (20,000 by default)</text>
+<text x="656" y="202" font-size="13" fill="#374151">distance_to_image_plane, metres; depth_max is min(far, 1000 m)</text>
 <text x="656" y="226" font-size="13" font-weight="700" fill="#1e3a8a">semantic · class_u8</text>
 <text x="656" y="244" font-size="13" fill="#374151">Replicator semantic ids → class table; ground may be released to the core</text>
 <text x="656" y="268" font-size="13" font-weight="700" fill="#1e3a8a">instance · instance_rgba8</text>
 <text x="656" y="286" font-size="13" fill="#374151">actor roots only; static scenery is code 0; wheels carry the vehicle's code</text>
 <text x="656" y="310" font-size="13" font-weight="700" fill="#1e3a8a">labels · JSON block</text>
 <text x="656" y="328" font-size="13" fill="#374151">visible bbox, area, truncated, pose and key; optional projected-cuboid amodal</text>
-<text x="656" y="358" font-size="13" fill="#7c2d12">not served: albedo, normal</text>
+<text x="656" y="358" font-size="13" fill="#065f46">served unannounced: albedo, normal</text>
 <text x="656" y="378" font-size="13" fill="#7c2d12">not drawn yet: trains, lit signal lenses, rain, streaming. The four</text>
 <text x="656" y="396" font-size="13" fill="#7c2d12">presets, night emission and per-camera exposure are built (M3).</text>
-<text x="656" y="422" font-size="13" fill="#1d4ed8">max declared size 3840×2160; larger requests fail the group</text>
+<text x="656" y="422" font-size="13" fill="#1d4ed8">declares 3840×2160; accepts 8192, tiles above 4096</text>
 <text x="656" y="442" font-size="13" fill="#1d4ed8">the renderer is chosen per group, never per plane</text>
 <text x="656" y="472" font-size="13" fill="#065f46">five outputs from one cached product: no second render target</text>
 <text x="656" y="492" font-size="13" fill="#065f46">and no second camera are created for a group</text>

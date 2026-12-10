@@ -43,15 +43,19 @@ roll right-side-down positive.
 
 | Class | Fields | Methods |
 |---|---|---|
-| `Vector3D(x=0.0, y=0.0, z=0.0)` | `x`, `y`, `z` | `length()`, `squared_length()`, `distance(other)`, `distance_2d(other)`, `dot(other)`, `cross(other)`, `make_unit_vector()` (zero for a zero vector), `to_dict()`, `from_dict(d)` |
+| `Vector3D(x=0.0, y=0.0, z=0.0)` | `x`, `y`, `z`, cast with `float()` | `length()`, `squared_length()`, `distance(o)`, `distance_2d(o)`, `dot(o)`, `cross(o)`, `make_unit_vector()` (zero for a zero vector), `to_dict()` (`{x, y, z}`), `from_dict(d)` (a missing key is `0.0`) |
 | `Location(x=0.0, y=0.0, z=0.0)` | A `Vector3D` subclass with no added members | All vector methods; marks a world point in ENU metres |
 | `Rotation(pitch=0.0, yaw=0.0, roll=0.0)` | `pitch`, `yaw`, `roll` in degrees | `matrix()` 3×3 body-to-world `Rz(yaw)·Ry(−pitch)·Rx(roll)`, columns forward/left/up; `get_forward_vector()`, `get_left_vector()`, `get_right_vector()`, `get_up_vector()`; `to_dict()`, `from_dict(d)` |
 | `Transform(location=None, rotation=None)` | `location`, `rotation`; omitted parts become `Location()` / `Rotation()` | `transform_point(p)` body→world, `inverse_transform_point(p)` world→body, `get_matrix()` and `get_inverse_matrix()` 4×4, the three vector getters, `to_dict()`, `from_dict(d)` |
 | `BoundingBox(location=None, extent=None, rotation=None)` | `location` is the box centre in the actor's body frame; `extent` holds half sizes | `get_local_vertices()` (8 corners), `get_world_vertices(actor_transform)`, `from_dict(d)` (reads `location` and `extent`; `rotation` stays identity) |
-| `GeoLocation(latitude=0.0, longitude=0.0, altitude=0.0)` | Degrees, degrees, metres | — |
+| `GeoLocation(latitude=0.0, longitude=0.0, altitude=0.0)` | `latitude`, `longitude` (degrees), `altitude` (metres), stored as given | — |
 
 `Vector3D` supports `+`, `-`, unary `-`, `*` by a scalar on either side, `/` by a scalar, iteration over `(x, y, z)`,
-and equality by components. `Location` arithmetic returns `Location`.
+and equality by components: `Location(1, 2, 3) == Vector3D(1, 2, 3)`. An operator returns the type of its left operand,
+so `Location + Vector3D` is a `Location` and `Vector3D + Location` a `Vector3D`. `Rotation` also compares by components;
+`Transform`, `BoundingBox` and `GeoLocation` compare by identity. `repr` shows `Vector3D(x=1.000, y=2.000, z=3.000)`
+(`Location(...)` for a location), `Rotation(pitch=0.000, yaw=90.000, roll=0.000)`, `Transform(Location(...), Rotation(...))`,
+`BoundingBox(location=..., extent=...)` and `GeoLocation(latitude=40.7831000, longitude=-73.9712000, altitude=0.00)`.
 
 ## Projection and labels
 

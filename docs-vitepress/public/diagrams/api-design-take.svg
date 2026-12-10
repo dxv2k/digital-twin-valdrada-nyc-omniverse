@@ -54,6 +54,6 @@
 <text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="48" y="653" font-size="13" fill="#1f2328">burst or denoise</text>
 <text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="48" y="671" font-size="13" fill="#1f2328">the renderer draws render.state as it would live</text>
 <text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="617" font-size="13" fill="#1f2328">no take replay path yet (M5); a replay's sun and film.Expo are</text>
-<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="635" font-size="13" fill="#1f2328">applied, fog/aerial/atmosphere ignored (M3)</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="635" font-size="13" fill="#1f2328">applied with RTX equivalents; six keys unsupported</text>
 <text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="653" font-size="13" fill="#1f2328">the recording itself is renderer-independent: it is the core&#x27;s</text>
 </svg>

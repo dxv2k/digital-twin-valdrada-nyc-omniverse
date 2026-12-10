@@ -178,5 +178,5 @@ ls out/usd/scene.usda out/usd/vehicles/vehicles.json out/usd/walkers/manifest.js
 
 All three must exist. The live renderer cannot start without the two manifests, and Kit cannot open a missing stage.
 The stage layout is described in [USD scene layout](/reference/usd-scene-layout). Next: [open the city in the Omniverse
-GUI](/how-to/open-in-omniverse-gui), or [run the Omniverse renderer](/how-to/run-omniverse-renderer) to serve the
+GUI](/how-to/open-in-omniverse-gui), or [connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer) to serve the
 Python API.
