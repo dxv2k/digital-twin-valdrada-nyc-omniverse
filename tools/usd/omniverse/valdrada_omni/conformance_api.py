@@ -5,11 +5,11 @@ Prints one line per surface:
 
     PASS | FAIL | UNSUPPORTED(expected)   <surface>   <detail>
 
-``UNSUPPORTED(expected)`` is used for exactly three decided gaps: amodal fields on a default host (the hello says
-``amodal: false``; ``kit_host.py --amodal-cuboid`` opts in), rain (parsed, not drawn by the M3 decision) and
-``render_mode`` / ``samples_per_pixel`` (dropped by the bridge on every backend). Everything else must PASS: the
-instance and bounding-box surfaces must deliver a plane and rows, the four presets must change the image, the
-exposure attributes must act, a capture above ``max_size`` must fail ``internal`` (transient) without breaking the
+``UNSUPPORTED(expected)`` is used for exactly two decided gaps: amodal fields on a default host (the hello says
+``amodal: false``; ``kit_host.py --amodal-cuboid`` opts in) and rain (parsed, not drawn by the M3 decision). Everything
+else must PASS: the instance and bounding-box surfaces must deliver a plane and rows, the four presets must change the
+image, the exposure attributes must act, ``render_mode="pathtrace"`` / ``samples_per_pixel`` must reach the renderer and
+change the frame, captures up to 8192 x 8192 (above 4096 a side they are tiled) must deliver without breaking the
 renderer, and labels must survive a camera pose change between captures.
 
 Evidence (PNGs, take JSON, timing JSON, ``matrix.json``) goes to ``--out``. ``--no-renderer-port`` points at a second
@@ -31,8 +31,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "PythonAPI"))
 
-import valdrada  # noqa: E402
-from valdrada import Location, Rotation, Transform, Vector3D, VehicleControl, WalkerControl  # noqa: E402
+import spatialtwin  # noqa: E402
+from spatialtwin import Location, Rotation, Transform, Vector3D, VehicleControl, WalkerControl  # noqa: E402
 
 LAT, LON = 40.80955, -73.95905          # W 120th St & Amsterdam Ave
 UPTOWN = 61.0
@@ -90,7 +90,7 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
 
-    client = valdrada.Client(a.host, a.port)
+    client = spatialtwin.Client(a.host, a.port)
     client.set_timeout(300.0)
     world = client.get_world()
     info = client.get_server_info()
@@ -129,7 +129,7 @@ def main():
 
     # ---------------------------------------------------------------- settings
     def settings_surface():
-        world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+        world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
         s = world.get_settings()
         detail = f"synchronous={s.synchronous_mode} dt={s.fixed_delta_seconds}"
         return ("PASS" if s.synchronous_mode and abs(s.fixed_delta_seconds - 0.05) < 1e-9 else "FAIL"), detail
@@ -421,7 +421,7 @@ def main():
 
     # ---------------------------------------------------------------- weather (API state)
     def weather_surface():
-        world.set_weather(valdrada.WeatherParameters.Night)
+        world.set_weather(spatialtwin.WeatherParameters.Night)
         night = world.get_weather()
         world.set_weather(weather0)
         back = world.get_weather()
@@ -566,7 +566,7 @@ def main():
     clear_cameras()
 
 
-    world.set_weather(valdrada.WeatherParameters("day"))
+    world.set_weather(spatialtwin.WeatherParameters("day"))
     # ---- set_weather presets: the image changes, luma orders day > golden > dusk > night
     presets = ("day", "golden", "dusk", "night")
     preset_stats = {}
@@ -574,7 +574,7 @@ def main():
     def weather_presets(mode):
         stats = {}
         for name in presets:
-            world.set_weather(valdrada.WeatherParameters(name))
+            world.set_weather(spatialtwin.WeatherParameters(name))
             frames, timing = shot("rgb", aerial, a.settle, exposure_mode=mode)
             if not frames:
                 return "FAIL", f"{name}: no frame"
@@ -614,9 +614,9 @@ def main():
     exercise("set_weather presets (manual exposure): luma ordering", lambda: weather_presets("manual"))
 
     def rain_surface():
-        world.set_weather(valdrada.WeatherParameters("day", rain=0.8))
+        world.set_weather(spatialtwin.WeatherParameters("day", rain=0.8))
         rainy, _ = shot("rgb", aerial, a.settle, exposure_mode="manual")
-        world.set_weather(valdrada.WeatherParameters("day", rain=0.0))
+        world.set_weather(spatialtwin.WeatherParameters("day", rain=0.0))
         dry, _ = shot("rgb", aerial, a.settle, exposure_mode="manual")
         if not rainy or not dry:
             return "FAIL", "no frame"
@@ -631,12 +631,12 @@ def main():
 
     def bad_weather_surface():
         try:
-            world.set_weather(valdrada.WeatherParameters("midnight"))
-        except valdrada.ValdradaError as exc:
+            world.set_weather(spatialtwin.WeatherParameters("midnight"))
+        except spatialtwin.SpatialTwinError as exc:
             return ("PASS" if exc.code == "bad_weather" else "FAIL"), f"code {exc.code!r}: {exc}"
         return "FAIL", "set_weather('midnight') did not raise"
     exercise("set_weather bad time_of_day -> bad_weather", bad_weather_surface)
-    world.set_weather(valdrada.WeatherParameters("day"))
+    world.set_weather(spatialtwin.WeatherParameters("day"))
 
     # ---- exposure_compensation / exposure_mode
     def exposure_comp_surface():
@@ -663,11 +663,11 @@ def main():
     exercise("exposure_compensation +1 EV ~ 2x linear luma", exposure_comp_surface)
 
     def exposure_mode_surface():
-        world.set_weather(valdrada.WeatherParameters("night"))
+        world.set_weather(spatialtwin.WeatherParameters("night"))
         auto, t_auto = shot("rgb", aerial, a.settle, exposure_mode="auto")
         manual, t_man = shot("rgb", aerial, a.settle, exposure_mode="manual")
         stable, t_stab = shot("rgb", aerial, 6, keep=6, exposure_mode="manual")
-        world.set_weather(valdrada.WeatherParameters("day"))
+        world.set_weather(spatialtwin.WeatherParameters("day"))
         if not auto or not manual or len(stable) < 3:
             return "FAIL", "missing frames"
         ba, bm = renderer_block(t_auto), renderer_block(t_man)
@@ -733,20 +733,22 @@ def main():
         if not raster or not pt:
             return "FAIL", "no frame"
         d = float(np.abs(raster[-1].to_numpy()[..., :3].astype(np.int16) - pt[-1].to_numpy()[..., :3].astype(np.int16)).mean())
+        blk = renderer_block(timing)
         bp = bp_of("sensor.camera.rgb")
         bp.set_attribute("render_mode", "pathtrace")
         bp.set_attribute("samples_per_pixel", 256)
         cam = world.spawn_actor(bp, pose)
         spawned_attrs = dict(cam.attributes)
         cam.destroy()
-        dropped = "render_mode" not in spawned_attrs and "samples_per_pixel" not in spawned_attrs
+        kept = spawned_attrs.get("render_mode") == "pathtrace" and int(spawned_attrs.get("samples_per_pixel", 0)) == 256
+        reported = blk.get("render_mode") == "pathtrace" and blk.get("spp") == 256
         save_rgb(raster[-1], "render_mode_raster.png")
         save_rgb(pt[-1], "render_mode_pathtrace_attr.png")
         detail = (f"pathtrace+256spp vs raster, same pose/manual exposure: mean abs diff {d:.2f}, 8 ticks {dt:.1f} s; "
-                  f"spawned sensor attributes keep render_mode/samples_per_pixel: {not dropped} "
-                  f"(attrs {sorted(spawned_attrs)})")
-        return ("UNSUPPORTED(expected)" if dropped and d < 3.0 else "FAIL"), detail
-    exercise("camera attributes render_mode / samples_per_pixel (dropped?)", render_mode_surface)
+                  f"spawned sensor attributes keep render_mode/samples_per_pixel: {kept}; the renderer timing reports "
+                  f"render_mode {blk.get('render_mode')} spp {blk.get('spp')} rendered {blk.get('spp_rendered')}")
+        return ("PASS" if kept and reported and d >= 3.0 else "FAIL"), detail
+    exercise("camera attributes render_mode / samples_per_pixel (forwarded to the path tracer)", render_mode_surface)
 
 
     def depth_claims_surface():
@@ -766,7 +768,9 @@ def main():
         detail = (f"depth_max {d.depth_max} (renderer far {blk.get('far')}), sky value max {sky_val} with "
                   f"{sky_pct * 100:.1f} % of pixels at depth_max looking up 45 deg, aerial view sky {sky * 100:.1f} %; "
                   f"dtype {arr.dtype}, shape {arr.shape}")
-        ok = d.depth_max == blk.get("far") and sky_val == sky_frames[-1].depth_max and sky_pct > 0.05
+        # depth_max is min(far, 1000 m) like Unreal's (UECapture.cpp:263-285), not the camera's far
+        ok = (d.depth_max == min(float(blk.get("far") or 0.0), 1000.0) and sky_val == sky_frames[-1].depth_max
+              and sky_pct > 0.05)
         return ("PASS" if ok else "FAIL"), detail
     exercise("depth_max / sky value", depth_claims_surface)
 
@@ -793,7 +797,7 @@ def main():
         try:
             world.stop_take()
             second = "second stop_take did not raise"
-        except valdrada.ValdradaError as exc:
+        except spatialtwin.SpatialTwinError as exc:
             second = f"second stop_take -> {exc.code}"
         ok = len(cam) > 0 and len(cam) == len(body) and on_disk.get("cam") == cam and len(cam[0]) == 8 and len(body[0]) == 6
         return ("PASS" if ok else "FAIL"), detail + "; " + second
@@ -839,41 +843,43 @@ def main():
         return ("PASS" if ok else "FAIL"), detail
     exercise("World.tick timing (sync)", tick_timing_surface)
 
-    def oversize_surface():
-        """A capture above max_size: the Omniverse client raises ValueError -> internal (transient): the default tick
-        returns, the failure is in last_tick; raise_on_sensor_error=True raises it; an rgb camera in another group
-        still delivers; the renderer survives."""
-        bp = bp_of("sensor.camera.semantic_segmentation")
-        bp.set_attribute("image_size_x", 4000)
-        bp.set_attribute("image_size_y", 2200)
-        big = world.spawn_actor(bp, aerial)
-        qb = queue.Queue()
-        big.listen(qb.put)
-        rgb_cam, qr = camera("rgb", 75)
-        try:
-            f = world.tick()
-            rows = timing_errors(world)
-            default_ok = bool(rows) and not drain(qb)
+    def large_capture_surface():
+        """Captures above the hello's max_size (3840 x 2160), up to Unreal's 8192 x 8192: a side above 4096 is tiled by the
+        renderer. Each delivers a plane of the requested size with no error row, next to an rgb camera in another group,
+        and the renderer still answers afterwards."""
+        sizes = ((4000, 2200), (8192, 8192))
+        got_sizes, rows_all, got_rgb = [], [], 0
+        for w, h in sizes:
+            bp = bp_of("sensor.camera.semantic_segmentation")
+            bp.set_attribute("image_size_x", w)
+            bp.set_attribute("image_size_y", h)
+            big = world.spawn_actor(bp, aerial)
+            qb = queue.Queue()
+            big.listen(qb.put)
+            rgb_cam, qr = camera("rgb", 75)
+            frames = []
             try:
-                world.tick(raise_on_sensor_error=True)
-                raised = "no raise"
-            except valdrada.ValdradaError as exc:
-                raised = f"{exc.code}: {str(exc)[:120]}"
-            got_rgb = len(drain(qr))
-        finally:
-            big.destroy()
+                for _ in range(3):
+                    world.tick(raise_on_sensor_error=True)
+                    rows_all += timing_errors(world)
+                    frames += drain(qb)
+                    got_rgb += len(drain(qr))
+                    if frames:
+                        break
+            finally:
+                big.destroy()
+                rgb_cam.destroy()
+            got_sizes.append((frames[-1].width, frames[-1].height) if frames else None)
         world.tick()
         healthy = not timing_errors(world)
-        row = rows[0] if rows else {}
-        detail = (f"default tick returned frame {f}, rows {[(r.get('error'), r.get('outputs'), (r.get('message') or '')[:80]) for r in rows]}; "
-                  f"raise_on_sensor_error=True -> {raised}; rgb camera frames during the failures {got_rgb}; "
-                  f"healthy after destroy {healthy}")
-        ok = (default_ok and row.get("error") == "internal" and raised.startswith("internal") and healthy)
+        detail = (f"delivered plane sizes {got_sizes} for requested {list(sizes)}; error rows {rows_all}; rgb frames next "
+                  f"to them {got_rgb}; healthy after destroy {healthy}")
+        ok = got_sizes == [tuple(s) for s in sizes] and not rows_all and got_rgb >= 1 and healthy
         return ("PASS" if ok else "FAIL"), detail
-    exercise("World.tick raise semantics (oversize capture -> internal)", oversize_surface)
+    exercise("large captures (4000x2200, 8192x8192 tiled) deliver; tick raises nothing", large_capture_surface)
 
     def no_renderer_surface():
-        c2 = valdrada.Client(a.host, a.no_renderer_port)
+        c2 = spatialtwin.Client(a.host, a.no_renderer_port)
         c2.set_timeout(60.0)
         w2 = c2.get_world()
         info2 = c2.get_server_info()
@@ -883,9 +889,9 @@ def main():
             cam2.listen(lambda _im: None)
             result = "listen() did not raise"
             code = None
-        except valdrada.ValdradaError as exc:
+        except spatialtwin.SpatialTwinError as exc:
             result, code = f"listen() raised {exc.code}: {str(exc)[:100]}", exc.code
-        w2.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+        w2.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
         f = w2.tick()
         cam2.destroy()
         c2.close()
@@ -896,11 +902,11 @@ def main():
 
     def async_surface():
         try:
-            world.apply_settings(valdrada.WorldSettings(synchronous_mode=False, fixed_delta_seconds=0.05))
+            world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=False, fixed_delta_seconds=0.05))
             try:
                 world.tick()
                 not_sync = "tick did not raise"
-            except valdrada.ValdradaError as exc:
+            except spatialtwin.SpatialTwinError as exc:
                 not_sync = exc.code
             cam, q = camera("rgb", 75)
             f0 = world.get_snapshot().frame
@@ -918,7 +924,7 @@ def main():
             ok = not_sync == "not_synchronous" and f1 - f0 > 10 and len(frames) >= 1 and stamps == sorted(stamps)
             return ("PASS" if ok else "FAIL"), detail
         finally:
-            world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+            world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
     exercise("asynchronous mode (free-run, sensors on their own clock)", async_surface)
 
     def wait_loaded_far_surface():

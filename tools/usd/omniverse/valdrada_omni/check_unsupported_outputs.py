@@ -162,7 +162,7 @@ def main(argv=None) -> int:
         print(f"FATAL: something already listens on {args.host}:{args.port}", file=sys.stderr)
         return 2
 
-    import valdrada
+    import spatialtwin
 
     checks: list[tuple[str, bool, str]] = []
 
@@ -183,11 +183,11 @@ def main(argv=None) -> int:
                 print(f"FATAL: the core exited ({proc.returncode}); log tail:\n{tail(log_path)}", file=sys.stderr)
                 return 2
             try:
-                api = valdrada.Client(args.host, args.port, timeout=3.0)
+                api = spatialtwin.Client(args.host, args.port, timeout=3.0)
                 api.set_timeout(600.0)
                 world = api.get_world()
                 break
-            except (ConnectionError, TimeoutError, OSError, valdrada.ValdradaError):
+            except (ConnectionError, TimeoutError, OSError, spatialtwin.SpatialTwinError):
                 if api is not None:
                     api.close()
                     api = None
@@ -197,7 +197,7 @@ def main(argv=None) -> int:
             return 2
         print(f"\n=== unsupported outputs: core {args.host}:{args.port}, API {api.get_server_version()} ===")
 
-        world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+        world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
         spectator = world.get_spectator()
         lib = world.get_blueprint_library()
 
@@ -207,7 +207,7 @@ def main(argv=None) -> int:
                 bp.set_attribute("image_size_x", size[0])
                 bp.set_attribute("image_size_y", size[1])
             bp.set_attribute("fov", fov)
-            return world.spawn_actor(bp, valdrada.Transform(), attach_to=spectator)
+            return world.spawn_actor(bp, spatialtwin.Transform(), attach_to=spectator)
 
         def wait_renderers(expected_names, timeout=20.0):
             deadline = time.monotonic() + timeout
@@ -248,7 +248,7 @@ def main(argv=None) -> int:
         raised = None
         try:
             world.tick()
-        except valdrada.ValdradaError as e:
+        except spatialtwin.SpatialTwinError as e:
             raised = e
         check("mixed group: world.tick raises needs_renderer", raised is not None and raised.code == "needs_renderer",
               f"{raised!r}" if raised is not None else "tick returned without an error")
@@ -284,7 +284,7 @@ def main(argv=None) -> int:
         raised = None
         try:
             world.tick()
-        except valdrada.ValdradaError as e:
+        except spatialtwin.SpatialTwinError as e:
             raised = e
         check("label-only group: world.tick raises needs_renderer", raised is not None and raised.code == "needs_renderer",
               f"{raised!r}" if raised is not None else "tick returned without an error")
@@ -298,19 +298,19 @@ def main(argv=None) -> int:
         check("label-only group: the served group still delivered", sinks[rgb.id].take() is not None)
 
         # ---- 2b. another client's tick does not raise for this client's unsupported sensor
-        other_api = valdrada.Client(args.host, args.port, timeout=30.0)
+        other_api = spatialtwin.Client(args.host, args.port, timeout=30.0)
         try:
             other_api.set_timeout(600.0)
             other_world = other_api.get_world()
-            other_world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+            other_world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
             other_bp = other_world.get_blueprint_library().find("sensor.camera.rgb")
-            other_cam = other_world.spawn_actor(other_bp, valdrada.Transform(), attach_to=other_world.get_spectator())
+            other_cam = other_world.spawn_actor(other_bp, spatialtwin.Transform(), attach_to=other_world.get_spectator())
             other_sink = QueueSink()
             other_cam.listen(other_sink)
             other_raised = None
             try:
                 other_frame = other_world.tick()
-            except valdrada.ValdradaError as e:
+            except spatialtwin.SpatialTwinError as e:
                 other_raised = e
                 other_frame = None
             check("another client: its tick does not raise for this client's sensor", other_raised is None,
@@ -368,12 +368,12 @@ def main(argv=None) -> int:
               all(v is not None for v in got.values()),
               f"delivered {[k for k, v in got.items() if v is not None]}")
         check("full renderer: instance data is an InstanceSegmentationImage",
-              isinstance(got[inst2.id], valdrada.InstanceSegmentationImage)
+              isinstance(got[inst2.id], spatialtwin.InstanceSegmentationImage)
               and len(got[inst2.id].raw_data) == got[inst2.id].width * got[inst2.id].height * 4,
               f"{type(got[inst2.id]).__name__}")
         check("full renderer: boxes data is a BoundingBoxes",
-              isinstance(got[boxes2.id], valdrada.BoundingBoxes), f"{type(got[boxes2.id]).__name__}")
-        check("full renderer: rgb data is an Image", isinstance(got[rgb.id], valdrada.Image),
+              isinstance(got[boxes2.id], spatialtwin.BoundingBoxes), f"{type(got[boxes2.id]).__name__}")
+        check("full renderer: rgb data is an Image", isinstance(got[rgb.id], spatialtwin.Image),
               f"{type(got[rgb.id]).__name__}")
 
         # the capture the full renderer received asked for all five outputs of the mixed group
@@ -386,9 +386,9 @@ def main(argv=None) -> int:
         for a in (rgb, sem, depth, inst2, boxes2):
             sinks[a.id].drain()
         captures_before = full.stats["capture"]
-        world.apply_settings(valdrada.WorldSettings(synchronous_mode=False, fixed_delta_seconds=0.05))
+        world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=False, fixed_delta_seconds=0.05))
         time.sleep(2.0)
-        world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+        world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
         time.sleep(0.3)
         for a in (rgb, sem, depth, inst2, boxes2):
             sinks[a.id].drain()
@@ -416,7 +416,7 @@ def main(argv=None) -> int:
         frame = None
         try:
             frame = world.tick()
-        except valdrada.ValdradaError as e:
+        except spatialtwin.SpatialTwinError as e:
             raised = e
         check("transient: default world.tick does not raise", raised is None and isinstance(frame, int),
               f"{raised!r}" if raised is not None else f"frame {frame}")
@@ -428,7 +428,7 @@ def main(argv=None) -> int:
         raised = None
         try:
             world.tick(raise_on_sensor_error=True)
-        except valdrada.ValdradaError as e:
+        except spatialtwin.SpatialTwinError as e:
             raised = e
         check("transient: raise_on_sensor_error raises renderer_timeout",
               raised is not None and raised.code == "renderer_timeout", f"{raised!r}")
@@ -445,7 +445,7 @@ def main(argv=None) -> int:
         raised = None
         try:
             world.tick()
-        except valdrada.ValdradaError as e:
+        except spatialtwin.SpatialTwinError as e:
             raised = e
         check("zero renderers: world.tick raises needs_renderer",
               raised is not None and raised.code == "needs_renderer", f"{raised!r}")

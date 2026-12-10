@@ -463,7 +463,7 @@ class EnvApplier:
     """Preset/night/look application to `/Sun`, `/Env` and the RTX settings; no writes when nothing changed."""
 
     def __init__(self, stage, repo: Path, *, log=print, report_path: str | os.PathLike | None = None,
-                 enabled: bool = True):
+                 enabled: bool = True, default_aerial: bool = True):
         self.stage = stage
         self.repo = Path(repo)
         self.log = log
@@ -486,7 +486,9 @@ class EnvApplier:
         self._dome_prim = None
         self._moon_prim = None
         self._rtx_cache: dict = {}
-        self._look_merged: dict = {}      # Unreal keeps a key's last value until the take sets it again
+        # Unreal keeps a key's last value until the take sets it again; without a take Unreal's default aerial perspective
+        # acts (default_aerial=False seeds scale 0: no fog before a take sets one, the A/B control)
+        self._look_merged: dict = {} if default_aerial else {"aerial": {"scale": 0.0}}
         self._film: dict = {}
         self.look_status: dict[str, dict] = {}
         self.fog_state: dict = {}

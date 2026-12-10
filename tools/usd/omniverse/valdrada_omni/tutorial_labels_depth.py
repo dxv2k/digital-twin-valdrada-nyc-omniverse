@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Tutorial 2: rgb, semantic and depth from one camera pose, and a pixel count of road and building.
 
-The core and the renderer are already running (started in tutorial 1). From /tmp:
+The core and the renderer are already running (started in tutorial 1). From the checkout root (REPO is its path):
 
-    uv run --no-config --no-project --with numpy python \
-        /path/to/valdrada/tools/usd/omniverse/valdrada_omni/tutorial_labels_depth.py
+    uv run --with-editable "$REPO/PythonAPI" --with numpy python \
+        "$REPO/tools/usd/omniverse/valdrada_omni/tutorial_labels_depth.py"
 
 Three cameras share one pose and one field of view, so the core asks the renderer for one capture with three planes:
 the beauty frame, a class id per pixel and a metric depth. The script writes `<out>/rgb.png`,
@@ -24,8 +24,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
 sys.path.insert(0, str(REPO / "PythonAPI"))
 
-import valdrada  # noqa: E402
-from valdrada.png import write_png  # noqa: E402
+import spatialtwin  # noqa: E402
+from spatialtwin.png import write_png  # noqa: E402
 
 OUT = REPO / "out/tutorial-labels-depth"
 
@@ -46,7 +46,7 @@ def main() -> int:
     out = OUT.resolve()
     out.mkdir(parents=True, exist_ok=True)
 
-    client = valdrada.Client(args.host, args.port, timeout=30.0)
+    client = spatialtwin.Client(args.host, args.port, timeout=30.0)
     client.set_timeout(900.0)
     client.wait_for_renderer(timeout=900.0, progress=print)
     world = client.get_world()
@@ -55,8 +55,8 @@ def main() -> int:
     here = m.geolocation_to_location(40.80955, -73.95905)          # W 120th St & Amsterdam Ave
     junction = m.get_junctions(center=here, radius=60)[0]
     j = junction.location
-    pose = valdrada.Transform(valdrada.Location(j.x - 30.0, j.y - 30.0, j.z + 18.0),
-                              valdrada.Rotation(pitch=-20.0, yaw=45.0))
+    pose = spatialtwin.Transform(spatialtwin.Location(j.x - 30.0, j.y - 30.0, j.z + 18.0),
+                              spatialtwin.Rotation(pitch=-20.0, yaw=45.0))
     world.get_spectator().set_transform(pose)
     world.wait_until_loaded(timeout=15.0)       # prompt once the renderer has settled; a fresh one is busy until its first capture
 

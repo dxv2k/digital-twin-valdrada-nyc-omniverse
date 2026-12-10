@@ -45,8 +45,8 @@ REPO = HERE.parents[3]
 sys.path.insert(0, str(REPO / "PythonAPI"))
 sys.path.insert(0, str(HERE.parent))                 # tools/usd/omniverse: import valdrada_omni
 
-import valdrada  # noqa: E402
-from valdrada.png import write_png  # noqa: E402
+import spatialtwin  # noqa: E402
+from spatialtwin.png import write_png  # noqa: E402
 
 # check_m1 owns the docker/core/renderer plumbers and the sensor collector; reuse them instead of a second copy.
 from valdrada_omni.check_m1 import (  # noqa: E402
@@ -180,11 +180,11 @@ def main(argv=None) -> int:
                 log(f"FATAL: core exited (code {core.returncode}); log tail:\n{_tail(core_log)}")
                 return 2
             try:
-                api = valdrada.Client("127.0.0.1", args.port, timeout=3.0)
+                api = spatialtwin.Client("127.0.0.1", args.port, timeout=3.0)
                 api.set_timeout(900.0)
                 world = api.get_world()
                 break
-            except (ConnectionError, TimeoutError, OSError, valdrada.ValdradaError):
+            except (ConnectionError, TimeoutError, OSError, spatialtwin.SpatialTwinError):
                 if api is not None:
                     api.close()
                     api = None
@@ -225,7 +225,7 @@ def main(argv=None) -> int:
         log(f"renderer   : {json.dumps(renderer_info)} (after {time.monotonic() - t_wait:.0f} s)")
 
         # ---- synchronous mode, the ambient crowd, and a close camera on a sidewalk
-        world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+        world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
         ambient = world.set_ambient_traffic(vehicles=0, walkers=args.walkers)
         log(f"ambient    : {ambient} (walkers target {args.walkers})")
         m = world.get_map()
@@ -234,13 +234,13 @@ def main(argv=None) -> int:
         arms = sorted(junction.arms, key=lambda arm: -arm.lanes)
         avenue = next((arm for arm in arms if arm.lanes >= 4), arms[0])
         north = avenue.heading if -90 < avenue.heading < 90 else ((avenue.heading + 180.0) % 360.0)
-        u_ave = valdrada.Vector3D(math.cos(math.radians(north)), math.sin(math.radians(north)), 0.0)
-        u_st = valdrada.Vector3D(-u_ave.y, u_ave.x, 0.0)
+        u_ave = spatialtwin.Vector3D(math.cos(math.radians(north)), math.sin(math.radians(north)), 0.0)
+        u_st = spatialtwin.Vector3D(-u_ave.y, u_ave.x, 0.0)
         start = junction.location - u_ave * 20.0 - u_st * 12.5
         # the camera looks along +u_ave at the sidewalk point; the walker stands 6 m in front of it
-        cam_loc = valdrada.Location(start.x - u_ave.x * 6.0, start.y - u_ave.y * 6.0, start.z + 1.55)
+        cam_loc = spatialtwin.Location(start.x - u_ave.x * 6.0, start.y - u_ave.y * 6.0, start.z + 1.55)
         cam_yaw = math.degrees(math.atan2(start.y - cam_loc.y, start.x - cam_loc.x))
-        cam_pose = valdrada.Transform(cam_loc, valdrada.Rotation(pitch=0.0, yaw=cam_yaw))
+        cam_pose = spatialtwin.Transform(cam_loc, spatialtwin.Rotation(pitch=0.0, yaw=cam_yaw))
         log(f"camera     : ({cam_loc.x:.2f}, {cam_loc.y:.2f}, {cam_loc.z:.2f}) yaw {cam_yaw:.1f} -> sidewalk "
             f"({start.x:.2f}, {start.y:.2f})")
 
@@ -262,7 +262,7 @@ def main(argv=None) -> int:
 
         lib = world.get_blueprint_library()
         bp = lib.find(API_BLUEPRINT)
-        walker = world.try_spawn_actor(bp, valdrada.Transform(start, valdrada.Rotation(yaw=cam_yaw)))
+        walker = world.try_spawn_actor(bp, spatialtwin.Transform(start, spatialtwin.Rotation(yaw=cam_yaw)))
         if walker is None:
             log(f"FATAL: could not spawn {API_BLUEPRINT}")
             return 2
@@ -318,7 +318,7 @@ def main(argv=None) -> int:
             car_share.append(float(counts[car_id] / sem_plane.size) if car_id is not None else 0.0)
 
             tr = walker.get_transform()
-            centre = valdrada.Location(tr.location.x, tr.location.y, tr.location.z + 0.9)
+            centre = spatialtwin.Location(tr.location.x, tr.location.y, tr.location.z + 0.9)
             proj = _project(centre, cam, W, H, fov)
             rec = {"frame": frame, "ped_share": ped_share[-1], "projected": None}
             if proj is not None and 0 <= proj[0] < W and 0 <= proj[1] < H:

@@ -31,7 +31,7 @@ from typing import Iterable, Sequence
 
 import numpy as np
 
-from pxr import Gf, Sdf, Usd, UsdGeom
+from pxr import Gf, Sdf, Usd, UsdGeom, Vt
 
 # ATRK vehicle record's lamp byte (core/tracks/format.mjs, core/tracks/recorder.mjs L.*).
 LAMP_HEAD = 1
@@ -88,6 +88,18 @@ def _lamp_scale(role: str, mask: int, off_scale: float) -> float:
     return 1.0 if mask & _LAMP_ON.get(role, 0) else off_scale
 
 
+_LAMP_VALUES: dict[tuple, Vt.Vec3fArray] = {}
+
+
+def _lamp_value(colour: tuple[float, float, float], scale: float) -> Vt.Vec3fArray:
+    """The constant displayColor array of a lens colour at a scale; few distinct values exist, so they are cached."""
+    key = (colour, scale)
+    value = _LAMP_VALUES.get(key)
+    if value is None:
+        value = _LAMP_VALUES[key] = Vt.Vec3fArray([Gf.Vec3f(colour[0] * scale, colour[1] * scale, colour[2] * scale)])
+    return value
+
+
 class PoseWriter(abc.ABC):
     """Write vehicle poses, paint and lamp state onto prims the pool created.
 
@@ -138,6 +150,8 @@ class _Handles:
     body: Usd.Attribute | None
     wheels: list[tuple[Usd.Attribute | None, Usd.Attribute | None]] = field(default_factory=list)
     lamps: dict[str, tuple[Usd.Attribute, tuple[float, float, float]]] = field(default_factory=dict)
+    lamp_specs: dict[str, Sdf.AttributeSpec] = field(default_factory=dict)   # the edit layer's spec, after the 1st write
+    lamp_scales: dict[str, float] = field(default_factory=dict)              # the scale last written per role
     last_pos: tuple | None = None
     last_quat: tuple | None = None
     last_spin: tuple | None = None
@@ -366,16 +380,35 @@ class UsdWriter(PoseWriter):
         self.writes += 1
 
     def set_lamps(self, path: str, mask: int) -> None:
+        """Write the lens `primvars:displayColor` of the roles whose level changed.
+
+        Kit redraws an already drawn lens from this write on the next frame (measured by `check_actors_parity.py`,
+        lag 0-1 tick on a lens the camera sees directly). The first write of a role goes through the USD attribute and
+        creates its spec in the edit layer; later writes set that spec's default, the cheaper Sdf path. The caller may
+        wrap many vehicles' calls in one `Sdf.ChangeBlock` (the pool does), so Kit processes one change notice per tick.
+        """
         h = self._handles.get(path)
         if h is None:
             return
         mask = int(mask) & 0xFF
         if mask == h.lamp_mask:
             return
+        layer = self.stage.GetEditTarget().GetLayer()
         with Sdf.ChangeBlock():
             for role, (attr, colour) in h.lamps.items():
                 scale = _lamp_scale(role, mask, self.lamp_off_scale)
-                attr.Set([Gf.Vec3f(colour[0] * scale, colour[1] * scale, colour[2] * scale)])
+                if h.lamp_scales.get(role) == scale:
+                    continue
+                value = _lamp_value(colour, scale)
+                spec = h.lamp_specs.get(role)
+                if spec is None:
+                    attr.Set(value)
+                    spec = layer.GetAttributeAtPath(attr.GetPath())
+                    if spec is not None:
+                        h.lamp_specs[role] = spec
+                else:
+                    spec.default = value
+                h.lamp_scales[role] = scale
                 self.writes += 1
         h.lamp_mask = mask
 

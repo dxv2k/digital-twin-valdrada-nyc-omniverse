@@ -50,6 +50,143 @@ from valdrada_omni.actors import TRAIN_BYTES, VEHICLE_BYTES, WALKER_BYTES   # no
 SERVED = capture_mod.SERVED              # rgb, semantic, instance, depth, labels (labels.py serves the last two)
 IDLE_UPDATE_S = 0.2          # Kit idle frame period: one discarded render product frame per ~200 ms
 
+# ---------------------------------------------------------------- quality tiers (rows 3, 72; UEClient.cpp:129-176)
+# The Omniverse counterpart of Unreal's Data/tiers.json: the same four tiers, the same direction (low switches the
+# expensive lighting off, cinematic buys samples), applied to RTX's documented carb settings. "high" is Kit 106.5's own
+# state and writes NOTHING (Kit's values are AO, GI and reflections on, maxMipCount 15; the sample / bounce counts and the
+# streaming budget keys are unset there, so the row's numbers for them are reference values for the ordering only, not
+# defaults: writing them changed the night frame's raw median by 0.15 EV). A default run is the old behaviour; rt_subframes is 2.
+# `max_mip` is the renderer's texture-resolution ceiling (/rtx-transient/resourcemanager/maxMipCount: 11 = 1024,
+# 12 = 2048, 16 = 32768), Kit's equivalent of Unreal's r.Streaming.PoolSize/Nanite pool: 106.5 exposes no global
+# render-target-resolution scale for a render product, so the tier's resolution budget is the texture resolution.
+QUALITY_SETTINGS = {
+    "low": {"ao": False, "ao_samples": (1, 3), "gi": False, "gi_bounces": 1, "gi_samples": 1,
+            "reflections": False, "reflection_bounces": 1, "reflection_samples": 1,
+            "max_mip": 11, "texture_budget": 0.35, "subframes": 1},
+    "medium": {"ao": True, "ao_samples": (2, 6), "gi": False, "gi_bounces": 1, "gi_samples": 1,
+               "reflections": False, "reflection_bounces": 1, "reflection_samples": 1,
+               "max_mip": 12, "texture_budget": 0.5, "subframes": 2},
+    "high": {"ao": True, "ao_samples": (3, 9), "gi": True, "gi_bounces": 2, "gi_samples": 1,
+             "reflections": True, "reflection_bounces": 1, "reflection_samples": 1,
+             "max_mip": 15, "texture_budget": 0.6, "subframes": 2},
+    "cinematic": {"ao": True, "ao_samples": (6, 18), "gi": True, "gi_bounces": 3, "gi_samples": 2,
+                  "reflections": True, "reflection_bounces": 2, "reflection_samples": 2,
+                  "max_mip": 16, "texture_budget": 0.8, "subframes": 4},
+}
+
+
+def quality_settings(tier: str) -> dict:
+    """One tier's settings (a copy: callers mutate subframes/readback without touching the table)."""
+    try:
+        return dict(QUALITY_SETTINGS[str(tier).lower()])
+    except KeyError:
+        raise ValueError(f"quality {tier!r} is not one of {', '.join(QUALITY_SETTINGS)}") from None
+
+
+_KIT_ORIGINAL: dict = {}      # id(settings) -> {key: Kit's value before apply_quality's first write}
+
+
+def apply_quality(settings, tier: str, *, log=None) -> dict:
+    """Apply a tier's RTX settings and read them back; returns {"tier", "subframes", "set"} for the log/evidence."""
+    log = log or _log
+    q = quality_settings(tier)
+    values = {
+        "/rtx/ambientOcclusion/enabled": bool(q["ao"]),
+        "/rtx/ambientOcclusion/minSamples": int(q["ao_samples"][0]),
+        "/rtx/ambientOcclusion/maxSamples": int(q["ao_samples"][1]),
+        "/rtx/indirectDiffuse/enabled": bool(q["gi"]),
+        "/rtx/indirectDiffuse/maxBounces": int(q["gi_bounces"]),
+        "/rtx/indirectDiffuse/fetchSampleCount": int(q["gi_samples"]),
+        "/rtx/reflections/enabled": bool(q["reflections"]),
+        "/rtx/reflections/maxReflectionBounces": int(q["reflection_bounces"]),
+        "/rtx/reflections/sampledLighting/samplesPerPixel": int(q["reflection_samples"]),
+        "/rtx-transient/resourcemanager/maxMipCount": int(q["max_mip"]),
+        "/rtx-transient/resourcemanager/texturestreaming/memoryBudget": float(q["texture_budget"]),
+    }
+    # Kit's own values, read once before the first write: "high" IS Kit's state, so it writes nothing and puts these back when
+    # a lower or higher tier was applied before (a --quality-flag A/B). Measured on Kit 106.5 (2026-12-10): AO, GI and
+    # reflections are on, maxMipCount is 15, and the sample / bounce counts and the streaming budget keys are UNSET; writing
+    # the table's numbers for them under "high" lowered the night frame's raw median by 0.15 EV (README_M3.md section 9).
+    original = _KIT_ORIGINAL.setdefault(id(settings), {})
+    for key in values:
+        if key not in original:
+            original[key] = settings.get(key)
+    if str(tier).lower() == "high":
+        for key, value in original.items():
+            if settings.get(key) == value:
+                continue
+            if value is not None:
+                settings.set(key, value)
+            elif hasattr(settings, "destroy_item"):
+                settings.destroy_item(key)
+    else:
+        for key, value in values.items():
+            settings.set(key, value)
+    readback = {key: settings.get(key) for key in values}
+    log(f"tier        : {tier}  ao={readback['/rtx/ambientOcclusion/enabled']} "
+        f"({readback['/rtx/ambientOcclusion/minSamples']}-{readback['/rtx/ambientOcclusion/maxSamples']} samples) "
+        f"gi={readback['/rtx/indirectDiffuse/enabled']} ({readback['/rtx/indirectDiffuse/maxBounces']} bounces) "
+        f"reflections={readback['/rtx/reflections/enabled']}  "
+        f"max_mip={readback['/rtx-transient/resourcemanager/maxMipCount']}  "
+        f"texture_budget={readback['/rtx-transient/resourcemanager/texturestreaming/memoryBudget']}  "
+        f"subframes={q['subframes']}" + ("  (Kit's own values, nothing written)" if str(tier).lower() == "high" else ""))
+    return {"tier": str(tier).lower(), "subframes": int(q["subframes"]), "set": readback}
+
+
+def read_quality_flag(path) -> str | None:
+    """The tier in an A/B flag file (the --night-lights-flag pattern); None when absent or not a tier name."""
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            tier = handle.read().strip().lower()
+    except OSError:
+        return None
+    return tier if tier in QUALITY_SETTINGS else None
+
+
+# ---------------------------------------------------------------- load status (rows 12, 66; UEStreaming.cpp:354-407)
+def kit_load_status() -> dict:
+    """Kit's asset/hydra status: files still loading and whether a streaming system is busy.
+
+    `get_stage_loading_status()` is the context's own texture/MDL/sublayer file count (the API Kit's XR tests use to
+    wait for materials); `get_stage_streaming_status()` is true while texture or geometry streaming is working. Kit
+    106.5 exposes no PSO/shader-compile counter, so a GPU pipeline compile is not visible here.
+    """
+    status = {"assets": 0, "streaming": 0, "message": "", "error": None}
+    try:
+        import omni.usd
+        context = omni.usd.get_context()
+    except Exception as exc:                      # noqa: BLE001 - the probe runs on every load refresh
+        status["error"] = repr(exc)
+        return status
+    if context is None:
+        return status
+    try:
+        message, loaded, total = context.get_stage_loading_status()
+        loaded, total = int(loaded or 0), int(total or 0)
+        status["message"] = str(message or "")
+        status["assets"] = max(0, total - loaded) if total > loaded else 0
+    except Exception as exc:                      # noqa: BLE001
+        status["error"] = repr(exc)
+    try:
+        status["streaming"] = 1 if context.get_stage_streaming_status() else 0
+    except Exception as exc:                      # noqa: BLE001
+        status["error"] = repr(exc)
+    return status
+
+
+def stage_level_count(stage) -> int:
+    """The static stage's map blocks: the tile prims under /World/Tiles (Unreal's streamed levels)."""
+    if stage is None:
+        return 0
+    try:
+        for path in ("/World/Tiles", "/Tiles"):
+            prim = stage.GetPrimAtPath(path)
+            if prim:
+                return len(prim.GetChildren())
+        return len(stage.GetUsedLayers())
+    except Exception:                              # noqa: BLE001 - a status count must never stop the renderer
+        return 0
+
 
 def _log(msg: str) -> None:
     print(f"[m0] {msg}", flush=True)
@@ -59,7 +196,8 @@ class Host:
     """RendererClient handlers: the capture side, the M0 state bookkeeping and the M1 vehicle pool (when enabled)."""
 
     def __init__(self, capturer: capture_mod.Capturer, *, pool=None, writer=None, walkers=None, log=_log,
-                 state_every: int = 100, env=None, night=None, cull_union: bool = True):
+                 state_every: int = 100, env=None, night=None, cull_union: bool = True,
+                 status_fn=None, stage_levels=None, streaming_grace_s: float = 2.0):
         self.capturer = capturer
         self.env = env
         self.night = night
@@ -69,8 +207,24 @@ class Host:
         self.log = log
         self.state_every = max(1, int(state_every))
         self.hello = None
+        self.view: dict = {}                      # the hello's view block (row 6)
+        self.train_kinds: list[str] = []          # the hello's train kinds, for the trains draw (row 6)
         self.states = 0
         self.loads = 0
+        self.last_load = None
+        self.pending = 0                          # render.loaded pending, from Kit's asset/hydra status
+        self.resident: dict | None = None
+        self.status_fn = status_fn
+        self.stage_levels = stage_levels
+        self.reported_pending = 0
+        self._logged_pending = 0
+        self._last_report = 0.0
+        self._last_poll = 0.0
+        # Kit's streaming-busy flag alone never settles while nothing is rendered, so it only counts as `compiling`
+        # for a short window after a load set or a capture starts render work; real file loads always count (row 12)
+        self.streaming_grace_s = max(0.0, float(streaming_grace_s))
+        self._streaming_until = 0.0
+        self.captures = 0
         self.last_counts: dict | None = None
         self.update_ms: list[float] = []
         self.probe_id: int | None = None          # the newest API-spawned vehicle (the check's taxi)
@@ -84,6 +238,8 @@ class Host:
     # ---------------------------------------------------------------- messages
     def on_hello(self, hello) -> None:
         self.hello = hello
+        self.view = dict(getattr(hello, "view", None) or {})
+        self.train_kinds = [str(kind) for kind in (getattr(hello, "train_kinds", None) or ())]
         names = {int(row["id"]): str(row["name"]) for row in hello.classes if "id" in row and "name" in row}
         by_name = {name: cid for cid, name in names.items()}
         if names:
@@ -104,6 +260,7 @@ class Host:
         if self.pool is not None:
             self.pool.set_kinds(hello.vehicle_kinds)
             self.log(f"pool       : {len(hello.vehicle_kinds)} vehicle kinds registered")
+            self.pool.set_train_kinds(self.train_kinds)         # ParActors: parity row 24, the train pool's kind table
         if self.walkers is not None:
             self.walkers.set_variants(hello.walker_variants)
             self.log(f"walkers    : {len(hello.walker_variants)} walker variants registered "
@@ -111,14 +268,94 @@ class Host:
         self.capturer.labels.configure(hello)
         self.log(f"labels     : {len(self.capturer.labels.kind_sizes)} vehicle kinds sized, "
                  f"{len(self.capturer.labels.classes)} classes for the label block")
+        self.log(f"hello      : view pos={self.view.get('pos')} fov={self.view.get('fov_y_deg')}; "
+                 f"train kinds {self.train_kinds or 'none'}")
+
+    def mark_activity(self) -> None:
+        """Start (or extend) the window in which Kit's streaming-busy flag counts as real work."""
+        self._streaming_until = time.monotonic() + self.streaming_grace_s
 
     def on_load(self, load) -> dict:
         self.loads += 1
+        self.last_load = load
+        pending, resident = self.load_report(load)
+        self.pending, self.resident = pending, resident
+        self.reported_pending = pending
+        self._logged_pending = pending
+        self._last_report = time.monotonic()
         self.log(f"load       : seq={load.seq} frame={load.frame} tier={load.tier} "
                  f"tiles={len(load.tiles)} cells={len(load.cells)} chunks={len(load.chunks)}; "
-                 f"the static block is already on the stage, answering pending 0")
-        return {"pending": 0, "resident": {"tiles": "static scene.usda",
-                                           "cells": len(load.cells), "chunks": len(load.chunks)}}
+                 f"pending {pending} (compiling {resident['compiling']})")
+        self.log(f"load       : resident levels {resident['levels']} cells {resident['cells']} "
+                 f"levels_pending {resident['levels_pending']} cells_pending {resident['cells_pending']} "
+                 f"compiling {resident['compiling']}")
+        return {"pending": pending, "resident": resident}
+
+    # ---------------------------------------------------------------- load status (rows 12, 66)
+    def _kit_status(self) -> dict:
+        """The injected Kit status probe (`kit_load_status` in the Kit host); zeros in the host-only checks."""
+        if self.status_fn is None:
+            return {}
+        try:
+            return dict(self.status_fn() or {})
+        except Exception as exc:                   # noqa: BLE001 - a probe must never lose the load answer
+            self.log(f"load       : status probe failed: {exc!r}")
+            return {}
+
+    def load_report(self, load) -> tuple[int, dict]:
+        """Unreal's render.loaded answer (UEStreaming.cpp:354-407) from Kit's own asset/hydra status.
+
+        `compiling` is the work Kit reports: files still loading (textures, MDL modules, sublayers) plus a busy
+        texture/geometry streaming system for a short window after a load set or a capture starts render work. Kit
+        106.5 exposes no PSO/shader-compile counter, so a pipeline compile is not counted. The static stage has no
+        cell tables, so `cells_pending` is 0 and every level is open.
+        """
+        status = self._kit_status()
+        assets = int(status.get("assets", 0) or 0)
+        # a real file load always counts. The streaming-busy flag alone is only evidence of work once this renderer has
+        # been asked to render (a capture) and only while that work is fresh: on a renderer nothing has captured yet,
+        # Kit reports streaming busy forever, which would hold world.wait_until_loaded() before the first tick.
+        streaming = int(status.get("streaming", 0) or 0)
+        if streaming and not assets and (not self.captures or time.monotonic() >= self._streaming_until):
+            streaming = 0
+        compiling = assets + streaming
+        levels = int(self.stage_levels) if self.stage_levels is not None else len(load.tiles)
+        resident = {"tiles": "static scene.usda", "levels": levels, "cells": len(load.cells),
+                    "chunks": len(load.chunks), "levels_pending": 0, "cells_pending": 0,
+                    "compiling": compiling}
+        if status.get("message"):
+            resident["status"] = str(status["message"])
+        return compiling, resident
+
+    def refresh_load(self, client, *, min_interval: float = 1.0) -> bool:
+        """Re-send render.loaded while Kit is still compiling (Unreal's ReportLoaded sends while P pending).
+
+        Called from the main loop on every pass: Kit's status is read at most every `min(min_interval, 0.25)` s, and a
+        report is sent only when the pending count changed (the 0 that releases `world.wait_until_loaded()`) or while
+        pending > 0 once per `min_interval`. At pending 0 nothing is sent: the core answers every render.loaded, and a
+        send per pass kept the loop from ever reaching its idle `simulation_app.update()`.
+        """
+        if self.resident is None or client is None:
+            return False
+        load = getattr(client, "last_load", None) or self.last_load       # the CURRENT connection's load set (a reconnect)
+        if load is None:
+            return False
+        now = time.monotonic()
+        if now - self._last_poll < min(min_interval, 0.25):
+            return False
+        self._last_poll = now
+        pending, resident = self.load_report(load)
+        self.pending, self.resident = pending, resident
+        if pending == self.reported_pending and not (pending > 0 and now - self._last_report >= min_interval):
+            return False
+        sent = bool(client.report_loaded(pending, resident))
+        if sent:
+            self.reported_pending = pending
+            self._last_report = now
+        if pending != self._logged_pending:
+            self._logged_pending = pending
+            self.log(f"load       : pending {pending} (compiling {resident['compiling']})")
+        return sent
 
     def on_state(self, table) -> None:
         self.states += 1
@@ -273,6 +510,8 @@ class Host:
                  f" visible={pose.get('visible')}")
 
     def on_capture(self, request):
+        self.captures += 1
+        self.mark_activity()                       # a capture renders: streaming may continue for a moment after it
         try:
             return self._on_capture(request)
         except Exception:                                  # noqa: BLE001 - the client logs one line; keep the stack
@@ -298,7 +537,8 @@ class Host:
             try:
                 settle = getattr(self.capturer, "settle", None)
                 if settle is not None:
-                    settle(int(request.width), int(request.height))
+                    side = capture_mod.request_tile_side(request)
+                    settle(int(request.width), int(request.height), **({"tile_max_side": side} if side else {}))
             except Exception as exc:                     # noqa: BLE001 - a settle failure must not lose the capture
                 self.log(f"capture    : settle render failed ({exc!r}); capturing without the pre-attach")
             else:
@@ -416,11 +656,21 @@ def parse_args(argv=None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--host", default="127.0.0.1", help="the core's host (default 127.0.0.1)")
     ap.add_argument("--port", type=int, default=2000, help="the core's renderer port (default 2000)")
+    ap.add_argument("--quality", choices=tuple(QUALITY_SETTINGS), default="high",
+                    help="the hello's tier and this renderer's RTX tier (default high = Kit's defaults): low/medium "
+                         "switch Unreal's low/medium effects off (AO, GI, reflections), cinematic buys samples "
+                         "(UEClient.cpp:129-176)")
+    ap.add_argument("--gpu", type=int, default=None,
+                    help="render GPU index (Kit /renderer/activeGpu; default None = the first GPU, headless)")
+    ap.add_argument("--quality-flag", default=None,
+                    help="A/B control: a file whose text names a tier (low/medium/high/cinematic), re-applied when it "
+                         "changes; lets one Kit session measure two tiers. Default: the --quality value")
     ap.add_argument("--scene", default=None, help="stage to open; default $VALDADA_SCENE or out/usd/scene.usda")
     ap.add_argument("--repo", default=None, help="repository root; default $VALDADA_REPO or this file's repository")
     ap.add_argument("--width", type=int, default=1280, help="SimulationApp window width (warm-up product size)")
     ap.add_argument("--height", type=int, default=720, help="SimulationApp window height")
-    ap.add_argument("--subframes", type=int, default=2, help="Replicator rt_subframes per capture (S1: 2 with AA off)")
+    ap.add_argument("--subframes", type=int, default=None,
+                    help="Replicator rt_subframes per capture (default: the quality tier's, high/cinematic as before)")
     ap.add_argument("--aa", choices=("default", "off", "taa"), default="default",
                     help="/rtx/post/aa/op: default keeps Kit's (TAA in this profile), off = 0 (S1: no temporal ghost), "
                          "taa = 3")
@@ -467,6 +717,9 @@ def parse_args(argv=None) -> argparse.Namespace:
                     help="M0-M2 behaviour: no preset/night/look application and no per-camera exposure")
     ap.add_argument("--env-report", default=None,
                     help="write the effective environment after every change (latest + history) to this JSON path")
+    ap.add_argument("--default-aerial", action=argparse.BooleanOptionalAction, default=True,
+                    help="Unreal's default aerial perspective (scale 0.25 from 100 m) as RTX distance fog before a take sets a "
+                         "look (default on; --no-default-aerial is the A/B control)")
     ap.add_argument("--exposure-k", type=float, default=env_mod.EXPOSURE_K,
                     help="additive EV calibration of Kit's exposure scale (default %.3f)" % env_mod.EXPOSURE_K)
     ap.add_argument("--no-night-emission", action="store_true",
@@ -475,22 +728,30 @@ def parse_args(argv=None) -> argparse.Namespace:
                     help="A/B control for check_m3: a file whose text selects the lights that stay on (`0` none, `l` street "
                          "lamps only, `b` vehicle beams only, else both; windows always stay); read at every capture. "
                          "Default: no flag")
+    ap.add_argument("--pt-warmup", action="store_true",
+                    help="render one path-traced frame at start: its shaders compile on the first one (minutes on a cold "
+                         "cache) and the core waits 180 s for a capture; use it on a host that serves path-traced cameras")
     return ap.parse_args(argv)
 
 
 def main(argv=None) -> int:
     args = parse_args(argv)
+    subframes_explicit = args.subframes is not None
+    args.subframes = int(args.subframes) if args.subframes is not None else int(quality_settings(args.quality)["subframes"])
     faulthandler.enable()                       # a hard Kit crash still dumps the Python stacks to the container log
     t_proc = time.perf_counter()
     # Fabric transforms are only rendered by the OmniHydra fast scene delegate (S3 pitfall 1); with actors off the
     # renderer stays exactly M0's (the USD scene delegate).
     extra_args = [] if args.no_actors else ["--/omnihydra/useFastSceneDelegate=true"]
+    app_config = {"headless": True, "width": args.width, "height": args.height,
+                  "create_new_stage": False, "extra_args": extra_args}
+    if args.gpu is not None:
+        app_config["active_gpu"] = int(args.gpu)        # Kit's --/renderer/activeGpu=N (row 71)
     _log(f"starting SimulationApp (headless {args.width}x{args.height}, create_new_stage=False, "
-         f"args {extra_args or 'none'})")
+         f"gpu {args.gpu if args.gpu is not None else 'default'}, args {extra_args or 'none'})")
     from isaacsim import SimulationApp
 
-    simulation_app = SimulationApp({"headless": True, "width": args.width, "height": args.height,
-                                    "create_new_stage": False, "extra_args": extra_args})
+    simulation_app = SimulationApp(app_config)
     _log(f"SimulationApp ready in {time.perf_counter() - t_proc:.1f} s")
 
     import carb.settings  # noqa: F401,E402
@@ -506,8 +767,10 @@ def main(argv=None) -> int:
     if aa_op is not None:
         cs.set("/rtx/post/aa/op", aa_op)
     cs.set("/rtx/post/dlss/execMode", int(args.dlss))
+    applied = apply_quality(cs, args.quality, log=_log)     # row 3/72: the tier's RTX settings, read back
     _log(f"rtx        : aa {args.aa} (/rtx/post/aa/op={cs.get('/rtx/post/aa/op')}), "
-         f"dlss execMode={cs.get('/rtx/post/dlss/execMode')}, rt_subframes={args.subframes}")
+         f"dlss execMode={cs.get('/rtx/post/dlss/execMode')}, rt_subframes={args.subframes} "
+         f"(tier {applied['tier']})")
 
     app = omni.kit.app.get_app()  # noqa: F841 - imported for its side effect (the app is the process)
     ctx = omni.usd.get_context()
@@ -530,7 +793,8 @@ def main(argv=None) -> int:
     applier = None
     night = None
     if not args.no_env:
-        applier = env_mod.EnvApplier(stage, repo, log=_log, report_path=args.env_report)
+        applier = env_mod.EnvApplier(stage, repo, log=_log, report_path=args.env_report,
+                                     default_aerial=args.default_aerial)
         if not args.no_night_emission:
             night = night_mod.NightLayer(stage, repo, log=_log, lights_flag=args.night_lights_flag)
             applier.night_hook = night.apply_night
@@ -571,7 +835,8 @@ def main(argv=None) -> int:
         _log("walkers    : disabled (--no-walkers)")
 
     capturer = capture_mod.Capturer(log=_log, rt_subframes=args.subframes, label_source=args.label_source,
-                                    amodal_enabled=args.amodal_cuboid, instance_readout=args.instance_readout)
+                                    amodal_enabled=args.amodal_cuboid, instance_readout=args.instance_readout,
+                                    gpu_index=args.gpu, pt_warmup=args.pt_warmup)
     capturer.attach_stage(stage)
     if applier is not None:
         capturer.exposure = env_mod.ExposureController(applier, log=_log, k=args.exposure_k)
@@ -585,10 +850,13 @@ def main(argv=None) -> int:
     capturer.warmup(args.width, args.height)
 
     host = Host(capturer, pool=pool, writer=writer, walkers=walkers, log=_log, state_every=args.state_every,
-                env=applier, night=night, cull_union=args.cull_union)
+                env=applier, night=night, cull_union=args.cull_union,
+                status_fn=kit_load_status, stage_levels=stage_level_count(stage))
     _log_sim_inventory(stage, pool=pool, walkers=walkers)
+    _log(f"load       : {host.stage_levels} stage level(s) open; render.loaded reports Kit's asset/streaming status")
     client = RendererClient(args.host, args.port, handlers=host, outputs=list(SERVED),
-                            renderer="omniverse", amodal=bool(args.amodal_cuboid), log=_log)
+                            renderer="omniverse", amodal=bool(args.amodal_cuboid), tier=args.quality, log=_log,
+                            gpu=capture_mod.gpu_name(args.gpu))
     if scene_mod.renderer_ground_labels():
         scene_mod.hello_with_renderer_ground_labels(client)
         _log("renderer   : --renderer-ground-labels: hello says ground_classes renderer (the core fills nothing)")
@@ -607,6 +875,7 @@ def main(argv=None) -> int:
         _log(f"renderer   : ready, attaching to {args.host}:{args.port} (outputs {', '.join(SERVED)})")
         last_report = time.monotonic()
         last_update = 0.0
+        last_flag_check = 0.0
         while not stop.is_set():
             # pump() blocks on the link while the queue is empty, so a capture's step() runs as soon as it arrives.
             # An active render product renders on *every* app.update() (S1), so idle updates are throttled: a frame
@@ -627,6 +896,18 @@ def main(argv=None) -> int:
                 last_update = time.monotonic()
             elif n == 0 and not client.link.connected:
                 time.sleep(0.05)
+            if args.quality_flag and now - last_flag_check >= 1.0:
+                last_flag_check = now
+                flagged = read_quality_flag(args.quality_flag)
+                if flagged and flagged != args.quality:
+                    args.quality = flagged
+                    apply_quality(carb.settings.get_settings(), flagged, log=_log)   # A/B only; hello tier fixed
+                    if not subframes_explicit:         # the tier's rt_subframes follow it (a --subframes value stays)
+                        capturer.rt_subframes = int(quality_settings(flagged)["subframes"])
+                        _log(f"rtx        : rt_subframes {capturer.rt_subframes} (tier {flagged})")
+            capturer.release_idle_tile_product()       # a tile product (up to 4096^2 + guides) must not outlive its captures
+            if host.loads:
+                host.refresh_load(client)      # render.loaded while Kit is still compiling (rows 12/66)
             if now - last_report >= 60.0:
                 last_report = now
                 first = capturer.first_capture_ms

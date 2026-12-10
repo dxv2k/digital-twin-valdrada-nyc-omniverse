@@ -27,6 +27,17 @@ steer (radians, + left) goes to the prototype's front pair only (`W_FL`, `W_FR`)
 translate, rotateY (steer), rotateX (spin). Articulated buses keep their merged Body: the record's ``bend`` is not drawn
 (the prototype manifest carries the turntable pivot for a later split).
 
+Boxes and glass (parity rows 16, 68). A kind the hello lists but no prototype layer exists for is drawn as a box of the
+hello's ``size`` ([width, height, length], Unreal's default 1.9 x 1.5 x 4.6 without one) with the footprint origin and +Z
+forward, labelled like any vehicle of the kind: it is never skipped. Every prototype's ``Glass/*`` meshes are re-bound
+to one opaque, dark, glossy material (Unreal's ``M_client_glass``: base colour 0.012/0.015/0.018, roughness 0.04),
+because the models' translucent glass showed cabins through the roofs. The glass faces that lie over a lamp lens (the
+lamp covers: police, nypd, charger, taxi, mini, mercedes, box truck, ...) are cut out through a ``LampCovers`` material
+subset, or the opaque override would hide the lamps (rows 20/21); the lens behind is then seen directly.
+
+Trains (parity row 24). The frame block's train cars are drawn by ``trains.TrainPool`` (``self.trains``) from the same
+update; they have no class and no label row, as in Unreal. ``set_train_kinds`` registers the hello's ``train_kinds``.
+
 Standard library, numpy and pxr. No Kit.
 """
 from __future__ import annotations
@@ -41,9 +52,11 @@ from typing import Iterable, Mapping, Sequence
 
 import numpy as np
 
-from pxr import Sdf, Usd, UsdGeom, UsdShade
+from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, Vt
 
 from .actors import API_IDS_BELOW
+from .rigid import RigidDrawer
+from .trains import TrainPool
 from .writers import (FRONT_WHEELS, LAMP_BLINKL, LAMP_BLINKR, LAMP_SIREN, LAMP_SIREN_BLUE, LAMP_SIREN_RED,
                       PoseWriter, kind_asset)
 
@@ -85,6 +98,20 @@ SEMANTIC_API = "SemanticsAPI:" + SEMANTIC_INSTANCE
 POSE_EPS_M = 1.0e-3
 POSE_EPS_RAD = math.radians(0.01)
 
+# A kind with no prototype layer is a box of the hello's size; Unreal's default size is its fallback when a kind has none
+# (`double Sz[3] = { 1.9, 1.5, 4.6 }`, ValdradaActors.cpp SetupKinds). Colour: the add record's paint, else this grey.
+BOX_DEFAULT_SIZE = (1.9, 1.5, 4.6)
+BOX_COLOR = (0.55, 0.55, 0.57)
+
+# M_client_glass (ue_client/ValdradaUE/Tools/make_materials.py `glass`): opaque, near black, glossy.
+GLASS_MATERIAL = "/Sim/Looks/ClientGlass"
+GLASS_BASE_COLOR = (0.012, 0.015, 0.018)
+GLASS_ROUGHNESS = 0.04
+# A glass face whose centroid lies within this distance of a lamp lens point is a lamp cover (measured on the fleet: the
+# covers sit 0.3-4 cm in front of the lenses; windows are decimetres away from any lens).
+LAMP_COVER_M = 0.08
+LAMP_COVER_MATERIAL = "/Sim/Looks/LampCoverCutout"
+
 
 @dataclass
 class _Slot:
@@ -104,6 +131,7 @@ class _Slot:
     written_pos: tuple | None = None    # the pose the writer last received (None: never written)
     written_quat: tuple | None = None
     written_wheels: tuple | None = None
+    box: bool = False               # drawn as a box of the kind's size (no prototype layer for the kind)
 
 
 @dataclass
@@ -157,7 +185,8 @@ class VehiclePool:
                  prototype_dir: str | Path | None = None,
                  semantic_classes_path: str | Path = SEMANTIC_CLASSES_JSON,
                  root_path: str = "/Sim/Vehicles", instanceable: bool = False, flash: bool = True, batch: int = 4,
-                 cull: CullPolicy | None = None, log=None):
+                 cull: CullPolicy | None = None, trains: bool = True, trains_dir: str | Path | None = None,
+                 glass: bool = True, log=None):
         self.stage = stage
         self.writer = writer
         self.root_path = str(root_path).rstrip("/")
@@ -199,7 +228,8 @@ class VehiclePool:
         self.last_counts: dict = {}
         self.stats = {"updates": 0, "adds": 0, "removes": 0, "creates": 0, "reuses": 0,
                       "lamp_writes": 0, "skipped": 0, "repaints": 0, "stale_paint": 0,
-                      "pose_rows": 0, "pose_changed": 0, "pose_skipped": 0, "pose_ms": 0.0}
+                      "pose_rows": 0, "pose_changed": 0, "pose_skipped": 0, "pose_ms": 0.0, "boxes": 0,
+                      "glass_binds": 0}
         self.last_pose: dict = {}          # the newest tick's write breakdown (the host's telemetry)
         self.paint_events: list[dict] = []      # recycled slots whose colour changed (polled by the Kit host)
         self._pose_paths = None                     # the cached active list of the last pose write (cull alignment)
@@ -215,6 +245,14 @@ class VehiclePool:
         self._pose_wheels = np.zeros((0, 6), np.float64)  # this tick's (spin 4, steer 2)
         self._ids = np.zeros(0, np.int64)                 # actor ids aligned with the cache (-1 for none)
         self._path_index: dict[str, int] = {}
+        self._is_box = np.zeros(0, dtype=bool)             # box-drawn slots aligned with the cache
+        self.kind_sizes: dict[str, tuple[float, float, float]] = {}   # the hello's kind sizes (w, h, l)
+        self.rigid = RigidDrawer(stage, log=self.log)
+        self.glass = bool(glass)
+        self._glass_material: UsdShade.Material | None = None
+        self._cover_faces: dict[str, dict] = {}            # kind -> {glass mesh name: lamp-cover face indices}
+        self._cover_material: UsdShade.Material | None = None
+        self.trains = TrainPool(stage, trains_dir=trains_dir, log=self.log) if trains else None
 
         if not stage.GetPrimAtPath(self.root_path):
             UsdGeom.Xform.Define(stage, self.root_path)
@@ -230,11 +268,19 @@ class VehiclePool:
         for entry in kind_names or ():
             if isinstance(entry, Mapping):
                 name = entry.get("kind") or entry.get("name")
+                size = entry.get("size")
+                if name and isinstance(size, (list, tuple)) and len(size) >= 3:
+                    self.kind_sizes[str(name)] = (float(size[0]), float(size[1]), float(size[2]))
             else:
                 name = str(entry)
             names.append(str(name) if name is not None else "")
         self.kind_table = names
         self._check_prototypes(names)
+
+    def set_train_kinds(self, train_kinds: Sequence) -> None:
+        """Register the hello's ``train_kinds`` (the train pool's kind index -> model/box table)."""
+        if self.trains is not None:
+            self.trains.set_kinds(train_kinds)
 
     def _check_prototypes(self, names: Iterable[str]) -> None:
         for name in names:
@@ -363,6 +409,8 @@ class VehiclePool:
         if block is None:
             block = getattr(table, "block", None)
         self._write_poses(table, block, diff)
+        if self.trains is not None:
+            self.trains.update(table, diff)
         self.writer.flush()
         self.last_counts = {
             "live": self.live_count(table), "active": self.active_count, "slots": self.slot_count,
@@ -392,10 +440,11 @@ class VehiclePool:
             kind = latest.get("kind")
         if not kind:
             kind = self._kind_from_block(table, rid)
-        if not kind or self.prototype_for(str(kind)) is None:
-            self.missing_kinds.add(str(kind))
+        if not kind:
             self.stats["skipped"] += 1
             return
+        if self.prototype_for(str(kind)) is None:
+            self.missing_kinds.add(str(kind))          # no prototype layer: drawn as a box of the kind's size
         col = rec.get("col")
         paint = tuple(round(float(c), 4) for c in col[:3]) if col is not None else None
         reused = bool(self._free.get((str(kind), paint)))
@@ -410,7 +459,11 @@ class VehiclePool:
         # A rebound/reused prim must be written once, whatever its new pose is: create_vehicle resets the writer's
         # per-prim cache (and Fabric re-composes the prim after a re-attach).
         slot.written_pos = slot.written_quat = slot.written_wheels = None
-        self.writer.create_vehicle(path, str(kind))
+        if slot.box:
+            self.rigid.forget_pose(path)
+            self.writer.set_visible_many([path], True)      # through the writer: its visibility cache stays truthful
+        else:
+            self.writer.create_vehicle(path, str(kind))
         if self.stats["adds"] % 100 == 99:
             self.log(f"pool       : {self.stats['adds'] + 1} adds bound ({self.slot_count} slots, "
                      f"kind {kind} at {path})")
@@ -421,8 +474,11 @@ class VehiclePool:
                 self.paint_events.append({"path": path, "actor": rid, "old": slot.paint, "new": paint})
                 if not getattr(self.writer, "refresh_paint_on_reuse", False):
                     self.stats["stale_paint"] += 1
-            self.writer.set_displaycolor(path, col)
-            self._bind_paint_material(path, str(kind), paint)
+            if slot.box:
+                self.rigid.set_color(path, col)
+            else:
+                self.writer.set_displaycolor(path, col)
+                self._bind_paint_material(path, str(kind), paint)
         self._author_identity(path, rid, str(kind), slot.cls, rec)
         self._by_actor[rid] = slot
         self._active_dirty = True
@@ -452,19 +508,85 @@ class VehiclePool:
     def _new_slot(self, kind: str, paint: tuple | None, rid: int) -> str:
         """Create one prim of a (kind, paint) bucket, painted now (before its first composition) and hidden."""
         path = self._unique_path(rid)
-        self._slots[path] = _Slot(path=path, kind=kind, paint=paint)
+        box = self.prototype_for(kind) is None
+        self._slots[path] = _Slot(path=path, kind=kind, paint=paint, box=box)
         self._order.append(path)
         self.stats["creates"] += 1
-        self.writer.create_vehicle(path, kind)
+        if box:
+            w, h, l = self.kind_sizes.get(kind, BOX_DEFAULT_SIZE)
+            self.rigid.define_box(path, (w, h, l), 0.5 * h, paint if paint is not None else BOX_COLOR)
+            self.stats["boxes"] += 1
+        else:
+            self.writer.create_vehicle(path, kind)
+            if self.glass:
+                self._bind_glass(path, kind)
         # The class is a property of the kind, so the label is authored before the prim's first composition (the same
         # rule as the paint: S3 measured that an attribute change after a prim's first draw does not refresh in RTX,
         # and a semantic label authored only on a pooled prim's first use is the label path most exposed to it).
         self._author_semantics(path, self.class_for_kind(kind))
-        if paint is not None:
+        if paint is not None and not box:
             self.writer.set_displaycolor(path, list(paint))
             self._bind_paint_material(path, kind, paint)
         self.writer.remove(path)                  # hidden until an actor takes it
         return path
+
+    def _bind_glass(self, path: str, kind: str) -> None:
+        """Re-bind the prototype's Glass meshes to the opaque dark glossy material (Unreal's M_client_glass), except their
+        lamp-cover faces, which a ``LampCovers`` subset binds to a cutout (fully transparent) material."""
+        glass = self.stage.GetPrimAtPath(f"{path}/Glass")
+        if not glass:
+            return
+        if self._glass_material is None:
+            self._glass_material = self._define_glass_material()
+        covers = self.lamp_cover_faces(kind)
+        for mesh in glass.GetChildren():
+            api = UsdShade.MaterialBindingAPI.Apply(mesh)
+            api.Bind(self._glass_material)
+            faces = covers.get(mesh.GetName())
+            if faces is not None and len(faces):
+                if self._cover_material is None:
+                    self._cover_material = self._define_cover_material()
+                subset = api.CreateMaterialBindSubset("LampCovers", faces, UsdGeom.Tokens.face)
+                UsdShade.MaterialBindingAPI.Apply(subset.GetPrim()).Bind(self._cover_material)
+                api.SetMaterialBindSubsetsFamilyType(UsdGeom.Tokens.nonOverlapping)
+            self.stats["glass_binds"] += 1
+
+    def lamp_cover_faces(self, kind: str) -> dict:
+        """`lamp_cover_faces` of the kind's prototype layer, computed once per kind."""
+        cached = self._cover_faces.get(kind)
+        if cached is None:
+            asset = self.prototype_for(kind)
+            proto = Usd.Stage.Open(str(asset)) if asset is not None else None
+            cached = lamp_cover_faces(proto.GetDefaultPrim()) if proto is not None else {}
+            self._cover_faces[kind] = cached
+        return cached
+
+    def _define_glass_material(self) -> UsdShade.Material:
+        """One shared UsdPreviewSurface: opaque, near-black, glossy (make_materials.py `glass`: 0.012/0.015/0.018, 0.04)."""
+        material = UsdShade.Material.Define(self.stage, GLASS_MATERIAL)
+        shader = UsdShade.Shader.Define(self.stage, f"{GLASS_MATERIAL}/PreviewSurface")
+        shader.CreateIdAttr("UsdPreviewSurface")
+        shader.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*GLASS_BASE_COLOR))
+        shader.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(GLASS_ROUGHNESS)
+        shader.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(0.0)
+        shader.CreateInput("opacity", Sdf.ValueTypeNames.Float).Set(1.0)
+        shader.CreateInput("useSpecularWorkflow", Sdf.ValueTypeNames.Int).Set(0)
+        shader.CreateOutput("surface", Sdf.ValueTypeNames.Token)
+        material.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
+        return material
+
+    def _define_cover_material(self) -> UsdShade.Material:
+        """One shared cutout UsdPreviewSurface (opacity 0 under an opacity threshold): the lamp covers draw nothing, so
+        the lens behind is seen directly. A translucent cover (the prototype's own 0.3 glass) puts the lens behind RTX's
+        temporally accumulated translucency: a lamp change then takes several frames to settle (measured)."""
+        material = UsdShade.Material.Define(self.stage, LAMP_COVER_MATERIAL)
+        shader = UsdShade.Shader.Define(self.stage, f"{LAMP_COVER_MATERIAL}/PreviewSurface")
+        shader.CreateIdAttr("UsdPreviewSurface")
+        shader.CreateInput("opacity", Sdf.ValueTypeNames.Float).Set(0.0)
+        shader.CreateInput("opacityThreshold", Sdf.ValueTypeNames.Float).Set(0.5)
+        shader.CreateOutput("surface", Sdf.ValueTypeNames.Token)
+        material.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
+        return material
 
     def _unique_path(self, rid: int) -> str:
         base = f"{self.root_path}/V{rid}"
@@ -571,6 +693,7 @@ class VehiclePool:
                 written_wheels[i] = s.written_wheels
             if s.wheels is not None:
                 wheels[i] = s.wheels
+        self._is_box = np.fromiter((s.box for s in slots), dtype=bool, count=n)
         self._active_cache = slots
         self._base_pos, self._base_quat = base_pos, base_quat
         self._written_pos, self._written_quat, self._written_wheels = written_pos, written_quat, written_wheels
@@ -607,6 +730,10 @@ class VehiclePool:
             spin[hit] = np.repeat(np.asarray(rows["spin"][src], np.float64)[:, None], 4, axis=1)
             steer[hit] = np.repeat(np.asarray(rows["steer"][src], np.float64)[:, None], FRONT_WHEELS, axis=1)
             masks[hit] = np.asarray(rows["lamps"][src], np.int64)
+        box = self._is_box
+        if box.any():                                    # a box has no wheels: nothing to compare or write
+            spin[box] = 0.0
+            steer[box] = 0.0
 
         self._pose_paths = active                        # the cull's alignment key: the cached list, by identity
         self._pose_pos, self._pose_quat = pos, quat
@@ -636,8 +763,14 @@ class VehiclePool:
         idx = np.nonzero(changed)[0]
         t_filter = time.perf_counter()
         if len(idx):
-            self.writer.set_vehicle_poses([active[j].path for j in idx], pos[idx], quat[idx], spin[idx],
-                                          steer[idx])
+            on_box = self._is_box[idx]
+            veh = idx[~on_box]
+            if len(veh):
+                self.writer.set_vehicle_poses([active[j].path for j in veh], pos[veh], quat[veh], spin[veh],
+                                              steer[veh])
+            boxes = idx[on_box]
+            if len(boxes):
+                self.rigid.set_poses([active[j].path for j in boxes], pos[boxes], quat[boxes])
             self._written_pos[idx] = pos[idx]
             self._written_quat[idx] = quat[idx]
             self._written_wheels[idx] = np.concatenate([spin[idx], steer[idx]], axis=1)
@@ -653,12 +786,15 @@ class VehiclePool:
         t_slots = t_write                                 # no per-slot pose loop: the arrays are the cull's input
 
         t = float(getattr(diff, "timestamp", 0.0) or 0.0)
-        for j, slot in enumerate(active):
-            mask = self._flash(int(masks[j]) & 0xFF, t)
-            if mask != slot.lamps:
-                self.writer.set_lamps(slot.path, mask)
-                slot.lamps = mask
-                self.stats["lamp_writes"] += 1
+        with Sdf.ChangeBlock():                             # one change notice for every lamp written this tick
+            for j, slot in enumerate(active):
+                if slot.box:
+                    continue                                # a box has no lamp prims
+                mask = self._flash(int(masks[j]) & 0xFF, t)
+                if mask != slot.lamps:
+                    self.writer.set_lamps(slot.path, mask)
+                    slot.lamps = mask
+                    self.stats["lamp_writes"] += 1
         t_end = time.perf_counter()
 
         rows_visible = int(visible_mask.sum())
@@ -691,7 +827,14 @@ class VehiclePool:
         pos = np.array([s.pos for _i, s in rows], dtype=np.float64).reshape(-1, 3)
         quat = np.array([s.quat for _i, s in rows], dtype=np.float64).reshape(-1, 4)
         wheels = np.array([s.wheels or (0.0,) * 6 for _i, s in rows], dtype=np.float64).reshape(-1, 6)
-        self.writer.set_vehicle_poses([s.path for _i, s in rows], pos, quat, wheels[:, :4], wheels[:, 4:])
+        on_box = [s.box for _i, s in rows]
+        veh = [k for k, b in enumerate(on_box) if not b]
+        if veh:
+            self.writer.set_vehicle_poses([rows[k][1].path for k in veh], pos[veh], quat[veh], wheels[veh][:, :4],
+                                          wheels[veh][:, 4:])
+        boxes = [k for k, b in enumerate(on_box) if b]
+        if boxes:
+            self.rigid.set_poses([rows[k][1].path for k in boxes], pos[boxes], quat[boxes])
         for k, (i, slot) in enumerate(rows):
             wp = tuple(float(v) for v in pos[k])
             wq = tuple(float(v) for v in quat[k])
@@ -707,16 +850,17 @@ class VehiclePool:
     def _flash(self, mask: int, t: float) -> int:
         """Blinkers flash at 1.5 Hz and sirens alternate red/blue at 2.3 Hz on the simulation clock.
 
-        The clock is the pool's, as client/src/sim/fleet24.js does (`step(0.5, fract(t*1.5))`, `fract(t*2.3)`), so the
-        pooled lamp state stays a pure function of the state's timestamp. The ATRK byte has one siren bit; the pool
-        turns it into the internal red/blue phase bits the writer reads.
+        The clock is the pool's, as client/src/sim/fleet24.js does (`step(0.5, fract(t*1.5))`, `fract(t*2.3)`) and
+        Unreal's M_client_lamp does (blink = step(0.5, frac(T*1.5)); red siren = step(0.5, frac(T*2.3)), blue the
+        rest), so the pooled lamp state stays a pure function of the state's timestamp. The ATRK byte has one siren
+        bit; the pool turns it into the internal red/blue phase bits the writer reads.
         """
         if self.flash and mask & (LAMP_BLINKL | LAMP_BLINKR):
-            if int(t * 1.5) % 2 == 0:
+            if (t * 1.5) % 1.0 < 0.5:
                 mask &= ~(LAMP_BLINKL | LAMP_BLINKR)
         if mask & LAMP_SIREN:
             mask &= ~LAMP_SIREN
-            mask |= LAMP_SIREN_RED if int(t * 2.3) % 2 == 0 else LAMP_SIREN_BLUE
+            mask |= LAMP_SIREN_RED if (t * 2.3) % 1.0 >= 0.5 else LAMP_SIREN_BLUE
         return mask
 
 
@@ -729,7 +873,10 @@ class VehiclePool:
         entry = self.kind_entries.get(kind) or {}
         bbox = entry.get("bbox") or {}
         mn, mx = bbox.get("min"), bbox.get("max")
-        if mn is not None and mx is not None:
+        if self.prototype_for(kind) is None:        # a box kind: the hello's size, whatever the manifest says
+            w, h, l = self.kind_sizes.get(kind, BOX_DEFAULT_SIZE)
+            centre, radius = np.array([0.0, h * 0.5, 0.0]), 0.5 * float(np.sqrt(w * w + h * h + l * l))
+        elif mn is not None and mx is not None:
             mn = np.asarray(mn, dtype=np.float64)
             mx = np.asarray(mx, dtype=np.float64)
             centre, radius = (mn + mx) * 0.5, float(np.linalg.norm(mx - mn) * 0.5)
@@ -827,6 +974,51 @@ def _ensure_api(prim: Usd.Prim, api: str) -> bool:
     op.prependedItems = [str(x) for x in op.prependedItems] + [api]
     spec.SetInfo("apiSchemas", op)
     return True
+
+
+def lamp_cover_faces(root: Usd.Prim) -> dict:
+    """{glass mesh name: Vt.IntArray of its faces lying over a lamp lens} of a vehicle prototype (its root prim): a
+    face whose centroid is within LAMP_COVER_M of a lens point (vertex or face centroid) of any ``Lamps/*`` mesh."""
+    out: dict = {}
+    lamps = root.GetChild("Lamps") if root else None
+    glass = root.GetChild("Glass") if root else None
+    lens = [_face_points(m) for m in (lamps.GetChildren() if lamps else ()) if m.IsA(UsdGeom.Mesh)]
+    if not lens or not glass:
+        return out
+    lens_pts = np.unique(np.round(np.concatenate([np.concatenate([p, c]) for p, c in lens]), 2), axis=0)  # 1 cm grid
+    if not len(lens_pts):
+        return out
+    lo, hi = lens_pts.min(axis=0) - LAMP_COVER_M, lens_pts.max(axis=0) + LAMP_COVER_M
+    l2 = (lens_pts ** 2).sum(axis=1)
+    for mesh in glass.GetChildren():
+        if not mesh.IsA(UsdGeom.Mesh):
+            continue
+        _pts, centroids = _face_points(mesh)
+        near = np.zeros(len(centroids), dtype=bool)
+        todo = np.nonzero(((centroids >= lo) & (centroids <= hi)).all(axis=1))[0]
+        for start in range(0, len(todo), 1024):
+            rows = todo[start:start + 1024]
+            c = centroids[rows]
+            d2 = ((c ** 2).sum(axis=1)[:, None] + l2[None, :] - 2.0 * (c @ lens_pts.T)).min(axis=1)
+            near[rows] = d2 <= LAMP_COVER_M ** 2
+        if near.any():
+            out[mesh.GetName()] = Vt.IntArray([int(i) for i in np.nonzero(near)[0]])
+    return out
+
+
+def _face_points(prim: Usd.Prim) -> tuple[np.ndarray, np.ndarray]:
+    """A mesh's points and per-face centroids (polygons of any size), in its stage's world frame (the prototype frame)."""
+    mesh = UsdGeom.Mesh(prim)
+    pts = np.asarray(mesh.GetPointsAttr().Get() or [], dtype=np.float64).reshape(-1, 3)
+    counts = np.asarray(mesh.GetFaceVertexCountsAttr().Get() or [], dtype=np.int64)
+    idx = np.asarray(mesh.GetFaceVertexIndicesAttr().Get() or [], dtype=np.int64)
+    m = np.array(UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default()), dtype=np.float64)
+    pts = pts @ m[:3, :3] + m[3, :3]
+    if not len(counts) or not len(pts):
+        return pts, np.zeros((0, 3))
+    starts = np.concatenate([[0], np.cumsum(counts)[:-1]])
+    centroids = np.add.reduceat(pts[idx], starts, axis=0) / counts[:, None]
+    return pts, centroids
 
 
 def _rotate(q: np.ndarray, v: np.ndarray) -> np.ndarray:

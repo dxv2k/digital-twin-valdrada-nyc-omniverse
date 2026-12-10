@@ -289,7 +289,7 @@ def main(argv=None) -> int:
         checks.append((name, bool(ok), detail))
         print(f"  [{'PASS' if ok else 'FAIL'}] {name}" + (f" — {detail}" if detail else ""), flush=True)
 
-    import valdrada
+    import spatialtwin
 
     def run_cases(disabled: bool) -> bool:
         label = "VALDRADA_GROUND_CLASSES=0" if disabled else "fill on"
@@ -304,11 +304,11 @@ def main(argv=None) -> int:
                     print(f"FATAL: the core exited ({proc.returncode}); log tail:\n{tail(log_path)}", file=sys.stderr)
                     return False
                 try:
-                    api = valdrada.Client(args.host, args.port, timeout=3.0)
+                    api = spatialtwin.Client(args.host, args.port, timeout=3.0)
                     api.set_timeout(600.0)
                     world = api.get_world()
                     break
-                except (ConnectionError, TimeoutError, OSError, valdrada.ValdradaError):
+                except (ConnectionError, TimeoutError, OSError, spatialtwin.SpatialTwinError):
                     if api is not None:
                         api.close()
                         api = None
@@ -318,7 +318,7 @@ def main(argv=None) -> int:
                 return False
             print(f"\n=== {label}: core {args.host}:{args.port}, API {api.get_server_version()} ===")
 
-            world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+            world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
             m = world.get_map()
             here = m.geolocation_to_location(40.80955, -73.95905)
             pts = m.get_spawn_points(center=here, radius=60.0, spacing=20.0)
@@ -337,9 +337,9 @@ def main(argv=None) -> int:
             cam_bp.set_attribute("image_size_x", WIDTH)
             cam_bp.set_attribute("image_size_y", HEIGHT)
             cam_bp.set_attribute("fov", HORIZONTAL_FOV)
-            cam_pose = valdrada.Transform(
-                valdrada.Location(anchor.x, anchor.y, ground_y + HEIGHT_ABOVE_GROUND),
-                valdrada.Rotation(pitch=-89.5, yaw=0.0))
+            cam_pose = spatialtwin.Transform(
+                spatialtwin.Location(anchor.x, anchor.y, ground_y + HEIGHT_ABOVE_GROUND),
+                spatialtwin.Rotation(pitch=-89.5, yaw=0.0))
             cam = world.spawn_actor(cam_bp, cam_pose)
             sink = SemanticSink()
             listening = False

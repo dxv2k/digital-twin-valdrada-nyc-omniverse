@@ -44,8 +44,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
 sys.path.insert(0, str(REPO / "PythonAPI"))          # as PythonAPI/examples/quickstart.py does
 
-import valdrada  # noqa: E402
-from valdrada.png import write_png  # noqa: E402
+import spatialtwin  # noqa: E402
+from spatialtwin.png import write_png  # noqa: E402
 
 IMAGE = "valdrada-omniverse:4.5.0"
 # a Kit/Isaac container: by image, or by our own names. (An unanchored substring match would catch e.g. `es3-nvme`.)
@@ -204,13 +204,13 @@ class Collector:
 
     def _decode(self, sid: int, data) -> None:
         try:
-            if isinstance(data, valdrada.SemanticSegmentationImage):
+            if isinstance(data, spatialtwin.SemanticSegmentationImage):
                 arr = np.frombuffer(data.raw_data, dtype=np.uint8).reshape(data.height, data.width)
                 self.first_np[sid] = {"class_u8": arr.copy()}
-            elif isinstance(data, valdrada.DepthImage):
+            elif isinstance(data, spatialtwin.DepthImage):
                 arr = np.frombuffer(data.raw_data, dtype="<f4").reshape(data.height, data.width)
                 self.first_np[sid] = {"depth": arr.copy(), "depth_max": float(data.depth_max)}
-            elif isinstance(data, valdrada.Image):
+            elif isinstance(data, spatialtwin.Image):
                 arr = np.frombuffer(data.raw_data, dtype=np.uint8).reshape(data.height, data.width, 4)
                 self.first_np[sid] = {"rgba": arr.copy()}
         except Exception as exc:                               # noqa: BLE001 - reported by the checks
@@ -304,11 +304,11 @@ def main(argv=None) -> int:
                 log(f"FATAL: the core exited (code {core.returncode}); log tail:\n{_tail(core_log)}")
                 return 2
             try:
-                api = valdrada.Client("127.0.0.1", args.port, timeout=3.0)
+                api = spatialtwin.Client("127.0.0.1", args.port, timeout=3.0)
                 api.set_timeout(600.0)
                 world = api.get_world()
                 break
-            except (ConnectionError, TimeoutError, OSError, valdrada.ValdradaError):
+            except (ConnectionError, TimeoutError, OSError, spatialtwin.SpatialTwinError):
                 if api is not None:
                     api.close()
                     api = None
@@ -351,13 +351,13 @@ def main(argv=None) -> int:
         log(f"renderer   : {json.dumps(renderer_info)} (after {time.monotonic() - t_wait:.0f} s)")
 
         # ---- synchronous mode and the spectator at W 120th St & Amsterdam Ave
-        settings = valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05)
+        settings = spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05)
         frame0 = world.apply_settings(settings)
         m = world.get_map()
         here = m.geolocation_to_location(40.80955, -73.95905)
         spec = world.get_spectator()
-        spec.set_transform(valdrada.Transform(valdrada.Location(here.x, here.y, here.z + 40.0),
-                                             valdrada.Rotation(pitch=-45, yaw=45)))
+        spec.set_transform(spatialtwin.Transform(spatialtwin.Location(here.x, here.y, here.z + 40.0),
+                                             spatialtwin.Rotation(pitch=-45, yaw=45)))
         log(f"spectator  : API ({here.x:.2f}, {here.y:.2f}, {here.z:.2f} + 40 m up, pitch -45); "
             f"apply_settings frame {frame0}")
 
@@ -370,7 +370,7 @@ def main(argv=None) -> int:
             return 2
         veh = world.spawn_actor(bp, pts[0])
         veh.set_autopilot(True)
-        cam_pose = valdrada.Transform(valdrada.Location(2.2, 0.0, 1.6), valdrada.Rotation(pitch=-10))
+        cam_pose = spatialtwin.Transform(spatialtwin.Location(2.2, 0.0, 1.6), spatialtwin.Rotation(pitch=-10))
         sensors = {}
         collector = Collector()
         for type_id, key in (("sensor.camera.rgb", "rgb"),

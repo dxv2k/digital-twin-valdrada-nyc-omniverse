@@ -343,7 +343,7 @@ def main(argv=None) -> int:
 
     try:
         # ---- wait for the core's world, with the renderer attached (it retries the connection every second)
-        import valdrada
+        import spatialtwin
         deadline = time.monotonic() + args.ready_timeout
         world = None
         while time.monotonic() < deadline:
@@ -352,11 +352,11 @@ def main(argv=None) -> int:
                       file=sys.stderr)
                 return 2
             try:
-                api = valdrada.Client(args.host, args.port, timeout=3.0)
+                api = spatialtwin.Client(args.host, args.port, timeout=3.0)
                 api.set_timeout(600.0)
                 world = api.get_world()
                 break
-            except (ConnectionError, TimeoutError, OSError, valdrada.ValdradaError):
+            except (ConnectionError, TimeoutError, OSError, spatialtwin.SpatialTwinError):
                 if api is not None:
                     api.close()
                     api = None
@@ -378,14 +378,14 @@ def main(argv=None) -> int:
               f"missing {sorted({'car', 'bus', 'truck'} - names)}" if names else "no class table")
 
         # ---- synchronous mode, the spectator at W 120th St & Amsterdam Ave
-        settings = valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05)
+        settings = spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05)
         world.apply_settings(settings)
         m = world.get_map()
         here = m.geolocation_to_location(40.80955, -73.95905)
         spec = world.get_spectator()
         spec_now = spec.get_transform()
-        spec.set_transform(valdrada.Transform(valdrada.Location(here.x, here.y, spec_now.location.z + 60.0),
-                                              valdrada.Rotation(pitch=-35, yaw=45)))
+        spec.set_transform(spatialtwin.Transform(spatialtwin.Location(here.x, here.y, spec_now.location.z + 60.0),
+                                              spatialtwin.Rotation(pitch=-35, yaw=45)))
         loaded = world.wait_until_loaded(timeout=args.load_timeout)
         check("world.wait_until_loaded returned", bool(loaded.get("loaded")), json.dumps(loaded))
 
@@ -398,7 +398,7 @@ def main(argv=None) -> int:
         arms = sorted(junction.arms, key=lambda arm: -arm.lanes)
         avenue = next((arm for arm in arms if arm.lanes >= 4), arms[0])
         north = avenue.heading if -90 < avenue.heading < 90 else _wrap_deg(avenue.heading + 180)
-        u_ave = valdrada.Vector3D(math.cos(math.radians(north)), math.sin(math.radians(north)), 0.0)
+        u_ave = spatialtwin.Vector3D(math.cos(math.radians(north)), math.sin(math.radians(north)), 0.0)
         approach = m.get_waypoint(junction.location - u_ave * 45.0, heading=north)
         if approach is None:
             raise RuntimeError("no approach lane on Amsterdam Ave 45 m south of the junction")

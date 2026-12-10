@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Six views of W 120th St & Amsterdam Ave through the Valdrada Python API — an ordinary user script.
 
-This file is the whole API surface of the showcase: it imports `valdrada` (the CARLA-modelled client in
+This file is the whole API surface of the showcase: it imports `spatialtwin` (the CARLA-modelled client in
 PythonAPI/), connects to a running core, asks for rgb / semantic / depth cameras, moves them to six poses, ticks the
 world, and writes PNGs plus one JSON per view. Nothing here knows that an Omniverse Kit process is the renderer: the
 same script runs against the three.js or Unreal backends unchanged. `showcase.py` starts the core and the renderer
@@ -40,9 +40,9 @@ import numpy as np
 REPO = Path(__file__).resolve().parent.parents[3]
 sys.path.insert(0, str(REPO / "PythonAPI"))          # as PythonAPI/examples/quickstart.py does
 
-import valdrada  # noqa: E402
-from valdrada.png import write_png  # noqa: E402
-from valdrada.util import project_point  # noqa: E402
+import spatialtwin  # noqa: E402
+from spatialtwin.png import write_png  # noqa: E402
+from spatialtwin.util import project_point  # noqa: E402
 
 LAT, LON = 40.80955, -73.95905                        # W 120th St & Amsterdam Ave
 GROUND_MAX = 200.0                                    # depth display clip (metres): white 0 m … black 200 m
@@ -56,18 +56,18 @@ def wrap(angle: float) -> float:
     return (angle + 180.0) % 360.0 - 180.0
 
 
-def unit(yaw_deg: float) -> valdrada.Vector3D:
-    return valdrada.Vector3D(math.cos(math.radians(yaw_deg)), math.sin(math.radians(yaw_deg)), 0.0)
+def unit(yaw_deg: float) -> spatialtwin.Vector3D:
+    return spatialtwin.Vector3D(math.cos(math.radians(yaw_deg)), math.sin(math.radians(yaw_deg)), 0.0)
 
 
-def look_rotation(cam: valdrada.Location, target: valdrada.Location) -> valdrada.Rotation:
+def look_rotation(cam: spatialtwin.Location, target: spatialtwin.Location) -> spatialtwin.Rotation:
     dx, dy, dz = target.x - cam.x, target.y - cam.y, target.z - cam.z
-    return valdrada.Rotation(pitch=math.degrees(math.atan2(dz, math.hypot(dx, dy))),
+    return spatialtwin.Rotation(pitch=math.degrees(math.atan2(dz, math.hypot(dx, dy))),
                              yaw=math.degrees(math.atan2(dy, dx)))
 
 
-def look_at(cam: valdrada.Location, target: valdrada.Location) -> valdrada.Transform:
-    return valdrada.Transform(cam, look_rotation(cam, target))
+def look_at(cam: spatialtwin.Location, target: spatialtwin.Location) -> spatialtwin.Transform:
+    return spatialtwin.Transform(cam, look_rotation(cam, target))
 
 
 class Collector:
@@ -81,12 +81,12 @@ class Collector:
         self.depth_max = 1000.0
 
     def __call__(self, data) -> None:
-        if isinstance(data, valdrada.DepthImage):
+        if isinstance(data, spatialtwin.DepthImage):
             plane = np.frombuffer(data.raw_data, dtype="<f4").reshape(data.height, data.width).copy()
             self.depth_max = float(getattr(data, "depth_max", 1000.0))
-        elif isinstance(data, valdrada.SemanticSegmentationImage):
+        elif isinstance(data, spatialtwin.SemanticSegmentationImage):
             plane = np.frombuffer(data.raw_data, dtype=np.uint8).reshape(data.height, data.width).copy()
-        elif isinstance(data, valdrada.Image):
+        elif isinstance(data, spatialtwin.Image):
             plane = np.frombuffer(data.raw_data, dtype=np.uint8).reshape(data.height, data.width, 4).copy()
         else:
             return
@@ -106,7 +106,7 @@ def _pct(values: list[float], q: float) -> float:
     return float(np.percentile(np.asarray(values, dtype=np.float64), q))
 
 
-def _pose_error(requested: valdrada.Transform, actual: valdrada.Transform) -> tuple[float, float]:
+def _pose_error(requested: spatialtwin.Transform, actual: spatialtwin.Transform) -> tuple[float, float]:
     dl = requested.location - actual.location
     dyaw = abs(wrap(requested.rotation.yaw - actual.rotation.yaw))
     return float(math.sqrt(dl.x * dl.x + dl.y * dl.y + dl.z * dl.z)), float(dyaw)
@@ -140,12 +140,12 @@ def main(argv=None) -> int:
 
     W, H = args.width, args.height
     started = time.time()
-    client = valdrada.Client(args.host, args.port, timeout=30.0)
+    client = spatialtwin.Client(args.host, args.port, timeout=30.0)
     client.set_timeout(900.0)
     world = client.get_world()
     server_info = client.get_server_info()
     original = world.get_settings()
-    world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+    world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
     ambient = world.set_ambient_traffic(vehicles=args.vehicles, walkers=args.walkers)
     log(f"connected  : frame {server_info.get('frame')} at {args.host}:{args.port}; ambient {ambient}")
 
@@ -156,32 +156,32 @@ def main(argv=None) -> int:
     avenue = next((arm for arm in arms if arm.lanes >= 4), arms[0])
     north = avenue.heading if -90 < avenue.heading < 90 else wrap(avenue.heading + 180.0)
     u_ave = unit(north)                                    # along the avenue, northbound
-    u_st = valdrada.Vector3D(-u_ave.y, u_ave.x, 0.0)       # across it
+    u_st = spatialtwin.Vector3D(-u_ave.y, u_ave.x, 0.0)       # across it
     J = junction.location
     log(f"junction   : {junction}; Amsterdam northbound heading {north:.1f} deg; at ({J.x:.1f}, {J.y:.1f}, {J.z:.1f})")
 
-    def at(base: valdrada.Location, du: float, ds: float, dz: float) -> valdrada.Location:
-        return valdrada.Location(base.x + u_ave.x * du + u_st.x * ds,
+    def at(base: spatialtwin.Location, du: float, ds: float, dz: float) -> spatialtwin.Location:
+        return spatialtwin.Location(base.x + u_ave.x * du + u_st.x * ds,
                                  base.y + u_ave.y * du + u_st.y * ds,
                                  base.z + dz)
 
-    def surface(loc: valdrada.Location) -> str:
+    def surface(loc: spatialtwin.Location) -> str:
         try:
             return str(m.get_surface(loc).get("kind", "?"))
         except Exception:                                  # noqa: BLE001 - diagnostics only
             return "?"
 
-    def ground_height(loc: valdrada.Location) -> float:
+    def ground_height(loc: spatialtwin.Location) -> float:
         try:
             height = m.get_surface(loc).get("height")
             return float(height) if height is not None else float(J.z)
         except Exception:                                  # noqa: BLE001 - diagnostics only
             return float(J.z)
 
-    def eye_at(du: float, ds: float, height: float) -> valdrada.Location:
+    def eye_at(du: float, ds: float, height: float) -> spatialtwin.Location:
         """A point `height` m above the simulated surface `du` along the avenue and `ds` across it."""
         flat = at(J, du, ds, 0.0)
-        return valdrada.Location(flat.x, flat.y, ground_height(flat) + height)
+        return spatialtwin.Location(flat.x, flat.y, ground_height(flat) + height)
 
     lib = world.get_blueprint_library()
     cam_blueprints = {}
@@ -234,7 +234,7 @@ def main(argv=None) -> int:
     for i, view in enumerate(poses, 1):
         cam_loc = view["pose"].location if view["pose"] is not None else street_cam
         view["index"] = i
-        view["ground"] = surface(valdrada.Location(cam_loc.x, cam_loc.y, 0.0))
+        view["ground"] = surface(spatialtwin.Location(cam_loc.x, cam_loc.y, 0.0))
 
     collector = Collector()
     sensors: dict[str, object] = {}
@@ -251,22 +251,22 @@ def main(argv=None) -> int:
     api_walkers: list[dict] = []
     for k in range(args.api_walkers):
         flat = at(J, -20.0 + 5.0 + 2.5 * k, -7.0 + ((k % 2) * 2.4 - 1.2), 0.0)
-        spawn_at = valdrada.Location(flat.x, flat.y, ground_height(flat))
+        spawn_at = spatialtwin.Location(flat.x, flat.y, ground_height(flat))
         bp = walker_bps[(k * 7) % len(walker_bps)]
-        walker = world.try_spawn_actor(bp, valdrada.Transform(spawn_at, valdrada.Rotation(yaw=north + 180.0)))
+        walker = world.try_spawn_actor(bp, spatialtwin.Transform(spawn_at, spatialtwin.Rotation(yaw=north + 180.0)))
         if walker is None:
             log(f"walker     : could not spawn at {spawn_at}; continuing with {len(api_walkers)}")
             continue
         entry = {"id": walker.id, "blueprint": bp.id, "spawn": spawn_at.to_dict(), "ai": None, "destination": None}
         try:
-            ai = world.spawn_actor(lib.find("controller.ai.walker"), valdrada.Transform(), attach_to=walker)
+            ai = world.spawn_actor(lib.find("controller.ai.walker"), spatialtwin.Transform(), attach_to=walker)
             ai.start()
             ai.set_max_speed(1.0 + 0.15 * (k % 3))
             dest_flat = at(J, -28.0 + (k % 2) * 2.0, -7.0, 0.0)
-            dest = valdrada.Location(dest_flat.x, dest_flat.y, ground_height(dest_flat))
+            dest = spatialtwin.Location(dest_flat.x, dest_flat.y, ground_height(dest_flat))
             path = ai.go_to_location(dest)
             entry.update({"ai": ai.id, "destination": dest.to_dict(), "path_points": len(path)})
-        except valdrada.ValdradaError as exc:
+        except spatialtwin.SpatialTwinError as exc:
             entry["ai_error"] = str(exc)
         api_walkers.append(entry)
         log(f"walker     : {bp.id} id {walker.id} at ({spawn_at.x:.1f}, {spawn_at.y:.1f}) -> camera")
@@ -302,9 +302,9 @@ def main(argv=None) -> int:
             if spec.get("chase"):
                 tf = taxi.get_transform()
                 fwd = tf.rotation.get_forward_vector()
-                loc = valdrada.Location(tf.location.x - fwd.x * 9.0, tf.location.y - fwd.y * 9.0,
+                loc = spatialtwin.Location(tf.location.x - fwd.x * 9.0, tf.location.y - fwd.y * 9.0,
                                         tf.location.z + 3.4)
-                pose = look_at(loc, valdrada.Location(tf.location.x, tf.location.y, tf.location.z + 1.1))
+                pose = look_at(loc, spatialtwin.Location(tf.location.x, tf.location.y, tf.location.z + 1.1))
             poses_set.append({"location": pose.location.to_dict(), "rotation": pose.rotation.to_dict()})
             for sensor in sensors.values():
                 sensor.set_transform(pose)
@@ -378,12 +378,12 @@ def main(argv=None) -> int:
         range_ = float(finite.max() - finite.min()) if finite.size else float("nan")
 
         actual = rgb_tf
-        pos_err, yaw_err = _pose_error(valdrada.Transform.from_dict(poses_set[-1]), actual)
+        pos_err, yaw_err = _pose_error(spatialtwin.Transform.from_dict(poses_set[-1]), actual)
 
         taxi_info = None
         if spec.get("chase") and taxi is not None:
             tf = taxi.get_transform()
-            centre = valdrada.Location(tf.location.x, tf.location.y, tf.location.z + 1.0)
+            centre = spatialtwin.Location(tf.location.x, tf.location.y, tf.location.z + 1.0)
             proj = project_point(centre, actual, w, h, fov)
             u = v = None
             sem_id = None
@@ -472,7 +472,7 @@ def main(argv=None) -> int:
                 spec["taxi_pre_roll_ms"] = pre_ms
                 tf = taxi.get_transform()
                 spec["taxi_start"] = tf.to_dict()
-                spec["ground"] = surface(valdrada.Location(tf.location.x, tf.location.y, 0.0))
+                spec["ground"] = surface(spatialtwin.Location(tf.location.x, tf.location.y, 0.0))
                 all_tick_ms.extend(pre_ms)
             rec = capture(i, spec)
             if spec.get("chase"):

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Tutorial 3: a taxi on autopilot, a chase camera, and 20 rgb + semantic frames on disk.
 
-The core and the renderer are already running (started in tutorial 1). From /tmp:
+The core and the renderer are already running (started in tutorial 1). From the checkout root (REPO is its path):
 
-    uv run --no-config --no-project --with numpy python \
-        /path/to/valdrada/tools/usd/omniverse/valdrada_omni/tutorial_drive_record.py
+    uv run --with-editable "$REPO/PythonAPI" --with numpy python \
+        "$REPO/tools/usd/omniverse/valdrada_omni/tutorial_drive_record.py"
 
 The script spawns `vehicle.taxi2` at a lane pose by W 120th St & Amsterdam Ave and gives it an autopilot route. An rgb
 camera and a semantic camera, both attached 6.5 m behind and 3 m above the taxi, take a capture every 0.5 s of
@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
 sys.path.insert(0, str(REPO / "PythonAPI"))
 
-import valdrada  # noqa: E402
+import spatialtwin  # noqa: E402
 
 OUT = REPO / "out/tutorial-drive-record"
 FRAMES = 20
@@ -36,15 +36,15 @@ def main() -> int:
     for sub in ("rgb", "semantic"):
         (out / sub).mkdir(parents=True, exist_ok=True)
 
-    client = valdrada.Client(args.host, args.port, timeout=30.0)
+    client = spatialtwin.Client(args.host, args.port, timeout=30.0)
     client.set_timeout(900.0)
     client.wait_for_renderer(timeout=900.0, progress=print)
     world = client.get_world()
-    world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+    world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 
     m = world.get_map()
     here = m.geolocation_to_location(40.80955, -73.95905)          # W 120th St & Amsterdam Ave
-    world.get_spectator().set_transform(valdrada.Transform(here + valdrada.Location(0, 0, 30)))
+    world.get_spectator().set_transform(spatialtwin.Transform(here + spatialtwin.Location(0, 0, 30)))
     world.wait_until_loaded(timeout=15.0)       # prompt once the renderer has settled; a fresh one is busy until its first capture
     junction = m.get_junctions(center=here, radius=60)[0]
 
@@ -67,8 +67,8 @@ def main() -> int:
             saved[folder] += 1
 
         # 6.5 m behind and 3 m above the taxi, looking slightly down (x forward, y left, z up)
-        cam = world.spawn_actor(bp, valdrada.Transform(valdrada.Location(-6.5, 0.0, 3.0),
-                                                       valdrada.Rotation(pitch=-12.0)), attach_to=taxi)
+        cam = world.spawn_actor(bp, spatialtwin.Transform(spatialtwin.Location(-6.5, 0.0, 3.0),
+                                                       spatialtwin.Rotation(pitch=-12.0)), attach_to=taxi)
         cam.listen(save)
         sensors.append(cam)
 

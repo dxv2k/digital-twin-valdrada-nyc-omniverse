@@ -239,7 +239,7 @@ for a future Replicator version, and no measurements exist for it beyond that fa
 3. **`counts.unlabeled_id_px` differs in meaning.** Unreal counts coded pixels whose code matches no road user (its
    copy pass codes only road users). Here unknown uids are those Replicator did not map; static scenery is mapped to
    instance 0 and not counted.
-4. **No `albedo`/`normal`** outputs; the hello does not claim them.
+4. **`albedo`/`normal` are served but never announced**, as Unreal's guides are (`capture.py` `GUIDES`, `docs/specs/omniverse-ue5-parity.md` row 37): the core never asks for them, a render.capture may.
 
 ## Measured (full scene, `p1a`, 1280×720, aa off, RTX 3090, 2026-12-06)
 
@@ -392,3 +392,26 @@ PYTHONPATH=<repo>/PythonAPI ~/.local/bin/uv run --no-config --no-project --with 
 tick, the product re-creation); the same-size copy (no resize masking, the cache is live across the pose changes
 between its cameras) passes the same checks with 780 rows in 2 m 36 s (about 1 s per tick). The resize cost per tick
 was not changed: keep a script's cameras one size.
+
+## Warm frames, a teleporting camera and tile products (2026-12-10, review of the parity work)
+
+Every capture group that is new, or whose camera moved more than 3 m or turned more than 10 degrees since its last
+capture, is a *cut* and renders 16 warm frames before the one it reads (Unreal's `WarmFramesOnCut`,
+`ValdradaCapture.cpp:77-88`); a group at the same pose renders one. A request's `warm` field overrides both, with or without
+`rgb` (Unreal applies it to any capture; the core never sends it). Measured at 1280x720 rgb, `rt_subframes` 2, aa off,
+RTX 3090 (`check_outputs_parity.py`, section E and the teleport loop): a capture at the same pose costs **83 ms**
+(2 renders); a cut costs **757 ms** (18 renders, 2-3 of them the exposure meter's warm passes); a loop that moves its camera
+more than 3 m before every capture (a script that places the camera from a path of far-apart points, a replay of cuts) pays
+**812 ms / 18 renders per capture** against **296 ms / 6 renders** with `warm: 1` (median of 6 captures each). Only a
+renderer-side opt-out exists: the Python API cannot send `warm`, so such a loop pays the cut every capture, as it does on
+Unreal. Camera paths that move less than 3 m a capture (`camera_path.py`, a chase camera) never cut.
+
+`--pt-warmup` renders one path-traced frame at start (a cold shader cache makes the first one take minutes while the core
+waits 180 s for a capture); it replaces the `VALDADA_PT_WARMUP` environment variable.
+
+A capture with a side above 4096 is rendered in tiles on one product of the tile size. That product (with its guide and
+instance annotators, up to ~16 GiB of GPU memory at 4096x4096) is released by the main loop after 5 s without a tiled
+capture (`Capturer.release_idle_tile_product`), so idle updates do not keep rendering it; a tiled capture that follows
+within the grace reuses it. The planes of a tiled capture are encoded and released one by one (peak host memory at
+8192x8192 is the largest plane and its blob, not the sum of all planes).
+

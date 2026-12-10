@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """One frame through the headless Omniverse renderer: one rgb camera, one semantic camera, two PNGs.
 
-This script starts nothing. The tutorial runs `tools/usd/omniverse/run_omniverse.py` (core + renderer) first, then:
+This script starts nothing. The tutorial runs `tools/usd/omniverse/run_omniverse.py` (core + renderer) first, then, from the checkout root (REPO is its path):
 
-    cd /tmp    # uv fails on the broken /media/ubuntu_data/.venv ancestor symlink from inside the repo
-    uv run --no-config --no-project --with numpy python \\
-        /path/to/valdrada/tools/usd/omniverse/valdrada_omni/tutorial_frame.py [--port 2000]
+    uv run --with-editable "$REPO/PythonAPI" --with numpy python \
+        "$REPO/tools/usd/omniverse/valdrada_omni/tutorial_frame.py" [--port 2000]
 
-It imports only `valdrada`; nothing in it knows that an Omniverse Kit container is the renderer. It connects to the
+It imports only `spatialtwin`; nothing in it knows that an Omniverse Kit container is the renderer. It connects to the
 core, asks for one `sensor.camera.rgb` and one `sensor.camera.semantic_segmentation` at the same pose (one sensor
 group, one render), ticks until both planes for the same frame arrive, and writes `<out>/rgb.png` (RGBA -> RGB) and
 `<out>/semantic.png` (class ids colourised with the server's class table).
@@ -24,7 +23,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
 sys.path.insert(0, str(REPO / "PythonAPI"))          # as PythonAPI/examples/quickstart.py does
 
-import valdrada  # noqa: E402
+import spatialtwin  # noqa: E402
 
 
 def main() -> int:
@@ -41,7 +40,7 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     started = time.time()
 
-    client = valdrada.Client(args.host, args.port, timeout=30.0)
+    client = spatialtwin.Client(args.host, args.port, timeout=30.0)
     client.set_timeout(900.0)
     client.wait_for_renderer(timeout=900.0, progress=print)
     world = client.get_world()
@@ -49,14 +48,14 @@ def main() -> int:
     print(f"connected  : core {client.get_server_version()} / client {client.get_client_version()}; "
           f"renderers {[r.get('renderer') for r in renderers]}", flush=True)
 
-    world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+    world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 
     m = world.get_map()
     here = m.geolocation_to_location(40.80955, -73.95905)          # W 120th St & Amsterdam Ave
     junction = m.get_junctions(center=here, radius=60)[0]
     j = junction.location
-    pose = valdrada.Transform(valdrada.Location(j.x - 30.0, j.y - 30.0, j.z + 18.0),
-                              valdrada.Rotation(pitch=-20.0, yaw=45.0))
+    pose = spatialtwin.Transform(spatialtwin.Location(j.x - 30.0, j.y - 30.0, j.z + 18.0),
+                              spatialtwin.Rotation(pitch=-20.0, yaw=45.0))
     world.get_spectator().set_transform(pose)                      # streams the tiles near the camera
     loaded = world.wait_until_loaded(timeout=15.0)   # prompt once the renderer has settled; a fresh one is busy until its first capture
     print(f"loaded     : {loaded.get('loaded')} around junction {junction.id} at "

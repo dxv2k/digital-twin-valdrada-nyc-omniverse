@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Tutorial 1: one rgb frame of W 120th St & Amsterdam Ave, through the Python API only.
 
-The tutorial starts the core and the renderer first (`tools/usd/omniverse/run_omniverse.py`). Then, from /tmp (uv fails
-on the checkout's .venv symlink):
+The tutorial starts the core and the renderer first (`tools/usd/omniverse/run_omniverse.py`). Then, from the checkout root (REPO is its path):
 
-    uv run --no-config --no-project --with numpy python \
-        /path/to/valdrada/tools/usd/omniverse/valdrada_omni/tutorial_first_frame.py [--port 2000]
+    uv run --with-editable "$REPO/PythonAPI" --with numpy python \
+        "$REPO/tools/usd/omniverse/valdrada_omni/tutorial_first_frame.py" [--port 2000]
 
 It connects to the core (default port 2000, the launcher's), waits for the renderer to attach, moves the spectator over the
 junction, spawns one `sensor.camera.rgb`, ticks until that camera delivers the frame, waits for the tiles round it and
@@ -22,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
 sys.path.insert(0, str(REPO / "PythonAPI"))
 
-import valdrada  # noqa: E402
+import spatialtwin  # noqa: E402
 
 OUT = REPO / "out/tutorial-first-frame"
 
@@ -35,7 +34,7 @@ def main() -> int:
     out = OUT.resolve()
     out.mkdir(parents=True, exist_ok=True)
 
-    client = valdrada.Client(args.host, args.port, timeout=30.0)
+    client = spatialtwin.Client(args.host, args.port, timeout=30.0)
     client.set_timeout(900.0)                    # Kit's first capture compiles its materials: minutes, once
     renderer = client.wait_for_renderer(timeout=900.0, progress=print)   # returns at once when the launcher has finished
     world = client.get_world()
@@ -45,8 +44,8 @@ def main() -> int:
     here = m.geolocation_to_location(40.80955, -73.95905)          # W 120th St & Amsterdam Ave
     junction = m.get_junctions(center=here, radius=60)[0]
     j = junction.location
-    pose = valdrada.Transform(valdrada.Location(j.x - 30.0, j.y - 30.0, j.z + 18.0),
-                              valdrada.Rotation(pitch=-20.0, yaw=45.0))
+    pose = spatialtwin.Transform(spatialtwin.Location(j.x - 30.0, j.y - 30.0, j.z + 18.0),
+                              spatialtwin.Rotation(pitch=-20.0, yaw=45.0))
     world.get_spectator().set_transform(pose)                      # the tiles stream around the camera
 
     camera = world.spawn_actor(world.get_blueprint_library().find("sensor.camera.rgb"), pose)

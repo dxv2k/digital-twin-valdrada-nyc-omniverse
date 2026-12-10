@@ -23,19 +23,19 @@ contract (`out/usd/walkers/README.md`) is followed per tick:
 
 * root translate = the record's ``x, y, z`` (feet on the pavement, tile frame x east, y up, z south); root orient =
   ``R_y(yaw - 90 deg)`` because the model faces +X and the sim faces +Z at yaw 0;
-* the record's body scale ``sxz`` (across) and ``sy`` (height), written every tick as the root prim's
-  ``xformOp:scale = (sxz, sy, sxz)``; it overrides the layer's blueprint-default scale, so the drawn body is the
-  size the core drew in its own box (peds.js's ``build`` and ``0.92 + (slot*29 % 10)/55``). No seed-based height is
-  invented in the renderer;
+* body scale, written every tick as the root prim's uniform ``xformOp:scale = (K, K, K)``: Unreal's height rule
+  (`ValdradaCrowd.cpp` DrawWalkerBodies, crowd.js ``_heightScale``), ``K = clamp(target * (0.96 + 0.08 * hash(seed, 3))
+  / bodyHeight, 0.7, 1.1)`` with ``target`` 1.77 m (male), 1.65 m (female), 1.22 m (child) and ``seed`` the walker's skin
+  fraction. The record's ``sxz``/``sy`` do not size a Rocketbox body (they size the capsule stand-in below);
 * clip: walk while ``amp > 0.5``, idle otherwise, chosen from the walk style table (style from the walker's seed, build
   and speed as crowd.js picks it, `manifest.styles`) filtered to the walker's age class; walk clip minimises
-  ``|log(speed / (clip.speed * gait))|``, idle clip by ``floor(seed*7.13*len)``. The export holds only 100STYLE
-  ``s_*`` clips (see NOTICE.md), so the child gen2 clips ``walk_f``/``walk_m``/``idle_b`` map to
-  ``s_neutral_walk``/``s_neutral_idle``;
+  ``|log(speed / (clip.speed * gait))|``, idle clip by ``floor(seed*7.13*len)``. Above 2.6 m/s a body that has a run
+  clip (``kind == "run"``: the body's own ``runClip`` or its age's) plays it; the export's `s_rushed_run` is every body's `runClip`. The export holds only 100STYLE ``s_*`` clips (see NOTICE.md), so the child gen2 clips
+  ``walk_f``/``walk_m``/``idle_b`` map to ``s_neutral_walk``/``s_neutral_idle``;
 * one clip clock per slot, exactly crowd.js's: first sight seeds ``clock = (phase*13.7 % 1) * clip.frames``; a clip
   change or a reused slot resets to ``0`` for a walk clip or ``(variant*97.1 % 1) * clip.frames`` for an idle; each
   state adds ``dt * clip.fps * rate * (pace if walk else 1)`` with ``dt`` from the state diff, ``rate =
-  clamp(v / (clip.speed * gait), 0.5, 2.3)``, ``gait = body.hipsH / 1.05008 * sy``. The sampled phase is
+  clamp(v / (clip.speed * gait), 0.5, 2.3)``, ``gait = body.hipsH / 1.05008 * K``. The sampled phase is
   ``(clock % clip.frames) / clip.frames``; the record's ``phase`` only seeds the clock (the core's gait cycle is one
   per 1.43 m, the clips are not, so reading it as clip time would slide the feet);
 * pose = ``pose_at(clip, phase)`` (the reference sampler copied from `tools/usd/walkers_to_usd.py` / the README);
@@ -43,6 +43,11 @@ contract (`out/usd/walkers/README.md`) is followed per tick:
   joint keeps the layer's rest translation; the root joint becomes ``(0, -ground, 0)`` with the clip's interpolated
   per-body ground offset from ``clips.npz``; a ``valid == 0`` joint keeps its rest value;
 * blend to the idle pose by ``w = clamp(amp, 0, 1)`` (``w == 1`` is exactly the walk sample, ``w == 0`` exactly idle).
+
+Capsules (parity row 69). A walker whose Rocketbox layer is missing (or whose variant resolves to no body) is drawn as
+Unreal's stand-in instead of being skipped: an upright cylinder (Unreal's `BasicShapes/Cylinder`) 0.42 m x 1.72 m scaled by the record's ``sxz`` / ``sy``,
+feet at the record's point, labelled and keyed exactly like a body (``pedestrian``, ``ped:api<id>``), written by
+`rigid.RigidDrawer`; it has no skeleton.
 
 Semantics: each root gets one ``SemanticsAPI:Semantics`` instance with ``semanticType "class"`` and ``semanticData`` =
 the pedestrian class name from `tools/usd/omniverse/semantic_classes.json`, plus ``valdrada:key`` =
@@ -64,6 +69,7 @@ from pxr import Sdf, Usd, UsdGeom
 
 from .actors import API_IDS_BELOW
 from .pools import CullPolicy, _frusta, _outside_all
+from .rigid import RigidDrawer
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
@@ -80,6 +86,17 @@ WALK_AMP = 0.5                      # crowd.js `walking = amp > 0.5`
 SEMANTIC_INSTANCE = "Semantics"
 SEMANTIC_API = "SemanticsAPI:" + SEMANTIC_INSTANCE
 WALKER_TYPES = ("walker",)
+
+# Unreal's walker height rule (ValdradaCrowd.cpp DrawWalkerBodies, crowd.js TARGET_H / _heightScale): the body is drawn at
+# `clamp(target * (0.96 + 0.08 * hash(seed, 3)) / bodyHeight, 0.7, 1.1)` uniformly, target by gender and age; the
+# record's sxz/sy do NOT size a Rocketbox body (they only size the capsule stand-in).
+TARGET_H = {"m": 1.77, "f": 1.65, "child": 1.22}
+SCALE_MIN, SCALE_MAX = 0.7, 1.1
+RUN_SPEED = 2.6                     # m/s: above it a walker that has a run clip plays it (Unreal: `R.V > 2.6f && C.Anim[2]`)
+CAPSULE_BODY = "capsule"            # the pool key of a walker drawn as a capsule (no Rocketbox layer for it)
+CAPSULE_DIAMETER = 0.42             # Unreal's stand-in: a 0.42 m x 1.72 m cylinder, scaled by the record's sxz / sy
+CAPSULE_HEIGHT = 1.72
+CAPSULE_COLOR = (0.78, 0.70, 0.62)   # the stand-in's flat skin tone (Unreal draws its cylinder in the default material)
 
 
 def pose_at(clip, phase):
@@ -148,13 +165,14 @@ class _Slot:
     actor_id: int | None = None
     active: bool = False
     entry: dict | None = None
-    scale: tuple[float, float, float] = (1.0, 1.0, 1.0)   # the record's (sxz, sy, sxz), overrides the layer scale
+    scale: tuple[float, float, float] = (1.0, 1.0, 1.0)   # the drawn body scale (uniform K; a capsule's (sxz, sy, sxz))
     clip_name: str | None = None
     clip_time: float | None = None                        # the clip clock in frames (crowd.js st.tA)
     gait: dict | None = None
     pos: tuple | None = None                              # this tick's root position (cull input)
     quat: tuple | None = None                             # this tick's root rotation, xyzw
     visible: bool = True                                  # the cull visibility last authored
+    capsule: bool = False                                 # drawn as a capsule: no skeleton, written by the rigid drawer
 
 
 class WalkerPool:
@@ -165,8 +183,9 @@ class WalkerPool:
     variant_table: the hello's ``walker_variants`` (list of {index, body, age, build, ...}); ``set_variants`` does the
     same when the hello arrives.
 
-    A body with no exported layer is counted as skipped and never drawn (``missing_bodies``); a CARLA variant is always
-    substituted (`manifest.substitutions`), never referenced as a layer.
+    A body with no exported layer is drawn as a capsule (``missing_bodies`` records it; Unreal's stand-in, parity row 69),
+    labelled and keyed like any walker; a CARLA variant is always substituted (`manifest.substitutions`), never
+    referenced as a layer.
     """
 
     def __init__(self, stage: Usd.Stage, writer, walkers_dir: str | Path = "out/usd/walkers",
@@ -227,6 +246,10 @@ class WalkerPool:
             }
         self._body_index = {name: i for i, name in enumerate(self.body_names)}
         self._rest_cache: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+        self._run_clips: dict[str, dict] = {}              # age -> the first exported run clip
+        for clip in self.clips.values():
+            if clip["kind"] == "run":
+                self._run_clips.setdefault(clip["age"], clip)
 
         self.variant_table: list[dict] = []
         self.variant_pool: list[int] = []
@@ -247,6 +270,8 @@ class WalkerPool:
 
         if not stage.GetPrimAtPath(self.root_path):
             UsdGeom.Xform.Define(stage, self.root_path)
+        self.rigid = RigidDrawer(stage, log=self.log)
+        self.stats["capsules"] = 0
         if variant_table is not None:
             self.set_variants(variant_table)
 
@@ -430,15 +455,17 @@ class WalkerPool:
             latest = getattr(table, "latest", {}).get(rid) or {}
             variant = latest.get("variant")
         entry, idx, substituted = self.body_for_variant(variant, rid)
-        if entry is None:
+        layer = None
+        if entry is not None:
+            body = str(entry.get("body") or "")
+            layer = Path(str(entry.get("layer") or (body + ".usda"))).stem
+            if not self._layer_available(layer):
+                self.missing_bodies.add(layer)
+                layer = None
+        else:
             self.missing_bodies.add(str(variant))
-            self.stats["skipped"] += 1
-            return
-        body = str(entry.get("body") or "")
-        layer = Path(str(entry.get("layer") or (body + ".usda"))).stem
-        if layer not in self.rb27_layer_stems or not (self.walkers_dir / (layer + ".usda")).exists():
-            self.missing_bodies.add(layer)
-            self.stats["skipped"] += 1
+        if layer is None:
+            self._add_capsule(rid, table)              # still drawn, labelled and keyed (parity row 69)
             return
         if substituted:
             self.carla_substituted += 1
@@ -447,19 +474,47 @@ class WalkerPool:
         slot = self._slots[path]
         slot.actor_id, slot.active, slot.entry = rid, True, entry
         latest = (getattr(table, "latest", {}) or {}).get(rid) or {}
-        sxz, sy = self._record_scale(latest, float(entry.get("scale") or 1.0))
-        slot.scale = (sxz, sy, sxz)
+        k = self._body_scale(entry, self._skin_of(latest.get("variant", variant), rid))
+        slot.scale = (k, k, k)
         self.writer.create_walker(path, layer)
         self.writer.set_walker_scales([path], [slot.scale])
         self._author_identity(path, rid)
         self._by_actor[rid] = slot
         self.stats["adds"] += 1
 
+    def _layer_available(self, layer: str) -> bool:
+        """True when the Rocketbox layer is one of the exported bodies and its file exists."""
+        return layer in self.rb27_layer_stems and (self.walkers_dir / (layer + ".usda")).exists()
+
+    def _add_capsule(self, rid: int, table) -> None:
+        """Draw a walker whose body layer is missing as Unreal's cylinder stand-in: labelled class 23 and keyed."""
+        path = self._acquire(CAPSULE_BODY, rid)
+        slot = self._slots[path]
+        slot.actor_id, slot.active, slot.entry, slot.capsule = rid, True, None, True
+        slot.visible = True
+        latest = (getattr(table, "latest", {}) or {}).get(rid) or {}
+        sxz, sy = self._capsule_scale(None, latest)
+        slot.scale = (sxz, sy, sxz)
+        radius, height = 0.5 * CAPSULE_DIAMETER * sxz, CAPSULE_HEIGHT * sy
+        if self.rigid.has(path):
+            self.rigid.resize_cylinder(path, radius, height)
+            self.rigid.forget_pose(path)
+            self.rigid.show(path)
+        else:
+            self.rigid.define_cylinder(path, radius, height, CAPSULE_COLOR)
+        self._author_identity(path, rid)
+        self._by_actor[rid] = slot
+        self.stats["adds"] += 1
+        self.stats["capsules"] += 1
+
     def _remove(self, rid: int) -> None:
         slot = self._by_actor.pop(rid, None)
         if slot is None:
             return
-        self.writer.remove(slot.path)
+        if slot.capsule:
+            self.rigid.hide(slot.path)
+        else:
+            self.writer.remove(slot.path)
         slot.active, slot.actor_id, slot.gait = False, None, None
         slot.clip_name, slot.clip_time = None, None
         self._free.setdefault(slot.body, []).append(slot.path)
@@ -474,7 +529,7 @@ class WalkerPool:
             self.stats["reuses"] += 1
             return path
         path = self._unique_path(rid)
-        self._slots[path] = _Slot(path=path, body=body)
+        self._slots[path] = _Slot(path=path, body=body, capsule=(body == CAPSULE_BODY))
         self._order.append(path)
         self.stats["creates"] += 1
         return path
@@ -504,24 +559,46 @@ class WalkerPool:
 
     # ---------------------------------------------------------------- gait
     @staticmethod
-    def _record_scale(rec: Mapping | None, default: float = 1.0) -> tuple[float, float, float]:
-        """The record's body scale (sxz across, sy height) clamped to a sane range; `default` when absent.
+    def _skin_of(variant, actor_id: int) -> float:
+        """The walker's crowd seed: its add record's skin fraction, else Unreal's `Hash(Id, 1)`."""
+        return _js_hash(int(actor_id), 1) if variant is None else _skin_fraction(variant)
 
-        peds.js writes the instance matrix scale ``(build, 0.92 + (slot*29 % 10)/55, build)``; the core's recorder
-        decomposes it into the 44-byte record's ``sxz`` and ``sy`` (core/tracks/recorder.mjs, docs/specs/
-        actor-tracks.md). The renderer draws the Rocketbox body at that size so it agrees with the core's box; before
-        the first record row the layer's prototype scale is the fallback.
-        """
+    @staticmethod
+    def _body_scale(entry: Mapping, skin: float) -> float:
+        """Unreal's uniform body scale (ValdradaCrowd.cpp DrawWalkerBodies, crowd.js `_heightScale`): ``K = Scale * Hs``,
+        ``Hs = clamp(target * (0.96 + 0.08 * hash(seed, 3)) / (Height * Scale), 0.7, 1.1)`` with the target height of the
+        walker's gender (the child's if it is a child). ``Scale`` is the variant's own scale (`variantScale`, 1 for every
+        Rocketbox body; the manifest's `scale` is the exporter's blueprint default, not the variant's) and ``Height``
+        the body's raw height (`bodyHeight`)."""
+        key = "child" if entry.get("age") == "child" else ("f" if entry.get("gender") == "f" else "m")
+        target = TARGET_H[key] * (0.96 + 0.08 * _js_hash(int(skin * 1e6), 3))
+        vscale = float(entry.get("variantScale") or 1.0)
+        height = float(entry.get("bodyHeight") or 0.0)
+        if height <= 0.0:                                   # an entry without the raw height: the scaled one
+            height = float(entry.get("height") or 1.75) / max(float(entry.get("scale") or 1.0), 1e-6)
+        return float(vscale * min(SCALE_MAX, max(SCALE_MIN, target / (height * vscale))))
+
+    @staticmethod
+    def _capsule_scale(row, rec: Mapping | None) -> tuple[float, float]:
+        """The stand-in's (sxz, sy): the record's body scale, 1 where it is not positive (Unreal: `Sxz > 0 ? Sxz : 1`)."""
         rec = rec or {}
 
-        def num(key):
+        def num(name: str) -> float:
             try:
-                v = float(rec.get(key, default) if rec.get(key) is not None else default)
-            except (TypeError, ValueError):
-                return default
-            return min(3.0, max(0.2, v)) if math.isfinite(v) else default
+                v = float(row[name]) if row is not None else float(rec.get(name) or 0.0)
+            except (TypeError, ValueError, KeyError):
+                return 1.0
+            return v if math.isfinite(v) and v > 0.0 else 1.0
 
         return num("sxz"), num("sy")
+
+    def _run_clip(self, entry: Mapping) -> dict | None:
+        """The body's run clip, or None (Unreal: `C.Anim[2]` is optional): its own `runClip`, else its age's."""
+        named = self.clips.get(str(entry.get("runClip") or ""))
+        if named is not None and named["kind"] == "run":
+            return named
+        age = "child" if entry.get("age") == "child" else "adult"
+        return self._run_clips.get(age)
 
     def _style_index(self, entry: Mapping, seed: float, speed: float) -> int:
         hsd = _js_hash(int(seed * 1e6), 5)
@@ -622,7 +699,7 @@ class WalkerPool:
             value = rec.get(name, default)
             return float(default if value is None else value)
 
-        variant = _skin_fraction(rec.get("variant", 0.5))
+        variant = self._skin_of(rec.get("variant"), slot.actor_id if slot.actor_id is not None else 0)
         speed = max(0.0, val("v", rec.get("speed", 0.0)))
         amp = min(1.0, max(0.0, float(row["amp"]) / 255.0)) if row is not None \
             else min(1.0, max(0.0, val("amp", 1.0)))
@@ -630,14 +707,18 @@ class WalkerPool:
         if not math.isfinite(pace) or pace <= 0.0:
             pace = 1.0
         seed_phase = val("phase", 0.0) % 1.0
-        prototype = float(entry.get("scale") or 1.0)      # the layer's own scale, until the record sends one
-        sxz = min(3.0, max(0.2, val("sxz", prototype)))
-        sy = min(3.0, max(0.2, val("sy", prototype)))
-        slot.scale = (sxz, sy, sxz)
+        k = self._body_scale(entry, variant)
+        slot.scale = (k, k, k)
+        sxz = sy = k
         walking = amp > WALK_AMP
-        gait = float(entry.get("hipsH") or REF_HIPS) / REF_HIPS * sy
+        gait = float(entry.get("hipsH") or REF_HIPS) / REF_HIPS * k
         walk_clip = self._clip_for(entry, variant, speed, True, gait)
         idle_clip = self._clip_for(entry, variant, speed, False, gait)
+        running = False
+        if walking and speed > RUN_SPEED:                  # the run past 2.6 m/s where the body has one
+            run_clip = self._run_clip(entry)
+            if run_clip is not None:
+                walk_clip, running = run_clip, True
         clip = walk_clip if walking else idle_clip
         # One clip clock per slot, crowd.js update(): first sight seeds from the record's phase; a clip change (and a
         # reused slot) restarts it, 0 for a walk clip and a seed into the idle. The record phase is NOT clip time:
@@ -648,7 +729,7 @@ class WalkerPool:
             slot.clip_time = 0.0 if walking else (variant * 97.1 % 1.0) * clip["frames"]
         slot.clip_name = clip["name"]
         rate = 1.0
-        if clip["kind"] == "walk" and clip["speed"] > 0.1:
+        if clip["kind"] in ("walk", "run") and clip["speed"] > 0.1:
             rate = float(min(2.3, max(0.5, speed / max(clip["speed"] * gait, 1e-6))))
         step = max(0.0, min(0.1, float(dt))) * clip["fps"] * rate * (pace if clip["kind"] == "walk" else 1.0)
         slot.clip_time += step
@@ -672,7 +753,7 @@ class WalkerPool:
                 "sy": float(sy), "scale": (float(sxz), float(sy), float(sxz)),
                 "clip_time": float(slot.clip_time), "clip_frames": int(clip["frames"]),
                 "clip_fps": float(clip["fps"]), "w": float(w), "hz": val("hz", 0.0),
-                "walk_clip": walk_clip["name"], "idle_clip": idle_clip["name"]}
+                "walk_clip": walk_clip["name"], "idle_clip": idle_clip["name"], "running": bool(running)}
         slot.gait = info
         return rot, trans, info
 
@@ -719,6 +800,12 @@ class WalkerPool:
             yaw = float(row["yaw"]) if row is not None else float(rec.get("yaw", 0.0) or 0.0)
             h = yaw - 0.5 * math.pi                  # the model faces +X; the sim faces +Z at yaw 0
             quat[j] = (0.0, math.sin(0.5 * h), 0.0, math.cos(0.5 * h))
+            if slot.capsule:                         # no skeleton: the stand-in is sized by the record's sxz / sy
+                sxz, sy = self._capsule_scale(row, rec)
+                if (sxz, sy, sxz) != slot.scale:
+                    slot.scale = (sxz, sy, sxz)
+                    self.rigid.resize_cylinder(slot.path, 0.5 * CAPSULE_DIAMETER * sxz, CAPSULE_HEIGHT * sy)
+                continue
             r, t, _ = self._walker_pose(slot, row, rec, dt)
             rot[j] = r
             trans[j] = t
@@ -731,9 +818,15 @@ class WalkerPool:
         self._pose_paths = paths
         self._pose_pos = pos
         self._pose_quat = quat
-        self.writer.set_root_poses(paths, pos, quat)
-        self.writer.set_walker_scales(paths, scales)
-        self.writer.set_skel(paths, rot, trans)
+        skel = [j for j, s in enumerate(active) if not s.capsule]
+        if skel:
+            skel_paths = [paths[j] for j in skel]
+            self.writer.set_root_poses(skel_paths, pos[skel], quat[skel])
+            self.writer.set_walker_scales(skel_paths, scales[skel])
+            self.writer.set_skel(skel_paths, rot[skel], trans[skel])
+        caps = [j for j, s in enumerate(active) if s.capsule]
+        if caps:
+            self.rigid.set_poses([paths[j] for j in caps], pos[caps], quat[caps])
         self.stats["writes"] = int(getattr(self.writer, "writes", 0))
 
     # ---------------------------------------------------------------- view cull

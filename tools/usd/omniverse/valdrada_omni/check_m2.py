@@ -44,9 +44,9 @@ REPO = HERE.parents[3]
 sys.path.insert(0, str(REPO / "PythonAPI"))
 sys.path.insert(0, str(HERE.parent))
 
-import valdrada  # noqa: E402
-from valdrada.util import project_bbox, project_point  # noqa: E402
-from valdrada.sensor_data import ID_INV, ID_MOD, ID_MUL  # noqa: E402
+import spatialtwin  # noqa: E402
+from spatialtwin.util import project_bbox, project_point  # noqa: E402
+from spatialtwin.sensor_data import ID_INV, ID_MOD, ID_MUL  # noqa: E402
 from valdrada_omni.check_m1 import (  # noqa: E402
     IMAGE, _container_log_tail, _container_status, _docker, _log_tail, _pct, _port_open, _start_renderer,
     _stop_process, _tail, _wait_kit_slot, log,
@@ -66,19 +66,19 @@ class M2Collector:
     def __call__(self, data) -> None:
         rec: dict = {"frame": int(data.frame), "sensor": int(data.sensor_id), "transform": data.transform,
                      "fov": float(data.fov), "width": int(data.width), "height": int(data.height), "type": data.type_id}
-        if isinstance(data, valdrada.InstanceSegmentationImage):
+        if isinstance(data, spatialtwin.InstanceSegmentationImage):
             rec["ids"] = data.instance_ids()
             rec["labels"] = list(data.labels)
             rec["camera"] = dict(data.camera or {})
             rec["raw"] = bytes(data.raw_data)
-        elif isinstance(data, valdrada.SemanticSegmentationImage):
+        elif isinstance(data, spatialtwin.SemanticSegmentationImage):
             rec["sem"] = np.frombuffer(data.raw_data, dtype=np.uint8).reshape(data.height, data.width).copy()
             rec["raw"] = bytes(data.raw_data)
-        elif isinstance(data, valdrada.DepthImage):
+        elif isinstance(data, spatialtwin.DepthImage):
             rec["depth"] = np.frombuffer(data.raw_data, dtype="<f4").reshape(data.height, data.width).copy()
-        elif isinstance(data, valdrada.Image):
+        elif isinstance(data, spatialtwin.Image):
             rec["rgb"] = np.frombuffer(data.raw_data, dtype=np.uint8).reshape(data.height, data.width, 4).copy()
-        elif isinstance(data, valdrada.BoundingBoxes):
+        elif isinstance(data, spatialtwin.BoundingBoxes):
             rec["labels"] = list(data.labels)
             rec["camera"] = dict(data.camera or {})
         else:
@@ -108,12 +108,12 @@ def _spawn_camera(world, collector: M2Collector, type_id: str, pose, fov: float 
 def _at(m, base, forward, lateral, fallback_z: float):
     """A ground location `forward` metres along and `lateral` across the avenue, from the map's own surface."""
     p = base + forward
-    loc = valdrada.Location(p.x + lateral.x, p.y + lateral.y, p.z)
+    loc = spatialtwin.Location(p.x + lateral.x, p.y + lateral.y, p.z)
     wp = m.get_waypoint(loc, heading=None, max_distance=30.0)
     if wp is not None:
-        loc = valdrada.Location(loc.x, loc.y, wp.transform.location.z)
+        loc = spatialtwin.Location(loc.x, loc.y, wp.transform.location.z)
     else:
-        loc = valdrada.Location(loc.x, loc.y, fallback_z)
+        loc = spatialtwin.Location(loc.x, loc.y, fallback_z)
     return loc
 
 
@@ -248,11 +248,11 @@ def main(argv=None) -> int:
                 log(f"FATAL: core exited (code {core.returncode}); log tail:\n{_tail(core_log)}")
                 return 2
             try:
-                api = valdrada.Client("127.0.0.1", args.port, timeout=3.0)
+                api = spatialtwin.Client("127.0.0.1", args.port, timeout=3.0)
                 api.set_timeout(900.0)
                 world = api.get_world()
                 break
-            except (ConnectionError, TimeoutError, OSError, valdrada.ValdradaError):
+            except (ConnectionError, TimeoutError, OSError, spatialtwin.SpatialTwinError):
                 if api is not None:
                     api.close()
                     api = None
@@ -269,6 +269,9 @@ def main(argv=None) -> int:
             status = _container_status(args.container)
             if status not in ("running", "created", "restarting"):
                 log(f"FATAL: renderer container is '{status}'; log tail:\n{_container_log_tail(args.container)}")
+                return 2
+            if core is not None and core.poll() is not None:
+                log(f"FATAL: the core exited (code {core.returncode}) while the renderer was loading; log tail:\n{_tail(core_log)}")
                 return 2
             try:
                 info = api.get_server_info()
@@ -294,7 +297,7 @@ def main(argv=None) -> int:
         check("hello announces rgb, semantic, depth", {"rgb", "semantic", "depth"} <= outputs, ", ".join(sorted(outputs)))
         log(f"renderer   : {json.dumps(renderer_info)} (after {time.monotonic() - t_wait:.0f} s)")
 
-        world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+        world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
         ambient = world.set_ambient_traffic(vehicles=0, walkers=0)
         log(f"ambient    : {ambient} (the six API actors are the only spawned road users)")
         m = world.get_map()
@@ -303,11 +306,11 @@ def main(argv=None) -> int:
         arms = sorted(junction.arms, key=lambda arm: -arm.lanes)
         avenue = next((arm for arm in arms if arm.lanes >= 4), arms[0])
         north = avenue.heading if -90 < avenue.heading < 90 else ((avenue.heading + 180.0) % 360.0 - 180.0)
-        u_ave = valdrada.Vector3D(math.cos(math.radians(north)), math.sin(math.radians(north)), 0.0)
-        u_st = valdrada.Vector3D(-u_ave.y, u_ave.x, 0.0)
+        u_ave = spatialtwin.Vector3D(math.cos(math.radians(north)), math.sin(math.radians(north)), 0.0)
+        u_st = spatialtwin.Vector3D(-u_ave.y, u_ave.x, 0.0)
         base = junction.location - u_ave * 42.0
-        cam_loc = valdrada.Location(base.x, base.y, base.z + 18.0)
-        cam_pose = valdrada.Transform(cam_loc, valdrada.Rotation(pitch=-50.0, yaw=north))
+        cam_loc = spatialtwin.Location(base.x, base.y, base.z + 18.0)
+        cam_pose = spatialtwin.Transform(cam_loc, spatialtwin.Rotation(pitch=-50.0, yaw=north))
         log(f"camera     : ({cam_loc.x:.2f}, {cam_loc.y:.2f}, {cam_loc.z:.2f}) yaw {north:.1f} at the junction")
         world.get_spectator().set_transform(cam_pose)
         collector = M2Collector()
@@ -331,7 +334,7 @@ def main(argv=None) -> int:
         for name, d, off in vehicle_specs:
             bp = lib.find(name)
             loc = _at(m, base, u_ave * d, u_st * off, base.z)
-            actor = world.try_spawn_actor(bp, valdrada.Transform(loc, valdrada.Rotation(yaw=north)))
+            actor = world.try_spawn_actor(bp, spatialtwin.Transform(loc, spatialtwin.Rotation(yaw=north)))
             if actor is None:
                 log(f"FATAL: could not spawn {name}")
                 return 2
@@ -340,7 +343,7 @@ def main(argv=None) -> int:
         for name, d, off in walker_specs:
             bp = lib.find(name)
             loc = _at(m, base, u_ave * d, u_st * off, base.z)
-            actor = world.try_spawn_actor(bp, valdrada.Transform(loc, valdrada.Rotation(yaw=north + 90.0)))
+            actor = world.try_spawn_actor(bp, spatialtwin.Transform(loc, spatialtwin.Rotation(yaw=north + 90.0)))
             if actor is None:
                 log(f"FATAL: could not spawn {name}")
                 return 2
@@ -494,7 +497,7 @@ def main(argv=None) -> int:
                 for u, v, d in zip(uu[good], vv[good], dd[good]):
                     c = np.array([(float(u) - cx) / fx * d, -(float(v) - cy) / fy * d, -d])
                     wpt = cpos + crot @ c
-                    api = valdrada.Location(float(wpt[0]), float(-wpt[2]), float(wpt[1]))
+                    api = spatialtwin.Location(float(wpt[0]), float(-wpt[2]), float(wpt[1]))
                     loc = inv(api)
                     total += 1
                     if (abs(loc.x - bb.location.x) <= bb.extent.x + 0.1
@@ -646,7 +649,7 @@ def main(argv=None) -> int:
                 check("same view twice: semantic agreement >= 99.95 % (renderer classes)", False,
                       "fewer than two repeat frames")
         finally:
-            world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+            world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 
         # ---- cost: the same view before/after the instance annotator
         base_step_p95 = _pct(base_step_ms, 95)

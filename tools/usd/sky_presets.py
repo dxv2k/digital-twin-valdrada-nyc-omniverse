@@ -85,14 +85,14 @@ def build(name: str, *, force: bool = False, log=print) -> dict | None:
         log(f"keep  {out.relative_to(REPO)} ({out.stat().st_size / 1e6:.1f} MB)")
         return None
     if src is None:
-        im = night_glow()
+        im = night_glow()                         # RGB; cv2 reads and writes BGR (the HDRIs below stay BGR end to end)
     else:
         raw = cv2.imread(str(src), cv2.IMREAD_UNCHANGED)
         if raw is None:
             raise SystemExit(f"cannot read {src} (download the textures bank first, see BUILDING.md)")
         im = np.minimum(cv2.resize(raw, SIZE, interpolation=cv2.INTER_AREA), CLAMP).astype(np.float32)
     OUT.mkdir(parents=True, exist_ok=True)
-    ok = cv2.imwrite(str(out), im)
+    ok = cv2.imwrite(str(out), np.ascontiguousarray(im[..., ::-1]) if src is None else im)
     if not ok:
         raise SystemExit(f"cv2.imwrite failed for {out}")
     az = brightest_azimuth(im) if src is not None else None

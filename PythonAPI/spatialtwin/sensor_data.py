@@ -202,7 +202,7 @@ class DepthImage(SensorData):
 
     def __init__(self, meta: dict, blobs):
         super().__init__(meta, blobs)
-        self.depth_max: float = float(meta.get("depth_max", 1000.0))
+        self.depth_max: float = float(meta.get("depth_max") or 1000.0)
 
     def to_numpy(self):
         np = _need_numpy("DepthImage.to_numpy")

@@ -47,7 +47,7 @@ REPO = HERE.parents[3]
 sys.path.insert(0, str(REPO / "PythonAPI"))
 sys.path.insert(0, str(HERE.parent))
 
-import valdrada  # noqa: E402
+import spatialtwin  # noqa: E402
 from valdrada_omni.check_m1 import (  # noqa: E402
     IMAGE, _container_log_tail, _container_status, _docker, _log_tail, _port_open, _start_renderer,
     _stop_process, _tail, _wait_kit_slot, log,
@@ -66,11 +66,11 @@ class Collector:
     def __call__(self, data) -> None:
         rec: dict = {"frame": int(data.frame), "sensor": int(data.sensor_id), "width": int(data.width),
                      "height": int(data.height)}
-        if isinstance(data, valdrada.InstanceSegmentationImage):
+        if isinstance(data, spatialtwin.InstanceSegmentationImage):
             rec["ids"] = data.instance_ids()
             rec["labels"] = list(data.labels)
             rec["kind"] = "instance"
-        elif isinstance(data, valdrada.BoundingBoxes):
+        elif isinstance(data, spatialtwin.BoundingBoxes):
             rec["labels"] = list(data.labels)
             rec["kind"] = "boxes"
         else:
@@ -90,7 +90,7 @@ def _percentile(values: list[float], q: float) -> float:
 def _ground(m, loc, fallback_z: float):
     wp = m.get_waypoint(loc, heading=None, max_distance=30.0)
     z = wp.transform.location.z if wp is not None else fallback_z
-    return valdrada.Location(loc.x, loc.y, z)
+    return spatialtwin.Location(loc.x, loc.y, z)
 
 
 def main(argv=None) -> int:
@@ -162,11 +162,11 @@ def main(argv=None) -> int:
                 log(f"FATAL: core exited (code {core.returncode}); log tail:\n{_tail(core_log)}")
                 return 2
             try:
-                api = valdrada.Client("127.0.0.1", args.port, timeout=3.0)
+                api = spatialtwin.Client("127.0.0.1", args.port, timeout=3.0)
                 api.set_timeout(900.0)
                 world = api.get_world()
                 break
-            except (ConnectionError, TimeoutError, OSError, valdrada.ValdradaError):
+            except (ConnectionError, TimeoutError, OSError, spatialtwin.SpatialTwinError):
                 if api is not None:
                     api.close()
                     api = None
@@ -184,6 +184,9 @@ def main(argv=None) -> int:
                 if status not in ("running", "created", "restarting"):
                     log(f"FATAL: renderer container is '{status}'; log tail:\n{_container_log_tail(args.container)}")
                     return 2
+            if core is not None and core.poll() is not None:
+                log(f"FATAL: the core exited (code {core.returncode}) while the renderer was loading; log tail:\n{_tail(core_log)}")
+                return 2
             try:
                 for entry in api.get_server_info().get("renderer") or []:
                     if entry.get("renderer") == "omniverse":
@@ -202,7 +205,7 @@ def main(argv=None) -> int:
         check("hello announces instance and labels", {"instance", "labels"} <= set(info.get("outputs") or ()),
               ", ".join(info.get("outputs") or ()))
 
-        world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+        world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
         world.set_ambient_traffic(vehicles=0, walkers=0)
         m = world.get_map()
         here = m.geolocation_to_location(40.80955, -73.95905)
@@ -210,11 +213,11 @@ def main(argv=None) -> int:
         arms = sorted(junction.arms, key=lambda arm: -arm.lanes)
         avenue = next((arm for arm in arms if arm.lanes >= 4), arms[0])
         north = avenue.heading if -90 < avenue.heading < 90 else ((avenue.heading + 180.0) % 360.0 - 180.0)
-        u_ave = valdrada.Vector3D(math.cos(math.radians(north)), math.sin(math.radians(north)), 0.0)
-        u_st = valdrada.Vector3D(-u_ave.y, u_ave.x, 0.0)
+        u_ave = spatialtwin.Vector3D(math.cos(math.radians(north)), math.sin(math.radians(north)), 0.0)
+        u_st = spatialtwin.Vector3D(-u_ave.y, u_ave.x, 0.0)
         base0 = junction.location - u_ave * 42.0
-        world.get_spectator().set_transform(valdrada.Transform(
-            valdrada.Location(base0.x, base0.y, base0.z + 18.0), valdrada.Rotation(pitch=-50.0, yaw=north)))
+        world.get_spectator().set_transform(spatialtwin.Transform(
+            spatialtwin.Location(base0.x, base0.y, base0.z + 18.0), spatialtwin.Rotation(pitch=-50.0, yaw=north)))
         loaded = world.wait_until_loaded(timeout=args.load_timeout)
         check("world.wait_until_loaded returned", bool(loaded.get("loaded")), json.dumps(loaded))
 
@@ -242,16 +245,16 @@ def main(argv=None) -> int:
             fx, fy = math.cos(math.radians(sp.rotation.yaw)), math.sin(math.radians(sp.rotation.yaw))
             lx, ly = -fy, fx
             z0 = sp.location.z
-            pose = valdrada.Transform(
-                valdrada.Location(sp.location.x + fx * (3.5 - 10.4), sp.location.y + fy * (3.5 - 10.4), z0 + 18.0),
-                valdrada.Rotation(pitch=-60.0, yaw=sp.rotation.yaw))
-            base = valdrada.Location(sp.location.x, sp.location.y, z0)
+            pose = spatialtwin.Transform(
+                spatialtwin.Location(sp.location.x + fx * (3.5 - 10.4), sp.location.y + fy * (3.5 - 10.4), z0 + 18.0),
+                spatialtwin.Rotation(pitch=-60.0, yaw=sp.rotation.yaw))
+            base = spatialtwin.Location(sp.location.x, sp.location.y, z0)
             ids = []
             gobjs = []
             for name, fwd, lat in placement:
-                loc = valdrada.Location(sp.location.x + fx * fwd + lx * lat, sp.location.y + fy * fwd + ly * lat, z0)
+                loc = spatialtwin.Location(sp.location.x + fx * fwd + lx * lat, sp.location.y + fy * fwd + ly * lat, z0)
                 yaw = sp.rotation.yaw + (90.0 if name.startswith("walker") else 0.0)
-                actor = world.try_spawn_actor(lib.find(name), valdrada.Transform(loc, valdrada.Rotation(yaw=yaw)))
+                actor = world.try_spawn_actor(lib.find(name), spatialtwin.Transform(loc, spatialtwin.Rotation(yaw=yaw)))
                 if actor is None:
                     log(f"FATAL: could not spawn {name} for group {gid}")
                     return 2
@@ -295,8 +298,8 @@ def main(argv=None) -> int:
                     if obj is walker_obj:
                         continue
                     t = obj.get_transform()
-                    obj.set_transform(valdrada.Transform(
-                        valdrada.Location(t.location.x + shift.x, t.location.y + shift.y, t.location.z), t.rotation))
+                    obj.set_transform(spatialtwin.Transform(
+                        spatialtwin.Location(t.location.x + shift.x, t.location.y + shift.y, t.location.z), t.rotation))
                 groups[1]["actors"] = groups[1]["actors"][:2]
                 log(f"cut        : tick {i}: group 1's cameras and vehicles moved {args.cut_shift:.0f} m across the avenue")
             t0 = time.perf_counter()

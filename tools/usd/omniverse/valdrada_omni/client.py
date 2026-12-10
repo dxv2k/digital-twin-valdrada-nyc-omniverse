@@ -108,7 +108,8 @@ class RendererClient:
     def __init__(self, host: str = "127.0.0.1", port: int = 2000, handlers: Mapping | Any = None, *,
                  outputs: Sequence[str] = protocol.OUTPUTS, renderer: str = protocol.RENDERER,
                  version: str = protocol.VERSION, max_size: Sequence[int] = protocol.DEFAULT_MAX_SIZE,
-                 tier: str = "high", amodal: bool = True, log: Callable[[str], None] | None = None):
+                 tier: str = "high", amodal: bool = True, log: Callable[[str], None] | None = None,
+                 gpu: str | None = None):
         self.host, self.port = host, int(port)
         self.handlers = handlers
         self.outputs = list(outputs)
@@ -117,12 +118,14 @@ class RendererClient:
         self.max_size = tuple(max_size)
         self.tier = tier
         self.amodal = bool(amodal)
+        self.gpu = gpu                                # the hello's `gpu`: the name of the GPU Kit renders on (None: omitted)
         self._log_lock = threading.Lock()
         self.log = self._make_log(log)
         self.link = Link(host, self.port, log=self.log)
         self.table = ActorTable()
         self.hello: HelloResult | None = None
         self.last_load: LoadSet | None = None
+        self._load_answered_seq: int | None = None
         self.last_error: ErrorReply | None = None
         self.stub = SolidCapture(log=self.log)
         self.stats: dict[str, int] = {"hello": 0, "load": 0, "state": 0, "capture": 0, "result": 0,
@@ -211,8 +214,9 @@ class RendererClient:
         return self.link.send({"id": self._id(), "method": method, "params": params}, blobs)
 
     def send_hello(self) -> bool:
+        self._load_answered_seq = None              # a new connection: the core's sequences start again
         params = protocol.hello_params(self.outputs, renderer=self.renderer, version=self.version,
-                                       max_size=self.max_size, tier=self.tier, amodal=self.amodal)
+                                       max_size=self.max_size, tier=self.tier, amodal=self.amodal, gpu=self.gpu)
         ok = self.send(protocol.METHOD_HELLO, params)
         self.log(f"renderer: render.hello -> {self.host}:{self.port} ({', '.join(self.outputs)}; tier {self.tier})")
         return ok
@@ -273,6 +277,10 @@ class RendererClient:
 
     def _apply_load(self, load: LoadSet, *, count: bool) -> None:
         self.last_load = load
+        # the hello carries the same load set the core sent as render.load just before it (updateLoad sends the event
+        # first): answering it again with pending 0 would overwrite the host's real answer for that sequence
+        if not count and load.seq is not None and load.seq == self._load_answered_seq:
+            return
         answer = self._call("on_load", load) if count else None
         pending, resident = 0, None
         if isinstance(answer, Mapping):
@@ -282,7 +290,23 @@ class RendererClient:
             pending = int(answer)
         if resident is None:
             resident = {"cells": len(load.cells), "chunks": len(load.chunks), "tiles": len(load.tiles)}
+        if load.seq is not None:
+            self._load_answered_seq = load.seq
         self.send(protocol.METHOD_LOADED, protocol.loaded_params(load.frame, load.seq, pending, resident))
+
+    def report_loaded(self, pending: int = 0, resident: Mapping | None = None) -> bool:
+        """Send render.loaded for the latest load set with freshly measured pending/resident.
+
+        Unreal's `ReportLoaded` re-sends while a load is still compiling (UEStreaming.cpp:354-407); a Kit host whose
+        textures/MDL assets are still loading does the same, so `world.wait_until_loaded()` sees the real count fall to
+        zero instead of the one-shot answer. The core ignores a `seq` that is not its newest load set.
+        """
+        load = self.last_load
+        if load is None:
+            return False
+        if resident is None:
+            resident = {"cells": len(load.cells), "chunks": len(load.chunks), "tiles": len(load.tiles)}
+        return self.send(protocol.METHOD_LOADED, protocol.loaded_params(load.frame, load.seq, pending, resident))
 
     def _on_state(self, state: StateEvent) -> None:
         self.stats["state"] += 1

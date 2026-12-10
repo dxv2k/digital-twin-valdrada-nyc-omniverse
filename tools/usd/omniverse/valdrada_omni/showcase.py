@@ -9,7 +9,7 @@ One command does the whole thing:
   * starts the real core on port 2012 exactly as `check_m1.py` does
     (`node tools/core/serve.mjs --start-lat 40.80955 --start-lon -73.95905 --seed 1 --idle-fps 0 --pedestrians photoreal`);
   * waits for `render.hello`, then runs `showcase_client.py` — an ordinary API user script that imports only
-    `valdrada` and numpy — as a subprocess, streaming its log;
+    `spatialtwin` and numpy — as a subprocess, streaming its log;
   * builds `out/showcase/index.html` from the script's `manifest.json` and view JSONs, then stops the container and the
     core.
 
@@ -43,7 +43,7 @@ REPO = HERE.parents[3]
 sys.path.insert(0, str(REPO / "PythonAPI"))
 sys.path.insert(0, str(HERE.parent))                 # tools/usd/omniverse: import valdrada_omni
 
-import valdrada  # noqa: E402
+import spatialtwin  # noqa: E402
 from valdrada_omni import check_m1 as m1  # noqa: E402  (the docker/core/renderer plumbers, not a second copy)
 
 
@@ -325,7 +325,7 @@ def build_html(manifest: dict, script_text: str) -> str:
         'group to six poses. Every image is a raw capture from that run.</p>',
         renderer_chips,
         '<h2>The exact API script used</h2>',
-        '<p class="lede">This is <code>showcase_client.py</code>, printed verbatim. It imports <code>valdrada</code> '
+        '<p class="lede">This is <code>showcase_client.py</code>, printed verbatim. It imports <code>spatialtwin</code> '
         '(the CARLA-modelled client in <code>PythonAPI/</code>) and numpy; it has no Omniverse import, no container '
         'path, no renderer-specific call. <code>showcase.py</code> only starts the processes and wraps this script.</p>',
         f'<pre class="script">{html.escape(script_text)}</pre>',
@@ -344,7 +344,7 @@ def build_html(manifest: dict, script_text: str) -> str:
         f'<div class="legend">{legend}</div>',
         '<h2>What is Omniverse-specific</h2>',
         '<div class="note"><b>The script is not.</b> <code>showcase_client.py</code> is an ordinary API user script: '
-        '<code>valdrada.Client</code>, <code>spawn_actor</code>, <code>sensor.listen</code>, <code>world.tick</code>, '
+        '<code>spatialtwin.Client</code>, <code>spawn_actor</code>, <code>sensor.listen</code>, <code>world.tick</code>, '
         '<code>save_to_disk</code>-style PNG writes. Swap the renderer and the same file runs.</div>',
         "<p>Behind the API call there are two processes:</p>",
         "<ul>",
@@ -487,11 +487,11 @@ def main(argv=None) -> int:
                 m1.log(f"FATAL: core exited (code {core.returncode}); log tail:\n{m1._tail(core_log)}")
                 return 2
             try:
-                api = valdrada.Client("127.0.0.1", args.port, timeout=3.0)
+                api = spatialtwin.Client("127.0.0.1", args.port, timeout=3.0)
                 api.set_timeout(900.0)
                 api.get_world()
                 break
-            except (ConnectionError, TimeoutError, OSError, valdrada.ValdradaError):
+            except (ConnectionError, TimeoutError, OSError, spatialtwin.SpatialTwinError):
                 if api is not None:
                     api.close()
                     api = None

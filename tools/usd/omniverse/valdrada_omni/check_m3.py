@@ -51,8 +51,8 @@ REPO = HERE.parents[3]
 sys.path.insert(0, str(REPO / "PythonAPI"))
 sys.path.insert(0, str(HERE.parent))
 
-import valdrada  # noqa: E402
-from valdrada.png import write_png  # noqa: E402
+import spatialtwin  # noqa: E402
+from spatialtwin.png import write_png  # noqa: E402
 from valdrada_omni.check_m1 import (  # noqa: E402
     IMAGE, _container_log_tail, _container_status, _docker, _log_tail, _pct, _port_open, _stop_process, _tail,
     _wait_kit_slot, log,
@@ -121,11 +121,11 @@ class M3Collector:
     def __call__(self, data) -> None:
         rec: dict = {"frame": int(data.frame), "sensor": int(data.sensor_id), "transform": data.transform,
                      "fov": float(data.fov), "width": int(data.width), "height": int(data.height)}
-        if isinstance(data, valdrada.SemanticSegmentationImage):
+        if isinstance(data, spatialtwin.SemanticSegmentationImage):
             rec["sem"] = np.frombuffer(data.raw_data, dtype=np.uint8).reshape(data.height, data.width).copy()
-        elif isinstance(data, valdrada.DepthImage):
+        elif isinstance(data, spatialtwin.DepthImage):
             rec["depth"] = np.frombuffer(data.raw_data, dtype="<f4").reshape(data.height, data.width).copy()
-        elif isinstance(data, valdrada.Image):
+        elif isinstance(data, spatialtwin.Image):
             rec["rgb"] = np.frombuffer(data.raw_data, dtype=np.uint8).reshape(data.height, data.width, 4).copy()
         else:
             return
@@ -203,12 +203,12 @@ def _tick(world, collector, sensor_ids: dict[str, int], dt: float | None = 0.0) 
 
 def _at(m, base, forward, lateral, fallback_z: float):
     p = base + forward
-    loc = valdrada.Location(p.x + lateral.x, p.y + lateral.y, p.z)
+    loc = spatialtwin.Location(p.x + lateral.x, p.y + lateral.y, p.z)
     wp = m.get_waypoint(loc, heading=None, max_distance=30.0)
     if wp is not None:
-        loc = valdrada.Location(loc.x, loc.y, wp.transform.location.z)
+        loc = spatialtwin.Location(loc.x, loc.y, wp.transform.location.z)
     else:
-        loc = valdrada.Location(loc.x, loc.y, fallback_z)
+        loc = spatialtwin.Location(loc.x, loc.y, fallback_z)
     return loc
 
 
@@ -240,7 +240,7 @@ def _read_report(path: Path) -> dict:
 
 
 def _start_renderer(name: str, port: int, log_path: Path, scene: str | None, renderer_args: list[str],
-                    report_dir: Path) -> None:
+                    report_dir: Path, overlay: str | None = None) -> None:
     """check_m1._start_renderer plus a writable mount for --env-report (the repository mount is read-only)."""
     _docker("rm", "-f", name, check=False)
     cmd = [
@@ -248,6 +248,7 @@ def _start_renderer(name: str, port: int, log_path: Path, scene: str | None, ren
         "--shm-size", "8g",
         "-e", "NVIDIA_DRIVER_CAPABILITIES=all", "-e", "OMNI_KIT_ACCEPT_EULA=YES", "-e", "OMNI_KIT_ALLOW_ROOT=1",
         "-v", f"{REPO}:/workspace/valdrada:ro",
+        *(["-v", f"{Path(overlay).resolve()}:/workspace/valdrada/tools/usd/omniverse/valdrada_omni:ro"] if overlay else []),
         "-v", "valdrada-omniverse_omni-cache:/opt/ov",
         "-v", f"{report_dir.resolve()}:/m3out:rw",
         "--entrypoint", "/usr/local/bin/entrypoint.sh", IMAGE,
@@ -322,13 +323,13 @@ def multiview_stage(world, collector, here, junction, args, check, data, tick_ms
                                         for n in PRESETS if n in data.get("presets", {})}}
     anchors = {"here": here, "junction": junction.location}
     for vname, (anchor, off, pitch, yaw, fov) in EXTRA_VIEWS.items():
-        pose = valdrada.Transform(anchors[anchor] + valdrada.Location(*off), valdrada.Rotation(pitch=pitch, yaw=yaw))
+        pose = spatialtwin.Transform(anchors[anchor] + spatialtwin.Location(*off), spatialtwin.Rotation(pitch=pitch, yaw=yaw))
         cam = _spawn_camera(world, collector, "rgb", pose, fov=fov)
         sid = int(cam.id)
         rows[vname] = {}
         try:
             for name in PRESETS:
-                world.set_weather(valdrada.WeatherParameters(name, 0.0))
+                world.set_weather(spatialtwin.WeatherParameters(name, 0.0))
                 meds, means, evs = [], [], []
                 for i in range(args.warmup + args.ticks):
                     out = _tick(world, collector, {"rgb": sid})
@@ -668,6 +669,9 @@ def main(argv=None) -> int:
     ap.add_argument("--dlss", type=int, choices=(0, 1, 2), default=0)
     ap.add_argument("--scene", default=None)
     ap.add_argument("--renderer-arg", action="append", default=[], help="extra kit_host argument (repeatable)")
+    ap.add_argument("--code-overlay", default=None,
+                    help="bisect control: a directory of valdrada_omni (e.g. a `git archive` of an older commit) mounted over "
+                         "the repository's in the container, so Kit runs that code against this checkout's stage and exports")
     ap.add_argument("--regressions", action=argparse.BooleanOptionalAction, default=True,
                     help="run check_m2.py (30/31) and check_m1_walkers.py (12/12) after this run")
     ap.add_argument("--regression-timeout", type=float, default=3600.0)
@@ -734,7 +738,7 @@ def main(argv=None) -> int:
         renderer_args = ["--subframes", str(args.subframes), "--aa", str(args.aa), "--dlss", str(args.dlss),
                          "--no-walkers", "--cull-distance", "120",
                          "--night-lights-flag", "/m3out/lights.flag"] + list(args.renderer_arg)
-        _start_renderer(args.container, args.port, renderer_log, scene_arg, renderer_args, OUT_REPORT)
+        _start_renderer(args.container, args.port, renderer_log, scene_arg, renderer_args, OUT_REPORT, args.code_overlay)
 
         logf = open(core_log, "w")
         env = os.environ.copy()
@@ -752,11 +756,11 @@ def main(argv=None) -> int:
                 log(f"FATAL: core exited (code {core.returncode}); log tail:\n{_tail(core_log)}")
                 return 2
             try:
-                api = valdrada.Client("127.0.0.1", args.port, timeout=3.0)
+                api = spatialtwin.Client("127.0.0.1", args.port, timeout=3.0)
                 api.set_timeout(900.0)
                 world = api.get_world()
                 break
-            except (ConnectionError, TimeoutError, OSError, valdrada.ValdradaError):
+            except (ConnectionError, TimeoutError, OSError, spatialtwin.SpatialTwinError):
                 if api is not None:
                     api.close()
                     api = None
@@ -773,6 +777,9 @@ def main(argv=None) -> int:
             status = _container_status(args.container)
             if status not in ("running", "created", "restarting"):
                 log(f"FATAL: renderer container is '{status}'; log tail:\n{_container_log_tail(args.container)}")
+                return 2
+            if core is not None and core.poll() is not None:
+                log(f"FATAL: the core exited (code {core.returncode}) while the renderer was loading; log tail:\n{_tail(core_log)}")
                 return 2
             try:
                 info = api.get_server_info()
@@ -796,7 +803,7 @@ def main(argv=None) -> int:
         outputs = set(renderer_info.get("outputs") or ())
         check("hello announces rgb, semantic, depth", {"rgb", "semantic", "depth"} <= outputs, ", ".join(sorted(outputs)))
 
-        world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+        world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
         log(f"ambient    : {world.set_ambient_traffic(vehicles=0, walkers=0)}")
         m = world.get_map()
         here = m.geolocation_to_location(40.80955, -73.95905)
@@ -804,11 +811,11 @@ def main(argv=None) -> int:
         arms = sorted(junction.arms, key=lambda arm: -arm.lanes)
         avenue = next((arm for arm in arms if arm.lanes >= 4), arms[0])
         north = avenue.heading if -90 < avenue.heading < 90 else ((avenue.heading + 180.0) % 360.0 - 180.0)
-        u_ave = valdrada.Vector3D(math.cos(math.radians(north)), math.sin(math.radians(north)), 0.0)
-        u_st = valdrada.Vector3D(-u_ave.y, u_ave.x, 0.0)
+        u_ave = spatialtwin.Vector3D(math.cos(math.radians(north)), math.sin(math.radians(north)), 0.0)
+        u_st = spatialtwin.Vector3D(-u_ave.y, u_ave.x, 0.0)
         base = junction.location - u_ave * 34.0
-        cam_loc = valdrada.Location(base.x, base.y, base.z + 5.0)
-        cam_pose = valdrada.Transform(cam_loc, valdrada.Rotation(pitch=-6.0, yaw=north))
+        cam_loc = spatialtwin.Location(base.x, base.y, base.z + 5.0)
+        cam_pose = spatialtwin.Transform(cam_loc, spatialtwin.Rotation(pitch=-6.0, yaw=north))
         log(f"camera     : ({cam_loc.x:.2f}, {cam_loc.y:.2f}, {cam_loc.z:.2f}) yaw {north:.1f} pitch -6")
         world.get_spectator().set_transform(cam_pose)
 
@@ -818,7 +825,7 @@ def main(argv=None) -> int:
                              ("vehicle.mini", 28.0, -1.0)):
             bp = lib.find(name)
             loc = _at(m, base, u_ave * d, u_st * off, base.z)
-            actor = world.try_spawn_actor(bp, valdrada.Transform(loc, valdrada.Rotation(yaw=north)))
+            actor = world.try_spawn_actor(bp, spatialtwin.Transform(loc, spatialtwin.Rotation(yaw=north)))
             if actor is None:
                 log(f"FATAL: could not spawn {name}")
                 return 2
@@ -838,7 +845,7 @@ def main(argv=None) -> int:
         # ------------------------------------------------------------ env fields + rain round-trip
         field_results = []
         for name in PRESETS:
-            world.set_weather(valdrada.WeatherParameters(name, 0.0))
+            world.set_weather(spatialtwin.WeatherParameters(name, 0.0))
             world.tick()
             world.tick()
             rep = _read_report(report_path)
@@ -853,18 +860,18 @@ def main(argv=None) -> int:
         check("env fields: four presets apply with the spec's night values",
               bool(field_results) and all(ok for _, ok, _ in field_results),
               ", ".join(f"{n}:preset={l.get('preset')},night={l.get('night')}" for n, _, l in field_results))
-        world.set_weather(valdrada.WeatherParameters("day", 0.4))
+        world.set_weather(spatialtwin.WeatherParameters("day", 0.4))
         world.tick()
         world.tick()
         rain_rep = (_read_report(report_path).get("latest") or {})
         check("env rain round-trips through render.state (0.4)",
               abs(float(rain_rep.get("rain", -1)) - 0.4) <= 1e-6, f"report rain={rain_rep.get('rain')}")
-        world.set_weather(valdrada.WeatherParameters("day", 0.0))
+        world.set_weather(spatialtwin.WeatherParameters("day", 0.0))
         world.tick()
 
         # ------------------------------------------------------------ one fixed view per preset
         def run_preset(name: str, ticks: int, warmup: int) -> list[dict]:
-            world.set_weather(valdrada.WeatherParameters(name, 0.0))
+            world.set_weather(spatialtwin.WeatherParameters(name, 0.0))
             for _ in range(warmup):
                 hold = _tick(world, collector, sids)
                 if hold is not None:
@@ -942,10 +949,10 @@ def main(argv=None) -> int:
             check("night_readability_baseline (informational; emission is Part B)", None, "missing night frames")
 
         # ------------------------------------------------------------ convergence trace, day -> night
-        world.set_weather(valdrada.WeatherParameters("day", 0.0))
+        world.set_weather(spatialtwin.WeatherParameters("day", 0.0))
         for _ in range(args.warmup):
             _tick(world, collector, sids)
-        world.set_weather(valdrada.WeatherParameters("night", 0.0))
+        world.set_weather(spatialtwin.WeatherParameters("night", 0.0))
         trace = []
         for _ in range(args.ticks):
             out = _tick(world, collector, sids)
@@ -1038,7 +1045,7 @@ def main(argv=None) -> int:
                 out["timing"] = _group_timing(world, {sids["rgb"]}) or {}
             return out
 
-        world.set_weather(valdrada.WeatherParameters("day", 0.0))
+        world.set_weather(spatialtwin.WeatherParameters("day", 0.0))
         replace_rgb(cam_pose, "manual", 0.0)
         m0a = grab(1)
         m0b = grab(1)
@@ -1114,8 +1121,8 @@ def main(argv=None) -> int:
             check("auto timing.exposure_ev tracks the meter (compensation stays 0)", False, "no frame")
 
         # ------------------------------------------------------------ per-camera EV (two independent groups)
-        dark_pose = valdrada.Transform(valdrada.Location(cam_loc.x, cam_loc.y, cam_loc.z),
-                                       valdrada.Rotation(pitch=-65.0, yaw=north))
+        dark_pose = spatialtwin.Transform(spatialtwin.Location(cam_loc.x, cam_loc.y, cam_loc.z),
+                                       spatialtwin.Rotation(pitch=-65.0, yaw=north))
         dark = _spawn_camera(world, collector, "rgb", dark_pose)
         frames = None
         first_dark = None
@@ -1159,13 +1166,13 @@ def main(argv=None) -> int:
         # ------------------------------------------------------------ rain undrawn + determinism at night
         # manual exposure: the rain identity must not be confounded by the meter still settling
         replace_rgb(cam_pose, "manual", 0.0)
-        world.set_weather(valdrada.WeatherParameters("night", 0.0))
+        world.set_weather(spatialtwin.WeatherParameters("night", 0.0))
         for _ in range(4):
             _tick(world, collector, sids)
         dry = grab(1)
         dry2 = grab(1)
         dry3 = grab(1)
-        world.set_weather(valdrada.WeatherParameters("night", 1.0))
+        world.set_weather(spatialtwin.WeatherParameters("night", 1.0))
         wet = grab(1)         # one tick after dry3: the same frame gap as the dry/dry noise pairs below
         if dry and dry2 and dry3 and wet:
             data["rain_diff"] = _diff_report(dry3["rgb"]["rgb"], wet["rgb"]["rgb"],
@@ -1189,7 +1196,7 @@ def main(argv=None) -> int:
                   f"mean {noise_mean:.3f} p99 {noise_p99:.1f}; sem_diff {rep['sem_diff_px']} px")
         else:
             check("rain is undrawn (semantic identical; RGB within the same-env frame-noise floor)", False, "no frame")
-        world.set_weather(valdrada.WeatherParameters("night", 0.0))
+        world.set_weather(spatialtwin.WeatherParameters("night", 0.0))
         _tick(world, collector, sids)
         d1 = grab(1)
         d2 = grab(1)
@@ -1212,7 +1219,7 @@ def main(argv=None) -> int:
         flag_path = OUT_REPORT / "lights.flag"
         ab: dict[str, np.ndarray] = {}
         try:
-            world.set_weather(valdrada.WeatherParameters("night", 0.0))
+            world.set_weather(spatialtwin.WeatherParameters("night", 0.0))
             for tag, state, ticks in (("off", "0", 40), ("lamps", "l", 24), ("off2", "0", 24), ("beams", "b", 24)):
                 flag_path.write_text(state)
                 for _ in range(ticks):
@@ -1230,7 +1237,7 @@ def main(argv=None) -> int:
             sem = None
             # re-use the saved per-preset frames from the main loop? they are not kept; capture is deterministic, so
             # walk to each preset once more with a short settle and keep the semantic plane.
-            world.set_weather(valdrada.WeatherParameters(name, 0.0))
+            world.set_weather(spatialtwin.WeatherParameters(name, 0.0))
             for _ in range(2):
                 out = _tick(world, collector, sids)
                 sem = out.get("semantic") if out else sem

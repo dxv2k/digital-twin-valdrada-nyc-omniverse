@@ -14,7 +14,8 @@ Every state is checked:
     the model's facing heading equals the record's tile yaw within 0.5 degrees;
   * its skeleton rotations change over the run (the joint range of motion is printed) and one joint's authored
     rotation equals `pose_at(clip, sampled phase)` for the clip/phase the pool's per-slot clip clock computed;
-  * the root scale authored every state equals the record's `(sxz, sy)` (the core's own box size), and the recorded
+  * the root scale authored every state is Unreal's uniform height rule (target height by gender/child over the body's
+    height, clamped to [0.7, 1.1]; parity row 27), and the recorded
     distance per clip loop equals `clip.speed * gaitK * frames / fps` within 10 % (no foot slide);
   * the procedural mapping is uniform: 4900 skins over all 49 Rocketbox bodies, zero CARLA substitutions;
   * for 5 sampled live walkers the lowest CPU-skinned point (UsdSkel.Cache / SkelQuery / ComputeSkinnedPoints, the
@@ -504,7 +505,7 @@ def main(argv=None) -> int:
 
     try:
         # ---- wait for the core's world, with the renderer attached (it retries the connection every second)
-        import valdrada
+        import spatialtwin
         deadline = time.monotonic() + args.ready_timeout
         world = None
         while time.monotonic() < deadline:
@@ -513,11 +514,11 @@ def main(argv=None) -> int:
                       file=sys.stderr)
                 return 2
             try:
-                api = valdrada.Client(args.host, args.port, timeout=3.0)
+                api = spatialtwin.Client(args.host, args.port, timeout=3.0)
                 api.set_timeout(600.0)
                 world = api.get_world()
                 break
-            except (ConnectionError, TimeoutError, OSError, valdrada.ValdradaError):
+            except (ConnectionError, TimeoutError, OSError, spatialtwin.SpatialTwinError):
                 if api is not None:
                     api.close()
                     api = None
@@ -547,15 +548,15 @@ def main(argv=None) -> int:
               f"({lib.find(API_BLUEPRINT).get_attribute('name') if any(b.id == API_BLUEPRINT for b in rb_bps) else '-'})")
 
         # ---- synchronous mode, 530 ambient walkers, no vehicles; spectator at W 120th St & Amsterdam Ave
-        world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+        world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
         ambient = world.set_ambient_traffic(vehicles=0, walkers=AMBIENT_WALKERS)
         print(f"ambient    : {ambient} (walkers target {AMBIENT_WALKERS})")
         m = world.get_map()
         here = m.geolocation_to_location(40.80955, -73.95905)
         spec = world.get_spectator()
         spec_now = spec.get_transform()
-        spec.set_transform(valdrada.Transform(valdrada.Location(here.x, here.y, spec_now.location.z + 60.0),
-                                              valdrada.Rotation(pitch=-35, yaw=45)))
+        spec.set_transform(spatialtwin.Transform(spatialtwin.Location(here.x, here.y, spec_now.location.z + 60.0),
+                                              spatialtwin.Rotation(pitch=-35, yaw=45)))
         loaded = world.wait_until_loaded(timeout=args.load_timeout)
         check("world.wait_until_loaded returned", bool(loaded.get("loaded")), json.dumps(loaded))
 
@@ -564,15 +565,15 @@ def main(argv=None) -> int:
         arms = sorted(junction.arms, key=lambda arm: -arm.lanes)
         avenue = next((arm for arm in arms if arm.lanes >= 4), arms[0])
         north = avenue.heading if -90 < avenue.heading < 90 else _wrap_deg(avenue.heading + 180)
-        u_ave = valdrada.Vector3D(math.cos(math.radians(north)), math.sin(math.radians(north)), 0.0)
-        u_st = valdrada.Vector3D(-u_ave.y, u_ave.x, 0.0)
+        u_ave = spatialtwin.Vector3D(math.cos(math.radians(north)), math.sin(math.radians(north)), 0.0)
+        u_st = spatialtwin.Vector3D(-u_ave.y, u_ave.x, 0.0)
         start = junction.location - u_ave * 20.0 - u_st * 12.5
         dest = start - u_ave * 60.0
         bp = lib.find(API_BLUEPRINT)
-        walker = world.try_spawn_actor(bp, valdrada.Transform(start, valdrada.Rotation(yaw=0)))
+        walker = world.try_spawn_actor(bp, spatialtwin.Transform(start, spatialtwin.Rotation(yaw=0)))
         if walker is None:
             raise RuntimeError(f"could not spawn {API_BLUEPRINT} near ({start.x:.1f}, {start.y:.1f})")
-        ai = world.spawn_actor(lib.find("controller.ai.walker"), valdrada.Transform(), attach_to=walker)
+        ai = world.spawn_actor(lib.find("controller.ai.walker"), spatialtwin.Transform(), attach_to=walker)
         ai.start()
         ai.set_max_speed(1.4)
         path = ai.go_to_location(dest)
@@ -703,17 +704,27 @@ def main(argv=None) -> int:
               "; ".join(f"{f['id']} {f['body']} low {f['low']:+.3f} record {f['record_y']:+.3f} "
                         f"diff {f['diff'] * 100:.1f} cm" for f in feet) if feet else "no feet samples")
 
-        # the record's sxz/sy must be the drawn root scale (the core's own box size), every state
+        # the drawn root scale is Unreal's uniform height rule (parity row 27: gender/child target height over the body's
+        # height, clamped to [0.7, 1.1]); the record's sxz/sy no longer size a Rocketbox body, every state
         missing_scale = [w for w in watch_rows if w.get("scale") is None]
-        scale_err = [(abs(w["scale"][0] - w["row_sxz"]), abs(w["scale"][1] - w["row_sy"]))
-                     for w in watch_rows if w.get("scale") is not None]
-        max_sx = max((e[0] for e in scale_err), default=float("nan"))
-        max_sy = max((e[1] for e in scale_err), default=float("nan"))
-        check("the walker root scale is the record's (sxz, sy) every state",
-              len(watch_rows) == args.ticks and not missing_scale and max_sx <= 1e-3 and max_sy <= 1e-3,
-              f"n={len(scale_err)} max|sx-sxz|={max_sx:.2e} max|sy-sy|={max_sy:.2e}; "
-              f"last sxz={watch_rows[-1]['row_sxz']:.4f} sy={watch_rows[-1]['row_sy']:.4f}"
-              if watch_rows else "no scale samples")
+        scale_err: list[float] = []
+        scale_spread: list[float] = []
+        for w in watch_rows:
+            gait_w = w.get("gait") or {}
+            entry_w = pool.body_entry(str(gait_w.get("body"))) if gait_w else None
+            if w.get("scale") is None or entry_w is None:
+                continue
+            k_w = WalkerPool._body_scale(entry_w, float(gait_w["variant"]))
+            scale_err.append(max(abs(c - k_w) for c in w["scale"]))
+            scale_spread.append(max(w["scale"]) - min(w["scale"]))
+        max_err = max(scale_err, default=float("nan"))
+        max_spread = max(scale_spread, default=float("nan"))
+        check("the walker root scale is Unreal's uniform target-height scale every state",
+              len(watch_rows) == args.ticks and not missing_scale and len(scale_err) == len(watch_rows)
+              and max_err <= 1e-3 and max_spread <= 1e-4,
+              f"n={len(scale_err)} max|scale-K|={max_err:.2e} max(sx..sz spread)={max_spread:.2e}; "
+              f"last scale {tuple(round(c, 4) for c in watch_rows[-1]['scale'])}"
+              if watch_rows and watch_rows[-1].get("scale") else "no scale samples")
 
         # stride: metres travelled per clip loop == clip.speed * gait * frames / fps (the clock makes the feet plant)
         st = _stride_stats(motion)

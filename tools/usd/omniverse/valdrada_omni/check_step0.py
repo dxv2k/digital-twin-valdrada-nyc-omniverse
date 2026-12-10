@@ -52,8 +52,8 @@ REPO = HERE.parents[3]
 sys.path.insert(0, str(REPO / "PythonAPI"))
 sys.path.insert(0, str(HERE.parent))
 
-import valdrada  # noqa: E402
-from valdrada.png import write_png  # noqa: E402
+import spatialtwin  # noqa: E402
+from spatialtwin.png import write_png  # noqa: E402
 from valdrada_omni.check_m1 import (  # noqa: E402
     CLASSES_JSON, Collector, _container_log_tail, _container_status, _docker, _kv_lines, _log_tail, _pct,
     _port_open, _project, _start_renderer, _stop_process, _tail, _wait_kit_slot, log,
@@ -248,11 +248,11 @@ def main(argv=None) -> int:
                 log(f"FATAL: core exited ({core.returncode}); tail:\n{_tail(core_log)}")
                 return 2
             try:
-                api = valdrada.Client("127.0.0.1", args.port, timeout=3.0)
+                api = spatialtwin.Client("127.0.0.1", args.port, timeout=3.0)
                 api.set_timeout(900.0)
                 world = api.get_world()
                 break
-            except (ConnectionError, TimeoutError, OSError, valdrada.ValdradaError):
+            except (ConnectionError, TimeoutError, OSError, spatialtwin.SpatialTwinError):
                 if api is not None:
                     api.close()
                     api = None
@@ -289,7 +289,7 @@ def main(argv=None) -> int:
         if renderer_info is None:
             return 1
 
-        world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+        world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
         ambient = world.set_ambient_traffic(vehicles=0, walkers=0)
         log(f"ambient    : {ambient} (vehicles 0, walkers 0 for isolation)")
         lib = world.get_blueprint_library()
@@ -299,22 +299,22 @@ def main(argv=None) -> int:
         arms = sorted(junction.arms, key=lambda arm: -arm.lanes)
         avenue = next((arm for arm in arms if arm.lanes >= 4), arms[0])
         north = avenue.heading if -90 < avenue.heading < 90 else ((avenue.heading + 180.0) % 360.0)
-        u_ave = valdrada.Vector3D(math.cos(math.radians(north)), math.sin(math.radians(north)), 0.0)
+        u_ave = spatialtwin.Vector3D(math.cos(math.radians(north)), math.sin(math.radians(north)), 0.0)
         approach = m.get_waypoint(junction.location - u_ave * 45.0, heading=north)
         if approach is None:
             log("FATAL: no approach lane 45 m south of the junction")
             return 2
         origin = approach.transform
         fwd = origin.rotation.get_forward_vector()
-        A = valdrada.Location(origin.location.x, origin.location.y, origin.location.z)
-        B = valdrada.Location(A.x + fwd.x * 24.0, A.y + fwd.y * 24.0, A.z + fwd.z * 24.0)
-        right = valdrada.Vector3D(fwd.y, -fwd.x, 0.0)      # 90 deg clockwise from forward, in the ground plane
-        C = valdrada.Location(A.x + fwd.x * 12.0 + right.x * 6.0,
+        A = spatialtwin.Location(origin.location.x, origin.location.y, origin.location.z)
+        B = spatialtwin.Location(A.x + fwd.x * 24.0, A.y + fwd.y * 24.0, A.z + fwd.z * 24.0)
+        right = spatialtwin.Vector3D(fwd.y, -fwd.x, 0.0)      # 90 deg clockwise from forward, in the ground plane
+        C = spatialtwin.Location(A.x + fwd.x * 12.0 + right.x * 6.0,
                               A.y + fwd.y * 12.0 + right.y * 6.0, A.z)
-        mid = valdrada.Location((A.x + B.x) * 0.5, (A.y + B.y) * 0.5, A.z)
+        mid = spatialtwin.Location((A.x + B.x) * 0.5, (A.y + B.y) * 0.5, A.z)
         ground_z = float(A.z)
-        cam_pose = valdrada.Transform(valdrada.Location(mid.x, mid.y, ground_z + 55.0),
-                                      valdrada.Rotation(pitch=-90.0, yaw=origin.rotation.yaw))
+        cam_pose = spatialtwin.Transform(spatialtwin.Location(mid.x, mid.y, ground_z + 55.0),
+                                      spatialtwin.Rotation(pitch=-90.0, yaw=origin.rotation.yaw))
         log(f"positions  : A ({A.x:.2f}, {A.y:.2f}, {A.z:.2f}) B ({B.x:.2f}, {B.y:.2f}, {B.z:.2f}), 24 m ahead "
             f"of A; C ({C.x:.2f}, {C.y:.2f}, {C.z:.2f}), 12 m ahead and 6 m to the side of A; "
             f"camera straight down at ({mid.x:.2f}, {mid.y:.2f}, {ground_z + 55.0:.2f}), pitch -90 yaw "
@@ -339,7 +339,7 @@ def main(argv=None) -> int:
         check("world.wait_until_loaded returned", bool(loaded.get("loaded")), json.dumps(loaded))
 
         bp_taxi = lib.find("vehicle.taxi2")
-        taxi = world.spawn_actor(bp_taxi, valdrada.Transform(A, valdrada.Rotation(yaw=origin.rotation.yaw)))
+        taxi = world.spawn_actor(bp_taxi, spatialtwin.Transform(A, spatialtwin.Rotation(yaw=origin.rotation.yaw)))
         log(f"taxi       : id {taxi.id} at A, autopilot off (teleported B/C/A by set_transform)")
 
         warm_ms: list[float] = []
@@ -364,7 +364,7 @@ def main(argv=None) -> int:
         positions = ([B, C, A] * ((args.teleports + 2) // 3))[:args.teleports]
         for i in range(args.teleports):
             target = positions[i]
-            taxi.set_transform(valdrada.Transform(target, valdrada.Rotation(yaw=origin.rotation.yaw)))
+            taxi.set_transform(spatialtwin.Transform(target, spatialtwin.Rotation(yaw=origin.rotation.yaw)))
             t0 = time.perf_counter()
             frame = world.tick()
             tick_ms = (time.perf_counter() - t0) * 1000.0
@@ -377,9 +377,9 @@ def main(argv=None) -> int:
             rgb_plane, sem_plane, dep_plane = rgb[1], sem[1], dep[1]
             W, H = rgb[4], rgb[5]
             tr = taxi.get_transform()
-            proj = _project(valdrada.Location(tr.location.x, tr.location.y, tr.location.z + 0.8),
+            proj = _project(spatialtwin.Location(tr.location.x, tr.location.y, tr.location.z + 0.8),
                             rgb[2], W, H, rgb[3])
-            prev_proj = _project(valdrada.Location(prev_tr.location.x, prev_tr.location.y,
+            prev_proj = _project(spatialtwin.Location(prev_tr.location.x, prev_tr.location.y,
                                                    prev_tr.location.z + 0.8), rgb[2], W, H, rgb[3])
             if proj is None or not (0 <= proj[0] < W and 0 <= proj[1] < H):
                 dropped += 1
@@ -463,11 +463,11 @@ def main(argv=None) -> int:
         # ---- first capture after a spawn: the new actor must be in the capture of the very next tick
         if not args.skip_first_capture:
             # park the probe taxi at B, out of A's crop
-            taxi.set_transform(valdrada.Transform(B, valdrada.Rotation(yaw=origin.rotation.yaw)))
+            taxi.set_transform(spatialtwin.Transform(B, spatialtwin.Rotation(yaw=origin.rotation.yaw)))
             world.tick()
 
             def first_capture(label: str, bp, pose, class_id: int, threshold: int) -> dict:
-                transform = valdrada.Transform(pose, valdrada.Rotation(yaw=origin.rotation.yaw))
+                transform = spatialtwin.Transform(pose, spatialtwin.Rotation(yaw=origin.rotation.yaw))
                 actor = world.try_spawn_actor(bp, transform)
                 if actor is None:
                     check(f"first capture after {label} spawn", False, "try_spawn_actor returned None")
@@ -477,7 +477,7 @@ def main(argv=None) -> int:
                 ms1 = (time.perf_counter() - t0) * 1000.0
                 pair1 = _frames_of(collector, ids, frame1)
                 tr = actor.get_transform()
-                proj = _project(valdrada.Location(tr.location.x, tr.location.y, tr.location.z + 0.8),
+                proj = _project(spatialtwin.Location(tr.location.x, tr.location.y, tr.location.z + 0.8),
                                 pair1[0][2], pair1[0][4], pair1[0][5], pair1[0][3]) if pair1 else None
                 px1 = _crop_class_px(pair1[1][1], class_id, proj[0], proj[1]) \
                     if pair1 is not None and proj is not None else 0
@@ -490,7 +490,7 @@ def main(argv=None) -> int:
                 # The spawn triggers a Fabric re-attach; the probe taxi (parked at B, not in this tick's changed
                 # batch) must keep its drawn pose across it, or the fix trades one missing actor for another.
                 taxi_tr = taxi.get_transform()
-                taxi_proj = _project(valdrada.Location(taxi_tr.location.x, taxi_tr.location.y,
+                taxi_proj = _project(spatialtwin.Location(taxi_tr.location.x, taxi_tr.location.y,
                                                         taxi_tr.location.z + 0.8),
                                      pair1[0][2], pair1[0][4], pair1[0][5], pair1[0][3]) if pair1 else None
                 taxi_px1 = _crop_class_px(pair1[1][1], car_id, taxi_proj[0], taxi_proj[1]) \

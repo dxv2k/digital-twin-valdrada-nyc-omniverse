@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """image_size ladder against a live core + Omniverse renderer: what a semantic camera does at 640x360 ... the declared
-`max_size` (3840x2160) and above it. Run it LAST in a session: the 4K product is the one request that can exhaust GPU
-memory. Prints one line per size: frame delivered or the core's per-sensor error row (code and message).
+`max_size` (3840x2160) and above it, up to Unreal's 8192x8192 (a side above 4096 is rendered in tiles of at most 4096 and
+stitched). Run it LAST in a session: the big products are the requests that can exhaust GPU memory. Prints one line per
+size: frame delivered (with its plane size) or the core's per-sensor error row (code and message), then a summary line;
+exit 0 when every size delivered a plane of exactly the requested size, 1 otherwise.
 
     python conformance_sizes.py [--host 127.0.0.1] [--port 2050] [--out DIR]
 """
@@ -18,10 +20,11 @@ REPO = os.path.abspath(os.path.join(HERE, "..", "..", "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "PythonAPI"))
 
 import numpy as np  # noqa: E402
-import valdrada  # noqa: E402
-from valdrada import Location, Rotation, Transform  # noqa: E402
+import spatialtwin  # noqa: E402
+from spatialtwin import Location, Rotation, Transform  # noqa: E402
 
-SIZES = [(640, 360), (960, 540), (1920, 1080), (3840, 2160), (3841, 2160), (3840, 2161), (4000, 2200), (8192, 8192)]
+SIZES = [(640, 360), (960, 540), (1920, 1080), (3840, 2160), (3841, 2160), (3840, 2161), (4000, 2200),
+         (4096, 4096), (5120, 5120), (6144, 6144), (8192, 8192)]
 
 
 def gpu_mib():
@@ -40,11 +43,11 @@ def main():
     ap.add_argument("--out", default=os.path.join(REPO, "out", "spikes", "conformance2", "sizes"))
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    client = valdrada.Client(a.host, a.port)
+    client = spatialtwin.Client(a.host, a.port)
     client.set_timeout(600.0)
     world = client.get_world()
     settings0 = world.get_settings()
-    world.apply_settings(valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+    world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
     m = world.get_map()
     here = m.geolocation_to_location(40.80955, -73.95905)
     pose = Transform(here + Location(-18, -18, 24), Rotation(pitch=-28, yaw=45))
@@ -64,7 +67,7 @@ def main():
         for _ in range(3):
             try:
                 world.tick()
-            except valdrada.ValdradaError as exc:
+            except spatialtwin.SpatialTwinError as exc:
                 err = f"tick raised {exc.code}: {exc}"
                 break
             while True:
@@ -90,7 +93,10 @@ def main():
         world.tick()
     world.apply_settings(settings0)
     json.dump(rows, open(os.path.join(a.out, "sizes.json"), "w"), indent=1)
+    bad = [r["size"] for r in rows if not r["frame"] or r["error"] or r.get("plane", [0, 0])[:2] != r["size"]]
+    print(f"sizes delivered at the requested size: {len(rows) - len(bad)} of {len(rows)}; not delivered: {bad}", flush=True)
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

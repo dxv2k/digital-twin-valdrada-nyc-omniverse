@@ -71,9 +71,9 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
 sys.path.insert(0, str(REPO / "PythonAPI"))          # as PythonAPI/examples/quickstart.py does
 
-import valdrada  # noqa: E402
-from valdrada.png import write_png  # noqa: E402
-from valdrada.util import project_point  # noqa: E402
+import spatialtwin  # noqa: E402
+from spatialtwin.png import write_png  # noqa: E402
+from spatialtwin.util import project_point  # noqa: E402
 
 IMAGE = "valdrada-omniverse:4.5.0"
 # a Kit/Isaac container: by image, or by our own names. (An unanchored substring match would catch e.g. `es3-nvme`.)
@@ -234,11 +234,11 @@ class Collector:
 
     def __call__(self, data) -> None:
         sid, frame = int(data.sensor_id), int(data.frame)
-        if isinstance(data, valdrada.DepthImage):
+        if isinstance(data, spatialtwin.DepthImage):
             plane = np.frombuffer(data.raw_data, dtype="<f4").reshape(data.height, data.width).copy()
-        elif isinstance(data, valdrada.SemanticSegmentationImage):
+        elif isinstance(data, spatialtwin.SemanticSegmentationImage):
             plane = np.frombuffer(data.raw_data, dtype=np.uint8).reshape(data.height, data.width).copy()
-        elif isinstance(data, valdrada.Image):
+        elif isinstance(data, spatialtwin.Image):
             plane = np.frombuffer(data.raw_data, dtype=np.uint8).reshape(data.height, data.width, 4).copy()
         else:
             return
@@ -448,7 +448,7 @@ def _actor_centre(actor, tr=None):
     bb = getattr(actor, "bounding_box", None)
     if bb is not None and bb.location is not None:
         return tr.transform_point(bb.location)
-    return valdrada.Location(tr.location.x, tr.location.y, tr.location.z + 1.0)
+    return spatialtwin.Location(tr.location.x, tr.location.y, tr.location.z + 1.0)
 
 
 def _annotate(rgb: np.ndarray, rec: dict) -> np.ndarray:
@@ -599,11 +599,11 @@ def main(argv=None) -> int:
                 log(f"FATAL: the core exited (code {core.returncode}); log tail:\n{_tail(core_log)}")
                 return 2
             try:
-                api = valdrada.Client("127.0.0.1", args.port, timeout=3.0)
+                api = spatialtwin.Client("127.0.0.1", args.port, timeout=3.0)
                 api.set_timeout(900.0)
                 world = api.get_world()
                 break
-            except (ConnectionError, TimeoutError, OSError, valdrada.ValdradaError):
+            except (ConnectionError, TimeoutError, OSError, spatialtwin.SpatialTwinError):
                 if api is not None:
                     api.close()
                     api = None
@@ -646,29 +646,29 @@ def main(argv=None) -> int:
         log(f"renderer   : {json.dumps(renderer_info)} (after {time.monotonic() - t_wait:.0f} s)")
 
         # ---- synchronous mode, the spectator and the taxi's spawn on Amsterdam's approach
-        settings = valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05)
+        settings = spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05)
         frame0 = world.apply_settings(settings)
         m = world.get_map()
         here = m.geolocation_to_location(40.80955, -73.95905)
         spec = world.get_spectator()
-        spec.set_transform(valdrada.Transform(valdrada.Location(here.x, here.y, here.z + 60.0),
-                                              valdrada.Rotation(pitch=-35, yaw=45)))
+        spec.set_transform(spatialtwin.Transform(spatialtwin.Location(here.x, here.y, here.z + 60.0),
+                                              spatialtwin.Rotation(pitch=-35, yaw=45)))
         lib = world.get_blueprint_library()
         junction = m.get_junctions(center=here, radius=60)[0]
         arms = sorted(junction.arms, key=lambda arm: -arm.lanes)
         avenue = next((arm for arm in arms if arm.lanes >= 4), arms[0])
         north = avenue.heading if -90 < avenue.heading < 90 else ((avenue.heading + 180.0 + 180.0) % 360.0 - 180.0)
-        u_ave = valdrada.Vector3D(math.cos(math.radians(north)), math.sin(math.radians(north)), 0.0)
+        u_ave = spatialtwin.Vector3D(math.cos(math.radians(north)), math.sin(math.radians(north)), 0.0)
         approach = m.get_waypoint(junction.location - u_ave * 45.0, heading=north)
         if approach is None:
             log("FATAL: no approach lane on Amsterdam Ave 45 m south of the junction")
             return 2
         spawn = approach.transform
         fwd = spawn.rotation.get_forward_vector()
-        cam_loc = valdrada.Location(spawn.location.x - fwd.x * 25.0, spawn.location.y - fwd.y * 25.0,
+        cam_loc = spatialtwin.Location(spawn.location.x - fwd.x * 25.0, spawn.location.y - fwd.y * 25.0,
                                     spawn.location.z + 25.0)
-        cam_rot = valdrada.Rotation(pitch=-45, yaw=spawn.rotation.yaw)
-        cam_pose = valdrada.Transform(cam_loc, cam_rot)
+        cam_rot = spatialtwin.Rotation(pitch=-45, yaw=spawn.rotation.yaw)
+        cam_pose = spatialtwin.Transform(cam_loc, cam_rot)
         log(f"spawn      : taxi2 approach API ({spawn.location.x:.2f}, {spawn.location.y:.2f}, "
             f"{spawn.location.z:.2f}) yaw {spawn.rotation.yaw:.1f}; junction {junction.id}")
         log(f"camera     : world ({cam_loc.x:.2f}, {cam_loc.y:.2f}, {cam_loc.z:.2f}) pitch -45 yaw "

@@ -178,7 +178,7 @@ def main(argv=None) -> int:
 
     try:
         # ---- wait for the core's world, with the renderer attached (it retries the connection every second)
-        import valdrada
+        import spatialtwin
         deadline = time.monotonic() + args.ready_timeout
         world = None
         while time.monotonic() < deadline:
@@ -186,11 +186,11 @@ def main(argv=None) -> int:
                 print(f"FATAL: the core exited (code {core.returncode}); log tail:\n{_tail(log_path)}", file=sys.stderr)
                 return 2
             try:
-                api = valdrada.Client(args.host, args.port, timeout=3.0)
+                api = spatialtwin.Client(args.host, args.port, timeout=3.0)
                 api.set_timeout(600.0)
                 world = api.get_world()
                 break
-            except (ConnectionError, TimeoutError, OSError, valdrada.ValdradaError):
+            except (ConnectionError, TimeoutError, OSError, spatialtwin.SpatialTwinError):
                 if api is not None:
                     api.close()
                     api = None
@@ -225,14 +225,14 @@ def main(argv=None) -> int:
             }, separators=(", ", ": ")))
 
         # ---- synchronous mode and the spectator at W 120th St & Amsterdam Ave
-        settings = valdrada.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05)
+        settings = spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05)
         frame0 = world.apply_settings(settings)
         m = world.get_map()
         here = m.geolocation_to_location(40.80955, -73.95905)
         spec = world.get_spectator()
         spec_now = spec.get_transform()
-        spec.set_transform(valdrada.Transform(valdrada.Location(here.x, here.y, spec_now.location.z + 60.0),
-                                              valdrada.Rotation(pitch=-35, yaw=45)))
+        spec.set_transform(spatialtwin.Transform(spatialtwin.Location(here.x, here.y, spec_now.location.z + 60.0),
+                                              spatialtwin.Rotation(pitch=-35, yaw=45)))
         print(f"spectator  : API ({here.x:.2f}, {here.y:.2f}, {here.z:.2f}) "
               f"-> tile ({api_to_tile(here.x, here.y, here.z)[0]:.2f}, "
               f"{api_to_tile(here.x, here.y, here.z)[1]:.2f}, {api_to_tile(here.x, here.y, here.z)[2]:.2f}); "
@@ -257,8 +257,8 @@ def main(argv=None) -> int:
         cam_bp.set_attribute("image_size_x", 1280)
         cam_bp.set_attribute("image_size_y", 720)
         cam_bp.set_attribute("fov", 90)
-        cam = world.spawn_actor(cam_bp, valdrada.Transform(valdrada.Location(2.2, 0.0, 1.6),
-                                                           valdrada.Rotation(pitch=-10)), attach_to=veh)
+        cam = world.spawn_actor(cam_bp, spatialtwin.Transform(spatialtwin.Location(2.2, 0.0, 1.6),
+                                                           spatialtwin.Rotation(pitch=-10)), attach_to=veh)
         cam.listen(rec.listen)
         print(f"actors     : vehicle {veh.id} ({veh.type_id}) at {pts[0]}; camera {cam.id} attached, listening")
 

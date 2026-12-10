@@ -35,7 +35,11 @@ ID_MUL = 3_635_641          # segRender.js ID_MUL: label -> instance code
 ID_INV = 5_029_001          # segRender.js ID_INV: instance code -> label (the API decodes with it)
 ID_MOD = 1 << 24
 
-DEFAULT_MAX_SIZE = (3840, 2160)
+DEFAULT_MAX_SIZE = (3840, 2160)        # what the hello declares, as Unreal's does (UEClient.cpp:218-219)
+ACCEPT_MAX_SIZE = 8192                 # what a capture may ask for: Unreal clamps each side to 1..8192 (UECapture.cpp:28-29)
+GUIDE_OUTPUTS = ("albedo", "normal")   # denoiser guides: served, never announced (UECapture.cpp:50-56,160-173)
+GUIDE_FORMAT = {"albedo": "rgba8", "normal": "rgba8"}
+MAX_SPP = 4096                         # the path tracer's samples per pixel, clamped like UECapture.cpp:63
 
 
 # ---------------------------------------------------------------- dataclasses
@@ -90,8 +94,11 @@ class CaptureRequest:
     amodal: int = 0
     min_pixels: int = 30
     exposure: dict = field(default_factory=lambda: {"mode": "auto", "compensation": 0})
-    mode: str | None = None              # "pathtrace" on a path-traced camera
-    spp: int | None = None
+    mode: str | None = None              # "pathtrace" on a path-traced camera; anything else is the raster frame
+    spp: int = 1                         # path-tracer samples per pixel, 1..4096
+    denoise: bool = True                 # the path tracer's denoiser on the last sample
+    warm: int | None = None              # frames rendered before the one read (None: 16 after a cut, else the default)
+    burst: bool = False                  # the warm frames in one tick (this renderer always renders them in one call)
     raw: dict = field(default_factory=dict, repr=False, compare=False)
 
 
@@ -123,10 +130,14 @@ class ErrorReply:
 
 
 # ---------------------------------------------------------------- senders
+
+
 def hello_params(outputs: Iterable[str] = OUTPUTS, *, renderer: str = RENDERER, version: str = VERSION,
-                 max_size: Sequence[int] = DEFAULT_MAX_SIZE, tier: str = "high", amodal: bool = True) -> dict:
-    """The render.hello params: what this renderer can serve, in the protocol's field names."""
-    return {
+                 max_size: Sequence[int] = DEFAULT_MAX_SIZE, tier: str = "high", amodal: bool = True,
+                 gpu: str | None = None) -> dict:
+    """The render.hello params: what this renderer can serve, in the protocol's field names. `gpu` (the name of the GPU
+    Kit renders on, from the host) is left out when None; this module reads no device state."""
+    params = {
         "protocol": RENDER_PROTOCOL,
         "renderer": renderer,
         "version": version,
@@ -135,6 +146,9 @@ def hello_params(outputs: Iterable[str] = OUTPUTS, *, renderer: str = RENDERER, 
         "tier": tier,
         "amodal": bool(amodal),
     }
+    if gpu:
+        params["gpu"] = str(gpu)
+    return params
 
 
 def loaded_params(frame: int, seq: int | None = None, pending: int = 0, resident: Mapping | None = None) -> dict:
@@ -300,25 +314,47 @@ def parse_state(msg: Any) -> StateEvent:
     )
 
 
+def _int(value: Any, default: int) -> int:
+    """An int field the way a lenient JSON reader takes it: a bad value is the default, not an exception."""
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def _float(value: Any, default: float) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
 def parse_capture(msg: Any) -> CaptureRequest:
+    """A render.capture. A malformed scalar field is its default, never an exception (the dispatch loop would lose the
+    capture); the camera block is kept as it came, so the handler answers a missing or malformed one with
+    `bad_request` (UECapture.cpp:36)."""
     p = _obj(msg)
+    warm = _int(p.get("warm"), -1) if p.get("warm") is not None else -1
     return CaptureRequest(
-        capture=int(p.get("capture", 0)),
-        frame=int(p.get("frame", 0)),
-        timestamp=float(p.get("timestamp", 0.0)),
+        capture=_int(p.get("capture"), 0),
+        frame=_int(p.get("frame"), 0),
+        timestamp=_float(p.get("timestamp"), 0.0),
         primary=bool(p.get("primary")),
-        sensors=[int(v) for v in (p.get("sensors") or ())],
+        sensors=[_int(v, 0) for v in (p.get("sensors") or ()) if isinstance(v, (int, float))],
         outputs=[str(v) for v in (p.get("outputs") or ())],
-        width=int(p.get("width", 0)),
-        height=int(p.get("height", 0)),
-        fov=float(p.get("fov", 90.0)),
+        width=_int(p.get("width"), 0),
+        height=_int(p.get("height"), 0),
+        fov=_float(p.get("fov"), 90.0),
         transform=_dict(p.get("transform")),
         camera=_dict(p.get("camera")),
-        amodal=int(p.get("amodal", 0)),
-        min_pixels=int(p.get("min_pixels", 30)),
+        amodal=_int(p.get("amodal"), 0),
+        min_pixels=_int(p.get("min_pixels"), 30),
         exposure=_dict(p.get("exposure")) or {"mode": "auto", "compensation": 0},
-        mode=p.get("mode"),
-        spp=int(p["spp"]) if p.get("spp") is not None else None,
+        mode=p.get("mode") if isinstance(p.get("mode"), str) else None,
+        spp=min(MAX_SPP, max(1, _int(p.get("spp"), 1))),
+        denoise=True if p.get("denoise") is None else bool(p.get("denoise")),
+        warm=warm if warm >= 0 else None,
+        burst=bool(p.get("burst")),
         raw=_dict(p),
     )
 

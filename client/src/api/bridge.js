@@ -358,6 +358,10 @@ export function initApi(ctx) {
       // EV (a renderer client applies them; the page's own frame keeps its fixed exposure)
       a.attributes.exposure_mode = attrs.exposure_mode === 'manual' ? 'manual' : 'auto';
       a.attributes.exposure_compensation = num(attrs.exposure_compensation, 0);
+      // the path tracer for a renderer that has one (renderClientSensors hands these to the group's render.capture): the
+      // blueprint's render_mode ('raster' | 'pathtrace') and samples_per_pixel (1..4096)
+      a.attributes.render_mode = attrs.render_mode === 'pathtrace' ? 'pathtrace' : 'raster';
+      a.attributes.samples_per_pixel = Math.max(1, Math.min(4096, num(attrs.samples_per_pixel, 64) | 0));
     }
     actors.set(id, a);
     return a;
