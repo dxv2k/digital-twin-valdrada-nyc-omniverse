@@ -478,10 +478,99 @@ def test_walkers() -> None:
           f"4.0 m/s {g_none['clip']}, rate {g_none['rate']:.2f}")
 
 
+def test_lens_and_review_fixes() -> None:
+    print("\n== lamp lens variants, lens normals, check helpers (final review 3, 9, 10, 12)", flush=True)
+    import itertools
+    import shutil
+
+    from valdrada_omni.writers import LENS_OFFSET_M, LENS_VARIANTS
+
+    # 12: normals go by the inverse transpose of the role mesh's transform and are renormalised (non-uniform scale)
+    with tempfile.TemporaryDirectory() as d:
+        proto = Usd.Stage.CreateNew(str(Path(d) / "synth.usda"))
+        root = UsdGeom.Xform.Define(proto, "/Vehicle")
+        proto.SetDefaultPrim(root.GetPrim())
+        lamps = UsdGeom.Xform.Define(proto, "/Vehicle/Lamps")
+        tail = UsdGeom.Mesh.Define(proto, "/Vehicle/Lamps/Tail")
+        tail.CreatePointsAttr([(0, 0, 0), (1, 0, 0), (0, 1, 0)])
+        tail.CreateFaceVertexCountsAttr([3])
+        tail.CreateFaceVertexIndicesAttr([0, 1, 2])
+        tail.CreateNormalsAttr([(0, 1, 1)] * 3)
+        tail.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
+        tail.AddScaleOp().Set(Gf.Vec3f(1.0, 1.0, 4.0))
+        tail.GetPrim().CreateAttribute("primvars:displayColor", Sdf.ValueTypeNames.Color3fArray).Set([(1.0, 0.0, 0.0)])
+        proto.GetRootLayer().Save()
+        w = UsdWriter(Usd.Stage.CreateInMemory(), d)
+        lens = w._lens_for("synth")
+        got = np.asarray(lens.layer.GetAttributeAtPath("/LampLens.normals").default)
+        want = np.array([0.0, 1.0, 0.25]) / np.linalg.norm([0.0, 1.0, 0.25])        # (0,1,1) . inv(diag(1,1,4)) = (0,1,1/4)
+        wrong = np.array([0.0, 1.0, 4.0]) / np.linalg.norm([0.0, 1.0, 4.0])
+        check("lens normals: inverse transpose of a non-uniform scale and unit length (not the points' matrix)",
+              np.allclose(got, want, atol=1e-6) and not np.allclose(got, wrong, atol=1e-2)
+              and np.allclose(np.linalg.norm(got, axis=1), 1.0, atol=1e-6), f"{got[0]} want {want}")
+
+    # 3: the lens experiment switch
+    stage = Usd.Stage.CreateInMemory()
+    writer = UsdWriter(stage, VEHICLES, lens_variant="unique_offset")
+    paths = [f"/Sim/Vehicles/V{i}" for i in range(4)]
+    for path in paths:
+        writer.create_vehicle(path, "taxi")
+    base = writer._lens["taxi"].points
+
+    def lens_points(path):
+        return np.asarray(stage.GetPrimAtPath(f"{path}/LampLens").GetAttribute("points").Get(), dtype=np.float32)
+    pts = [lens_points(p) for p in paths]
+    moved = [np.argwhere(np.abs(q - base) > 0) for q in pts]
+    check("lens variant unique_offset: no two vehicles share identical LampLens points; each differs from the kind's in one "
+          "point's x by a few micrometres",
+          all(not np.array_equal(a, b) for a, b in itertools.combinations(pts, 2))
+          and all(len(m) == 1 and tuple(m[0]) == (0, 0) for m in moved)
+          and max(float(np.abs(q - base).max()) for q in pts) <= LENS_OFFSET_M * (len(paths) + 1) * 2,
+          f"max offset {max(float(np.abs(q - base).max()) for q in pts):.2e} m")
+    writer.set_lens_variant("baseline")
+    check("lens variant baseline: the offsets are taken back, every vehicle has the kind's lens points",
+          all(np.array_equal(lens_points(p), base) for p in paths) and not writer._lens_moved)
+    for variant in ("attr_set", "unique_offset", "baseline"):
+        writer.set_lens_variant(variant)
+        for path in paths:
+            writer.set_lamps(path, 4)
+        tail_colour = writer.handles(paths[0]).lamps["Tail"][1]
+        ok = all(writer.read_lamp(p, "Tail") == tuple(round(float(c), 4) for c in tail_colour) for p in paths)
+        writer.set_lamps(paths[1], 0)
+        writer.set_lamps(paths[1], 4)
+        ok = ok and writer.read_lamp(paths[1], "Tail") == tuple(round(float(c), 4) for c in tail_colour)
+        check(f"lens variant {variant}: brake on shows the tail colour on every vehicle, also after off and on again", ok)
+        for path in paths:
+            writer.set_lamps(path, 0)
+    writer.set_lens_variant("attr_set")
+    for path in paths:
+        writer.set_lamps(path, 2)
+    check("lens variant attr_set writes through the attribute (no cached spec handle kept)",
+          all(writer.handles(p).lens_spec is None for p in paths))
+    try:
+        writer.set_lens_variant("nonsense")
+        refused = False
+    except ValueError:
+        refused = True
+    check(f"an unknown lens variant is refused (known: {LENS_VARIANTS})", refused)
+
+    # 9, 10: the check helpers
+    from valdrada_omni import check_actors_parity as cap
+    check("colour_name: the night amber blinker [94.5, 101.1, -2.3] is amber at night only; by day amber keeps red >= green",
+          cap.colour_name([94.5, 101.1, -2.3], night=True) == "amber" and cap.colour_name([94.5, 101.1, -2.3]) == "other"
+          and cap.colour_name([102.3, 98.3, 1.4]) == "amber" and cap.colour_name([102.3, 98.3, 1.4], night=True) == "amber"
+          and cap.colour_name([200, 20, 10]) == "red" and cap.colour_name([57.0, 96.0, 134.8]) == "blue")
+    from valdrada_omni import check_m3
+    check("check_m3: only a skipped replay_look check counts as the replay stage skipped",
+          check_m3.replay_stage_skipped([("replay_look: x", None, ""), ("check_m2.py regression", None, ""), ("replay_look: y", True, "")])
+          == ["replay_look: x"] and check_m3.replay_stage_skipped([("a", None, "")]) == [])
+
+
 def main() -> int:
     test_trains()
     test_vehicles()
     test_walkers()
+    test_lens_and_review_fixes()
     passed = sum(1 for _, ok, _ in CHECKS if ok)
     print(f"\nRESULT: {passed}/{len(CHECKS)} checks passed")
     return 0 if passed == len(CHECKS) else 1

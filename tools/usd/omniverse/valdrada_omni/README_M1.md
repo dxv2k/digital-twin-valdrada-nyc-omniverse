@@ -408,9 +408,13 @@ The bucket redesign and the pool's view cull are now in the Kit path. Checks and
   vehicle only when its bounding sphere is entirely outside the expanded frustum — so the rule is exact, not a heuristic
   (verified on the host with the run's own camera: with 30 random cameras × 120 vehicles, 0 of the hidden vehicles had
   a bbox corner projecting inside the image).
-* `--subframes` (default 2), `--aa {default,off,taa}` and `--dlss {0,1,2}` (default 0) are the render-cost sweep;
-  `kit_host` keeps Kit's own AA unless told (`default` = TAA here) and `check_m1.py` defaults to `--aa off` (S1's
-  ghost-free setting). The check measures the taxi's ghost trail between consecutive ticks (see the final section).
+* `--subframes` (default 2), `--aa {off,taa,fxaa,dlss,dlaa}` and `--dlss {0,1,2}` (default 0) are the render-cost sweep;
+  `kit_host` defaults to FXAA (op 2) and `check_m1.py` to `--aa off` (S1's ghost-free setting). The check measures the
+  taxi's ghost trail between consecutive ticks (see the final section). **`--aa taa` changed meaning on 2026-12-11:** it
+  used to select op 3 (Kit's own default, which is DLSS with `limitedOps` on); it is now op 1 (TAA proper), and DLSS is
+  `--aa dlss`. Any earlier measurement labelled "taa" (the S1 ghost numbers, the 0.5-0.7 ghost mean quoted above) was
+  taken with op 3. `--aa default` no longer exists; `--dlss 1/2` is honoured (`scene.setup_look` no longer overwrites
+  `/rtx/post/aa/op` and `dlss/execMode` after `configure_rtx`).
 * `check_m1.py` now has `--warmup` (20 unmeasured ticks): the first-sight prim creation, the one Fabric attach
   (`attach=1`, 377-461 ms for 633 prims) and the asset/shader compiles are measured and reported as the warm-up spike
   instead of inflating the steady-state p95. The p50/p95 of `world.tick` are over the measured window only; the
@@ -650,3 +654,42 @@ capture total p50 115.0 ms (step 94.1), walker `on_state` p50 23.2 ms; 220/220 r
 API-walker projection and depth hits, RSS/GPU unchanged, prim slots 156-157, no renderer errors. No settle render fell
 inside the measured window (all normal captures log `settle=0.0`), so the spawn-time cost above is not in the tick
 p50/p95.
+
+### Lamp lens stuck after a vehicle prim is reused at night (open, 2026-12-11)
+
+`check_actors_parity.py --sections lampstick` (spawn, brake on/off, destroy, day/night alternating, the pool reusing the freed
+prims) found one car per run whose `LampLens` stays at its old colour in the render, at night, after a reuse, although the
+USD and Fabric values on its prim are correct (`lampprims` log lines: visibility and lens values right while the image is
+stuck). The authoring side was ruled out by reading (every write goes to the session layer, defaults not time samples, no
+instancing, no purpose, `lamp_mask` / `lens_spec` reset on reuse). What is left is the renderer: every vehicle of a kind has
+the same `LampLens` points and topology (`Sdf.CopySpec` shares the arrays) and `_lens_value` hands the same cached array
+object to every vehicle with the same lamp byte, which could let RTX / OmniHydra deduplicate identical geometry or flatten
+the indexed primvar only when it repopulates.
+
+`writers.LENS_VARIANTS` is the experiment switch (`UsdWriter(lens_variant=...)`, `set_lens_variant`, the parity control file
+key `lens_variant`, `check_actors_parity.py --lens-variant`):
+
+| variant | what changes |
+|---|---|
+| `baseline` (default) | the shipped writer |
+| `unique_offset` | one `LampLens` point of every vehicle is moved by its own 2 um x serial: no two vehicles share identical geometry |
+| `attr_set` | each lens value is written through `Usd.Attribute.Set` from an array of its own, never `spec.default = <shared array>` |
+
+Run (needs a quiet GPU and the Kit lock; `--stick-modes merged --stick-cycles 10` limit the cost; the run prints the lens
+pixel count and whole-frame on-change per cycle, so an empty mask is told from a stuck lens):
+
+```bash
+cd /tmp && for v in baseline unique_offset attr_set; do
+  python3 tools/usd/omniverse/kit_session.py run --port 2340 --host-module valdrada_omni.kit_parity_host -- \
+    ~/.local/bin/uv run --no-config --no-project --with numpy --with pillow --with usd-core python -u \
+    tools/usd/omniverse/valdrada_omni/check_actors_parity.py --port 2340 --sections lampstick \
+    --stick-modes merged --stick-cycles 10 --lens-variant $v
+done
+```
+
+Status: the switch and its host tests are in (`check_actors_parity_host.py`); the Kit measurements were not completed, because
+the shared Kit was killed or wedged by GPU memory pressure from other jobs again and again while the lock was contended. The
+first attempt (before the lens-pixel diagnostics were added) returned zero on-change for every car in all three variants,
+i.e. the measurement itself was invalid (no lens change measured at all, not a stuck-lens result). The default stays
+`baseline` until a variant is shown to remove the stuck car; then it becomes the default and `--sections lamps` is re-run
+day and night.

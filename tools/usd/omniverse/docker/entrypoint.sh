@@ -12,7 +12,9 @@ cache_root = "/opt/ov/cache"
 logs_root = "/opt/ov/logs"
 TOML
 export OMNI_CONFIG_PATH=/opt/ov/config
-export HOME=/root
+# HOME: /root, unless a container that runs as a normal user (kit_session.py start) names another, writable one.
+export HOME="${VALDRADA_HOME:-/root}"
+mkdir -p "$HOME"
 
 # Headless renderer mode (milestone M0): `entrypoint.sh renderer [args...]` runs the Omniverse renderer client against
 # the core at $VALDADA_CORE_HOST:$VALDADA_CORE_PORT (127.0.0.1:2000 by default). It needs no DISPLAY; the viewing

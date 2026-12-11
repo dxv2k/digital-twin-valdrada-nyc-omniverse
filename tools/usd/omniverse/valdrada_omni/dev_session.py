@@ -28,6 +28,8 @@ import gc
 import io
 import json
 import os
+import re
+import stat
 import subprocess
 import sys
 import threading
@@ -63,8 +65,50 @@ KEEP_SUBLAYERS = ("night/block_night.usda",)             # the prebuilt night ov
                                                           # 4,498 materials (~45 s); a reload puts its content back from disk instead
 
 
+# The control directory is the only door into the Kit process (a reload executes Python from it): only its owner may use it.
+REQUEST_ID = re.compile(r"[0-9a-f]{12}")                       # kit_session.call's `uuid4().hex[:12]`; it names a response file
+ENV_KEY = re.compile(r"(?:VALDRADA|VALDADA)_[A-Z0-9_]+")       # the only environment a request may set (checks' own switches)
+OVERLAY_DIR = "overlay"                                        # under the control dir: where overlay and controller sources live
+
+
 class Refused(Exception):
     """The request was not carried out and nothing changed (a capture in flight, a flag that needs a restart ...)."""
+
+
+class UnsafeControlDir(Exception):
+    """The control directory could be written by someone other than its owner (or is not a real directory)."""
+
+
+def check_ctl_dir(path, owner_uid: int | None = None) -> None:
+    """Raises UnsafeControlDir unless `path` is a real directory (no symlink), without group/other permissions, and (when
+    `owner_uid` is given) owned by that user. Requests are executed as code: a directory others can write is a way in."""
+    try:
+        st = os.lstat(path)
+    except OSError as exc:
+        raise UnsafeControlDir(f"control dir {path}: {exc.strerror}") from exc
+    if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+        raise UnsafeControlDir(f"control dir {path} is a symlink or not a directory")
+    if owner_uid is not None and st.st_uid != owner_uid:
+        raise UnsafeControlDir(f"control dir {path} is owned by uid {st.st_uid}, not by uid {owner_uid}")
+    if st.st_mode & 0o077:
+        raise UnsafeControlDir(f"control dir {path} is accessible to group/other (mode {st.st_mode & 0o777:o}): chmod 700 it")
+
+
+def inside(path, root) -> bool:
+    """True when `path` (symlinks resolved) is under `root` (resolved)."""
+    try:
+        Path(os.path.realpath(path)).relative_to(os.path.realpath(root))
+    except ValueError:
+        return False
+    return True
+
+
+def check_env(env: dict) -> dict:
+    """The request's environment, or Refused: only VALDRADA_* / VALDADA_* keys (nothing like LD_PRELOAD or PATH)."""
+    bad = sorted(k for k in env if not ENV_KEY.fullmatch(k))
+    if bad:
+        raise Refused(f"environment key(s) not allowed: {', '.join(bad)} (only VALDRADA_* and VALDADA_* may be set)")
+    return env
 
 
 def response_name(rid: str) -> str:
@@ -77,6 +121,20 @@ def write_json(path: Path, obj) -> None:
     tmp = path.with_name(path.name + f".tmp{os.getpid()}")
     tmp.write_text(json.dumps(obj, indent=1, sort_keys=True, default=str), encoding="utf-8")
     os.replace(tmp, path)
+
+
+def create_json(path: Path, obj) -> None:
+    """Create `path` with `obj` only if it does not exist yet (FileExistsError otherwise): the content is written under a name
+    made with O_CREAT|O_EXCL and hard-linked into place, so a reader never sees a partial file and two writers never both win."""
+    path = Path(path)
+    tmp = path.with_name(f"{path.name}.new{os.getpid()}.{time.monotonic_ns()}")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(obj, indent=1, sort_keys=True, default=str))
+        os.link(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def read_json(path: Path):
@@ -379,7 +437,8 @@ class DevSession:
         import carb.settings
 
         self.dir = Path(ctl_dir)
-        self.dir.mkdir(parents=True, exist_ok=True)
+        self.dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        check_ctl_dir(self.dir)
         self.log = lambda msg: log(f"dev        : {msg}")
         self.app = simulation_app
         self.cs = carb.settings.get_settings()
@@ -462,11 +521,16 @@ class DevSession:
         taken = self.dir / TAKEN
         try:
             os.replace(request, taken)
+            if stat.S_ISLNK(os.lstat(taken).st_mode):
+                raise ValueError("the request is a symlink")
             req = json.loads(taken.read_text(encoding="utf-8"))
+            rid = req.get("id")
+            if not isinstance(rid, str) or not REQUEST_ID.fullmatch(rid):
+                raise ValueError(f"bad request id {rid!r} (want 12 hex digits)")
         except (OSError, ValueError) as exc:
             self.log(f"unreadable request ({exc!r}); dropped")
+            taken.unlink(missing_ok=True)
             return None
-        rid = str(req.get("id") or "anon")
         op = str(req.get("op") or "")
         generation = self.generation
         t0 = time.perf_counter()
@@ -534,6 +598,8 @@ class DevSession:
         without restarting Kit. The classes of the detached stand-ins are replaced too, so a session that is detached right
         now should be reloaded (`reload`) afterwards."""
         path = req.get("source") or __file__
+        if req.get("source") and not inside(path, self.dir / OVERLAY_DIR):
+            raise Refused(f"controller source {path} is not under {self.dir / OVERLAY_DIR} (the overlay snapshots)")
         compile(Path(path).read_text(encoding="utf-8"), str(path), "exec", dont_inherit=True)
         module = sys.modules[__name__]
         exec_module(module, path)
@@ -638,7 +704,7 @@ class DevSession:
 
             t = time.perf_counter()
             args = self._resolve(kh.parse_args, plan)         # the new code's own parser is the authority
-            for key, value in self.aa_pristine.items():       # `--aa default` writes nothing: Kit's own op must be back
+            for key, value in self.aa_pristine.items():       # configure_rtx writes --aa next; start from Kit's own AA keys
                 if value is not None and self.cs.get(key) != value:
                     self.cs.set(key, value)
             cs, aa_op = kh.configure_rtx(args)
@@ -680,8 +746,11 @@ class DevSession:
         """Validate a reload/attach request against the live session; raises Refused with the reason. The flags are parsed by
         the running code's parser, or by the edited source's (a flag the edit adds); sources must compile."""
         argv = [str(a) for a in (req.get("argv") or [])]
-        env = {str(k): str(v) for k, v in (req.get("env") or {}).items()}
+        env = check_env({str(k): str(v) for k, v in (req.get("env") or {}).items()})
         overlay = {str(k): str(v) for k, v in (req.get("overlay") or {}).items()}
+        for name, path in overlay.items():
+            if not inside(path, self.dir / OVERLAY_DIR):
+                raise Refused(f"overlay {name}: {path} is not under {self.dir / OVERLAY_DIR} (kit_session snapshots overlays there)")
         host_module = req.get("host_module") or None
         plan = {"argv": argv, "env": env, "overlay": overlay, "host_module": host_module,
                 "host": str(req.get("host") or self.args.host), "port": int(req.get("port") or self.args.port)}

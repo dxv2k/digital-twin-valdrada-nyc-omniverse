@@ -23,6 +23,7 @@ import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -39,10 +40,13 @@ LABEL = "valdrada.kit-dev"
 LABEL_CTL = "valdrada.kit-dev.ctl"
 LOCK_PATH = "/tmp/valdrada-kit.lock"
 LOCKED_ENV = "VALDRADA_KIT_LOCKED"
+LOCK_TIMEOUT_ENV = "VALDRADA_KIT_LOCK_TIMEOUT"         # seconds a check waits for the Kit lock (hold_lock_for_process)
+DEFAULT_LOCK_TIMEOUT = 900.0
 CTL_ENV = "VALDRADA_KIT_CTL"
 DEFAULT_CTL = Path(tempfile.gettempdir()) / f"valdrada-kit-dev-{os.getuid()}"
 PARITY_CONTROL_DIR = Path("/tmp/paractors")          # kit_parity_host's control file directory (read-only in the container)
 KIT_FILE = "/workspace/valdrada/tools/usd/omniverse/valdrada_omni/kit_host.py"
+ENTRYPOINT_FILE = "/workspace/valdrada/tools/usd/omniverse/docker/entrypoint.sh"
 PACKAGE_DIR = HERE / "valdrada_omni"
 EXIT_FAILED, EXIT_USAGE, EXIT_REFUSED, EXIT_NO_SESSION = 1, 2, 3, 4
 
@@ -79,6 +83,21 @@ def ctl_dir(explicit: str | None = None) -> Path:
 _HELD: list = []
 
 
+def open_lock_file() -> int:
+    """The lock file's descriptor. flock(2) needs no write access, so it is opened O_RDONLY (another user can lock it too);
+    when this call creates it the mode is set to 0666 explicitly (the umask would give 0644)."""
+    try:
+        return os.open(LOCK_PATH, os.O_RDONLY)
+    except FileNotFoundError:
+        pass
+    fd = os.open(LOCK_PATH, os.O_RDONLY | os.O_CREAT, 0o666)
+    try:
+        os.fchmod(fd, 0o666)
+    except PermissionError:                           # created by someone else a moment ago: theirs to set
+        pass
+    return fd
+
+
 class KitLock:
     """The Kit lock: flock(2) on /tmp/valdrada-kit.lock, the same kernel lock `/usr/bin/flock /tmp/valdrada-kit.lock cmd`
     takes. Nested use (a check run by `kit_session.py run`) is told by VALDRADA_KIT_LOCKED=1 and does not lock again."""
@@ -90,7 +109,7 @@ class KitLock:
     def __enter__(self):
         if os.environ.get(LOCKED_ENV) == "1":
             return self
-        self.fd = os.open(LOCK_PATH, os.O_RDWR | os.O_CREAT, 0o666)
+        self.fd = open_lock_file()
         t0 = time.monotonic()
         announced = False
         while True:
@@ -106,7 +125,9 @@ class KitLock:
                     break
                 if time.monotonic() - t0 > self.timeout:
                     os.close(self.fd)
-                    raise SessionError(f"the Kit lock was not free after {self.timeout:.0f} s", EXIT_FAILED)
+                    raise SessionError(f"the Kit lock {LOCK_PATH} was not free after {self.timeout:.0f} s. Another Kit command holds it; "
+                                       f"if this process runs under `/usr/bin/flock {LOCK_PATH} ...` that wrapper holds it itself: "
+                                       f"set {LOCKED_ENV}=1 for the command, or run it as `kit_session.py run -- <cmd>`", EXIT_FAILED)
                 time.sleep(0.5)
         if announced:
             say(f"kit lock: acquired after {time.monotonic() - t0:.0f} s")
@@ -119,9 +140,13 @@ class KitLock:
 
 
 def hold_lock_for_process(timeout: float | None = None) -> None:
-    """For a check that calls the helper without `run`: take the lock once and keep it until the process exits."""
+    """For a check that calls the helper without `run`: take the lock once and keep it until the process exits. Waits at most
+    $VALDRADA_KIT_LOCK_TIMEOUT seconds (default 900) and then fails with the reason: a check run under `/usr/bin/flock` would
+    otherwise wait forever on the lock of its own parent."""
     if os.environ.get(LOCKED_ENV) == "1" or _HELD:
         return
+    if timeout is None:
+        timeout = float(os.environ.get(LOCK_TIMEOUT_ENV) or DEFAULT_LOCK_TIMEOUT)
     lock = KitLock(timeout)
     lock.__enter__()
     _HELD.append(lock)
@@ -151,16 +176,33 @@ def require_session(ctl: Path) -> dict:
     return info
 
 
+def require_safe_ctl(ctl: Path) -> None:
+    try:
+        ds.check_ctl_dir(ctl, os.getuid())
+    except ds.UnsafeControlDir as exc:
+        raise SessionError(f"{exc}; requests are code that runs in Kit, so only the owner may reach this directory "
+                           f"(`kit_session.py start` creates it with mode 700)", EXIT_FAILED) from exc
+
+
+def withdraw(request: Path, rid: str) -> None:
+    """Remove the request file if it is still ours (the Kit has not taken it, and nobody else's replaced it)."""
+    current = ds.read_json(request)
+    if current is not None and current.get("id") == rid:
+        request.unlink(missing_ok=True)
+
+
 def call(ctl: Path, op: str, *, timeout: float = 900.0, **fields) -> dict:
     """One request to the Kit and its answer; raises SessionError when the session is gone or does not answer."""
     require_session(ctl)
+    require_safe_ctl(ctl)
     request = ctl / ds.REQUEST
-    if request.exists():
-        raise SessionError("another request is waiting in the control dir (a command is running, or a crashed one left it): "
-                           f"remove {request} if nothing is running", EXIT_FAILED)
     rid = uuid.uuid4().hex[:12]
     response = ctl / ds.response_name(rid)
-    ds.write_json(request, {"id": rid, "op": op, **fields})
+    try:
+        ds.create_json(request, {"id": rid, "op": op, **fields})
+    except FileExistsError:
+        raise SessionError("another request is waiting in the control dir (a command is running, or a crashed one left it): "
+                           f"remove {request} if nothing is running", EXIT_FAILED) from None
     t0 = time.monotonic()
     last_check = t0
     while True:
@@ -173,10 +215,10 @@ def call(ctl: Path, op: str, *, timeout: float = 900.0, **fields) -> dict:
             last_check = now
             info = container()
             if info is None or info["status"] != "running":
-                request.unlink(missing_ok=True)
+                withdraw(request, rid)
                 raise SessionError(f"the Kit container died while {op} ran: docker logs {NAME}", EXIT_FAILED)
         if now - t0 > timeout:
-            request.unlink(missing_ok=True)
+            withdraw(request, rid)
             raise SessionError(f"no answer to {op} after {timeout:.0f} s (status: {read_status(ctl)})", EXIT_FAILED)
         time.sleep(0.15)
 
@@ -187,6 +229,8 @@ def _env_pairs(items: list[str]) -> dict:
         key, sep, value = item.partition("=")
         if not sep or not key:
             raise SessionError(f"--env wants KEY=VALUE, got {item!r}", EXIT_USAGE)
+        if not ds.ENV_KEY.fullmatch(key):
+            raise SessionError(f"--env {key}: only VALDRADA_* and VALDADA_* variables may be set in the renderer", EXIT_USAGE)
         out[key] = value
     return out
 
@@ -208,7 +252,6 @@ def snapshot_overlay(ctl: Path, directory: str | None) -> dict:
             raise SessionError(f"--overlay: {path.name} is not a valdrada_omni module", EXIT_USAGE)
         shutil.copy2(path, dest / path.name)
         out[name] = str(dest / path.name)
-    dest.chmod(0o777)
     return out
 
 
@@ -319,8 +362,7 @@ def cmd_start(args, flags) -> int:
             time.sleep(60.0)
         if info is not None:
             stop_container(ctl, save_log=True)
-        ctl.mkdir(parents=True, exist_ok=True)
-        ctl.chmod(0o777)
+        prepare_ctl(ctl)
         for old in ctl.glob("*.json"):
             old.unlink(missing_ok=True)
         extra = []
@@ -329,11 +371,17 @@ def cmd_start(args, flags) -> int:
             target = str(host_dir) if host_dir == PARITY_CONTROL_DIR else "/workspace/valdrada/out/spikes"
             extra += ["-v", f"{host_dir}:{target}:{mode}"]
         kit = ["--host", "127.0.0.1", "--port", str(args.port), "--dev-session", str(ctl)] + scene_for_container(flags)
-        cmd = ["docker", "run", "-d", "--name", NAME, "--label", f"{LABEL}=1", "--label", f"{LABEL_CTL}={ctl}",
+        if not args.user:
+            who, entry = [], "/usr/local/bin/entrypoint.sh"
+        else:
+            prepare_volumes(REPO / "out" / "spikes")
+            who = ["--user", f"{os.getuid()}:{os.getgid()}", "-e", "VALDRADA_HOME=/tmp/valdrada-home"]
+            entry = ENTRYPOINT_FILE                      # the repository's: HOME for a user without /root
+        cmd = ["docker", "run", "-d", "--name", NAME, "--label", f"{LABEL}=1", "--label", f"{LABEL_CTL}={ctl}", *who,
                "--network", "host", "--runtime", "nvidia", "--ipc", "host", "--shm-size", "8g",
                "-e", "NVIDIA_DRIVER_CAPABILITIES=all", "-e", "OMNI_KIT_ACCEPT_EULA=YES", "-e", "OMNI_KIT_ALLOW_ROOT=1",
                "-v", f"{REPO}:/workspace/valdrada:ro", "-v", f"{VOLUME}:/opt/ov", "-v", f"{ctl}:{ctl}:rw", *extra,
-               "--entrypoint", "/usr/local/bin/entrypoint.sh", IMAGE, "/opt/isaac/bin/python", KIT_FILE, *kit]
+               "--entrypoint", entry, IMAGE, "/opt/isaac/bin/python", KIT_FILE, *kit]
         r = sh(cmd, timeout=120)
         if r.returncode != 0:
             raise SessionError(f"docker could not start the container: {r.stderr.strip()[:300]}")
@@ -365,6 +413,35 @@ def cmd_start(args, flags) -> int:
     say("  run [--reload] -- CMD     take the lock, attach, run a check that honours VALDRADA_KIT_DEV=1")
     say("  status | logs | stop      `stop` before any cold-start run: only one Kit fits in RAM")
     return 0
+
+
+def prepare_ctl(ctl: Path) -> None:
+    """The control directory: a real directory of ours, mode 700. A directory of ours with looser permissions (an older
+    session's 777) is tightened; a symlink or somebody else's directory is refused."""
+    ctl.mkdir(parents=True, exist_ok=True, mode=0o700)
+    st = os.lstat(ctl)
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
+        raise SessionError(f"control dir {ctl} is a symlink, not a directory, or not owned by you: remove it or pick another with "
+                           f"--ctl / ${CTL_ENV}")
+    if st.st_mode & 0o077:
+        ctl.chmod(0o700)
+        say(f"control dir {ctl}: mode {st.st_mode & 0o777:o} -> 700")
+    require_safe_ctl(ctl)
+
+
+def prepare_volumes(spikes: Path) -> None:
+    """What a container of your own uid needs from the root containers before it: the Kit cache volume and out/spikes handed
+    over (a root container of an earlier cold start left root-owned files), and the root-owned `carb-*` shared-memory
+    segments an earlier root Kit left in the host's /dev/shm (`--ipc host`; Kit's `carb-RStringInternals-<pid>` is named by the
+    container's pid, 1 every time, and a non-root Kit cannot replace a root-owned one: "Failed to create shared memory"). One
+    throw-away root container does both; the caller has stopped the old Kit and holds the Kit lock."""
+    script = ("chown -R {u}:{g} /opt/ov /spikes && "
+              "find /shm -maxdepth 1 \\( -name 'carb-*' -o -name 'sem.carb-*' \\) -user 0 -delete").format(u=os.getuid(), g=os.getgid())
+    r = sh(["docker", "run", "--rm", "--user", "0", "--entrypoint", "sh", "-v", f"{VOLUME}:/opt/ov", "-v", f"{spikes}:/spikes",
+            "-v", "/dev/shm:/shm", IMAGE, "-c", script], timeout=600)
+    if r.returncode != 0:
+        raise SessionError(f"could not hand the Kit cache volume to uid {os.getuid()}: {r.stderr.strip()[:300]} "
+                           "(start without --user to run the container as root)")
 
 
 def stop_container(ctl: Path, save_log: bool = False) -> None:
@@ -407,7 +484,8 @@ def cmd_status(args, flags) -> int:
     status = read_status(ctl)
     census = None
     if args.census and info and info["status"] == "running":
-        census = call(ctl, "census", deep=args.deep, refs=args.refs, timeout=300)
+        with KitLock(args.lock_timeout):                  # a census request is a request: it must not race a reload or a check
+            census = call(ctl, "census", deep=args.deep, refs=args.refs, timeout=300)
     if args.json:
         say(json.dumps({"container": info, "status": status, "census": census}, indent=1, sort_keys=True, default=str))
         return 0 if info and info["status"] == "running" else EXIT_NO_SESSION
@@ -534,6 +612,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeout", type=float, default=2400.0)
     p.add_argument("--lock-timeout", type=float, default=None)
     p.add_argument("--restart", action="store_true", help="replace a running session")
+    p.add_argument("--user", action="store_true", help="run the container as your uid:gid instead of root (the Kit cache volume, "
+                   "out/spikes and stale carb shared memory are handed over first); host-tested only, no cold start of it has "
+                   "been observed to finish yet")
     p.add_argument("--slot-timeout", type=float, default=7200.0, help="seconds to wait for another Kit container to exit")
 
     p = sub.add_parser("status", help="state of the session")
@@ -541,6 +622,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--census", action="store_true", help="also run a census in Kit (prims, products, layers, GPU, objects)")
     p.add_argument("--deep", action="store_true", help="the census also counts every prim of the stage")
     p.add_argument("--refs", action="store_true", help="also list what holds each live Capturer/Host/VehiclePool (leak hunting)")
+    p.add_argument("--lock-timeout", type=float, default=120.0, help="seconds to wait for the Kit lock before a --census")
 
     p = sub.add_parser("stop", help="stop and remove the session's container")
     common(p)

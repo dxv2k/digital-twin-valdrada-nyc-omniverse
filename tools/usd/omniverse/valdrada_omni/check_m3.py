@@ -487,6 +487,11 @@ def _r2_grid(h: int, w: int) -> np.ndarray:
     return ((xx + 0.5) / w - 0.5) ** 2 + ((yy + 0.5) / h - 0.5) ** 2
 
 
+def replay_stage_skipped(checks) -> list[str]:
+    """Names of the replay_look checks that were skipped: the stage proved nothing, so the run does not pass on them."""
+    return [name for name, ok, _detail in checks if ok is None and name.startswith("replay_look")]
+
+
 def replay_look_stage(args, check, data, report_path: Path, cam_pos, basis) -> None:
     """Real replay.mjs runs of a synthetic take through the attached Kit renderer: the sun + Expo of the take reproduce the
     preset frame, the grade, vignette, grain and fog of the take reach the image as the env mapping predicts, and the
@@ -504,7 +509,8 @@ def replay_look_stage(args, check, data, report_path: Path, cam_pos, basis) -> N
     if probe.returncode != 0:
         check("replay_look: replay.mjs delivered its frames and every look key was applied", None,
               "SKIPPED: the node module `sharp` is not installed under tools/assets and not on NODE_PATH; install it "
-              "(npm i sharp) or pass --node-path / $VALDRADA_NODE_PATH to a node_modules that has it")
+              "(npm i sharp) or pass --node-path / $VALDRADA_NODE_PATH to a node_modules that has it; the run exits non-zero "
+              "unless --allow-skip")
         return
     work = Path(tempfile.mkdtemp(prefix="m3look_"))
     takes, cellcache = work / "takes", work / "cellcache"
@@ -696,6 +702,9 @@ def main(argv=None) -> int:
     ap.add_argument("--node-path", default=os.environ.get("VALDRADA_NODE_PATH"),
                     help="NODE_PATH for replay.mjs when `sharp` is not installed under the repository")
     ap.add_argument("--replay-timeout", type=float, default=900.0, help="seconds per replay.mjs run")
+    ap.add_argument("--allow-skip", action="store_true",
+                    help="accept a skipped replay_look stage (no `sharp` for replay.mjs) as an exit 0; without it a skipped "
+                         "replay stage makes the run fail, since the stage then proved nothing")
     args = ap.parse_args(argv)
 
     scene_arg = None
@@ -1518,14 +1527,19 @@ def main(argv=None) -> int:
     failed = sum(1 for _, ok, _ in checks if ok is False)
     skipped = sum(1 for _, ok, _ in checks if ok is None)
     data["checks"] = [{"name": n, "ok": ok, "detail": d} for n, ok, d in checks]
-    data["summary"] = {"pass": passed, "fail": failed, "skip": skipped, "total": len(checks)}
+    data["summary"] = {"pass": passed, "fail": failed, "skip": skipped, "total": len(checks),
+                       "replay_skipped": replay_stage_skipped(checks)}
     (OUT_REPORT / "report.json").write_text(json.dumps(data, indent=1, default=str) + "\n")
     print(f"\n=== M3 env: {passed} passed, {failed} failed, {skipped} skipped ({len(checks)} checks) ===")
     for name, ok, detail in checks:
         tag = "SKIP" if ok is None else ("PASS" if ok else "FAIL")
         print(f"  [{tag}] {name}" + (f" — {detail}" if detail else ""))
     print(f"\noutput: {OUT_PNG} / {OUT_REPORT}")
-    return 0 if failed == 0 else 1
+    replay_skipped = replay_stage_skipped(checks)
+    if replay_skipped:
+        print(f"\nSKIP: the replay_look stage did not run ({len(replay_skipped)} check(s) skipped): "
+              + ("accepted by --allow-skip" if args.allow_skip else "that is a failure (exit 1); fix the cause or pass --allow-skip"))
+    return 0 if failed == 0 and (args.allow_skip or not replay_skipped) else 1
 
 
 if __name__ == "__main__":

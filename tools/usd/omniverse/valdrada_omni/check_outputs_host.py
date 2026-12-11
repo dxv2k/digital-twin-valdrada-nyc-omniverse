@@ -796,6 +796,63 @@ def port_open(host: str, port: int) -> bool:
         return False
 
 
+def test_seam_verdict() -> None:
+    """The 4096x4096 seam check's verdict (check_outputs_parity.guide_seam / depth_seam) on synthetic captures: a tiled capture
+    with one tile globally off must FAIL, as must a seam; render noise alone and a tile-sized no-op must pass."""
+    from valdrada_omni import check_outputs_parity as cop
+
+    n = 512
+    rng = np.random.default_rng(7)
+    yy, xx = np.mgrid[0:n, 0:n]
+    base = 96 + 60 * np.sin(xx / 9.0) * np.cos(yy / 13.0) + rng.random((n, n)) * 50.0       # a textured image: a shift shows
+    albedo = np.stack([base, base * 0.8, base * 0.6], axis=-1)
+
+    def noisy(img, sigma):
+        return np.clip(img + rng.normal(0.0, sigma, img.shape), 0, 255).astype(np.uint8)
+
+    band, ring = cop.seam_masks(n)
+    check("seam masks: the band is 4 px each side of both borders, the ring 8..40 px from them, disjoint",
+          band.sum() == 2 * 8 * n - 64 and not (band & ring).any() and ring.any() and not band[0, 0] and band[n // 2, 0])
+    whole, whole2 = noisy(albedo, 2.0), noisy(albedo, 2.0)
+    same = noisy(albedo, 2.0)
+    res = cop.guide_seam(whole, same, whole2, band, ring)
+    check("seam verdict: a tiled capture that differs from the untiled one like a second untiled capture does passes", res["ok"], str(res))
+    off = same.astype(np.int16)
+    off[n // 2:, n // 2:] += 14                                   # one whole tile off by an exposure step
+    res = cop.guide_seam(whole, np.clip(off, 0, 255).astype(np.uint8), whole2, band, ring)
+    check("seam verdict: one tile off by 14 levels FAILS (band and ring rise together; the old band-or-ring bar passed it)",
+          not res["ok"] and res["band"] <= 1.5 * res["ring"] + 0.5 and not res["global_ok"], str(res))
+    shifted = same.copy()
+    shifted[n // 2:, n // 2:] = np.roll(same, 1, axis=1)[n // 2:, n // 2:]      # one tile shifted by a pixel
+    res = cop.guide_seam(whole, shifted, whole2, band, ring)
+    check("seam verdict: one tile shifted by 1 px FAILS", not res["ok"], str(res))
+    tile_off = np.clip(same.astype(np.int16) + 30, 0, 255).astype(np.uint8)       # every tile off: image-wide
+    res = cop.guide_seam(whole, tile_off, whole2, band, ring)
+    check("seam verdict: an image-wide offset FAILS", not res["ok"], str(res))
+    seam_only = same.astype(np.int16)
+    seam_only[band] += 40                                         # a seam that exists only on the borders
+    res = cop.guide_seam(whole, np.clip(seam_only, 0, 255).astype(np.uint8), whole2, band, ring)
+    check("seam verdict: a seam only along the borders FAILS", not res["ok"] and not res["border_ok"] and res["global_ok"], str(res))
+    res = cop.guide_seam(whole, same, None, band, ring)
+    check("seam verdict: without the second untiled capture nothing is proven (FAIL, not a silent pass)", not res["ok"], str(res))
+
+    depth = (20.0 + 5.0 * np.sin(xx / 31.0) + 3.0 * np.cos(yy / 17.0)).astype(np.float32)
+    d_whole, d_floor = depth.copy(), depth.copy()
+    d_floor[rng.random((n, n)) < 0.015] *= 1.2                    # 1.5 % of pixels differ between two untiled renders
+    d_tiled = depth.copy()
+    d_tiled[rng.random((n, n)) < 0.017] *= 1.2
+    res = cop.depth_seam(d_whole, d_tiled, d_floor, band, ring)
+    check("depth seam verdict: render-to-render sized differences pass", res["ok"], str(res))
+    d_off = depth.copy()
+    d_off[n // 2:, n // 2:] *= 1.03                               # one tile 3 % too far
+    res = cop.depth_seam(d_whole, d_off, d_floor, band, ring)
+    check("depth seam verdict: one tile 3 % off FAILS", not res["ok"] and not res["global_ok"], str(res))
+    d_seam = depth.copy()
+    d_seam[band] *= 1.05
+    res = cop.depth_seam(d_whole, d_seam, d_floor, band, ring)
+    check("depth seam verdict: a seam only along the borders FAILS", not res["ok"] and not res["border_ok"], str(res))
+
+
 def test_bridge(port: int) -> None:
     if shutil.which("node") is None or not (REPO / "tools/core/serve.mjs").exists():
         check("bridge.js forwards render_mode / samples_per_pixel (needs node and tools/core/serve.mjs)", True, "SKIPPED")
@@ -904,7 +961,8 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     for name, fn in (("protocol", test_protocol), ("camera", test_camera), ("depth and sky", test_depth_sky),
                      ("guides", test_guides), ("cut, warm, spp", test_cut_warm_spp), ("handler", test_handler),
-                     ("tiles", test_tiles), ("tiled handler", test_tiled_handler), ("GPU headroom", test_gpu_guard)):
+                     ("tiles", test_tiles), ("tiled handler", test_tiled_handler), ("GPU headroom", test_gpu_guard),
+                     ("seam verdict", test_seam_verdict)):
         print(f"\n== {name} ==")
         fn()
     if not args.no_core:

@@ -90,7 +90,12 @@ DIFF_THRESHOLD = 60                     # summed-RGB change that counts as a cha
 
 
 # ---------------------------------------------------------------- control file and renderer
+LENS_VARIANT: str | None = None      # --lens-variant: the writer's LampLens experiment variant, in every control write
+
+
 def write_control(data: dict) -> None:
+    if LENS_VARIANT is not None:
+        data = {**data, "lens_variant": LENS_VARIANT}
     CONTROL_DIR.mkdir(parents=True, exist_ok=True)
     tmp = CONTROL.with_suffix(".tmp")
     tmp.write_text(json.dumps(data))
@@ -468,13 +473,14 @@ def edge_lag(series: list, start: int, n: int, rising: bool, level: float = 0.5)
     return None
 
 
-def colour_name(delta) -> str:
+def colour_name(delta, night: bool = False) -> str:
     """The hue of a lens's added light (mean on-minus-off RGB over the lens): red, amber, white, blue or other.
 
     A lens interior near the tone curve's shoulder loses saturation (measured at night, Lamps3 s1: the amber blinker
     [94.5, 101.1, -2.3], the blue siren [87.9, 133.2, 145.8] against [102.3, 98.3, 1.4] and [57.0, 96.0, 134.8] by day),
-    so amber is red and green within 25 % of each other with little blue, and blue is the leading channel at least 1.4x
-    red and 1.05x green; white is every channel within 60 % of the top (the head lamp: [97.4, 97.9, 99.7])."""
+    so at night amber is red and green within 25 % of each other with little blue (by day it keeps red >= green: the
+    saturated hue is measured there, so the looser branch is not applied to it), and blue is the leading channel at least
+    1.4x red and 1.05x green; white is every channel within 60 % of the top (the head lamp: [97.4, 97.9, 99.7])."""
     r, g, b = (max(float(v), 0.0) for v in delta)
     top = max(r, g, b, 1e-6)
     if b >= 1.4 * r and b >= 1.05 * g:
@@ -483,7 +489,7 @@ def colour_name(delta) -> str:
         return "white"
     if r >= 1.8 * g and r >= 1.8 * b:
         return "red"
-    if b <= 0.3 * max(r, g) and 0.8 * g <= r <= 1.25 * g:
+    if b <= 0.3 * max(r, g) and (0.8 * g <= r <= 1.25 * g if night else g <= r <= 1.25 * g):
         return "amber"
     return "other"
 
@@ -573,7 +579,9 @@ def run_lamp_stick(run: Run, kinds: list[str], cycles: int = 8, modes=("merged",
                     for mk in masks]
             d_back = [float(np.abs(back[mk["Tail"]] - off[mk["Tail"]]).sum(axis=1).mean()) if mk["Tail"].any() else 0.0
                       for mk in masks]
-            rows.append({"ids": ids, "on": d_on, "back": d_back})
+            rows.append({"ids": ids, "on": d_on, "back": d_back, "lens_px": [int(mk["Tail"].sum()) for mk in masks],
+                         "frame_change": round(float(np.abs(on - off).sum(axis=2).mean()), 3),
+                         "weather": "night" if cycle % 2 else "day"})
             run.clear_actors()
             write_control({"lamp_mode": mode})
             run.tick(2)
@@ -581,6 +589,8 @@ def run_lamp_stick(run: Run, kinds: list[str], cycles: int = 8, modes=("merged",
         stuck = [(ci, ids_i) for ci, r in enumerate(rows) for ids_i, v in zip(r["ids"], r["on"])
                  if v < 0.25 * float(np.median(r["on"] + [ref]))]
         out[mode] = {"rows": rows, "median_on": ref, "stuck": stuck}
+        print(f"    lampstick {mode:7s}: lens px per car per cycle {[r['lens_px'] for r in rows]}; whole-frame on-change "
+              f"{[r['frame_change'] for r in rows]}", flush=True)
         print(f"    lampstick {mode:7s}: median on-change {ref:.1f}; stuck (cycle, id) {stuck}; per cycle on-change "
               f"{[[round(v) for v in r['on']] for r in rows]}; back-to-off {[[round(v) for v in r['back']] for r in rows]}",
               flush=True)
@@ -593,13 +603,15 @@ def run_lamp_stick(run: Run, kinds: list[str], cycles: int = 8, modes=("merged",
 
 
 def run_lamps(run: Run, kinds: list[str], tag: str, extra: dict | None = None, rear_funcs: dict = REAR_FUNCS,
-              front_funcs: dict = FRONT_FUNCS, sirens: bool = True, clocks: bool = True, sheets: bool = True) -> dict:
+              front_funcs: dict = FRONT_FUNCS, sirens: bool = True, clocks: bool = True, sheets: bool = True,
+              night: bool = False) -> dict:
     """Cars of `kinds` side by side, 5 m apart, drawn with every lamp off before anything is measured. Per camera (rear,
     front) the lens interiors come from the prototype geometry and the depth plane (`lens_masks`); per lamp function a
     calibration holds it on and off (`CAL` ticks) for the steady-state references, then a timeline off -> on -> off
     (`HOLD` ticks each) is captured tick by tick. The siren is calibrated in each phase (held by the control file), then
     the flashing blinker and the siren run on the pool's clock for `CLOCK_TICKS`. `extra` goes into every control write
-    (the diagnosis's renderer settings). `tag` names the pass in the saved sheets."""
+    (the diagnosis's renderer settings). `tag` names the pass in the saved sheets; `night` is the night pass (colour_name's
+    looser amber)."""
     extra = dict(extra or {})
     m = run.map
     _j, north, u_ave, u_st, base = street_frame(m)
@@ -672,7 +684,7 @@ def run_lamps(run: Run, kinds: list[str], tag: str, extra: dict | None = None, r
                 mk = masks[i][role]
                 delta = (refs[role][mk].astype(np.float64) - off[mk]).mean(axis=0) if mk.any() else np.zeros(3)
                 car[f"cal:{role}"] = {"lens_px": int(mk.sum()), "delta_rgb": [round(float(v), 1) for v in delta],
-                                      "colour": colour_name(delta)}
+                                      "colour": colour_name(delta, night)}
         for fname, (bit, role) in funcs.items():
             tl = hold(0, HOLD) + hold(bit, HOLD) + hold(0, HOLD)
             frames = [f for _fr, f in tl]
@@ -685,7 +697,7 @@ def run_lamps(run: Run, kinds: list[str], tag: str, extra: dict | None = None, r
                     "lag_on": edge_lag(s, HOLD, HOLD, True), "lag_off": edge_lag(s, 2 * HOLD, HOLD, False),
                     "lag90_on": edge_lag(s, HOLD, HOLD, True, 0.9), "lag90_off": edge_lag(s, 2 * HOLD, HOLD, False, 0.9),
                     "steady_on": s[2 * HOLD - 1], "steady_off": s[-1],
-                    "delta_rgb": [round(float(v), 1) for v in delta], "colour": colour_name(delta)}
+                    "delta_rgb": [round(float(v), 1) for v in delta], "colour": colour_name(delta, night)}
                 if sheets and fname in ("brake", "head"):
                     save_sheet(f"lamps_{tag}_{ids[i]}_{fname}", [crop_of(f, regions[i]) for f in frames])
         if rear_face and clocks:
@@ -956,7 +968,7 @@ def run_lamp_aa(run: Run, kinds: list[str], only: list[str] | None = None) -> di
                 continue
             res = run_lamps(run, kinds, f"aa_{tag}_{name}", extra={**AA_CONDITIONS[name], "lampprims": True},
                             rear_funcs=funcs, front_funcs={},
-                            sirens=False, clocks=False, sheets=False)
+                            sirens=False, clocks=False, sheets=False, night=tag == "night")
             (OUT / f"lampaa_{tag}_{name}.json").write_text(json.dumps(res, default=str))
             lags = []
             for rid, car in res["cars"].items():
@@ -1530,6 +1542,12 @@ def main(argv=None) -> int:
     ap.add_argument("--no-scene", action="store_true", help="empty stage (fast start; for iterating)")
     ap.add_argument("--lamp-cars", default="police,police,police",
                     help="comma list: the kinds of the lamp section's cars, side by side 5 m apart (at most 3 fit)")
+    ap.add_argument("--lens-variant", choices=("baseline", "unique_offset", "attr_set"), default=None,
+                    help="the lamp lens experiment of writers.LENS_VARIANTS (README_M1.md, lens stuck after a reuse): baseline "
+                         "(the shipped writer), unique_offset (a tiny per-vehicle offset on one LampLens point) or attr_set "
+                         "(lens values through the attribute from an array of their own). Default: the writer's own")
+    ap.add_argument("--stick-modes", default="merged,roles", help="lampstick: the lamp modes to cycle (comma list)")
+    ap.add_argument("--stick-cycles", type=int, default=8, help="lampstick: spawn / brake / destroy cycles per mode")
     ap.add_argument("--aa-conditions", default="", help="lampaa: comma list of AA_CONDITIONS names (default: all)")
     ap.add_argument("--core-timeout", type=float, default=900.0)
     ap.add_argument("--renderer-timeout", type=float, default=3600.0)
@@ -1543,6 +1561,8 @@ def main(argv=None) -> int:
     ap.add_argument("--control-dir", default="/tmp/paractors",
                     help="directory of the renderer's control file (mounted into the container; one per concurrent run)")
     args = ap.parse_args(argv)
+    global LENS_VARIANT
+    LENS_VARIANT = args.lens_variant
 
     sections = [s.strip() for s in args.sections.split(",") if s.strip()]
     global OUT, CONTROL_DIR, CONTROL
@@ -1681,7 +1701,7 @@ def main(argv=None) -> int:
                 world.set_weather(spatialtwin.WeatherParameters(tag, 0.0))
                 for _ in range(3):
                     world.tick()
-                res = run_lamps(run, kinds, tag)
+                res = run_lamps(run, kinds, tag, night=tag == "night")
                 (OUT / f"lamps_{tag}.json").write_text(json.dumps(res, indent=1, default=str))
                 judge_lamps(run, res)
             world.set_weather(spatialtwin.WeatherParameters("day", 0.0))
@@ -1711,7 +1731,9 @@ def main(argv=None) -> int:
         if "glassev" in sections:
             guarded("glassev", lambda: run_glass_exposure(run))
         if "lampstick" in sections:
-            guarded("lampstick", lambda: run_lamp_stick(run, [s.strip() for s in args.lamp_cars.split(",") if s.strip()]))
+            guarded("lampstick", lambda: run_lamp_stick(run, [s.strip() for s in args.lamp_cars.split(",") if s.strip()],
+                                                        cycles=args.stick_cycles,
+                                                        modes=tuple(m.strip() for m in args.stick_modes.split(",") if m.strip())))
         if "lampaa" in sections:
             guarded("lampaa", lambda: run_lamp_aa(run, [s.strip() for s in args.lamp_cars.split(",") if s.strip()],
                                                   [s for s in args.aa_conditions.split(",") if s]))

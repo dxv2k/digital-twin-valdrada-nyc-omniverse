@@ -236,7 +236,8 @@ class Planning(unittest.TestCase):
             patched = src.replace('    return ap.parse_args(argv)\n', '    ap.add_argument("--brand-new", action="store_true")\n'
                                   '    return ap.parse_args(argv)\n', 1)
             self.assertNotEqual(src, patched)
-            path = Path(d) / "kit_host.py"
+            (Path(d) / ds.OVERLAY_DIR).mkdir()
+            path = Path(d) / ds.OVERLAY_DIR / "kit_host.py"
             path.write_text(patched)
             s.overlay = {}
             s.dir = Path(d)
@@ -253,12 +254,37 @@ class Planning(unittest.TestCase):
     def test_sources_that_do_not_compile_are_refused_before_anything_changes(self):
         s = self.session()
         with tempfile.TemporaryDirectory() as d:
-            bad = Path(d) / "pools.py"
+            s.dir = Path(d)
+            (Path(d) / ds.OVERLAY_DIR).mkdir()
+            bad = Path(d) / ds.OVERLAY_DIR / "pools.py"
             bad.write_text("def broken(:\n")
             with self.assertRaisesRegex(ds.Refused, "does not compile"):
                 s._plan({"overlay": {"pools": str(bad)}})
-        with self.assertRaisesRegex(ds.Refused, "not a valdrada_omni module"):
-            s._plan({"overlay": {"nonexistent_module": "/dev/null"}})
+            stranger = Path(d) / ds.OVERLAY_DIR / "nonexistent_module.py"
+            stranger.write_text("\n")
+            with self.assertRaisesRegex(ds.Refused, "not a valdrada_omni module"):
+                s._plan({"overlay": {"nonexistent_module": str(stranger)}})
+
+    def test_a_request_may_only_name_snapshot_sources_and_valdrada_environment(self):
+        s = self.session()
+        with tempfile.TemporaryDirectory() as d:
+            s.dir = Path(d)
+            (Path(d) / ds.OVERLAY_DIR).mkdir()
+            outside = Path(d) / "pools.py"
+            outside.write_text("X = 1\n")
+            with self.assertRaisesRegex(ds.Refused, "not under"):
+                s._plan({"overlay": {"pools": str(outside)}})
+            link = Path(d) / ds.OVERLAY_DIR / "pools.py"                 # a symlink out of the snapshot dir
+            link.symlink_to(outside)
+            with self.assertRaisesRegex(ds.Refused, "not under"):
+                s._plan({"overlay": {"pools": str(link)}})
+            with self.assertRaisesRegex(ds.Refused, "not under"):
+                s._plan({"overlay": {"pools": str(Path(d) / ds.OVERLAY_DIR / ".." / "pools.py")}})
+            for env in ({"LD_PRELOAD": "/tmp/x.so"}, {"PATH": "/tmp"}, {"VALDRADA_OK": "1", "PYTHONPATH": "/tmp"}, {"valdrada_x": "1"}):
+                with self.assertRaisesRegex(ds.Refused, "environment key"):
+                    s._plan({"env": env})
+            self.assertEqual(ds.check_env({"VALDRADA_PARITY_X": "1", "VALDADA_RENDERER_GROUND_LABELS": "0"}),
+                             {"VALDRADA_PARITY_X": "1", "VALDADA_RENDERER_GROUND_LABELS": "0"})
 
 
 class FakeKit:
@@ -312,6 +338,31 @@ class ControlChannel(unittest.TestCase):
         (self.ctl / ds.REQUEST).write_text("{}")
         with self.assertRaisesRegex(ks.SessionError, "another request"):
             ks.call(self.ctl, "ping")
+
+    def test_only_one_of_two_simultaneous_clients_creates_the_request_and_a_timeout_withdraws_only_its_own(self):
+        results = []
+        barrier = threading.Barrier(8)
+
+        def client(i):
+            barrier.wait()
+            try:
+                ds.create_json(self.ctl / ds.REQUEST, {"id": f"{i:012x}", "op": "ping"})
+                results.append(i)
+            except FileExistsError:
+                pass
+
+        threads = [threading.Thread(target=client, args=(i,)) for i in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(len(results), 1)
+        self.assertEqual(ds.read_json(self.ctl / ds.REQUEST)["id"], f"{results[0]:012x}")
+        self.assertEqual([p.name for p in self.ctl.iterdir()], [ds.REQUEST])        # no temp files left behind
+        ks.withdraw(self.ctl / ds.REQUEST, "feedfeedfeed")                           # not ours: stays
+        self.assertTrue((self.ctl / ds.REQUEST).exists())
+        ks.withdraw(self.ctl / ds.REQUEST, f"{results[0]:012x}")
+        self.assertFalse((self.ctl / ds.REQUEST).exists())
 
     def test_a_dead_container_is_reported_not_waited_for(self):
         with mock.patch.object(ks, "container", return_value=None):
@@ -367,6 +418,56 @@ class KitLock(unittest.TestCase):
                 with mock.patch.dict(os.environ, {ks.LOCKED_ENV: "1"}):
                     with ks.KitLock(timeout=0.1):                          # nested: no second lock
                         pass
+
+
+class KitLockFile(unittest.TestCase):
+    def test_the_lock_file_is_opened_read_only_and_created_world_writable(self):
+        old = os.umask(0o022)
+        try:
+            with tempfile.TemporaryDirectory() as d, mock.patch.object(ks, "LOCK_PATH", str(Path(d) / "lock")):
+                fd = ks.open_lock_file()
+                try:
+                    self.assertEqual(os.stat(ks.LOCK_PATH).st_mode & 0o777, 0o666)          # not the umask's 0644
+                    import fcntl
+                    self.assertEqual(fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE, os.O_RDONLY)
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)                           # read-only is enough for flock
+                finally:
+                    os.close(fd)
+                os.chmod(ks.LOCK_PATH, 0o444)                                                # another user's file: still opens
+                os.close(ks.open_lock_file())
+        finally:
+            os.umask(old)
+
+    def test_a_check_under_the_flock_binary_fails_with_the_reason_instead_of_waiting_forever(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(ks, "LOCK_PATH", str(Path(d) / "lock")), \
+                mock.patch.dict(os.environ, {ks.LOCK_TIMEOUT_ENV: "0.6"}), mock.patch.object(ks, "_HELD", []):
+            os.environ.pop(ks.LOCKED_ENV, None)
+            holder = subprocess.Popen(["/usr/bin/flock", str(Path(d) / "lock"), "sleep", "30"], start_new_session=True)
+            time.sleep(0.4)
+            try:
+                t0 = time.monotonic()
+                with self.assertRaisesRegex(ks.SessionError, r"not free after 1 s.*VALDRADA_KIT_LOCKED=1.*kit_session.py run"):
+                    ks.hold_lock_for_process()
+                self.assertLess(time.monotonic() - t0, 5.0)
+            finally:
+                os.killpg(holder.pid, 9)
+                holder.wait()
+
+    def test_status_census_takes_the_lock(self):
+        from argparse import Namespace
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(ks, "LOCK_PATH", str(Path(d) / "lock")), \
+                mock.patch.object(ks, "container", return_value={"status": "running", "ours": True, "ctl": d}), \
+                mock.patch.object(ks, "read_status", return_value=None), mock.patch.dict(os.environ):
+            os.environ.pop(ks.LOCKED_ENV, None)
+            holder = subprocess.Popen(["/usr/bin/flock", str(Path(d) / "lock"), "sleep", "30"], start_new_session=True)
+            time.sleep(0.4)
+            try:
+                with mock.patch.object(ks, "call", side_effect=AssertionError("sent without the lock")):
+                    with self.assertRaisesRegex(ks.SessionError, "not free"):
+                        ks.cmd_status(Namespace(ctl=d, census=True, deep=False, refs=False, json=True, lock_timeout=0.5), [])
+            finally:
+                os.killpg(holder.pid, 9)
+                holder.wait()
 
 
 FAKE_BUILD = '''
@@ -444,6 +545,8 @@ class DevSessionFlow(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         tmp = Path(self.tmp.name)
         self.ctl = tmp / "ctl"
+        (self.ctl / ds.OVERLAY_DIR).mkdir(parents=True, mode=0o700)          # where kit_session snapshots overlays
+        self.ctl.chmod(0o700)
         self.settings = FakeSettings({"/rtx/post/tonemap/op": 6, "/rtx/post/tonemap/exposureTime": 0.02,
                                       "/rtx/post/aa/op": 3, "/rtx-transient/post/aa/limitedOps": True})
         carb = types.ModuleType("carb")
@@ -454,9 +557,9 @@ class DevSessionFlow(unittest.TestCase):
         for name in ("capture", "labels", "protocol", "client", "link", "actors", "env", "night", "scene", "rigid", "trains",
                      "writers", "pools", "walker_pool", "walker_writers"):
             __import__(f"valdrada_omni.{name}")
-        self.overlay = tmp / "kit_host.py"
+        self.overlay = self.ctl / ds.OVERLAY_DIR / "kit_host.py"
         self.overlay.write_text((HERE / "valdrada_omni" / "kit_host.py").read_text() + FAKE_BUILD)
-        self.failing = tmp / "kit_host_fail.py"
+        self.failing = self.ctl / ds.OVERLAY_DIR / "kit_host_fail.py"
         self.failing.write_text(self.overlay.read_text())
         ds.exec_module(sys.modules[ds.ENTRY], self.overlay)
         self.addCleanup(lambda: ds.exec_module(sys.modules[ds.ENTRY], HERE / "valdrada_omni" / "kit_host.py"))
@@ -475,7 +578,7 @@ class DevSessionFlow(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.addCleanup(os.environ.pop, "FLOW_FAIL", None)
-        self.addCleanup(os.environ.pop, "FLOW_X", None)
+        self.addCleanup(os.environ.pop, "VALDRADA_FLOW_X", None)
 
     def drive(self, op, **fields):
         """One control request, served by the session from this (the 'Kit main loop') thread."""
@@ -535,10 +638,10 @@ class DevSessionFlow(unittest.TestCase):
         self.assertEqual(self.census_now()["instances"], self.baseline["instances"])
 
     def test_env_of_a_reload_is_set_and_undone_by_the_next_one(self):
-        self.drive("reload", overlay={"kit_host": str(self.overlay)}, env={"FLOW_X": "1"})
-        self.assertEqual(os.environ.get("FLOW_X"), "1")
+        self.drive("reload", overlay={"kit_host": str(self.overlay)}, env={"VALDRADA_FLOW_X": "1"})
+        self.assertEqual(os.environ.get("VALDRADA_FLOW_X"), "1")
         self.drive("reload", overlay={"kit_host": str(self.overlay)})
-        self.assertNotIn("FLOW_X", os.environ)
+        self.assertNotIn("VALDRADA_FLOW_X", os.environ)
 
     def test_refused_requests_change_nothing(self):
         parts, client = self.session.parts, self.session.parts.client
@@ -550,7 +653,7 @@ class DevSessionFlow(unittest.TestCase):
         client.link._pending = set()
         resp = self.drive("reload", argv=["--gpu", "1"], overlay={"kit_host": str(self.overlay)})
         self.assertIn("needs restart", resp["error"])
-        bad = Path(self.tmp.name) / "pools.py"
+        bad = self.ctl / ds.OVERLAY_DIR / "pools.py"
         bad.write_text("def broken(:\n")
         resp = self.drive("reload", overlay={"pools": str(bad)})
         self.assertIn("does not compile", resp["error"])
@@ -603,6 +706,39 @@ class DevSessionFlow(unittest.TestCase):
         self.assertTrue(diff["action"].startswith("reload (flags differ (amodal_cuboid"), diff["action"])
         self.assertEqual(self.session.parts.client.args.port, 2224)
 
+    def test_a_request_with_a_bad_id_or_a_symlink_is_dropped_unanswered(self):
+        for bad_id in ("../../etc/x", "ABCDEF123456", "abc", None, 7):
+            (self.ctl / ds.REQUEST).write_text(json.dumps({"id": bad_id, "op": "ping"}))
+            self.session.poll()
+            self.assertFalse((self.ctl / ds.REQUEST).exists())
+            self.assertFalse((self.ctl / ds.TAKEN).exists())
+            self.assertEqual(sorted(p.name for p in self.ctl.glob("response.*")), [], bad_id)
+        target = Path(self.tmp.name) / "elsewhere.json"
+        target.write_text(json.dumps({"id": "0123456789ab", "op": "ping"}))
+        (self.ctl / ds.REQUEST).symlink_to(target)
+        self.session.poll()
+        self.assertEqual(sorted(p.name for p in self.ctl.glob("response.*")), [])
+        self.assertEqual(self.drive("ping")["ok"], True)                         # a good request is still served
+
+    def test_the_controller_source_must_be_a_snapshot(self):
+        outside = Path(self.tmp.name) / "dev_session.py"
+        outside.write_text((HERE / "valdrada_omni" / "dev_session.py").read_text())
+        resp = self.drive("controller", source=str(outside))
+        self.assertTrue(resp["refused"])
+        self.assertIn("not under", resp["error"])
+        inside = self.ctl / ds.OVERLAY_DIR / "dev_session.py"
+        inside.write_text(outside.read_text())
+        resp = self.drive("controller", source=str(inside))
+        self.assertTrue(resp["ok"], resp)
+        self.addCleanup(lambda: ds.exec_module(sys.modules["valdrada_omni.dev_session"], HERE / "valdrada_omni" / "dev_session.py"))
+
+    def test_an_environment_outside_the_allow_list_is_refused_and_nothing_changes(self):
+        resp = self.drive("reload", overlay={"kit_host": str(self.overlay)}, env={"LD_PRELOAD": "/tmp/x.so"})
+        self.assertTrue(resp["refused"])
+        self.assertIn("LD_PRELOAD", resp["error"])
+        self.assertNotIn("LD_PRELOAD", os.environ)
+        self.assertEqual(self.session.reloads, 0)
+
     def test_the_controller_can_be_reloaded_in_place(self):
         before = type(self.session)
         resp = self.drive("controller")
@@ -635,9 +771,17 @@ class StartCommand(unittest.TestCase):
                 mock.patch.object(ks, "PARITY_CONTROL_DIR", Path(d) / "paractors"), \
                 mock.patch.dict(os.environ, {ks.LOCKED_ENV: "1"}):
             ctl = Path(d) / "ctl"
-            rc = ks.cmd_start(Namespace(ctl=str(ctl), port=2090, timeout=5.0, lock_timeout=1.0, restart=False, slot_timeout=0.0), ["--aa", "off"])
+            rc = ks.cmd_start(Namespace(ctl=str(ctl), port=2090, timeout=5.0, lock_timeout=1.0, restart=False, slot_timeout=0.0,
+                                        user=True), ["--aa", "off"])
+            self.assertEqual(ctl.stat().st_mode & 0o777, 0o700)
         self.assertEqual(rc, 0)
         run = next(c for c in calls if c[:3] == ["docker", "run", "-d"])
+        self.assertEqual(run[run.index("--user") + 1], f"{os.getuid()}:{os.getgid()}")     # not root
+        self.assertEqual(run[run.index("--entrypoint") + 1], ks.ENTRYPOINT_FILE)
+        prep = next(c for c in calls if "--rm" in c and "sh" in c)             # the cache volume and out/spikes handed over,
+        self.assertIn(f"chown -R {os.getuid()}:{os.getgid()} /opt/ov /spikes", prep[-1])    # stale root-owned carb-* shm removed
+        self.assertIn("-name 'carb-*'", prep[-1])
+        self.assertEqual(prep[prep.index("--user") + 1], "0")
         self.assertIn("valdrada-kit-dev", run)
         self.assertIn("valdrada.kit-dev=1", run)
         self.assertIn(f"{ctl}:{ctl}:rw", run)
@@ -657,8 +801,67 @@ class StartCommand(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(ks, "sh", fake_sh), mock.patch.object(ks, "container", return_value=None), \
                 mock.patch.object(ks.shutil, "which", return_value="/usr/bin/docker"), mock.patch.dict(os.environ, {ks.LOCKED_ENV: "1"}):
             with self.assertRaisesRegex(ks.SessionError, "another Kit container still runs.*kitgate"):
-                ks.cmd_start(Namespace(ctl=str(Path(d) / "ctl"), port=2090, timeout=5.0, lock_timeout=1.0, restart=False, slot_timeout=0.0), [])
+                ks.cmd_start(Namespace(ctl=str(Path(d) / "ctl"), port=2090, timeout=5.0, lock_timeout=1.0, restart=False, slot_timeout=0.0,
+                                       user=False), [])
         self.assertFalse(any(c[:3] == ["docker", "run", "-d"] for c in calls))
+
+
+class ControlDirSafety(unittest.TestCase):
+    def test_start_makes_the_control_dir_700_tightens_our_own_loose_one_and_refuses_symlinks_and_strangers(self):
+        with tempfile.TemporaryDirectory() as d:
+            new = Path(d) / "new"
+            ks.prepare_ctl(new)
+            self.assertEqual(new.stat().st_mode & 0o777, 0o700)
+            loose = Path(d) / "loose"
+            loose.mkdir()
+            loose.chmod(0o777)
+            ks.prepare_ctl(loose)                                    # ours, only too open: repaired
+            self.assertEqual(loose.stat().st_mode & 0o777, 0o700)
+            link = Path(d) / "link"
+            link.symlink_to(new)
+            with self.assertRaisesRegex(ks.SessionError, "symlink"):
+                ks.prepare_ctl(link)
+            with mock.patch.object(ks.os, "getuid", return_value=os.getuid() + 1):
+                with self.assertRaisesRegex(ks.SessionError, "not owned by you"):
+                    ks.prepare_ctl(new)
+
+    def test_requests_are_refused_for_a_control_dir_others_can_reach_or_that_is_not_ours(self):
+        with tempfile.TemporaryDirectory() as d:
+            ctl = Path(d) / "ctl"
+            ctl.mkdir(mode=0o700)
+            with mock.patch.object(ks, "container", return_value={"status": "running", "ours": True, "ctl": str(ctl)}):
+                for mode in (0o777, 0o770, 0o707, 0o755):
+                    ctl.chmod(mode)
+                    with self.assertRaisesRegex(ks.SessionError, "accessible to group/other"):
+                        ks.call(ctl, "ping", timeout=0.2)
+                    self.assertFalse((ctl / ds.REQUEST).exists())
+                ctl.chmod(0o700)
+                link = Path(d) / "link"
+                link.symlink_to(ctl)
+                with mock.patch.object(ks, "container", return_value={"status": "running", "ours": True, "ctl": str(link)}):
+                    with self.assertRaisesRegex(ks.SessionError, "symlink"):
+                        ks.call(link, "ping", timeout=0.2)
+                with mock.patch.object(ks.os, "getuid", return_value=os.getuid() + 1):
+                    with self.assertRaisesRegex(ks.SessionError, "owned by uid"):
+                        ks.call(ctl, "ping", timeout=0.2)
+
+    def test_the_kit_side_refuses_to_start_on_a_directory_others_can_write(self):
+        with tempfile.TemporaryDirectory() as d:
+            ctl = Path(d) / "ctl"
+            ctl.mkdir()
+            ctl.chmod(0o777)
+            with self.assertRaisesRegex(ds.UnsafeControlDir, "group/other"):
+                ds.check_ctl_dir(ctl)
+            ctl.chmod(0o700)
+            ds.check_ctl_dir(ctl, os.getuid())
+            with self.assertRaisesRegex(ds.UnsafeControlDir, "owned by"):
+                ds.check_ctl_dir(ctl, os.getuid() + 1)
+
+    def test_the_environment_flag_of_the_cli_takes_only_valdrada_keys(self):
+        self.assertEqual(ks._env_pairs(["VALDRADA_PARITY_X=1"]), {"VALDRADA_PARITY_X": "1"})
+        for bad in ("LD_PRELOAD=/tmp/x.so", "PYTHONPATH=/tmp", "valdrada_x=1"):
+            with self.assertRaisesRegex(ks.SessionError, "only VALDRADA_"):
+                ks._env_pairs([bad])
 
 
 class CheckHelper(unittest.TestCase):

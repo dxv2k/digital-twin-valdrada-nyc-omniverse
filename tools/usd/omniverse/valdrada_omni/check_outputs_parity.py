@@ -292,6 +292,55 @@ def seam(plane, axis, k, kind):
     return float(jump(k).mean()), float(np.mean([jump(i).mean() for i in lines]))
 
 
+def seam_masks(n: int):
+    """(band, ring) of an n x n image tiled 2x2: the band is 4 px each side of the tile borders, the ring 8..40 px from them."""
+    yy, xx = np.mgrid[0:n, 0:n]
+    dist = np.minimum(np.abs(yy - (n - 1) / 2), np.abs(xx - (n - 1) / 2))
+    return dist < 4.0, (dist >= 8.0) & (dist < 40.0)
+
+
+SEAM_REL, SEAM_ABS = 1.5, 0.5          # a difference may be this much times, plus this much, its control (8-bit levels / % points)
+
+
+def guide_seam(whole, tiled, whole2, band, ring) -> dict:
+    """Tiled-vs-untiled difference of an 8-bit guide plane (albedo, normal), judged by two untiled captures (`whole`, `whole2`).
+    `ok` needs BOTH: (global) away from the borders the tiled capture differs from the untiled one no more than two untiled
+    captures differ from each other there, in the ring and in the rest of the image -- a whole tile off by an exposure or a
+    half pixel raises band, ring and the rest together, and a band-versus-ring test alone cannot see it; (border) the band is no
+    worse than the render-to-render floor there or than the ring. Without the second untiled capture nothing is proven."""
+    ref = whole[..., :3].astype(np.int16)
+    diff = np.abs(ref - tiled[..., :3].astype(np.int16)).mean(axis=-1)
+    floor = np.abs(ref - whole2[..., :3].astype(np.int16)).mean(axis=-1) if whole2 is not None else None
+    out = {"band": float(diff[band].mean()), "ring": float(diff[ring].mean()), "outside": float(diff[~band].mean()),
+           "floor_band": 0.0, "floor_ring": 0.0, "floor_outside": 0.0}
+    if floor is not None:
+        out.update(floor_band=float(floor[band].mean()), floor_ring=float(floor[ring].mean()), floor_outside=float(floor[~band].mean()))
+    bound = lambda value, control: value <= SEAM_REL * control + SEAM_ABS            # noqa: E731
+    out["global_ok"] = floor is not None and bound(out["ring"], out["floor_ring"]) and bound(out["outside"], out["floor_outside"])
+    out["border_ok"] = (floor is not None and bound(out["band"], out["floor_band"])) or bound(out["band"], out["ring"])
+    out["ok"] = bool(out["global_ok"] and out["border_ok"])
+    return out
+
+
+def depth_seam(whole, tiled, whole2, band, ring) -> dict:
+    """The same for depth, as the share of pixels within 0.5 % of the untiled capture (`whole`); `ok` needs the same two parts:
+    the unmatched share (1 - share) in the ring and in the rest of the image <= 1.5x the untiled-vs-untiled one there + 0.5
+    points, and the band matches at least as many pixels as the floor there, or as the ring, less 0.5 points."""
+    def share(other):
+        rel = np.abs(whole - other) / np.maximum(whole, 1e-3)
+        return {"band": float((rel[band] < 0.005).mean()), "ring": float((rel[ring] < 0.005).mean()),
+                "outside": float((rel[~band] < 0.005).mean())}
+    t = share(tiled)
+    f = share(whole2) if whole2 is not None else None
+    out = {"band": t["band"], "ring": t["ring"], "outside": t["outside"],
+           "floor_band": f["band"] if f else 0.0, "floor_ring": f["ring"] if f else 0.0, "floor_outside": f["outside"] if f else 0.0}
+    miss = lambda share_: 1.0 - share_                                                # noqa: E731
+    out["global_ok"] = f is not None and all(miss(t[k]) <= SEAM_REL * miss(f[k]) + SEAM_ABS / 100.0 for k in ("ring", "outside"))
+    out["border_ok"] = (f is not None and t["band"] >= f["band"] - 0.005) or t["band"] >= t["ring"] - 0.005
+    out["ok"] = bool(out["global_ok"] and out["border_ok"])
+    return out
+
+
 def tile_list(width: int, height: int):
     """The renderer's tile grid for a capture size (capture.tile_grid), or None."""
     grid = capture_mod.tile_grid(width, height)
@@ -1030,45 +1079,37 @@ def main(argv=None) -> int:
                       whole_g.code is None and tiled_g.code is None and not whole_g.timing.get("tiled") and tiled_g.timing.get("tiles") == 4,
                       f"{whole_g.error or tiled_g.error or ''} tiles {tiled_g.timing.get('tiles')}")
                 if whole_g.code is None and tiled_g.code is None:
-                    # Two controls separate a seam from render noise (the band holds the image centre's edges, which change from
-                    # render to render): (1) the render-to-render floor, a second untiled capture of the same view; (2) a ring
-                    # 8..40 px from the borders (the same content neighbourhood), where tiled-vs-untiled has no seam. A band
-                    # difference counts as a seam only when it exceeds BOTH controls.
+                    # Two untiled captures of the same view give the render-to-render floor (the band holds the image centre's
+                    # edges, which change from render to render). Tiled-vs-untiled must match it everywhere -- ring 8..40 px from
+                    # the borders and the rest of the image: a whole tile that is off (exposure, half a pixel) raises the band,
+                    # the ring and the rest together, so a band-versus-ring comparison alone passes it -- and the band along the
+                    # borders must be no worse than the floor or the ring there (guide_seam / depth_seam).
                     whole_g2 = cap(outs_g, width=4096, height=4096, camera=sq, sensors=(9500,), timeout=1800.0)
-                    yy, xx = np.mgrid[0:4096, 0:4096]
-                    dist = np.minimum(np.abs(yy - 2047.5), np.abs(xx - 2047.5))
-                    band = dist < 4.0
-                    ring = (dist >= 8.0) & (dist < 40.0)
-                    del yy, xx
+                    band, ring = seam_masks(4096)
                     for kind in ("albedo", "normal"):
-                        ref_k = whole_g.plane(kind)[..., :3].astype(np.int16)
-                        diff = np.abs(ref_k - tiled_g.plane(kind)[..., :3].astype(np.int16)).mean(axis=-1)
-                        floor = np.abs(ref_k - whole_g2.plane(kind)[..., :3].astype(np.int16)).mean(axis=-1) if whole_g2.code is None else None
-                        in_band, in_ring, outside = float(diff[band].mean()), float(diff[ring].mean()), float(diff[~band].mean())
-                        floor_band = float(floor[band].mean()) if floor is not None else 0.0
-                        floor_ring = float(floor[ring].mean()) if floor is not None else 0.0
-                        vs_floor = floor is not None and in_band <= 1.5 * floor_band + 0.5
-                        vs_ring = in_band <= 1.5 * in_ring + 0.5
-                        check(f"4096x4096 {kind}: tiled equals untiled, and the difference along the tile borders (4 px each side) is no "
-                              f"larger than both the render-to-render floor and the neighbouring ring's (band {in_band:.3f} <= 1.5x "
-                              f"{floor_band:.3f} + 0.5 or 1.5x {in_ring:.3f} + 0.5, 8-bit levels)", vs_floor or vs_ring,
-                              f"mean |diff| tiled-vs-untiled band {in_band:.3f}, ring {in_ring:.3f}, elsewhere {outside:.3f}; untiled-vs-untiled "
-                              f"band {floor_band:.3f}, ring {floor_ring:.3f}")
-                        evidence[f"seam_{kind}"] = {"band": in_band, "ring": in_ring, "elsewhere": outside,
-                                                    "floor_band": floor_band, "floor_ring": floor_ring}
-                    d0 = whole_g.plane("depth")
-                    drel = np.abs(d0 - tiled_g.plane("depth")) / np.maximum(d0, 1e-3)
-                    frel = np.abs(d0 - whole_g2.plane("depth")) / np.maximum(d0, 1e-3) if whole_g2.code is None else None
-                    t_band, t_ring = float((drel[band] < 0.005).mean()), float((drel[ring] < 0.005).mean())
-                    f_band = float((frel[band] < 0.005).mean()) if frel is not None else 0.0
-                    f_ring = float((frel[ring] < 0.005).mean()) if frel is not None else 0.0
-                    check("4096x4096 depth: tiled equals untiled along the tile borders (within 0.5 % for at least as many of the band's "
-                          "pixels as two untiled captures agree there, or as the neighbouring ring's, less 0.5 points)",
-                          (frel is not None and t_band >= f_band - 0.005) or t_band >= t_ring - 0.005,
-                          f"{t_band * 100:.3f} % within 0.5 % in the band, {t_ring * 100:.3f} % in the ring (untiled vs untiled "
-                          f"{f_band * 100:.3f} % band, {f_ring * 100:.3f} % ring), {float((drel[~band] < 0.005).mean()) * 100:.3f} % elsewhere")
-                    evidence["seam_depth"] = {"band": t_band, "ring": t_ring, "floor_band": f_band, "floor_ring": f_ring}
-                    del diff, drel, dist, band, ring
+                        sm = guide_seam(whole_g.plane(kind), tiled_g.plane(kind), whole_g2.plane(kind) if whole_g2.code is None else None,
+                                        band, ring)
+                        check(f"4096x4096 {kind}: tiled equals untiled -- the difference is no larger than the render-to-render floor "
+                              f"(1.5x + 0.5 levels) in the ring ({sm['ring']:.3f} vs {sm['floor_ring']:.3f}) and in the rest of the image "
+                              f"({sm['outside']:.3f} vs {sm['floor_outside']:.3f}), and along the tile borders (4 px each side) the band "
+                              f"({sm['band']:.3f}) is no larger than the floor there ({sm['floor_band']:.3f}) or the ring's (8-bit levels)",
+                              sm["ok"],
+                              f"mean |diff| tiled-vs-untiled band {sm['band']:.3f}, ring {sm['ring']:.3f}, elsewhere {sm['outside']:.3f}; "
+                              f"untiled-vs-untiled band {sm['floor_band']:.3f}, ring {sm['floor_ring']:.3f}, elsewhere {sm['floor_outside']:.3f}"
+                              f"; global {sm['global_ok']}, border {sm['border_ok']}")
+                        evidence[f"seam_{kind}"] = {k: sm[k] for k in ("band", "ring", "outside", "floor_band", "floor_ring", "floor_outside")}
+                    sd = depth_seam(whole_g.plane("depth"), tiled_g.plane("depth"), whole_g2.plane("depth") if whole_g2.code is None else None,
+                                    band, ring)
+                    check("4096x4096 depth: tiled equals untiled -- the share of pixels within 0.5 % has no more than 1.5x + 0.5 points "
+                          "the untiled-vs-untiled misses in the ring and in the rest of the image, and the tile-border band matches at "
+                          "least as many as the floor there, or the ring, less 0.5 points",
+                          sd["ok"],
+                          f"{sd['band'] * 100:.3f} % within 0.5 % in the band, {sd['ring'] * 100:.3f} % in the ring, "
+                          f"{sd['outside'] * 100:.3f} % elsewhere (untiled vs untiled {sd['floor_band'] * 100:.3f} % band, "
+                          f"{sd['floor_ring'] * 100:.3f} % ring, {sd['floor_outside'] * 100:.3f} % elsewhere); "
+                          f"global {sd['global_ok']}, border {sd['border_ok']}")
+                    evidence["seam_depth"] = {k: sd[k] for k in ("band", "ring", "outside", "floor_band", "floor_ring", "floor_outside")}
+                    del band, ring
                 inst = g.plane("instance")
                 code = inst[..., 0].astype(np.uint32) | (inst[..., 1].astype(np.uint32) << 8) | (inst[..., 2].astype(np.uint32) << 16)
                 ids = (code.astype(np.uint64) * 5029001 % (1 << 24)).astype(np.uint32)

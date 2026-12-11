@@ -231,11 +231,37 @@ def _apply_lamp_mode(host, ctl: dict) -> None:
     _log(f"lamp_mode {want}")
 
 
+_lens_state: dict = {"default": None}
+
+
+def _apply_lens_variant(host, ctl: dict) -> None:
+    """The control file's "lens_variant" (writers.LENS_VARIANTS: baseline | unique_offset | attr_set; absent: the writer's
+    own) on every vehicle; the pool's per-slot lamp cache is cleared so the next state writes every lens again."""
+    pool = host.pool
+    writer = getattr(pool, "writer", None)
+    usd = getattr(writer, "usd", writer)
+    if usd is None or not hasattr(usd, "set_lens_variant"):
+        return
+    if _lens_state["default"] is None:
+        _lens_state["default"] = usd.lens_variant
+    want = ctl.get("lens_variant") or _lens_state["default"]
+    if want == usd.lens_variant:
+        return
+    from pxr import Usd
+
+    with Usd.EditContext(pool.stage, pool.stage.GetSessionLayer()):
+        usd.set_lens_variant(want)
+    for slot in pool._slots.values():
+        slot.lamps = -1
+    _log(f"lens_variant {want}")
+
+
 def _on_state(self, table):
     ctl = control()
     _apply_aa(self, ctl)
     _apply_glass(self, ctl)
     _apply_lamp_mode(self, ctl)
+    _apply_lens_variant(self, ctl)
     _override_block(table)
     return _orig_on_state(self, table)
 

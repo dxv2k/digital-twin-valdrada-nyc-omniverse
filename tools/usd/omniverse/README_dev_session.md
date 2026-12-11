@@ -19,7 +19,13 @@ container, and the cold-start checks wait for the Kit slot to be free.
 ## What each command does
 
 * **start** waits for the Kit lock and for any other Kit container to exit (`--slot-timeout`), then runs `kit_host.py --dev-session <control dir>` in the container (control dir `/tmp/valdrada-kit-dev-<uid>`,
-  override with `$VALDRADA_KIT_CTL`; mounted read-write at the same path) and waits until the host is built. Flags after `--`
+  override with `$VALDRADA_KIT_CTL`; mounted read-write at the same path) and waits until the host is built. The container runs
+  as root by default (the image's way); `--user` runs it as **your uid:gid** instead: one throw-away root container first
+  hands the Kit cache volume and `out/spikes` to that uid and deletes root-owned `carb-*` segments in the host's `/dev/shm`
+  (a non-root Kit dies with "Failed to create shared memory named carb-RStringInternals-1" on a stale root-owned one), and the
+  repository's `entrypoint.sh` takes `HOME` from `$VALDRADA_HOME` (`/tmp/valdrada-home`) because a normal user has no `/root`.
+  `--user` is host-tested only (and `import isaacsim` as that user works); no cold start with it has been observed to finish,
+  so root stays the default and the 700 control dir below is what keeps other users out. Flags after `--`
   are kit_host's (`-- --aa off`). `--gpu`, `--width/--height`, `--scene`, `--no-actors`, `--instance-label-budget` apply only
   here: a later request that asks for another value is refused with `needs restart`.
 * **reload** (the renderer is detached while it runs, nothing is captured meanwhile):
@@ -57,6 +63,22 @@ container, and the cold-start checks wait for the Kit slot to be free.
   instances of the host classes, threads, RSS, GPU memory.
 * An edit that is not in the repo yet: `reload --overlay DIR` runs `DIR/<module>.py` in place of the repository's module for that
   reload (copied under the control dir; the next plain reload is back to the repository's files).
+
+## Who may reach it
+
+A request is code that runs in Kit (a reload executes the module sources it names), so the control directory is the only
+door and it is shut to everyone but you: `start` creates it with mode 700 (and tightens one of yours that is looser), refuses a
+symlink or a directory owned by somebody else, every request is refused host-side unless the directory is a real directory of
+yours with no group/other permission, and the Kit side refuses to start on one that is not. Inside Kit a request is accepted
+only with an `id` of 12 hex digits (the name of its response file), `overlay` / `controller` sources only from the snapshot
+directory `<control dir>/overlay/` (symlinks resolved), and `env` keys only of the form `VALDRADA_*` / `VALDADA_*` (nothing
+like `LD_PRELOAD` or `PATH` reaches a subprocess); anything else is a refusal. A request file is created with
+`O_CREAT|O_EXCL` (two clients never overwrite each other's), `status --census` takes the lock like every other request, and
+the lock file `/tmp/valdrada-kit.lock` is opened read-only (mode 0666 when created) so any user can take it.
+
+A check that calls the helper without `run` (`VALDRADA_KIT_DEV=1` under `flock /tmp/valdrada-kit.lock`) cannot take the lock
+its own parent holds: set `VALDRADA_KIT_LOCKED=1` for it, or use `kit_session.py run`. Without that the helper waits at most
+`$VALDRADA_KIT_LOCK_TIMEOUT` seconds (default 900) and fails with that explanation.
 
 ## Checks
 

@@ -25,7 +25,7 @@ core (tools/core/serve.mjs)                       renderer container (valdrada-o
 | file | role |
 |---|---|
 | `kit_host.py` | the Kit process: `SimulationApp({"headless": True, ...}, create_new_stage=False)`, `new_stage()`, open the stage, look, warm-up, `RendererClient` in `pump()` mode, main loop, shutdown |
-| `scene.py` | `out/usd/scene.usda` open + wait for file loads; `load_scene.py setup_look` (sun, Kit-created `/Env` dome with the sky EXR, ACES, AO, fog off) plus `/rtx/post/aa/op = 0`, DLSS off (S1's capture settings) |
+| `scene.py` | `out/usd/scene.usda` open + wait for file loads; `load_scene.py setup_look` (sun, Kit-created `/Env` dome with the sky EXR, ACES, AO, fog off; the AA / DLSS keys are `kit_host.configure_rtx`'s: `--aa` (default fxaa), `--dlss`) |
 | `capture.py` | the camera/render-product/annotator half: pose from the protocol `camera` block, `fov_y_deg`+`aspect` → focal over a fixed horizontal aperture, one step per capture, conversions and the class LUT |
 | `check_m0.py` | end-to-end acceptance on the host: real core, renderer container, Python API, 100 synchronous ticks, PNG samples |
 | `README_M0.md` | this file |

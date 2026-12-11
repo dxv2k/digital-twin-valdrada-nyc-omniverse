@@ -501,8 +501,9 @@ def main(argv=None) -> int:
                     help="also hide vehicles farther than this from the camera (metres; 0 = off)")
     ap.add_argument("--subframes", type=int, default=2, help="Replicator rt_subframes per capture (2 like M0)")
     ap.add_argument("--aa", choices=("off", "taa", "fxaa", "dlss", "dlaa"), default="off",
-                    help="the renderer's /rtx/post/aa/op: off (0, S1's ghost-free and cheapest setting), taa (3, Kit's "
-                         "default) or default (leave it)")
+                    help="the renderer's /rtx/post/aa/op: off (0, S1's ghost-free and cheapest setting), taa (1), fxaa (2, "
+                         "the renderer's own default), dlss (3, Kit's own default profile) or dlaa (4). `taa` meant op 3 "
+                         "before 2026-12-11: earlier `--aa taa` evidence is DLSS's")
     ap.add_argument("--dlss", type=int, choices=(0, 1, 2), default=0,
                     help="/rtx/post/dlss/execMode (S1: 0 off; 1/2 cost +28/+60 ms per step)")
     ap.add_argument("--write-budget-ms", type=float, default=10.0,

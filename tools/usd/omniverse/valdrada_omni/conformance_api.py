@@ -86,6 +86,8 @@ def main():
     ap.add_argument("--no-renderer-port", type=int, default=0,
                     help="port of a second core with NO renderer attached (needs_renderer rows); 0 skips them")
     ap.add_argument("--settle", type=int, default=30, help="ticks after a preset or exposure change before sampling")
+    ap.add_argument("--no-large", action="store_true",
+                    help="skip the large-capture row (4000x2200 and 8192x8192 tiled): for a GPU shared with other work")
     ap.add_argument("--hello-out", default="", help="write the renderer's hello row to this JSON file")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -558,9 +560,9 @@ def main():
         bad = [i for i, t in enumerate(per_tick) if not t["inst"] or not t["boxes"]
                or any(n == 0 for n, _a in t["inst"] + t["boxes"]) or any(am == 0 for _n, am in t["inst"] + t["boxes"])]
         # the first tick creates the three cameras' products and renders their cuts (9-13 s, not a steady-state cost): the bar
-        # is the median of the ticks after it
-        steady = sorted(t["tick_s"] for t in per_tick[1:])
-        slow = [steady[len(steady) // 2]] if steady and steady[len(steady) // 2] > 3.0 else []
+        # is the slowest of the ticks after it (ticks 2-4), not their median
+        steady = [t["tick_s"] for t in per_tick[1:]]
+        slow = [max(steady)] if steady and max(steady) > 3.0 else []
         detail = (f"4 ticks, 3 groups: ticks with empty label rows or without the parked actor {bad}; tick seconds "
                   f"{[t['tick_s'] for t in per_tick]}; instance_px {[t['instance_px'] for t in per_tick]}; "
                   f"instance_unknown_px {[t['instance_unknown_px'] for t in per_tick]}")
@@ -879,7 +881,11 @@ def main():
                   f"to them {got_rgb}; healthy after destroy {healthy}")
         ok = got_sizes == [tuple(s) for s in sizes] and not rows_all and got_rgb >= 1 and healthy
         return ("PASS" if ok else "FAIL"), detail
-    exercise("large captures (4000x2200, 8192x8192 tiled) deliver; tick raises nothing", large_capture_surface)
+    if a.no_large:
+        record("large captures (4000x2200, 8192x8192 tiled) deliver; tick raises nothing", "SKIPPED",
+               "--no-large: not run on a GPU shared with other work (conformance_sizes.py / check_outputs_parity cover it)", 0.0)
+    else:
+        exercise("large captures (4000x2200, 8192x8192 tiled) deliver; tick raises nothing", large_capture_surface)
 
     def no_renderer_surface():
         c2 = spatialtwin.Client(a.host, a.no_renderer_port)
@@ -968,9 +974,9 @@ def main():
     world.apply_settings(settings0)
 
     print()
-    counts = {s: sum(1 for r in RESULTS if r[1] == s) for s in ("PASS", "FAIL", "UNSUPPORTED(expected)")}
+    counts = {s: sum(1 for r in RESULTS if r[1] == s) for s in ("PASS", "FAIL", "UNSUPPORTED(expected)", "SKIPPED")}
     print(f"summary: {counts['PASS']} PASS, {counts['FAIL']} FAIL, "
-          f"{counts['UNSUPPORTED(expected)']} UNSUPPORTED(expected) of {len(RESULTS)} surfaces")
+          f"{counts['UNSUPPORTED(expected)']} UNSUPPORTED(expected), {counts['SKIPPED']} SKIPPED of {len(RESULTS)} surfaces")
     with open(os.path.join(a.out, "matrix.json"), "w") as fh:
         json.dump([{"surface": s, "status": st, "detail": d, "seconds": round(t, 2)} for s, st, d, t in RESULTS],
                   fh, indent=1)

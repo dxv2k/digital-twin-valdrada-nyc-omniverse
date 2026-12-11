@@ -4,7 +4,7 @@ Runs inside Kit only (it imports `omni`, `usd` and `carb` lazily, inside the fun
 importable anywhere). The stage is the 24-tile export composed by tools/usd/compose_scene.py (tiles, trees, street
 furniture, far ring, the /Sun light). Kit's RTX renderer ignores the usd-core dome light, so the sky is a DomeLight
 created by Kit with the Poly Haven EXR, exactly as `load_scene.py setup_look` does; the render settings are also that
-function's, plus the S1 anti-aliasing choice (`/rtx/post/aa/op = 0`, DLSS off) that removes the temporal smear.
+function's (tonemap, AO, fog); the anti-aliasing and DLSS settings are `kit_host.configure_rtx`'s (`--aa`, `--dlss`).
 
 Scene frame: metres, x east, y up, z south (the tiles' own frame, upAxis Y, metersPerUnit 1), which is the protocol's
 camera frame too: a USD camera looks down its local -Z with +Y up, like the protocol's three.js camera.
@@ -497,7 +497,7 @@ def fit_semantic_budget(stage, *, limit: int = SEMANTIC_UID_LIMIT, reserve: int 
 
 
 def setup_look(stage, *, repo: Path | None = None, log=print, env: bool = False) -> dict:
-    """The look of load_scene.py setup_look (sun, Kit-created sky dome, RTX settings) and S1's capture settings.
+    """The look of load_scene.py setup_look (sun, Kit-created sky dome, RTX settings; not the AA / DLSS keys, see kit_host).
 
     env=False is the M0-M2 look exactly (one static sun, one sky EXR). env=True leaves the sun/dome values to
     valdrada_omni.env.EnvApplier (which applies the day preset on start-up and every preset/night/look change); the
@@ -549,8 +549,6 @@ def setup_look(stage, *, repo: Path | None = None, log=print, env: bool = False)
         "/rtx/ambientOcclusion/enabled": True,
         "/rtx/ambientOcclusion/rayLength": 150.0,
         "/rtx/fog/enabled": False,
-        "/rtx/post/aa/op": 0,                 # S1: no TAA, the only mode without the temporal smear at k>=2
-        "/rtx/post/dlss/execMode": 0,         # DLSS off (S1: costs time, perturbs depth)
     }
     for key, value in settings.items():
         cs.set(key, value)
@@ -572,6 +570,6 @@ def setup_look(stage, *, repo: Path | None = None, log=print, env: bool = False)
     except Exception as exc:                                    # noqa: BLE001 - the setting below covers it
         log(f"look       : set_capture_on_play failed ({exc!r}); setting /omni/replicator/captureOnPlay")
         cs.set("/omni/replicator/captureOnPlay", False)
-    log(f"look       : sun={applied.get('sun')} sky={applied.get('sky')} aa=0 dlss=0 tonemap=6"
+    log(f"look       : sun={applied.get('sun')} sky={applied.get('sky')} tonemap=6"
         + (" (env presets own sun/dome values)" if env else ""))
     return applied

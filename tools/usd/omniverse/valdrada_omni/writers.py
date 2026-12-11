@@ -161,6 +161,20 @@ class _Handles:
     lamp_mask: int = -1
 
 
+def _unit(v: np.ndarray) -> np.ndarray:
+    """Row vectors scaled to length 1 (a zero row stays zero)."""
+    length = np.linalg.norm(v, axis=1, keepdims=True)
+    return v / np.where(length > 0.0, length, 1.0)
+
+
+# Experiment switch for the lens-stuck-at-night investigation (README_M1.md "Lamp lens stuck after a reuse"): every vehicle of a
+# kind shares one LampLens geometry and one cached displayColor array. "baseline" is the shipped behaviour; "unique_offset" moves
+# one LampLens point of every vehicle by its own tiny amount (no two vehicles share identical geometry); "attr_set" writes
+# every lens value through the attribute (`Usd.Attribute.Set`) from a fresh array of its own, never `spec.default = <shared>`.
+LENS_VARIANTS = ("baseline", "unique_offset", "attr_set")
+LENS_OFFSET_M = 2e-6                      # per vehicle serial: 2 micrometres, a few float32 steps at lens coordinates
+
+
 @dataclass
 class _Lens:
     """A prototype's lamp lenses merged into one mesh (an anonymous layer, shared by every vehicle of the kind): the
@@ -172,6 +186,8 @@ class _Lens:
     face_role: np.ndarray                                                    # per face, its role's index
     indices: Vt.IntArray                                                     # the same as the primvar's indices
     values: dict[tuple, Vt.Vec3fArray] = field(default_factory=dict)        # (lamp byte, indexed) -> the values
+    arrays: dict[tuple, np.ndarray] = field(default_factory=dict)           # the same as numpy (the source of `values`)
+    points: np.ndarray | None = None                                         # the merged mesh's points (float32, N x 3)
 
 
 class UsdWriter(PoseWriter):
@@ -191,17 +207,22 @@ class UsdWriter(PoseWriter):
     refresh_paint_on_reuse = True          # the over opinion carries the new colour on the next composition
 
     def __init__(self, stage: Usd.Stage, prototype_dir: str | Path, *, instanceable: bool = False,
-                 lamp_off_scale: float = OFF_SCALE, lamp_mode: str = "merged", log=None):
+                 lamp_off_scale: float = OFF_SCALE, lamp_mode: str = "merged", lens_variant: str = "baseline", log=None):
         if instanceable:
             raise ValueError("UsdWriter cannot write wheel Xforms inside an instanceable reference; "
                              "keep instanceable=False until spike S3 recommends the Fabric path")
         if lamp_mode not in ("merged", "merged_flat", "roles"):
             raise ValueError(f"lamp_mode {lamp_mode!r}: 'merged', 'merged_flat' or 'roles'")
+        if lens_variant not in LENS_VARIANTS:
+            raise ValueError(f"lens_variant {lens_variant!r}: one of {LENS_VARIANTS}")
         self.stage = stage
         self.prototype_dir = Path(prototype_dir)
         self.instanceable = False
         self.lamp_off_scale = float(lamp_off_scale)
         self.lamp_mode = lamp_mode
+        self.lens_variant = lens_variant
+        self._lens_serial: dict[str, int] = {}        # vehicle path -> its number (the unique_offset variant)
+        self._lens_moved: set[str] = set()            # vehicles whose LampLens point carries an offset right now
         self.log = log or (lambda msg: None)
         self._handles: dict[str, _Handles] = {}
         self._kinds: dict[str, str] = {}
@@ -268,6 +289,7 @@ class UsdWriter(PoseWriter):
             if not len(p) or not len(c):
                 continue
             m = np.array(UsdGeom.Xformable(prim).ComputeLocalToWorldTransform(Usd.TimeCode.Default()), dtype=np.float64)
+            m_normal = np.linalg.inv(m[:3, :3]).T          # row vectors: points go by M, normals by the inverse transpose
             n = mesh.GetNormalsAttr().Get()
             n = (np.asarray(n, dtype=np.float64).reshape(-1, 3) if n is not None and len(n) == len(p)
                  and mesh.GetNormalsInterpolation() == UsdGeom.Tokens.vertex else None)
@@ -277,7 +299,7 @@ class UsdWriter(PoseWriter):
             roles.append(role)
             colours.append(colour)
             pts.append(p @ m[:3, :3] + m[3, :3])
-            nrm.append(None if n is None else n @ m[:3, :3])
+            nrm.append(None if n is None else _unit(n @ m_normal))
             counts.append(c)
             idx.append(np.asarray(mesh.GetFaceVertexIndicesAttr().Get(), dtype=np.int32) + offset)
             face_role.append(np.full(len(c), k, dtype=np.int32))
@@ -301,7 +323,7 @@ class UsdWriter(PoseWriter):
         mesh.CreateDoubleSidedAttr(False)
         face_role = np.concatenate(face_role)
         lens = _Lens(layer=layer, roles=roles, colours=colours, face_role=face_role,
-                     indices=Vt.IntArray.FromNumpy(face_role))
+                     indices=Vt.IntArray.FromNumpy(face_role), points=np.concatenate(pts).astype(np.float32))
         pv = UsdGeom.PrimvarsAPI(mesh).CreatePrimvar("displayColor", Sdf.ValueTypeNames.Color3fArray,
                                                      UsdGeom.Tokens.uniform)
         pv.Set(self._lens_value(lens, 0, indexed=True))
@@ -315,10 +337,17 @@ class UsdWriter(PoseWriter):
         key = (mask, indexed)
         value = lens.values.get(key)
         if value is None:
+            value = lens.values[key] = Vt.Vec3fArray.FromNumpy(self._lens_array(lens, mask, indexed))
+        return value
+
+    def _lens_array(self, lens: _Lens, mask: int, indexed: bool) -> np.ndarray:
+        key = (mask, indexed)
+        arr = lens.arrays.get(key)
+        if arr is None:
             per_role = np.array([[c * _lamp_scale(role, mask, self.lamp_off_scale) for c in colour]
                                  for role, colour in zip(lens.roles, lens.colours)], dtype=np.float32)
-            value = lens.values[key] = Vt.Vec3fArray.FromNumpy(per_role if indexed else per_role[lens.face_role])
-        return value
+            arr = lens.arrays[key] = per_role if indexed else per_role[lens.face_role]
+        return arr
 
     def _ensure_lens(self, path: str, kind: str, fresh: bool) -> None:
         """The vehicle's own LampLens: a copy of the kind's merged lens spec (Sdf.CopySpec shares the arrays) bound to
@@ -339,7 +368,36 @@ class UsdWriter(PoseWriter):
                 UsdShade.MaterialBindingAPI.Apply(prim).Bind(material)
             else:
                 self.log(f"writer: {path} has no Materials/Lamp; LampLens unbound")
+            self._lens_moved.discard(path)
+            self._apply_lens_points(path, lens)
         self._show_lens(path, lens)
+
+    def _apply_lens_points(self, path: str, lens: _Lens | None) -> None:
+        """The lens-variant geometry of a vehicle's LampLens: with "unique_offset" one point carries this vehicle's own tiny
+        offset (no two vehicles share identical lens geometry); in any other variant a moved point goes back to the kind's."""
+        prim = self.stage.GetPrimAtPath(f"{path}/LampLens")
+        if not prim or lens is None or lens.points is None:
+            return
+        if self.lens_variant == "unique_offset":
+            serial = self._lens_serial.setdefault(path, len(self._lens_serial) + 1)
+            pts = lens.points.copy()
+            pts[0, 0] += LENS_OFFSET_M * serial
+            prim.GetAttribute("points").Set(Vt.Vec3fArray.FromNumpy(pts))
+            self._lens_moved.add(path)
+        elif path in self._lens_moved:
+            prim.GetAttribute("points").Set(Vt.Vec3fArray.FromNumpy(lens.points.copy()))
+            self._lens_moved.discard(path)
+
+    def set_lens_variant(self, variant: str) -> None:
+        """Switch every vehicle to a lens experiment variant (LENS_VARIANTS); the next set_lamps writes every lens again."""
+        if variant not in LENS_VARIANTS:
+            raise ValueError(f"lens_variant {variant!r}: one of {LENS_VARIANTS}")
+        self.lens_variant = variant
+        for path, h in self._handles.items():
+            self._apply_lens_points(path, self._lens.get(h.kind))
+            h.lamp_mask = -1
+            h.lamp_scales.clear()
+            h.lens_spec = None
 
     def _show_lens(self, path: str, lens: _Lens | None) -> None:
         """Visibility and indexing of a vehicle's lamp meshes for the current lamp_mode."""
@@ -543,12 +601,16 @@ class UsdWriter(PoseWriter):
         layer = self.stage.GetEditTarget().GetLayer()
         lens = self._lens.get(h.kind) if self.lamp_mode != "roles" else None
         if lens is not None and h.lens is not None:
-            value = self._lens_value(lens, mask)
-            if h.lens_spec is None:
-                h.lens.Set(value)
-                h.lens_spec = layer.GetAttributeAtPath(h.lens.GetPath())
+            if self.lens_variant == "attr_set":           # through the attribute, from an array of its own (not the shared one)
+                h.lens.Set(Vt.Vec3fArray.FromNumpy(self._lens_array(lens, mask, self.lamp_mode != "merged_flat").copy()))
+                h.lens_spec = None
             else:
-                h.lens_spec.default = value
+                value = self._lens_value(lens, mask)
+                if h.lens_spec is None:
+                    h.lens.Set(value)
+                    h.lens_spec = layer.GetAttributeAtPath(h.lens.GetPath())
+                else:
+                    h.lens_spec.default = value
             self.writes += 1
             h.lamp_mask = mask
             return

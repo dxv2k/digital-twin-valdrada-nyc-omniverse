@@ -893,7 +893,8 @@ def build_host(args, simulation_app, stage, cs, aa_op):
     capturer.warmup(args.width, args.height)
     if not verify_aa(cs, aa_op, "warm-up"):
         raise RuntimeError(f"--aa {args.aa}: {AA_KEY} reads {cs.get(AA_KEY)} after the warm-up, not {aa_op}")
-    _log(f"rtx        : after the warm-up {AA_KEY}={cs.get(AA_KEY)} limitedOps={cs.get(AA_LIMITED_KEY)}")
+    _log(f"rtx        : after the warm-up {AA_KEY}={cs.get(AA_KEY)} limitedOps={cs.get(AA_LIMITED_KEY)} "
+         f"dlss execMode={cs.get('/rtx/post/dlss/execMode')}")
 
     parts = SimpleNamespace(args=args, stage=stage, cs=cs, aa_op=aa_op, applier=applier, night=night, pool=pool,
                             writer=writer, walkers=walkers, capturer=capturer, host=None, client=None)
