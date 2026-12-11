@@ -103,13 +103,13 @@ right depth, that no prims or memory leak over the run, and that the renderer lo
 These are the Kit checks with the final evidence. Each starts its own core and container, prints `[PASS]`/`[FAIL]` per
 check and a tail line, and takes a cold Kit start (9–13 min) before its first frame.
 
-| Script | What it proves | Latest cold-start result (quiet GPU unless stated) |
+| Script | What it proves | Latest result (cold start on a quiet GPU, 2026-12-10, unless stated) |
 |---|---|---|
 | `check_m2.py` | instance and label sensors on the real client, a baseline without them, the three PythonAPI tutorials | 30/31; only the +30 ms capture-cost bar fails (p50 179.4 → 295.8 ms, p95 203.4 → 970.2 ms) |
-| `check_m3.py` | four presets, per-camera exposure, night emission, three more views, a synthetic replay through `tools/core/replay.mjs`, then `check_m2.py` and `check_m1_walkers.py` | 44 passed / 2 failed / 3 skipped with `sharp` available; the mean-luma ordering and the no-pinned-EV bar fail |
+| `check_m3.py` | four presets, per-camera exposure, night emission, three more views, a synthetic replay through `tools/core/replay.mjs`, then `check_m2.py` and `check_m1_walkers.py` | cold start: 44 passed / 2 failed / 3 skipped with `sharp` available (mean-luma ordering and no-pinned-EV bar); final code, dev session 2026-12-11 (`--no-regressions`): **47 passed / 0 failed / 3 skipped** (the two nested regressions and the tick-vs-M2 line are the skips) |
 | `check_outputs_parity.py` | the error codes through a protocol proxy, the guides, `depth_max` and the sky rule, warm frames, path tracing, the size ladder to 6144², 8192² in tiles with seam controls | 97/97 |
 | `check_pose_change.py` | labels after a camera pose change; three capture groups at three poses | 14/14, tick p50 0.91 s (13/14 beside Blender jobs: only the 1.5 s tick bar failed at 1.55 s) |
-| `check_actors_parity.py` | vehicle lamps, trains, box fallback, walkers, glass, glass exposure and lamp cost | in a dev session: lamps by day 3/3 cars, trains 4/4, glass exposure and lamp cost pass; lamps at night fail on one of three cars; not run as a cold start |
+| `check_actors_parity.py` | vehicle lamps, trains, box fallback, walkers, glass, glass exposure and lamp cost | dev session, final code, 2026-12-11 (not a cold start): lamps day and night 8/8 on 3 cars (0 ticks of lag), no static lens in 36 car-cycles, boxes 2/2, trains 4/4, walkers 3/3 with the run clip 1/1, glass and glass exposure 2/2, lamp cost 4.48 ms p50 |
 
 ```bash
 uv run --with numpy python "$REPO/tools/usd/omniverse/valdrada_omni/check_m2.py"
@@ -118,6 +118,13 @@ uv run --with numpy --with pillow python "$REPO/tools/usd/omniverse/valdrada_omn
 uv run --with numpy python "$REPO/tools/usd/omniverse/valdrada_omni/check_pose_change.py"
 uv run --with numpy --with pillow --with usd-core python "$REPO/tools/usd/omniverse/valdrada_omni/check_actors_parity.py"
 ```
+
+Other results on the final code were measured in a dev session on 2026-12-11 and are functional evidence, not cold starts:
+`conformance_api.py --no-large` (the Python-API conformance matrix, run against a core with the renderer attached) read 34 PASS / 0 FAIL / 2 UNSUPPORTED (expected) / 1 SKIPPED of 37 surfaces,
+Unreal's `e2e_api.py` (labels, actors, wheels, lamps) and `e2e_check.py` passed unchanged, and all 22 `PythonAPI/examples` scripts exited 0. A run on a dev
+session whose status is `degraded` is void (see [Iterate with the dev-kit session](/how-to/iterate-with-the-dev-kit-session#a-degraded-session-is-refused)).
+Not run as a cold start on the final code: all of the above, the full `check_m3.py` with the shipped dusk-versus-night bar, and the timing bars on a quiet GPU
+([what was measured where](/explanation/omniverse-status-and-risks#evidence-on-the-final-code)).
 
 `check_m3.py`'s replay stage needs the node module `sharp` (resolved from `tools/assets` or `--node-path` /
 `$VALDRADA_NODE_PATH`); without it the stage is skipped with a reason instead of failing five runs.
@@ -151,7 +158,7 @@ uv run --with numpy --with usd-core python \
 uv run --with numpy python \
   "$REPO/tools/usd/omniverse/valdrada_omni/check_outputs_host.py"
 
-# actor parity: boxes, trains, lamps, glass, walker height rule, capsule (39 checks)
+# actor parity: boxes, trains, lamps, glass, walker height rule, capsule (49 checks)
 uv run --with usd-core --with numpy --with pillow python \
   "$REPO/tools/usd/omniverse/valdrada_omni/check_actors_parity_host.py"
 

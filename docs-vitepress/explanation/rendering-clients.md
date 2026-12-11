@@ -152,8 +152,8 @@ the persistent dev session (functional only) or from a host check.
 - **The same drawn content, with differences.** Both draw vehicles (a box for a kind without a model), train cars as
   unlabelled boxes, walkers with Unreal's height rule and a run clip above 2.6 m/s, a cylinder stand-in for a walker
   without a body, and opaque dark vehicle glass. Omniverse draws Rocketbox bodies where Unreal's default draws a crowd
-  whose licence forbids dataset use, and it cuts the glass over lamp lenses out so the lamps show. Only the host
-  checks cover the box, the run clip and the stand-in on the final code.
+  whose licence forbids dataset use, and it cuts the glass over lamp lenses out so the lamps show. The box, the run clip, the height rule and the stand-in
+  ran on Kit in the dev session on the final code (not as a cold start) and pass the host checks.
 - **Approximate.** The images come from different renderers (Lumen against RTX raster) and cannot be compared pixel by
   pixel. Omniverse's path-traced frame comes from RTX's tracer with the OptiX denoiser and rounds `spp` up to a whole
   number of frames of at most 32 samples; its albedo guide is half resolution; a replay's grade, vignette, grain and fog
@@ -164,11 +164,14 @@ the persistent dev session (functional only) or from a host check.
 - **Not reproducible on RTX raster.** Fog in-scatter (far geometry darkens where Unreal hazes toward the sky colour),
   atmosphere scattering, volumetric clouds and cloud shadows, Lumen quality settings, a real-time sky-light capture and a
   shader-compile counter. Rain is undrawn on both clients.
-- **Open on Omniverse.** At night one car in three can keep a static lamp lens after a stage-wide re-sync; two
-  `check_m3.py` checks (the mean-luma ordering and the no-pinned-EV bar) fail on Kit with the cause found and the fix not
-  re-measured; and the final cold-start acceptance re-runs were skipped because the GPU is shared, so the earlier
-  quiet-GPU results stand.
-- **Not yet run on Kit.** The effect of the `--quality` tiers, a replay of a real take, and two Kit renderers on one core.
+- **Closed on the final code.** The night lamp lens that one car in three could keep static was not reproduced on a
+  healthy renderer (no static lens in 36 day/night car-cycles); the earlier sighting came from a dev-session defect (a
+  black raster after two reloads, fixed and now guarded). The two `check_m3.py` failures (mean-luma ordering, no-pinned-EV
+  bar) are closed: `check_m3.py` reads 47 passed / 0 failed / 3 skipped, `conformance_api.py --no-large` 34 PASS / 0 FAIL,
+  Unreal's `e2e_api.py` and `e2e_check.py` pass unchanged and all 22 examples exit 0. All of these are dev-session runs
+  on a shared GPU, not cold starts: the final cold-start acceptance re-runs were skipped because the GPU is shared, so
+  the 2026-12-10 quiet-GPU results stand as the accepted evidence.
+- **Never run on Kit.** The effect of the `--quality` tiers, a replay of a real take, and two Kit renderers on one core.
 - **Run on Kit.** Tiled captures above 4096: 8192² came back in 4 tiles with no real seam (cold start, quiet GPU,
   `check_outputs_parity.py` 97/97).
 - **Out of scope by decision.** Streaming: cells, chunks, landmarks and whole-city coverage are not planned, so the

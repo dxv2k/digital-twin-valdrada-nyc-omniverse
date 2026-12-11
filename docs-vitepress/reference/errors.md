@@ -80,7 +80,7 @@ the Python client.
 | `bad_protocol` | `render.hello` names a protocol other than the core's `valdrada.render/0` |
 | `renderer_timeout` | No `render.result` arrived within `VALDRADA_CAPTURE_TIMEOUT_MS` (default 180 s), plus `spp × 1000` ms for a path-trace capture |
 | `renderer_exiting` | A renderer answered an outstanding capture while shutting down (`link.py` `cancel_pending()`, Unreal's `EndPlay`); the core passes it through |
-| `renderer_gone` | The renderer disconnected while a capture was pending (the core's own code) |
+| `renderer_gone` | The renderer disconnected while a capture was pending, or between two sensor groups of one tick: every group the tick had not yet sent reports `renderer_gone` too (the core's own code: `core/api/render.mjs` `bye()` for pending captures, `client/src/api/bridge.js` for the groups not yet sent). Before 2026-12-11 the later groups reported `internal` (`P.group is not a function`) |
 | `unknown_method` | Unknown `render.*` method |
 | `internal` | Unexpected failure while handling a renderer message |
 

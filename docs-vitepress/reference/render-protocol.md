@@ -311,7 +311,7 @@ A renderer draws the latest state; each capture carries the frame it was taken a
 | another renderer `error.code` | any other error in `render.result` | passed through as the sensor call's code |
 | `needs_renderer` | the chosen renderer does not announce the capture's outputs (or none is attached) | `world.tick()` of a client listening to the sensor by default, and `last_tick` |
 | `renderer_timeout` | no result within 180 s, plus `spp` seconds for a path-traced capture | `last_tick`, and `world.tick(raise_on_sensor_error=True)` |
-| `renderer_gone` | the renderer disconnected with captures pending | every pending capture: `last_tick`, and `world.tick(raise_on_sensor_error=True)` |
+| `renderer_gone` | the renderer disconnected with captures pending, or between two sensor groups of one tick (the groups not yet sent fail the same way, not with `internal`) | every pending or unsent capture: `last_tick`, and `world.tick(raise_on_sensor_error=True)` |
 | `renderer_exiting` | a renderer answers outstanding captures during shutdown | the capture that was pending: `last_tick`, and `world.tick(raise_on_sensor_error=True)` |
 
 The capture timeout is `VALDRADA_CAPTURE_TIMEOUT_MS` (180,000 ms by default). A capture is served by the renderer that

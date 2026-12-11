@@ -304,7 +304,7 @@ when an argument is a non-finite float (`NaN`/`Infinity`, named in the message);
 | No camera block in a direct `render.capture` | Not applicable | `bad_request` (`ValdradaCapture.cpp:33-38`) | `bad_request` (`parse_camera`, `Capturer.__call__`) | Unreachable through the Python API: the core always fills a valid `camera` (`core/api/render.mjs:447`). |
 | Malformed camera block | Not applicable | `bad_request` for a missing or unreadable `pos`/`quat`; other failures `internal` (`ValdradaCapture.cpp:33-46`) | `bad_request`: `parse_camera` raises `BadRequest` for a missing camera, a `pos` or `quat` that is not 3 or 4 finite numbers, a zero quaternion, or a projection that cannot render, and `Capturer.__call__` answers it with `Capturer._reject` | Any other handler exception reaches `RendererClient._on_capture`, which sends `internal`. Measured on Kit (`check_outputs_parity.py` section B, cold start): six malformed cameras all answered `bad_request` and the next capture was served. |
 | Renderer timeout | Not applicable | `renderer_timeout` after 180 s (`+ spp × 1000 ms` for a path trace) | Same | `core/api/render.mjs:24,452-455`; transient by default. |
-| Renderer disconnects with a capture pending | Not applicable | `renderer_gone` | `renderer_gone` | `core/api/render.mjs:526-531`. |
+| Renderer disconnects with a capture pending | Not applicable | `renderer_gone` | `renderer_gone` | `core/api/render.mjs:526-531`. A renderer that detaches between two sensor groups of one tick also fails the groups not yet sent with `renderer_gone` (`client/src/api/bridge.js` `renderClientSensors`); until 2026-12-11 they failed with `internal: P.group is not a function`. |
 | Renderer shuts down with a capture pending | Not applicable | `renderer_exiting` | `renderer_exiting` | `ValdradaClient.cpp:181-183`; `link.py` `cancel_pending`. |
 | API errors | `unknown_method`, `unknown_blueprint`, `no_such_actor`, `wrong_actor_type`, `no_such_waypoint`, `not_synchronous`, `off_road`, `no_route`, `pool_full`, `autopilot`, `bad_weather`, `no_take`, `no_traffic`, `no_walkers`, `internal` | Same | Same | All raised in the shared `bridge.js`; see [Errors](/reference/errors). |
 | Host and framing errors | `bad_request`, `bad_json`, `connection_closed`; Electron also `server_closing` when the window is gone | `bad_request`, `bad_json`, `connection_closed`; no `server_closing` | `bad_request`, `bad_json`, `connection_closed`; no `server_closing` | `server/main.js:115,121,147`; `core/api/server.mjs:39,85-91`; `SpatialTwinError`. |
@@ -330,11 +330,12 @@ condition. See [Measurements](/reference/measurements) for the full Omniverse ta
 | Ground fill (core, shared by UE and Omniverse when the core fills) | 1280×720 flat synthetic depth, warm p50/p95 | 3 m top-down 65.7 ms; 25 m 5,934 ms; 80 m 8,510 ms | `reference/measurements.md` |
 
 The Omniverse label run's own acceptance is **30/31** checks: every non-cost check passes; the +30 ms cost target does
-not (`README_M2.md`). The 37-surface conformance run (`README_conformance.md`) read **32 PASS / 3 FAIL / 2
-UNSUPPORTED(expected)** on a cold start with the GPU shared, and **27 PASS / 2 UNSUPPORTED** in a dev session before Kit
-ran out of GPU memory. The three failures are the three-group tick time (3.2–3.8 s against a 3 s bar), large captures
-(the capture guard refused products under foreign GPU load) and the async row after that refusal; labels after a camera
-pose change pass since the F1 fix.
+not (`README_M2.md`). The 37-surface conformance run (`conformance_api.py`) on the final code reads **34 PASS / 0 FAIL / 2
+UNSUPPORTED(expected) / 1 SKIPPED** (`--no-large`, dev session, 2026-12-11); the skipped row is the 4000 × 2200 / 8192 × 8192
+capture, above the 1920 × 1080 cap used on the shared GPU. An earlier cold start with the GPU shared read 32 PASS / 3 FAIL /
+2 UNSUPPORTED (three-group tick time of 3.2–3.8 s against a 3 s bar, large captures refused by the capture guard, and the
+async row after that refusal), and a dev-session run before the reload fix read 30 PASS / 4 FAIL on a black raster; both
+are superseded. Labels after a camera pose change pass since the F1 fix.
 
 ## World content and coverage
 
@@ -416,7 +417,7 @@ pose change pass since the F1 fix.
   ticks through the API and found depth, semantic and RGB from the same capture (subframes 1 and 2, with a failing
   negative control). Depth values were not compared with Unreal's. The `VALDADA_DEBUG_STALE_DEPTH=1` switch reproduces
   the lag as a negative control (`capture.STALE_DEPTH_ENV`).
-- **Tiled captures were run on Kit once, on a quiet GPU.** 8192² in 4 tiles and the vertical aperture-offset sign are
+- **Tiled captures were run on Kit once, on a quiet GPU, on code before the FXAA default.** 8192² in 4 tiles and the vertical aperture-offset sign are
   confirmed (`check_outputs_parity.py` 97/97, `out/kitgate/P3_outputs_parity.log`); runs on a GPU shared with other jobs
   hit the capture guard or Kit's own out-of-memory.
 - **The `--quality` tiers are not measured.** `high` is Kit's own state and writes nothing; `low`, `medium` and
@@ -429,9 +430,10 @@ pose change pass since the F1 fix.
   continues. That is deliberate: the flag never settles on a renderer that has not rendered, and counting it forever
   would hang the call.
 - **Omniverse label conformance.** `README_M2.md` records 30/31 checks (cost target missed) and three unmodified
-  tutorials passing. The 37-surface run in `README_conformance.md` (`conformance_api.py`) is summarised above; its final
-  code was run on a GPU shared with other jobs, and Unreal's `e2e_api.py` and `e2e_check.py` were not run against the
-  final code.
+  tutorials passing. The 37-surface run (`conformance_api.py`, `README_conformance.md`) is summarised above; its final
+  code was run in a dev session on a GPU shared with other jobs, not as a cold start. Unreal's `e2e_api.py` and
+  `e2e_check.py` were run unchanged against the final code in the same dev session and pass (labels 60 of 60 instance
+  frames, actors, wheels, lamps; 72 files in 50 ticks), as do all 22 `PythonAPI/examples`; neither was run at a cold start.
 - **The parity spec is the reference for Omniverse against Unreal.** `docs/specs/omniverse-ue5-parity.md` (final state
   2026-12-11) states the evidence and the date of each row. Where the spec and this page disagree, this page follows the
   code cited here.

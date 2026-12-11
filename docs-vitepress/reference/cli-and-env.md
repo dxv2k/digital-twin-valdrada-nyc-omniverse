@@ -474,6 +474,7 @@ environment variables.
 | `VALDRADA_KIT_DEV` | unset | `1` makes the checks that call `kit_dev.install` use the persistent dev renderer instead of starting a container |
 | `VALDRADA_KIT_PORT` | unset | The core port a `kit_session.py run` check talks to (set by `run`) |
 | `VALDRADA_KIT_CTL` | `/tmp/valdrada-kit-dev-<uid>` | The dev session's control directory |
+| `VALDRADA_KIT_ALLOW_DEGRADED` | unset | `1` lets the `kit_dev` helper of a check use a dev session whose health state is `degraded` (set by `kit_session.py run --allow-degraded`; for debugging the session only, a result measured so is not evidence) |
 | `VALDRADA_KIT_LOCKED` | unset | `1` when the caller already holds the Kit lock (`/tmp/valdrada-kit.lock`), so the check does not take it again |
 
 ## Docker helper scripts

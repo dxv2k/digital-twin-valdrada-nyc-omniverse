@@ -121,8 +121,7 @@ its current pose, but it is still an actor: it remains until destroyed, and it i
 
 The two also differ by backend. The browser paints per actor from its own palette, Omniverse takes the add record's colour, and
 Unreal draws each kind's baked paint, so two `suv` vehicles of the same kind look the same there. All three animate
-lamps from the lamp mask. In Omniverse a lamp change reaches the image on the next capture by day; at night, after a
-stage-wide re-sync, one car in three can keep a static lens (see the status page's open items).
+lamps from the lamp mask. In Omniverse a lamp change reaches the image on the next capture, by day and by night (0 ticks of lag on 3 police cars; no static lens in 36 day/night car-cycles, dev session).
 
 ![The browser client's traffic at W 120th and Amsterdam](/img/feat/traffic-browser-120th.jpg)
 
@@ -138,7 +137,7 @@ three.js reference against which the two GPU backends' vehicle appearance is com
 | Paint | per-actor palette | kind's baked paint | per-actor `displayColor`; livery kinds painted white |
 | Glass | not compared | opaque dark glossy | opaque dark glossy; the glass over lamp lenses is cut out so the lamps show |
 | Wheels / steering | yes | yes | yes (Fabric/USD wheel transforms) |
-| Lamps after spawn | live | live | live by day (one merged lens mesh per vehicle, FXAA); an open item at night |
+| Lamps after spawn | live | live | live, day and night (one merged lens mesh per vehicle, FXAA) |
 | Articulated bend | not drawn | not drawn | not drawn |
 | Trains | drawn | drawn rigid (model or box), no class or label row | drawn as boxes (no model is exported), class 0, no label row |
 
@@ -172,7 +171,7 @@ if hit:
   `?spawnnear` only for debugging, because it lets cars spawn close to the lens.
 - In Omniverse, a car whose lamps change late or never by day usually means the renderer runs Kit's own DLSS-family
   anti-aliasing (`--aa dlss`), which smears a lamp change over many frames; the default `--aa fxaa` and `--aa off` show it
-  on the next capture. At night a lens that stays static on one car is the open stuck-lens item, not a missing lamp bit.
+  on the next capture, by day and by night. An earlier sighting of a lens that stayed static on one car at night came from a dev session whose raster renderer had gone black after two reloads (fixed); on a healthy renderer none stayed static.
 
 ## Limits and availability
 
@@ -180,12 +179,11 @@ if hit:
 |---|---|---|
 | Browser (three.js) | all fleet kinds, per-actor paint, live lamps, wheel spin/steer, trains | articulated bend |
 | Unreal 5 | all fleet kinds, wheel spin/steer, live lamps, box fallback for unknown kinds, train cars (no class or label row) | per-actor paint; articulated bend |
-| Omniverse (live) | 23 kinds whose prototypes exist plus a box for any other kind, per-actor paint, wheel spin/steer, lamps by day, train boxes (no class or label row) | a reliable lens at night on a reused car; train models; articulated bend |
+| Omniverse (live) | 23 kinds whose prototypes exist plus a box for any other kind, per-actor paint, wheel spin/steer, lamps day and night, train boxes (no class or label row) | train models; articulated bend |
 | Headless core | the full traffic model and API, no pixels | any rendering |
 
 ::: warning Shared gaps
-Articulated buses bend in neither renderer, even though the simulation tows the rear body. Omniverse's night lens
-problem affects brake lights, indicators and sirens on a reused car, not the vehicle pose. Unreal's missing per-actor
+Articulated buses bend in neither renderer, even though the simulation tows the rear body. Unreal's missing per-actor
 paint means a dataset recorded there shows each kind's baked livery, not the colour the add record carried.
 :::
 

@@ -72,7 +72,7 @@
       <text x="404" y="330" fill="#1f2328">four presets · medians 39.3 / 35.0 / 24.2 / 15.6</text>
       <text x="404" y="350" fill="#1f2328">33/0/3 checks · meter 1.5 ms · switch 133 ms</text>
       <text x="404" y="370" fill="#57606a">night: 4,498 windows, 64 lamps, 12 beams</text>
-      <text x="404" y="390" fill="#57606a">dome_k fitted on one view · rain undrawn</text>
+      <text x="404" y="390" fill="#57606a">dome_k fitted on four views · rain undrawn</text>
     </g>
 
     <rect x="744" y="282" width="336" height="134" rx="5" fill="#ffffff" stroke="#8c959f"/>

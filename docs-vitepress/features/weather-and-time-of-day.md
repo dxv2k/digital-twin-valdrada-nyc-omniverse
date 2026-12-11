@@ -161,10 +161,10 @@ auto-exposure key and clamps.
 ![The four preset rows as env.PRESETS applies them](/diagrams/m3-presets.svg)
 
 *The numeric master table behind the four frames below. Read the `dome × k` column: golden and dusk carry a fitted
-scalar (0.25 and 0.30) because Unreal's sky-light and aerial terms have no Kit counterpart. The `base EV` column is
+scalar (0.25 and 0.18) because Unreal's sky-light and aerial terms have no Kit counterpart. The `base EV` column is
 `log2(Expo)` from the Unreal film table, and `auto key` is the median-luma target the meter drives toward. The scalar
 was fitted on four views (2026-12-09): at the old 0.7 / 0.55, golden sat within 0.1 EV of its −2 floor and dusk on its
-−1.5 floor at two views; at 0.25 / 0.30 no metered EV is within 0.2 EV of a clamp, and dusk stays below golden on every
+−1.5 floor at two views; at 0.25 / 0.18 no metered EV is within 0.2 EV of a clamp, and dusk stays below golden on every
 view (the weather_time view was 33.8 against golden 34.2 before the fit).*
 
 ![The same avenue at day, golden, dusk and night under the Omniverse M3 presets](/img/m3/m3-presets-2x2.jpg)
@@ -174,7 +174,7 @@ one fixed avenue view with three API vehicles and a parked truck, 1280 × 720, A
 top-left `day`, top-right `golden`, bottom-left `dusk`, bottom-right `night`. The captions give the night factor and the
 metered EV. Read the sky first, then the windows: dusk has warm windows and lamp heads on, night has them at full
 strength. Notice that night is not a black frame — auto exposure rides at −0.35 EV and lifts the street, which is the
-meter working, not the stage ignoring the preset.*
+meter working, not the stage ignoring the preset. These frames were rendered before the dome refit (`dome_k` golden 0.7 and dusk 0.55); the shipped values are 0.25 and 0.18, which darkens the dome fill of the golden and dusk panels.*
 
 ### Night emission
 
@@ -255,7 +255,7 @@ actor and no cheap moving sun gobo on a distant light.
 
 ### What M3 does not claim
 
-- `dome_k` is a fit, not a physical model: golden 0.25 and dusk 0.30 trade dome fill against the fixed sun, lamps and
+- `dome_k` is a fit, not a physical model: golden 0.25 and dusk 0.18 trade dome fill against the fixed sun, lamps and
   windows. It was fitted on four views (2026-12-09), not on a held-out one.
 - Live motion, several night cameras and a held-out view are not covered. Lamp and beam selection thrashes
   between cameras more than 10 m apart.
@@ -263,18 +263,20 @@ actor and no cheap moving sun gobo on a distant light.
 - The preset switch costs p50 133 ms / max 149 ms in the M3 run and p50 139 / max 186 ms in the 2026-12-09 replay-look
   run, dominated by Kit resyncing 4,498 changed shader prims; the budget was raised from 100 to 250 ms. The meter
   itself is p50 1.5 / p95 2.1 ms.
-- Vehicle lenses follow their lamp bit on the next capture by day (dev session, 3 of 3 cars, FXAA default). At night,
-  after a stage-wide re-sync, one car in three can keep a static lens; the cause is unknown. The beams are real lights
+- Vehicle lenses follow their lamp bit on the next capture, by day and by night (dev session, 3 of 3 cars, FXAA default, 0 ticks of lag, no static lens in 36 day/night car-cycles). The beams are real lights
   and refresh.
 - Streaming (M4) and AgX tone mapping are not built; ACES was the owner's decision. Rain is not drawn.
 - The 2026-12-07 M3 acceptance run is 33 passed / 0 failed / 3 skipped; the three skips are the nested regressions,
-  run separately (`check_m2.py` 30/31, `check_m1_walkers.py` 12/12). The final cold-start runs (50 checks with the
-  four-view and replay-look checks, `sharp` available) read 44 passed / 2 failed / 3 skipped. The failures are the
-  mean-luma ordering (day 59.1, golden 48.3, dusk 32.9, night 33.4) and the no-pinned-EV bar at the `weather_time` view
-  (dusk −1.32 against the −1.5 clamp). Control
-  runs traced them to the `high` quality tier's RTX writes (fixed) and to the vehicle-glass binding (`--no-glass`
-  restores 63.2 / 51.2 / 36.7 / 33.5 and the ordering passes); the glass fix and the FXAA default were not re-measured on
-  Kit. The default aerial fog is not a cause.
+  run separately (`check_m2.py` 30/31, `check_m1_walkers.py` 12/12). The cold-start runs of 2026-12-10 (50 checks with the
+  four-view and replay-look checks, `sharp` available) read 44 passed / 2 failed / 3 skipped: the mean-luma ordering
+  (day 59.1, golden 48.3, dusk 32.9, night 33.4) and the no-pinned-EV bar at the `weather_time` view (dusk −1.32 against
+  the −1.5 clamp). Both are closed on the final code, which reads **47 passed / 0 failed / 3 skipped** (51 checks, dev
+  session, 2026-12-11, `--no-regressions`). The ordering is now the median ordering (39.4 / 33.6 / 22.8 / 16.3), a
+  full-frame mean for day > golden > dusk and dusk > night on the mean of the pixels below Y = 100 (30.2 against 24.1),
+  because night's lit windows and lamps make its full-frame mean equal dusk's (35.4 against 35.4–35.8 on a clean run);
+  the no-pin bar passes after the dusk `dome_k` refit 0.30 → 0.18 (`weather_time` dusk −1.43 → −1.06, closest EV 0.44 from
+  a clamp). The 47 / 0 / 3 run used the first version of the Y < 100 bar; the shipped bar ran alone and passes, and no
+  full `check_m3.py` has run with it end to end. These are dev-session runs, not cold starts.
 
 ### Startup versus runtime
 

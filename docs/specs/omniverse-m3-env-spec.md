@@ -12,6 +12,14 @@ This document is derived from code. Where a Kit setting name or a unit conversio
 verified without a running Kit 106.5, it is marked **[INFERENCE]** and carries the verification step
 that closes it (normally `check_m3`, section 7).
 
+Implementation status (2026-12-11): built and measured on Kit (`README_M3.md`). `check_m3.py` reads 47 passed / 0 failed /
+3 skipped on the final code (a dev-session run, not a cold start; the cold runs of 2026-12-10 read 44 / 2 / 3). Where this
+contract and the shipped values differ, the shipped values win: the dome scalars are golden 0.25 and dusk 0.18 (section 5.3
+and 5.7), the mean-luma ordering of check 2 is the median ordering plus a full-frame mean for the sunlit presets and a
+Y < 100 mean for dusk > night (section 7.2), and a replay's `fog`, `aerial` and `atmosphere` are applied as extinction
+rather than logged and ignored (section 8, item 7; `README_M3.md` 8.3). The numbered unknowns in section 8 are the design-time
+list; their measured answers are in `README_M3.md`.
+
 Source paths are abbreviated as in `docs/specs/omniverse-ue5-parity.md`:
 
 - `core/render.mjs` = `core/api/render.mjs`
@@ -538,8 +546,8 @@ energy is carried by the `DistantLight` (same convention as today).
 | preset | texture file | exists in `out/usd/sky/`? | intensity | rotation |
 |---|---|---|---|---|
 | day | `partly_cloudy_clamped.exr` (kloofendal partly cloudy, 2048×1024, clamp 20) | **yes** | 1500 | align brightest texel to azim 128° |
-| golden | `golden_clamped.exr` from `client/public/textures/hdri/belfast_sunset_puresky.hdr` | no — build it | 1500 × 0.7 | align to azim 205° |
-| dusk | `dusk_clamped.exr` from `qwantani_dusk_2_puresky.hdr` | no — build it | 1500 × 0.55 | align to azim 262° |
+| golden | `golden_clamped.exr` from `client/public/textures/hdri/belfast_sunset_puresky.hdr` | no — build it | 1500 × 0.25 (first 0.7) | align to azim 205° |
+| dusk | `dusk_clamped.exr` from `qwantani_dusk_2_puresky.hdr` | no — build it | 1500 × 0.18 (first 0.55, then 0.30) | align to azim 262° |
 | night | `night_glow.exr`, generated (below) | no — build it | 1500 | none (azimuth-uniform) |
 
 Build commands (extend `tools/usd/hdr_to_exr.py`, whose current single-source form is
@@ -552,10 +560,14 @@ uv run --no-config --no-project --with "opencv-python-headless<5" --with numpy p
   --src client/public/textures/hdri/qwantani_dusk_2_puresky.hdr --out out/usd/sky/dusk_clamped.exr --clamp 20
 ```
 
-The golden (0.7) and dusk (0.55) intensity scalars (`dome_k` in `env.PRESETS`) are a measured calibration, not a
-Unreal value: with the table's spec EV clamps (golden −2…+2.5, dusk −1.5…+2) the unscaled domes left the dusk median
+The golden and dusk intensity scalars (`dome_k` in `env.PRESETS`) are a measured calibration, not an
+Unreal value. The contract started at golden 0.7 and dusk 0.55: with the table's spec EV clamps (golden −2…+2.5, dusk −1.5…+2) the unscaled domes left the dusk median
 36 at its −1.5 EV floor (key 23) and level with golden, so the day > golden > dusk ordering and the dusk key could
 not hold; Unreal's sky-light/aerial terms that darken those presets have no Kit equivalent (README_M3.md 1.3).
+The shipped values are **golden 0.25 and dusk 0.18**, fitted on four views (README_M3.md 8.1 and 9.3): dusk went
+0.55 → 0.30 → 0.18 because at 0.30 the low `weather_time` view metered −1.43, 0.07 EV from the −1.5 floor, so the
+check "no metered EV within 0.2 EV of its clamp" failed; at 0.18 it meters −1.06 and the closest EV to a clamp on the
+four views is 0.44.
 
 The clamped sun disc in the photographed HDRIs remains a second, weak sun after conversion (value 20).
 The current day dome already ships that way and is accepted; if golden/dusk show a visible double sun,
@@ -703,13 +715,13 @@ No material rebuild is needed on a night change; only the emissive `scale` and t
 | preset | time_of_day | night | sun elev/azim | sun lux | sun colour | dome texture | dome intensity | base EV (`log2 Expo`) | auto key | auto EV clamp |
 |---|---|---|---|---|---|---|---|---|---|---|
 | day | `day` | 0.00 | 42 / 128 | 945.6 | (1.00,0.97,0.93) | `partly_cloudy_clamped.exr` | 1500 | 0.0000 | 0.15 | [−2, +3] |
-| golden | `golden` | 0.05 | 15 / 205 | 941.0 | (1.00,0.86,0.70) | `golden_clamped.exr` | 1500 × 0.7 | 0.3120 | 0.13 | [−2, +2.5] |
-| dusk | `dusk` | 0.55 | −3 / 262 | 0.0 | hidden | `dusk_clamped.exr` | 1500 × 0.55 | 0.4854 | 0.09 | [−1.5, +2] |
+| golden | `golden` | 0.05 | 15 / 205 | 941.0 | (1.00,0.86,0.70) | `golden_clamped.exr` | 1500 × 0.25 | 0.3120 | 0.13 | [−2, +2.5] |
+| dusk | `dusk` | 0.55 | −3 / 262 | 0.0 | hidden | `dusk_clamped.exr` | 1500 × 0.18 | 0.4854 | 0.09 | [−1.5, +2] |
 | night | `night` | 1.00 | −14 / 280 | 0.0 | hidden | `night_glow.exr` | 1500 | 0.6344 | 0.06 | [−1, +1.5] |
 
 Derived per state (as implemented, README_M3.md 2b): window emissive scale = `WINDOW_GAIN (0.4) * night`; lamp
 intensity = `cd * LAMP_GAIN (500) * night` (on at `>= 0.06`); beam intensity = `3600 * BEAM_GAIN * night` (on at
-`>= 0.35`); dome intensity = `1500 * dome_k` (golden 0.7, dusk 0.55); camera EV = `base_ev + (auto ? EV : 0) +
+`>= 0.35`); dome intensity = `1500 * dome_k` (golden 0.25, dusk 0.18); camera EV = `base_ev + (auto ? EV : 0) +
 compensation`. The gains are Kit calibrations of the browser's candela, not Unreal values.
 
 ### 5.8 Units
@@ -784,7 +796,7 @@ the first Kit run and then frozen.
 | # | check | measurement | pass condition |
 |---|---|---|---|
 | 1 | env fields | hello + states | `time_of_day` in the four names, `night` matches the preset, `rain` 0, `clock >= 0`; after `set_weather(rain=0.4)` the next state's `rain` is 0.4 ± 1e-6 |
-| 2 | luma ordering | mean and median of `Y = 0.2126R+0.7152G+0.0722B` over the last 3 frames of each preset | `median(day) > median(golden) > median(dusk) > median(night)`, each gap ≥ 3 luma (0-255); same order for the mean with gaps ≥ 2 |
+| 2 | luma ordering | mean and median of `Y = 0.2126R+0.7152G+0.0722B` over the last 3 frames of each preset | `median(day) > median(golden) > median(dusk) > median(night)`, each gap ≥ 3 luma (0-255). As shipped the mean is checked as full-frame mean for day > golden > dusk (gaps ≥ 2) and dusk > night on the mean of the pixels below Y = 100 (gap ≥ 2), not as a full-frame mean ordering of all four: night's lit windows and lamps make its full-frame mean equal to dusk's (README_M3.md 9.2) |
 | 3 | auto key | median of the converged frame | `abs(median - 255*key) <= 8` for each preset (keys 0.15/0.13/0.09/0.06) |
 | 4 | auto convergence | night capture series after switching from day | per tick, replay Unreal's update from the measured median `M_n` and recorded `exposure_ev`; predicted EV must match the next recorded EV within 0.02 EV; `abs(log2(median_n / median_inf)) <= 0.08` by tick 10 (`median_inf` = mean of ticks 11-13) |
 | 5 | +1 EV ≈ 2× luma | day, manual mode, compensation 0 vs +1 (and −1) | mean of linearised sRGB luma over pixels with 8 ≤ Y ≤ 240: ratio(+1)/ratio(0) in [1.90, 2.10]; ratio(−1) in [0.45, 0.53]; no clipping outside the mask |

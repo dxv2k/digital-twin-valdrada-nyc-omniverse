@@ -1490,7 +1490,7 @@ real pose; `sync` then replays the newest record into Fabric.
 | `conformance_sizes.py` | running core + renderer | `image_size` ladder, 11 sizes: 640×360, 960×540, 1920×1080, 3840×2160, 3841×2160, 3840×2161, 4000×2200, 4096², 5120², 6144² and 8192² (tiled above 4096); writes `sizes.json`; run it last (a new product can exhaust GPU memory) | `--host`, `--port 2050`, `--out` |
 | `check_outputs_parity.py` | Docker Kit, real core | outputs, protocol and operations: error codes through a protocol proxy, guides, `depth_max`, warm frames, path tracing, the size ladder and 8192² tiling with seam controls; 97/97 on a cold start with a quiet GPU | `--port 2350`, `--sizes`, `--skip-sizes`, `--aa off` |
 | `check_pose_change.py` | Docker Kit, real core (or `--attach`) | labels after a camera pose change and three capture groups at three poses; 14/14 on a cold start with a quiet GPU | `--port 2090`, `--ticks 12`, `--max-tick-s 1.5` |
-| `check_actors_parity.py` | Docker Kit, real core (or `--stub`) | parity rows 16, 20, 21, 24, 27, 68, 69: lamps, trains, boxes, walkers, glass, glass exposure, lamp cost | `--port 2340`, `--sections`, `--aa fxaa` |
+| `check_actors_parity.py` | Docker Kit, real core (or `--stub`) | parity rows 16, 20, 21, 24, 27, 68, 69: lamps (day and night), the stuck-lens test `lampstick`, trains, boxes, walkers, glass, glass exposure, lamp cost | `--port 2340`, `--sections`, `--aa fxaa` |
 
 The `check_m*` scripts start and stop the core and the renderer container themselves; the host checks start only the
 core and use usd-core. `check_walkers_host.py` uses neither.
@@ -1559,10 +1559,11 @@ Harness functions in `conformance_api.py`:
 | `timing_errors` | `(world)` | `list[dict]` | `world.last_tick["timing"]["sensors"]` rows with an `error` |
 | `main` | — | `int` | runs the 37 surfaces; 0 when there is no real FAIL |
 
-The final runs are in `README_conformance.md`: a cold start with the GPU shared printed **32 PASS, 3 FAIL, 2
-UNSUPPORTED(expected)** of 37, and a dev-session run printed 27 PASS, 2 UNSUPPORTED before Kit ran out of GPU memory.
-The three FAILs of the cold run are the three-group tick time (3.2–3.8 s against the 3 s bar), the large-capture row
-(the capture guard refused products under foreign GPU load) and the async row after that refusal. The 2026-12-08 run
+The final run (2026-12-11, final code, a dev session on the shared GPU) is `conformance_api.py --no-large`: **34 PASS, 0 FAIL,
+2 UNSUPPORTED(expected), 1 SKIPPED** of 37 (`--no-large` reports the 4000 × 2200 / 8192 × 8192 capture row as SKIPPED: it is above the 1920 × 1080 cap used
+on the shared GPU). The weather rows pass (auto presets median 38 / 32 / 23 / 16, manual presets, +1 EV 1.87×, −1 EV 0.48×). Earlier runs are
+superseded: a cold start with the GPU shared printed 32 PASS, 3 FAIL, 2 UNSUPPORTED (the three-group tick time, the large-capture row refused by the
+capture guard, and the async row after it); a dev-session run before the reload fix printed 30 PASS, 4 FAIL on a black raster; the 2026-12-08 run
 (31 PASS, 3 FAIL, 3 UNSUPPORTED) predates the pose-change fix and the `render_mode` forwarding.
 `conformance_sizes.py` is the separate `image_size` ladder described in the checks table.
 
@@ -1572,9 +1573,9 @@ The three FAILs of the cold run are the three-group tick time (3.2–3.8 s again
 - The Kit-side behaviour in this page is read from source and from the recorded checks; it was not executed here (no
   Kit, GPU or container). The exact `AnnotatorCache.get_data` return shapes and the `ctypes` fallback are documented
   from `capture.py` and `README_M2.md`, not re-measured.
-- The final 37-surface run is `README_conformance.md`: 32 PASS, 3 FAIL, 2 UNSUPPORTED(expected) on a cold start with the
-  GPU shared. The FAILs are attributed to the shared GPU (the guard refused products; the three-group tick time moved
-  with the load); a quiet-GPU run of the final code was not made.
+- The final 37-surface run is `conformance_api.py --no-large` in a dev session (34 PASS, 0 FAIL, 2 UNSUPPORTED(expected), 1 SKIPPED).
+  It was not made as a cold start and not on a quiet GPU, and the large-capture row was skipped, so a quiet cold run of the final code was not made;
+  the large sizes are accepted from the 2026-12-10 `check_outputs_parity.py` run.
 - The core's exact `render.state` `env`/`view` keys are taken from the render protocol and `core/api/render.mjs`; the
   client copies them without validation, so a core addition appears in `raw` and `env`/`view` unchanged.
 - **8192 × 8192 capture ran on Kit on a quiet GPU.** `check_outputs_parity.py` passed 97/97 (cold start,

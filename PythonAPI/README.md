@@ -38,6 +38,11 @@ The package is now `spatialtwin` (`import spatialtwin`; install the wheel or `pi
 alias that re-exports everything and emits one `DeprecationWarning`; `import boundless` is repointed to `spatialtwin` the
 same way. The error base class is `SpatialTwinError`; `ValdradaError` and `BoundlessError` are the same class.
 
+A renderer that detaches between two sensor groups of one tick now reports `renderer_gone` for the groups not yet sent, in
+`World.last_tick["timing"]["sensors"]` (and as a raised error with `raise_on_sensor_error=True`); the core used to report
+`internal: P.group is not a function` for them. `examples/data_collection/first_frame.py` takes `--host` and `--port`
+(defaults `127.0.0.1` and `2000`).
+
 ### 0.2.1
 
 A request carrying a non-finite float (`NaN`, `Infinity`) is now refused by the client before it reaches the wire, with

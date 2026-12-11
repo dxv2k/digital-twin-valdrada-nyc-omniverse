@@ -69,6 +69,8 @@ the first M3 run passed 0.5/0.95 to `np.percentile` and is superseded.
 
 Ordering (median) 39.3 > 35.0 > 24.2 > 15.6 with gaps 4.4 / 10.6 / 8.6; mean 63.4 > 51.5 > 35.3 > 30.9.
 
+The same view on the final code (dev session, 2026-12-11, FXAA, `dome_k` golden 0.25 and dusk 0.18, `check_m3.py --luma-only`; the table above is the original `dome_k` 0.7 / 0.55 run with AA off): median 39.4 > 33.6 > 22.8 > 16.3; full-frame mean 62.5 > 49.7 > 35.9 and night 37.3 (night's lit windows and lamps lift its mean to dusk's, so night is not ordered by it); mean of the pixels below Y = 100: dusk 30.2, night 24.1. The metered dusk EV on the `weather_time` view is −1.06 (−1.43 at `dome_k` 0.30). Source: `out/kitgate/M3Close/`, `README_M3.md` §9.
+
 | Measurement | Value | Condition / source |
 |---|---:|---|
 | meter step (histogram + median) | p50 1.5 ms / p95 2.1 ms | 1280 × 720, stride-4 sample; budget 3 ms; `README_M3.md` §5.1 |
@@ -89,7 +91,7 @@ Ordering (median) 39.3 > 35.0 > 24.2 > 15.6 with gaps 4.4 / 10.6 / 8.6; mean 63.
 | nearest vehicle beam, 9 m ahead | +16.4 luma (taxi), +7.0 (Lincoln), +3.2 (Mini) | bar 3 on the nearest vehicle |
 | window pixels at night | 6.0 % of building pixels at Y ≥ 150 | lamps/beams off frame |
 
-`check_env_host.py` (host, `usd-core` + stub `carb`) passes **24/24**: Unreal-unit sun, direction kept when omitted,
+`check_env_host.py` (host, `usd-core` + stub `carb`) passed **24/24** at the M3 run and passes **46/46** on the final code (the replay look added the rest); the 24 covered: Unreal-unit sun, direction kept when omitted,
 look precedence and re-application on a preset change, `film.Expo`, omitted fields keeping previous values, no-op
 detection, moon at 45°, the dome scalar, edit-target restoration after an exception, stable lamp slots, lights-off
 writing nothing, and the beam origin from the bbox. It was not run against a real replay in Kit.

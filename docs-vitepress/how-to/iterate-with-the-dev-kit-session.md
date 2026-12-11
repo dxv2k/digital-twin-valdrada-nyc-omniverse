@@ -78,12 +78,26 @@ and builds a new host and client for the new address. Use `reload` when you need
 
 ### A degraded session is refused
 
-After every `reload` and `attach` the session renders one raster probe frame and compares its prim census with the cold
-start's. A black probe frame in the day preset, or a census that left the cold start's, makes the state `degraded`
+Until 2026-12-11 every reload after the first left the raster renderer black without any message. The cause was the
+`high` quality tier: on every reload `configure_rtx` put six `/rtx` keys (ambient-occlusion min/max samples, indirect
+diffuse bounces and fetch samples, reflection bounces and samples per pixel) back to "Kit's own value" by *deleting*
+them. At a cold start the keys do not exist yet and the renderer creates them later, so it is harmless; on a reload the
+teardown had just restored the stage-open snapshot, where the keys exist, and the delete removed them again. The first
+reload still rendered, the second and every later one gave a black raster frame (median luma 0; the path-traced frame
+was fine). Everything measured on such a session measured a black renderer: the first conformance weather rows (luma
+0.0), the `check_m3` lamp A/B, the night-lens runs. All of those runs are void.
+
+The fix (`DevSession._put_back_open_keys` in `dev_session.py`) writes back every key the stage-open snapshot has and the
+tier deleted; the cold-start path in `kit_host.py` is unchanged. A guard now makes the defect visible. After every
+`reload` and `attach` the session renders one raster probe frame and compares its prim census with the cold start's. A
+black probe frame in the day preset (median luma below 2; a working day frame is 38 to 97), a probe frame that could
+not be rendered, or a census that left the cold start's by more than max(8, 10 %) makes the state `degraded`
 (`status` prints `HEALTH: DEGRADED (...)`). `run`, `reload` and `attach` then exit 5 with "cold restart needed" and `run`
-does not start the check; `--allow-degraded` is only for debugging the session itself. Anything measured on a degraded
-session is not evidence. (Until 2026-12-11 every reload after the first left the raster renderer black without any
-message; the cause was fixed in `dev_session.py`, see `tools/usd/omniverse/README_dev_session.md`.)
+does not start the check; `--allow-degraded` is only for debugging the session itself, and a result measured with it
+is never evidence. A reload re-judges from scratch (it is how a degraded session is cleared); an attach never clears
+what a reload found. The probe costs about 0.3 s per attach, and about 12 s for the first attach after a reload with a
+core connected (it is the first render of the prototypes the core's `hello` made the pools author). Details:
+`tools/usd/omniverse/README_dev_session.md`.
 
 ## 4. Stop it before an acceptance run
 
@@ -106,7 +120,9 @@ cold-start checks wait for the Kit slot to be free.
 
 A session shows that the code path and the stage state match a cold start's. It cannot show that a cold start works:
 the shader compile, the first render, the warm-up and the stage open ran once, long ago. Acceptance evidence is a check
-run with its own container after `kit_session.py stop`.
+run with its own container after `kit_session.py stop`; a run on a session whose status is not `degraded` is functional
+evidence only. The 2026-12-11 results on the final code (`check_m3.py`, `conformance_api.py`, the Unreal gates, the
+actor checks) are of that second kind: see [what was measured where](/explanation/omniverse-status-and-risks#evidence-on-the-final-code).
 
 ## Measured
 
@@ -123,13 +139,20 @@ start's after every reload, the Kit process held 6,504 to 6,526 MiB of GPU memor
 `check_pose_change.py` through `run` passed 14/14 in the cold state and after a reload, and 13/14 after `run --reload`
 (only the 1.5 s tick bar, p50 1.53 s). A reload that raised in a Kit callback once kept a whole extra host alive through
 the callback's traceback; reload now clears those frames, and two reloads after that fix showed the census equal to the
-cold start's, key for key (the fix was not re-run through the full ten-reload loop).
+cold start's, key for key (that fix was not re-run through the full ten-reload loop).
+
+After the black-raster fix (2026-12-11, default flags, a core on :2470) a cold start of 807 s inside Kit followed by five
+reloads gave a probe median luma of 97.0 for the cold start and 96.0, 95.0, 95.0, 95.0 and 95.0 for the reloads (0.98 to
+0.99 of the cold start's), the same `/Sim` prim count before the link (4) and the same `rtx_settings` count every
+time. Before the fix, reload 2 and every later one gave a median of 0.0 and `reload` exited 5. Only one measurement
+series was made after the fix; the cold-start `--quality-flag` A/B path in `kit_host.py` (`high`, another tier, `high`
+on a live renderer) runs the same key delete and was neither changed nor tested.
 
 ## Files
 
 - `tools/usd/omniverse/kit_session.py`: the host CLI. `tools/usd/omniverse/test_kit_session.py` holds its host tests
-  (38 checks; run with `cd /tmp && uv run --no-config --no-project --with numpy --with usd-core python
-  tools/usd/omniverse/test_kit_session.py`).
+  (65 checks, including the health guard, its refusals and the key put-back; run with `cd /tmp && uv run --no-config
+  --no-project --with numpy --with usd-core python tools/usd/omniverse/test_kit_session.py`).
 - `valdrada_omni/dev_session.py`: the in-Kit side; the control channel is files (`request.json`,
   `response.<id>.json`, `status.json`), no network port.
 - `valdrada_omni/kit_dev.py`: the checks' helper.

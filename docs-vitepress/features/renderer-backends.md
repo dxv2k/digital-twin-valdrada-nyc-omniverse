@@ -179,7 +179,7 @@ group wanted and what the attached clients serve.
 |---|---|---|
 | `needs_renderer` | No attached renderer serves any of the group's outputs, or the chosen one lacks some | The error message's `unserved`/`available`; the core's `renderer #N` line |
 | `renderer_timeout` | No `render.result` within 180 s (plus `spp` seconds for a path-traced request) | Renderer process alive? Kit compiling shaders? Unreal first tick? |
-| `renderer_gone` | The client disconnected mid-capture | Core log `renderer #N (<kind>) detached`; restart the client |
+| `renderer_gone` | The client disconnected mid-capture, or mid-tick between two sensor groups (the later groups report it too, not `internal`) | Core log `renderer #N (<kind>) detached`; restart the client |
 | `unsupported_output` | A client rejected a capture output it does not draw (usually turned into `needs_renderer`) | The client's log; the hello's `outputs` |
 | A black or empty frame | Some clients return an empty buffer instead of failing when their semantic uid table overflows (the M0 failure) | Omniverse renderer log: `overflow`, `annotators returned no pixels`; see [Fix empty semantic captures](/how-to/fix-empty-semantic-captures) |
 | Two clients, unexpected backend | Ties go to the first attached; groups are never split | `get_server_info()["renderer"]` order; attach only the backend you want |

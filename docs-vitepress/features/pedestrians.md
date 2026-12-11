@@ -171,7 +171,7 @@ pedestrian class and its `ped:api<id>` / `ped:<id>` key, so a live Omniverse wal
 label row. Amodal boxes are off by default (`hello` says `amodal: false`); `--amodal-cuboid` is the opt-in, so a dataset
 should not expect `amodal_bbox` unless the run enabled it. Its walker pool ignores the seated pose and outfit bits.
 Unreal ignores the seated pose and props too. The run clip, the height rule and the stand-in are covered by host checks
-on the final code and have not been run on Kit with it. The browser's crowd renderer does have seated clips and props
+on the final code and ran on Kit in the dev session (heights female 1.62 m, male 1.75 m, child 1.17 m; the renderer log showed the run clip at 3.4 m/s and the walk clip at 1.4 m/s; a stand-in cylinder labelled as a pedestrian); no cold-start run was made. The browser's crowd renderer does have seated clips and props
 for ambient walkers, but the API has no call that seats a walker.
 
 ::: warning The same crowd, different bodies

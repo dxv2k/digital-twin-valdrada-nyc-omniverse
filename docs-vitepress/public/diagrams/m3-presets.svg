@@ -57,8 +57,8 @@
   <text x="310" y="224" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">941.0</text>
   <text x="404" y="224" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">1.00, 0.86, 0.70</text>
   <text x="530" y="224" font-family="Courier New, monospace" font-size="13" fill="#1f2328">golden_clamped</text>
-  <text x="704" y="224" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.7</text>
-  <text x="704" y="242" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#57606a">1050</text>
+  <text x="704" y="224" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.25</text>
+  <text x="704" y="242" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#57606a">375</text>
   <text x="800" y="224" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.3120</text>
   <text x="878" y="224" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.13</text>
   <text x="968" y="224" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">−2 … +2.5</text>
@@ -73,8 +73,8 @@
   <text x="310" y="288" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.0</text>
   <text x="404" y="288" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">1.00, 0.97, 0.93</text>
   <text x="530" y="288" font-family="Courier New, monospace" font-size="13" fill="#1f2328">dusk_clamped</text>
-  <text x="704" y="288" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.55</text>
-  <text x="704" y="306" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#57606a">825</text>
+  <text x="704" y="288" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.18</text>
+  <text x="704" y="306" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#57606a">270</text>
   <text x="800" y="288" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.4854</text>
   <text x="878" y="288" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">0.09</text>
   <text x="968" y="288" font-family="Helvetica, Arial, sans-serif" font-size="15" fill="#1f2328">−1.5 … +2</text>
@@ -108,5 +108,5 @@
 
   <rect x="40" y="560" width="1080" height="52" fill="#fff8c5" stroke="#d4a72c"/>
   <text x="54" y="582" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#7d4e00">The dome scalar is a deviation, not parity.</text>
-  <text x="54" y="601" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#7d4e00">It was fitted on the one check view (golden 0.7, dusk 0.55); dusk still sits on its −1.5 EV floor, so its key and the preset ordering pass by construction.</text>
+  <text x="54" y="601" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#7d4e00">Fitted on four views (golden 0.25, dusk 0.18; first on one view at 0.7 / 0.55): no metered EV is within 0.2 EV of a clamp; a view outside the fit is not measured.</text>
 </svg>

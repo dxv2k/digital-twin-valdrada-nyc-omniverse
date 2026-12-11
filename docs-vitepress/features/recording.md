@@ -90,8 +90,8 @@ car from the labels' tracks. On an RTX 6000 Ada at 1280 × 720 it took 118 s for
 `first_frame.py` (one RGB frame and its boxes), `camera_path.py` (a still and a 60-frame path), `sensor_suite.py`
 (four camera types and class masks), `boxes_coco_kitti.py` (2D/3D boxes in COCO and KITTI), `actors_control.py`
 (spawning, driving and walking, chase frames), `weather_time.py` (six lighting/rain conditions) and
-`record_sequence.py` (the synchronized sequence). All but `first_frame.py` take `--host`, `--port` and `--out`;
-`first_frame.py` connects to `127.0.0.1:2000` and writes `_out/`.
+`record_sequence.py` (the synchronized sequence). All of them take `--host` and `--port`; all but `first_frame.py` also take `--out`
+(`first_frame.py` writes `_out/`, and its defaults are `127.0.0.1` and port `2000`, so point it at a core on another port with `--port`).
 
 **Replay consumers**
 A take JSON feeds the browser replay (`createReplay` via `tools/ad/takes.mjs`), the offline export, and the Unreal

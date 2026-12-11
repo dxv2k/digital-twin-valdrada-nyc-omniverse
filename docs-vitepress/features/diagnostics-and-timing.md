@@ -187,7 +187,7 @@ line names the measurement and the bar it missed.
 | `needs_renderer` | Core, when no attached renderer serves a group's outputs | `world.tick()` raises by default; the sensor's row in `last_tick["timing"]["sensors"]`; the async loop logs it |
 | `renderer_timeout` | Core, no `render.result` within the capture budget | Sensor row; one `[api] sensor …` warning per 5 s; not raised unless `raise_on_sensor_error=True` |
 | `renderer_exiting` | Renderer shutting down while a capture is pending | Sensor row; renderer's shutdown tally |
-| `renderer_gone` | Renderer disconnected with a capture pending | Sensor row; core's `renderer #N detached` line |
+| `renderer_gone` | Renderer disconnected with a capture pending, or between two sensor groups of one tick (the unsent groups report it too) | Sensor row; core's `renderer #N detached` line |
 | `unsupported_output` | Renderer, when asked for an output it cannot serve | Becomes `needs_renderer` in the Python API |
 | `bad_request` | Renderer, when the capture is malformed (no camera, a bad `pos`/`quat`/`fov`/near/far; Omniverse also for `rgb` on a tiled capture) | Sensor row with the message; not raised by `World.tick()` by default |
 | `internal` | Either side, an unexpected exception | Sensor row; the message is the exception text |
