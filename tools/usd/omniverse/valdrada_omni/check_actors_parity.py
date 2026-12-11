@@ -594,11 +594,19 @@ def run_lamp_stick(run: Run, kinds: list[str], cycles: int = 8, modes=("merged",
         print(f"    lampstick {mode:7s}: median on-change {ref:.1f}; stuck (cycle, id) {stuck}; per cycle on-change "
               f"{[[round(v) for v in r['on']] for r in rows]}; back-to-off {[[round(v) for v in r['back']] for r in rows]}",
               flush=True)
+        valid = all(min(r["lens_px"]) > 0 and r["frame_change"] > 0 for r in rows)
+        run.check(f"lampstick {mode} [{LENS_VARIANT or 'writer default'}]: the frames are not black (every lens mask has pixels "
+                  f"and the whole frame changes when the lamps toggle)", valid,
+                  f"lens px min {min(min(r['lens_px']) for r in rows)}, whole-frame change min "
+                  f"{min(r['frame_change'] for r in rows)}")
+        run.check(f"lampstick {mode} [{LENS_VARIANT or 'writer default'}]: no car's lens stays static over {len(rows)} "
+                  f"day/night cycles (none below a quarter of the cycle's median change)", valid and not stuck,
+                  f"stuck (cycle, id) {stuck}" if valid else "invalid measurement")
     write_control({})
     run.world.set_weather(spatialtwin.WeatherParameters("day", 0.0))
     run.tick(2)
     run.destroy_group()
-    (OUT / "lampstick.json").write_text(json.dumps(out, indent=1))
+    (OUT / f"lampstick_{LENS_VARIANT or 'default'}.json").write_text(json.dumps(out, indent=1))
     return out
 
 

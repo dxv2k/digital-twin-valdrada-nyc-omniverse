@@ -341,10 +341,9 @@ Reading the numbers:
   Cost, 92 frame-block vehicles toggling every lamp every tick (pool lamp phase p50): merged lens 4.09 ms (92 USD
   writes: Python 1.51 + change notice 2.56 ms), per-role meshes 17.00 ms (523 writes: 5.47 + 11.50 ms); render-step
   and tick times of those runs are shared-GPU numbers and not claimed.
-  Open: in the night sets (after the night overlay sublayer re-syncs the stage) and after a lamp-mode switch, one car
-  of three kept a static lens although its USD and Fabric values were right (`lampprims` log); 16 day reuse cycles
-  showed no such car (`lampstick`). The day/night-alternating `lampstick` repeat could not render (GPU shared with
-  other work: Kit out of device memory), so the cause is not settled.
+  The "one car of three keeps a static lens at night" observation of s1/s2 is not reproducible on a healthy renderer
+  (final run below, "Lamp lens after a vehicle prim is reused"): it came from the black raster renderer the dev session
+  had after its second reload (README_dev_session.md, "Degraded sessions").
 * **Walkers** (`RocketboxWalkers`, another agent): a separate pool with `Ped/<body>/S<slot>` SkelRoots and live
   `SkelAnimation`.
 * **Labels and instance segmentation (M2):** the `valdrada:key` and the per-vehicle root subtree are the instance
@@ -655,41 +654,35 @@ API-walker projection and depth hits, RSS/GPU unchanged, prim slots 156-157, no 
 inside the measured window (all normal captures log `settle=0.0`), so the spawn-time cost above is not in the tick
 p50/p95.
 
-### Lamp lens stuck after a vehicle prim is reused at night (open, 2026-12-11)
+### Lamp lens after a vehicle prim is reused (closed, 2026-12-11: not a defect of the writer)
 
-`check_actors_parity.py --sections lampstick` (spawn, brake on/off, destroy, day/night alternating, the pool reusing the freed
-prims) found one car per run whose `LampLens` stays at its old colour in the render, at night, after a reuse, although the
-USD and Fabric values on its prim are correct (`lampprims` log lines: visibility and lens values right while the image is
-stuck). The authoring side was ruled out by reading (every write goes to the session layer, defaults not time samples, no
-instancing, no purpose, `lamp_mask` / `lens_spec` reset on reuse). What is left is the renderer: every vehicle of a kind has
-the same `LampLens` points and topology (`Sdf.CopySpec` shares the arrays) and `_lens_value` hands the same cached array
-object to every vehicle with the same lamp byte, which could let RTX / OmniHydra deduplicate identical geometry or flatten
-the indexed primvar only when it repopulates.
+Earlier `lampstick` runs (spawn, brake on/off, destroy, day/night alternating, the pool reusing the freed prims) showed one
+car per run whose `LampLens` stayed at its old colour at night. Re-run on a healthy dev Kit (guard state `ok`, probe median luma 83 after the
+attach, 10 reloads since the cold start), `check_actors_parity.py --sections lampstick --stick-modes merged --stick-cycles 12
+--lens-variant <v>`, 3 police cars, 12 cycles (day, night, day, ...), the pool re-using `/Sim/Vehicles/V102-V104` every cycle
+(the baseline renderer log names only those three prim paths for the cars): the frames are not black (lens px per car 630 / 577 / 538 in every
+cycle, whole-frame change when the brake toggles 2.3-4.3 mean abs RGB), and **no car is stuck in any variant**
+(36 car-cycles each, lowest lens change 157, median 173, every car 157-188 of a steady ~173; back-to-off 3-7):
 
-`writers.LENS_VARIANTS` is the experiment switch (`UsdWriter(lens_variant=...)`, `set_lens_variant`, the parity control file
-key `lens_variant`, `check_actors_parity.py --lens-variant`):
+| `--lens-variant` | stuck (cycle, id) | lens change on brake, min / median / max | log |
+|---|---|---|---|
+| `baseline` (the shipped writer, stays the default) | none | 158 / 173.2 / 188 | `out/spikes/actors_parity/final/stick_baseline.log` |
+| `unique_offset` | none | 157 / 173.2 / 188 | `.../stick_unique_offset.log` |
+| `attr_set` | none | 158 / 173.3 / 188 | `.../stick_attr_set.log` |
 
-| variant | what changes |
-|---|---|
-| `baseline` (default) | the shipped writer |
-| `unique_offset` | one `LampLens` point of every vehicle is moved by its own 2 um x serial: no two vehicles share identical geometry |
-| `attr_set` | each lens value is written through `Usd.Attribute.Set` from an array of its own, never `spec.default = <shared array>` |
+Conclusion: with a working renderer a re-used prim's lens updates in every day/night cycle, so the earlier stuck lens was the
+black-renderer defect of the dev session ([INFERENCE]: those runs were made on a session reloaded more than once), not RTX / OmniHydra
+deduplicating the shared lens arrays. The default stays `baseline`; `writers.LENS_VARIANTS`, `UsdWriter.set_lens_variant`, the
+control-file key `lens_variant` and `--lens-variant` remain as the experiment switch (host-tested in
+`check_actors_parity_host.py`). `lampstick` now judges itself: a "frames are not black" check (every lens mask has pixels and the
+whole frame changes when the lamps toggle) and a "no static lens" check per mode, and writes `lampstick_<variant>.json`.
 
-Run (needs a quiet GPU and the Kit lock; `--stick-modes merged --stick-cycles 10` limit the cost; the run prints the lens
-pixel count and whole-frame on-change per cycle, so an empty mask is told from a stuck lens):
+### Final actors-parity run (2026-12-11, dev-session Kit, healthy, default `baseline` writer, merged lens)
 
-```bash
-cd /tmp && for v in baseline unique_offset attr_set; do
-  python3 tools/usd/omniverse/kit_session.py run --port 2340 --host-module valdrada_omni.kit_parity_host -- \
-    ~/.local/bin/uv run --no-config --no-project --with numpy --with pillow --with usd-core python -u \
-    tools/usd/omniverse/valdrada_omni/check_actors_parity.py --port 2340 --sections lampstick \
-    --stick-modes merged --stick-cycles 10 --lens-variant $v
-done
-```
-
-Status: the switch and its host tests are in (`check_actors_parity_host.py`); the Kit measurements were not completed, because
-the shared Kit was killed or wedged by GPU memory pressure from other jobs again and again while the lock was contended. The
-first attempt (before the lens-pixel diagnostics were added) returned zero on-change for every car in all three variants,
-i.e. the measurement itself was invalid (no lens change measured at all, not a stuck-lens result). The default stays
-`baseline` until a variant is shown to remove the stuck car; then it becomes the default and `--sections lamps` is re-run
-day and night.
+`--sections lamps` day and night, then `boxes,walkers,trains,glass,glassev,lampcost`: **21 of 21 checks** (8 + 13) plus the
+three lampstick variants (6 of 6). Lamps, all 3 cars x day and night: brake, tail, both blinkers (rear) and head (front) lens
+lag 0 / 0 ticks on / off at 50 % and 90 %, and the state the render carried 0 / 0; steady 0.98-1.01 on, 0.01-0.10 off; colours
+red / red / amber / amber / white, sirens red and blue; the flashing blinker and the siren show the pool clock's state on 27/27
+ticks (pool byte = clock 27/27) on every car, both phases; render step p50 234 ms (day) / 246 ms (night). Lamp cost: 92 vehicles,
+lamp phase p50 4.48 ms toggling (1.66 writes + 2.84 change notice) vs 0.28 ms steady. The per-row table with numbers, logs and
+images is `out/spikes/actors_parity/FINAL.md`.
