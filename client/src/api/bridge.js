@@ -787,7 +787,10 @@ export function initApi(ctx) {
       const t0 = performance.now();
       let r;
       try {
-        r = await P.group({ frame, t: simTime, primary: g.includes(pr), sensors: g.map((a) => a.id), outputs: outs, width: W, height: H, fov: lead.attributes.fov,
+        // the renderer can detach between two groups of one tick: P.group is then null (core/api/session.mjs)
+        const capture = P.group;
+        if (typeof capture !== 'function') throw Object.assign(new Error('the renderer went away'), { code: 'renderer_gone' });
+        r = await capture({ frame, t: simTime, primary: g.includes(pr), sensors: g.map((a) => a.id), outputs: outs, width: W, height: H, fov: lead.attributes.fov,
           transform: T, pose: poseFor(T, lead.attributes.fov, W / H), amodal: Math.max(0, ...g.map((a) => a.attributes.amodal || 0)),
           min_pixels: Math.min(...g.map((a) => a.attributes.min_pixels || 30)),
           exposure: (({ attributes: x }) => ({ mode: x.exposure_mode || 'auto', compensation: x.exposure_compensation || 0 }))(g.find((a) => a.type_id === 'sensor.camera.rgb') || lead),

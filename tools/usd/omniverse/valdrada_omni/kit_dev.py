@@ -102,7 +102,9 @@ def start_renderer(*, port: int, log_path: Path | None = None, scene: str | None
     flags = ks.scene_for_container(["--scene", scene] if scene else [])
     if report_dir is not None:
         flags += ["--env-report", _container_path(ks, Path(report_dir) / "env_report.json")]
-    flags += [str(a) for a in (renderer_args or ())]
+    # a check's own container mounts report_dir at /m3out; the session container sees it at its repository path
+    flags += [_container_path(ks, Path(report_dir) / str(a)[len("/m3out/"):]) if report_dir is not None and str(a).startswith("/m3out/")
+              else str(a) for a in (renderer_args or ())]
     fields = {"argv": flags, "env": {str(k): str(v) for k, v in (env or {}).items()}, "host_module": host_module,
               "overlay": ks.snapshot_overlay(ctl, overlay) if overlay else {}, "host": "127.0.0.1", "port": int(port)}
     follow = _follow_log(ks, log_path)
