@@ -475,7 +475,10 @@ FAKE_BUILD = '''
 # ---- appended by the test: the Kit-free build (the real build_host needs omni.replicator and a GPU)
 def configure_rtx(args):
     import carb.settings
-    return carb.settings.get_settings(), None
+    cs = carb.settings.get_settings()
+    if os.environ.get("FLOW_DROP_KEY"):      # what apply_quality("high") does to a key that was unset before the stage opened
+        cs.destroy_item(os.environ["FLOW_DROP_KEY"])
+    return cs, None
 
 
 def build_host(args, simulation_app, stage, cs, aa_op):
@@ -484,6 +487,8 @@ def build_host(args, simulation_app, stage, cs, aa_op):
     with Usd.EditContext(stage, stage.GetSessionLayer()):
         for i in range(3):
             UsdGeom.Xform.Define(stage, f"/Sim/Vehicles/V{i}")
+        for i in range(int(os.environ.get("FLOW_SIM_PRIMS", "0"))):          # the defect's signature: a leaked pool under /Sim
+            UsdGeom.Xform.Define(stage, f"/Sim/Leak/L{i}")
     if os.environ.get("FLOW_FAIL"):
         raise RuntimeError("boom in build_host")
     cs.set("/rtx/post/tonemap/exposureTime", 0.5)
@@ -548,7 +553,8 @@ class DevSessionFlow(unittest.TestCase):
         (self.ctl / ds.OVERLAY_DIR).mkdir(parents=True, mode=0o700)          # where kit_session snapshots overlays
         self.ctl.chmod(0o700)
         self.settings = FakeSettings({"/rtx/post/tonemap/op": 6, "/rtx/post/tonemap/exposureTime": 0.02,
-                                      "/rtx/post/aa/op": 3, "/rtx-transient/post/aa/limitedOps": True})
+                                      "/rtx/post/aa/op": 3, "/rtx-transient/post/aa/limitedOps": True,
+                                      "/rtx/ambientOcclusion/maxSamples": 9, "/rtx/indirectDiffuse/maxBounces": 2})
         carb = types.ModuleType("carb")
         carb.settings = types.SimpleNamespace(get_settings=lambda: self.settings)
         patcher = mock.patch.dict(sys.modules, {"carb": carb, "carb.settings": carb.settings})
@@ -568,9 +574,13 @@ class DevSessionFlow(unittest.TestCase):
         self.stage = Usd.Stage.CreateInMemory()
         UsdGeom.Xform.Define(self.stage, "/World")
         self.session = ds.DevSession(self.ctl, self.args, FakeApp(), log=lambda m: None)
+        self.probe = {"median": 38.0, "mean": 41.0, "width": 8, "height": 8}   # what the Kit-free "raster frame" measures
+        self.session._render_probe = lambda parts: dict(self.probe)         # the real one needs a render product and a GPU
         self.session.stage_opened(self.stage)
         parts = kh.build_host(self.args, FakeApp(), self.stage, self.settings, None)
         self.session.built(parts, 3.0)
+        import gc
+        gc.collect()                                         # layers and hosts of earlier tests' sessions must not be in the baseline
         self.session.poll()                                  # the baseline census, as the first loop iteration takes it
         self.session.baseline["threads"] += 1              # the thread that issues the requests lives during a census
         self.baseline = self.session.baseline
@@ -578,6 +588,7 @@ class DevSessionFlow(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.addCleanup(os.environ.pop, "FLOW_FAIL", None)
+        self.addCleanup(os.environ.pop, "FLOW_DROP_KEY", None)
         self.addCleanup(os.environ.pop, "VALDRADA_FLOW_X", None)
 
     def drive(self, op, **fields):
@@ -746,6 +757,223 @@ class DevSessionFlow(unittest.TestCase):
         self.assertIsNot(type(self.session), before)
         self.assertEqual(self.drive("ping")["ok"], True)
         self.addCleanup(lambda: ds.exec_module(sys.modules["valdrada_omni.dev_session"], HERE / "valdrada_omni" / "dev_session.py"))
+
+    # ---------------------------------------------------------------- the health guard
+    def status(self):
+        return ds.read_json(self.ctl / ds.STATUS)
+
+    def test_the_cold_start_is_probed_and_a_healthy_session_is_ready(self):
+        status = self.status()
+        self.assertEqual(status["state"], "ready")
+        health = status["health"]
+        self.assertFalse(health["degraded"])
+        self.assertEqual((health["after"], health["probe"]["median"], health["cold_median"]), ("cold", 38.0, 38.0))
+        self.assertEqual(health["sim_prims"], self.baseline["prims"]["/Sim"])
+        resp = self.drive("reload", overlay={"kit_host": str(self.overlay)})
+        self.assertEqual((resp["state"], resp["health"]["degraded"], resp["health"]["after"]), ("ready", False, "reload"))
+        self.assertEqual(resp["health"]["probe"]["vs_cold"], 1.0)
+
+    def test_a_black_probe_after_a_reload_degrades_the_session_until_a_healthy_reload(self):
+        self.probe = {"median": 0.0, "mean": 0.4, "width": 8, "height": 8}
+        resp = self.drive("reload", overlay={"kit_host": str(self.overlay)})
+        self.assertTrue(resp["ok"], resp)                                  # the reload worked; what it built renders black
+        self.assertEqual(resp["state"], ds.DEGRADED)
+        self.assertTrue(resp["health"]["degraded"])
+        self.assertIn("black", resp["health"]["reason"])
+        self.assertEqual(self.status()["state"], ds.DEGRADED)
+        self.assertEqual(self.status()["last_reload"]["health"], resp["health"]["reason"])
+        self.probe = {"median": 37.0, "mean": 40.0, "width": 8, "height": 8}
+        attached = self.drive("attach", port=2301)                        # a good frame on attach does not clear a reload's finding
+        self.assertEqual((attached["state"], attached["health"]["degraded"]), (ds.DEGRADED, True))
+        self.assertIn("black", attached["health"]["reason"])
+        resp = self.drive("reload", overlay={"kit_host": str(self.overlay)})
+        self.assertEqual((resp["state"], resp["health"]["degraded"], resp["health"]["reason"]), ("ready", False, None))
+        self.assertEqual(self.status()["state"], "ready")
+
+    def test_a_sim_census_that_grew_after_the_second_reload_trips_the_guard_although_the_frame_is_fine(self):
+        first = self.drive("reload", overlay={"kit_host": str(self.overlay)})
+        self.assertFalse(first["health"]["degraded"])
+        os.environ["FLOW_SIM_PRIMS"] = "400"
+        self.addCleanup(os.environ.pop, "FLOW_SIM_PRIMS", None)
+        second = self.drive("reload", overlay={"kit_host": str(self.overlay)})
+        self.assertEqual(second["state"], ds.DEGRADED)
+        self.assertRegex(second["health"]["reason"], r"/Sim holds 40\d prims, the cold start's census has \d")
+        self.assertEqual(second["health"]["sim_prims_cold"], self.baseline["prims"]["/Sim"])
+        self.assertGreater(second["health"]["sim_prims"], 400)
+        self.assertEqual(second["health"]["probe"]["median"], 38.0)
+
+    def test_a_reload_puts_back_the_rtx_keys_the_quality_tier_deleted(self):
+        """The root cause of the black raster after the second reload: apply_quality("high") deletes the AO / GI / reflection
+        sample keys (unset before the stage opened) and the renderer reads the deleted keys as 0. A cold start has them."""
+        key = "/rtx/ambientOcclusion/maxSamples"
+        os.environ["FLOW_DROP_KEY"] = key
+        for i in range(3):
+            resp = self.drive("reload", overlay={"kit_host": str(self.overlay)})
+            self.assertTrue(resp["ok"], resp)
+            self.assertEqual(self.settings.tree.get(key), 9, i)
+            self.assertEqual(self.settings.tree.get("/rtx/indirectDiffuse/maxBounces"), 2, i)
+            self.assertEqual(resp["census_diff_vs_cold"], {}, i)             # rtx_settings equal to the cold start's: no key lost
+
+    def test_a_probe_frame_that_cannot_be_rendered_degrades_instead_of_passing(self):
+        def broken(parts):
+            raise RuntimeError("annotators returned no pixels (rgb)")
+
+        self.session._render_probe = broken
+        resp = self.drive("reload", overlay={"kit_host": str(self.overlay)})
+        self.assertTrue(resp["ok"], resp)
+        self.assertEqual(resp["state"], ds.DEGRADED)
+        self.assertIn("probe frame failed: RuntimeError: annotators returned no pixels", resp["health"]["reason"])
+
+    def test_attach_judges_the_probe_only_in_the_day_preset_and_the_census_without_the_pools_root(self):
+        from types import SimpleNamespace
+        from pxr import Usd
+        self.probe = {"median": 0.0, "mean": 0.0, "width": 8, "height": 8}
+        self.session.parts.applier = SimpleNamespace(preset="night", night=1.0)
+        resp = self.drive("attach", port=2310)                              # a dark frame is what the night preset looks like
+        self.assertEqual((resp["state"], resp["health"]["probe"]["judged"]), ("ready", False))
+        self.session.parts.applier = SimpleNamespace(preset="day", night=0.0)
+        resp = self.drive("attach", port=2311)
+        self.assertEqual(resp["state"], ds.DEGRADED)
+        self.assertIn("black", resp["health"]["reason"])
+        self.probe = {"median": 38.0, "mean": 40.0, "width": 8, "height": 8}
+        resp = self.drive("reload", overlay={"kit_host": str(self.overlay)})
+        self.assertEqual(resp["state"], "ready")
+        with Usd.EditContext(self.stage, self.stage.GetSessionLayer()):
+            for i in range(300):                                            # parked pool prims: attach does not count /Sim
+                UsdGeom.Xform.Define(self.stage, f"/Sim/Vehicles/P{i}")
+        self.assertEqual(self.drive("attach", port=2312)["state"], "ready")
+        with Usd.EditContext(self.stage, self.stage.GetSessionLayer()):
+            for i in range(30):                                             # but lights that doubled are a finding
+                UsdGeom.Xform.Define(self.stage, f"/Lights/Extra{i}")
+        resp = self.drive("attach", port=2313)
+        self.assertEqual(resp["state"], ds.DEGRADED)
+        self.assertIn("/Lights holds", resp["health"]["reason"])
+
+
+class HealthGuardRules(unittest.TestCase):
+    """The pure judgement behind `degraded`: numbers in, reasons out."""
+
+    def test_luma_median_is_the_integer_rec601_luma_of_the_frame(self):
+        import numpy as np
+        black = np.zeros((6, 8, 4), np.uint8)
+        self.assertEqual(ds.luma_median(black), (0.0, 0.0))
+        grey = np.full((6, 8, 4), 100, np.uint8)
+        self.assertEqual(ds.luma_median(grey)[0], (54 * 100 + 183 * 100 + 19 * 100) // 256)
+        mostly_black = black.copy()
+        mostly_black[:2] = 255                                              # a bright strip: the median is still black
+        self.assertEqual(ds.luma_median(mostly_black)[0], 0.0)
+
+    def test_a_black_frame_is_a_problem_only_when_judged_and_an_error_always(self):
+        self.assertEqual(ds.probe_problems({"median": 38.0, "judged": True}), [])
+        self.assertEqual(len(ds.probe_problems({"median": 0.4, "judged": True})), 1)
+        self.assertIn("black", ds.probe_problems({"median": 0.4, "judged": True})[0])
+        self.assertEqual(ds.probe_problems({"median": 0.4, "judged": False}), [])
+        self.assertEqual(ds.probe_problems({"median": ds.PROBE_BLACK_MEDIAN, "judged": True}), [])
+        self.assertIn("failed", ds.probe_problems({"error": "boom", "judged": False})[0])
+        self.assertTrue(ds.probe_problems(None))
+
+    def test_the_census_tolerance_and_growth_only_for_flags_that_remove_prims(self):
+        base = {"/Sim": 4, "/Lights": 77, "/Env": 1}
+        roots = tuple(base)
+        self.assertEqual(ds.census_problems(base, dict(base), roots), [])
+        self.assertEqual(ds.census_problems(base, {"/Sim": 11, "/Lights": 83, "/Env": 1}, roots), [])    # inside max(8, 10 %)
+        problems = ds.census_problems(base, {"/Sim": 30185, "/Lights": 77, "/Env": 1}, roots)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("/Sim holds 30185 prims, the cold start's census has 4", problems[0])
+        gone = {"/Sim": 4, "/Lights": 0, "/Env": 0}                                                       # lights gone
+        self.assertEqual(len(ds.census_problems(base, gone, roots)), 1)
+        self.assertEqual(ds.census_problems(base, gone, roots, growth_only=True), [])
+        self.assertEqual(ds.census_problems(None, {"/Sim": 9}, ("/Sim",)), [])
+
+    def test_the_refusal_names_the_reason_and_the_cold_restart(self):
+        self.assertIsNone(ds.health_message(None))
+        self.assertIsNone(ds.health_message({"degraded": False, "reason": None}))
+        text = ds.health_message({"degraded": True, "reason": "the raster RGB probe frame is black"})
+        self.assertIn("cold restart needed", text)
+        self.assertIn("black", text)
+        self.assertIn("--allow-degraded", text)
+
+
+DEGRADED_RESP = {"ok": True, "op": "reload", "state": "degraded",
+                 "health": {"degraded": True, "reason": "the raster RGB probe frame is black (median luma 0.0 < 2 in the day preset)",
+                            "after": "reload", "probe": {"median": 0.0}}}
+HEALTHY_RESP = {"ok": True, "op": "reload", "state": "ready", "health": {"degraded": False, "reason": None, "after": "reload"}}
+
+
+class DegradedRefusal(unittest.TestCase):
+    """`kit_session run/reload/attach` and the checks' kit_dev helper refuse a degraded session unless told not to."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.ctl = Path(self.tmp.name)
+
+    def args(self, **over):
+        from argparse import Namespace
+        base = dict(ctl=str(self.ctl), port=2090, reload=False, timeout=5.0, lock_timeout=1.0, renderer_arg=[], allow_degraded=False,
+                    controller=False, ensure=False, json=False)
+        base.update(over)
+        return Namespace(**base)
+
+    def run_cmd(self, resp, **over):
+        """`kit_session.cmd_run` against a session answering `resp`; returns (exit code, Popen calls, printed text)."""
+        import contextlib
+        import io
+        out = io.StringIO()
+        popen = mock.MagicMock()
+        popen.return_value.wait.return_value = 0
+        with mock.patch.object(ks, "require_session"), mock.patch.object(ks, "KitLock"), \
+                mock.patch.object(ks, "call", return_value=dict(resp)), mock.patch.object(ks, "request_fields", return_value={}), \
+                mock.patch.object(ks.subprocess, "Popen", popen), contextlib.redirect_stdout(out):
+            rc = ks.cmd_run(self.args(**over), ["python3", "check.py", "--port", "2090"])
+        return rc, popen.call_args_list, out.getvalue()
+
+    def test_run_refuses_a_degraded_session_and_starts_no_command(self):
+        rc, popens, text = self.run_cmd(DEGRADED_RESP)
+        self.assertEqual(rc, ks.EXIT_DEGRADED)
+        self.assertNotEqual(rc, 0)
+        self.assertEqual(popens, [])
+        self.assertIn("cold restart needed", text)
+        self.assertIn("probe frame is black", text)
+
+    def test_run_with_allow_degraded_warns_and_hands_the_permission_to_the_checks_helper(self):
+        rc, popens, text = self.run_cmd(DEGRADED_RESP, allow_degraded=True)
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(popens), 1)
+        self.assertEqual(popens[0].kwargs["env"][ks.ALLOW_DEGRADED_ENV], "1")
+        self.assertIn("WARNING (--allow-degraded)", text)
+
+    def test_run_on_a_healthy_session_gives_no_permission_to_the_checks(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop(ks.ALLOW_DEGRADED_ENV, None)
+            rc, popens, _text = self.run_cmd(HEALTHY_RESP)
+        self.assertEqual((rc, len(popens)), (0, 1))
+        self.assertNotIn(ks.ALLOW_DEGRADED_ENV, popens[0].kwargs["env"])
+
+    def test_reload_and_attach_exit_nonzero_on_a_degraded_session_unless_allowed(self):
+        import contextlib
+        import io
+        for cmd, op in ((ks.cmd_reload, "reload"), (ks.cmd_attach, "attach")):
+            for allow, want in ((False, ks.EXIT_DEGRADED), (True, 0)):
+                with mock.patch.object(ks, "require_session"), mock.patch.object(ks, "KitLock"), \
+                        mock.patch.object(ks, "call", return_value=dict(DEGRADED_RESP, op=op)), \
+                        mock.patch.object(ks, "request_fields", return_value={}), contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(cmd(self.args(allow_degraded=allow), []), want, (op, allow))
+
+    def test_the_checks_helper_refuses_a_degraded_session_unless_the_permission_is_in_the_environment(self):
+        fake_ks = mock.MagicMock()
+        fake_ks.NAME = "valdrada-kit-dev"
+        fake_ks.ctl_dir.return_value = self.ctl
+        fake_ks.scene_for_container.side_effect = lambda flags: list(flags)
+        fake_ks.call.return_value = dict(DEGRADED_RESP, op="attach")
+        fake_ks.describe_response.return_value = "attach: ok"
+        with mock.patch.dict(os.environ, {kit_dev.ENV: "1"}), mock.patch.object(kit_dev, "kit_session", return_value=fake_ks), \
+                mock.patch.object(kit_dev.subprocess, "Popen"):
+            os.environ.pop(ks.ALLOW_DEGRADED_ENV, None)
+            with self.assertRaisesRegex(RuntimeError, "DEGRADED.*cold restart needed"):
+                kit_dev.start_renderer(port=2090)
+            os.environ[ks.ALLOW_DEGRADED_ENV] = "1"
+            kit_dev.start_renderer(port=2090)                                   # the owner's explicit decision
 
 
 REPO_SPIKES = kit_dev.REPO / "out" / "spikes"

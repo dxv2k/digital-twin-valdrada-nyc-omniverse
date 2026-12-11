@@ -76,6 +76,15 @@ starts its own core on its own port as before. `check_m2.py`, `check_m3.py`, `ch
 hands every drawn actor back to the pools, clears the capturer's cut-test poses and each exposure group's metered EV,
 and builds a new host and client for the new address. Use `reload` when you need a clean environment.
 
+### A degraded session is refused
+
+After every `reload` and `attach` the session renders one raster probe frame and compares its prim census with the cold
+start's. A black probe frame in the day preset, or a census that left the cold start's, makes the state `degraded`
+(`status` prints `HEALTH: DEGRADED (...)`). `run`, `reload` and `attach` then exit 5 with "cold restart needed" and `run`
+does not start the check; `--allow-degraded` is only for debugging the session itself. Anything measured on a degraded
+session is not evidence. (Until 2026-12-11 every reload after the first left the raster renderer black without any
+message; the cause was fixed in `dev_session.py`, see `tools/usd/omniverse/README_dev_session.md`.)
+
 ## 4. Stop it before an acceptance run
 
 ```bash

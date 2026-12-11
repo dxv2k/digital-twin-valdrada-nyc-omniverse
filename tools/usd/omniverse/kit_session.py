@@ -11,7 +11,12 @@ re-attach to any core in seconds. Host-side CLI of `valdrada_omni/dev_session.py
 
 Every command that changes the renderer takes the shared Kit lock (/tmp/valdrada-kit.lock, the one a cold start also takes),
 so two agents never reload each other's session; `run` holds it for the whole check. Exit codes: 0 ok, 1 failed,
-2 usage, 3 refused (a capture in flight, a flag that needs a restart ...), 4 no session.
+2 usage, 3 refused (a capture in flight, a flag that needs a restart ...), 4 no session, 5 degraded.
+
+After every reload and attach the session renders one raster RGB probe frame and compares the prim census with the cold start's;
+a black probe in the day preset or a census that left the cold start's makes the state `degraded`. `run`, `reload` and `attach`
+then exit 5 with "cold restart needed" (and `run` does not start the command) unless --allow-degraded: evidence measured on
+a degraded session is invalid (README_dev_session.md, "Degraded sessions").
 """
 from __future__ import annotations
 
@@ -48,7 +53,7 @@ PARITY_CONTROL_DIR = Path("/tmp/paractors")          # kit_parity_host's control
 KIT_FILE = "/workspace/valdrada/tools/usd/omniverse/valdrada_omni/kit_host.py"
 ENTRYPOINT_FILE = "/workspace/valdrada/tools/usd/omniverse/docker/entrypoint.sh"
 PACKAGE_DIR = HERE / "valdrada_omni"
-EXIT_FAILED, EXIT_USAGE, EXIT_REFUSED, EXIT_NO_SESSION = 1, 2, 3, 4
+EXIT_FAILED, EXIT_USAGE, EXIT_REFUSED, EXIT_NO_SESSION, EXIT_DEGRADED = 1, 2, 3, 4, 5
 
 
 def _load_dev_session():
@@ -59,6 +64,7 @@ def _load_dev_session():
 
 
 ds = _load_dev_session()
+ALLOW_DEGRADED_ENV = ds.ALLOW_DEGRADED_ENV
 
 
 class SessionError(Exception):
@@ -303,6 +309,12 @@ def describe_response(resp: dict) -> str:
         lines.append(f"  census vs cold start: {'identical' if not diff else diff}")
         lines.append(f"  prims {after.get('prims')} render products {after.get('render_children')} instances "
                      f"{after.get('instances')} gpu {after.get('gpu_used_mib')} MiB rss {after.get('rss_mib')} MiB")
+    health = resp.get("health") or {}
+    probe = health.get("probe") or {}
+    if health.get("after") in ("cold", "reload", "attach") and resp.get("op") in ("reload", "attach"):
+        lines.append(f"  health: {'DEGRADED: ' + str(health.get('reason')) if health.get('degraded') else 'ok'}; probe median "
+                     f"{probe.get('median')} (cold {health.get('cold_median')}, x{probe.get('vs_cold')}), /Sim prims "
+                     f"{health.get('sim_prims')} (cold {health.get('sim_prims_cold')})")
     for warn in resp.get("warnings") or ():
         lines.append(f"  warning: {warn}")
     return "\n".join(lines)
@@ -312,6 +324,19 @@ def exit_for(resp: dict) -> int:
     if resp.get("ok"):
         return 0
     return EXIT_REFUSED if resp.get("refused") else EXIT_FAILED
+
+
+def degraded_exit(resp: dict, allow: bool) -> int | None:
+    """EXIT_DEGRADED (after saying why) when the answer reports a degraded renderer and `allow` is off; with `allow` the
+    warning is printed and the caller goes on. None: healthy."""
+    refusal = ds.health_message(resp.get("health"))
+    if not refusal:
+        return None
+    if allow:
+        say(f"WARNING (--allow-degraded): {refusal}")
+        return None
+    say(f"kit_session: {refusal}")
+    return EXIT_DEGRADED
 
 
 # ---------------------------------------------------------------- commands
@@ -333,6 +358,12 @@ def renderer_opts(ap: argparse.ArgumentParser) -> None:
                     help="run another host module's patches on top (valdrada_omni.kit_parity_host)")
     ap.add_argument("--overlay", default=None, metavar="DIR",
                     help="directory of <module>.py files that replace the repository's for this reload (a scratch edit)")
+
+
+def allow_degraded_opt(ap: argparse.ArgumentParser) -> None:
+    ap.add_argument("--allow-degraded", action="store_true",
+                    help="go on although the session reports `degraded` (black probe frame / census off the cold start's); "
+                    "only for debugging the session itself, never for evidence")
 
 
 def cmd_start(args, flags) -> int:
@@ -391,7 +422,7 @@ def cmd_start(args, flags) -> int:
         while True:
             status = read_status(ctl)
             now = time.monotonic()
-            if status and status.get("state") == "ready":
+            if status and status.get("state") in ("ready", ds.DEGRADED):
                 break
             info = container()
             if info is None or info["status"] != "running":
@@ -404,7 +435,10 @@ def cmd_start(args, flags) -> int:
                 tail = sh(["docker", "logs", "--tail", "1", NAME]).stdout.strip().splitlines()
                 say(f"[{clock(now - t0)}] {tail[-1][:140] if tail else '...'}")
             time.sleep(2.0)
-        say(f"[{clock(time.monotonic() - t0)}] ready: cold start {status.get('cold_start_s'):.0f} s inside Kit")
+        say(f"[{clock(time.monotonic() - t0)}] {status.get('state')}: cold start {status.get('cold_start_s'):.0f} s inside Kit")
+        refusal = ds.health_message(status.get("health"))
+        if refusal:
+            say(f"WARNING: {refusal}")
     me = Path(__file__).name
     say("")
     say("Use it (python3 tools/usd/omniverse/" + me + " ...):")
@@ -508,6 +542,12 @@ def cmd_status(args, flags) -> int:
                             and k not in ("subframes_explicit",))[:600])
     if status.get("env") or status.get("host_module") or status.get("overlay"):
         say(f"env {status.get('env')} host_module {status.get('host_module')} overlay {status.get('overlay')}")
+    health = status.get("health") or {}
+    if health.get("at") is not None:
+        probe = health.get("probe") or {}
+        head = f"HEALTH: DEGRADED ({health.get('reason')}) -> {ds.COLD_RESTART}" if health.get("degraded") else "health: ok"
+        say(f"{head}   probe median {probe.get('median')} (cold {health.get('cold_median')}, x{probe.get('vs_cold')}), /Sim prims "
+            f"{health.get('sim_prims')} (cold {health.get('sim_prims_cold')}), after {health.get('after')}")
     stale = status.get("stale_modules") or []
     say("code: " + (f"STALE, changed since the last reload: {', '.join(stale)} -> reload" if stale else "as loaded"))
     last = status.get("last_reload")
@@ -534,7 +574,7 @@ def cmd_reload(args, flags) -> int:
         else:
             resp = call(ctl, "reload", timeout=args.timeout, **request_fields(args, flags))
     say(json.dumps(resp, indent=1, sort_keys=True, default=str) if args.json else describe_response(resp))
-    return exit_for(resp)
+    return exit_for(resp) or (0 if args.controller else degraded_exit(resp, args.allow_degraded)) or 0
 
 
 def cmd_attach(args, flags) -> int:
@@ -545,7 +585,7 @@ def cmd_attach(args, flags) -> int:
     with KitLock(args.lock_timeout):
         resp = call(ctl, "attach", timeout=args.timeout, ensure=bool(args.ensure), **request_fields(args, flags))
     say(json.dumps(resp, indent=1, sort_keys=True, default=str) if args.json else describe_response(resp))
-    return exit_for(resp)
+    return exit_for(resp) or degraded_exit(resp, args.allow_degraded) or 0
 
 
 def port_of(command: list[str]) -> int | None:
@@ -578,8 +618,13 @@ def cmd_run(args, command) -> int:
         say(describe_response(resp))
         if not resp.get("ok"):
             return exit_for(resp)
+        degraded = degraded_exit(resp, args.allow_degraded)
+        if degraded is not None:
+            return degraded
         env = dict(os.environ)
         env.update({"VALDRADA_KIT_DEV": "1", CTL_ENV: str(ctl), "VALDRADA_KIT_PORT": str(port), LOCKED_ENV: "1"})
+        if args.allow_degraded:
+            env[ALLOW_DEGRADED_ENV] = "1"
         marker = ctl / "helper-call.json"
         marker.unlink(missing_ok=True)
         say(f"run: {' '.join(command)}   (VALDRADA_KIT_DEV=1, renderer attached to port {port}; lock held)")
@@ -637,6 +682,7 @@ def build_parser() -> argparse.ArgumentParser:
     common(p)
     renderer_opts(p)
     p.add_argument("--timeout", type=float, default=900.0)
+    allow_degraded_opt(p)
     p.add_argument("--controller", action="store_true",
                    help="re-run dev_session.py itself (the controller is not part of a normal reload; for developing it)")
     p.add_argument("--lock-timeout", type=float, default=None)
@@ -647,12 +693,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ensure", action="store_true", help="reload instead when the given flags/env/overlay differ from the live "
                    "ones or the code changed since the last reload (what the checks' kit_dev helper uses)")
     p.add_argument("--timeout", type=float, default=900.0)
+    allow_degraded_opt(p)
     p.add_argument("--lock-timeout", type=float, default=None)
 
     p = sub.add_parser("run", help="run a command (a check) against the session, under the Kit lock")
     common(p)
     renderer_opts(p)
     p.add_argument("--reload", action="store_true", help="reload before the command (after code edits)")
+    allow_degraded_opt(p)
     p.add_argument("--renderer-arg", action="append", default=[], metavar="ARG",
                    help="a kit_host flag for that reload/attach (repeatable; the check's own helper applies its own)")
     p.add_argument("--timeout", type=float, default=900.0)

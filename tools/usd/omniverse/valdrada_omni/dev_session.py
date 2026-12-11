@@ -17,6 +17,11 @@ every prim the host authored (the session layer and the root layer are put back 
 opened), prebuilt night overlay layers' in-memory edits, the carb /rtx settings written since (exposure time, fog, aa ...),
 the Python objects of the old host. What it does not undo is listed in README_dev_session.md.
 
+After every reload and attach `DevSession._assess` renders one raster RGB probe frame and compares the runtime prim census with
+the cold start's; a black probe in the day preset, a failed probe, or a census that left the cold start's makes the state
+`degraded` (status.json `health`, every response's `health`), and the CLI / kit_dev helper refuse such a session
+(README_dev_session.md, "Degraded sessions").
+
 No Kit import at module level: the host test and `kit_session.py` import this file for the control-channel constants.
 """
 from __future__ import annotations
@@ -63,6 +68,62 @@ KIT_OWNED = ("/Render",)
 EXCLUDE = (f"{PKG}.dev_session",)                       # the running controller is never re-executed under itself
 KEEP_SUBLAYERS = ("night/block_night.usda",)             # the prebuilt night overlay: dropping and re-adding it makes Hydra rebuild
                                                           # 4,498 materials (~45 s); a reload puts its content back from disk instead
+# ---- the health guard: after every reload and attach one raster RGB probe frame and the prim census are checked, because a
+# renderer whose lights are gone (black raster frames) or whose /Sim holds a leaked pool measures nothing useful and must never
+# again be mistaken for a working one (the defect behind README_dev_session.md "Degraded sessions").
+PROBE_BLACK_MEDIAN = 2.0                                   # 0-255 luma median of the day probe; a working day frame is ~38
+PRIM_TOL_ABS, PRIM_TOL_REL = 8, 0.10                       # a root's prim count may differ from the cold start's by max(8, 10 %)
+CENSUS_FLAGS = ("no_env", "no_night_emission", "no_actors", "no_walkers")   # flags that legitimately change the prim census
+ATTACH_ROOTS = tuple(r for r in CENSUS_ROOTS if r not in ("/Sim", "/Render"))   # /Sim grows with the pools' parked prims on attach
+DEGRADED = "degraded"
+ALLOW_DEGRADED_ENV = "VALDRADA_KIT_ALLOW_DEGRADED"        # 1: a check's kit_dev helper may use a degraded session (run --allow-degraded)
+COLD_RESTART = "cold restart needed (kit_session.py stop, then start)"
+
+
+def luma_median(rgb) -> tuple[float, float]:
+    """(median, mean) of the 0-255 luma (Rec.601 integer weights, what the checks' own luma uses) of an HxWx3+ uint8 frame."""
+    import numpy as np
+
+    a = np.asarray(rgb)[..., :3].astype(np.int32)
+    y = (54 * a[..., 0] + 183 * a[..., 1] + 19 * a[..., 2]) >> 8
+    return float(np.median(y)), float(y.mean())
+
+
+def prim_tolerance(base: int) -> int:
+    return max(PRIM_TOL_ABS, int(base * PRIM_TOL_REL))
+
+
+def census_problems(base: dict | None, now: dict | None, roots, *, growth_only: bool = False) -> list[str]:
+    """The runtime roots whose prim count left the cold start's by more than the tolerance (growth only: shrinking is fine,
+    for a reload whose flags legitimately remove prims)."""
+    problems = []
+    for root in roots:
+        b, n = (base or {}).get(root), (now or {}).get(root)
+        if b is None or n is None:
+            continue
+        if n - b > prim_tolerance(b) or (not growth_only and b - n > prim_tolerance(b)):
+            problems.append(f"{root} holds {n} prims, the cold start's census has {b}")
+    return problems
+
+
+def probe_problems(probe: dict | None) -> list[str]:
+    """Why a probe frame cannot be trusted: it failed, or it is black where the preset is the day one."""
+    if not probe:
+        return ["no probe frame was rendered"]
+    if probe.get("error"):
+        return [f"the probe frame failed: {probe['error']}"]
+    median = probe.get("median")
+    if probe.get("judged") and median is not None and median < PROBE_BLACK_MEDIAN:
+        return [f"the raster RGB probe frame is black (median luma {median:.1f} < {PROBE_BLACK_MEDIAN:g} in the day preset)"]
+    return []
+
+
+def health_message(health: dict | None) -> str | None:
+    """The one line a refusal prints for a degraded session; None when the session is healthy (or reports no health)."""
+    if not health or not health.get("degraded"):
+        return None
+    return (f"the dev renderer is DEGRADED: {health.get('reason') or 'unknown'}; {COLD_RESTART}. Evidence measured on it "
+            "would be wrong; pass --allow-degraded only to debug the session itself")
 
 
 # The control directory is the only door into the Kit process (a reload executes Python from it): only its owner may use it.
@@ -433,6 +494,13 @@ class DevSession:
     """One per Kit process. kit_host calls: the constructor (before configure_rtx), `stage_opened`, `built`, `poll` in the
     main loop (returns the new parts after a reload or attach, else None) and `close`."""
 
+    # Defaults of the attributes a newer controller adds: `reload --controller` swaps the class of a session that was cold-started
+    # by an older one, whose instance does not have them (they are rebound, never mutated, so sharing the defaults is safe).
+    health: dict = {"degraded": False, "reason": None, "reasons": [], "after": "start", "at": None, "probe": None,
+                    "cold_median": None, "sim_prims": None, "sim_prims_cold": None}
+    cold_probe: dict | None = None                  # the probe frame of the cold start: what later probes are compared with
+    baseline_flags: dict = {}
+
     def __init__(self, ctl_dir: str | Path, args, simulation_app, *, log=print):
         import carb.settings
 
@@ -495,7 +563,7 @@ class DevSession:
         self.closure = reload_order()
         self.code_stamp = self._stamp()
         self._baseline_due = True                       # taken by the first poll: the loop starts the link thread first
-        self.state = "ready"
+        self.state = "baselining"                       # `ready` (or `degraded`) once the first poll has probed the cold start
         self.log(f"ready after {cold_start_s:.1f} s; control dir {self.dir}")
         self.publish(force=True)
 
@@ -509,8 +577,12 @@ class DevSession:
         if self._baseline_due:
             self._baseline_due = False
             self.baseline = self.census()
+            self.baseline_flags = {k: getattr(self.args, k, None) for k in CENSUS_FLAGS}
             self.log(f"baseline census: {self.baseline.get('prims')} instances {self.baseline.get('instances')} "
                      f"threads {self.baseline.get('threads')} gpu {self.baseline.get('gpu_used_mib')} MiB")
+            self._assess(self.parts, "cold", prims=self.baseline.get("prims"))
+            self.state = self._idle_state()
+            self.publish(force=True)
         if self._deferred is not None:
             self._finish_deferred()               # the loop has dropped its references to the old host by now
         request = self.dir / REQUEST
@@ -562,8 +634,9 @@ class DevSession:
         return self.parts if self.generation != generation else None
 
     def _respond(self, rid: str, response: dict, t0: float) -> None:
-        self.state = "detached" if self._detached() else "ready"
+        self.state = self._idle_state()
         response["state"] = self.state
+        response["health"] = self.health
         response["wall_s"] = round(time.perf_counter() - t0, 3)
         write_json(self.dir / response_name(rid), response)
         (self.dir / TAKEN).unlink(missing_ok=True)
@@ -588,10 +661,96 @@ class DevSession:
                      f"census vs cold start: {diff or 'identical'}")
         except Exception as exc:                          # noqa: BLE001 - the reload itself succeeded
             response["warnings"].append(f"census after the reload failed: {exc!r}")
+        if self.last_reload is not None:
+            self.last_reload["health"] = self.health["reason"] or "ok"
         self._respond(rid, response, t0)
 
     def _detached(self) -> bool:
         return type(getattr(self.parts, "client", None)).__name__ == "_NoClient"     # by name: survives a controller reload
+
+    # ---------------------------------------------------------------- health guard
+    def _idle_state(self) -> str:
+        if self._detached():
+            return "detached"
+        return DEGRADED if self.health["degraded"] else "ready"
+
+    def prim_counts(self) -> dict:
+        """Prim count under each runtime root of the stage (what the host created)."""
+        out: dict = {}
+        if self.stage is not None:
+            from pxr import Usd
+
+            for root in CENSUS_ROOTS:
+                prim = self.stage.GetPrimAtPath(root)
+                out[root] = sum(1 for _ in Usd.PrimRange(prim, Usd.PrimAllPrimsPredicate)) if prim else 0
+        return out
+
+    @staticmethod
+    def _probe_judged(parts) -> bool:
+        """A black frame says the renderer is broken only for the day preset with the night factor off (the night presets are
+        dark by design) and a stage that has a scene."""
+        if getattr(parts.args, "no_scene", False):
+            return False
+        applier = getattr(parts, "applier", None)
+        if applier is None:
+            return True
+        return applier.preset in (None, "day") and float(applier.night or 0.0) < 0.1
+
+    def _render_probe(self, parts) -> dict:
+        """One raster RGB frame from the scene camera's pose at the capture product's size (the product is made when none is
+        open); the next capture sets its own camera, so nothing needs restoring. Returns its luma statistics."""
+        cap = parts.capturer
+        if cap.rp is None:
+            cap._ensure_product(parts.args.width, parts.args.height)
+        cap.pose_from_scene_camera()
+        for attr in (cap.camera.GetHorizontalApertureOffsetAttr(), cap.camera.GetVerticalApertureOffsetAttr()):
+            if attr.Get():                                # a tiled capture's window offset; unauthored reads 0: no new spec
+                attr.Set(0.0)
+        cap._step()
+        rgb = cap._read(["rgb"])["rgb"]
+        median, mean = luma_median(rgb)
+        return {"median": round(median, 2), "mean": round(mean, 2), "width": cap.width, "height": cap.height}
+
+    def run_probe(self, parts) -> dict:
+        """The probe frame of the live host; a failure is a result (`error`), never an exception."""
+        t0 = time.perf_counter()
+        try:
+            probe = self._render_probe(parts)
+        except Exception as exc:                          # noqa: BLE001 - reported in the health, which then degrades
+            probe = {"error": f"{type(exc).__name__}: {exc}"}
+        probe["judged"] = self._probe_judged(parts)
+        probe["ms"] = round((time.perf_counter() - t0) * 1000.0)
+        return probe
+
+    def _set_health(self, reasons: list[str], after: str, probe: dict | None = None, prims: dict | None = None) -> dict:
+        base = (self.baseline or {}).get("prims") or {}
+        cold = (self.cold_probe or {}).get("median")
+        if probe is not None and cold and probe.get("median") is not None:
+            probe["vs_cold"] = round(probe["median"] / cold, 3)
+        self.health = {"degraded": bool(reasons), "reason": "; ".join(reasons) or None, "reasons": reasons, "after": after,
+                       "at": time.time(), "probe": probe, "cold_median": cold,
+                       "sim_prims": (prims or {}).get("/Sim"), "sim_prims_cold": base.get("/Sim", (prims or {}).get("/Sim"))}
+        shown = {k: probe.get(k) for k in ("median", "vs_cold", "judged", "error") if probe and probe.get(k) is not None}
+        self.log(f"health after {after}: " + ("DEGRADED: " + self.health["reason"] if reasons else "ok")
+                 + f"; probe {shown}, /Sim prims {self.health['sim_prims']} (cold {self.health['sim_prims_cold']})")
+        return self.health
+
+    def _assess(self, parts, after: str, prims: dict | None = None) -> dict:
+        """Render the probe frame and compare the prim census with the cold start's; the session is `degraded` when the frame
+        is black in the day preset (or could not be rendered) or a runtime root's prim count left the cold start's. A reload
+        and the cold start judge from scratch; an attach never clears what an earlier reload found."""
+        probe = self.run_probe(parts)
+        prims = prims or self.prim_counts()
+        reasons = probe_problems(probe)
+        if after != "cold":
+            moved = any(getattr(parts.args, k, None) != self.baseline_flags.get(k) for k in CENSUS_FLAGS)
+            reasons += census_problems((self.baseline or {}).get("prims"), prims,
+                                       CENSUS_ROOTS if after == "reload" else ATTACH_ROOTS, growth_only=moved)
+        elif probe.get("median") is not None:
+            self.cold_probe = probe
+        if after == "attach" and self.health["degraded"]:
+            reasons = [r for r in self.health["reasons"] if r not in reasons] + reasons
+        return self._set_health(reasons, after, probe, prims)
 
     def do_controller(self, req) -> dict:
         """Run this module's own source again and adopt the new DevSession class (state kept): how this file is developed
@@ -661,6 +820,7 @@ class DevSession:
         parts.client.stop()
         self.generation += 1
         released = self._release_actors(parts)
+        self._assess(parts, "attach")                       # a frame with the old core's actors gone, before the memory reset
         reset = self._reset_capture_memory(parts)
         args = copy.copy(parts.args)
         args.host, args.port = host, int(port)
@@ -708,8 +868,10 @@ class DevSession:
                 if value is not None and self.cs.get(key) != value:
                     self.cs.set(key, value)
             cs, aa_op = kh.configure_rtx(args)
+            self._put_back_open_keys()
             parts = kh.build_host(args, self.app, self.stage, cs, aa_op)
-            parts.client.link.start()
+            self._assess(parts, "reload")                     # before the link starts: a core's hello fills /Sim with the walker
+            parts.client.link.start()                         # prototypes (30k prims), which a cold start's census precedes
             timings["build_ms"] = round((time.perf_counter() - t) * 1000.0)
         except BaseException:
             self.log("reload failed: removing what the half-built host created; the renderer stays detached")
@@ -820,6 +982,21 @@ class DevSession:
     def _signature(args, env: dict, host_module, overlay: dict) -> dict:
         return {"args": _args_dict(args), "env": dict(sorted(env.items())), "host_module": host_module,
                 "overlay": {k: v for k, v in sorted(overlay.items())}}
+
+    def _put_back_open_keys(self) -> None:
+        """`configure_rtx` (`apply_quality`, tier `high`) deletes the /rtx keys whose value *before the stage opened* was unset:
+        AO min/max samples, GI bounces and fetch samples, reflection bounces and samples per pixel. At a cold start that runs
+        before the renderer exists, which then creates the keys with its defaults (9 / 3, 2 / 1, 1 / 1); on a reload the
+        teardown has just put those defaults back and the same call deleted them again. Measured (2026-12-11): the first reload
+        still renders with the keys gone, from the second on the raster frame is black (only the emissive lens materials show,
+        EV pinned +3; the path tracer is fine), and writing the six values back restores it at once. A reload must leave /rtx
+        the way a cold start has it, so the keys the stage-open snapshot has and the tier deleted are written back before the
+        host builds."""
+        gone = {k: v for k, v in self.rtx_open.items() if k not in flat_settings(self.cs, RTX_PREFIX)}
+        for key, value in gone.items():
+            self.cs.set(key, value)
+        if gone:
+            self.log(f"reload: put back {len(gone)} /rtx keys the quality tier deleted (their stage-open values): {sorted(gone)}")
 
     def _stamp(self, overlay: dict | None = None) -> dict:
         out = {}
@@ -1042,12 +1219,7 @@ class DevSession:
         out: dict = {}
         stage = self.stage
         if stage is not None:
-            from pxr import Usd
-
-            prims = {}
-            for root in CENSUS_ROOTS:
-                prim = stage.GetPrimAtPath(root)
-                prims[root] = sum(1 for _ in Usd.PrimRange(prim, Usd.PrimAllPrimsPredicate)) if prim else 0
+            prims = self.prim_counts()
             out["prims"] = prims
             render = stage.GetPrimAtPath("/Render")
             out["render_children"] = sorted(c.GetName() for c in render.GetAllChildren()) if render else []
@@ -1117,7 +1289,7 @@ class DevSession:
                      "stats": client.format_stats() if client is not None and not force else None},
             "flags": _args_dict(self.args), "env": dict(self.env_applied), "host_module": self.host_module,
             "overlay": self.overlay, "last_error": self.last_error, "last_reload": self.last_reload,
-            "restart_only": list(RESTART_KEYS),
+            "health": self.health, "restart_only": list(RESTART_KEYS),
         }
         try:
             status["stale_modules"] = self.stale_modules() if self.code_stamp else []

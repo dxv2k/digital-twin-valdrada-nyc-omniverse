@@ -14,6 +14,9 @@ helpers for ones that talk to the session:
                                        check's renderer flags, env or host module differ from the live ones, or the code
                                        changed since the last reload, the session reloads instead. The renderer's log lines
                                        from this point are followed into the check's own renderer log file.
+                                       The helper refuses a `degraded` session (a black probe frame in the day preset, or a
+                                       prim census off the cold start's: "cold restart needed") unless
+                                       VALDRADA_KIT_ALLOW_DEGRADED=1 (`kit_session.py run --allow-degraded`).
     _wait_kit_slot                     nothing to wait for: the session owns the Kit slot (the Kit lock is held by `run`)
     _container_status / _container_log_tail   those of the session's container
 
@@ -32,6 +35,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+from valdrada_omni import dev_session
 
 ENV = "VALDRADA_KIT_DEV"
 RELOAD_ENV = "VALDRADA_KIT_RELOAD"          # 1: reload even when the live flags and code match (a fresh cold-start state)
@@ -119,6 +124,12 @@ def start_renderer(*, port: int, log_path: Path | None = None, scene: str | None
     print("[kit_dev] " + ks.describe_response(resp).replace("\n", "\n[kit_dev] ") + f"  ({time.monotonic() - t0:.1f} s)", flush=True)
     if not resp.get("ok"):
         raise RuntimeError("kit_dev: the persistent renderer did not take the check's settings: " + str(resp.get("error")))
+    refusal = dev_session.health_message(resp.get("health"))
+    if refusal:
+        if os.environ.get(dev_session.ALLOW_DEGRADED_ENV) != "1":
+            raise RuntimeError("kit_dev: " + refusal + f" (the check runs anyway with {dev_session.ALLOW_DEGRADED_ENV}=1 or "
+                               "`kit_session.py run --allow-degraded`)")
+        print(f"[kit_dev] WARNING ({dev_session.ALLOW_DEGRADED_ENV}=1): {refusal}", flush=True)
     return follow
 
 
