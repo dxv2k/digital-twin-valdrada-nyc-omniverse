@@ -957,6 +957,7 @@ export class Traffic {
       oneway: r.oneway | 0, speed: Math.max(6, (r.speed || 25) * 0.44704), rclass: r.rclass, tile,
       a: this._canon(pts[0][0], pts[0][2], pts[0][1]), b: this._canon(pts[pts.length - 1][0], pts[pts.length - 1][2], pts[pts.length - 1][1]),
       park: r.park | 0, segId: r.segId | 0,
+      name: r.name || '',   // the street's name from the tile's name table (map.get_topology, road_name)
       mouthA: r.mouthA || 0, mouthB: r.mouthB || 0, // junction boundary per end (0 = plain edge end)
       cars: new Set(),
     };

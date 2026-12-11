@@ -5,8 +5,9 @@ kind: reference
 
 # Python API: Map
 
-`spatialtwin.world.Map`, `Waypoint`, `Junction`, `JunctionArm` and `TrafficLightState`, and the building queries
-`World.get_buildings`, `get_building` and `get_building_at` with `Building` and `BuildingList`. A `Map` is returned by
+`spatialtwin.world.Map`, `Waypoint`, `Junction`, `JunctionArm`, `RoadSegment` and `TrafficLightState`, the 2D render
+`Map.render_2d` with `spatialtwin.map2d.Map2D`, and the building queries `World.get_buildings`, `get_building` and
+`get_building_at` with `Building` and `BuildingList`. A `Map` is returned by
 `World.get_map()` and queries the city that has streamed in around the spectator; it is not a full-city database. The
 [building queries](#buildings) are the exception: they read a data file, not the streamed city.
 
@@ -19,6 +20,9 @@ for onward in wp.next(12.0):   # 12 m ahead; one per road past a junction
 m.get_junctions(radius=120)   # three or more arms
 length, path = m.plan_walk_route(start, end)                 # sidewalks and crosswalks
 m.get_surface(location)   # {"height": m, "kind": "asphalt", "road": True}
+m.get_topology(center, 150.0)   # the road graph: List[RoadSegment]
+m.get_street("AMSTERDAM AVE")   # the segments of a street, by name
+m.render_2d(center, radius=300.0, size=1024).save_to_disk("map.png")   # a 2D map, no renderer
 m.geolocation_to_location(40.7831, -73.9712, 0.0)
 m.transform_to_geolocation(location)
 # buildings are on World, read a data file and need no renderer
@@ -42,6 +46,10 @@ windows and two all-red intervals.*
 | `get_spawn_points(center=None, radius=150.0, spacing=30.0)` | `List[Transform]` on lane centres, facing the direction of travel, every `spacing` m along each lane (`center` defaults to the spectator). Skips minor edges and edges shorter than 20 m, starts 8 m inside each junction mouth, keeps points within `radius`, and raises points 0.3 m above the surface. |
 | `get_waypoint(location, heading=None, max_distance=30.0)` | `Waypoint` or `None`: nearest loaded non-minor lane point within `max_distance`. Without `heading`, takes the road's own direction on a one-way road, else forward; with `heading`, the lane bearing closer to that yaw. `lane_id` sign follows the travel direction. |
 | `get_junctions(center=None, radius=120.0)` | `List[Junction]` with three or more outgoing arms. The centre is the mean of the junction's merged nodes. |
+| `get_topology(center=None, radius=None)` | `List[RoadSegment]`: the road graph, ordered by id; with `center` only the segments whose polyline comes within `radius` m (default 150). Core request, no renderer. See [Road graph](#road-graph) |
+| `get_street(name)` | `List[RoadSegment]` whose street name matches `name` (substring or `*`/`?` wildcard, case-insensitive; a list matches any) |
+| `get_street_names()` | `List[str]`: every street name in the graph, sorted, each once |
+| `render_2d(center=None, radius=300.0, size=1024, *, buildings=True, color_by="use", roads=True, junctions=True, labels=False, north_up=True)` | `Map2D`: a `size` x `size` RGB image of the 2 x `radius` m square round `center` (default the spectator), rasterised in pure Python. See [2D map](#2d-map) |
 | `plan_walk_route(start, end)` | `(length, [Location])`: an A* path over loaded sidewalk edges plus corner links (5–34 m), with both endpoints snapped to the nearest edge. Raises `no_route` when the loaded graph has no connection — usual when the endpoint tiles have not streamed in. |
 | `get_surface(location)` | `{height, kind, road}`: metres, the surface class string, and whether it is roadway. `kind` and `road` are `None` when the tile has no surface answer; `height` can still be the terrain height. |
 | `geolocation_to_location(latitude, longitude, altitude=0.0)` | `Location` in ENU metres |
@@ -79,14 +87,15 @@ The server works in a three-style frame (**x east, y up, z south**); the Python 
 | `road_class` | `0` | Road class from the lane graph |
 | `oneway` | `False` | One-way road |
 | `speed_limit` | `40.0` | km/h |
+| `road_name` | `None` | The street's name as the city's centreline layer writes it (`"AMSTERDAM AVE"`); `None` when the segment has none. The `RoadSegment` with `id == road_id` has the same name |
 | `next(distance) -> List[Waypoint]` | — | Waypoints `distance` metres ahead along the lane; past a junction, one per onward road, carrying the same lane where the onward road has it. The list can be empty at the end of the loaded graph |
 
 ## Junctions
 
 | Class | Attributes | Meaning |
 |---|---|---|
-| `Junction` | `id`, `location`, `signalized`, `arms` | `id` is the first node key; `location` is the ground centre; `signalized` when any node has a signal; `arms: List[JunctionArm]` |
-| `JunctionArm` | `road_id`, `heading`, `lanes`, `oneway`, `road_class` | Outgoing arm; `heading` in degrees, `lanes` from the arm's edge |
+| `Junction` | `id`, `location`, `signalized`, `names`, `arms` | `id` is the first node key (the `junction_a` / `junction_b` of the `RoadSegment`s that end there); `location` is the ground centre; `signalized` when any node has a signal; `names: List[str]` the streets that meet there, sorted, each once (`['AMSTERDAM AVE', 'W 120 ST']`); `arms: List[JunctionArm]` |
+| `JunctionArm` | `road_id`, `heading`, `lanes`, `oneway`, `road_class`, `road_name` | Outgoing arm; `heading` in degrees, `lanes` from the arm's edge, `road_name` its street (`None` if unnamed) |
 
 ## `spatialtwin.TrafficLightState`
 
@@ -110,6 +119,86 @@ Returned by `World.get_traffic_light_state(heading)`; every signalized junction 
 
 During an all-red interval `time_left` counts to the next green of the queried axis, not always to the cycle boundary.
 The lenses are unlit in **UE5** and **Omniverse**; the call returns simulation data on every backend.
+
+## Road graph
+
+The streets of the loaded city as data: one `RoadSegment` per compiled road segment, from the traffic model's graph that also
+serves `get_waypoint` and `get_junctions`. The request `map.get_topology` is answered by the core with **no renderer**, and
+the ids are the ones the other map calls use: a `Waypoint.road_id` is a `RoadSegment.id`, and a `junction_a` / `junction_b` is a
+`Junction.id`. Like those calls it sees the tiles streamed in around the spectator (the near ring, 1000 m), not the whole
+24-tile block: on the default start that is 759 segments with 92 street names. Street names are the city's centreline
+names, upper case and abbreviated: `AMSTERDAM AVE`, `W 120 ST`, `RIVERSIDE DR`, `ADAM CLAYTON POWELL JR BLVD`.
+
+| Call | Parameters | Returns |
+|---|---|---|
+| `Map.get_topology(center=None, radius=None)` | `center`: a `Location`; `radius` m, default 150, needs `center` (else `ValueError`) | `List[RoadSegment]` ordered by `id`; with `center`, those whose polyline comes within `radius` m of its (x, y) |
+| `Map.get_street(name)` | a pattern as for the building filters: case-insensitive substring, or whole-string wildcard with `*` (any run) / `?` (one character); at most 128 characters; a list matches any | `List[RoadSegment]`; `[]` for an unknown street; `bad_request` for an empty or over-long pattern. `get_street("W 12? ST")` is W 120 to W 129 ST |
+| `Map.get_street_names()` | none | `List[str]`: each name once, sorted (a request without geometry) |
+
+The wire request takes `center`, `radius`, `name` (string or list), and `geometry` (boolean, default true: `false` leaves the polylines out) and
+answers `{total, count, segments}`; an unknown key, a wrong type, a negative `radius` or a `radius` without `center` is a `bad_request`.
+
+### `spatialtwin.RoadSegment`
+
+| Attribute | Type | Meaning |
+|---|---|---|
+| `id` | `int` | The segment id; a waypoint's `road_id` |
+| `name` | `str` or `None` | The street's name (`"AMSTERDAM AVE"`); `None` where the tile has none |
+| `polyline` | `List[Location]` | First to last point, ENU metres, `z` the road's height; empty when the request left geometry out |
+| `length` | `float` | Metres along the polyline |
+| `width` | `float` | The roadway's width, m (9.1 for a one-way street, 18.3 for an avenue) |
+| `lanes`, `lanes_per_direction` | `int` | Travel lanes of both directions together, and of one direction (all of them when `oneway`) |
+| `oneway` | `bool` | Cars run along the polyline, first point to last |
+| `road_class` | `int` | The waypoint's road class (0 highway to 5 path) |
+| `speed_limit` | `float` | km/h |
+| `node_a`, `node_b` | `str` | The graph nodes at the first and last point; segments that meet share a node id |
+| `junction_a`, `junction_b` | `str` or `None` | The junction at that end, with the `Junction.id` that `get_junctions` gives it; `None` where fewer than three roads meet (a dead end, or a street that only changes segment) |
+| `distance_to(location)` | `float` | Metres from the `(x, y)` of `location` to the nearest point of the polyline; needs the geometry |
+
+On the default start W 120th St & Amsterdam Ave, `get_street("AMSTERDAM AVE")` returns 33 segments, one of which comes
+within 1.4 m of the start; `get_junctions(here, 60)[0].names` is `['AMSTERDAM AVE', 'W 120 ST']`. Every junction
+`get_junctions` lists has at least three segment ends in the graph and 718 of the 759 segments form one connected network
+through shared nodes and junctions. A bridge deck is a segment, with its name (`BROADWAY BRG`).
+
+`map.get_topology` is answered by the core, like the building queries: against the browser/Electron backend, whose `bridge.js` has no
+handler for it, the call fails with `unknown_method`. `road_name` and `names` come from `bridge.js` and are filled on every backend.
+
+## 2D map
+
+`Map.render_2d` draws the map as an image from these queries, in pure Python: **no renderer and no third-party package** (numpy
+only for `to_numpy`). The Unreal client offers no top-down map render; this is beyond what it provides, and it works with no renderer attached. The guide with the output is
+[How to render a 2D map](/how-to/render-a-2d-map). Layers, bottom to top: the roads (each polyline as wide as the roadway, with a
+casing), the junction discs (a signalized junction in yellow), the building footprints (outlined, courtyards left open, the larger
+footprint first so a building inside another shows), and with `labels=True` the street names in a built-in 5 x 7 pixel font, turned to the street's direction.
+
+| `render_2d` parameter | Default | Meaning |
+|---|---|---|
+| `center` | the spectator | `Location` (z only sets the z of `pixel_to_world`) |
+| `radius` | `300.0` | Half the side of the square window, metres; a finite number above 0 |
+| `size` | `1024` | Pixels per side, an integer from 16 to 8192; the scale is `2 * radius / size` m per pixel |
+| `buildings` | `True` | Draw the footprints from `World.get_buildings(footprint=True)` |
+| `color_by` | `"use"` | `"use"` (the plain-words use), `"landuse"` (the PLUTO land-use name) or `"height"` (five bands, `"< 10 m"` to `">= 80 m"`) |
+| `roads`, `junctions` | `True` | Draw the road graph; the junction discs |
+| `labels` | `False` | Draw street names (about 0.06 s more at 1024 px) |
+| `north_up` | `True` | North at the top, east at the right. `False` turns the rows the other way: image row = world y, north at the bottom (a mirror image, for code that treats pixels as `(x, y)`) |
+
+A value out of range raises `ValueError` before anything is sent. The result is a `spatialtwin.Map2D`:
+
+| Member | Meaning |
+|---|---|
+| `width`, `height` | Both `size` |
+| `pixels` | `bytes`, RGB, 3 bytes per pixel, top row first; `len == width * height * 3` |
+| `center`, `radius`, `scale`, `north_up` | The window as asked; `scale` is metres per pixel |
+| `legend` | `{label: (r, g, b)}` for the building colours drawn, most numerous first; a use always has the same colour (a table for the common uses, otherwise a hue from a checksum of the name), so two pictures compare |
+| `background`, `road`, `road_casing`, `junction`, `signal`, `label` | The other colours as `(r, g, b)`: `(236, 233, 226)`, `(255, 255, 255)`, `(150, 152, 158)`, `(255, 255, 255)`, `(255, 214, 102)`, `(40, 40, 48)` |
+| `world_to_pixel(location)` | `(u, v)` floats, `u` right and `v` down, pixel `(i, j)` covering `[i, i+1) x [j, j+1)`; accepts a `Location` or an `(x, y)` tuple. The centre is `(size/2, size/2)` |
+| `pixel_to_world(u, v)` | `Location` (x, y, the centre's z); the inverse |
+| `get_pixel(u, v)` | `(r, g, b)` of integer pixel `(u, v)`; `IndexError` outside |
+| `save_to_disk(path)` | Writes an 8-bit RGB PNG with `spatialtwin.png` (no Pillow); returns `path` |
+| `to_numpy()` | `(height, width, 3)` `uint8` array; `ImportError` without numpy |
+
+The same inputs give the same bytes. On this machine the default 1024 px, 600 m window took 0.15 to 0.25 s (0.23 s with labels; 0.6 s at 2048 px with
+labels; 1.0 s for a 2000 m window), measured from the call to the returned image against a local core, plus 0.02 s to write the PNG.
 
 ## Buildings
 

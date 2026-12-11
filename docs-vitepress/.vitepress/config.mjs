@@ -225,6 +225,10 @@ export default withMermaid(defineConfig({
      "link": "/how-to/query-buildings"
     },
     {
+     "text": "Render a 2D map",
+     "link": "/how-to/render-a-2d-map"
+    },
+    {
      "text": "Record a dataset",
      "link": "/how-to/record-a-dataset"
     },

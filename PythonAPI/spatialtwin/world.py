@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import fnmatch
+import math
 from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 
 from .actors import Actor, Sensor, Spectator, make_actor
@@ -111,6 +112,7 @@ class Waypoint:
         self.road_class: int = d.get("road_class", 0)
         self.oneway: bool = d.get("oneway", False)
         self.speed_limit: float = d.get("speed_limit", 40.0)   # km/h
+        self.road_name: Optional[str] = d.get("road_name")     # the street's name ('AMSTERDAM AVE'), None if unnamed
 
     def __repr__(self):
         return f"Waypoint(road={self.road_id}, lane={self.lane_id}, s={self.s:.1f}, {self.transform.location!r})"
@@ -124,6 +126,7 @@ class JunctionArm:
     def __init__(self, d: dict):
         self.road_id, self.heading, self.lanes = d["road_id"], d["heading"], d["lanes"]
         self.oneway, self.road_class = d["oneway"], d["road_class"]
+        self.road_name: Optional[str] = d.get("road_name")
 
     def __repr__(self):
         return f"JunctionArm(road={self.road_id}, heading={self.heading}, lanes={self.lanes}, oneway={self.oneway})"
@@ -134,10 +137,60 @@ class Junction:
         self.id: str = d["id"]
         self.location: Location = Location.from_dict(d["location"])
         self.signalized: bool = d["signalized"]
+        self.names: List[str] = list(d.get("names", []))   # the streets that meet here, sorted ('AMSTERDAM AVE', 'W 120 ST')
         self.arms: List[JunctionArm] = [JunctionArm(a) for a in d["arms"]]
 
     def __repr__(self):
         return f"Junction({self.id}, {self.location!r}, signalized={self.signalized}, arms={len(self.arms)})"
+
+
+class RoadSegment:
+    """One segment of the road graph (Map.get_topology): the polyline of a compiled road between two graph nodes.
+
+    id is the `road_id` of the waypoints on it. name is the street's name from the city's centreline layer (upper case,
+    abbreviated: 'AMSTERDAM AVE', 'W 120 ST', 'RIVERSIDE DR'), None where the segment has none. polyline is a list of
+    Location (ENU metres, z the road's height), first point to last, empty when the query asked for no geometry; length
+    is its length in metres. width is the roadway's width (m); lanes the travel lanes of both directions together,
+    lanes_per_direction what one direction has (all of them on a one-way street); oneway: cars run along the polyline,
+    first point to last. road_class is the waypoint's (0 highway .. 5 path) and speed_limit km/h. node_a / node_b are the
+    graph nodes at the first and last point: segments that meet share a node id. junction_a / junction_b are the
+    junction at that end, with the id `Junction.id` has, or None where fewer than three roads meet there."""
+
+    __slots__ = ("id", "name", "polyline", "length", "width", "lanes", "lanes_per_direction", "oneway", "road_class",
+                 "speed_limit", "node_a", "node_b", "junction_a", "junction_b")
+
+    def __init__(self, d: dict):
+        self.id: int = d["id"]
+        self.name: Optional[str] = d.get("name")
+        self.polyline: List[Location] = [Location(x, y, z) for x, y, z in d.get("polyline", ())]
+        self.length: float = d["length"]
+        self.width: float = d["width"]
+        self.lanes: int = d["lanes"]
+        self.lanes_per_direction: int = d["lanes_per_direction"]
+        self.oneway: bool = d["oneway"]
+        self.road_class: int = d["road_class"]
+        self.speed_limit: float = d["speed_limit"]
+        self.node_a: str = d["node_a"]
+        self.node_b: str = d["node_b"]
+        self.junction_a: Optional[str] = d.get("junction_a")
+        self.junction_b: Optional[str] = d.get("junction_b")
+
+    def __repr__(self):
+        return (f"RoadSegment(id={self.id}, {self.name!r}, {self.length:.0f} m, width={self.width:.1f}, lanes={self.lanes}"
+                f"{', oneway' if self.oneway else ''})")
+
+    def distance_to(self, location: Location) -> float:
+        """Metres from the (x, y) of `location` to the nearest point of the polyline (needs the geometry)."""
+        px, py = location.x, location.y
+        best = math.inf
+        pts = self.polyline
+        for i in range(1, len(pts)):
+            ax, ay = pts[i - 1].x, pts[i - 1].y
+            dx, dy = pts[i].x - ax, pts[i].y - ay
+            l2 = dx * dx + dy * dy
+            t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / l2)) if l2 > 0 else 0.0
+            best = min(best, math.hypot(px - (ax + t * dx), py - (ay + t * dy)))
+        return best
 
 
 class TrafficLightState:
@@ -180,6 +233,46 @@ class Map:
         if center is not None:
             p["center"] = _loc(center)
         return [Junction(j) for j in self._world._call("map.get_junctions", **p)]
+
+    def get_topology(self, center: Location = None, radius: Optional[float] = None) -> List[RoadSegment]:
+        """The road graph of the loaded city: one RoadSegment per road segment, ordered by id. Needs no renderer.
+
+        With `center` only the segments whose polyline comes within `radius` metres of its (x, y) (default 150; radius
+        needs center). Like get_waypoint and get_junctions it sees the tiles streamed in around the spectator (1000 m
+        round it), and the ids are theirs: a Waypoint's road_id is a RoadSegment.id, a RoadSegment's junction_a /
+        junction_b a Junction.id."""
+        return [RoadSegment(s) for s in self._topology(center, radius)]
+
+    def _topology(self, center, radius, **extra) -> List[dict]:
+        p = dict(extra)
+        if center is not None:
+            p["center"] = _loc(center)
+            if radius is not None:
+                p["radius"] = radius
+        elif radius is not None:
+            raise ValueError("radius needs center")
+        return self._world._call("map.get_topology", **p)["segments"]
+
+    def get_street(self, name: str) -> List[RoadSegment]:
+        """The segments of the streets whose name matches `name`: a case-insensitive substring, or a whole-string
+        wildcard when it holds * (any run of characters) or ? (one character), as for the building filters; at most 128
+        characters, a list of patterns matches any. Names are the city's centreline names, upper case and abbreviated:
+        get_street('AMSTERDAM AVE'), get_street('W 120 ST'), get_street('*BLVD'). Raises SpatialTwinError('bad_request')
+        for an empty or over-long pattern; an unknown street is an empty list."""
+        return [RoadSegment(s) for s in self._world._call("map.get_topology", name=name)["segments"]]
+
+    def get_street_names(self) -> List[str]:
+        """Every street name in the graph, sorted, each once."""
+        return sorted({s["name"] for s in self._topology(None, None, geometry=False) if s["name"]})
+
+    def render_2d(self, center: Location = None, radius: float = 300.0, size: int = 1024, *, buildings: bool = True,
+                  color_by: str = "use", roads: bool = True, junctions: bool = True, labels: bool = False,
+                  north_up: bool = True) -> "Map2D":
+        """Rasterise the map round `center` (default: the spectator) into a size x size RGB image covering a square of
+        2 x radius metres, in pure Python (no renderer, no third-party package). See spatialtwin.map2d.Map2D."""
+        from .map2d import render_2d
+        return render_2d(self, center, radius, size, buildings=buildings, color_by=color_by, roads=roads,
+                         junctions=junctions, labels=labels, north_up=north_up)
 
     def plan_walk_route(self, start: Location, end: Location) -> Tuple[float, List[Location]]:
         r = self._world._call("map.plan_walk_route", start=_loc(start), end=_loc(end))

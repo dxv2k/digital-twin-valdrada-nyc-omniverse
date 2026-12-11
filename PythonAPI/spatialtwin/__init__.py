@@ -12,17 +12,18 @@ __version__ = "0.3.0"
 from .geometry import BoundingBox, GeoLocation, Location, Rotation, Transform, Vector3D
 from .transport import SpatialTwinError, ValdradaError, BoundlessError, ConnectionClosed   # the last two: former class names
 from .actors import Actor, Sensor, Spectator, Vehicle, VehicleControl, Walker, WalkerAIController, WalkerControl
-from .world import (ActorBlueprint, ActorList, BlueprintLibrary, Building, BuildingList, Junction, JunctionArm, Map, TrafficLightState, Waypoint,
+from .world import (ActorBlueprint, ActorList, BlueprintLibrary, Building, BuildingList, Junction, JunctionArm, Map, RoadSegment, TrafficLightState, Waypoint,
                     WeatherParameters, World, WorldSettings, WorldSnapshot)
 from .sensor_data import (BoundingBoxes, DepthImage, Image, InstanceSegmentationImage, ObjectLabel, SemanticSegmentationImage,
                           SensorData)
+from .map2d import Map2D
 from .client import Client, RendererInfo
 from . import util
 
 __all__ = [
     "Actor", "ActorBlueprint", "ActorList", "BlueprintLibrary", "BoundingBox", "BoundingBoxes", "Building", "BuildingList", "SpatialTwinError", "ValdradaError", "BoundlessError", "Client",
     "ConnectionClosed", "DepthImage", "GeoLocation", "Image", "InstanceSegmentationImage", "Junction", "JunctionArm",
-    "Location", "Map", "ObjectLabel", "RendererInfo", "Rotation", "SemanticSegmentationImage", "Sensor", "SensorData", "Spectator",
+    "Location", "Map", "Map2D", "ObjectLabel", "RendererInfo", "RoadSegment", "Rotation", "SemanticSegmentationImage", "Sensor", "SensorData", "Spectator",
     "TrafficLightState", "Transform", "Vector3D", "Vehicle", "VehicleControl", "Walker", "WalkerAIController",
     "WalkerControl", "Waypoint", "WeatherParameters", "World", "WorldSettings", "WorldSnapshot", "util",
 ]

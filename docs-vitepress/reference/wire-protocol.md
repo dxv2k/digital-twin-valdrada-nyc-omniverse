@@ -233,10 +233,11 @@ A sensor must be listening to push events. On the headless core with no renderer
 | `map.get_spawn_points` | `center?, radius?, spacing?` | transforms on lane centres |
 | `map.get_waypoint` | `location, heading?, max_distance?` | waypoint or `null` |
 | `map.waypoint_next` | `id, distance` | waypoints |
-| `map.get_junctions` | `center?, radius?` | `[{id, location, signalized, arms}]` |
+| `map.get_junctions` | `center?, radius?` | `[{id, location, signalized, names, arms}]` |
 | `map.plan_walk_route` | `start, end` | `{length, path}` |
 | `map.get_surface` | `location` | `{height, kind, road}` |
 | `map.get_buildings` | `use?, landuse?, bldgclass?, name?, address?, text?, id?, ids?, bin?, bbl?, tile?, center?, radius?, contains?, limit?, footprint?` (all optional, ANDed; an unknown key is `bad_request`) | `{total, matched, count, buildings}`; core only, no renderer needed. See [Buildings](/reference/python-api/map#buildings) |
+| `map.get_topology` | `center?, radius?, name?, geometry?` (all optional, ANDed; an unknown key is `bad_request`) | `{total, count, segments}`: the road graph, one segment per road with `id`, `name`, `polyline`, `width`, `lanes`, `oneway`, `junction_a`, `junction_b`; core only, no renderer needed. See [Road graph](/reference/python-api/map#road-graph) |
 | `map.get_semantic_classes` | none | `[{id, name, rgb, isthing}]` |
 | `geo.to_location` | `lat, lon, alt?` | location |
 | `geo.to_geolocation` | `x, y, z` | `{lat, lon, alt}` |
@@ -267,12 +268,13 @@ A waypoint object:
 | `road_class` | string | the edge's class |
 | `oneway` | boolean | |
 | `speed_limit` | number | km/h |
+| `road_name` | string or `null` | the street's name (`"AMSTERDAM AVE"`) |
 
 `map.waypoint_next` returns one waypoint within the same edge, or every onward arm at the node when `distance` passes the
 edge end. An id that is not on a loaded road is `no_such_waypoint`.
 
-A junction object: `id` (string key), `location` (API), `signalized` (boolean), `arms`
-(`[{road_id, heading, lanes, oneway, road_class}]`). Junctions with fewer than three arms are omitted.
+A junction object: `id` (string key), `location` (API), `signalized` (boolean), `names` (the streets that meet there, sorted, each once), `arms`
+(`[{road_id, heading, lanes, oneway, road_class, road_name}]`). Junctions with fewer than three arms are omitted.
 
 `map.get_surface` returns the ground height in metres, the surface kind (for example `asphalt`, `sidewalk`, `grass`) and
 whether it is a road; `kind` and `road` are `null` when no tile answers.

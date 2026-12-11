@@ -15,6 +15,7 @@ import { createWorld, NIGHT_OF } from '../sim/world.mjs';
 import { PUBLIC } from '../env/shim.mjs';
 import { createRenderHub } from './render.mjs';
 import { BUILDINGS_METHOD, createBuildingService } from './buildings.mjs';
+import { ROADMAP_METHOD, createRoadmapService } from './roadmap.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -151,6 +152,7 @@ export async function createApiSession({ server, seed = 1, time = 'day', start, 
 
   const buildings = createBuildingService(path.join(PUBLIC, 'data/buildings_meta.json'));
   try { log(`building metadata: ${buildings.load()} buildings loaded`); } catch (e) { log(`building metadata: ${e.message}`); }
+  const roadmap = createRoadmapService(W.traffic);
   // the requests: sensor captures need a renderer client; server.info says what serves it; the rest is bridge.js
   server.attach((cid, msg) => {
     const m = msg.method, p = msg.params || {};
@@ -158,6 +160,10 @@ export async function createApiSession({ server, seed = 1, time = 'day', start, 
     // building metadata (name, use, BIN/BBL, ...): data from the sidecar, no renderer and no streamed tile needed
     if (m === BUILDINGS_METHOD) {
       try { return server.send(cid, { id: msg.id, result: buildings(p) }); } catch (e) { return server.send(cid, { id: msg.id, error: { code: e.code || 'internal', message: String(e.message || e) } }); }
+    }
+    // the road graph (segments, widths, one-way flags, street names): the traffic model's edges, no renderer needed
+    if (m === ROADMAP_METHOD) {
+      try { return server.send(cid, { id: msg.id, result: roadmap(p) }); } catch (e) { return server.send(cid, { id: msg.id, error: { code: e.code || 'internal', message: String(e.message || e) } }); }
     }
     if (m === 'sensor.listen' && !hub.count) {
       const a = window.__API.actors.get(p.id | 0);

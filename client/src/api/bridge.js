@@ -1024,7 +1024,7 @@ export function initApi(ctx) {
       id: `${e.id}:${dir}:${lane}:${d.toFixed(2)}`, road_id: e.id, lane_id: dir > 0 ? lane + 1 : -(lane + 1), s: +d.toFixed(3),
       transform: { location: fromThree(new THREE.Vector3(p.x, p.y, p.z)), rotation: { pitch: 0, yaw: +wrap180(hToYaw(p.h)).toFixed(3), roll: 0 } },
       lane_width: +Math.min(3.4, Math.max(3, e.width - 0.6) / Math.max(1, e.lanes)).toFixed(2), lanes: lanesFor(e),
-      is_junction: inJunction, road_class: e.rclass, oneway: e.oneway !== 0, speed_limit: +(e.speed * 3.6).toFixed(1),
+      road_name: e.name || null, is_junction: inJunction, road_class: e.rclass, oneway: e.oneway !== 0, speed_limit: +(e.speed * 3.6).toFixed(1),
     };
   }
   const parseWp = (id) => {
@@ -1088,11 +1088,13 @@ export function initApi(ctx) {
         const e = traffic.edges.get(o.id);
         if (!e) continue;
         const s = traffic.sampleEdge(e, o.dir > 0 ? 2 : e.len - 2);
-        arms.push({ road_id: e.id, heading: +wrap180(hToYaw(Math.atan2(s.dirx * o.dir, s.dirz * o.dir))).toFixed(1), lanes: e.lanes, oneway: e.oneway !== 0, road_class: e.rclass });
+        arms.push({ road_id: e.id, heading: +wrap180(hToYaw(Math.atan2(s.dirx * o.dir, s.dirz * o.dir))).toFixed(1), lanes: e.lanes, oneway: e.oneway !== 0, road_class: e.rclass, road_name: e.name || null });
       }
       if (arms.length < 3) continue;
       const signalized = keys.some((kk) => traffic.signals.has(kk));
-      out.push({ id: keys[0], location: fromThree(new THREE.Vector3(x, groundAt(x, z, 0), z)), signalized, arms });
+      // the streets that meet here (each once, sorted; an unnamed arm adds none)
+      const names = [...new Set(arms.map((a) => a.road_name).filter(Boolean))].sort();
+      out.push({ id: keys[0], location: fromThree(new THREE.Vector3(x, groundAt(x, z, 0), z)), signalized, names, arms });
     }
     out.sort((a, b) => Math.hypot(a.location.x - center.x, a.location.y - center.y) - Math.hypot(b.location.x - center.x, b.location.y - center.y));
     return out;

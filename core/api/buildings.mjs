@@ -31,8 +31,8 @@ export const BUILDINGS_METHOD = 'map.get_buildings';
 export const MAX_PATTERN = 128;
 const KEYS = new Set(['use', 'landuse', 'bldgclass', 'name', 'address', 'text', 'id', 'ids', 'bin', 'bbl', 'tile', 'center', 'radius', 'contains', 'limit', 'footprint']);
 
-const fail = (code, message) => Object.assign(new Error(message), { code });
-const bad = (message) => fail('bad_request', message);
+export const fail = (code, message) => Object.assign(new Error(message), { code });
+export const bad = (message) => fail('bad_request', message);
 
 // Whole-string wildcard match: `*` any run of characters, `?` exactly one. Two pointers, one backtrack point (the last
 // `*`): O(pattern x text) at worst, never exponential. Runs of `*` collapse; both sides are lower-case already.
@@ -49,7 +49,7 @@ export function wildcardMatch(pattern, text) {
 }
 
 // a matcher over lower-case haystacks: a substring, or a whole-string wildcard when the pattern holds * or ?
-function textMatcher(p, what) {
+export function textMatcher(p, what) {
   if (typeof p !== 'string' || !p.trim()) throw bad(`${what} must be a non-empty string`);
   if (p.length > MAX_PATTERN) throw bad(`${what} is longer than ${MAX_PATTERN} characters`);
   const q = p.trim().toLowerCase();
@@ -57,14 +57,14 @@ function textMatcher(p, what) {
   if (/[*?]/.test(q)) { const w = q.replace(/\*+/g, '*'), min = w.replace(/\*/g, '').length; return (h) => h.length >= min && wildcardMatch(w, h); }
   return (h) => h.includes(q);
 }
-const list = (v, what) => {
+export const list = (v, what) => {
   if (!Array.isArray(v)) return [v];
   if (!v.length) throw bad(`${what} must not be an empty list`);
   return v;
 };
-const anyOf = (v, what, make) => { const ms = list(v, what).map((x) => make(x, what)); return (h) => ms.some((m) => m(h)); };
-const finite = (v) => typeof v === 'number' && Number.isFinite(v);
-const point = (p, what) => {
+export const anyOf = (v, what, make) => { const ms = list(v, what).map((x) => make(x, what)); return (h) => ms.some((m) => m(h)); };
+export const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+export const point = (p, what) => {
   if (!p || typeof p !== 'object' || Array.isArray(p) || !finite(p.x) || !finite(p.y)) throw bad(`${what} must be {x, y} with numeric x and y`);
   return [p.x, p.y];
 };
