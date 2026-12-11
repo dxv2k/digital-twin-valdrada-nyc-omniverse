@@ -78,6 +78,8 @@ first; if you want the reasoning behind a step, follow the links into [Explanati
 </div>
 
 - [How to export the city to USD](/how-to/export-usd) — write the loaded scene as OpenUSD for Kit.
+- [How to get the prebuilt USD assets](/how-to/get-the-usd-assets) — download and verify the exported `out/usd/` from the
+  private Hugging Face dataset instead of running the exporters, and publish a new revision.
 - [How to open the city in the Omniverse GUI](/how-to/open-in-omniverse-gui) — inspect the exported scene in Isaac
   Sim before running the client.
 - [How to run the Omniverse checks](/how-to/run-omniverse-checks) — the M0 to M3, outputs, pose-change and actor checks

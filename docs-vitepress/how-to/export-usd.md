@@ -23,6 +23,9 @@ Kit's table at startup.*
 
 Nothing here needs a GPU or Kit: the exporters are plain Python on `usd-core`.
 
+Short on time, or no compiled tiles? With access to the private dataset you can download the finished `out/usd/` and
+check it instead of running steps 1 to 7: [Get the prebuilt USD assets](/how-to/get-the-usd-assets).
+
 ## Start the exporters outside the repository tree
 
 `uv` aborts when its working directory is inside `/media/ubuntu_data` on this workstation:
