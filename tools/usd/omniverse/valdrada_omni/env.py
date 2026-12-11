@@ -43,7 +43,7 @@ PRESETS = {
                "dome": "golden_clamped.exr", "dome_k": 0.25, "fallback": (1.00, 0.86, 0.70)},
     "dusk":   {"night": 0.55, "elev": -3.0, "azim": 262.0, "sunk": 1.0, "expo": 1.4,
                "key": 0.09, "ev_min": -1.5, "ev_max": 2.0,
-               "dome": "dusk_clamped.exr", "dome_k": 0.30, "fallback": (0.24, 0.24, 0.30)},
+               "dome": "dusk_clamped.exr", "dome_k": 0.18, "fallback": (0.24, 0.24, 0.30)},
     "night":  {"night": 1.0, "elev": -14.0, "azim": 280.0, "sunk": 1.0, "expo": 1.5523,
                "key": 0.06, "ev_min": -1.0, "ev_max": 1.5,
                "dome": "night_glow.exr", "dome_k": 1.0, "fallback": (0.05, 0.04, 0.04)},

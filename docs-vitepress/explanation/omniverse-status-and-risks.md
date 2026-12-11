@@ -154,8 +154,11 @@ parsed and not drawn. The original acceptance run is **33 passed / 0 failed / 3 
 nested regressions and the tick-vs-M2 line, run separately as **check_m2.py 30/31** and **check_m1_walkers.py 12/12**.
 The run with the four-view and replay-look checks added was **45 passed / 1 failed / 3 skipped (50 checks)**. The final
 cold-start runs of `check_m3.py` read **44 passed / 2 failed / 3 skipped** with the node module `sharp` available
-(37 / 3 / 0 without it, where the replay stage cannot run and is now skipped with a reason): the mean-luma ordering and
-the multiview no-pinned-EV bar fail, described below. The unguarded edges are listed in the next sections.
+(37 / 3 / 0 without it, where the replay stage cannot run and is now skipped with a reason); those two failures, the
+mean-luma ordering and the multiview no-pinned-EV bar, are closed (below). On the final code and the repaired dev session
+(2026-12-11, `--no-regressions`) `check_m3.py` reads **47 passed / 0 failed / 3 skipped (51 checks)**; an earlier run of the
+same code failed one replay-look row (`film.Grain`, 0.0033 added against 0.0081) that passed in the next run and in three
+replay-only runs, cause unknown. The unguarded edges are listed in the next sections.
 
 M4, streaming, is out of scope by owner decision (recorded 2026-12-10), not open work. The stage is one static 24-tile
 block; a camera outside it sees the far ring and nothing near. M5, product hardening, is partly built: a one-command
@@ -271,7 +274,7 @@ the first delivered frame after a cut is at the final EV (1.66). The +1 EV / −
 emission passes as an A/B: windows 6.0 % of building pixels at Y ≥ 150, lamps lift the frame mean 19.7 → 32.8 and the
 pavement +27.3 luma, and the nearest vehicle's beam adds +16.4 luma 9 m ahead.
 
-The `dome_k` re-fit (golden 0.7 → 0.25, dusk 0.55 → 0.30, `README_M3.md` §8.1) was measured on four views: this avenue,
+The `dome_k` re-fit (golden 0.7 → 0.25, dusk 0.55 → 0.30 → 0.18, `README_M3.md` §8.1 and §9.3) was measured on four views: this avenue,
 an aerial, `weather_time` and avenue from above (Lenox eye level was excluded because this host's core cannot load its
 tiles). Median luma before → after, with the metered EV after in brackets:
 
@@ -293,7 +296,7 @@ control was 189.3 / 190.6 ms, so emission costs about 10 ms there.
 
 **Not-guarded list.**
 
-- **`dome_k` is a fitted constant.** Golden 0.25 and dusk 0.30 were fitted on four views, not transferred from an
+- **`dome_k` is a fitted constant.** Golden 0.25 and dusk 0.18 were fitted on four views, not transferred from an
   independent measurement, and Lenox eye level was not covered. After the re-fit dusk is no longer pinned to its floor
   (EV −0.81 at the check view), so the ordering at those views is less constructed than before, but a view that was not
   used for the fit has not been measured.
@@ -322,17 +325,16 @@ control was 189.3 / 190.6 ms, so emission costs about 10 ms there.
   ceiling and the `roof_structure` release still govern labelling at scale.
 - **AgX is a decision, not a gap.** The owner chose ACES for the Omniverse client, so the page's AgX look is not
   reproduced. Streaming is out of scope by owner decision.
-- **The mean-luma ordering and the multiview no-pinned-EV bar fail.** The old check "luma ordering (mean, gaps ≥ 2)"
-  read day 59.1, golden 48.3, dusk 32.9, night 33.4 in three independent final cold-start runs (the median ordering
-  passes at 39.4 / 33.5 / 23.8 / 15.1), and the multiview bar failed at `weather_time` dusk (−1.32 against the −1.5
-  clamp). Control runs on the same stage found two causes. First, the `high` tier wrote RTX values Kit leaves unset,
-  which lowered the night frame's raw median by 0.15 EV; it now writes nothing (night mean 33.2, dusk 35.8, 33 passed /
-  0 failed). The default aerial fog is not a cause (`--no-default-aerial` still read a night mean of 34.8). Second, on
-  later code the vehicle-glass binding lowered the day frame's metered EV from 0.55 to 0.32 (`--no-glass` restores means
-  of 63.2 / 51.2 / 36.7 / 33.5 and the ordering passes); the box truck's windshield had been classed as a lamp cover and
-  cut out, and the 1 m² window cap removes that classification (host-checked; a dev-session A/B on the avenue view reads
-  the same exposure with the override and with the prototype's own glass). **Neither the cap nor the FXAA default has
-  been re-measured with `check_m3.py` on Kit**, so both failures stay open.
+- **The mean-luma ordering and the multiview no-pinned-EV bar are closed (2026-12-11).** The old check "luma ordering
+  (mean, gaps ≥ 2)" read night above dusk by 1.9 and the multiview bar failed at `weather_time` dusk (−1.30 to −1.43
+  against the −1.5 clamp). Single-variable captures on Kit (`README_M3.md` §9) found no calibration error: street and
+  vehicle lamp lenses move the night mean by 0 and +0.4, FXAA reads 2.3 below `--aa off`, and most of the extra ~+5 was
+  a dev-session defect (a reload deleted six rtx keys, so the meter raised the night exposure by 0.38 EV; the same code on
+  the repaired session reads night 35.4, not 38.7). What is left is legitimate emission: 10 % of night's pixels are lit
+  windows and lamp-lit surfaces, so dusk's and night's full-frame means are tied. The check therefore orders day >
+  golden > dusk on the full-frame mean and dusk > night on the mean of the pixels below Y = 100 (gap 6.1 against a bar of
+  2), next to the median ordering. The no-pin bar passes after refitting the dusk dome scalar from 0.30 to 0.18
+  (weather_time dusk −1.43 → −1.06; the closest metered EV is 0.44 from a clamp).
 - **The night dome was channel-swapped.** `tools/usd/sky_presets.py` wrote the night dome's glow into `cv2.imwrite` in
   RGB order, so Kit saw a bluish horizon instead of the warm glow. The writer now flips the channels and the EXR was
   regenerated (mean 0.02, median 0.0176); a rendered frame with the corrected dome was not inspected for horizon colour.
@@ -370,8 +372,7 @@ refresh.
 **The environment is fitted on four views.** The preset switch, the dome scalars and the meter's keys were accepted on
 one avenue view and the dome scalars were then re-fitted on four. Nothing was measured for a moving camera, a high
 camera beyond the aerial view, Lenox eye level or several night cameras; lamp/beam selection is per layer and thrashes
-when cameras are far apart. The mean-luma ordering check fails; its causes are found and the fix has not been
-re-measured on Kit. Treat the frames as a credible look, not a reproduction claim.
+when cameras are far apart. The mean-luma ordering check is replaced by an emission-aware one (below). Treat the frames as a credible look, not a reproduction claim.
 
 **A preset or light change settles over 10–60 captures.** RTX temporal history means the first seconds after a preset
 or light change are not the steady image. There is no `env_settling` flag; a dataset script that captures immediately
@@ -464,27 +465,26 @@ Accepted from the earlier cold starts on a quiet GPU: `check_outputs_parity.py` 
 
 **Not re-run on the final code:**
 
-- `check_m3.py` after the glass window cap and the FXAA default (the mean-luma ordering and the no-pinned-EV bar stay
-  open).
+- The full `check_m3.py` once more with the final, narrowed dusk-versus-night bar (the bar itself ran on Kit in a
+  luma-only run: 3 of 3 ordering checks pass; the full check ran 47 / 0 / 3 with the first version of the bar).
 - The night lamp test after its colour bar was loosened, the stuck-lens test and the glass cabin-marker test.
 - Any Kit run of the vehicle box fallback, the walker run clip, the height rule and the walker stand-in.
 - The output planes, the exposure and `check_m2.py`'s capture cost with FXAA as the default anti-aliasing.
 - The timing bars on a quiet GPU: the +30 ms instance cost, the 1.5 s tick bar of `check_pose_change.py` and the 3 s
-  three-group tick bar of `conformance_api.py`. A shared-GPU run of `conformance_api.py` read 32 PASS / 3 FAIL / 2
-  UNSUPPORTED; the three failures are that tick time (3.2–3.8 s), large captures refused by the guard and the async row
-  after the refusal.
-- Unreal's `e2e_api.py` and `e2e_check.py`, every `PythonAPI/examples` script and `find_buildings.py`: the sessions in
-  which they started had no usable renderer. They passed against the earlier client (20 of 20 exit 0 after harness
-  fixes).
+  three-group tick bar of `conformance_api.py`. `conformance_api.py --no-large` on the final code reads **34 PASS / 0 FAIL / 2
+  UNSUPPORTED / 1 SKIPPED** (the skipped row is the 4000×2200 / 8192×8192 capture, above the 1920×1080 cap; an earlier run
+  that read 4 FAILs measured a dev session whose raster had gone black after two reloads, a defect now fixed with a health
+  probe).
+- Unreal's `e2e_api.py` (labels 60 of 60 frames, actors, wheels, lamps) and `e2e_check.py` pass on the final code, and all
+  22 `PythonAPI/examples` scripts including `find_buildings.py` exit 0 (`out/kitgate/RESULTS.md`).
 - A replay of a real take and two Kit renderers on one core.
 
 ## What would change this status
 
 M2 and M3 have landed: all five outputs are served, and the environment, exposure and night emission pass their
-checks except the mean-luma ordering and the no-pinned-EV bar. The remaining known failures are the M2 instance-cost
-target (+102.7 ms at p95 in one run, +116 ms at p50 in the final run, against +30 ms), the M1 vehicle p95 waiver and the
-two M3 failures. A cheaper instance-segmentation source, not a re-export, is the lever for the cost. A `check_m3.py` run
-on a quiet GPU with the final glass code and FXAA would close or confirm the M3 failures; a quiet-GPU repeat of the
+checks (47 passed / 0 failed / 3 skipped on the final code). The remaining known failures are the M2 instance-cost
+target (+102.7 ms at p95 in one run, +116 ms at p50 in the final run, against +30 ms) and the M1 vehicle p95 waiver.
+A cheaper instance-segmentation source, not a re-export, is the lever for the cost. A quiet-GPU repeat of the
 night stuck-lens test would show whether the stuck lens is real; a measurement of the `--quality` tiers would say what
 they do; and a replay of a real take would replace the synthetic one. A held-out second view would turn the `dome_k` fit
 and the preset ordering from a fitted result into an independent one, and a moving-camera night run would cover the

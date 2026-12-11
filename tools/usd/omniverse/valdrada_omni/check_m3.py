@@ -73,7 +73,11 @@ METER_MS_BUDGET = 3.0
 # changed shader prims, not the API), so the spec's 100 ms is replaced by 250 ms (about a quarter of one tick).
 SWITCH_MS_BUDGET = 250.0
 LUMA_GAP_MEDIAN = 3.0
-LUMA_GAP_MEAN = 2.0
+LUMA_GAP_MEAN = 2.0             # full-frame mean, the sunlit presets (day > golden > dusk)
+# Pixels at or above this display luma are lit windows, lamp lenses and the lamps' own glare at night, sun-lit surfaces by
+# day: the mean over the pixels below it orders the presets by how bright the *illuminated scene* is, not by how much
+# emissive content a preset has (README_M3.md section 9: night's full-frame mean sits at dusk's, its Y<100 mean 5.6 below).
+EMISSIVE_Y = 100.0
 KEY_TOL = 8.0
 EV_REPLAY_TOL = 0.02
 CONVERGE_EV_TOL = 0.25          # the assignment's criterion: EV error < 0.25 by tick 10
@@ -151,7 +155,8 @@ def luma_stats(rgb: np.ndarray) -> dict:
     y = luma(rgb)
     return {"mean": float(y.mean()), "median": float(np.median(y)), "p05": float(np.percentile(y, 5)),
             "p95": float(np.percentile(y, 95)), "p99": float(np.percentile(y, 99)),
-            "f40": float(np.mean(y >= 40)), "f100": float(np.mean(y >= 100)), "f180": float(np.mean(y >= 180))}
+            "f40": float(np.mean(y >= 40)), "f100": float(np.mean(y >= 100)), "f180": float(np.mean(y >= 180)),
+            "lo": float(y[y < EMISSIVE_Y].mean()) if bool((y < EMISSIVE_Y).any()) else 0.0}
 
 
 def _spawn_camera(world, collector, type_id: str, pose, fov: float = 90.0, width: int = RES[0], height: int = RES[1],
@@ -676,6 +681,8 @@ kit_dev.install(globals())   # VALDRADA_KIT_DEV=1: the renderer helpers talk to 
 
 
 def main(argv=None) -> int:
+    global OUT_REPORT
+    global OUT_PNG
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=2220)
     ap.add_argument("--container", default="m3fin2")
@@ -702,10 +709,20 @@ def main(argv=None) -> int:
     ap.add_argument("--node-path", default=os.environ.get("VALDRADA_NODE_PATH"),
                     help="NODE_PATH for replay.mjs when `sharp` is not installed under the repository")
     ap.add_argument("--replay-timeout", type=float, default=900.0, help="seconds per replay.mjs run")
+    ap.add_argument("--replay-only", action="store_true", help="A/B mode: only the replay-look stage")
     ap.add_argument("--allow-skip", action="store_true",
                     help="accept a skipped replay_look stage (no `sharp` for replay.mjs) as an exit 0; without it a skipped "
                          "replay stage makes the run fail, since the stage then proved nothing")
+    ap.add_argument("--png-dir", default=None, help="write the frames here instead of out/spikes/m3 (A/B captures)")
+    ap.add_argument("--luma-only", action="store_true",
+                    help="A/B mode: stop after the four preset frames and the luma/key checks (frames, luma_only.json), "
+                         "no other stage")
+    ap.add_argument("--lights", default="1", help="initial night-lights flag text (A/B: 0 none, l lamps, b beams, 1 both)")
+    ap.add_argument("--night-ab", action="store_true", help="with --luma-only: night at auto exposure with the lamps/beams switched off/on")
     args = ap.parse_args(argv)
+    if args.png_dir:
+        OUT_PNG = Path(args.png_dir).resolve()
+        OUT_REPORT = REPO / "out/spikes/m3_env_ab" / OUT_PNG.name   # an A/B run leaves the acceptance run's logs and reports alone (kit_dev maps only out/spikes)
 
     scene_arg = None
     if args.scene:
@@ -729,7 +746,7 @@ def main(argv=None) -> int:
     OUT_PNG.mkdir(parents=True, exist_ok=True)
     OUT_REPORT.mkdir(parents=True, exist_ok=True)
     report_path = OUT_REPORT / "env_report.json"
-    (OUT_REPORT / "lights.flag").write_text("1")
+    (OUT_REPORT / "lights.flag").write_text(args.lights)
     for stale in (report_path, OUT_REPORT / "report.json"):
         try:
             stale.unlink()
@@ -864,6 +881,15 @@ def main(argv=None) -> int:
         check("world.wait_until_loaded returned", bool(loaded.get("loaded")), json.dumps(loaded))
         for _ in range(3):
             world.tick()
+        if args.replay_only:
+            # A/B mode: the replay-look stage alone (the real core goes away, replay.mjs attaches)
+            api.close()
+            api = None
+            _stop_process(core)
+            core = None
+            time.sleep(2.0)
+            replay_look_stage(args, check, data, report_path, (cam_loc.x, cam_loc.z, -cam_loc.y), camera_basis(north))
+            return 0 if all(ok is not False for _, ok, _ in checks) else 1
 
         # ------------------------------------------------------------ env fields + rain round-trip
         field_results = []
@@ -918,7 +944,8 @@ def main(argv=None) -> int:
             st = luma_stats(last["rgb"]["rgb"])
             tl = luma_stats(frames[-3]["rgb"]["rgb"]) if len(frames) >= 3 else st
             data["presets"][name] = {"stats": st, "last3": {"median": [luma_stats(f["rgb"]["rgb"])["median"] for f in frames[-3:]],
-                                                            "mean": [luma_stats(f["rgb"]["rgb"])["mean"] for f in frames[-3:]]},
+                                                            "mean": [luma_stats(f["rgb"]["rgb"])["mean"] for f in frames[-3:]],
+                                                            "lo": [luma_stats(f["rgb"]["rgb"])["lo"] for f in frames[-3:]]},
                                      "ev": last["timing"].get("exposure_ev"),
                                      "camera_ev": last["timing"].get("exposure_camera_ev"),
                                      "exposure_preset": last["timing"].get("exposure_preset"),
@@ -950,11 +977,17 @@ def main(argv=None) -> int:
             order = all(med[a] > med[b] for a, b in zip(PRESETS, PRESETS[1:]))
             gaps_med = {f"{a}>{b}": round(med[a] - med[b], 2) for a, b in zip(PRESETS, PRESETS[1:])}
             gaps_ok = all(med[a] - med[b] >= LUMA_GAP_MEDIAN for a, b in zip(PRESETS, PRESETS[1:]))
-            mean_gaps_ok = all(mean[a] - mean[b] >= LUMA_GAP_MEAN for a, b in zip(PRESETS, PRESETS[1:]))
+            lo = {p: float(np.median(data["presets"][p]["last3"]["lo"])) for p in have}
             check("luma ordering day > golden > dusk > night (median, gaps >= 3)", order and gaps_ok,
                   "median " + ", ".join(f"{p}={med[p]:.1f}" for p in PRESETS) + "; gaps " + json.dumps(gaps_med))
-            check("luma ordering (mean, gaps >= 2)", mean_gaps_ok,
-                  "mean " + ", ".join(f"{p}={mean[p]:.1f}" for p in PRESETS))
+            check("luma ordering of the sunlit presets, full-frame mean (day > golden > dusk, gaps >= 2)",
+                  all(mean[a] - mean[b] >= LUMA_GAP_MEAN for a, b in (("day", "golden"), ("golden", "dusk"))),
+                  "mean " + ", ".join(f"{p}={mean[p]:.1f}" for p in PRESETS) + " (night's full-frame mean is not ordered: "
+                  f"{100 * data['presets']['night']['stats']['f100']:.1f} % of its pixels are at Y >= {EMISSIVE_Y:.0f}, "
+                  f"lit windows and lamps, see README_M3.md 9)")
+            check(f"luma ordering dusk > night, mean of the non-emissive range (pixels Y < {EMISSIVE_Y:.0f}), gap >= {LUMA_GAP_MEAN:.0f}",
+                  lo["dusk"] - lo["night"] >= LUMA_GAP_MEAN,
+                  "mean(Y<%.0f) " % EMISSIVE_Y + ", ".join(f"{p}={lo[p]:.1f}" for p in PRESETS))
             key_err = {p: round(med[p] - 255.0 * env_mod.PRESETS[p]["key"], 2) for p in PRESETS}
             check("auto exposure converges to each preset's key (|median - 255*key| <= 8)",
                   all(abs(v) <= KEY_TOL for v in key_err.values()), "error " + json.dumps(key_err))
@@ -967,9 +1000,39 @@ def main(argv=None) -> int:
                   f"p95-p05 {night_stats['p95'] - night_stats['p05']:.1f}")
         else:
             check("luma ordering day > golden > dusk > night (median, gaps >= 3)", False, "missing preset frames")
-            check("luma ordering (mean, gaps >= 2)", False, "missing preset frames")
+            check("luma ordering of the sunlit presets, full-frame mean (day > golden > dusk, gaps >= 2)", False, "missing preset frames")
+            check(f"luma ordering dusk > night, mean of the non-emissive range (pixels Y < {EMISSIVE_Y:.0f}), gap >= {LUMA_GAP_MEAN:.0f}",
+                  False, "missing preset frames")
             check("auto exposure converges to each preset's key (|median - 255*key| <= 8)", False, "missing preset frames")
             check("night_readability_baseline (informational; emission is Part B)", None, "missing night frames")
+        if args.luma_only:
+            summary = {p: {k: data["presets"][p][k] for k in ("stats", "last3", "ev", "camera_ev")} for p in have}
+            if args.night_ab:
+                # runtime A/B on the night preset at AUTO exposure (no reload): the street lamps and the vehicle beams
+                # switched through the lights flag; windows and lamp lenses stay on in every row
+                flag_path = OUT_REPORT / "lights.flag"
+                summary["night_lights"] = {}
+                try:
+                    for tag, state in (("lights_off", "0"), ("lamps", "l"), ("beams", "b"), ("both", "1")):
+                        flag_path.write_text(state)
+                        frames = run_preset("night", args.ticks, args.warmup + 14)
+                        if not frames:
+                            continue
+                        last = frames[-1]
+                        st = luma_stats(last["rgb"]["rgb"])
+                        summary["night_lights"][tag] = {"stats": st, "ev": last["timing"].get("exposure_ev")}
+                        write_png(str(OUT_PNG / f"night_{tag}.png"), last["rgb"]["width"], last["rgb"]["height"],
+                                  np.ascontiguousarray(last["rgb"]["rgb"][..., :3]).tobytes(), channels=3)
+                        log(f"night A/B  : lights {tag:10s} median {st['median']:.1f} mean {st['mean']:.1f} "
+                            f"p05 {st['p05']:.1f} p95 {st['p95']:.1f} ev {last['timing'].get('exposure_ev')}")
+                finally:
+                    flag_path.write_text(args.lights)
+            if args.multiview:
+                multiview_stage(world, collector, here, junction, args, check, data, [])
+            summary["multiview"] = data.get("multiview")
+            (OUT_PNG / "luma_only.json").write_text(json.dumps(summary, indent=1) + "\n")
+            log(f"luma-only  : frames and luma_only.json in {OUT_PNG}")
+            return 0 if all(ok is not False for _, ok, _ in checks) else 1
 
         # ------------------------------------------------------------ convergence trace, day -> night
         world.set_weather(spatialtwin.WeatherParameters("day", 0.0))

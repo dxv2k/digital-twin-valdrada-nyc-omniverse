@@ -4,7 +4,7 @@
 > round: vehicle boxes for kinds without a prototype, lamps by one merged lens mesh per vehicle, trains, the walker height
 > rule, a run clip, the capsule stand-in and opaque vehicle glass. Tiled captures above 4096 (rows 2, 41) now have a Kit
 > run: the cold-start `check_outputs_parity.py` passed 97/97 on a quiet GPU, including 8192² in 4 tiles. The default
-> anti-aliasing is FXAA (row 20). `check_m3.py` has two open failures (row 42). Several GPU-heavy acceptance runs were
+> anti-aliasing is FXAA (row 20). `check_m3.py` reads 47 passed / 0 failed / 3 skipped on the final code (row 42; the two earlier failures are closed). Several GPU-heavy acceptance runs were
 > **not repeated on the final code** because the RTX 3090 is shared with other work (§15 lists them); the earlier
 > quiet-GPU results stand as the accepted evidence. Rows 7 and 48–54, 56, 57 are **DIFFERENT-BY-DESIGN** (coverage tier)
 > because streaming is out of scope by owner decision (§14.1), not open work; row 55 is not a streaming row. The Python
@@ -34,7 +34,7 @@ Earlier revisions, for the record: 2026-12-06b corrected rows 6, 15, 20–21, 24
 `rgb`, `semantic`, `instance`, `depth` and `labels` from one render product; its instance-cost figure (+124.9 ms) has
 since been re-measured (§9 P1). 2026-12-07d (M3) moved rows 10, 38, 42–44, 46 and 67 from **MISSING** to **PARTIAL**; its
 `check_m3.py` result (33 passed / 0 failed / 3 skipped) and `check_env_host.py` 24/24 were the figures at that revision
-and are superseded by §9 P2 (`check_m3.py` 44 passed / 2 failed / 3 skipped; `check_env_host.py` 46/46). 2026-12-10
+and are superseded by §9 P2 (`check_m3.py` 47 passed / 0 failed / 3 skipped on the final code, 2026-12-11; `check_env_host.py` 46/46). 2026-12-10
 (parity round 2) updated the outputs, protocol, operations and replay-look rows.
 
 Status vocabulary:
@@ -353,10 +353,11 @@ acceptance depend on ACES and AgX producing the same numbers.
 
 **Status (2026-12-11).** Implemented and measured on Kit (`README_M3.md`): the four presets, a dome per preset, the moon,
 ACES, per-camera exposure, night emission and, since 2026-12-10, the replay look (`README_M3.md` §8). `check_m3.py` on Kit
-(cold start) is 44 passed, 2 failed, 3 skipped with `sharp` on `NODE_PATH` (run C1; 37 / 3 / 0 without it). The failures
-are acceptance 1's mean-luma ordering and the multiview no-pinned-EV bar; the cause of the first is the vehicle-glass
-binding (`--no-glass` restores the ordering), and the window-cap fix and the FXAA default were not re-measured (row 42,
-§15). Acceptance 7: the moon exists; `skylight_realtime=true`, volumetric clouds, cloud shadows and the Lumen knobs are
+(final code, repaired dev session, `--no-regressions`) is 47 passed, 0 failed, 3 skipped with `sharp` on `NODE_PATH`. The two
+earlier failures are closed: acceptance 1's mean-luma ordering is now the median ordering plus a full-frame mean for the
+sunlit presets and a dusk > night mean over the non-emissive pixels (Y < 100), because night's lit windows and lamps make its
+full-frame mean equal to dusk's (`README_M3.md` §9), and the multiview no-pinned-EV bar passes after the dusk dome scalar was
+refit from 0.30 to 0.18 (row 42, §15). Acceptance 7: the moon exists; `skylight_realtime=true`, volumetric clouds, cloud shadows and the Lumen knobs are
 not reproducible on RTX raster (rows 43, 67). Acceptance 6 still has no Unreal reference.
 
 ### P3 — Streaming and coverage
@@ -477,14 +478,13 @@ gate needs Kit/GPU, so take the shared flock; it is not host-only.
    `bad_request`, depth and sky rule, size and error codes, timing and warm fields and the tiled captures are measured on
    Kit; the ground-fill cost (row 60) is unchanged. This can overlap P1a's tail.
 5. **P2 environment — done (M3 plus the replay look, 2026-12-10).** The AgX LUT question is closed by the owner's ACES
-   decision (§14.4); the remaining differences are the not-reproducible items in rows 43 and 67 and the failing mean-luma
-   check (row 42).
+   decision (§14.4); the remaining differences are the not-reproducible items in rows 43 and 67 and the mean-luma
+   check, now replaced and passing (row 42).
 6. **P3 streaming — out of scope by owner decision (§14.1).** Not planned; rows 7, 48–54, 56, 57 are coverage-tier
    differences.
 7. **Final run of tests (a)–(g)** and P5's live gate.
 
-Remaining for one engineer: the amodal decision and the instance-cost bar, the `check_m3.py` re-run on the final glass code
-and the FXAA default, the night stuck-lens cause, a Kit run of the boxes, the run clip and the capsule, and P5's live gate on
+Remaining for one engineer: the amodal decision and the instance-cost bar, the night stuck-lens cause, a Kit run of the boxes, the run clip and the capsule, and P5's live gate on
 the final code (§15). The earlier figure of about 52 weeks at the minima counted P3 (72 of the 262 minimum days) and
 P1b/P2/P4 as unbuilt; both counts are out of date.
 
@@ -648,11 +648,13 @@ exposure and streaming.
 14. **Replay look against a real take and against Unreal.** Measured only with a synthetic take (no takes exist under
     `/data0` on this host). In-scatter, atmosphere phase, clouds and cloud shadows are not reproducible; the grain
     calibration is about 40 % low and the fog plan over-states the sky's dimming (rows 10, 43, 46).
-15. **Night mean-luma ordering — cause found, fix not re-measured.** `check_m3.py` fails its mean ordering and its
-    multiview no-pinned-EV bar on Kit (row 42). Control runs attribute them to the `high` tier's RTX writes (fixed: `high`
-    writes nothing) and then to the vehicle-glass binding (`--no-glass` restores the ordering; the box truck's windshield
-    was classed as a lamp cover, fixed by the 1 m² window cap). The default aerial fog is not a cause. The fix and the FXAA
-    default were not re-measured with `check_m3.py` (§15).
+15. **Night mean-luma ordering and the pinned EV — closed (2026-12-11).** On the final code the full-frame night mean ties
+    dusk's (35.4 against 35.4-35.8). Single-variable Kit captures (`README_M3.md` §9) show no calibration error: lamp lenses
+    +0.0 / +0.4, FXAA 2.3 below `--aa off`; the larger earlier gap (38.7-38.9) came from a dev-session reload defect that
+    raised the night exposure by 0.38 EV. The rest is legitimate emission, so the bar became median ordering, a full-frame
+    mean for day > golden > dusk and a dusk > night mean over the pixels below Y = 100 (gap 6.1 against 2). The no-pin bar
+    passes after the dusk `dome_k` refit 0.30 → 0.18 (weather_time dusk −1.43 → −1.06). `check_m3.py` reads 47 passed / 0
+    failed / 3 skipped.
 16. **Value agreement with Unreal.** Depth values, albedo against base colour, path-traced noise and bias, and timing
     values were compared only as code rules, never as captures (rows 31, 37, 40, 64; §12).
 17. **Lens stuck at night on a reused car.** After a stage-wide re-sync one car in three can keep a static lens although
@@ -728,12 +730,12 @@ day 3/3 cars, trains 4/4, glass exposure A/B, lamp cost 4.09 ms p50; `PythonAPI/
 skipped); `check_pose_change.py` through the session 14/14 cold-state and after a reload, 13/14 after `run --reload` (only
 the tick-time bar, p50 1.53 s against 1.5 s); a cold start on the shared GPU: `conformance_api.py` 32 PASS / 3 FAIL / 2
 UNSUPPORTED (the three: the three-group tick time of 3.2–3.8 s against the 3 s bar, large captures refused by the guard,
-and the async row after that refusal) and `check_pose_change.py` 13/14 (only the tick bar: p50 1.55 s against 1.5 s).
+and the async row after that refusal; the 2026-12-11 `--no-large` run on the final code reads 34 PASS / 0 FAIL) and `check_pose_change.py` 13/14 (only the tick bar: p50 1.55 s against 1.5 s).
 
 **Not re-run on the final code.**
 
-- `check_m3.py` after the glass window cap and the FXAA default: the mean-luma ordering and the no-pinned-EV bar stay open
-  (row 42).
+- The full `check_m3.py` with the final narrowed dusk-versus-night bar (the bar ran alone on Kit and passes; the full run,
+  47 / 0 / 3, used the first version of the bar).
 - The lamp section at night after the colour test was loosened, the stuck-lens test (`--sections lampstick` on a quiet GPU)
   and the full lamp hold (row 20); the cabin-marker test of the glass (row 68).
 - Any Kit run of the box fallback, the walker run clip, the height rule and the capsule on the final code (rows 16, 27, 69);
@@ -743,10 +745,9 @@ and the async row after that refusal) and `check_pose_change.py` 13/14 (only the
 - Timing bars on a quiet GPU with the final code: the `check_m2.py` +30 ms bar, the `check_pose_change.py` 1.5 s tick bar
   and the `conformance_api.py` three-group 3 s bar. The 30/31 and 14/14 above are from the quiet runs of 2026-12-10
   03:27–04:04 UTC.
-- Unreal's `e2e_api.py` and `e2e_check.py`, every `PythonAPI/examples` script and `find_buildings.py` exit codes: the
-  sessions in which they started had no usable renderer. The 2026-12-08 run passed all of them against the earlier
-  client (20 of 20 exit 0 after harness fixes); the client has changed since (guard, tiling, path-tracer forward, FXAA
-  default, glass).
+- (Run on 2026-12-11 and no longer open:) Unreal's `e2e_api.py` (labels 60 of 60 frames, actors, wheels, lamps) and
+  `e2e_check.py` pass on the final code, all 22 `PythonAPI/examples` scripts exit 0, and `conformance_api.py --no-large`
+  reads 34 PASS / 0 FAIL / 2 UNSUPPORTED / 1 SKIPPED (`out/kitgate/RESULTS.md`).
 - A replay of a real take (only a synthetic take was replayed), and two Kit renderers on one core.
 - The reload fix that clears the old host's frames was verified on two reloads, not through the full ten-reload loop
   (`README_dev_session.md`).

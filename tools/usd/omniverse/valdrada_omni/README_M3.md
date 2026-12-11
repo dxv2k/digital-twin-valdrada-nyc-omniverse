@@ -35,7 +35,7 @@ calibration they gave.
 |---|---|---|---|---|---|---|---|---|---|
 | day | 0.00 | 42 / 128 | 945.6 | (1.00,0.97,0.93) | `partly_cloudy_clamped.exr` | 1500 | 0.0000 | 0.15 | −2 … +3 |
 | golden | 0.05 | 15 / 205 | 941.0 | (1.00,0.86,0.70) | `golden_clamped.exr` | 1500 × 0.25 | 0.3120 | 0.13 | −2 … +2.5 |
-| dusk | 0.55 | −3 / 262 | 0.0 (hidden) | (1.00,0.97,0.93) | `dusk_clamped.exr` | 1500 × 0.30 | 0.4854 | 0.09 | −1.5 … +2 |
+| dusk | 0.55 | −3 / 262 | 0.0 (hidden) | (1.00,0.97,0.93) | `dusk_clamped.exr` | 1500 × 0.18 | 0.4854 | 0.09 | −1.5 … +2 |
 | night | 1.00 | −14 / 280 | 0.0 (hidden) | (1.00,0.97,0.93) | `night_glow.exr` | 1500 | 0.6344 | 0.06 | −1 … +1.5 |
 
 The sun is `/Sun` (`UsdLux.DistantLight`, `exposure = 0`, `angle = 0.53°`, linear colour,
@@ -47,9 +47,9 @@ Tone mapping stays ACES (`/rtx/post/tonemap/op = 6`, the Kit 106.5 default).
 **Dome scalar `dome_k` (deviation from the spec's flat 1500).** The golden/dusk domes at 1500 could not reach their
 keys inside the spec's EV clamps (the dusk median stayed at 36 at its −1.5 EV floor, golden sat 6 above its key at the
 −2 floor): Unreal's sky-light/aerial terms that darken those presets have no Kit counterpart, so each preset row
-carries a measured scalar on the dome radiance (`env.PRESETS[..]["dome_k"]`: day 1, golden 0.25, dusk 0.30, night 1).
+carries a measured scalar on the dome radiance (`env.PRESETS[..]["dome_k"]`: day 1, golden 0.25, dusk 0.18, night 1).
 The first values (0.7 / 0.55) were fitted on one view; the current ones on four views, with the dusk EV floor kept at
-Unreal's −1.5 because no view is pinned any more (section 8.1). The sun, EV clamps and keys are untouched.
+Unreal's −1.5 because no view is pinned any more (sections 8.1, 9.3). The sun, EV clamps and keys are untouched.
 
 ### 1.3 Four domes
 
@@ -289,7 +289,7 @@ manual exposure outside day; pathtrace groups; long-run memory; the host-memory 
 * **Cut warm-metering is 4 passes, not Unreal's 16 frames** (`WARM_PASSES`, > 3 m or > 10° or a new group; each pass is one
   capture step, so a cut costs up to 4 extra steps). The first delivered frame after a cut is therefore warm-metered but
   may not be fully converged for a large error; `exposure_cut` and `exposure_warm_passes` are in the timing block.
-* **Golden/dusk dome scalar 0.25 / 0.30** (fitted on four views, 8.1).
+* **Golden/dusk dome scalar 0.25 / 0.18** (fitted on four views, 8.1, 9.3).
 * **Emission gains are Kit calibrations, not browser candela**: `LAMP_GAIN = 500`, `BEAM_GAIN = 2000` (recalibrated after
   the beam origin moved to the bumper: +51 luma at 8000), `WINDOW_GAIN = 0.4`, all linear in `N`. The browser's
   `lampBounceK`, per-fixture ranges, head halos and per-vehicle lens scaling are not ported.
@@ -373,7 +373,13 @@ it is not needed). Before (F3, `out/spikes/f1fix/f3_meter.json`, k 0.7/0.55) vs 
 
 (keys 33.2 / 23.0; "before" = the F3 table below and section 7, k 0.7 / 0.55; "after" = `check_m3 --multiview`, Kit, final
 k 0.25 / 0.30, run 2.) The dusk ordering below golden now holds on every view (weather_time was 33.8 vs 34.2), every
-median is within 2.5 of its key and the closest metered EV to a clamp is weather_time dusk at -1.28 (0.22 above the -1.5 floor).
+median is within 2.5 of its key and the closest metered EV to a clamp was weather_time dusk at -1.28 (0.22 above the -1.5 floor).
+
+**Refit of dusk to 0.18 (2026-12-11, dev session, section 9.3).** The same four views re-measured on the clean dev session
+put weather_time dusk at -1.43 with k 0.30 (0.07 above the floor: the `check_m3` no-pin bar FAILED, as it did at -1.30 in the
+previous gate run), -1.24 at 0.24 and -1.07 at 0.18. 0.18 is the shipped value: the closest metered EV to a clamp is now 0.43
+EV (weather_time dusk -1.07 and weather_time golden -1.06 against -2), every median is within 2.5 of its key and the dusk
+median ordering holds on all four views.
 
 ### 8.2 Film grade, vignette, grain (rows 10, 46)
 
@@ -452,7 +458,8 @@ cause (`--no-default-aerial`: night mean 34.8, the same as the failing 35.0). Th
 binding of `pools.py` (parity row 68) was lighting the day frame's lit surfaces about 0.22 EV more (the boxtruck's windshield was classed as a
 lamp cover and cut out); its fix was landed by the pools' owner after these runs and has **not** been re-measured on Kit. The multiview bar
 "no EV within 0.2 EV of its clamp" also fails in the same runs (`weather_time` dusk EV -1.32 against the -1.5 clamp) and is open with the mean
-ordering. `check_m3` now skips the replay stage with a reason when `sharp` is not resolvable.
+ordering. `check_m3` now skips the replay stage with a reason when `sharp` is not resolvable. **Both open failures are closed in
+section 9** (the mean ordering replaced by an emission-aware invariant, dusk `dome_k` 0.30 -> 0.18).
 
 ### 8.5 Not reproducible / unchanged
 
@@ -461,3 +468,95 @@ and no cheap route to a moving sun gobo on a `DistantLight` (no shaping texture 
 reproduced. Lumen final-gather/reflection overrides (row 67) have no RTX raster counterpart. The night dome file is channel
 swapped by `sky_presets.py` (its glow is written RGB into `cv2.imwrite`, so Kit sees the horizon bluish, not warm): not
 changed here (not an owned file).
+
+## 9. Closing the mean ordering and the pinned EV (2026-12-11, `out/kitgate/M3Close/`)
+
+Both failures that were still open on the final code (8.4) are closed. Every number below is a `check_m3.py --luma-only` run
+(avenue view, 4 presets, 1280x720, auto exposure, one variable per run, frames and `luma_only.json` per variant in
+`out/kitgate/M3Close/<variant>/`, driver `ab_night.sh`, summary `summary.txt`). The shared GPU gave night means within +-0.4
+between two identical runs (a1 / a8).
+
+### 9.1 What raised the night mean
+
+| variant (one change against the default, fxaa, glass on) | day | golden | dusk | night mean | night EV |
+|---|---|---|---|---|---|
+| default (a1) | 62.0 | 51.8 | 35.4 | **35.4** | +0.13 |
+| default again (a8) | 62.5 | 51.4 | 35.8 | 35.5 | +0.13 |
+| `--aa off` (a2) | 62.4 | 51.6 | 36.4 | 37.7 | +0.25 |
+| `--aa dlss` (a3) | 61.5 | 49.5 | 34.6 | 34.3 | +0.02 |
+| `--no-glass` (a4) | 63.5 | 52.1 | 36.3 | 34.0 | -0.01 |
+| street / tile lamp-lens emission off (a6, `night.py` overlay) | 63.1 | 49.6 | 35.6 | 35.5 | +0.13 |
+| vehicle lamp-lens emission off (a7, `writers.py` overlay) | 62.5 | 50.5 | 35.8 | 35.9 | +0.15 |
+| default on the dev session **before** the reload fix (first attempt, 10:24 UTC) | 65.1 | 55.3 | 36.6 | **38.7** | +0.51 |
+
+* **The ~+5 was mostly a measuring defect.** The runs that read night 38.7-38.9 were dev-session runs after a reload, which
+  deleted six rtx keys (the `high` tier's unset AO/GI keys; fixed in 547b98b). The same code and flags on the repaired
+  session read 35.4 at the same median (15.3-15.6): the meter needed +0.51 EV instead of +0.13, and every emissive pixel
+  (windows, lamps) rose by the 0.38 EV difference. That is +3.3 of the +5.
+* **Not the visible lit lamp lenses:** street/tile lens off 35.5 (0.0), vehicle lens off 35.9 (+0.4, inside the repeat
+  noise). **Not FXAA:** FXAA reads 2.3 *below* `aa off` and 1.1 above DLSS. The vehicle glass moves it -1.4 (`--no-glass`),
+  the opposite sign. No single variable moves the clean number by more than 2.3, and none of them is a calibration error.
+* The rest (35.4 against the old 30.9-33.5) is the sum of the code that landed since (lit lenses, glass, FXAA, dome refit)
+  and the GPU's run-to-run noise; it was not split further.
+* The night frame's emissive content is the legitimate one Unreal shows. Night, auto exposure, street lamps / beams switched by
+  the lights flag (a1): lights off mean 32.7 at the +1.5 EV clamp (median 13.3, below the 15.3 key), lamps only 38.3, beams only
+  32.7, both 37.6. 10.1-10.4 % of night pixels are at Y >= 100 (dusk 7.4-7.7 %) and they carry 14.3 of night's 34.9 mean
+  (dusk 8.4 of 34.9, PNG-derived).
+
+Dusk's full-frame mean (35.4-35.8) and night's (35.4-35.5) are therefore tied on a clean run, and any gap bar between them
+measures how much emission a frame has, not whether night is darker.
+
+### 9.2 The replacement invariant
+
+`luma ordering (mean, gaps >= 2)` is replaced by two checks, plus the unchanged median ordering (gaps >= 3, now
+39.3 / 35.7 / 22.9 / 16.3), so every adjacent pair is still ordered by something that can fail:
+
+* **Sunlit presets, full-frame mean: day > golden and golden > dusk, gaps >= 2** (measured 62.0 / 51.9 / 35.8: gaps 10 and 16).
+* **dusk > night in the mean of the non-emissive range, the pixels below Y = 100, gap >= 2** (`EMISSIVE_Y` in `check_m3.py`;
+  `conformance_api.py` uses the same two bars). Measured on the seven A/B variants, dusk / night 28.3-29.2 / 22.8-23.7: the
+  gap is 4.5-6.4 (a1 / a8 repeat 5.6 / 6.0, so the noise is <= 0.5), against -0.1 for the full-frame mean in the clean run.
+  The final runs read 30.2 / 24.1 and 29.5 / 24.2 (gap 6.1, 5.3). Pixels at Y >= 100 are 10-11 % of night's frame (lit windows,
+  lamp-lit surfaces, lamp glare) and carry 14 of its ~35 mean, so cutting them leaves the part of the image that the preset's
+  *illumination* sets. The cut was chosen on the seven variants: at cuts 128 and 150 the golden-dusk gap is -0.4 and 0.3 and at 180
+  night keeps more of its emissive pixels (gaps 2.6-5.1), so 100 is the cut that removes them. I did not use the low-cut mean
+  for golden-dusk: that gap is only 1.6-2.9 there (the median already orders them by 12.8). The bar fails if night's dim
+  pixels come within 2 of dusk's (e.g. a night dome or lamp gain that fills the dark areas). The full-frame night mean is
+  reported in the check's detail with its share of pixels at Y >= 100, and not asserted.
+
+### 9.3 Dusk near its EV floor
+
+weather_time dusk was the only view near a clamp. Re-measured on four views on the repaired session (`ab_dusk.sh`,
+`out/kitgate/M3Close/k30,k24,k18/`), metered EV (golden in brackets):
+
+| dusk `dome_k` | avenue | aerial | weather_time | avenue from above | closest to -1.5 |
+|---|---|---|---|---|---|
+| 0.30 | -0.85 (-0.29) | -0.66 (-0.54) | **-1.43** (-1.09) | -0.36 (-0.49) | 0.07 (FAILS the 0.2 bar) |
+| 0.24 | -0.63 | -0.43 | -1.24 | -0.08 | 0.26 |
+| **0.18** | -0.30 | -0.25 | **-1.06** | +0.18 | 0.44 |
+
+-1.43 (and -1.30 / -1.32 in earlier runs) is the correct *metered* value on this view at 0.30: the low weather_time camera sees
+mostly the dusk sky, so the key (median 23) needs the dome darker than the clamp allows. Moving the margin would only hide
+it; the dome scalar was refit instead (**dusk 0.30 -> 0.18**, `env.PRESETS`). At 0.18 the medians stay within 2.5 of their
+keys on all views, the dusk median ordering holds on all four views (gaps >= 3), and the final runs read the closest EV to a
+clamp at 0.44 (weather_time dusk -1.06). The 0.2 margin is unchanged.
+
+### 9.4 Final numbers (final code, dev session, Kit, `--no-regressions`)
+
+Run 2 (`check_m3_final2.log`, with the first version of the replacement bar, the Y<100 mean ordered across all four presets at
+gap >= 1.5; the golden-dusk gap of that version was only 1.6-1.8, so the shipped bar keeps only dusk > night at gap >= 2): **47 passed,
+0 failed, 3 skipped (51 checks)**; the skips are the two nested regressions and
+the tick-vs-M2 line. The shipped bars were then run alone on Kit (`--luma-only --night-ab`, `check_m3_final_bar.log`): median
+39.4 / 33.6 / 22.8 / 16.3, full-frame mean 62.5 / 49.7 / 35.9 (night 37.3), Y<100 mean dusk 30.2 > night 24.1, all three ordering
+checks PASS; the full check with the shipped bars was not re-run end to end (about 50 min of Kit).
+Run 2 presets (median / mean / EV): day 39.3 / 62.0 / +0.55, golden 35.7 / 51.9 / -0.29, dusk 22.8 / 35.7 /
+-0.33, night 16.2 / 37.1 / +0.24; mean of Y < 100: 35.3 / 32.0 / 30.2 / 24.1; lamp A/B +29.4 luma pavement within 14 m, road
++4.3, beams +14.8 / +6.8 / +3.0 luma (the earlier 0-gain rows were the dev-session flag mapping, fixed in `kit_dev.py`); preset
+switch p50 142 / max 165 ms, emission switch p50 132 / p95 154 ms; replay look 10/10. Run 1 of the same code
+(`check_m3_final_run1.log`) read 46 passed / 1 failed: `replay_look: film.Grain` added 0.0033 against 0.0081 calibrated (bar
+0.5-2x). It is not reproduced: the replay stage alone passes three times (0.0117 fxaa, 0.0119 aa off, 0.0121 fxaa again,
+`replay_r*.log`) and run 2 passed at 0.0115; the cause of that single low reading is unknown (R1's frame noise, 0.0090, was
+the same as R0's 0.0084, i.e. no grain showed). It is reported, not attributed to GPU contention.
+
+Conformance on the same session (`conformance_api_final.log`, frames in `conf_matrix/`): **34 PASS, 0 FAIL, 2 UNSUPPORTED
+(expected), 1 SKIPPED** of 37 surfaces (the earlier 4 FAILs, luma 0.0, were the black-raster session defect, not the harness).
+Aerial preset luma day / golden / dusk / night: median 38 / 32 / 23 / 16, mean of Y < 100 37.3 / 34.0 / 29.8 / 24.4.

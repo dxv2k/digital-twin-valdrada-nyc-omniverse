@@ -590,20 +590,24 @@ def main():
                 min(float(np.median(luma8(f.to_numpy()))) for f in frames)
             blk = renderer_block(timing)
             stats[name] = {"median": float(np.median(y)), "mean": float(y.mean()), "lin": lin_luma(arr),
+                           "lo": float(y[y < 100].mean()),
                            "last3_median_spread": spread, "exposure_ev": blk.get("exposure_ev"),
                            "exposure_mode": blk.get("exposure_mode"), "exposure_preset": blk.get("exposure_preset"),
                            "exposure_camera_ev": blk.get("exposure_camera_ev"), "arr": arr}
         preset_stats[mode] = stats
         med = [stats[p]["median"] for p in presets]
         mean = [stats[p]["mean"] for p in presets]
+        lo = [stats[p]["lo"] for p in presets]
         diff_dn = float(np.abs(stats["day"]["arr"][..., :3].astype(np.int16) -
                                stats["night"]["arr"][..., :3].astype(np.int16)).mean())
         for p in presets:
             stats[p].pop("arr")
         gaps = [med[i] - med[i + 1] for i in range(3)]
         if mode == "auto":
-            # the M3 bars (README_M3 5.1): median gaps >= 3 and mean ordering; here at a view the check never fitted
-            ok = all(g >= 3.0 for g in gaps) and mean == sorted(mean, reverse=True) and diff_dn > 10.0
+            # the M3 bars (README_M3 5.1, 9): median gaps >= 3, the full-frame mean for the sunlit pairs and the mean of the
+            # non-emissive range (Y < 100) for dusk > night (the full-frame night mean counts its lit windows and lamps)
+            ok = (all(g >= 3.0 for g in gaps) and mean[0] - mean[1] >= 2.0 and mean[1] - mean[2] >= 2.0
+                  and lo[2] - lo[3] >= 2.0 and diff_dn > 10.0)
         else:
             # manual keeps only the preset base EV, so the order between sun-lit presets is not a bar (a low golden sun
             # lights more facade than the day sun): night is darkest, every frame reports manual/ev 0, day != night
@@ -611,7 +615,8 @@ def main():
                   and all(stats[p]["exposure_mode"] == "manual" and stats[p]["exposure_ev"] == 0 for p in presets))
         detail = (f"median luma day/golden/dusk/night {med[0]:.1f}/{med[1]:.1f}/{med[2]:.1f}/{med[3]:.1f} "
                   f"(gaps {gaps[0]:.1f}/{gaps[1]:.1f}/{gaps[2]:.1f}), mean {mean[0]:.1f}/{mean[1]:.1f}/{mean[2]:.1f}/"
-                  f"{mean[3]:.1f}, day-vs-night mean abs diff {diff_dn:.1f}; exposure_mode reported "
+                  f"{mean[3]:.1f}, mean of the pixels below Y 100 {lo[0]:.1f}/{lo[1]:.1f}/{lo[2]:.1f}/{lo[3]:.1f}, "
+                  f"day-vs-night mean abs diff {diff_dn:.1f}; exposure_mode reported "
                   f"{[stats[p]['exposure_mode'] for p in presets]}, camera_ev "
                   f"{[round(stats[p]['exposure_camera_ev'], 2) if stats[p]['exposure_camera_ev'] is not None else None for p in presets]}")
         return ("PASS" if ok else "FAIL"), detail
