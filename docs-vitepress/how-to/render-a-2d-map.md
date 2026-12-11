@@ -9,7 +9,7 @@ Goal: write a PNG map of the streets and buildings round a point, with building 
 names on it, then go between world coordinates and pixels and look streets up by name.
 
 This needs **no renderer, no GPU and no third-party package**. The map is rasterised in pure Python from what the core
-answers: the road graph (`map.get_topology`), the junctions and the building footprints. A bare `node tools/core/serve.mjs`
+answers: the road graph (`map.get_road_segments`), the junctions and the building footprints. A bare `node tools/core/serve.mjs`
 is enough. It is beyond what the Unreal client offers, which has no top-down map render; here the picture comes from the
 core's data, so it looks the same with any renderer attached or none. Output below is pasted from a run on this checkout.
 
@@ -35,9 +35,9 @@ world = client.get_world()
 m = world.get_map()
 here = m.geolocation_to_location(40.80955, -73.95905)       # W 120th St & Amsterdam Ave
 
-print(len(m.get_topology()), "segments;", len(m.get_street_names()), "street names")
-for s in m.get_topology(here, 60.0):                          # the segments within 60 m of a point
-    print(f"{s.id:>4} {s.name:<14} {s.length:5.0f} m  {s.width:4.1f} m wide  {s.lanes} lanes{'  one-way' if s.oneway else ''}")
+print(len(m.get_road_segments()), "segments;", len(m.get_street_names()), "street names")
+for s in m.get_road_segments(here, 60.0):                          # the segments within 60 m of a point
+    print(f"{s.id:>4} {s.name or '-':<14} {s.length:5.0f} m  {s.width:4.1f} m wide  {s.lanes} lanes{'  one-way' if s.oneway else ''}")
 ```
 
 ```text
@@ -53,7 +53,8 @@ for s in m.get_topology(here, 60.0):                          # the segments wit
 ```
 
 A `RoadSegment` also has `polyline` (a `List[Location]`), `junction_a` / `junction_b` and `speed_limit`; the full list is in the
-[reference](/reference/python-api/map#road-graph). Its `id` is the `road_id` of the waypoints on it, so the street a car is on is a
+[reference](/reference/python-api/map#road-graph). On a one-way segment (`oneway`) cars always drive from the first polyline point to the
+last: the core turns round the ones its traffic model runs the other way (`reversed`), so a route over the graph needs no second guess. Its `id` is the `road_id` of the waypoints on it, so the street a car is on is a
 lookup away, and the waypoint, the junction and the arm carry the name too:
 
 ```python
@@ -69,6 +70,21 @@ print(sorted({s.name for s in m.get_street("W 12? ST")}))
 AMSTERDAM AVE 104
 ['W 120 ST', 'W 121 ST', 'W 122 ST', 'W 123 ST', 'W 124 ST', 'W 125 ST', 'W 126 ST', 'W 127 ST', 'W 128 ST', 'W 129 ST']
 ```
+
+CARLA's own `get_topology()` is there too, as `(entry, exit)` waypoint pairs, one per lane direction of every segment (a two-way
+segment gives two):
+
+```python
+pairs = m.get_topology()
+entry, exit_ = pairs[0]
+print(len(pairs), entry.road_name, round(entry.s, 2), round(exit_.s, 2))
+```
+
+```text
+1050 W 120 ST 119.99 0
+```
+
+(road 1 is one-way and runs against its own `s`, so the pair enters at the road's far end.)
 
 Names are the city's centreline names, upper case and abbreviated (`AMSTERDAM AVE`, `W 120 ST`, `RIVERSIDE DR`), so a pattern
 has to match that spelling. `get_street` takes the building filters' pattern: a case-insensitive substring, or a whole-string
@@ -164,7 +180,7 @@ python PythonAPI/examples/render_map.py --port 2000 --out map.png [--radius 300]
 ```text
 759 road segments, 92 streets in the loaded graph
 nearest junction: AMSTERDAM AVE & W 120 ST at Location(x=1011.667, y=2910.333, z=3.371)
-rendered 1024x1024 px, 0.59 m/px, in 0.24 s
+rendered 1024x1024 px, 0.59 m/px, in 0.23 s
 wrote map.png
 legend (use):
   #d69669  elevator apartment building
@@ -182,8 +198,8 @@ W 120th & Amsterdam is pixel (512, 512); pixel (0, 0) is Location(x=724.125, y=3
   drawn for trees, parks as such, water or the terrain: the empty ground is the background colour.
 - Street names are placed along the longest segments that fit the text, at most twice per street, horizontally or turned to the
   street's direction, never upside down; a name that would overlap another is left out.
-- The call raises `ValueError` before sending anything for a `size` outside 16 to 8192, a `radius` that is not a finite number
-  above 0, or an unknown `color_by`.
+- The call raises `ValueError` before sending anything for a `size` outside 16 to 8192, a `radius` outside 1 to 50,000 m, a `center`
+  with a non-finite coordinate, or an unknown `color_by`.
 
-See also: [Python API: Map](/reference/python-api/map#2d-map), [How to find buildings](/how-to/query-buildings),
+See also: [Python API: Map](/reference/python-api/map#_2d-map), [How to find buildings](/how-to/query-buildings),
 [Wire protocol](/reference/wire-protocol#map-and-geo).

@@ -25,7 +25,7 @@ def main():
     world = spatialtwin.Client(a.host, a.port).get_world()
     m = world.get_map()
     here = m.geolocation_to_location(40.80955, -73.95905)                 # W 120th St & Amsterdam Ave
-    print(f"{len(m.get_topology())} road segments, {len(m.get_street_names())} streets in the loaded graph")
+    print(f"{len(m.get_road_segments())} road segments, {len(m.get_street_names())} streets in the loaded graph")
     j = m.get_junctions(here, 60.0)[0]                                    # nearest first
     print(f"nearest junction: {' & '.join(j.names)} at {j.location}")
 

@@ -230,7 +230,8 @@ renderer.
 Two measured facts constrain this path. All five outputs — RGB, depth, semantic, instance and the labels block — read
 one cached render product and one `step()`, so a capture's planes agree on the frame. A second full-rate render
 product costs +396 to +522 ms over the single product, which is why the client serves one sensor group per capture
-rather than several. Anti-aliasing is off: AA-on versus AA-off changed 0.38 % of pixels' class in a fixed-pose test,
+rather than several. These measurements are from M0 to M2, before FXAA became the renderer's default (`--aa fxaa`; see
+[Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer)): AA-on versus AA-off changed 0.38 % of pixels' class in a fixed-pose test,
 and two consecutive fixed-pose renders differ on 0.22 % of semantic pixels with TAA and 0.55 % with AA off. Labels are
 therefore compared with a silhouette tolerance; depth is never compared bitwise.
 

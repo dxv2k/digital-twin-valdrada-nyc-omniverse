@@ -104,7 +104,7 @@ once and cached. Actor state is a few kilobytes per tick: it is written as opini
   instances). Releasing `roof_structure` brings it to 47,368; releasing the ground meshes that the core re-classes
   brings it to 45,845. The removals are session-layer opinions; the exported files stay labelled.
 - **It creates the look.** Kit ignores the usd-core dome light, so the host creates its own `/Env` dome with the sky
-  EXR, sets the `/Sun` values and the RTX settings (ACES, AA off, DLSS off).
+  EXR, sets the `/Sun` values and the RTX settings (ACES, DLSS off, and FXAA by default; the M0 to M2 milestones ran with AA off).
 - **It writes the actors.** `pools.py` creates one Xform per pooled vehicle and `walker_pool.py` one SkelRoot per pooled
   walker, then `writers.py` writes translate/orient (or a Fabric local matrix), wheel spin/steer and lamp colours each
   tick. A removed actor is hidden, not deleted, so its prim can be reused.

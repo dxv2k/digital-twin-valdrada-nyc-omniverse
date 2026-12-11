@@ -48,6 +48,9 @@ first; if you want the reasoning behind a step, follow the links into [Explanati
 - [How to find buildings by name and use](/how-to/query-buildings) — hospitals, schools and police stations, the building
   nearest a point or under a depth pixel, and the same facts read back from a USD tile.
 
+- [How to render a 2D map of the streets and buildings](/how-to/render-a-2d-map) — the road graph by street name, and a
+  PNG map of footprints coloured by use, with street names and a legend; no renderer needed.
+
 ## Record data
 
 <div style="display:flex; gap:14px; flex-wrap:wrap; margin:10px 0 18px;">

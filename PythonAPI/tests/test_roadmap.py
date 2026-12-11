@@ -1,4 +1,4 @@
-"""Live test against a running core: the road graph (map.get_topology, Map.get_topology / get_street / get_street_names),
+"""Live test against a running core: the road graph (map.get_road_segments, Map.get_road_segments / get_street / get_street_names, CARLA's Map.get_topology),
 the street names on waypoints and junctions, and the 2D map render (Map.render_2d). Skipped unless VALDRADA_TEST_PORT
 names the port of a running server (VALDRADA_TEST_HOST, default 127.0.0.1). The headless core is enough: no renderer.
 
@@ -45,12 +45,12 @@ class RoadGraphTest(unittest.TestCase):
                                         int(PORT), timeout=60.0)
         cls.world = cls.client.get_world()
         cls.map = cls.world.get_map()
-        cls.segs = cls.map.get_topology()
+        cls.segs = cls.map.get_road_segments()
         cls.by_id = {s.id: s for s in cls.segs}
         cls.junctions = cls.map.get_junctions(START, 5000.0)
 
     def raw(self, **params):
-        return self.client._transport.call("map.get_topology", params)
+        return self.client._transport.call("map.get_road_segments", params)
 
     # ------------------------------------------------------------------ the graph
     def test_topology_is_the_loaded_graph(self):
@@ -65,7 +65,7 @@ class RoadGraphTest(unittest.TestCase):
             self.assertAlmostEqual(s.length, along, delta=1.0, msg=repr(s))
             self.assertGreater(s.width, 1.0)
             self.assertGreaterEqual(s.lanes, 1)
-            self.assertEqual(s.lanes_per_direction, s.lanes if s.oneway else max(1, s.lanes // 2))
+            self.assertTrue(1 <= s.lanes_per_direction <= s.lanes)
             self.assertIn(s.road_class, range(6))
             self.assertGreater(s.speed_limit, 0)
             self.assertTrue(s.node_a and s.node_b)
@@ -106,7 +106,7 @@ class RoadGraphTest(unittest.TestCase):
         self.assertGreaterEqual(giant / len(self.segs), 0.9)
 
     def test_center_and_radius_filter(self):
-        near = self.map.get_topology(START, 120.0)
+        near = self.map.get_road_segments(START, 120.0)
         self.assertTrue(0 < len(near) < len(self.segs))
         got = {s.id for s in near}
         for s in self.segs:
@@ -115,8 +115,8 @@ class RoadGraphTest(unittest.TestCase):
                 self.assertIn(s.id, got, f"{s} is {d:.1f} m away")
             elif d > 120.5:
                 self.assertNotIn(s.id, got, f"{s} is {d:.1f} m away")
-        self.assertEqual({s.id for s in self.map.get_topology(START)}, {s.id for s in self.map.get_topology(START, 150.0)})   # default 150 m
-        self.assertEqual(self.map.get_topology(Location(-50000, -50000), 10.0), [])
+        self.assertEqual({s.id for s in self.map.get_road_segments(START)}, {s.id for s in self.map.get_road_segments(START, 150.0)})   # default 150 m
+        self.assertEqual(self.map.get_road_segments(Location(-50000, -50000), 10.0), [])
 
     def test_geometry_false_leaves_the_polylines_out(self):
         r = self.raw(geometry=False)
@@ -179,14 +179,87 @@ class RoadGraphTest(unittest.TestCase):
         self.assertEqual(j.names, ["AMSTERDAM AVE", "W 120 ST"])
         self.assertLess(math.hypot(j.location.x - START.x, j.location.y - START.y), 40.0)
         known = set(self.map.get_street_names())
+        by_id_j = {j.id: j for j in self.junctions}
         for j in self.junctions:
             self.assertEqual(j.names, sorted(set(j.names)))
             self.assertEqual(j.names, sorted({a.road_name for a in j.arms if a.road_name}))
             self.assertTrue(set(j.names) <= known)
-            for s in self.segs:
-                if j.id in (s.junction_a, s.junction_b) and s.name:
-                    self.assertIn(s.name, j.names, f"{s} ends at {j}")
-                    break
+        for s in self.segs:
+            for jid in (s.junction_a, s.junction_b):
+                if jid and s.name:
+                    self.assertIn(s.name, by_id_j[jid].names, f"{s} ends at {by_id_j[jid]}")
+
+    def test_lanes_per_direction_is_what_the_waypoints_report(self):
+        checked = 0
+        for t in self.map.get_spawn_points(START, 250.0, 40.0):
+            w = self.map.get_waypoint(t.location)
+            if w is not None and not w.is_junction:
+                self.assertEqual(self.by_id[w.road_id].lanes_per_direction, w.lanes, w)
+                self.assertEqual(self.by_id[w.road_id].oneway, w.oneway, w)
+                checked += 1
+        self.assertGreater(checked, 10)
+
+    def test_oneway_means_along_the_polyline(self):
+        """The direction cars drive, from Waypoint.next, agrees with the polyline on every one-way segment; the segments
+        the traffic model runs last point to first come back turned round (reversed), and a two-way one is never turned."""
+        self.assertTrue(all(not s.reversed for s in self.segs if not s.oneway))
+        checked = reversed_checked = 0
+        for s in self.segs:
+            if not s.oneway or s.length < 30.0:
+                continue
+            mid = s.polyline[len(s.polyline) // 2]
+            wp = self.map.get_waypoint(mid, max_distance=5.0)
+            if wp is None or wp.road_id != s.id:
+                continue
+            nxt = [n for n in wp.next(5.0) if n.road_id == s.id]
+            if len(nxt) != 1:
+                continue
+            end = s.polyline[-1]
+            ahead = math.hypot(nxt[0].transform.location.x - end.x, nxt[0].transform.location.y - end.y)
+            here = math.hypot(wp.transform.location.x - end.x, wp.transform.location.y - end.y)
+            self.assertLess(ahead, here, f"{s} (reversed={s.reversed}) runs against its polyline")
+            checked += 1
+            reversed_checked += s.reversed
+        self.assertGreater(checked, 40)
+        self.assertGreater(reversed_checked, 5)            # the turned-round ones are in the sample
+        # turned round with its ends: a one-way segment's last node is where the next one's first node is
+        starts = collections.Counter(s.node_a for s in self.segs if s.oneway)
+        joined = sum(1 for s in self.segs if s.oneway and starts[s.node_b])
+        self.assertGreater(joined / sum(1 for s in self.segs if s.oneway), 0.5)
+
+    def test_carla_topology_is_waypoint_pairs(self):
+        topo = self.map.get_topology()
+        self.assertEqual(len(topo), sum(1 if s.oneway else 2 for s in self.segs))
+        pairs = collections.defaultdict(list)
+        for a, b in topo:
+            self.assertIsInstance(a, Waypoint)
+            self.assertIsInstance(b, Waypoint)
+            self.assertEqual(a.road_id, b.road_id)
+            self.assertEqual(a.lane_id, b.lane_id)
+            pairs[a.road_id].append((a, b))
+        for s in self.segs:
+            ps = pairs[s.id]
+            self.assertEqual(len(ps), 1 if s.oneway else 2, s)
+            for a, b in ps:
+                self.assertEqual(a.road_name, s.name)
+                self.assertAlmostEqual(abs(a.s - b.s), s.length, delta=0.05, msg=s)
+                la, lb = a.transform.location, b.transform.location
+                # entry to exit points the way the lane yaw says, and the ends are those of the polyline
+                reach = s.width / 2 + 1.0
+                p0, p1, pn, pm = s.polyline[0], s.polyline[1], s.polyline[-1], s.polyline[-2]
+                at_start = math.hypot(la.x - p0.x, la.y - p0.y) < math.hypot(la.x - pn.x, la.y - pn.y)
+                (e0, e1), (x0, x1) = ((p0, p1), (pn, pm)) if at_start else ((pn, pm), (p0, p1))
+                self.assertLess(math.hypot(la.x - e0.x, la.y - e0.y), reach, s)
+                self.assertLess(math.hypot(lb.x - x0.x, lb.y - x0.y), reach, s)
+                # the lane's yaw at the entry points from the entry end into the segment
+                yaw = math.radians(a.transform.rotation.yaw)
+                self.assertGreater((e1.x - e0.x) * math.cos(yaw) + (e1.y - e0.y) * math.sin(yaw), 0.0, s)
+            if s.oneway:                                      # one pair, entry at the polyline's first point
+                a, b = ps[0]
+                self.assertLess(math.hypot(a.transform.location.x - s.polyline[0].x, a.transform.location.y - s.polyline[0].y), s.width / 2 + 1.0)
+                self.assertLess(math.hypot(b.transform.location.x - s.polyline[-1].x, b.transform.location.y - s.polyline[-1].y), s.width / 2 + 1.0)
+            else:                                             # two pairs, one each way
+                self.assertEqual({a.lane_id < 0 for a, _ in ps}, {True, False}, s)
 
     # ------------------------------------------------------------------ bad requests
     def test_bad_params_are_bad_request(self):
@@ -200,13 +273,13 @@ class RoadGraphTest(unittest.TestCase):
                 self.raw(**params)
             self.assertEqual(cm.exception.code, "bad_request", f"{params}: {cm.exception}")
         with self.assertRaises(SpatialTwinError) as cm:
-            self.client._transport.call("map.get_topology", ["x"])
+            self.client._transport.call("map.get_road_segments", ["x"])
         self.assertEqual(cm.exception.code, "bad_request")
         with self.assertRaises(SpatialTwinError) as cm:
             self.map.get_street("")
         self.assertEqual(cm.exception.code, "bad_request")
         with self.assertRaises(ValueError):
-            self.map.get_topology(radius=5.0)                                    # radius needs center
+            self.map.get_road_segments(radius=5.0)                                    # radius needs center
         # ... and the good ones answer
         self.assertEqual(self.raw(name="AMSTERDAM AVE", geometry=True)["count"], len(self.map.get_street("AMSTERDAM AVE")))
 
@@ -236,7 +309,10 @@ class Render2DTest(unittest.TestCase):
     def test_render_time(self):
         t0 = time.time()
         self.map.render_2d(START, 300.0, 1024, labels=True)
-        self.assertLess(time.time() - t0, 10.0)
+        self.assertLess(time.time() - t0, 3.0)              # measured 0.2 s; a pure-Python regression would show here
+        t0 = time.time()
+        self.map.render_2d(self.hospital.location, 1.0, 1024)   # a 2 m window: the footprints round it are far outside it
+        self.assertLess(time.time() - t0, 3.0)
 
     def test_default_center_is_the_spectator(self):
         img = self.map.render_2d(radius=50.0, size=64)
@@ -256,9 +332,17 @@ class Render2DTest(unittest.TestCase):
             self.assertEqual(col, map2d.use_color(None if use == "unknown" else use))
         uses = {b.use or "unknown" for b in self.world.get_buildings(near=c, radius=200.0 * math.sqrt(2) + 1)}
         self.assertTrue(set(img.legend) <= uses)
-        # the colour appears nowhere that is not that use: count pixels of the hospital colour vs. its footprint
-        n = img.pixels.count(bytes(img.legend["hospital"]))
-        self.assertGreater(n, 0)
+        # the colour appears only inside hospital footprints, and fills (nearly) all of this one
+        col = bytes(img.legend["hospital"])
+        foot = [b for b in self.world.get_buildings(use="hospital", footprint=True)]
+        n = 0
+        for i in range(0, len(img.pixels), 3):
+            if img.pixels[i:i + 3] == col:
+                loc = img.pixel_to_world((i // 3) % 512 + 0.5, (i // 3) // 512 + 0.5)
+                self.assertTrue(any(inside(b.footprint, loc.x, loc.y) and not any(inside(h, loc.x, loc.y) for h in b.holes) for b in foot),
+                                f"a hospital-coloured pixel at {loc}")
+                n += inside(self.hospital.footprint, loc.x, loc.y)
+        self.assertAlmostEqual(n * img.scale ** 2, self.hospital.area, delta=0.12 * self.hospital.area)
         # a point of another use gets its colour
         other = next(b for b in self.world.get_buildings(near=c, radius=150.0, footprint=True)
                      if b.use and b.use != "hospital" and inside(b.footprint, b.location.x, b.location.y)
@@ -318,6 +402,20 @@ class Render2DTest(unittest.TestCase):
         east, north = img.world_to_pixel(Location(START.x + 10, START.y)), img.world_to_pixel(Location(START.x, START.y + 10))
         self.assertGreater(east[0], 512.0)
         self.assertLess(north[1], 512.0)
+        # real geography: Broadway lies west of Amsterdam Avenue and W 123rd St north of W 120th St, so in a north-up image
+        # Broadway is left of Amsterdam and W 123 ST above W 120 ST
+        def mean_px(name, axis):
+            pts = [img.world_to_pixel(p) for s in self.map.get_street(name) for p in s.polyline]
+            pts = [p for p in pts if 0 <= p[0] < 1024 and 0 <= p[1] < 1024]
+            self.assertGreater(len(pts), 5, name)
+            return sum(p[axis] for p in pts) / len(pts)
+        self.assertLess(mean_px("BROADWAY", 0), mean_px("AMSTERDAM AVE", 0))
+        self.assertLess(mean_px("W 123 ST", 1), mean_px("W 120 ST", 1))
+        # and Columbia (west of Amsterdam, a college) is drawn left of the avenue, Morningside Park's side (east) is empty
+        col = bytes(img.legend["college or university"])
+        us = [(i // 3) % 1024 for i in range(0, len(img.pixels), 3 * 7) if img.pixels[i:i + 3] == col]
+        self.assertGreater(len(us), 1000)
+        self.assertLess(sum(us) / len(us), 512.0)
         south_up = self.map.render_2d(START, 300.0, 64, north_up=False)
         self.assertGreater(south_up.world_to_pixel(Location(START.x, START.y + 10))[1], 32.0)
         # the pixel under a point is the same colour whichever way the image is turned
@@ -335,7 +433,7 @@ class Render2DTest(unittest.TestCase):
         loc = wp.transform.location
         bare = self.map.render_2d(START, 300.0, 256, buildings=False, roads=False, junctions=False)
         self.assertEqual(bare.legend, {})
-        self.assertEqual(set(bare.pixels[i:i + 3] for i in range(0, len(bare.pixels), 3)), {bytes(bare.background)})
+        self.assertEqual(set(bytes(bare.pixels[i:i + 3]) for i in range(0, len(bare.pixels), 3)), {bytes(bare.background)})
         noroads = self.map.render_2d(START, 300.0, 256, roads=False, junctions=False)
         u, v = noroads.world_to_pixel(loc)
         self.assertEqual(noroads.get_pixel(int(u), int(v)), noroads.background)
@@ -368,9 +466,15 @@ class Render2DTest(unittest.TestCase):
 
     def test_bad_render_arguments(self):
         for kw in (dict(size=0), dict(size=8), dict(size=9000), dict(size="big"), dict(size=64.0), dict(radius=0),
-                   dict(radius=-5.0), dict(radius=float("inf")), dict(radius=float("nan")), dict(color_by="colour")):
+                   dict(radius=0.5), dict(radius=-5.0), dict(radius=50001.0), dict(radius=1e308), dict(radius=float("inf")),
+                   dict(radius=float("nan")), dict(radius="9"), dict(color_by="colour")):
             with self.assertRaises(ValueError, msg=str(kw)):
                 self.map.render_2d(START, **{"radius": 50.0, "size": 64, **kw})
+        for c in (Location(float("nan"), 0.0), Location(0.0, float("inf")), (float("nan"), 0.0, 0.0)):
+            with self.assertRaises(ValueError, msg=str(c)):
+                self.map.render_2d(c, 50.0, 32, buildings=False, roads=False, junctions=False)
+        for kw in (dict(radius=1.0, size=16), dict(radius=50000.0, size=16)):   # the bounds themselves are fine
+            self.assertEqual(self.map.render_2d(START, buildings=False, **kw).width, 16)
 
     def test_png_is_a_valid_rgb_png(self):
         with tempfile.TemporaryDirectory() as d:

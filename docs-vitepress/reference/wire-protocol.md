@@ -237,7 +237,7 @@ A sensor must be listening to push events. On the headless core with no renderer
 | `map.plan_walk_route` | `start, end` | `{length, path}` |
 | `map.get_surface` | `location` | `{height, kind, road}` |
 | `map.get_buildings` | `use?, landuse?, bldgclass?, name?, address?, text?, id?, ids?, bin?, bbl?, tile?, center?, radius?, contains?, limit?, footprint?` (all optional, ANDed; an unknown key is `bad_request`) | `{total, matched, count, buildings}`; core only, no renderer needed. See [Buildings](/reference/python-api/map#buildings) |
-| `map.get_topology` | `center?, radius?, name?, geometry?` (all optional, ANDed; an unknown key is `bad_request`) | `{total, count, segments}`: the road graph, one segment per road with `id`, `name`, `polyline`, `width`, `lanes`, `oneway`, `junction_a`, `junction_b`; core only, no renderer needed. See [Road graph](/reference/python-api/map#road-graph) |
+| `map.get_road_segments` | `center?, radius?, name?, geometry?` (all optional, ANDed; an unknown key is `bad_request`) | `{total, count, segments}`: the road graph, one segment per road with `id`, `name`, `polyline`, `width`, `lanes`, `oneway`, `reversed`, `junction_a`, `junction_b`; a one-way segment's polyline runs the way cars drive; core only, no renderer needed. See [Road graph](/reference/python-api/map#road-graph) |
 | `map.get_semantic_classes` | none | `[{id, name, rgb, isthing}]` |
 | `geo.to_location` | `lat, lon, alt?` | location |
 | `geo.to_geolocation` | `x, y, z` | `{lat, lon, alt}` |

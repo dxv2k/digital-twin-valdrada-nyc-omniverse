@@ -20,7 +20,8 @@ for onward in wp.next(12.0):   # 12 m ahead; one per road past a junction
 m.get_junctions(radius=120)   # three or more arms
 length, path = m.plan_walk_route(start, end)                 # sidewalks and crosswalks
 m.get_surface(location)   # {"height": m, "kind": "asphalt", "road": True}
-m.get_topology(center, 150.0)   # the road graph: List[RoadSegment]
+m.get_road_segments(center, 150.0)   # the road graph: List[RoadSegment]
+m.get_topology()   # CARLA's: List[(entry Waypoint, exit Waypoint)], one pair per lane direction
 m.get_street("AMSTERDAM AVE")   # the segments of a street, by name
 m.render_2d(center, radius=300.0, size=1024).save_to_disk("map.png")   # a 2D map, no renderer
 m.geolocation_to_location(40.7831, -73.9712, 0.0)
@@ -46,10 +47,11 @@ windows and two all-red intervals.*
 | `get_spawn_points(center=None, radius=150.0, spacing=30.0)` | `List[Transform]` on lane centres, facing the direction of travel, every `spacing` m along each lane (`center` defaults to the spectator). Skips minor edges and edges shorter than 20 m, starts 8 m inside each junction mouth, keeps points within `radius`, and raises points 0.3 m above the surface. |
 | `get_waypoint(location, heading=None, max_distance=30.0)` | `Waypoint` or `None`: nearest loaded non-minor lane point within `max_distance`. Without `heading`, takes the road's own direction on a one-way road, else forward; with `heading`, the lane bearing closer to that yaw. `lane_id` sign follows the travel direction. |
 | `get_junctions(center=None, radius=120.0)` | `List[Junction]` with three or more outgoing arms. The centre is the mean of the junction's merged nodes. |
-| `get_topology(center=None, radius=None)` | `List[RoadSegment]`: the road graph, ordered by id; with `center` only the segments whose polyline comes within `radius` m (default 150). Core request, no renderer. See [Road graph](#road-graph) |
+| `get_road_segments(center=None, radius=None)` | `List[RoadSegment]`: the road graph, ordered by id; with `center` only the segments whose polyline comes within `radius` m (default 150). Core request, no renderer. See [Road graph](#road-graph) |
+| `get_topology()` | `List[Tuple[Waypoint, Waypoint]]`, CARLA's call: (entry, exit) pairs, one per lane direction of every road segment, built from `get_road_segments`. See [Road graph](#road-graph) |
 | `get_street(name)` | `List[RoadSegment]` whose street name matches `name` (substring or `*`/`?` wildcard, case-insensitive; a list matches any) |
 | `get_street_names()` | `List[str]`: every street name in the graph, sorted, each once |
-| `render_2d(center=None, radius=300.0, size=1024, *, buildings=True, color_by="use", roads=True, junctions=True, labels=False, north_up=True)` | `Map2D`: a `size` x `size` RGB image of the 2 x `radius` m square round `center` (default the spectator), rasterised in pure Python. See [2D map](#2d-map) |
+| `render_2d(center=None, radius=300.0, size=1024, *, buildings=True, color_by="use", roads=True, junctions=True, labels=False, north_up=True)` | `Map2D`: a `size` x `size` RGB image of the 2 x `radius` m square round `center` (default the spectator), rasterised in pure Python. See [2D map](#_2d-map) |
 | `plan_walk_route(start, end)` | `(length, [Location])`: an A* path over loaded sidewalk edges plus corner links (5–34 m), with both endpoints snapped to the nearest edge. Raises `no_route` when the loaded graph has no connection — usual when the endpoint tiles have not streamed in. |
 | `get_surface(location)` | `{height, kind, road}`: metres, the surface class string, and whether it is roadway. `kind` and `road` are `None` when the tile has no surface answer; `height` can still be the terrain height. |
 | `geolocation_to_location(latitude, longitude, altitude=0.0)` | `Location` in ENU metres |
@@ -123,7 +125,7 @@ The lenses are unlit in **UE5** and **Omniverse**; the call returns simulation d
 ## Road graph
 
 The streets of the loaded city as data: one `RoadSegment` per compiled road segment, from the traffic model's graph that also
-serves `get_waypoint` and `get_junctions`. The request `map.get_topology` is answered by the core with **no renderer**, and
+serves `get_waypoint` and `get_junctions`. The request `map.get_road_segments` is answered by the core with **no renderer**, and
 the ids are the ones the other map calls use: a `Waypoint.road_id` is a `RoadSegment.id`, and a `junction_a` / `junction_b` is a
 `Junction.id`. Like those calls it sees the tiles streamed in around the spectator (the near ring, 1000 m), not the whole
 24-tile block: on the default start that is 759 segments with 92 street names. Street names are the city's centreline
@@ -131,11 +133,12 @@ names, upper case and abbreviated: `AMSTERDAM AVE`, `W 120 ST`, `RIVERSIDE DR`, 
 
 | Call | Parameters | Returns |
 |---|---|---|
-| `Map.get_topology(center=None, radius=None)` | `center`: a `Location`; `radius` m, default 150, needs `center` (else `ValueError`) | `List[RoadSegment]` ordered by `id`; with `center`, those whose polyline comes within `radius` m of its (x, y) |
+| `Map.get_road_segments(center=None, radius=None)` | `center`: a `Location`; `radius` m, default 150, needs `center` (else `ValueError`) | `List[RoadSegment]` ordered by `id`; with `center`, those whose polyline comes within `radius` m of its (x, y) |
+| `Map.get_topology()` | none | `List[Tuple[Waypoint, Waypoint]]`: CARLA's `get_topology()`, the network as (entry, exit) waypoint pairs. A two-way segment gives two pairs (one each way), a one-way segment one, in the direction of travel; both waypoints on the right-most lane of that direction, within 1 cm of the segment's ends (a waypoint just past the end would belong to the next road). `a.road_id == b.road_id`, `abs(a.s - b.s)` is the segment's length. Two requests per pair: 1,050 pairs on the default start took 0.5 s |
 | `Map.get_street(name)` | a pattern as for the building filters: case-insensitive substring, or whole-string wildcard with `*` (any run) / `?` (one character); at most 128 characters; a list matches any | `List[RoadSegment]`; `[]` for an unknown street; `bad_request` for an empty or over-long pattern. `get_street("W 12? ST")` is W 120 to W 129 ST |
 | `Map.get_street_names()` | none | `List[str]`: each name once, sorted (a request without geometry) |
 
-The wire request takes `center`, `radius`, `name` (string or list), and `geometry` (boolean, default true: `false` leaves the polylines out) and
+The wire request `map.get_road_segments` takes `center`, `radius`, `name` (string or list), and `geometry` (boolean, default true: `false` leaves the polylines out) and
 answers `{total, count, segments}`; an unknown key, a wrong type, a negative `radius` or a `radius` without `center` is a `bad_request`.
 
 ### `spatialtwin.RoadSegment`
@@ -148,7 +151,8 @@ answers `{total, count, segments}`; an unknown key, a wrong type, a negative `ra
 | `length` | `float` | Metres along the polyline |
 | `width` | `float` | The roadway's width, m (9.1 for a one-way street, 18.3 for an avenue) |
 | `lanes`, `lanes_per_direction` | `int` | Travel lanes of both directions together, and of one direction (all of them when `oneway`) |
-| `oneway` | `bool` | Cars run along the polyline, first point to last |
+| `oneway` | `bool` | Cars run along the polyline, first point to last. Always: the traffic model runs 217 of the 468 one-way segments last point to first, and the core returns those turned round (`reversed`), with the node and junction ends swapped too. A two-way segment is never turned |
+| `reversed` | `bool` | The polyline was turned round (one-way segments only): the road's own `s` and the waypoint ids `<road>:<dir>:<lane>:<s>` count from the **last** point |
 | `road_class` | `int` | The waypoint's road class (0 highway to 5 path) |
 | `speed_limit` | `float` | km/h |
 | `node_a`, `node_b` | `str` | The graph nodes at the first and last point; segments that meet share a node id |
@@ -160,7 +164,7 @@ within 1.4 m of the start; `get_junctions(here, 60)[0].names` is `['AMSTERDAM AV
 `get_junctions` lists has at least three segment ends in the graph and 718 of the 759 segments form one connected network
 through shared nodes and junctions. A bridge deck is a segment, with its name (`BROADWAY BRG`).
 
-`map.get_topology` is answered by the core, like the building queries: against the browser/Electron backend, whose `bridge.js` has no
+`map.get_road_segments` is answered by the core, like the building queries: against the browser/Electron backend, whose `bridge.js` has no
 handler for it, the call fails with `unknown_method`. `road_name` and `names` come from `bridge.js` and are filled on every backend.
 
 ## 2D map
@@ -174,7 +178,7 @@ footprint first so a building inside another shows), and with `labels=True` the 
 | `render_2d` parameter | Default | Meaning |
 |---|---|---|
 | `center` | the spectator | `Location` (z only sets the z of `pixel_to_world`) |
-| `radius` | `300.0` | Half the side of the square window, metres; a finite number above 0 |
+| `radius` | `300.0` | Half the side of the square window, metres; from 1 to 50,000 (else `ValueError`) |
 | `size` | `1024` | Pixels per side, an integer from 16 to 8192; the scale is `2 * radius / size` m per pixel |
 | `buildings` | `True` | Draw the footprints from `World.get_buildings(footprint=True)` |
 | `color_by` | `"use"` | `"use"` (the plain-words use), `"landuse"` (the PLUTO land-use name) or `"height"` (five bands, `"< 10 m"` to `">= 80 m"`) |
@@ -182,12 +186,12 @@ footprint first so a building inside another shows), and with `labels=True` the 
 | `labels` | `False` | Draw street names (about 0.06 s more at 1024 px) |
 | `north_up` | `True` | North at the top, east at the right. `False` turns the rows the other way: image row = world y, north at the bottom (a mirror image, for code that treats pixels as `(x, y)`) |
 
-A value out of range raises `ValueError` before anything is sent. The result is a `spatialtwin.Map2D`:
+A value out of range, or a `center` with a non-finite coordinate, raises `ValueError` before anything is sent. Edges outside the window are clipped, so a 2 m window over a city costs no more than a large one. The result is a `spatialtwin.Map2D`:
 
 | Member | Meaning |
 |---|---|
 | `width`, `height` | Both `size` |
-| `pixels` | `bytes`, RGB, 3 bytes per pixel, top row first; `len == width * height * 3` |
+| `pixels` | `bytearray`, RGB, 3 bytes per pixel, top row first; `len == width * height * 3`. It is the render buffer itself (no copy), so you can draw into it |
 | `center`, `radius`, `scale`, `north_up` | The window as asked; `scale` is metres per pixel |
 | `legend` | `{label: (r, g, b)}` for the building colours drawn, most numerous first; a use always has the same colour (a table for the common uses, otherwise a hue from a checksum of the name), so two pictures compare |
 | `background`, `road`, `road_casing`, `junction`, `signal`, `label` | The other colours as `(r, g, b)`: `(236, 233, 226)`, `(255, 255, 255)`, `(150, 152, 158)`, `(255, 255, 255)`, `(255, 214, 102)`, `(40, 40, 48)` |
@@ -302,13 +306,16 @@ and `map.*` from `bridge.js`, which has no building handler: there the call fail
 
 ## Backend coverage
 
-Every `Map` call is `SERVED` by the shared `bridge.js` on all three backends. What differs is the loaded extent:
+Every `Map` call except the core-only ones below is `SERVED` by the shared `bridge.js` on all three backends. What differs is the loaded extent:
 the **browser** queries the page streamer's ring; **UE5** queries its streamed 1 km blocks, cells and far chunks;
 **Omniverse** queries the core's ring over a static 24-tile Harlem block plus a fixed far ring. Map queries follow the
 page/core streamer, not the renderer's stage — a camera outside the Omniverse block sees only the far ring.
 
 The [building queries](#buildings) are not `Map` calls and are not in `bridge.js`: the headless core answers them on the
-UE5 and Omniverse backends, the browser backend does not.
+UE5 and Omniverse backends, the browser backend does not. The same holds for `Map.get_road_segments`, `get_topology`, `get_street`,
+`get_street_names` (the request `map.get_road_segments`) and `render_2d`, which is built on it and on the building queries: all five need the
+core and fail with `unknown_method` on the browser/Electron backend. `road_name`, `Junction.names` and `JunctionArm.road_name` come from
+`bridge.js` and are filled everywhere.
 
 ## Errors
 

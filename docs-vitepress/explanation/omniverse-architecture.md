@@ -349,7 +349,7 @@ It supplies pixels and ids; it does not label actors by `valdrada:key`.
 **Fabric/USDRT 7.5.1** is the fast attribute layer: `_localMatrix`, `_worldPosition`, `_worldOrientation` and the
 `usdrt.UsdSkel.Animation` arrays. **RTX** is the renderer: RTX Real-Time (`RaytracedLighting`), a hybrid ray-traced
 renderer on Vulkan and one GPU. The client sets no `/rtx/rendermode`, so Kit's default applies; the settings it does set
-are ACES tone mapping, ambient occlusion, AA off and DLSS off.
+are ACES tone mapping, ambient occlusion, DLSS off and the anti-aliasing mode of `--aa` (FXAA by default; the milestone measurements here were taken with AA off).
 
 There are two things called "Fabric scene delegate", and the distinction matters. Kit 106.5 ships a legacy Fabric Scene
 Delegate that is off by default (`/app/useFabricSceneDelegate false`). The path this client uses is OmniHydra's fast

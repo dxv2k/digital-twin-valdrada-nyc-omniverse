@@ -6,7 +6,7 @@
     img.legend                                   # {'hospital': (214, 48, 49), 'walk-up apartment building': (...), ...}
     u, v = img.world_to_pixel(Location(1050, 2950))
 
-The layers, bottom to top: the roads (Map.get_topology: a polyline per segment, drawn as wide as the roadway, with a
+The layers, bottom to top: the roads (Map.get_road_segments: a polyline per segment, drawn as wide as the roadway, with a
 casing), the junction discs (Map.get_junctions), the building footprints (World.get_buildings, filled with courtyards left
 open and outlined), the street names. The image is square: `size` pixels cover 2 x `radius` metres on a side.
 """
@@ -125,7 +125,7 @@ def _text_bitmap(text: str) -> List[List[int]]:
 class _Canvas:
     def __init__(self, w: int, h: int, color: Color):
         self.w, self.h = w, h
-        self.buf = bytearray(bytes(color) * (w * h))
+        self.buf = bytearray(bytes(color)) * (w * h)
 
     def fill_poly(self, rings: Sequence[Sequence[Tuple[float, float]]], color: Color) -> None:
         """Even-odd scanline fill of rings (a hole is a ring inside the outer one) in pixel coordinates: a pixel is set
@@ -202,13 +202,31 @@ class _Canvas:
         px = bytes(color)
         x0, y0 = ring[-1]
         for x1, y1 in ring:
-            n = int(max(abs(x1 - x0), abs(y1 - y0))) + 1
-            for i in range(n + 1):
-                t = i / n
-                u, v = int(x0 + (x1 - x0) * t), int(y0 + (y1 - y0) * t)
-                if 0 <= u < W and 0 <= v < H:
-                    o = (v * W + u) * 3
-                    buf[o:o + 3] = px
+            # clip the edge to the image first (Liang-Barsky): a footprint far outside costs nothing
+            t0, t1 = 0.0, 1.0
+            dx, dy = x1 - x0, y1 - y0
+            for p, q in ((-dx, x0), (dx, W - 1e-6 - x0), (-dy, y0), (dy, H - 1e-6 - y0)):
+                if p == 0:
+                    if q < 0:
+                        t0, t1 = 1.0, 0.0
+                        break
+                else:
+                    r = q / p
+                    if p < 0:
+                        t0 = max(t0, r)
+                    else:
+                        t1 = min(t1, r)
+                if t0 > t1:
+                    break
+            if t0 <= t1:
+                ax, ay, bx, by = x0 + dx * t0, y0 + dy * t0, x0 + dx * t1, y0 + dy * t1
+                n = int(max(abs(bx - ax), abs(by - ay))) + 1
+                for i in range(n + 1):
+                    t = i / n
+                    u, v = int(ax + (bx - ax) * t), int(ay + (by - ay) * t)
+                    if 0 <= u < W and 0 <= v < H:
+                        o = (v * W + u) * 3
+                        buf[o:o + 3] = px
             x0, y0 = x1, y1
 
     def text(self, bitmap: List[List[int]], cx: float, cy: float, angle: float, scale: int, color: Color, halo: Color) -> Tuple[int, int, int, int]:
@@ -243,7 +261,8 @@ class _Canvas:
 
 # ----------------------------------------------------------------------------------------------------------- the image
 class Map2D:
-    """A rendered 2D map: `width` x `height` pixels (always `size` x `size`), `pixels` the RGB bytes, top row first.
+    """A rendered 2D map: `width` x `height` pixels (always `size` x `size`), `pixels` the RGB bytes (a bytearray: yours to
+    draw on), top row first.
 
     The image covers the square of 2 x `radius` metres round `center` (ENU, metres); `scale` is metres per pixel.
     north_up=True (the default): north is the top of the image and east the right. north_up=False: the rows run the
@@ -254,7 +273,7 @@ class Map2D:
 
     background, road, road_casing, junction, signal, label = BACKGROUND, ROAD, ROAD_CASING, JUNCTION, SIGNAL, LABEL
 
-    def __init__(self, width: int, height: int, pixels: bytes, center: Location, radius: float, north_up: bool,
+    def __init__(self, width: int, height: int, pixels: bytearray, center: Location, radius: float, north_up: bool,
                  legend: Dict[str, Color], color_by: str):
         self.width, self.height, self.pixels = width, height, pixels
         self.center, self.radius, self.north_up = center, radius, north_up
@@ -363,8 +382,8 @@ def render_2d(m, center, radius: float, size: int, *, buildings: bool = True, co
     """Map.render_2d (see there); `m` is the Map."""
     if isinstance(size, bool) or not isinstance(size, int) or not 16 <= size <= 8192:
         raise ValueError("size must be an integer from 16 to 8192")
-    if not isinstance(radius, (int, float)) or isinstance(radius, bool) or not math.isfinite(radius) or radius <= 0:
-        raise ValueError("radius must be a finite number > 0")
+    if not isinstance(radius, (int, float)) or isinstance(radius, bool) or not 1.0 <= radius <= 50000.0:
+        raise ValueError("radius must be a number from 1 to 50000 metres")
     if color_by not in ("use", "landuse", "height"):
         raise ValueError("color_by must be 'use', 'landuse' or 'height'")
     world = m._world
@@ -372,14 +391,16 @@ def render_2d(m, center, radius: float, size: int, *, buildings: bool = True, co
         center = world.get_spectator().get_location()
     elif not isinstance(center, Location):
         center = Location(*(center if not hasattr(center, "x") else (center.x, center.y, getattr(center, "z", 0.0))))
+    if not all(math.isfinite(v) for v in (center.x, center.y, center.z)):
+        raise ValueError("center must have finite coordinates")
     radius = float(radius)
     canvas = _Canvas(size, size, BACKGROUND)
-    img = Map2D(size, size, b"", center, radius, bool(north_up), {}, color_by)
+    img = Map2D(size, size, bytearray(), center, radius, bool(north_up), {}, color_by)
     to_px = lambda p: img.world_to_pixel(p)  # noqa: E731
     reach = radius * math.sqrt(2.0) + 1.0   # the window's corners
     segs = []
     if roads or labels or junctions:
-        segs = m.get_topology(center, reach + 20.0)
+        segs = m.get_road_segments(center, reach + 20.0)
     if roads:
         px_per_m = 1.0 / img.scale
         drawn = [(s, [to_px(p) for p in s.polyline], max(1.5, s.width * px_per_m)) for s in segs if len(s.polyline) >= 2]
@@ -423,6 +444,6 @@ def render_2d(m, center, radius: float, size: int, *, buildings: bool = True, co
         legend = {k: legend[k] for k in sorted(legend, key=lambda k: (-counts[k], k))}
     if labels:
         _place_labels(canvas, segs, to_px, size)
-    img.pixels = bytes(canvas.buf)
+    img.pixels = canvas.buf
     img.legend = legend
     return img

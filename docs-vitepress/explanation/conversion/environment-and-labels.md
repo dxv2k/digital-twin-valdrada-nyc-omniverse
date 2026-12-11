@@ -67,8 +67,8 @@ For M0–M2, the live client's `setup_look` is the only place the look is author
 - it creates `/Env` as a `DomeLight` of intensity 1500, colour `(1.0, 0.93, 0.82)`, with the EXR as a latlong texture;
 - it overwrites the sun's intensity to 3, exposure 8.3, angle 1.2° and colour `(1.0, 0.92, 0.80)` — the rotation stays
   the one `compose_scene.py` authored;
-- it sets ACES tonemapping, ambient occlusion at a 150 m ray length, fog off, anti-aliasing off, DLSS off, and disables
-  the viewport's render product.
+- it sets ACES tonemapping, ambient occlusion at a 150 m ray length, fog off, DLSS off, and disables the viewport's render product. Anti-aliasing is
+  set separately by `--aa`, whose default is now FXAA; the milestone measurements (M0 to M2) were taken with it off.
 
 All of that is the M0–M2 path in `scene.py`. M3 changes the contract: with env enabled, `setup_look(..., env=)` stops
 hard-coding the sun's rotation/intensity/colour and the dome colour, and `env.py` owns them from the core's state. The

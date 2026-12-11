@@ -471,7 +471,8 @@ CARLA: [`carla.Map`](https://carla.readthedocs.io/en/latest/python_api/#carlamap
 | `get_all_landmarks_of_type(type)` | **ABSENT** | Same. |
 | `get_landmark_group(landmark)` | **ABSENT** | Same. |
 | `get_crosswalks()` | **ABSENT** | Crosswalks are inside the walk graph used by `plan_walk_route`; no polygon query. |
-| `get_topology()` | **ABSENT** | No lane-topology tuples. |
+| `get_topology()` | **SAME** (new) | Returns `List[Tuple[Waypoint, Waypoint]]` as CARLA's does: (entry, exit) per lane direction of every road segment, built from `get_road_segments()`. Entry and exit are on the right-most lane of that direction, within 1 cm of the segment's ends; it is core-only (`unknown_method` on the browser backend) and costs two requests per pair (0.5 s for 1,050 pairs). `Waypoint.lane_id`, `s` and `road_id` follow Valdrada's lane ids, not OpenDRIVE's. |
+| `get_road_segments(center=None, radius=None)`, `get_street(name)`, `get_street_names()`, `render_2d(...)` | **ADDED** | Not in CARLA: the road graph as polylines with widths, one-way flags and street names, street lookup by name, and a 2D map render. See [Map](/reference/python-api/map#road-graph). |
 | `generate_waypoints(distance)` | **ABSENT** | No full-lane sampling; `Waypoint.next(distance)` steps from one point. |
 | `get_waypoint_xodr(road_id, lane_id, s)` | **ABSENT** | No OpenDRIVE s/lane lookup. |
 | `cook_in_memory_map(path)` | **ABSENT** | No map cooking. |

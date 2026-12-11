@@ -55,8 +55,22 @@ uv run --with usd-core --with numpy --with pillow python tools/usd/far_to_usd.py
 uv run --with usd-core python tools/usd/label_semantics.py
 ```
 
-The recorded traffic, the vehicle and walker models and the composed `scene.usda` are three more steps (5 to 7 of that
-page). When they are done, these three files exist:
+Then the recorded traffic, the vehicle and walker models and the composed stage (steps 5 to 7 of that page). The recording
+needs a headless core on port 2011 for about a minute; the rest runs from the recording:
+
+```bash
+env -u DISPLAY node tools/core/serve.mjs --port 2011 --host 127.0.0.1 \
+    --start-lat 40.80955 --start-lon -73.95905 --seed 1 --idle-fps 0 &
+uv run --with usd-core --with numpy --with pillow --with meshoptimizer python tools/usd/sim_to_usd.py
+kill %1
+uv run --with usd-core --with numpy --with pillow --with meshoptimizer python tools/usd/glb_to_usd.py --npz out/usd/sim/sim_recording.npz
+uv run --with usd-core --with numpy --with pillow --with meshoptimizer python tools/usd/sim_to_usd.py --from-npz out/usd/sim/sim_recording.npz
+uv run --with usd-core --with numpy --with pillow --with meshoptimizer python tools/usd/vehicles_to_usd.py
+uv run --with usd-core --with numpy --with pillow --with meshoptimizer python tools/usd/walkers_to_usd.py
+uv run --with usd-core python tools/usd/compose_scene.py
+```
+
+When they are done, these three files exist:
 
 ```bash
 ls out/usd/scene.usda out/usd/vehicles/vehicles.json out/usd/walkers/manifest.json
@@ -245,7 +259,7 @@ Everything after `--` goes to the renderer (`kit_host.py`); for example `run_omn
   resolve them.
 - `--writer usd`: write actor poses through USD instead of the default path (Fabric, Kit's fast scene-data layer); try
   it if actors look wrong.
-- `--aa` and `--dlss` are accepted but have no effect in this build: every run renders with anti-aliasing and DLSS off.
+- `--aa off|taa|fxaa|dlss|dlaa` picks the anti-aliasing and defaults to `fxaa` (spatial, no history, so a moving actor leaves no temporal ghost). `--dlss 0|1|2` sets the DLSS mode and defaults to `0` (off); modes 1 and 2 cost about +28 and +60 ms per step.
 - Ground classes from the core or the renderer: [Choose where ground classes come from](/how-to/choose-ground-class-source).
 
 The Unreal renderer attaches to the same port, and the same script runs unchanged
@@ -286,7 +300,7 @@ docker run -d --name valdrada-omni-renderer --network host --runtime nvidia --ip
 [m0] stage      : open after … s (loader waited at least 5 s, …)
 [m0] semantic   : releasing roof_structure labels (…) to fit the 65,533-uid table
 [m0] ground     : released grass …, road …, sidewalk …, terrain … on … ground prims …
-[m0] look       : sun=… sky=… aa=0 dlss=0 tonemap=6
+[m0] look       : sun=… sky=… tonemap=6
 [m0] capture    : warm-up step … ms
 [m0] renderer   : ready, attaching to 127.0.0.1:2000 (outputs rgb, semantic, instance, depth, labels)
 ```

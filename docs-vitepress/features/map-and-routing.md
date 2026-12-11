@@ -41,8 +41,8 @@ bearing is closer to that yaw wins. `Waypoint.lane_id` is positive with the road
 
 **`Waypoint`**
 A lane point with `id` (opaque `<edge>:<dir>:<lane>:<s>`), `road_id`, signed `lane_id`, `s` along the road,
-`transform`, `lane_width`, `lanes`, `is_junction`, `road_class`, `oneway` and `speed_limit` (km/h). `s` restarts at
-each road; it is not a distance from the spectator.
+`transform`, `lane_width`, `lanes`, `is_junction`, `road_class`, `oneway`, `speed_limit` (km/h) and `road_name` (the
+street, `"AMSTERDAM AVE"`). `s` restarts at each road; it is not a distance from the spectator.
 
 **`Waypoint.next(distance)`**
 Waypoints `distance` metres ahead. On the same road it returns one point at the advance. Past the end it returns one
@@ -50,9 +50,25 @@ point per onward arm at the remaining distance, skipping the edge just left and 
 An empty list means the loaded graph has no onward edge.
 
 **`Map.get_junctions(center=None, radius=120.0)`**
-Junctions with three or more outgoing arms, nearest first. Each has `id`, `location`, `signalized` and `arms`; an arm
-carries `road_id`, `heading`, `lanes`, `oneway` and `road_class`. A merged junction is one entry, with its centre
+Junctions with three or more outgoing arms, nearest first. Each has `id`, `location`, `signalized`, `names` (the streets
+that meet there, `['AMSTERDAM AVE', 'W 120 ST']`) and `arms`; an arm carries `road_id`, `heading`, `lanes`, `oneway`,
+`road_class` and `road_name`. A merged junction is one entry, with its centre
 computed from its merged nodes.
+
+**`Map.get_road_segments(center=None, radius=None)`**, **`get_street(name)`**, **`get_street_names()`**
+The road graph as data: a `RoadSegment` per road segment with its polyline, width, lanes, one-way flag, street name and
+the junctions at its ends, from the same graph the waypoints use. A one-way segment's polyline always runs the way cars
+drive. `get_street("W 12? ST")` finds streets by name with the building filters' wildcards. The core answers these with
+no renderer (the browser backend does not); see [Road graph](/reference/python-api/map#road-graph).
+
+**`Map.get_topology()`**
+CARLA's call: the network as `(entry, exit)` waypoint pairs, one pair per lane direction of every segment, built from
+the road segments.
+
+**`Map.render_2d(center=None, radius=300.0, size=1024, ...)`**
+A 2D map as an image, rasterised in pure Python from the road graph, the junctions and the building footprints: no
+renderer, no third-party package. The Unreal client has no top-down map render; this works with none attached. See
+[the 2D map](#a-2d-map-of-the-streets-and-buildings).
 
 **`Map.plan_walk_route(start, end)`**
 Returns `(length_metres, [Location, ...])` for a pedestrian route over loaded sidewalk edges plus corner links of
@@ -178,6 +194,23 @@ here = m.geolocation_to_location(40.80955, -73.95905)
 poses = m.get_spawn_points(center=here, radius=150, spacing=30)
 car = world.spawn_actor(world.get_blueprint_library().find("vehicle.taxi"), poses[0])
 ```
+
+### A 2D map of the streets and buildings
+
+`Map.render_2d` draws the road graph, the signalized junctions and the building footprints, coloured by use, with the
+street names, as a PNG. The default 1024 px, 600 m window takes about 0.2 s, and nothing but the core is needed.
+
+```python
+img = m.render_2d(here, radius=300.0, size=1024, labels=True)
+img.save_to_disk("map.png")
+u, v = img.world_to_pixel(here)       # (512.0, 512.0): the centre; pixel_to_world is the inverse
+```
+
+![A 2D map of the 600 m round W 120th St & Amsterdam Ave](/img/howto/render-2d-map.png)
+
+*The output of the call above, from a headless core: streets as wide as the roadway with their names, Columbia's
+buildings orange west of Amsterdam Avenue, signalized junctions yellow. The guide is
+[How to render a 2D map](/how-to/render-a-2d-map).*
 
 ### Geolocation
 
