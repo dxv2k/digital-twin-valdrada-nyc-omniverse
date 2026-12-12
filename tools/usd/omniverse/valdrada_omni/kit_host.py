@@ -44,6 +44,7 @@ from valdrada_omni import capture as capture_mod   # noqa: E402
 from valdrada_omni import env as env_mod            # noqa: E402
 from valdrada_omni import night as night_mod        # noqa: E402
 from valdrada_omni import scene as scene_mod        # noqa: E402
+from valdrada_omni import stream as stream_mod      # noqa: E402
 from valdrada_omni.client import RendererClient     # noqa: E402
 from valdrada_omni.actors import TRAIN_BYTES, VEHICLE_BYTES, WALKER_BYTES   # noqa: E402
 
@@ -232,7 +233,8 @@ class Host:
 
     def __init__(self, capturer: capture_mod.Capturer, *, pool=None, writer=None, walkers=None, log=_log,
                  state_every: int = 100, env=None, night=None, cull_union: bool = True,
-                 status_fn=None, stage_levels=None, streaming_grace_s: float = 2.0):
+                 status_fn=None, stage_levels=None, streaming_grace_s: float = 2.0,
+                 stream=None, stream_update=None, stream_gate_s: float = 60.0):
         self.capturer = capturer
         self.env = env
         self.night = night
@@ -270,6 +272,14 @@ class Host:
         self._labels_dirty = True
         from valdrada_omni.pools import CullHistory
         self._cull_history = CullHistory() if cull_union else None
+        # --stream: the tile stream (stream.TileStream over stream_usd.StageTiles). Stepped by the main loop (`stream_step`,
+        # one chunk per app.update()) and by a capture that has to wait for its camera's tiles (`stream_gate`).
+        self.stream = stream
+        self.stream_update = stream_update        # the Kit main loop's `simulation_app.update`
+        self.stream_gate_s = max(0.0, float(stream_gate_s))
+        self.stream_steps = 0
+        self.last_stream_ms = 0.0
+        self._settle_until = 0.0
 
     # ---------------------------------------------------------------- messages
     def on_hello(self, hello) -> None:
@@ -314,6 +324,10 @@ class Host:
     def on_load(self, load) -> dict:
         self.loads += 1
         self.last_load = load
+        if self.stream is not None:
+            cameras = stream_mod.cameras_of(load)
+            if cameras:                                  # a load with no camera at all would unload the city
+                self.stream.observe(cameras)
         pending, resident = self.load_report(load)
         self.pending, self.resident = pending, resident
         self.reported_pending = pending
@@ -355,6 +369,18 @@ class Host:
         if streaming and not assets and (not self.captures or time.monotonic() >= self._streaming_until):
             streaming = 0
         compiling = assets + streaming
+        if self.stream is not None:
+            rep = self.stream.report(list(load.cells) + list(load.cells_missing))
+            # for a short window after a toggle the new payloads' files have not started loading yet: count one more
+            settling = 1 if time.monotonic() < self._settle_until else 0
+            levels_pending = int(rep["levels_pending"]) + settling
+            resident = {"tiles": rep["near"], "levels": rep["near"] + rep["far"], "cells": len(load.cells),
+                        "chunks": len(load.chunks), "levels_pending": levels_pending,
+                        "cells_pending": int(rep["cells_pending"]), "compiling": compiling, "far": rep["far"],
+                        "night": rep["night"], "buildings": rep["buildings"], "uids": rep["uids"]}
+            if status.get("message"):
+                resident["status"] = str(status["message"])
+            return compiling + levels_pending, resident
         levels = int(self.stage_levels) if self.stage_levels is not None else len(load.tiles)
         resident = {"tiles": "static scene.usda", "levels": levels, "cells": len(load.cells),
                     "chunks": len(load.chunks), "levels_pending": 0, "cells_pending": 0,
@@ -362,6 +388,66 @@ class Host:
         if status.get("message"):
             resident["status"] = str(status["message"])
         return compiling, resident
+
+    # ---------------------------------------------------------------- the tile stream (--stream)
+    def stream_step(self) -> bool:
+        """One chunk of tile work (`TileStream.step`: at most N payloads in, M out, one LoadAndUnload).
+
+        True when payloads were toggled: the caller then pumps one `simulation_app.update()` so Kit composes and draws
+        between chunks. Actors under /Sim are never touched; the instance uid table is revalidated on the next read.
+        """
+        if self.stream is None or not self.stream.has_work():
+            return False
+        t0 = time.perf_counter()
+        res = self.stream.step()
+        self.last_stream_ms = (time.perf_counter() - t0) * 1000.0
+        if not res:
+            return False
+        self.stream_steps += 1
+        self.mark_activity()
+        self._settle_until = time.monotonic() + self.streaming_grace_s
+        self.capturer.rendered_set_changed = True               # the rendered set changed: validate the uid table once
+        self.capturer.labels.invalidate_instance_map()
+        self.log(f"stream     : step {self.stream_steps} in {self.last_stream_ms:.0f} ms: "
+                 f"+{len(res.near_loaded)} near +{len(res.near_reloaded)} reloaded -{len(res.near_unloaded)} near "
+                 f"+{len(res.far_loaded)} far -{len(res.far_unloaded)} far "
+                 f"cells hidden {len(res.cells_hidden)} shown {len(res.cells_shown)}"
+                 + (f"; REFUSED {[(t.kind, t.key) for t in res.failed]}" if res.failed else "")
+                 + f"; in: {len(self.stream.resident)} near {len(self.stream.far_resident)} far")
+        return True
+
+    def stream_gate(self, request) -> float:
+        """Hold a capture until the tiles round its camera are in (the core never gates a capture on `pending`).
+
+        The camera is pinned into the stream, then chunks run with an app.update() between them until the 3x3 tiles
+        round it are in (known tiles only) or `stream_gate_s` has passed. Returns the milliseconds it waited.
+        """
+        if self.stream is None or self.stream_update is None:
+            return 0.0
+        pos = (getattr(request, "camera", None) or {}).get("pos")
+        if not pos or len(pos) < 3:
+            return 0.0
+        x, z = float(pos[0]), float(pos[2])
+        t0 = time.monotonic()
+        steps = 0
+        self.stream.pin([(x, z)])
+        try:
+            while not self.stream.ready_around(x, z) and time.monotonic() - t0 < self.stream_gate_s:
+                if not self.stream_step():
+                    break
+                self.stream_update()
+                steps += 1
+            if steps:
+                for _ in range(2):                            # let the last chunk compose before the capture renders
+                    self.stream_update()
+        finally:
+            self.stream.unpin()
+        waited = (time.monotonic() - t0) * 1000.0
+        if steps:
+            ok = self.stream.ready_around(x, z)
+            self.log(f"stream     : capture {getattr(request, 'capture', 0)} waited {waited:.0f} ms for the tiles round "
+                     f"({x:.0f}, {z:.0f}) in {steps} chunks" + ("" if ok else "; NOT READY (timeout or caps)"))
+        return waited
 
     def refresh_load(self, client, *, min_interval: float = 1.0) -> bool:
         """Re-send render.loaded while Kit is still compiling (Unreal's ReportLoaded sends while P pending).
@@ -595,6 +681,7 @@ class Host:
         return self._cull_history.cameras(camera, getattr(request, "frame", None))
 
     def _on_capture(self, request):
+        gate_ms = self.stream_gate(request) if self.stream is not None else 0.0
         t_night0 = time.perf_counter()
         if self.night is not None:
             self.night.update_lights(getattr(request, "camera", None), self.pool)
@@ -627,6 +714,10 @@ class Host:
             timing_block = reply.params.get("timing")
             if isinstance(timing_block, dict):
                 timing_block["night_light_ms"] = round(float(self.night.light_ms), 3)
+        if self.stream is not None and isinstance(getattr(reply, "params", None), dict):
+            timing_block = reply.params.get("timing")
+            if isinstance(timing_block, dict):
+                timing_block["stream_gate_ms"] = round(gate_ms, 1)
         if self.writer is not None and hasattr(self.writer, "rendered"):
             self.writer.rendered()                # a capture's step is a render: Fabric may now attach the new prims
         if self.walkers is not None and hasattr(self.walkers.writer, "rendered"):
@@ -719,6 +810,30 @@ def parse_args(argv=None) -> argparse.Namespace:
     ap.add_argument("--load-timeout", type=float, default=300.0,
                     help="seconds to wait for the stage's file loads before proceeding (textures keep streaming in renders)")
     ap.add_argument("--no-scene", action="store_true", help="debug: skip the stage (empty world, no tiles)")
+    ap.add_argument("--stream", action="store_true",
+                    help="whole-city mode: open the master stage (default out/usd_full/scene_full.usda) with no payload "
+                         "loaded and load/unload 512 m tile payloads and 2,048 m far cells round every camera of the "
+                         "core's load set (stream.py); the hello asks the core for the cameras (load_cameras). Off: the "
+                         "static 24-tile stage, unchanged")
+    ap.add_argument("--stream-max-tiles", type=int, default=stream_mod.MAX_TILES,
+                    help="--stream: hard cap on resident near tiles (default %(default)s)")
+    ap.add_argument("--stream-max-buildings", type=int, default=stream_mod.MAX_BUILDINGS,
+                    help="--stream: hard cap on the buildings of the resident near tiles (default %(default)s)")
+    ap.add_argument("--stream-uid-budget", type=int, default=None,
+                    help="--stream: cap on the resident tiles' semantic uids (default: the export's districts.json uidBudget)")
+    ap.add_argument("--stream-loads", type=int, default=stream_mod.MAX_LOADS,
+                    help="--stream: payloads loaded per chunk, one app.update() between chunks (default %(default)s)")
+    ap.add_argument("--stream-unloads", type=int, default=stream_mod.MAX_UNLOADS,
+                    help="--stream: payloads unloaded per chunk (default %(default)s)")
+    ap.add_argument("--stream-far-radius", type=float, default=stream_mod.FAR_LOAD_RADIUS,
+                    help="--stream: metres round a camera within which far cells are shown; 0 = no far cells (default %(default)s)")
+    ap.add_argument("--stream-far-hide-min-near", type=int, default=1,
+                    help="--stream: with far_cells.json beside the master, a far cell (one 512 m piece of a far tile) is hidden "
+                         "exactly while its near tile is in (any value above 0); without it the whole far tile hides once this many "
+                         "of its near tiles are in; 0 never hides anything (far shells then overlap the near buildings) "
+                         "(default %(default)s)")
+    ap.add_argument("--stream-gate-s", type=float, default=60.0,
+                    help="--stream: longest a capture waits for the tiles round its camera, in seconds (default %(default)s)")
     ap.add_argument("--no-actors", action="store_true",
                     help="M0 behaviour: do not draw the core's vehicles or walkers (no pools, no Fabric writes)")
     ap.add_argument("--no-walkers", action="store_true",
@@ -805,7 +920,11 @@ def configure_rtx(args):
 
 
 def open_scene(args, ctx, simulation_app):
-    """The static stage: opened (or empty with --no-scene), semantic uid budget fitted. The slow part of a cold start."""
+    """The static stage: opened (or empty with --no-scene), semantic uid budget fitted. The slow part of a cold start.
+
+    --stream opens the whole-city master with nothing loaded instead (`LOAD_NONE`) and fits no uid budget: the tiles are
+    class-labelled by the exporter and `stream.TileStream` budgets their uids as it loads them.
+    """
     repo = scene_mod.repo_root(args.repo)
     if args.no_scene:
         ctx.new_stage()
@@ -813,6 +932,15 @@ def open_scene(args, ctx, simulation_app):
             simulation_app.update()
         stage = ctx.get_stage()
         _log("stage      : --no-scene: empty stage (debug)")
+    elif getattr(args, "stream", False):
+        import omni.usd
+
+        stage = scene_mod.open_stage(ctx, simulation_app, scene_mod.scene_path(repo, args.scene, stream=True),
+                                     log=_log, timeout=args.load_timeout,
+                                     load_set=omni.usd.UsdContextInitialLoadSet.LOAD_NONE)
+        scene_mod.release_sim_payload(stage, log=_log)      # /Sim is a payload of the master: the pools need a loaded root
+        _log("semantic   : --stream: no whole-stage uid fit; the tile stream budgets uids per tile "
+             "(--instance-label-budget does not apply)")
     else:
         stage = scene_mod.open_stage(ctx, simulation_app, scene_mod.scene_path(repo, args.scene),
                                      log=_log, timeout=args.load_timeout)
@@ -821,6 +949,43 @@ def open_scene(args, ctx, simulation_app):
         if budget != "full":
             scene_mod.release_instance_labels(stage, budget, log=_log)
     return stage
+
+
+def build_stream(args, stage):
+    """(TileStream, StageTiles) over the opened master stage: the catalog is the export's meta of the tiles the stage has."""
+    from valdrada_omni import stream_usd
+
+    adapter = stream_usd.StageTiles(stage, log=_log)
+    stale = adapter.unload_all()                       # a stage a previous (dev-session) stream left tiles in starts empty
+    if stale:
+        _log(f"stream     : {stale} payload(s) of an earlier stream were still in the stage: unloaded")
+    root = Path(stage.GetRootLayer().realPath).parent
+    catalog = stream_mod.TileCatalog.from_export(root).restricted(adapter.near_keys(), adapter.far_keys())
+    config = stream_mod.StreamConfig(
+        max_tiles=args.stream_max_tiles, max_buildings=args.stream_max_buildings, uid_budget=args.stream_uid_budget,
+        max_loads=max(1, args.stream_loads), max_unloads=max(1, args.stream_unloads),
+        far_radius=max(0.0, args.stream_far_radius), far_hide_min_near=args.stream_far_hide_min_near)
+    stream = stream_mod.TileStream(catalog, adapter, config, log=_log)
+    _log(f"stream     : {len(catalog.near)} near tiles and {len(catalog.far)} far tiles "
+         f"({len(catalog.far_cells)} far cells: " + ("a far cell hides exactly while its near tile is in" if catalog.far_cells
+         else "NO far_cells.json, a far tile hides whole") + f") on the stage {root}; "
+         f"caps {config.max_tiles} tiles / {config.max_buildings} buildings / uids "
+         f"{stream._near_uid_budget}; {config.max_loads} in + {config.max_unloads} out per chunk; "
+         f"far radius {config.far_radius:.0f} m; base variant {'night' if adapter.base_night else 'day'}")
+    return stream, adapter
+
+
+def night_hook(night, stream):
+    """The env's night hook: the 24-tile overlay's `apply_night` as before, plus the tile stream's day/night variant."""
+    if stream is None:
+        return night.apply_night if night is not None else None
+
+    def hook(value):
+        if night is not None:
+            night.apply_night(value)
+        stream.set_night(value)
+
+    return hook
 
 
 def build_host(args, simulation_app, stage, cs, aa_op):
@@ -832,6 +997,7 @@ def build_host(args, simulation_app, stage, cs, aa_op):
     from types import SimpleNamespace
 
     repo = scene_mod.repo_root(args.repo)
+    stream, stream_adapter = build_stream(args, stage) if getattr(args, "stream", False) else (None, None)
     scene_mod.setup_look(stage, repo=repo, log=_log, env=not args.no_env)
     applier = None
     night = None
@@ -839,11 +1005,13 @@ def build_host(args, simulation_app, stage, cs, aa_op):
         applier = env_mod.EnvApplier(stage, repo, log=_log, report_path=args.env_report,
                                      default_aerial=args.default_aerial)
         if not args.no_night_emission:
-            night = night_mod.NightLayer(stage, repo, log=_log, lights_flag=args.night_lights_flag)
-            applier.night_hook = night.apply_night
+            night = night_mod.NightLayer(stage, repo, log=_log, lights_flag=args.night_lights_flag,
+                                         stream=stream is not None)
+            applier.night_hook = night_hook(night, stream)
             night.apply_night(0.0)
         else:
             _log("night      : disabled (--no-night-emission)")
+            applier.night_hook = night_hook(None, stream)
         applier.apply({"time_of_day": "day"}, source="init")   # the warm-up render compiles the day dome
 
     pool = writer = None
@@ -897,22 +1065,26 @@ def build_host(args, simulation_app, stage, cs, aa_op):
          f"dlss execMode={cs.get('/rtx/post/dlss/execMode')}")
 
     parts = SimpleNamespace(args=args, stage=stage, cs=cs, aa_op=aa_op, applier=applier, night=night, pool=pool,
-                            writer=writer, walkers=walkers, capturer=capturer, host=None, client=None)
+                            writer=writer, walkers=walkers, capturer=capturer, host=None, client=None,
+                            simulation_app=simulation_app, stream=stream, stream_adapter=stream_adapter)
     parts.host, parts.client = connect_core(args, parts)
     return parts
 
 
 def connect_core(args, parts):
     """The Host (message handlers) and the not-yet-started RendererClient for the core at args.host:args.port."""
+    stream = getattr(parts, "stream", None)
     host = Host(parts.capturer, pool=parts.pool, writer=parts.writer, walkers=parts.walkers, log=_log,
                 state_every=args.state_every, env=parts.applier, night=parts.night, cull_union=args.cull_union,
-                status_fn=kit_load_status, stage_levels=stage_level_count(parts.stage))
+                status_fn=kit_load_status, stage_levels=stage_level_count(parts.stage),
+                stream=stream, stream_update=parts.simulation_app.update if stream is not None else None,
+                stream_gate_s=getattr(args, "stream_gate_s", 60.0))
     host.aa_op = parts.aa_op
     _log_sim_inventory(parts.stage, pool=parts.pool, walkers=parts.walkers)
     _log(f"load       : {host.stage_levels} stage level(s) open; render.loaded reports Kit's asset/streaming status")
     client = RendererClient(args.host, args.port, handlers=host, outputs=list(SERVED),
                             renderer="omniverse", amodal=bool(args.amodal_cuboid), tier=args.quality, log=_log,
-                            gpu=capture_mod.gpu_name(args.gpu))
+                            gpu=capture_mod.gpu_name(args.gpu), load_cameras=stream is not None)
     if scene_mod.renderer_ground_labels():
         scene_mod.hello_with_renderer_ground_labels(client)
         _log("renderer   : --renderer-ground-labels: hello says ground_classes renderer (the core fills nothing)")
@@ -1003,6 +1175,13 @@ def main(argv=None) -> int:
                 last_update = time.monotonic()
             elif n == 0 and not client.link.connected:
                 time.sleep(0.05)
+            if host.stream_step():                     # --stream: one chunk of tile payloads, then Kit composes and draws it
+                simulation_app.update()
+                if writer is not None and hasattr(writer, "rendered"):
+                    writer.rendered()
+                if walkers is not None and hasattr(walkers.writer, "rendered"):
+                    walkers.writer.rendered()
+                last_update = time.monotonic()
             if args.quality_flag and now - last_flag_check >= 1.0:
                 last_flag_check = now
                 flagged = read_quality_flag(args.quality_flag)

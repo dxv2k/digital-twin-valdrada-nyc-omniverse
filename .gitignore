@@ -71,3 +71,33 @@ site/
 
 # ---------------------------------------------------------------- Omniverse/USD export output (regenerable by tools/usd/)
 out/
+
+# ---------------------------------------------------------------- building metadata shards (300 MB for the city)
+# The 24 Harlem block shards and index.json (2.5 MB) are tracked; the other 3,508 are fetched
+# (tools/metadata/fetch_building_meta.py) or built (tools/metadata/build_building_meta.py); see docs-vitepress/data/building-metadata.md
+client/public/data/buildings_meta/*
+!client/public/data/buildings_meta/index.json
+!client/public/data/buildings_meta/0_-7.json
+!client/public/data/buildings_meta/0_-6.json
+!client/public/data/buildings_meta/0_-5.json
+!client/public/data/buildings_meta/0_-4.json
+!client/public/data/buildings_meta/1_-8.json
+!client/public/data/buildings_meta/1_-7.json
+!client/public/data/buildings_meta/1_-6.json
+!client/public/data/buildings_meta/1_-5.json
+!client/public/data/buildings_meta/1_-4.json
+!client/public/data/buildings_meta/2_-8.json
+!client/public/data/buildings_meta/2_-7.json
+!client/public/data/buildings_meta/2_-6.json
+!client/public/data/buildings_meta/2_-5.json
+!client/public/data/buildings_meta/2_-4.json
+!client/public/data/buildings_meta/3_-8.json
+!client/public/data/buildings_meta/3_-7.json
+!client/public/data/buildings_meta/3_-6.json
+!client/public/data/buildings_meta/3_-5.json
+!client/public/data/buildings_meta/3_-4.json
+!client/public/data/buildings_meta/4_-8.json
+!client/public/data/buildings_meta/4_-7.json
+!client/public/data/buildings_meta/4_-6.json
+!client/public/data/buildings_meta/4_-5.json
+!client/public/data/buildings_meta/4_-4.json

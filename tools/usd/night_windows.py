@@ -269,8 +269,10 @@ def save_mask(path, arr):
     image BOTTOM (UsdUVTexture's st origin is the lower left), so flipud."""
     from PIL import Image
     a = np.flipud(usd_tex._linear_to_srgb_arr(np.clip(arr, 0.0, 1.0)))
+    tmp = "%s.%d.tmp" % (path, os.getpid())      # atomic: parallel exporters may write the same mask
     Image.fromarray((a * 255.0 + 0.5).astype(np.uint8), "RGB").save(
-        path, "JPEG", quality=MASK_QUALITY, subsampling=0)
+        tmp, "JPEG", quality=MASK_QUALITY, subsampling=0)
+    os.replace(tmp, path)
 
 
 def ensure_masks(out_dir, keys, log=print):
@@ -480,18 +482,19 @@ def _instance_xforms(inst):
 
 
 def build_lights(furn_path, out_layer, night=1.0, tile="", log=print,
-                 cap=None, camera=None):
+                 cap=None, camera=None, lamp_model=None):
     """One SphereLight per street lamp of a tile, intensity = fixture candela x night.
 
     `cap` / `camera` keep only the `cap` nearest lamps to a tile-local camera point:
     the live pool's rule (cityLamps.js CL_N = 64 covers a 171-222 m radius).
+    `lamp_model` is the lampCobra prototype layer the luminaire offset is read from (default out/usd/furn/models).
     """
     st = Usd.Stage.Open(os.path.abspath(furn_path))
     layer = Sdf.Layer.CreateNew(out_layer)
     out = Usd.Stage.Open(layer.identifier)
     UsdGeom.SetStageUpAxis(out, UsdGeom.Tokens.y)
     UsdGeom.Xform.Define(out, "/Lights")
-    off = Gf.Vec3d(*lamp_head_offset())
+    off = Gf.Vec3d(*(lamp_head_offset(lamp_model) if lamp_model else lamp_head_offset()))
     heads = []
     for inst in st.Traverse():
         if not inst.IsA(UsdGeom.PointInstancer):

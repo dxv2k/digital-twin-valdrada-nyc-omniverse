@@ -787,6 +787,64 @@ def tile_records(path, forestry, boxes, ov_rows, extra):
             "speciesExtra": n_extra, "insideBuilding": in_building, "compiled": len(recs)}
 
 
+def load_fixes():
+    """The client's runtime tree fixes (inventory, overlay rows by tile, extra species), loaded once."""
+    forestry = json.load(open(FORESTRY))
+    overlay = json.load(open(OVERLAY))
+    extra = json.load(open(SPECIES_EXTRA))
+    ov_rows = {}
+    for r in overlay["rows"]:
+        k = f"{math.floor(float(r['x']) / TILE_SIZE)}_{math.floor(float(r['z']) / TILE_SIZE)}"
+        ov_rows.setdefault(k, []).append(r)
+    return {"forestry": forestry, "boxes": forestry["boxes"], "ov_rows": ov_rows, "extra": extra}
+
+
+def tile_rows(path, key, fixes):
+    """One tile's instances: (tile_records info, [(prototype id, record, width scale, height scale)])."""
+    info = tile_records(path, fixes["forestry"], fixes["boxes"], fixes["ov_rows"], fixes["extra"].get(key) or [])
+    if f"{int(round(info['ox'] / TILE_SIZE))}_{int(round(info['oz'] / TILE_SIZE))}" != key:
+        raise SystemExit(f"{key}: header origin {info['ox']},{info['oz']} is not this tile")
+    rows = []
+    for r in info["records"]:
+        form, young, s_h, s_w, jitter, v, arch = instance_size(
+            r["p0"], r["wx"], r["wz"], r["p1"], r["p2"])
+        rows.append((bxt_id(form, v, young), r, s_w, s_h * jitter))
+    return info, rows
+
+
+def write_proto(pid, out, census=()):
+    """Write one tree prototype layer <out>/models/<pid>.usda and its leaf/bark textures; returns its metadata."""
+    form = pid.split("_")[0]
+    tex = os.path.join(out, "textures")
+    os.makedirs(tex, exist_ok=True)
+    os.makedirs(os.path.join(out, "models"), exist_ok=True)
+    if pid == "G":
+        _, trunk, leaves = read_trees25_pool("treeG")
+        u0, v0, du, dv = atlas_cell_png(GINKGO_CELL, os.path.join(tex, "leaf_G.png"))
+        uv = (leaves[2] - np.array([u0, v0])) / np.array([du, dv])
+        leaf = (leaves[0], leaves[1], uv, leaves[3])
+        bark = trunk
+        head = {"bark": "oak", "F": "G", "H": 8.2425, "W": 6.1819}
+        src = f"{TREES25}/trees25.bin pool treeG (leaf atlas cell 7)"
+        leaf_png = os.path.join(tex, "leaf_G.png")
+    else:
+        head, leaf, bark = read_bxt(os.path.join(BXTREES, pid + ".bin"))
+        src = f"{BXTREES}/{pid}.bin w1"
+        leaf_png = os.path.join(tex, "leaf_" + head["F"] + ".png")
+        write_leaf_png(os.path.join(BXTREES, head["F"] + "_leaf_col.webp"), leaf_png)
+    leaf, bark = normalize_proto(leaf, bark, float(head["H"]), float(head["W"]))
+    bark_jpg = os.path.join(tex, "bark_" + head["bark"] + ".jpg")
+    if not os.path.isfile(bark_jpg):
+        write_bark_jpg(os.path.join(BXTREES, "bark_" + head["bark"] + "_col.jpg"), bark_jpg)
+    m = write_model(os.path.join(out, "models", pid + ".usda"), pid, head.get("F", form), src, leaf, bark,
+                    leaf_png, bark_jpg, census)
+    m["leafBytes"] = os.path.getsize(leaf_png)
+    m["barkBytes"] = os.path.getsize(bark_jpg)
+    log(f"model {pid}: {m['tris']} tris ({m['leafTris']} leaf + {m['barkTris']} bark), "
+        f"h {m['height']} m crown {m['crown']} m, leaf {m['leafBytes']} B, bark {m['barkBytes']} B")
+    return m
+
+
 # ---------------------------------------------------------------- verify/report
 def verify(out, tiles, proto_meta):
     print("\n== verification ==")
@@ -859,14 +917,7 @@ def main(argv=None):
     keys, centre = tile_keys(a)
     os.makedirs(os.path.join(a.out, "models"), exist_ok=True)
     os.makedirs(os.path.join(a.out, "textures"), exist_ok=True)
-    forestry = json.load(open(FORESTRY))
-    overlay = json.load(open(OVERLAY))
-    extra = json.load(open(SPECIES_EXTRA))
-    boxes = forestry["boxes"]
-    ov_rows = {}
-    for r in overlay["rows"]:
-        k = f"{math.floor(float(r['x']) / TILE_SIZE)}_{math.floor(float(r['z']) / TILE_SIZE)}"
-        ov_rows.setdefault(k, []).append(r)
+    fixes = load_fixes()
 
     # ---- pass 1: records, fixes, prototype assignment
     tiles = {}
@@ -878,15 +929,8 @@ def main(argv=None):
         if not os.path.isfile(path):
             log(f"skip {key}: no {path}")
             continue
-        info = tile_records(path, forestry, boxes, ov_rows, extra.get(key) or [])
-        if f"{int(round(info['ox'] / TILE_SIZE))}_{int(round(info['oz'] / TILE_SIZE))}" != key:
-            raise SystemExit(f"{key}: header origin {info['ox']},{info['oz']} is not this tile")
-        rows = []
-        for r in info["records"]:
-            form, young, s_h, s_w, jitter, v, arch = instance_size(
-                r["p0"], r["wx"], r["wz"], r["p1"], r["p2"])
-            pid = bxt_id(form, v, young)
-            rows.append((pid, r, s_w, s_h * jitter))
+        info, rows = tile_rows(path, key, fixes)
+        for pid, r, _sw, _sy in rows:
             usage[pid] = usage.get(pid, 0) + 1
             census.setdefault(pid, set()).add(int(r["p0"]))
         tiles[key] = {"info": info, "rows": rows, "count": len(rows), "instances": {}}
@@ -904,36 +948,8 @@ def main(argv=None):
     # ---- prototypes + textures
     proto_meta = {}
     for pid in used:
-        form = pid.split("_")[0]
-        if pid == "G":
-            _, trunk, leaves = read_trees25_pool("treeG")
-            u0, v0, du, dv = atlas_cell_png(
-                GINKGO_CELL, os.path.join(a.out, "textures", "leaf_G.png"))
-            uv = (leaves[2] - np.array([u0, v0])) / np.array([du, dv])
-            leaf = (leaves[0], leaves[1], uv, leaves[3])
-            bark = trunk
-            head = {"bark": "oak", "F": "G", "H": 8.2425, "W": 6.1819}
-            src = f"{TREES25}/trees25.bin pool treeG (leaf atlas cell 7)"
-            leaf_png = os.path.join(a.out, "textures", "leaf_G.png")
-        else:
-            head, leaf, bark = read_bxt(os.path.join(BXTREES, pid + ".bin"))
-            src = f"{BXTREES}/{pid}.bin w1"
-            leaf_png = os.path.join(a.out, "textures", "leaf_" + head["F"] + ".png")
-            write_leaf_png(os.path.join(BXTREES, head["F"] + "_leaf_col.webp"), leaf_png)
-        leaf, bark = normalize_proto(leaf, bark, float(head["H"]), float(head["W"]))
-        bark_jpg = os.path.join(a.out, "textures", "bark_" + head["bark"] + ".jpg")
-        if not os.path.isfile(bark_jpg):
-            write_bark_jpg(os.path.join(BXTREES, "bark_" + head["bark"] + "_col.jpg"),
-                           bark_jpg)
-        m = write_model(os.path.join(a.out, "models", pid + ".usda"), pid,
-                        head.get("F", form), src, leaf, bark, leaf_png, bark_jpg,
-                        census.get(pid, set()))
-        m["leafBytes"] = os.path.getsize(leaf_png)
-        m["barkBytes"] = os.path.getsize(bark_jpg)
+        m = write_proto(pid, a.out, census.get(pid, set()))
         proto_meta[pid] = m
-        log(f"model {pid}: {m['tris']} tris ({m['leafTris']} leaf + {m['barkTris']} bark), "
-            f"h {m['height']} m crown {m['crown']} m, leaf {m['leafBytes']} B, "
-            f"bark {m['barkBytes']} B")
 
     # ---- pass 2: instance layers
     heights, crowns = [], []

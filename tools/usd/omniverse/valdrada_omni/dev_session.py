@@ -52,7 +52,7 @@ TAKEN = "request.taken.json"
 STATUS = "status.json"
 HEARTBEAT_S = 2.0
 # Options that only apply when SimulationApp starts or the stage opens: a reload cannot change them ("needs restart").
-RESTART_KEYS = ("gpu", "width", "height", "scene", "no_scene", "repo", "no_actors", "instance_label_budget")
+RESTART_KEYS = ("gpu", "width", "height", "scene", "no_scene", "repo", "no_actors", "instance_label_budget", "stream")
 # The runtime roots whose prim counts a census reports (what the host creates; the static stage lives under /World).
 CENSUS_ROOTS = ("/Sim", "/Lights", "/Env", "/Sun", "/Moon", "/Valdrada", "/Render", "/Sky")
 # Classes whose live instances a census counts: after a reload each must be 1 (or 0), more means the old host leaked.
@@ -1063,6 +1063,9 @@ class DevSession:
         client = getattr(old, "client", None)
         if client is not None:
             step("detach from the core", client.stop)
+        adapter = getattr(old, "stream_adapter", None)      # --stream: the old host's tiles leave with it
+        if adapter is not None:
+            step("unload tiles", lambda: f"{adapter.unload_all()} payloads")
         if old is not None and isinstance(old, SimpleNamespace):
             old.__dict__.clear()                          # the namespace is the old host's front door: nothing may reach it by it
         del old, client

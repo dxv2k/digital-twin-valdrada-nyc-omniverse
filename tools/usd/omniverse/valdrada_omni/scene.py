@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 SCENE_REL = "out/usd/scene.usda"
+SCENE_FULL_REL = "out/usd_full/scene_full.usda"      # the whole-city master (tools/usd/city_full_to_usd.py) --stream opens
 SKY_REL = "out/usd/sky/partly_cloudy_clamped.exr"
 REPO = Path(__file__).resolve().parents[4]          # tools/usd/omniverse/valdrada_omni/scene.py -> repository root
 
@@ -29,12 +30,12 @@ def repo_root(explicit: str | os.PathLike | None = None) -> Path:
     return Path(env).expanduser().resolve() if env else REPO
 
 
-def scene_path(repo: Path, explicit: str | os.PathLike | None = None) -> Path:
-    """The stage to open: --scene, else $VALDADA_SCENE, else <repo>/out/usd/scene.usda."""
+def scene_path(repo: Path, explicit: str | os.PathLike | None = None, *, stream: bool = False) -> Path:
+    """The stage to open: --scene, else $VALDADA_SCENE, else <repo>/out/usd/scene.usda (--stream: out/usd_full/scene_full.usda)."""
     if explicit:
         return Path(explicit).expanduser().resolve()
     env = os.environ.get("VALDADA_SCENE")
-    return Path(env).expanduser().resolve() if env else repo / SCENE_REL
+    return Path(env).expanduser().resolve() if env else repo / (SCENE_FULL_REL if stream else SCENE_REL)
 
 
 def sky_path(repo: Path) -> Path:
@@ -47,7 +48,7 @@ def _loading(path: Path) -> str:
     return f"{path} (MISSING; run tools/usd/compose_scene.py first)"
 
 
-def open_stage(ctx, simulation_app, path: Path, *, log=print, timeout: float = 1800.0) -> object:
+def open_stage(ctx, simulation_app, path: Path, *, log=print, timeout: float = 1800.0, load_set=None) -> object:
     """New stage, then open `path` and wait until Kit's file loader is idle.
 
     create_new_stage=False leaves the context without a stage (S1 pitfall: the default True hangs headless in
@@ -60,7 +61,8 @@ def open_stage(ctx, simulation_app, path: Path, *, log=print, timeout: float = 1
     for _ in range(2):
         simulation_app.update()
     log(f"stage      : opening {_loading(Path(path))}")
-    ok = ctx.open_stage(str(path))
+    # load_set None is Kit's default (every payload loads: the 24-tile block); --stream passes LOAD_NONE and toggles tiles
+    ok = ctx.open_stage(str(path)) if load_set is None else ctx.open_stage(str(path), load_set)
     if not ok:
         raise RuntimeError(f"omni.usd failed to open {path}")
     stage = ctx.get_stage()
@@ -185,6 +187,33 @@ def release_recorded_sim(stage, *, log=print) -> dict:
         f"recorded children {recorded}; /Sim kept as the pools' root")
     return {"recorded": recorded, "cleared": True, "removed": removed}
 
+def release_sim_payload(stage, *, log=print) -> bool:
+    """--stream: end the master's payload arc on /Sim (the recorded take) so the pools' prims are composed and drawn.
+
+    `scene_full*.usda` carries /Sim as a PAYLOAD (the 24-tile scene.usda uses a reference), and the master opens with
+    nothing loaded, so /Sim stays unloaded. Prims the pools author under an unloaded payload prim exist but are not
+    loaded: they are missing from a default `Traverse()` / `PrimRange`, which is what Hydra builds its scene from, so
+    no vehicle or walker would be drawn or labelled. An explicit empty payload list in the SESSION layer ends the arc
+    (nothing is written to the export, and the exporter's layout is not relied on): /Sim is a plain Xform that the
+    pools fill. Returns False when the stage has no /Sim.
+    """
+    from pxr import Sdf
+
+    if not stage.GetPrimAtPath(SIM_PATH):
+        log("sim        : no /Sim prim in the stage; nothing to detach")
+        return False
+    spec = Sdf.CreatePrimInLayer(stage.GetSessionLayer(), SIM_PATH)
+    op = Sdf.PayloadListOp()
+    op.explicit = True
+    op.explicitItems = []
+    spec.SetInfo("payload", op)
+    sim = stage.GetPrimAtPath(SIM_PATH)
+    if sim.HasAuthoredPayloads() or not sim.IsLoaded():
+        raise RuntimeError("/Sim still has a payload (or is not loaded) after the session layer cleared it")
+    log("sim        : --stream: /Sim's payload (the recorded take) ended in the session layer; /Sim is the pools' plain root")
+    return True
+
+
 # ---------------------------------------------------------------- the semantic uid budget
 SEMANTIC_UID_LIMIT = 0xFFFD      # omni.syntheticdata's SdStageSemanticInstanceMapping allocates uint16 uids up to this
 SEMANTIC_UID_RESERVE = 4096      # headroom for the actors and probe prims M1 will add
@@ -253,13 +282,18 @@ def renderer_ground_labels() -> bool:
     env = os.environ.get(GROUND_LABELS_ENV, "").strip().lower()
     return env in ("1", "true", "yes", "on") or "--renderer-ground-labels" in sys.argv[1:]
 
-def _ground_label_prims(stage):
+def _ground_label_prims(stage, tiles=None):
     """The composed stage's ground prims whose labels the core fills: Tile/Ground/{Asphalt,...} and Tile/Roads/R*."""
-    tiles = stage.GetPrimAtPath(GROUND_TILES)
-    if not tiles:
-        return []
+    if tiles is None:
+        tiles = stage.GetPrimAtPath(GROUND_TILES)
+        if not tiles:
+            return []
+        tiles = tiles.GetChildren()
+        class_only = False
+    else:
+        class_only = True                 # the whole-city export: one `road` label on the Roads group itself
     prims = []
-    for tile in tiles.GetChildren():
+    for tile in tiles:
         ground = tile.GetChild("Ground")
         if ground:
             for name in GROUND_RELEASE:
@@ -270,9 +304,11 @@ def _ground_label_prims(stage):
         if roads:
             prims.extend(c for c in roads.GetChildren()
                          if c.GetName().startswith("R") and c.GetName()[1:].isdigit())
+            if class_only and class_label(roads) == "road":
+                prims.append(roads)
     return prims
 
-def release_ground_labels(stage, *, log=print) -> dict:
+def release_ground_labels(stage, *, log=print, tiles=None) -> dict:
     """Let the core class the ground: remove the ground meshes' own labels in the session layer.
 
     The Omniverse export labels /Tile/Ground/Asphalt `road`, Sidewalk `sidewalk`, Grass `grass`, Terrain `terrain` and
@@ -291,7 +327,7 @@ def release_ground_labels(stage, *, log=print) -> dict:
         return applied
     from pxr import Usd
 
-    prims = _ground_label_prims(stage)
+    prims = _ground_label_prims(stage, tiles)
     applied["prims"] = len(prims)
     if not prims:
         log(f"ground     : no {GROUND_TILES}/T*/Ground/* or {GROUND_TILES}/T*/Roads/R* prims in the stage")
@@ -428,7 +464,8 @@ def hello_with_renderer_ground_labels(client) -> None:
 
     def send_hello() -> bool:
         params = protocol.hello_params(client.outputs, renderer=client.renderer, version=client.version,
-                                       max_size=client.max_size, tier=client.tier, amodal=client.amodal)
+                                       max_size=client.max_size, tier=client.tier, amodal=client.amodal,
+                                       load_cameras=client.load_cameras)
         params["ground_classes"] = "renderer"
         ok = client.send(protocol.METHOD_HELLO, params)
         client.log(f"renderer: render.hello -> {client.host}:{client.port} ({', '.join(client.outputs)}; "

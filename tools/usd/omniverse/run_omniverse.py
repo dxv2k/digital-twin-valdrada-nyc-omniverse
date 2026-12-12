@@ -57,10 +57,13 @@ VOLUME = "valdrada-omniverse_omni-cache"       # Kit's shader/texture cache: a m
 CONTAINER = "valdrada-omni-renderer"
 LABEL = "valdrada.launcher"                    # on the container this script starts: the only one --stop may stop
 LABEL_PORT = "valdrada.launcher.port"          # the core port the container's Kit attaches to
+LABEL_STREAM = "valdrada.launcher.stream"      # 1 when the container was started with --stream (the stage it opened)
 DEFAULT_PORT = 2000
 STATE_DIR = Path(tempfile.gettempdir()) / f"valdrada-omniverse-{os.getuid()}"     # per user: another user's files are never touched
 STALE_SHM = Path("/dev/shm/sem.carbonite-sharedmemory")
 MIN_FREE_MIB = 8192                            # Isaac Sim with the city stage needs about this much GPU memory
+STREAM_SCENE = "out/usd_full/scene_full.usda"  # what --stream opens: every near tile and far cell as an unloaded payload
+START_LAT, START_LON = 40.80955, -73.95905      # the core's default start: W 120th St & Amsterdam Ave
 KIT_PROCESS = re.compile(r"kit_host\.py|/isaac/bin/python|isaac-sim|isaacsim|omni\.isaac\.sim|/kit/kit\b")
 PROGRESS = re.compile(r"^\[m0\] (starting SimulationApp|SimulationApp ready|stage\s+:(?!.*(loader reports|assets loading))|"
                       r"semantic\s+:|ground\s+:|look\s+:|capture\s+:|renderer\s+:)")
@@ -219,12 +222,12 @@ def pid_is_core(pid: int | None, port: int) -> bool:
 
 def container_info() -> dict | None:
     """{'status': 'running'|'exited'|..., 'ours': bool (carries the launcher label), 'port': int|None}; None when it does not exist."""
-    fmt = '{{.State.Status}}|{{index .Config.Labels "%s"}}|{{index .Config.Labels "%s"}}' % (LABEL, LABEL_PORT)
+    fmt = '{{.State.Status}}|{{index .Config.Labels "%s"}}|{{index .Config.Labels "%s"}}|{{index .Config.Labels "%s"}}' % (LABEL, LABEL_PORT, LABEL_STREAM)
     r = sh(["docker", "inspect", "-f", fmt, CONTAINER])
     if r.returncode != 0:
         return None
-    status, ours, port = (r.stdout.strip().split("|") + ["", "", ""])[:3]
-    return {"status": status, "ours": ours == "1", "port": int(port) if port.isdigit() else None}
+    status, ours, port, stream = (r.stdout.strip().split("|") + ["", "", "", ""])[:4]
+    return {"status": status, "ours": ours == "1", "port": int(port) if port.isdigit() else None, "stream": stream == "1"}
 
 
 def save_container_log() -> Path:
@@ -269,11 +272,14 @@ def gpu_table() -> tuple[str, int, int] | None:
 def resolve_scene(args) -> Path:
     """The stage as an absolute path inside the repository (the container mounts only the repository); symlinks are followed first."""
     root = REPO.resolve()
-    scene = Path(args.scene) if args.scene else Path("out/usd/scene.usda")
+    scene = Path(args.scene) if args.scene else Path(STREAM_SCENE if args.stream else "out/usd/scene.usda")
     scene = (scene if scene.is_absolute() else root / scene).resolve()
     if not scene.is_relative_to(root):
         raise Refuse(f"--scene {args.scene}: {scene} is outside the repository {root}; the container sees only the repository. "
                      f"Put the stage under it (a path relative to the repository, or an absolute path inside it)")
+    if not args.stream and scene.name.startswith("scene_full"):
+        raise Refuse(f"{scene.name} is the whole-city master (thousands of tile payloads): without --stream Kit would load every "
+                     f"one of them and run out of memory. Add --stream, or open a 24-tile stage (out/usd/scene.usda)")
     return scene
 
 
@@ -380,7 +386,8 @@ def start_core(args, state: dict) -> None:
     with open(log, "wb") as out:
         proc = subprocess.Popen(
             ["node", str(REPO / "tools/core/serve.mjs"), "--port", str(args.port), "--host", "127.0.0.1",
-             "--start-lat", "40.80955", "--start-lon", "-73.95905", "--seed", str(args.seed), "--idle-fps", "0"],
+             "--start-lat", str(START_LAT if args.start_lat is None else args.start_lat),
+             "--start-lon", str(START_LON if args.start_lon is None else args.start_lon), "--seed", str(args.seed), "--idle-fps", "0"],
             stdout=out, stderr=subprocess.STDOUT, env=env, cwd=REPO, start_new_session=True)
     state["cores"][str(args.port)] = {"core_pid": proc.pid, "core_log": str(log), "attached_only": False}
     state["last_port"] = args.port
@@ -402,10 +409,13 @@ def docker_run_cmd(args, scene: Path) -> list[str]:
     kit = ["--host", "127.0.0.1", "--port", str(args.port)]
     if args.scene:
         kit += ["--scene", "/workspace/valdrada/" + scene.relative_to(REPO.resolve()).as_posix()]
+    if args.stream:
+        kit += ["--stream"]
     if args.no_actors:
         kit += ["--no-actors"]
     kit += args.kit_args
     return ["docker", "run", "-d", "--name", CONTAINER, "--label", f"{LABEL}=1", "--label", f"{LABEL_PORT}={args.port}",
+            "--label", f"{LABEL_STREAM}={1 if args.stream else 0}",
             "--network", "host", "--runtime", "nvidia", "--ipc", "host", "--shm-size", "8g",
             "-e", "NVIDIA_DRIVER_CAPABILITIES=all", "-e", "OMNI_KIT_ACCEPT_EULA=YES", "-e", "OMNI_KIT_ALLOW_ROOT=1",
             "-v", f"{REPO}:/workspace/valdrada:ro", "-v", f"{VOLUME}:/opt/ov",
@@ -532,6 +542,13 @@ def banner(port: int, seconds: float | None, core_log: str | None = None) -> Non
     say("=" * 78)
 
 
+def refuse_start_ignored(args, why: str) -> None:
+    """--start-lat/--start-lon only place a core this run starts: asking for one against a running core would be ignored."""
+    if args.start_lat is not None or args.start_lon is not None:
+        raise Refuse(f"--start-lat/--start-lon would be ignored: {why}, so its position stays where it is. "
+                     f"Run `{Path(__file__).name} --stop` first (or drop the flags)")
+
+
 def cmd_start(args) -> int:
     t0 = time.time()
     scene = resolve_scene(args)
@@ -547,11 +564,16 @@ def cmd_start(args) -> int:
         if args.port is not None and args.port != info["port"]:
             raise Refuse(f"the renderer container {CONTAINER} is running against port {info['port']}; starting on --port {args.port} would "
                          f"leave it and its core orphaned. Run `{Path(__file__).name} --stop` first, or use --port {info['port']}")
+        if bool(info["stream"]) != bool(args.stream):
+            raise Refuse(f"the running renderer container was started {'with' if info['stream'] else 'without'} --stream and this run asks "
+                         f"{'with' if args.stream else 'without'} it, so it would keep the {'whole-city' if info['stream'] else '24-tile'} stage. "
+                         f"Run `{Path(__file__).name} --stop` first")
         args.port = info["port"]
     port = args.port = args.port or DEFAULT_PORT
     st = core_status(port)
 
     if st and st["renderers"] and ours_running:
+        refuse_start_ignored(args, "the stack is already running")
         describe(st["renderers"], port)
         say("already running.")
         banner(port, None, state["cores"].get(str(port), {}).get("core_log"))
@@ -568,8 +590,10 @@ def cmd_start(args) -> int:
         say(f"core: starting on 127.0.0.1:{port} (the world takes about 10 s)")
         start_core(args, state)
     elif pid_is_core(entry.get("core_pid"), port):
+        refuse_start_ignored(args, f"the core on port {port} is already running")
         say(f"core: already running on 127.0.0.1:{port} (started by this script)")
     elif args.attach:
+        refuse_start_ignored(args, "--attach uses a core that is already running")
         say(f"core: using the one already running on 127.0.0.1:{port} (--attach)")
         state["cores"][str(port)] = {"core_pid": None, "core_log": None, "attached_only": True}
         state["last_port"] = port
@@ -701,6 +725,13 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--scene", default=None, help="stage to open, a file inside the repository (default out/usd/scene.usda)")
     ap.add_argument("--no-actors", action="store_true", help="do not draw vehicles and walkers (skips their exports and pools)")
     ap.add_argument("--seed", type=int, default=1, help="the core's random seed (default 1)")
+    ap.add_argument("--stream", action="store_true",
+                    help="whole-city mode: open out/usd_full/scene_full.usda (--scene overrides) with no tile loaded and let the "
+                         "renderer load and unload 512 m tile payloads round the cameras (tools/usd/omniverse/valdrada_omni/stream.py); "
+                         "without it the static 24-tile stage opens, as before")
+    ap.add_argument("--start-lat", type=float, default=None, help="the core's start latitude (default 40.80955, W 120th St & Amsterdam Ave); "
+                    "refused when the core is already running (it cannot move it)")
+    ap.add_argument("--start-lon", type=float, default=None, help="the core's start longitude (default -73.95905); any point of the city with --stream")
     ap.add_argument("--timeout", type=float, default=1800.0, help="give up waiting for the renderer after this many seconds (default 1800)")
     ap.add_argument("--force", action="store_true", help="skip the GPU-memory check")
     ap.add_argument("--clean-shm", action="store_true", help="delete /dev/shm/sem.carbonite-sharedmemory even when this script cannot prove "

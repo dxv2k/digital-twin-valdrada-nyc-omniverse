@@ -27,6 +27,7 @@ const RADIUS = Number(process.env.VALDRADA_RENDER_RADIUS || 300);   // m round e
 const PARKED_EXTRA = 50;          // parked vehicles a little farther out, so they are in place before they are seen
 const API_IDS_BELOW = 1000000;    // the recorder's own ids start here; an API actor keeps its API id
 const IDLE_STATE_MS = 100;        // dt = 0 frames (world.wait_until_loaded, idle frames) send their state at most this often
+const LOAD_CAM_Q = 64;           // m: a renderer that asked for `cameras` in render.load gets a new set when one crosses a cell of this size
 const CAPTURE_TIMEOUT_MS = Number(process.env.VALDRADA_CAPTURE_TIMEOUT_MS || 180000);
 const CELLCACHE = process.env.VALDRADA_CELLCACHE || '/data0/projectnyc_aux/cellcache';
 const OUT_FORMAT = { rgb: 'rgba8', semantic: 'class_u8', instance: 'instance_rgba8', depth: 'depth_f32', labels: 'labels' };
@@ -333,13 +334,17 @@ export function createRenderHub({ server, W, sky, weather, classes, walkerVarian
     const out = R.sm.update({ cameras: cams, dt, resident: () => true });
     const chunks = [], fading = [];
     for (const [k, a, mode] of out.chunks) (a >= 1 && mode === 0 ? chunks : fading).push(mode === 0 && a >= 1 ? k : [k, +a.toFixed(3), mode]);
-    const key = JSON.stringify([out.cells.baked, out.cells.missing, chunks, fading.map((f) => f[0])]);
+    // A renderer that asks (hello `load_cameras: true`, a tile renderer) also gets the cameras' x/z, and a new set when a camera
+    // crosses a LOAD_CAM_Q cell; every other renderer's key and message are exactly what they were.
+    const camKey = R.loadCameras ? '|' + cams.map((c) => `${Math.floor(c.x / LOAD_CAM_Q)}_${Math.floor(c.z / LOAD_CAM_Q)}`).join(',') : '';
+    const key = JSON.stringify([out.cells.baked, out.cells.missing, chunks, fading.map((f) => f[0])]) + camKey;
     if (key === R.loadKey) return;
     R.loadKey = key;
     const c = cams[0];
     // seq: the load's own number, which render.loaded echoes (several loads can share a frame while the world waits)
     R.loadSeq = (R.loadSeq || 0) + 1;
     R.load = { frame, seq: R.loadSeq, centre: [r4(c.x), r4(c.y), r4(c.z)], tier: R.tier, cells: out.cells.baked, cells_missing: out.cells.missing, chunks, fading, landmarks: out.landmarks };
+    if (R.loadCameras) R.load.cameras = cams.map((s) => [r4(s.x), r4(s.z)]);
     R.loadFrame = frame; R.pending = Infinity;
     server.send(R.cid, { event: 'render.load', ...R.load });
   }
@@ -487,7 +492,7 @@ export function createRenderHub({ server, W, sky, weather, classes, walkerVarian
     if (p.protocol && p.protocol !== RENDER_PROTOCOL) throw Object.assign(new Error(`this core speaks ${RENDER_PROTOCOL}, not ${p.protocol}`), { code: 'bad_protocol' });
     const tier = String(p.tier || 'high');
     const R = { cid, hello: p, renderer: String(p.renderer || 'unknown'), outputs: new Set(p.outputs || ['rgb']), tier, sm: managerFor(tier === 'cinematic' ? 'cinematic' : tier),
-      known: new Set(), loadKey: '', load: null, loadFrame: -1, loadedFrame: -1, pending: Infinity, resident: null, sigKey: null };
+      known: new Set(), loadKey: '', load: null, loadFrame: -1, loadedFrame: -1, pending: Infinity, resident: null, sigKey: null, loadCameras: p.load_cameras === true };
     renderers.set(cid, R);
     const { frame, simTime } = clock();
     updateLoad(R, cameras(), 0, frame);

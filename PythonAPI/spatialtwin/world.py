@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import fnmatch
 import math
+import warnings
 from typing import Dict, Iterator, List, Optional, Sequence, Tuple
 
 from .actors import Actor, Sensor, Spectator, make_actor
@@ -567,11 +568,16 @@ class World:
         except SpatialTwinError:
             return None
 
-    # ---- buildings (served from the metadata sidecar: no renderer and no streamed tiles needed)
+    # ---- buildings (served from the metadata sidecar's per-tile shards: no renderer needed)
     def get_buildings(self, filter: Optional[str] = None, near: Optional[Location] = None, radius: Optional[float] = None, *,
                       use=None, landuse=None, bldgclass=None, name: Optional[str] = None, address: Optional[str] = None,
                       tile=None, limit: Optional[int] = None, footprint: bool = False) -> BuildingList:
-        """Buildings of the compiled city (the 24-tile Harlem block), every filter optional and ANDed. Needs no renderer.
+        """Buildings of the compiled city, every filter optional and ANDed. Needs no renderer.
+
+        Where it looks: the tiles named by `tile`, the tiles within `radius` of `near`, else the tiles the core has loaded
+        (the streamer's near ring round the spectator); the core reads a tile's metadata the first time a query reaches
+        it. So `get_buildings(use='hospital')` is the hospitals of the loaded ring, and `tile=[...]` or `near=` reach any
+        tile of the city.
 
         filter (named for CARLA's `get_blueprint_library().filter()`, though it shadows the builtin): free text matched
         against the use, class description, name, address and class code, e.g. 'hospital' or '*amsterdam*' (a wildcard must match a whole field). A pattern is a
@@ -583,7 +589,11 @@ class World:
         tile: `'1_-5'` or a list. near: a Location; with it the buildings whose footprint comes within `radius` metres
         (default 150, radius needs near), nearest first, each with `distance`. limit: an integer >= 1. footprint=True
         adds each building's outline (Building.footprint, Building.holes).
-        Raises SpatialTwinError('bad_request') for an unknown or ill-typed filter or an empty list."""
+        A query reaches at most 64 tiles (`tile`, or the tiles within `radius` of `near`); more is a `bad_request`.
+        Raises SpatialTwinError('bad_request') for an unknown or ill-typed filter, an empty list or a query that reaches
+        more than 64 tiles, and SpatialTwinError('no_building_metadata') when a tile it names, or the tile that holds the
+        `near` point, has no installed shard. Any other tile without an installed shard (a loaded tile, or a neighbour
+        reached only through its buildings' box) is skipped with a UserWarning."""
         p = {}
         for k, v in (("text", filter), ("use", use), ("landuse", landuse), ("bldgclass", bldgclass), ("name", name),
                      ("address", address), ("tile", tile), ("limit", limit)):
@@ -597,17 +607,27 @@ class World:
             raise ValueError("radius needs near")
         if footprint:
             p["footprint"] = True
-        return BuildingList(Building(b) for b in self._call("map.get_buildings", **p)["buildings"])
+        return BuildingList(Building(b) for b in self._buildings_call(p)["buildings"])
+
+    def _buildings_call(self, p: dict) -> dict:
+        """map.get_buildings; warns when tiles it would have searched have no installed shard (they were skipped)."""
+        r = self._call("map.get_buildings", **p)
+        if r.get("missing"):
+            warnings.warn(f"building metadata is not installed for {len(r['missing'])} tile(s) ({', '.join(r['missing'][:5])}"
+                          f"{'...' if len(r['missing']) > 5 else ''}), so they were not searched: fetch it with "
+                          "tools/metadata/fetch_building_meta.py", stacklevel=3)
+        return r
 
     def get_building(self, building_id: str) -> Optional[Building]:
-        """The building with this id (`'1_-5:39'`), or None."""
-        r = self._call("map.get_buildings", id=building_id)["buildings"]
+        """The building with this id (`'1_-5:39'`; any tile of the city), or None."""
+        r = self._buildings_call({"id": building_id})["buildings"]
         return Building(r[0]) if r else None
 
     def get_building_at(self, location: Location) -> Optional[Building]:
-        """The building whose footprint holds the (x, y) of `location`, or None (a street, a park, an uncompiled tile).
+        """The building whose footprint holds the (x, y) of `location` anywhere in the city, or None (a street, a park,
+        an uncompiled tile).
         Pair it with a depth image to name what a pixel shows: unproject the pixel to a Location, ask here."""
-        r = self._call("map.get_buildings", contains=_loc(location), limit=1)["buildings"]
+        r = self._buildings_call({"contains": _loc(location), "limit": 1})["buildings"]
         return Building(r[0]) if r else None
 
     # ---- takes (a recorded run that tools/ad/record.mjs and the offline export replay)

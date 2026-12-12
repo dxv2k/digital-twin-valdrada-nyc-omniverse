@@ -301,19 +301,37 @@ def _drop_generated(tex_dir, m):
 
 
 def flush():
-    """Write the texture manifest (means, sizes, bytes)."""
+    """Write the texture manifest (means, sizes, bytes).
+
+    With `_STATE["merge"]` set (the parallel batch exporter) the write is a locked read-merge-write: entries another
+    process added since this one loaded the manifest are kept, so concurrent workers never drop each other's maps.
+    """
     if not _STATE["manifest"] or not _STATE["tex_dir"]:
         return
     m = _STATE["manifest"]
+    path = _manifest_path(_STATE["tex_dir"])
+    lock = None
+    if _STATE.get("merge"):
+        import fcntl
+        lock = open(path + ".lock", "w")
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if os.path.isfile(path):
+            with open(path, "r", encoding="utf-8") as f:
+                disk = json.load(f)
+            if disk.get("version") == m.get("version"):
+                for table in ("textures", "facades"):
+                    for k, v in disk.get(table, {}).items():
+                        m[table].setdefault(k, v)
     total = sum(e.get("bytes", 0) for e in m["textures"].values())
     total += sum(e.get("bytes", 0) for e in m["facades"].values())
     m["totalBytes"] = total
     m["source"] = os.path.abspath(_STATE["src_dir"]) if _STATE["src_dir"] else ""
-    path = _manifest_path(_STATE["tex_dir"])
-    tmp = path + ".tmp"
+    tmp = "%s.%d.tmp" % (path, os.getpid())
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(m, f, indent=1, sort_keys=True)
     os.replace(tmp, path)
+    if lock is not None:
+        lock.close()
 
 
 def _set_manifest(tex_dir, m):
@@ -411,8 +429,9 @@ def _sample_wrap(img, uu, vv):
 
 def _save_jpeg(arr_srgb, path, quality=90, subsampling=0):
     a = np.clip(np.asarray(arr_srgb) * 255.0 + 0.5, 0, 255).astype(np.uint8)
-    Image.fromarray(a, "RGB").save(path, "JPEG", quality=quality,
-                                   subsampling=subsampling)
+    tmp = "%s.%d.tmp" % (path, os.getpid())      # atomic: parallel exporters may generate the same map
+    Image.fromarray(a, "RGB").save(tmp, "JPEG", quality=quality, subsampling=subsampling)
+    os.replace(tmp, path)
 
 
 def _srgb_to_linear_arr(a):

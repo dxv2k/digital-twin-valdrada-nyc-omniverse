@@ -243,6 +243,8 @@ Flags of `run_omniverse.py`:
 | `--no-actors` | no vehicles or walkers; needs only the scene export |
 | `--attach` | start only the renderer, against a core already running on the port |
 | `--seed N` | the core's random seed (default 1) |
+| `--stream` | whole city: open `out/usd_full/scene_full.usda` with no tile loaded; the renderer loads and unloads tiles round the cameras |
+| `--start-lat`, `--start-lon` | where the core starts (default W 120th St & Amsterdam Ave); with `--stream` anywhere in the city |
 | `--timeout S` | seconds to wait for the renderer (default 1800); the processes keep running |
 | `--force` | skip the GPU-memory check |
 | `--clean-shm` | delete a leftover `/dev/shm/sem.carbonite-sharedmemory` when you know no Kit is running |

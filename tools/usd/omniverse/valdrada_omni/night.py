@@ -131,12 +131,14 @@ def main(argv=None) -> int:
 class NightLayer:
     """Session-layer emissive overlay + lamp/beam pools for one live stage."""
 
-    def __init__(self, stage, repo: Path, *, log=print, enabled: bool = True, lights_flag: str | None = None):
+    def __init__(self, stage, repo: Path, *, log=print, enabled: bool = True, lights_flag: str | None = None,
+                 stream: bool = False):
         self.stage = stage
         self.lights_flag = Path(lights_flag) if lights_flag else None
         self.repo = Path(repo)
         self.log = log
         self.enabled = bool(enabled)
+        self.stream = bool(stream)     # --stream: no 24-tile overlay or lamp manifest, only the vehicle-beam pool
         self.night = 0.0
         self.scale_attrs = []
         self.lens_attrs = []
@@ -177,6 +179,23 @@ class NightLayer:
     def author(self) -> None:
         from pxr import Gf, Sdf, Usd, UsdGeom, UsdLux, UsdShade
 
+        if self.stream:
+            # The whole-city tiles carry their own night: the `<key>_night` payload brings the emissive windows and the
+            # lamp lights baked at N=1 (city_full_to_usd.py), so there is no overlay, no scale/lens attrs and no 64-slot
+            # lamp pool (lamps.json lists the Harlem block only). The 12 vehicle beams live under /Lights as before.
+            t0 = time.perf_counter()
+            self.scale_attrs, self.lens_attrs, self.lamps = [], [], []
+            self._lamp_pos = np.zeros((0, 3))
+            self._ensure_lights()
+            self._cache_specs()
+            self._slot_lamp, self._slot_cd = [], []
+            self._slot_vehicle = [None] * len(self.beams)
+            self._beam_pose = [None] * len(self.beams)
+            self._beam_cd = [-1.0] * len(self.beams)
+            self.author_ms = (time.perf_counter() - t0) * 1000.0
+            self.log(f"night      : --stream: tiles carry their night payload; {BEAM_N} vehicle-beam lights in "
+                     f"{self.author_ms:.0f} ms")
+            return
         nw = _nw()
         t0 = time.perf_counter()
         tex = self.repo / "out" / "usd" / "night" / "tex"
@@ -270,7 +289,7 @@ class NightLayer:
         stage = self.stage
         with self._edit():
             UsdGeom.Xform.Define(stage, "/Lights")
-            for i in range(CL_N):
+            for i in range(0 if self.stream else CL_N):
                 path = f"/Lights/Lamp_{i:02d}"
                 light = UsdLux.SphereLight.Define(stage, path)
                 light.CreateRadiusAttr(LAMP_RADIUS)

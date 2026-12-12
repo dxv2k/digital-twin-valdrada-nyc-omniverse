@@ -150,8 +150,9 @@ export async function createApiSession({ server, seed = 1, time = 'day', start, 
   W.hooks = { pre: hooks.preStep, post: (dt) => { hooks.postStep(dt); hub.afterStep(dt); } };
   if (!readyInfo || !onReq) throw new Error('bridge.js did not start');
 
-  const buildings = createBuildingService(path.join(PUBLIC, 'data/buildings_meta.json'));
-  try { log(`building metadata: ${buildings.load()} buildings loaded`); } catch (e) { log(`building metadata: ${e.message}`); }
+  // the building shards are read per tile when a query reaches it; a query naming no tile or place reads the streamer's
+  const buildings = createBuildingService(path.join(PUBLIC, 'data/buildings_meta'), () => W.streamer.tiles.keys());
+  try { log(`building metadata: ${buildings.load()} buildings indexed in ${buildings.tiles()} tiles, ${buildings.installed()} shards installed (read on demand)`); } catch (e) { log(`building metadata: ${e.message}`); }
   const roadmap = createRoadmapService(W.traffic);
   // the requests: sensor captures need a renderer client; server.info says what serves it; the rest is bridge.js
   server.attach((cid, msg) => {

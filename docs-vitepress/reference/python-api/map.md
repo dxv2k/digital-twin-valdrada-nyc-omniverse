@@ -208,14 +208,16 @@ labels; 1.0 s for a 2000 m window), measured from the call to the returned image
 
 What each building is: its name, PLUTO class, plain-words use, BIN, BBL, address and year, with the footprint centroid and
 box in the API's ENU world frame. The calls live on `spatialtwin.World`, not on `Map`, and answer from the sidecar
-`client/public/data/buildings_meta.json`, which the core loads at session start: **no renderer, no sensor and no streamed
-tile is needed**, and the answer is the same wherever the spectator is. They cover the 24 compiled tiles of the Harlem
-block, 5,845 buildings. Where the fields come from, their coverage and the licences are on
+`client/public/data/buildings_meta/` (an `index.json` and one shard per compiled tile): **no renderer and no sensor is
+needed**. The core reads the index at session start and a tile's shard the first time a query reaches that tile. They cover
+every compiled tile of the city. A query reaches the tiles it names (`tile`, an id), the tiles around its `near` point or
+`get_building_at` location, and otherwise only the tiles the core has loaded (the streamer's near ring round the
+spectator); `get_building_at` and `get_building` therefore answer anywhere in the city. Where the fields come from, their coverage and the licences are on
 [What we know about each building](/data/building-metadata); a worked guide is [How to find buildings](/how-to/query-buildings).
 
 | call | what it does |
 |---|---|
-| `World.get_buildings(filter=None, near=None, radius=None, *, use=None, landuse=None, bldgclass=None, name=None, address=None, tile=None, limit=None, footprint=False)` | `BuildingList` of the buildings that pass **every** filter given (they are ANDed); no argument returns all 5,845. Without `near` the order is tile, then compiled index; with `near`, nearest footprint first, and two footprints at the same distance (overlapping ones) put the smaller area first. An empty match is an empty list, not an error. |
+| `World.get_buildings(filter=None, near=None, radius=None, *, use=None, landuse=None, bldgclass=None, name=None, address=None, tile=None, limit=None, footprint=False)` | `BuildingList` of the buildings that pass **every** filter given (they are ANDed); no argument returns the buildings of the tiles the core has loaded. Without `near` the order is tile, then compiled index; with `near`, nearest footprint first, and two footprints at the same distance (overlapping ones) put the smaller area first. An empty match is an empty list, not an error. |
 | `World.get_building(building_id)` | `Building` for an id such as `"1_-5:39"` (surrounding spaces are ignored), or `None` for a well-formed id `<tile>:<index>` that is not in the city (`"9_9:9"`, `"1_-5:99999"`); a malformed id (`"nope"`, `""`, a non-string) raises `bad_request` |
 | `World.get_building_at(location)` | `Building` whose footprint holds the `x`, `y` of `location` (`z` is ignored; where footprints overlap the smallest wins), or `None` for a street, a park, the water, a **courtyard** or an uncompiled tile. A point exactly on a wall can land either side of it. Pair it with a depth image: unproject the pixel to a `Location` and ask |
 
@@ -232,7 +234,7 @@ linear-time, so a pathological pattern still answers in about 10 ms.
 | `bldgclass` | `str` or list of `str` | none | PLUTO class code **prefix**, one or two letters or digits: `"I1"` is hospitals, `"I"` every health facility; a list matches any. Buildings with no class never match |
 | `name` | `str` | none | Building name. Unnamed buildings never match |
 | `address` | `str` | none | Street address as PLUTO writes it (`"1091 AMSTERDAM AVENUE"`). Buildings with no address never match |
-| `tile` | `str` or list of `str` | none | Tile key such as `"1_-5"`; a list matches any |
+| `tile` | `str` or list of `str` | none | Tile key such as `"1_-5"`; a list matches any. A named tile is searched whether or not the core has loaded it. One query reaches at most **64 tiles** (the named ones, or those within `radius` of `near`): more is `bad_request` |
 | `near` | `Location` (or an `(x, y[, z])` tuple) | none | Search centre in ENU metres (`x`, `y`; `z` ignored). Keeps buildings whose footprint comes within `radius` of it, sorts them nearest first and sets `distance` on each. A point in a courtyard is as far from the building as its nearest wall |
 | `radius` | `float` | `150.0` when `near` is given | Metres from the point to the footprint; at least 0, and `0` keeps only footprints that hold the point. Giving `radius` without `near` raises `ValueError` |
 | `limit` | `int` | none (all) | At most this many rows, after the sort; an integer of at least 1 (a `bool`, a float or a string is rejected) |
@@ -245,7 +247,7 @@ exact kind.
 
 The raw request `map.get_buildings` also takes `id` or `ids` (not both), `bin` and `bbl` (a digit string or an integer,
 exact), `center` and `contains`; see the [wire protocol](/reference/wire-protocol#map-and-geo). It answers
-`{total, matched, count, buildings}`; the Python list holds `buildings` only. An unknown key is a `bad_request`.
+`{total, tiles, missing, matched, count, buildings}` (`total` every building of the sidecar's index, `tiles` how many tile shards the query searched, `missing` the loaded tiles whose shard is not installed and so were skipped, `matched` the buildings of the searched tiles that passed the filters); the Python list holds `buildings` only. An unknown key is a `bad_request`.
 
 ### `spatialtwin.Building`
 
@@ -299,8 +301,8 @@ and `map.*` from `bridge.js`, which has no building handler: there the call fail
 |---|---|---|
 | `ValueError` | `get_buildings` | `radius` given without `near`, or a non-finite coordinate in `near` or `location`; raised locally |
 | `ValueError` | `BuildingList.filter` | The pattern is empty or longer than 128 characters |
-| `bad_request` | any building call, via `SpatialTwinError` | an unknown parameter; an empty list or an empty or over-long pattern; a wrong type (`limit` a `bool`, float or string, or below 1; `footprint` not a boolean); a negative or non-numeric `radius`; `radius` without a centre; `id` and `ids` together; an `id` that is not `<tile>:<index>` (`World.get_building("nope")`); a `bin` or `bbl` that is not digits; a point that is not `{x, y}` |
-| `no_building_metadata` | any building call | `client/public/data/buildings_meta.json` is missing; build it with `tools/metadata/build_building_meta.py` |
+| `bad_request` | any building call, via `SpatialTwinError` | a query that reaches more than 64 tiles (a huge `radius`; the message names the cap); an unknown parameter; an empty list or an empty or over-long pattern; a wrong type (`limit` a `bool`, float or string, or below 1; `footprint` not a boolean); a negative or non-numeric `radius`; `radius` without a centre; `id` and `ids` together; an `id` that is not `<tile>:<index>` (`World.get_building("nope")`); a `bin` or `bbl` that is not digits; a point that is not `{x, y}` |
+| `no_building_metadata` | any building call | `client/public/data/buildings_meta/index.json`, or the shard of a tile the call names (or holds the `near` point), is not installed; the message names the file. A fresh clone has the 24 Harlem block shards: `tools/metadata/fetch_building_meta.py` downloads the rest ([Get the whole city](/data/building-metadata#get-the-whole-city)), `build_building_meta.py` builds them. a tile that is only reached through its buildings' box, or loaded but not named, is skipped and listed in `missing` (Python: a `UserWarning`) |
 | `unknown_method` | any building call | The server is the browser/Electron backend |
 | `TimeoutError` | any call | No answer within the client timeout |
 

@@ -57,6 +57,7 @@ class LoadSet:
     fading: list = field(default_factory=list)
     landmarks: list = field(default_factory=list)
     tiles: list[str] = field(default_factory=list)
+    cameras: list[tuple[float, float]] = field(default_factory=list)    # x, z of every camera (a hello with load_cameras)
     raw: dict = field(default_factory=dict, repr=False, compare=False)
 
 
@@ -134,7 +135,7 @@ class ErrorReply:
 
 def hello_params(outputs: Iterable[str] = OUTPUTS, *, renderer: str = RENDERER, version: str = VERSION,
                  max_size: Sequence[int] = DEFAULT_MAX_SIZE, tier: str = "high", amodal: bool = True,
-                 gpu: str | None = None) -> dict:
+                 gpu: str | None = None, load_cameras: bool = False) -> dict:
     """The render.hello params: what this renderer can serve, in the protocol's field names. `gpu` (the name of the GPU
     Kit renders on, from the host) is left out when None; this module reads no device state."""
     params = {
@@ -148,6 +149,8 @@ def hello_params(outputs: Iterable[str] = OUTPUTS, *, renderer: str = RENDERER, 
     }
     if gpu:
         params["gpu"] = str(gpu)
+    if load_cameras:
+        params["load_cameras"] = True          # the load sets carry the cameras' x/z (a tile renderer rings tiles round them)
     return params
 
 
@@ -291,6 +294,7 @@ def parse_load(msg: Any) -> LoadSet:
         fading=list(p.get("fading") or ()),
         landmarks=list(p.get("landmarks") or ()),
         tiles=list(p.get("tiles") or ()),
+        cameras=[(float(c[0]), float(c[1])) for c in (p.get("cameras") or ()) if isinstance(c, (list, tuple)) and len(c) >= 2],
         raw=_dict(p),
     )
 

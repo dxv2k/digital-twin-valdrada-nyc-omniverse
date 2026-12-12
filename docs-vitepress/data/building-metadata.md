@@ -5,14 +5,20 @@ kind: data
 
 # What we know about each building
 
-**Short answer.** Every one of the 5,845 buildings of the 24-tile Harlem block can be asked what it is. A sidecar file,
-`client/public/data/buildings_meta.json`, joins each compiled building to the city's own records (the official NYC building footprint layer and MapPLUTO): **5,824 (99.64 %)**
-match a NYC building footprint and so carry a **BIN**, **BBL**, address, year and, for 84 of them, the footprint's
-**name**; **19** match only the tax lot that holds them (a BBL and the PLUTO facts, no BIN); **2** match nothing. PLUTO
-supplies the **building class** and the plain-words **use** for **5,837 (99.86 %)**. Eight more buildings take a name
-from the landmark registry, so **92 buildings are named**. The core serves the file as `map.get_buildings`
+**Short answer.** Every one of the **1,085,937** compiled buildings of the city's 3,532 tiles can be asked what it is. The
+building sidecar, `client/public/data/buildings_meta/` (an `index.json` and one shard `<tile>.json` per tile), joins each
+compiled building to the city's own records (the official NYC building footprint layer and MapPLUTO): **1,081,184
+(99.56 %)** match a NYC building footprint and so carry a **BIN**, **BBL**, address, year and, for most of the 2,274 named ones,
+the footprint's **name**; **4,657** match only the tax lot that holds them (a BBL and the PLUTO facts, no BIN); **96** match
+nothing. PLUTO supplies the **building class** and the plain-words **use** for **1,085,521 (99.96 %)**. The Harlem block's
+5,845 buildings keep their figures below (99.64 %; 92 named). The core serves it as `map.get_buildings`
 (`World.get_buildings`, `get_building`, `get_building_at` in Python, see [Reference: Python API, Map](/reference/python-api/map#buildings)),
-and `tile_to_usd.py` writes five of the fields onto each building prim.
+reading a tile's shard when a query reaches that tile, and `tile_to_usd.py` writes five of the fields onto each building prim.
+
+The shards are **300 MB** for the city, so git carries only `index.json` and the 24 Harlem block shards (2.2 MB). The rest are
+[downloaded](#get-the-whole-city) (86 MB, one command, no account) or [built](#rebuild-the-sidecar) (about 20 minutes to pull
+the two layers, 5 minutes to join them). A tile whose shard is not installed answers `no_building_metadata`, never an empty
+match.
 
 The compiled 44-byte **tile record still carries none of this**, and it should not: the tile is a rendering format with
 no BIN, BBL or address to join on, so the identity lives beside it, keyed by `(tile, index)`. [Why the tile has no
@@ -28,7 +34,7 @@ by the core and the USD exporter.*
 ## The fields
 
 Each field of a `Building` (`PythonAPI/spatialtwin/world.py`), what it is, and where it comes from. Counts are over the
-5,845 buildings.
+5,845 buildings of the Harlem block; the city's counts are in [the city table](#the-whole-city-measured).
 
 | Field | What it is | Source | Present on |
 |---|---|---|---:|
@@ -53,8 +59,8 @@ because the compiler rejects 7 floors for 40.9 m and re-derives the count from t
 
 ### Coverage, measured
 
-From `out/spikes/building_metadata/match_report.json`, written by the builder on the 24 compiled tiles; the counts are
-re-derived from the live core with `World.get_buildings()`. Version 2 of the sidecar, built 2026-12-10.
+The Harlem block's figures, from the block tiles of `out/spikes/building_metadata/match_report.json` (`block`); they are the same
+in the whole-city build as in the 24-tile one, and are re-derived from the live core with `World.get_buildings(tile=<the 24 tiles>)`.
 
 | Measure | Count | Share |
 |---|---:|---:|
@@ -80,7 +86,37 @@ Names are rare because the city rarely names a building: the footprint layer's `
 footprints citywide (0.21 %) and on 84 of the block's 5,845 compiled buildings (1.4 %). A building with no name still
 has a use, an address and a BIN, which is what most queries need.
 
-### The 2 unmatched and the 19 lot-only
+### The whole city, measured
+
+From `out/spikes/building_metadata/match_report.json` (the report of the whole-city run, built 2026-12-12 from the footprint
+layer edited 2026-12-06, 1,082,865 footprints, and MapPLUTO `26v3`, 856,677 lots). A borough is the first digit of the
+building's BBL; a building with no BBL takes the borough of the tax lot within 50 m of it.
+
+| Borough | Compiled buildings | Matched to a footprint | Rate | Lot only |
+|---|---:|---:|---:|---:|
+| Manhattan | 45,623 | 45,144 | 98.95 % | 443 |
+| Bronx | 104,213 | 103,960 | 99.76 % | 252 |
+| Brooklyn | 332,612 | 329,713 | 99.13 % | 2,856 |
+| Queens | 461,349 | 460,339 | 99.78 % | 1,001 |
+| Staten Island | 142,133 | 142,028 | 99.93 % | 105 |
+| No tax lot within 50 m | 7 | 0 | 0 % | 0 |
+| **City** | **1,085,937** | **1,081,184** | **99.56 %** | **4,657** |
+
+Unmatched: 96. With a BIN 1,081,177, a BBL 1,085,841, a PLUTO class 1,085,521; PLUTO joined by BBL 1,080,535, by the lot under
+the building 5,091, none 311. With courtyards 1,624.
+
+**174 tiles are under 95 %** (7,054 buildings, 995 of them not matched to a footprint); 103 of those tiles hold fewer than 30
+buildings (coast and water-edge tiles, where the compiled set is a few gap-fill structures). The unmatched share is almost
+all *lot-only* buildings (the compiled footprint overlaps no city footprint but lies in a tax lot): small (median 55 m², 5.7 m
+high), the OpenStreetMap gap-fill. The big low tiles are places where the city footprint layer is thin and PLUTO's class says
+why: Governors Island (`-9_20`, 54 buildings, 7 %, every lot-only one class `Y`, government), the cemeteries (Green-Wood
+`-4_27` 66 %, `-4_28` 0 %, `-3_29` 84 %; Queens `13_19`, `14_19`, `17_14`: the lot-only ones are class `Z`, miscellaneous,
+mausoleums and sheds), Staten Island industrial yards (`-34_33`, `-38_38`: classes `G`, `F`) and the new-build districts of
+Long Island City (`4_5` 93 %, `5_6` 94 %: hotel and vacant-lot classes, footprints newer or older than the layer). The cause is
+read from the class of the lot-only buildings and the tile's location, not checked against another source. The full list,
+with each tile's counts, is `tiles_under_95_percent` in the report.
+
+### The 2 unmatched and the 19 lot-only (Harlem block)
 
 | Group | Count | What the building has | What it lacks |
 |---|---:|---|---|
@@ -100,8 +136,8 @@ The tiles are the only thing a runtime sees, so the sidecar matches them in spac
 
 1. Read every compiled building's footprint from `client/public/tiles/t_<ix>_<iz>.bin` (the `bldg`, `bldgXZ` and `bholes`
    sections) and move it into world metres.
-2. Pull the city's building footprints (the official OTI `BUILDING_view` layer) and MapPLUTO lots for the block's envelope
-   plus 100 m, and cache every page.
+2. Pull the city's building footprints (the official OTI `BUILDING_view` layer) and MapPLUTO lots, every page of both layers,
+   cached once; the raw features are binned into 2,048 m cells (with a 128 m margin) so a join reads one cell, never the city.
 3. For each compiled building, pick the footprint that overlaps it most. It matches when the overlap is at least 30 % of
    the compiled footprint or 50 % of the raw one (`match = "footprint"`); take BIN, BBL, name and construction year from it.
 4. Join its BBL to MapPLUTO for class, land use, address and, when the footprint has no year, `YearBuilt`
@@ -115,7 +151,8 @@ The tiles are the only thing a runtime sees, so the sidecar matches them in spac
    building when it is inside an odd number of rings, so a courtyard is outside it.
 
 The key is the compiler's `t.bldg.push` order, the same key `segRender` and the cell sidecar use, so `1_-5:39` is record 39
-of tile `1_-5` and USD prim `B0039`.
+of tile `1_-5` and USD prim `B0039`. Tiles are joined independently (a cell's 4 x 4 tiles in one worker, a pool of three),
+and a tile whose shard exists is not joined again, so an interrupted run resumes.
 
 ## Use: what PLUTO says and what the tile style hides
 
@@ -339,49 +376,98 @@ ring. The pos/neg sign of the id is the mode: positive = the landmark builder *r
 until the tiles are recompiled. This is a records bug, not a rendering bug.
 :::
 
+## Get the whole city
+
+A fresh clone has `index.json` (which lists every tile of the city) and the 24 block shards. Install the other 3,508 shards
+from the public dataset [`visionq-anon-2026/valdrada-nyc-building-meta`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-building-meta)
+(86 MB: one `cells/<cx>_<cz>.tar.gz` per 2,048 m cell group, 273 archives, and a `MANIFEST.json` with the size and sha256 of
+every archive and every shard):
+
+```bash
+uv run --with huggingface_hub python tools/metadata/fetch_building_meta.py               # every tile
+uv run --with huggingface_hub python tools/metadata/fetch_building_meta.py --tiles -3_7   # the archive that holds one tile
+python3 tools/metadata/fetch_building_meta.py --check [--deep]                            # verify what is installed
+```
+
+The download is resumable (staged in `out/cache/building_meta_hf/`), checked against the manifest, then extracted into
+`client/public/data/buildings_meta/`. `--tiles` takes tile keys or `block` and installs every shard of the archives that
+hold them. The maintainers publish with `tools/metadata/push_building_meta.py`, which packs the shards and uploads the
+folder. Restart a running core afterwards: it counts the installed shards at start (a shard that appears later is read
+on the next query that reaches its tile).
+
+What an uninstalled tile does: a query that **names** the tile (`tile=`, an id), or whose `near` point or
+`get_building_at` location lies **inside** it, fails with `no_building_metadata` and the fetch command in its message.
+Every other uninstalled tile the query would have searched (a neighbour that only reaches the query through the box of its
+buildings, or a loaded tile when the query names nothing) is skipped and listed in the answer's `missing`; the Python calls
+warn. So on a fresh clone every query inside the Harlem block answers, and a query beyond it says what is missing. One query
+reaches at most **64 tiles** (a `near` radius of about 2 km in the dense city, or a list of 64 tiles): more is a
+`bad_request` that names the cap, so a stray `radius=50000` cannot read the city's 300 MB. `tile_to_usd.py` prints a note and writes no `valdrada:*` identity for such a tile.
+
 ## Rebuild the sidecar
 
-The sidecar is checked in beside the tiles. Rebuild it when the tiles are recompiled, so that `(tile, index)` still
-points at the same footprint, or when you want a newer MapPLUTO release. It needs `numpy` and `shapely` and network access
-to NYC's ArcGIS feature services; run it outside the repository tree on this workstation, like the other `uv` tools
+Build the shards yourself when the tiles are recompiled, so that `(tile, index)` still points at the same footprint, or when you want a newer MapPLUTO release. It
+needs `numpy` and `shapely` and network access to NYC's ArcGIS feature services; run it outside the repository tree on
+this workstation, like the other `uv` tools
 ([How to export the city to USD](/how-to/export-usd#start-the-exporters-outside-the-repository-tree)):
 
 ```bash
 cd /tmp
-uv run --no-config --no-project --with shapely --with numpy \
-    python -u /media/ubuntu_data/self-project/valdrada/tools/metadata/build_building_meta.py
+nice -n 10 ~/.local/bin/uv run --no-config --no-project --with shapely --with numpy \
+    python -u /media/ubuntu_data/self-project/valdrada/tools/metadata/build_building_meta.py --jobs 3
 ```
+
+That is every tile of `client/public/tiles/manifest.json`; `--tiles block` builds the 24 Harlem tiles only (the unit tests'
+block expectations hold for either). It runs four stages, each resumable:
+
+| Stage | What it does | Where it keeps its work |
+|---|---|---|
+| `fetch` | both layers whole, 2,000 features a page keyed on `OBJECTID`, one request at a time per layer with `--pause` (0.3 s) between: about 540 footprint and 430 MapPLUTO pages, 20 minutes | `out/cache/building_metadata/city/*.json.gz`; a cached page is never requested again |
+| `bin` | the pages binned into 2,048 m cells | `.../city/cells/*.pkl` |
+| `join` | per cell, in `--jobs` processes, one shard per tile | `client/public/data/buildings_meta/<tile>.json`, stats in `.../city/stats/` |
+| `index` | `index.json` and the match report from the stats of every shard present | `index.json`, `match_report.json` |
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--tiles` | the 24-tile Harlem block | comma-separated tile keys to cover |
-| `--tiles-dir` | `client/public/tiles` | the compiled `t_<ix>_<iz>.bin` tiles to read |
-| `--cache` | `out/cache/building_metadata` | raw ArcGIS pages; never committed. A rerun reads them and does not touch the network |
-| `--footprint-layer` | `auto` | `auto` and `oti` read the official OTI layer; `mirror` selects the old third-party mirror (`services2` `NYC_Building_Footprint`, owner unverified, last edited 2024-12-07), whose attribute names differ. Use `oti` unless the service is unreachable |
+| `--tiles` | `all` | `all`, `block`, or comma-separated tile keys |
+| `--stage` | `all` | one of `fetch`, `bin`, `join`, `index` |
+| `--jobs` | 3 | join processes |
+| `--pause` | 0.3 | seconds between two page requests of a layer |
+| `--force` | off | join tiles that already have a shard again |
 | `--refresh` | off | pull the raw layers again instead of using the cache |
-| `--out` | `client/public/data/buildings_meta.json` | the sidecar the core and the USD exporter read |
-| `--report` | `out/spikes/building_metadata/match_report.json` | match rate, class and use counts, the unmatched list |
+| `--tiles-dir` | `client/public/tiles` | the compiled `t_<ix>_<iz>.bin` tiles to read |
+| `--cache` | `out/cache/building_metadata` | raw pages and binned cells; never committed |
+| `--footprint-layer` | `auto` | `auto` and `oti` read the official OTI layer; `mirror` selects the old third-party mirror (`services2` `NYC_Building_Footprint`, owner unverified), whose attribute names differ. Use `oti` unless the service is unreachable |
+| `--out` | `client/public/data/buildings_meta` | the shard directory the core and the USD exporter read |
+| `--report` | `out/spikes/building_metadata/match_report.json` | city, borough and block totals, the tiles under 95 %, class counts, the unmatched list |
 
 The two layers are NYC's public ArcGIS feature services: the official OTI layer `BUILDING_view` (`services6.arcgis.com/yG5s3afENB5iO9fj`,
 organisation `maps.nyc.data`) for footprints, and NYC Department of City Planning's own `MAPPLUTO` service
 (`services5.arcgis.com/GfwWNkhOj9bNBqoJ`) for the lots. They publish the datasets that Socrata also serves (`5zhs-2jue` and
-PLUTO); the Socrata endpoints answer `403` from this workstation. A run from the cache, which is what the command above does when
-`out/cache/building_metadata/` exists, ends with:
+PLUTO); the Socrata endpoints answer `403` from this workstation. The tool resolves hosts to IPv4 only: this workstation's
+IPv6 route to ArcGIS Online does not answer, and the default resolution waits minutes for it. A run from the cache (all stages
+done) joins nothing and ends with the index line:
 
 ```text
-raw footprints: 6468; PLUTO lots: 6091
-footprint match 5824/5845 = 99.64 %; lot only 19; unmatched 2; PLUTO class 5837/5845 = 99.86 % (join: bbl 5819, lot 19, none 7); named 92; with courtyards 125
+index: 3532 tiles, 1085937 buildings, shards 299.9 MB; footprint match 1081184/1085937 = 99.56 %; lot only 4657; unmatched 96
 ```
 
-and writes a file byte-identical to the checked-in one. The report holds the figures quoted above; a fresh pull or a newer
-MapPLUTO release moves them by a few records.
+A fresh pull or a newer MapPLUTO release moves the figures by a few records.
 
-The sidecar (`version` 2) holds one row per building, the class and land-use tables for the classes that occur, and a
+A partial rebuild (`--tiles block`, or a list) **merges into the existing `index.json`**: the entries of the tiles it did not
+rebuild, including tiles whose shard is not installed, and the class rows of their buildings are kept; only the rebuilt
+tiles' entries are replaced, and the totals are recomputed over all entries. (`match_report.json` covers the tiles joined
+in that run.)
+
+The index (`version` 3, 338 KB) holds the row's field names, the class and land-use tables for the classes that occur, the
+totals, per tile the building count, match counts and the buildings' bounding box (the core's spatial lookup), and a
 `sources` block that records, for each service, its URL, layer, `lastEditDate`, feature count and owner, the MapPLUTO
-release (`26v3`), DCP's disclaimer, the licence line, the pull date and the build date (both `2026-12-10` for the checked-in
-file). The core loads it at start, and logs `building metadata: 5845 buildings loaded`; without the file the first
-`map.get_buildings` fails with `no_building_metadata`. After a rebuild, restart the core and re-export any USD tile whose
-`valdrada:*` attributes you need to refresh.
+release (`26v3`), DCP's disclaimer, the licence line and the build date. A shard is `{"tile": "1_-5", "rows": [[...]]}`,
+the rows in the index's field order, 85 KB on average. The core reads the index when a session starts and logs
+`building metadata: 1085937 buildings in 3532 tile shards (read on demand)`; a tile's shard is read when a query reaches it,
+and the last 256 stay in memory. A query that names no tile or place searches the tiles the core has loaded (its streamer's
+near ring), so `World.get_buildings(use="hospital")` is the hospitals round the spectator; `tile=[...]`, `near=` and
+`get_building_at` reach any tile. After a rebuild, restart the core and re-export any USD tile whose `valdrada:*`
+attributes you need to refresh.
 
 ## Licences and attribution of the two sources
 

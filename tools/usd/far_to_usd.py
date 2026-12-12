@@ -91,8 +91,11 @@ def parse_tile(path):
 
 
 # ------------------------------------------------------------------ soup -> buildings
-def segment(pos, col):
+def segment(pos, col, digons=False):
     """Re-segment the far triangle soup into buildings.
+
+    `digons=True` also closes a two-edge ring (a -> b -> a, no roof triangles) as a degenerate building; without it
+    such a ring is not recognised and the walls of the next building raise "wall heights change" (far_9_0).
 
     pos: (N,3) int vertex array (1/8 m), col: (N,4) uint8. Returns a list of
     (ring[(x,z)...] int, yB int, yT int, rgb tuple) and the number of soup vertices consumed.
@@ -120,6 +123,8 @@ def segment(pos, col):
             # the ring closes when b returns to the first vertex AND a roof triangle follows (all three
             # vertices at yT): rings can carry a duplicated first/last vertex, i.e. a zero-length edge at
             # either end, which a bare 'b == first' test would close too early
+            if digons and len(ring) == 2 and (v2[0], v2[2]) == first:
+                break
             if (len(ring) >= 3 and (v2[0], v2[2]) == first and i + 3 <= nv
                     and P[i][1] == yt and P[i + 1][1] == yt and P[i + 2][1] == yt):
                 break
@@ -282,6 +287,11 @@ def strictly_inside(x, z, rect):
     return rect[0] < x < rect[1] and rect[2] < z < rect[3]
 
 
+def cell_prim_name(tx, tz):
+    """Prim name of the far cell over near tile (tx, tz): 2_-6 -> C2_n6 (the near tile's T2_n6 with C for T)."""
+    return "C" + "_".join(str(v).replace("-", "n") for v in (tx, tz))
+
+
 def build_tile(args, fx, fz, src, out_path, tex_rel, tex_mean, drop_low):
     header, S = parse_tile(src)
     ox, oz = float(header["origin"][0]), float(header["origin"][1])
@@ -295,7 +305,10 @@ def build_tile(args, fx, fz, src, out_path, tex_rel, tex_mean, drop_low):
     col = S["col"].reshape(-1, 4)
     if len(pos) != len(col):
         raise SystemExit(f"{src}: pos/col vertex counts differ {len(pos)} vs {len(col)}")
-    blds, used = segment(pos, col)
+    try:
+        blds, used = segment(pos, col)
+    except ValueError:
+        blds, used = segment(pos, col, digons=True)
     if used != len(pos):
         raise SystemExit(f"{src}: segmentation left {len(pos) - used} vertices")
     info["sections"]["pos"] = f"decoded: {len(pos)} soup vertices -> {len(blds)} buildings"
@@ -305,9 +318,39 @@ def build_tile(args, fx, fz, src, out_path, tex_rel, tex_mean, drop_low):
         raise SystemExit(f"{src}: terr missing or not 33x33")
     terr = terr.reshape(33, 33)
 
-    wall_pts, wall_st, wall_cnt = {}, {}, {}
-    roof_pts, roof_idx = [], []
-    roof_vcount = 0
+    # near coverage: the fixed 24-tile rectangle, or (args.near_tiles, a set of (tx, tz) 512 m tile indices) every
+    # near tile of a whole-city export; a far building / ground triangle whose centre is on a near tile is dropped
+    near_tiles = getattr(args, "near_tiles", None)
+    if near_tiles is None:
+        def near_building(x, z):
+            return inside(x, z, NEAR_RECT, args.margin_m)
+
+        def near_cell(vs):
+            return all(inside(x, z, NEAR_RECT) for x, z in vs)
+
+        def near_low(x, z):
+            return strictly_inside(x, z, NEAR_RECT)
+    else:
+        def near_building(x, z):
+            return (math.floor(x / 512.0), math.floor(z / 512.0)) in near_tiles
+
+        def near_cell(vs):
+            return near_building(sum(v[0] for v in vs) / len(vs), sum(v[1] for v in vs) / len(vs))
+
+        def near_low(x, z):
+            return False
+
+    # args.cells: group the buildings and ground by the 512 m near cell they stand in (/Far/C<cell>/...), so a
+    # stage can hide the far cells under resident near tiles. A building belongs to the cell of its footprint centre.
+    cells = bool(getattr(args, "cells", False))
+    NC = int(MACRO // 512)
+    acc = {}
+
+    def acc_of(cell):
+        if cell not in acc:
+            acc[cell] = {"wp": {}, "ws": {}, "wc": {}, "rp": [], "ri": [], "rv": 0, "n": 0}
+        return acc[cell]
+
     wmin = np.array([1e18] * 3)
     wmax = np.array([-1e18] * 3)
     kept = dropped_near = dropped_low = flipped = degenerate = 0
@@ -320,7 +363,7 @@ def build_tile(args, fx, fz, src, out_path, tex_rel, tex_mean, drop_low):
         pts = [(x / 8.0, z / 8.0) for x, z in dd]
         cxl = sum(p[0] for p in pts) / n
         czl = sum(p[1] for p in pts) / n
-        if inside(cxl + ox, czl + oz, NEAR_RECT, args.margin_m):
+        if near_building(cxl + ox, czl + oz):
             dropped_near += 1
             continue
         yB, yT = yb / 8.0, yt / 8.0
@@ -335,9 +378,11 @@ def build_tile(args, fx, fz, src, out_path, tex_rel, tex_mean, drop_low):
             flipped += 1
         kept += 1
         bk = tint_bucket(rgb)
-        wp = wall_pts.setdefault(bk, [])
-        ws = wall_st.setdefault(bk, [])
-        wall_cnt[bk] = wall_cnt.get(bk, 0) + n
+        ca = acc_of((min(NC - 1, max(0, int(cxl // 512))), min(NC - 1, max(0, int(czl // 512)))) if cells else None)
+        ca["n"] += 1
+        wp = ca["wp"].setdefault(bk, [])
+        ws = ca["ws"].setdefault(bk, [])
+        ca["wc"][bk] = ca["wc"].get(bk, 0) + n
         cum = 0.0
         vB, vT = yB / FW14_TILE[1], yT / FW14_TILE[1]
         for k in range(n):
@@ -351,10 +396,10 @@ def build_tile(args, fx, fz, src, out_path, tex_rel, tex_mean, drop_low):
             ws.extend((ua, vB, ua, vT, ub, vT, ub, vB))
         if n >= 3:
             for x, z in pts:
-                roof_pts.extend((x, yT + Y_BLDG, z))
+                ca["rp"].extend((x, yT + Y_BLDG, z))
             for ta, tb, tc in roof_triangles(pts):
-                roof_idx.extend((roof_vcount + ta, roof_vcount + tb, roof_vcount + tc))
-            roof_vcount += n
+                ca["ri"].extend((ca["rv"] + ta, ca["rv"] + tb, ca["rv"] + tc))
+            ca["rv"] += n
         wmin = np.minimum(wmin, [min(p[0] for p in pts), yB + Y_BLDG, min(p[1] for p in pts)])
         wmax = np.maximum(wmax, [max(p[0] for p in pts), yT + Y_BLDG, max(p[1] for p in pts)])
 
@@ -370,34 +415,37 @@ def build_tile(args, fx, fz, src, out_path, tex_rel, tex_mean, drop_low):
             corners = {(0, 0): (i, j), (1, 1): (i + 1, j + 1), (1, 0): (i + 1, j), (0, 1): (i, j + 1)}
             for tri in (((0, 0), (1, 1), (1, 0)), ((0, 0), (0, 1), (1, 1))):
                 vs = [(ox + (x1 if a else x0), oz + (z1 if b else z0)) for a, b in tri]
-                fully = all(inside(x, z, NEAR_RECT) for x, z in vs)
-                if fully:
+                if near_cell(vs):
                     continue
                 tri_t.append((tri, (i, j), [corners[c] for c in tri], vs))
                 if any(terr[corners[c][1], corners[c][0]] < 0.0 for c in tri):
                     tri_w.append((tri, (i, j), vs))
-    # terrain: indexed, vertices strictly inside the near rectangle of a kept triangle are lowered
-    vmap, vpts, tidx = {}, [], []
+    # terrain: indexed, vertices strictly inside the near rectangle of a kept triangle are lowered; with cells, one
+    # mesh per 512 m cell (a 64 m grid cell belongs to the near cell (i // 8, j // 8))
+    gcell = (lambda i, j: (i // 8, j // 8)) if cells else (lambda i, j: None)
+    terr_m, water_m = {}, {}
     for tri, (i, j), gv, vs in tri_t:
+        vmap, vpts_c, tidx_c = terr_m.setdefault(gcell(i, j), ({}, [], []))
         for (gi, gj), (wx, wz) in zip(gv, vs):
-            low = strictly_inside(wx, wz, NEAR_RECT)
+            low = near_low(wx, wz)
             key = (gi, gj, low)
             if key not in vmap:
                 y = float(terr[gj, gi]) + Y_TERR - (args.near_lower_m if low else 0.0)
                 if low:
                     lowered += 1
-                vmap[key] = len(vpts)
-                vpts.append((gi * cell, y, gj * cell))
-            tidx.append(vmap[key])
+                vmap[key] = len(vpts_c)
+                vpts_c.append((gi * cell, y, gj * cell))
+            tidx_c.append(vmap[key])
     # water: flat y = 0 quads' triangles on cells with a water corner (same triangle split)
-    wvmap, wvpts, widx = {}, [], []
     for tri, (i, j), vs in tri_w:
-        for (a, b), (wx, wz) in zip(tri, vs):
-            key = (i + a, j + b)
+        wvmap, wvpts_c, widx_c = water_m.setdefault(gcell(i, j), ({}, [], []))
+        for (a_, b_), (wx, wz) in zip(tri, vs):
+            key = (i + a_, j + b_)
             if key not in wvmap:
-                wvmap[key] = len(wvpts)
-                wvpts.append(((i + a) * cell, WATER_Y, (j + b) * cell))
-            widx.append(wvmap[key])
+                wvmap[key] = len(wvpts_c)
+                wvpts_c.append(((i + a_) * cell, WATER_Y, (j + b_) * cell))
+            widx_c.append(wvmap[key])
+    vpts = [p for _m, pts_c, _t in terr_m.values() for p in pts_c]
 
     stage = Usd.Stage.CreateNew(out_path)
     stage.SetMetadata("metersPerUnit", 1.0)
@@ -413,37 +461,61 @@ def build_tile(args, fx, fz, src, out_path, tex_rel, tex_mean, drop_low):
 
     tris = {"walls": 0, "roofs": 0, "terrain": 0, "water": 0}
     nmesh = 0
-    UsdGeom.Scope.Define(stage, "/Far/Walls")
-    for bk in sorted(wall_pts):
-        c = bucket_rgb8(bk)
-        lin = [srgb8_to_linear_sq(v) for v in c]
-        scale = [lin[k] / max(tex_mean[k], 1e-4) for k in range(3)]
-        nm = bucket_name(bk)
-        mat = preview_material(stage, f"/Far/Looks/Wall_{nm}", lin, 0.8, spec=0.35, tex=(tex_rel, scale))
-        nq = wall_cnt[bk]
-        pts = np.asarray(wall_pts[bk], dtype=np.float32)
-        mesh(stage, f"/Far/Walls/W_{nm}", pts, np.full(nq, 4, np.int32), np.arange(4 * nq, dtype=np.int32),
-             mat, st=np.asarray(wall_st[bk], dtype=np.float32))
-        tris["walls"] += 2 * nq
-        nmesh += 1
-    UsdGeom.Scope.Define(stage, "/Far/Roofs")
-    if roof_idx:
-        mesh(stage, "/Far/Roofs/Roofs", np.asarray(roof_pts, dtype=np.float32), np.full(len(roof_idx) // 3, 3, np.int32),
-             np.asarray(roof_idx, dtype=np.int32), m_roof)
-        tris["roofs"] = len(roof_idx) // 3
-        nmesh += 1
-    UsdGeom.Scope.Define(stage, "/Far/Terrain")
-    if tidx:
-        mesh(stage, "/Far/Terrain/Terrain", np.asarray(vpts, dtype=np.float32), np.full(len(tidx) // 3, 3, np.int32),
-             np.asarray(tidx, dtype=np.int32), m_ground)
-        tris["terrain"] = len(tidx) // 3
-        nmesh += 1
-    UsdGeom.Scope.Define(stage, "/Far/Water")
-    if widx:
-        mesh(stage, "/Far/Water/Water", np.asarray(wvpts, dtype=np.float32), np.full(len(widx) // 3, 3, np.int32),
-             np.asarray(widx, dtype=np.int32), m_water)
-        tris["water"] = len(widx) // 3
-        nmesh += 1
+    wall_mats = {}
+    cell_info = {}
+    order = sorted(set(acc) | set(terr_m) | set(water_m), key=lambda c: (c is not None, c))
+    if not cells and not order:
+        order = [None]
+    for ck in order:
+        ca = acc_of(ck) if ck in acc else {"wp": {}, "ws": {}, "wc": {}, "rp": [], "ri": [], "rv": 0, "n": 0}
+        if ck is None:
+            base = "/Far"
+        else:
+            tx, tz = fx * NC + ck[0], fz * NC + ck[1]
+            base = "/Far/" + cell_prim_name(tx, tz)
+            cx_ = UsdGeom.Xform.Define(stage, base).GetPrim()
+            cx_.SetCustomDataByKey("nearTile", f"{tx}_{tz}")
+        ctris = {"walls": 0, "roofs": 0, "terrain": 0, "water": 0}
+        UsdGeom.Scope.Define(stage, base + "/Walls")
+        for bk in sorted(ca["wp"]):
+            nm = bucket_name(bk)
+            if bk not in wall_mats:
+                c = bucket_rgb8(bk)
+                lin = [srgb8_to_linear_sq(v) for v in c]
+                scale = [lin[k] / max(tex_mean[k], 1e-4) for k in range(3)]
+                wall_mats[bk] = preview_material(stage, f"/Far/Looks/Wall_{nm}", lin, 0.8, spec=0.35,
+                                                 tex=(tex_rel, scale))
+            nq = ca["wc"][bk]
+            pts = np.asarray(ca["wp"][bk], dtype=np.float32)
+            mesh(stage, f"{base}/Walls/W_{nm}", pts, np.full(nq, 4, np.int32), np.arange(4 * nq, dtype=np.int32),
+                 wall_mats[bk], st=np.asarray(ca["ws"][bk], dtype=np.float32))
+            ctris["walls"] += 2 * nq
+            nmesh += 1
+        UsdGeom.Scope.Define(stage, base + "/Roofs")
+        if ca["ri"]:
+            mesh(stage, base + "/Roofs/Roofs", np.asarray(ca["rp"], dtype=np.float32),
+                 np.full(len(ca["ri"]) // 3, 3, np.int32), np.asarray(ca["ri"], dtype=np.int32), m_roof)
+            ctris["roofs"] = len(ca["ri"]) // 3
+            nmesh += 1
+        UsdGeom.Scope.Define(stage, base + "/Terrain")
+        _vm, vpts_c, tidx_c = terr_m.get(ck, ({}, [], []))
+        if tidx_c:
+            mesh(stage, base + "/Terrain/Terrain", np.asarray(vpts_c, dtype=np.float32),
+                 np.full(len(tidx_c) // 3, 3, np.int32), np.asarray(tidx_c, dtype=np.int32), m_ground)
+            ctris["terrain"] = len(tidx_c) // 3
+            nmesh += 1
+        UsdGeom.Scope.Define(stage, base + "/Water")
+        _wm, wvpts_c, widx_c = water_m.get(ck, ({}, [], []))
+        if widx_c:
+            mesh(stage, base + "/Water/Water", np.asarray(wvpts_c, dtype=np.float32),
+                 np.full(len(widx_c) // 3, 3, np.int32), np.asarray(widx_c, dtype=np.int32), m_water)
+            ctris["water"] = len(widx_c) // 3
+            nmesh += 1
+        for k_, v_ in ctris.items():
+            tris[k_] += v_
+        if ck is not None:
+            cell_info[f"{tx}_{tz}"] = {"prim": base, "buildings": ca["n"], "triangles": sum(ctris.values())}
+    wall_pts = {bk: 1 for ca in acc.values() for bk in ca["wp"]}
     info["sections"]["terr"] = (f"decoded: 33x33 -> {tris['terrain']} ground triangles, {tris['water']} water "
                                 f"triangles (cells with a corner < 0, flat y=0)")
     stage.GetRootLayer().customLayerData = {
@@ -474,7 +546,7 @@ def build_tile(args, fx, fz, src, out_path, tex_rel, tex_mean, drop_low):
     info.update({"buildingsInFile": len(blds), "buildingsKept": kept, "buildingsDroppedNearRect": dropped_near,
                  "buildingsDroppedLow": dropped_low, "buildingsFlippedWinding": flipped,
                  "buildingsDegenerate": degenerate, "terrainVerticesLowered": lowered, "triangles": sum(tris.values()),
-                 "triangleBreakdown": tris, "meshes": nmesh, "wallBuckets": len(wall_pts),
+                 "triangleBreakdown": tris, "meshes": nmesh, "wallBuckets": len(wall_pts), "cells": cell_info,
                  "bytes": os.path.getsize(out_path),
                  "bboxBuildings": [gmin, gmax] if gmin else None, "bboxTerrain": [tmin, tmax],
                  "soupTriangles": len(pos) // 3})

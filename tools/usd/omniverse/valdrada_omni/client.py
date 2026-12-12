@@ -109,7 +109,7 @@ class RendererClient:
                  outputs: Sequence[str] = protocol.OUTPUTS, renderer: str = protocol.RENDERER,
                  version: str = protocol.VERSION, max_size: Sequence[int] = protocol.DEFAULT_MAX_SIZE,
                  tier: str = "high", amodal: bool = True, log: Callable[[str], None] | None = None,
-                 gpu: str | None = None):
+                 gpu: str | None = None, load_cameras: bool = False):
         self.host, self.port = host, int(port)
         self.handlers = handlers
         self.outputs = list(outputs)
@@ -119,6 +119,7 @@ class RendererClient:
         self.tier = tier
         self.amodal = bool(amodal)
         self.gpu = gpu                                # the hello's `gpu`: the name of the GPU Kit renders on (None: omitted)
+        self.load_cameras = bool(load_cameras)        # the hello's `load_cameras`: render.load carries the cameras (--stream)
         self._log_lock = threading.Lock()
         self.log = self._make_log(log)
         self.link = Link(host, self.port, log=self.log)
@@ -216,7 +217,8 @@ class RendererClient:
     def send_hello(self) -> bool:
         self._load_answered_seq = None              # a new connection: the core's sequences start again
         params = protocol.hello_params(self.outputs, renderer=self.renderer, version=self.version,
-                                       max_size=self.max_size, tier=self.tier, amodal=self.amodal, gpu=self.gpu)
+                                       max_size=self.max_size, tier=self.tier, amodal=self.amodal, gpu=self.gpu,
+                                       load_cameras=self.load_cameras)
         ok = self.send(protocol.METHOD_HELLO, params)
         self.log(f"renderer: render.hello -> {self.host}:{self.port} ({', '.join(self.outputs)}; tier {self.tier})")
         return ok

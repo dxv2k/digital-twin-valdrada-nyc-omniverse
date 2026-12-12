@@ -8,10 +8,13 @@ kind: how-to
 Goal: ask the city what its buildings are — every hospital, school or police station, the building nearest a point, the
 building under a pixel of a depth image — and read the same facts back from an exported USD tile.
 
-Nothing here needs a renderer, a GPU or streamed tiles. The answers come from a data file the core loads at start
-(`client/public/data/buildings_meta.json`), so a bare `node tools/core/serve.mjs` is enough and the answer does not
-depend on where the spectator is. The query covers the 24 compiled tiles of the Harlem block (5,845 buildings). Where
-the facts come from and how complete they are is on [What we know about each building](/data/building-metadata).
+Nothing here needs a renderer or a GPU. The answers come from the building sidecar, one shard per compiled tile
+(`client/public/data/buildings_meta/`), which the core reads a tile at a time, so a bare `node tools/core/serve.mjs` is
+enough. A query reaches the tiles it names (`tile=`, an id), the tiles round its `near` point or `get_building_at`
+location (anywhere in the city; at most 64 tiles per query, so a `radius` of 50 km is a `bad_request`), and otherwise the
+tiles the core has loaded, the near ring round the spectator. The
+sections below use the Harlem block the core starts on. Where the facts come from and how complete they are is on
+[What we know about each building](/data/building-metadata).
 
 ## Before you start
 
@@ -24,7 +27,7 @@ node tools/core/serve.mjs --port 2000 --host 127.0.0.1 --start-lat 40.80955 --st
 ```text
 [core-api] listening on 127.0.0.1:2392
 [api] Valdrada API 0.1.0 ready (host connected)
-[core-api] building metadata: 5845 buildings loaded
+[core-api] building metadata: 1085937 buildings in 3532 tile shards (read on demand)
 [core-api] ready: bridge.js API 0.1.0 on the headless core (seed 1, day, 1280x720)
 ```
 
@@ -385,13 +388,15 @@ ValueError - radius needs near
   several buildings, and that one returns two.
 - **A list of uses.** `use` and `bldgclass` take a list and match any: `world.get_buildings(bldgclass=["Y", "I"])` is
   every health building and every government-installation building (PLUTO classes `I` and `Y`).
-- **No building here.** A location in the Hudson, or over a tile outside the 24 compiled ones, returns `None`; an
+- **No building here.** A location in the Hudson, or over a tile that is not compiled, returns `None`; an
   empty filter result is an empty `BuildingList`, not an error.
 
 ::: warning The sidecar has to exist
-`map.get_buildings` fails with `no_building_metadata` when `client/public/data/buildings_meta.json` is missing. It is
-checked in with the tiles; rebuild it with `tools/metadata/build_building_meta.py` (see
-[What we know about each building](/data/building-metadata#rebuild-the-sidecar)).
+`map.get_buildings` fails with `no_building_metadata` when `client/public/data/buildings_meta/index.json` or the shard of a
+tile the query names is missing. A fresh clone has the 24 Harlem block shards; the rest of the city (300 MB, not in git)
+is one download away, `uv run --with huggingface_hub python tools/metadata/fetch_building_meta.py`, or a build with
+`tools/metadata/build_building_meta.py` (see [Get the whole city](/data/building-metadata#get-the-whole-city) and
+[Rebuild the sidecar](/data/building-metadata#rebuild-the-sidecar)).
 :::
 
 ## Related

@@ -52,7 +52,8 @@ NODE_SHIM = "#!{py}\nimport time\ntime.sleep(120)\n"
 
 
 def ns(**kw) -> Namespace:
-    base = dict(port=None, scene=None, no_actors=False, attach=False, seed=1, timeout=30.0, force=True, clean_shm=False, kit_args=[])
+    base = dict(port=None, scene=None, no_actors=False, attach=False, seed=1, timeout=30.0, force=True, clean_shm=False, kit_args=[],
+                stream=False, start_lat=None, start_lon=None)
     base.update(kw)
     return Namespace(**base)
 
@@ -155,9 +156,9 @@ class PortAndContainer(Base):
 
     def test_container_info_reads_label_and_port(self):
         self.container("running", True, PORT)
-        self.assertEqual(ro.container_info(), {"status": "running", "ours": True, "port": PORT})
+        self.assertEqual(ro.container_info(), {"status": "running", "ours": True, "port": PORT, "stream": False})
         self.container("exited", False, None)
-        self.assertEqual(ro.container_info(), {"status": "exited", "ours": False, "port": None})
+        self.assertEqual(ro.container_info(), {"status": "exited", "ours": False, "port": None, "stream": False})
         self.write_spec(inspect={"rc": 1})
         self.assertIsNone(ro.container_info())
 
@@ -612,6 +613,102 @@ class Signals(Base):
         self.assertIn("SIGTERM", err.getvalue())
         self.assertIn("keep running", err.getvalue())
         self.assertFalse(self.follower_alive())
+
+
+class Stream(Base):
+    """--stream: the whole-city master, the position the core starts at, and nothing changed without it."""
+
+    def core_argv(self, **kw) -> list[str]:
+        seen: list[list[str]] = []
+
+        class FakeProc:
+            pid = 4242
+
+            def poll(self_inner):
+                return None
+
+        def fake_popen(argv, **_kw):
+            seen.append(list(argv))
+            return FakeProc()
+
+        with mock.patch.object(ro.subprocess, "Popen", fake_popen), \
+                mock.patch.object(ro, "core_status", return_value={"ready": True, "renderers": [], "uptime": 1}):
+            self.run_out(ro.start_core, ns(port=PORT, **kw), ro.load_state())
+        return seen[0]
+
+    def test_container_stream_label_decides_the_mode_it_runs(self):
+        cmd = ro.docker_run_cmd(ns(port=PORT, stream=True), self.repo / "out/usd_full/scene_full.usda")
+        self.assertIn(f"{ro.LABEL_STREAM}=1", cmd)
+        self.assertIn(f"{ro.LABEL_STREAM}=0", ro.docker_run_cmd(ns(port=PORT), self.repo / "out/usd/scene.usda"))
+
+    def test_stream_against_a_running_block_container_is_refused(self):
+        self.container("running", True, PORT)                       # no stream label: the 24-tile stage
+        with mock.patch.object(ro, "core_status", return_value=attached()):
+            with self.assertRaises(ro.Refuse) as cm:
+                ro.cmd_start(ns(port=PORT, stream=True))
+        self.assertIn("--stop", str(cm.exception))
+        self.assertEqual(self.verbs().count("run"), 0)
+
+    def test_no_stream_against_a_running_stream_container_is_refused(self):
+        self.write_spec(inspect={"rc": 0, "out": f"running|1|{PORT}|1\n"})
+        with mock.patch.object(ro, "core_status", return_value=attached()):
+            with self.assertRaises(ro.Refuse) as cm:
+                ro.cmd_start(ns(port=PORT))
+            self.assertIn("started with --stream and this run asks without it", str(cm.exception))
+            rc, _ = self.run_out(ro.cmd_start, ns(port=PORT, stream=True))
+        self.assertEqual(rc, 0)                                     # the same mode is fine
+
+    def test_start_position_is_refused_when_the_core_is_reused(self):
+        self.container("running", True, PORT)
+        with mock.patch.object(ro, "core_status", return_value=attached()):
+            with self.assertRaises(ro.Refuse) as cm:
+                ro.cmd_start(ns(port=PORT, start_lat=40.758, start_lon=-73.9855))
+        self.assertIn("--start-lat", str(cm.exception))
+        with mock.patch.object(ro, "core_status", return_value={"ready": True, "renderers": [], "uptime": 1}), \
+                mock.patch.object(ro, "preflight"):
+            with self.assertRaises(ro.Refuse) as cm:
+                ro.cmd_start(ns(port=PORT, attach=True, start_lat=40.758))
+        self.assertIn("--attach", str(cm.exception))
+
+    def test_default_core_start_is_harlem_exactly_as_before(self):
+        argv = self.core_argv()
+        self.assertEqual(argv[argv.index("--start-lat"):argv.index("--start-lat") + 4],
+                         ["--start-lat", "40.80955", "--start-lon", "-73.95905"])
+
+    def test_stream_core_starts_where_asked(self):
+        argv = self.core_argv(stream=True, start_lat=40.758, start_lon=-73.9855)
+        self.assertEqual(argv[argv.index("--start-lat"):argv.index("--start-lat") + 4],
+                         ["--start-lat", "40.758", "--start-lon", "-73.9855"])
+
+    def test_stream_opens_the_whole_city_master_by_default(self):
+        self.assertEqual(ro.resolve_scene(ns(stream=True)), self.repo / "out/usd_full/scene_full.usda")
+        self.assertEqual(ro.resolve_scene(ns(stream=True, scene="stages/a.usda")), self.repo / "stages/a.usda")
+
+    def test_whole_city_master_is_refused_without_stream(self):
+        with self.assertRaises(ro.Refuse) as cm:
+            ro.resolve_scene(ns(scene="out/usd_full/scene_full.usda"))
+        self.assertIn("--stream", str(cm.exception))
+        with self.assertRaises(ro.Refuse):
+            ro.resolve_scene(ns(scene="out/usd_full/scene_full_night.usda"))
+        self.assertEqual(ro.resolve_scene(ns(stream=True, scene="out/usd_full/scene_full.usda")),
+                         self.repo / "out/usd_full/scene_full.usda")
+
+    def test_kit_gets_the_flag_only_with_stream(self):
+        scene = self.repo / "out/usd_full/scene_full.usda"
+        on = ro.docker_run_cmd(ns(port=PORT, stream=True), scene)
+        off = ro.docker_run_cmd(ns(port=PORT), self.repo / "out/usd/scene.usda")
+        self.assertIn("--stream", on)
+        self.assertNotIn("--stream", off)
+        self.assertNotIn("--scene", on)            # kit_host picks the full master itself
+        host_py = next(i for i, a in enumerate(off) if a.endswith("kit_host.py"))
+        self.assertEqual(off[host_py + 1:], ["--host", "127.0.0.1", "--port", str(PORT)])
+
+    def test_parser_defaults(self):
+        args = ro.build_parser().parse_args([])
+        self.assertFalse(args.stream)
+        self.assertEqual((args.start_lat, args.start_lon), (None, None))      # None: the Harlem default, and refusable
+        args = ro.build_parser().parse_args(["--stream", "--start-lat", "40.7075", "--start-lon", "-74.0113"])
+        self.assertEqual((args.stream, args.start_lat, args.start_lon), (True, 40.7075, -74.0113))
 
 
 if __name__ == "__main__":

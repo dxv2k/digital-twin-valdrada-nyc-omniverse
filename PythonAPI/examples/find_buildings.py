@@ -1,6 +1,6 @@
 """Find buildings by what they are: hospitals, schools and police stations, then the ones next to a point.
 
-Needs a core and nothing else: no renderer, no streamed tiles. The answers come from the building metadata sidecar.
+Needs a core and nothing else: no renderer, no streamed tiles. The answers come from the building metadata sidecar (a tile's shard is read when a query reaches it).
 
     python find_buildings.py [--host 127.0.0.1] [--port 2000]
 """
@@ -23,7 +23,7 @@ def main():
     a = ap.parse_args()
 
     world = spatialtwin.Client(a.host, a.port).get_world()
-    print(f"{len(world.get_buildings())} buildings in the sidecar")
+    print(f"{len(world.get_buildings())} buildings in the tiles the core has loaded")
 
     for use in ("hospital", "police station", "school"):
         hits = world.get_buildings(use=use)

@@ -63,6 +63,7 @@ The renderer's first request; it registers the client and asks for the static ta
 | `tier` | string | `"high"` | `low`, `medium`, `high` or `cinematic`; an unknown name uses the low preset |
 | `amodal` | boolean | — | whether the client can measure amodal boxes; a declaration |
 | `ground_classes` | string or boolean | — | `"core"`/`true`: the core fills unlabelled ground; `"renderer"`/`false`: it does not; see [Ground classes](#ground-classes) |
+| `load_cameras` | boolean | `false` | `true`: every `render.load` also carries `cameras` (below); a tile renderer rings its tiles round them |
 
 The answer is the static world plus the first load set:
 
@@ -107,9 +108,13 @@ the tier its hello asked for.
 | `chunks` | string[] | resident LOD chunks, keyed `L<n>_<i>_<j>` |
 | `fading` | array | `[key, alpha, mode]` for chunks leaving or entering |
 | `landmarks` | string[] | landmark packages in the set |
+| `cameras` | `[x, z][]` | only for a hello with `load_cameras: true`: the view, the spectator when it is elsewhere and every listening camera, metres in the renderer frame. A new set is sent when one crosses a 64 m cell, so a renderer can ring tiles round them |
 
 `tiles` appears in `docs/specs/render-protocol.md` as the page streamer's near ring, but the headless hub
 (`core/api/render.mjs`) does not send it: its set is cells, chunks, landmarks. A client must treat the field as absent.
+A tile renderer asks for `cameras` instead (hello `load_cameras`) and applies the core's ring itself (tile within
+1,000 m + 0.7 tile, kept to 1,320 m + 0.7 tile, `core/world/streamer.mjs`); a renderer that does not ask gets exactly the
+messages above.
 
 `render.loaded` is the renderer's answer:
 

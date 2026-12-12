@@ -1600,6 +1600,33 @@ KIND_ID = {KIND_NAMES[k]: k for k in KIND_NAMES}
 
 
 # --------------------------------------------------------------------------- main
+def read_infos(model_dir):
+    """Prototype bboxes (model stem -> variant -> (lo, hi)) read back from the layers in <model_dir>."""
+    infos = {}
+    for stem, d in MODELS.items():
+        stage = Usd.Stage.Open(os.path.join(model_dir, f"{stem}.usda"))
+        infos[stem] = {}
+        for v, _fn in d["variants"]:
+            bb = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_])
+            r = bb.ComputeWorldBound(stage.GetPrimAtPath(f"/Model/{v}")).ComputeAlignedRange()
+            infos[stem][v] = (np.array(r.GetMin()), np.array(r.GetMax()))
+    for stem, d in GLB_MODELS.items():
+        stage = Usd.Stage.Open(os.path.join(model_dir, f"{stem}.usda"))
+        bb = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_])
+        r = bb.ComputeWorldBound(stage.GetPrimAtPath("/Model/V0")).ComputeAlignedRange()
+        infos[stem] = {"V0": (np.array(r.GetMin()), np.array(r.GetMax()))}
+    return infos
+
+
+def kind_variants():
+    """Furniture kind name -> its prototype variant names."""
+    variants = {}
+    for kind, stem in STEM_OF.items():
+        d = MODELS.get(stem) or GLB_MODELS.get(stem)
+        variants[kind] = [v for v, _fn in d["variants"]] if "variants" in d else ["V0"]
+    return variants
+
+
 def tile_keys(tx0, tx1, tz0, tz1):
     out = []
     for tx in range(tx0, tx1 + 1):
@@ -1653,24 +1680,9 @@ def main(argv=None):
             return 0
     else:
         # tile-only run: read the bboxes back from the prototype layers
-        infos = {}
-        for stem, d in MODELS.items():
-            stage = Usd.Stage.Open(os.path.join(MODEL_DIR, f"{stem}.usda"))
-            infos[stem] = {}
-            for v, _fn in d["variants"]:
-                bb = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_])
-                r = bb.ComputeWorldBound(stage.GetPrimAtPath(f"/Model/{v}")).ComputeAlignedRange()
-                infos[stem][v] = (np.array(r.GetMin()), np.array(r.GetMax()))
-        for stem, d in GLB_MODELS.items():
-            stage = Usd.Stage.Open(os.path.join(MODEL_DIR, f"{stem}.usda"))
-            bb = UsdGeom.BBoxCache(Usd.TimeCode.Default(), [UsdGeom.Tokens.default_])
-            r = bb.ComputeWorldBound(stage.GetPrimAtPath("/Model/V0")).ComputeAlignedRange()
-            infos[stem] = {"V0": (np.array(r.GetMin()), np.array(r.GetMax()))}
+        infos = read_infos(MODEL_DIR)
 
-    variants = {}
-    for kind, stem in STEM_OF.items():
-        d = MODELS.get(stem) or GLB_MODELS.get(stem)
-        variants[kind] = [v for v, _fn in d["variants"]] if "variants" in d else ["V0"]
+    variants = kind_variants()
 
     # road segments of the whole 24-tile set plus a one-tile margin: the client aims
     # a mast arm against the STREAMED world, so a corner on the edge of our set must

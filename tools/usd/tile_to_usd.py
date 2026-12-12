@@ -1824,36 +1824,53 @@ class Builder:
     _road_mat = None
 
 
-BUILDING_META = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "client", "public", "data", "buildings_meta.json")
+BUILDING_META = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "client", "public", "data", "buildings_meta")
+
+
+_SHARD_SCHEMA = {}
+
+
+def _shard_schema(folder):
+    """(field -> column, class table) of a shard folder, from its index.json (tools/metadata/build_building_meta.py)."""
+    if folder not in _SHARD_SCHEMA:
+        with open(os.path.join(folder, "index.json")) as f:
+            doc = json.load(f)
+        _SHARD_SCHEMA[folder] = ({k: i for i, k in enumerate(doc["fields"])}, doc.get("classes", {}))
+    return _SHARD_SCHEMA[folder]
 
 
 def building_meta_rows(path, key):
-    """Building index -> {name, bldgclass, use, bin, bbl} for one tile from the building sidecar; {} when there is no
-    sidecar (the tile then carries no valdrada:* building identity)."""
-    if not path or not os.path.isfile(path):
+    """Building index -> {name, bldgclass, use, bin, bbl} for one tile from the per-tile building shards
+    <path>/<tile key>.json ({tile, rows: [[...]]}, columns named by <path>/index.json); {} when there is no folder or no
+    shard for the tile (the tile then carries no valdrada:* building identity)."""
+    if not path or not os.path.isdir(path):
         return {}
-    doc = json.load(open(path))
-    f = {k: i for i, k in enumerate(doc["fields"])}
+    shard = os.path.join(path, key + ".json")
+    if not os.path.isfile(shard):
+        return {}
+    f, classes = _shard_schema(path)
+    with open(shard) as fh:
+        rows = json.load(fh)["rows"]
     out = {}
-    for r in doc["rows"]:
-        if r[f["tile"]] != key:
-            continue
+    for r in rows:
         cls = r[f["bldgclass"]]
         out[int(r[f["index"]])] = {"name": r[f["name"]], "bldgclass": cls, "bin": r[f["bin"]], "bbl": r[f["bbl"]],
-                                   "use": (doc["classes"].get(cls) or {}).get("use", "")}
+                                   "use": (classes.get(cls) or {}).get("use", "")}
     return out
 
 
 def build(tile_path, out_dir, key, tex_dir=None, tex_src=None, log=None,
-          furniture=True, building_meta=None):
+          furniture=True, building_meta=None, ext=".usda", stem=None):
     """Write one tile layer.
 
     `tex_dir` is the shared texture folder (default <out_dir>/textures);
     `tex_src` the client texture folder the jpgs are converted from.
     `furniture=False` omits the street-furniture point instancers (their shared
     prototypes too), for a pipeline where another writer supplies real models.
-    `building_meta` is the building sidecar (default client/public/data/buildings_meta.json; "" for none): each
+    `building_meta` is the building sidecar directory (default client/public/data/buildings_meta; "" for none): each
     building prim gets valdrada:name / bldgclass / use / bin / bbl string attributes from it.
+    `ext` is the layer format (".usda" text, ".usdc" binary); `stem` the file name stem (default the tile key), so a
+    batch driver can write to a temporary name in the same folder and rename it.
     """
     header, S = parse_tile(tile_path)
     origin = [float(v) for v in header["origin"]]
@@ -1875,7 +1892,7 @@ def build(tile_path, out_dir, key, tex_dir=None, tex_src=None, log=None,
         hole_map.setdefault(int(h["b"]), []).append(ring)
 
     os.makedirs(out_dir, exist_ok=True)
-    usd_path = os.path.join(out_dir, key + ".usda")
+    usd_path = os.path.join(out_dir, (stem or key) + ext)
     stage = Usd.Stage.CreateNew(usd_path)
     stage.SetMetadata("metersPerUnit", 1.0)
     UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.y)
@@ -2091,11 +2108,16 @@ def main(argv=None):
     ap.add_argument("--no-furniture", action="store_true",
                     help="omit the street-furniture point instancers and prototypes")
     ap.add_argument("--building-meta", default=None,
-                    help="building metadata sidecar (default client/public/data/buildings_meta.json; '' for none)")
+                    help="building metadata sidecar directory (default client/public/data/buildings_meta; '' for none)")
     a = ap.parse_args(argv)
     tile_path = os.path.join(a.tiles, f"t_{a.tile}.bin")
     if not os.path.isfile(tile_path):
         raise SystemExit(f"no such tile: {tile_path}")
+    meta = BUILDING_META if a.building_meta is None else a.building_meta
+    if meta and os.path.isfile(os.path.join(meta, "index.json")) and not os.path.isfile(os.path.join(meta, a.tile + ".json")):
+        print(f"note: building metadata for tile {a.tile} is not installed ({meta}): its buildings get no valdrada:* identity; "
+              "fetch it with tools/metadata/fetch_building_meta.py or build it with tools/metadata/build_building_meta.py",
+              file=sys.stderr)
     st = build(tile_path, a.out, a.tile, tex_dir=a.textures, tex_src=a.texture_src,
                furniture=not a.no_furniture, building_meta=a.building_meta)
     print(f"tile        : {st['key']}  origin={st['header']['origin']}  res={st['header'].get('res')}")

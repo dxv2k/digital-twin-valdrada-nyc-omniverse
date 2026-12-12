@@ -60,6 +60,8 @@ Flags after `--` go to `kit_host.py`. `--status` and `--stop` cannot be combined
 | `--scene` | path | `out/usd/scene.usda` | Stage to open, inside the repository |
 | `--no-actors` | flag | off | Passes `--no-actors` to `kit_host.py`; needs only the scene export |
 | `--seed` | `int` | `1` | The core's random seed |
+| `--stream` | flag | off | Whole-city mode: opens `out/usd_full/scene_full.usda` (`--scene` overrides) with no tile loaded and passes `--stream` to `kit_host.py`, which loads and unloads 512 m tile payloads round every camera. Without it the 24-tile stage opens as before; the whole-city master is refused without it |
+| `--start-lat`, `--start-lon` | `float` | `40.80955`, `-73.95905` | Where the core starts (W 120th St & Amsterdam Ave); with `--stream` any point of the city. Refused when the core is reused (running stack, `--attach`) because the position would be ignored; a running container started with the other `--stream` setting is refused too |
 | `--timeout` | `float` | `1800` | Seconds to wait for the renderer before giving up (the processes keep running) |
 | `--force` | flag | off | Skips the GPU-memory check (under 8 GiB free refuses) |
 | `--clean-shm` | flag | off | Deletes `/dev/shm/sem.carbonite-sharedmemory` even when the launcher cannot prove no Kit holds it; you assert that no Kit is running, and a holder it can see still refuses |
@@ -118,6 +120,12 @@ stage, attaches to the core as a renderer client and serves captures.
 | `--state-every` | `int` | `100` | Log every Nth `render.state` when counts hold |
 | `--load-timeout` | `float` | `300.0` | Seconds to wait for the stage's file loads |
 | `--no-scene` | flag | off | Debug: skip the stage (empty world, no tiles) |
+| `--stream` | flag | off | Whole-city mode: open the master (`out/usd_full/scene_full.usda`) with nothing loaded, ask the core for the cameras (`load_cameras`) and load/unload tile payloads (`valdrada_omni/stream.py`): at most 2 in and 4 out per `app.update()`, load within 1,358 m and unload past 1,678 m of any camera, at most 49 tiles / 8,000 buildings, far cells (512 m pieces of the 2,048 m far tiles, `far_cells.json`) hidden exactly while their near tile is in; a capture waits for the 3x3 tiles round its camera |
+| `--stream-max-tiles`, `--stream-max-buildings`, `--stream-uid-budget` | `int` | `49`, `8000`, the export's `uidBudget` | `--stream` caps on resident near tiles, their buildings and semantic uids; the 3x3 tiles round each camera are exempt from the building and uid caps (only `--stream-max-tiles` can cut them, and a cut counts as pending) |
+| `--stream-loads`, `--stream-unloads` | `int` | `2`, `4` | `--stream` payloads in and out per chunk |
+| `--stream-far-radius` | `float` | `8000` | `--stream`: metres within which far cells are shown (0: none) |
+| `--stream-far-hide-min-near` | `int` | `1` | `--stream`: with `far_cells.json` beside the master, a far cell (one 512 m piece of a 2,048 m far tile) is hidden exactly while its near tile is in (any value above 0); without it the whole far tile goes out once this many of its near tiles are in; 0 never hides anything (far shells overlap the near buildings) |
+| `--stream-gate-s` | `float` | `60` | `--stream`: longest a capture waits for its camera's tiles |
 | `--no-actors` | flag | off | M0 behaviour: draw no vehicles or walkers, no pools or Fabric writes |
 | `--no-walkers` | flag | off | Draw vehicles but not walkers; skips the walker pool |
 | `--glass` / `--no-glass` | flag | on | Bind the vehicles' glass to Unreal's opaque dark glossy material; `--no-glass` keeps the prototypes' own translucent glass (the A/B control) |
