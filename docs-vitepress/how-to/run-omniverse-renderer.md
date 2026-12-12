@@ -37,10 +37,10 @@ cd /path/to/valdrada
 export REPO="$PWD"
 ```
 
-**a. Get the USD export.** If you have access to the private dataset, skip the rest of this step and run
-`uv run --with huggingface_hub python tools/usd/fetch_usd.py` instead; it downloads and verifies the finished `out/usd/`
-([Get the prebuilt USD assets](/how-to/get-the-usd-assets)). Otherwise **export the city to USD** (OpenUSD, the file
-format Kit opens) yourself. About 15 minutes and 1 to 2 GB under `out/usd/`; it
+**a. Get the USD export.** The finished export is public: skip the rest of this step and run
+`uv run --with huggingface_hub python tools/usd/fetch_usd.py` instead (no account); it downloads and verifies
+`out/usd/`. A Google Drive zip of the same files works too ([Get the prebuilt USD assets](/how-to/get-the-usd-assets)).
+Otherwise **export the city to USD** (OpenUSD, the file format Kit opens) yourself. About 15 minutes and 1 to 2 GB under `out/usd/`; it
 needs the compiled tiles from [Build the city from source](/how-to/build-from-source) and no GPU. Each line is one
 step of [Export the city to USD](/how-to/export-usd), which explains them:
 

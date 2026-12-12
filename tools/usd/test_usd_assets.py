@@ -80,7 +80,6 @@ class ManifestTests(unittest.TestCase):
         code, out = run(push_usd.main, ["--dry-run", "--src", str(self.root)])
         self.assertEqual(code, 0, out)
         self.assertIn("5 files", out)
-        self.assertIn("PRIVATE", out)
         manifest = json.loads((self.root / "MANIFEST.json").read_text())
         self.assertEqual(manifest["file_count"], 5)
         code, out = run(fetch_usd.main, ["--check", "--dest", str(self.root), "--deep"])
@@ -89,6 +88,25 @@ class ManifestTests(unittest.TestCase):
         code, out = run(fetch_usd.main, ["--check", "--dest", str(self.root), "--only", "far"])
         self.assertEqual(code, 0, out)
         self.assertIn("3/3 files", out)
+
+    def test_zip_holds_exactly_the_manifest_and_skips_unpublished_walkers(self):
+        (self.root / "models/peds/anim").mkdir(parents=True)
+        (self.root / "models/peds/BP_Walker_A.usda").write_bytes(b"w")
+        (self.root / "models/peds/anim/BP_Walker_A__walk.usda").write_bytes(b"w")
+        (self.root / "models/peds/RB_Adult_01.usda").write_bytes(b"r")
+        dest = self.root.parent / "pub.zip"
+        code, out = run(push_usd.main, ["--zip", str(dest), "--src", str(self.root)])
+        self.assertEqual(code, 0, out)
+        import zipfile
+        with zipfile.ZipFile(dest) as z:
+            names = set(z.namelist())
+            z.extractall(self.root.parent / "unz")
+        listed = {f["path"] for f in json.loads((self.root / "MANIFEST.json").read_text())["files"]}
+        self.assertEqual(names, {"usd/" + p for p in listed} | {"usd/MANIFEST.json"})
+        self.assertIn("models/peds/RB_Adult_01.usda", listed)
+        self.assertFalse(any("BP_" in n for n in names))
+        code, out = run(fetch_usd.main, ["--check", "--dest", str(self.root.parent / "unz" / "usd"), "--deep"])
+        self.assertEqual(code, 0, out)
 
     def test_check_fails_on_damage_and_unknown_folder(self):
         run(push_usd.main, ["--dry-run", "--src", str(self.root)])

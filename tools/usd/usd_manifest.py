@@ -3,12 +3,15 @@
 
 Standard library only, so both tools and the host test run without huggingface_hub or usd-core.
 
-The manifest lists every file under the export folder except the top-level `.cache/` (the Hugging Face client keeps its
-resume state there) and `MANIFEST.json` itself: relative POSIX path, size in bytes, sha256. It also records the commit of
-the code repository that produced the export, the date and the tool versions.
+The manifest lists every file of the published export: everything under the export folder except the top-level `.cache/`
+(the Hugging Face client keeps its resume state there), `MANIFEST.json` itself and the CARLA pedestrian bank
+(`NOT_REDISTRIBUTED`), which carries Epic Games' MetaHuman terms and is never published. Each entry is a relative POSIX
+path, a size in bytes and a sha256. It also records the commit of the code repository that produced the export, the date
+and the tool versions.
 """
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import json
 import os
@@ -22,11 +25,14 @@ from typing import Iterable
 MANIFEST_NAME = "MANIFEST.json"
 FORMAT = 1
 EXCLUDED_TOP = (".cache",)        # top-level folders that are never part of the export
+# Present in a locally built out/usd, never published (Hugging Face, the zip): the CARLA walkers and their clips/textures.
+NOT_REDISTRIBUTED = ("models/peds/BP_*", "models/peds/anim/BP_*", "models/peds/textures/peds24/*")
 CHUNK = 1 << 20
 
 
 def is_excluded(rel: str) -> bool:
-    return rel == MANIFEST_NAME or rel.split("/", 1)[0] in EXCLUDED_TOP
+    return (rel == MANIFEST_NAME or rel.split("/", 1)[0] in EXCLUDED_TOP
+            or any(fnmatch.fnmatchcase(rel, pat) for pat in NOT_REDISTRIBUTED))
 
 
 def list_files(root: Path) -> list[tuple[str, int]]:

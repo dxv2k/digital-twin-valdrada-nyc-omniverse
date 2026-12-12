@@ -29,7 +29,9 @@ Links:
 - Simulation server for Windows x64, compiled city included: <https://github.com/mkturkcan/valdrada/releases>
 - Unreal Engine 5 client for Linux x86-64: <https://mkturkcan.github.io/valdrada/ue-client/>
 - NVIDIA Omniverse / Isaac Sim 4.5 renderer for the same Python API: [NVIDIA Omniverse client](#nvidia-omniverse-client)
-- OpenUSD scene of the Harlem block (621 MB zip): <https://drive.google.com/drive/folders/1F6NvMw2Fwd-acIyqBv4nPoAvSmLCvcSf?usp=sharing>
+- OpenUSD scene of the Harlem block for Omniverse (1,732 files, 1.49 GB; the same files in both places):
+  [Hugging Face](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-usd) ·
+  [Google Drive zip](https://drive.google.com/drive/folders/1F6NvMw2Fwd-acIyqBv4nPoAvSmLCvcSf?usp=sharing)
 
 ## How it works
 
@@ -143,27 +145,63 @@ Morningside Heights and Harlem, 5,845 buildings) with a low-detail skyline ring 
 tiles and tile loading around the camera are in progress; until they land, a camera outside the block sees only the
 skyline ring.
 
+### Set up the Omniverse backend
+
+You need Linux x86-64, an NVIDIA RTX GPU (measured on a 24 GB RTX 3090) with driver 550 or newer, Docker with the
+NVIDIA Container Toolkit, Node.js 20 or newer, about 32 GB of RAM and about 25 GB of disk. Full guide:
+[Connect Python to the Omniverse renderer](docs-vitepress/how-to/run-omniverse-renderer.md).
+
+**1. Install Omniverse.** Nothing to download by hand and no NGC login: the image installs Isaac Sim 4.5 (Kit 106.5)
+from `pypi.nvidia.com`. About 13 minutes, 17.8 GB, once:
+
 ```bash
-# 1. get the OpenUSD scene: download valdrada-nyc-usd-public.zip from the Drive folder below, then
-unzip valdrada-nyc-usd-public.zip -d out/        # gives out/usd/scene.usda
-# 2. start the core and the Omniverse renderer (Docker, NVIDIA Container Toolkit, an RTX GPU)
+git clone https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse.git valdrada && cd valdrada
+npm install
+docker compose -f tools/usd/omniverse/docker/docker-compose.yml build      # image valdrada-omniverse:4.5.0
+```
+
+**2. Get the city for the core.** The core simulates traffic and pedestrians from the compiled tiles, models and
+textures (or compile them yourself, [BUILDING.md](BUILDING.md)):
+
+```bash
+hf download mehmetkeremturkcan/valdrada --repo-type dataset --revision v0.7.1 \
+    --include "Content/tiles/*" --include "Content/models/*" --include "Content/textures/*" --local-dir .cache/hf
+mv .cache/hf/Content/tiles .cache/hf/Content/models .cache/hf/Content/textures client/public/
+```
+
+**3. Get the OpenUSD scene for the renderer** (`out/usd/`, 1,732 files, 1.49 GB). Two mirrors hold the same files,
+checked against the same `MANIFEST.json`; use either:
+
+```bash
+# A. Hugging Face (no account needed): downloads and verifies
+uv run --with huggingface_hub python tools/usd/fetch_usd.py
+
+# B. Google Drive: download valdrada-nyc-usd-public.zip from
+#    https://drive.google.com/drive/folders/1F6NvMw2Fwd-acIyqBv4nPoAvSmLCvcSf , then
+unzip valdrada-nyc-usd-public.zip -d out/ && python3 tools/usd/fetch_usd.py --check
+```
+
+Or build it from the tiles of step 2 in about 15 minutes: [Export the city to USD](docs-vitepress/how-to/export-usd.md).
+Details and licences: [Get the prebuilt USD assets](docs-vitepress/how-to/get-the-usd-assets.md). The published scene
+leaves out the CARLA pedestrian bank (Epic Games' MetaHuman terms); pedestrians are the Microsoft Rocketbox set (MIT).
+Keep its `LICENSES/` folder with the files (© OpenStreetMap contributors, ODbL 1.0; CC BY models).
+
+**4. Start it and connect.** One command starts the core and the renderer; the first start takes 9 to 13 minutes while
+Kit opens the stage:
+
+```bash
 python3 tools/usd/omniverse/run_omniverse.py
 ```
 
 ```python
 import spatialtwin
 client = spatialtwin.Client("127.0.0.1", 2000)
-client.wait_for_renderer()                       # returns once the Omniverse renderer is attached
-print(client.get_renderer_info())
+print(client.wait_for_renderer(timeout=900))     # returns once the Omniverse renderer is attached
 ```
 
-- OpenUSD scene download: <https://drive.google.com/drive/folders/1F6NvMw2Fwd-acIyqBv4nPoAvSmLCvcSf?usp=sharing>.
-  It opens directly in Isaac Sim or usdview (`out/usd/scene.usda`), or build it from the tiles with
-  [Export the city to USD](docs-vitepress/how-to/export-usd.md). The zip leaves out the CARLA pedestrian bank, which
-  carries Epic Games' MetaHuman terms; pedestrians are the Microsoft Rocketbox set (MIT). Its `LICENSES/` folder holds
-  the attributions that must travel with it (© OpenStreetMap contributors, ODbL 1.0; CC BY models).
-- Guide: [Connect Python to the Omniverse renderer](docs-vitepress/how-to/run-omniverse-renderer.md); what matches
-  the Unreal client and what does not: [status](docs-vitepress/explanation/omniverse-status-and-risks.md).
+To look at the scene in the Isaac Sim window instead: `bash tools/usd/omniverse/docker/run.sh`.
+
+- What matches the Unreal client and what does not: [status](docs-vitepress/explanation/omniverse-status-and-risks.md).
 - Building records from Python (name, use, class, BIN, BBL, year), the road graph with street names and a 2D map
   image: [Python API reference](docs-vitepress/reference/python-api/), `World.get_buildings`, `Map.get_road_segments`,
   `Map.render_2d`.

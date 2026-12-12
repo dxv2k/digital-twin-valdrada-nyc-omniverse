@@ -23,8 +23,9 @@ Kit's table at startup.*
 
 Nothing here needs a GPU or Kit: the exporters are plain Python on `usd-core`.
 
-Short on time, or no compiled tiles? With access to the private dataset you can download the finished `out/usd/` and
-check it instead of running steps 1 to 7: [Get the prebuilt USD assets](/how-to/get-the-usd-assets).
+Short on time, or no compiled tiles? Download the finished `out/usd/` from the public dataset (Hugging Face, no
+account, or a Google Drive zip) and check it instead of running steps 1 to 7: [Get the prebuilt USD
+assets](/how-to/get-the-usd-assets).
 
 ## Start the exporters outside the repository tree
 
@@ -183,3 +184,22 @@ All three must exist. The live renderer cannot start without the two manifests, 
 The stage layout is described in [USD scene layout](/reference/usd-scene-layout). Next: [open the city in the Omniverse
 GUI](/how-to/open-in-omniverse-gui), or [connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer) to serve the
 Python API.
+
+## 9. Export the whole city (optional)
+
+`tools/usd/city_full_to_usd.py` converts every near tile of the manifest and all 261 far tiles into `out/usd_full/`, in a
+process pool, as binary `.usdc` (crate 0.8.0, which Isaac Sim 4.5's USD reads). It needs the 24-tile export above for
+the shared textures, models, sky and recorded traffic, which it copies once and never modifies.
+
+```bash
+cd /tmp
+$UV --with usd-core --with numpy --with pillow python -u "$REPO/tools/usd/city_full_to_usd.py" --workers 8
+```
+
+It is resumable (rerun the same command), writes `out/usd_full/progress.jsonl`, lists failing tiles at the end, and takes
+`--only <tile keys>`, `--bbox S,W,N,E`, `--limit N` and `--pilot N`. Every tile is ONE payload (`tiles/<key>.usda` composes
+city, trees and furniture; `_night` adds the night layers), at its world origin in `scene_full.usda`, which you open with
+no payloads loaded (`omni.usd.UsdContextInitialLoadSet.LOAD_NONE`). `districts.json` lists the per-district stages, each
+small enough for Kit's 65,533 semantic labels. Labels are class-only (`--label-policy class`): one carrier per class per
+tile, no uid per building or per instance. Building metadata is joined from `client/public/data/buildings_meta/` and can
+be written later with `--meta-only`.

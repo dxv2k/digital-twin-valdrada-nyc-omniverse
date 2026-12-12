@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""Download the prebuilt USD export from the private Hugging Face dataset repo into `out/usd/` and verify it.
+"""Download the prebuilt USD export from the public Hugging Face dataset repo into `out/usd/` and verify it.
 
-    hf auth login                       # once; or export HF_TOKEN=... for this shell
-    uv run --with huggingface_hub python tools/usd/fetch_usd.py
+    uv run --with huggingface_hub python tools/usd/fetch_usd.py     # no account or token needed
     python3 tools/usd/fetch_usd.py --only city,far,vehicles --revision v1
     python3 tools/usd/fetch_usd.py --check [--deep]     # verify an existing folder, no download
 
-The token is read from `HF_TOKEN` or the cached login only; there is deliberately no token argument. The download is
+Anonymous download works. A token is optional (it only raises rate limits): it is read from `HF_TOKEN` or the cached
+`hf auth login` only; there is deliberately no token argument. The download is
 resumable (re-run the same command after an interruption). Verification compares the folder with the repo's
 `MANIFEST.json`: `scene.usda` present, every listed file present with its size (`--deep` also checks sha256), and the file
-count and total bytes. With `--only`, the top-level files and the named folders are fetched and checked.
+count and total bytes. With `--only`, the top-level files and the named folders are fetched and checked. `--check` also
+verifies the zip from the Google Drive folder after `unzip valdrada-nyc-usd-public.zip -d out/`: same files, same manifest.
 
 Uses `huggingface_hub.snapshot_download`; falls back to the `hf` command if the module is not importable.
 """
@@ -29,8 +30,7 @@ DEFAULT_REPO = "visionq-anon-2026/valdrada-nyc-usd"
 DEFAULT_DEST = REPO_ROOT / "out" / "usd"
 INSTALL_HINT = ("install the client: `uv run --with huggingface_hub python tools/usd/fetch_usd.py ...` "
                 "or `pip install huggingface_hub` (which also provides the `hf` command)")
-AUTH_HINT = ("the repo is private: authenticate with `hf auth login` or `export HF_TOKEN=...` (a read token for the "
-             "organisation), and check the repo id and --revision")
+AUTH_HINT = "check the repo id, --revision and your network; the repo is public and needs no login (a token is optional)"
 
 
 def hub_download(repo: str, revision: str | None, dest: Path, include: list[str] | None) -> None:
@@ -53,7 +53,7 @@ def hub_download(repo: str, revision: str | None, dest: Path, include: list[str]
     try:
         snapshot_download(repo_id=repo, repo_type="dataset", revision=revision, local_dir=str(dest),
                           allow_patterns=include)
-    except Exception as e:      # auth/not-found are one 404 for a private repo; anything else is shown as is
+    except Exception as e:      # not-found and HTTP errors are shown with the hint; anything else is shown as is
         name = type(e).__name__
         if name in ("RepositoryNotFoundError", "GatedRepoError", "RevisionNotFoundError", "HfHubHTTPError"):
             raise SystemExit(f"error: {name}: {e}\n{AUTH_HINT}")
