@@ -109,7 +109,7 @@ class RendererClient:
                  outputs: Sequence[str] = protocol.OUTPUTS, renderer: str = protocol.RENDERER,
                  version: str = protocol.VERSION, max_size: Sequence[int] = protocol.DEFAULT_MAX_SIZE,
                  tier: str = "high", amodal: bool = True, log: Callable[[str], None] | None = None,
-                 gpu: str | None = None, load_cameras: bool = False):
+                 gpu: str | None = None, load_cameras: bool = False, coalesce_states: bool = False):
         self.host, self.port = host, int(port)
         self.handlers = handlers
         self.outputs = list(outputs)
@@ -120,6 +120,13 @@ class RendererClient:
         self.amodal = bool(amodal)
         self.gpu = gpu                                # the hello's `gpu`: the name of the GPU Kit renders on (None: omitted)
         self.load_cameras = bool(load_cameras)        # the hello's `load_cameras`: render.load carries the cameras (--stream)
+        # pump() hands the on_state handler ONE state per run of queued states (every state still updates the table). Off by
+        # default: the handler then sees every state. --stream turns it on: while `world.wait_until_loaded` waits the core
+        # sends a state every 100 ms, the pools need 110 ms to draw one, and the tile chunks of a load run between the pump
+        # calls, so without it the queue grew by ~64 states a chunk (a 21-tile ring took 8.6 min, a capture sat behind minutes
+        # of states and timed out)
+        self.coalesce_states = bool(coalesce_states)
+        self.states_coalesced = 0                     # states whose handler call was folded into a later one's
         self._log_lock = threading.Lock()
         self.log = self._make_log(log)
         self.link = Link(host, self.port, log=self.log)
@@ -197,12 +204,20 @@ class RendererClient:
         if self.link.take_connected_edge():
             self.send_hello()
         n = 0
+        run: list = []                               # diffs of the states whose handler call is deferred (coalesce_states)
         while n < max_messages:
             msg = self.link.poll(timeout=timeout if n == 0 else 0.0)
             if msg is None:
                 break
-            self.dispatch(msg)
             n += 1
+            if self.coalesce_states and msg.json.get("event") == protocol.EVENT_STATE:
+                self._on_state(protocol.parse_state(msg), run)
+                continue
+            if run:
+                self._flush_states(run)              # a capture or load set sees every state queued before it
+            self.dispatch(msg)
+        if run:
+            self._flush_states(run)
         return n
 
     # ---------------------------------------------------------------- senders
@@ -310,13 +325,42 @@ class RendererClient:
             resident = {"cells": len(load.cells), "chunks": len(load.chunks), "tiles": len(load.tiles)}
         return self.send(protocol.METHOD_LOADED, protocol.loaded_params(load.frame, load.seq, pending, resident))
 
-    def _on_state(self, state: StateEvent) -> None:
+    def _on_state(self, state: StateEvent, run: list | None = None) -> None:
+        """Apply one state to the table; with `run` the on_state handler call is left to `_flush_states`."""
         self.stats["state"] += 1
-        self.table.apply_state(state)
+        diff = self.table.apply_state(state)
         received = time.monotonic()
         self.state_events.append((received, state))
         if len(self.state_events) > 1024:
             del self.state_events[:-1024]
+        if run is not None:
+            run.append(diff)
+            return
+        self._call("on_state", self.table)
+
+    def _flush_states(self, run: list) -> None:
+        """One on_state call for a run of states already applied to the table: its diff is the run's net change.
+
+        The table holds the newest poses; what the handler needs of the older states is their adds, removes and moved ids. An
+        actor a later state of the run removed again was never drawn (the table dropped it): its add is cancelled. The pool
+        removes before it adds, so a remove-then-add of one id across the run stays correct.
+        """
+        last = run[-1]
+        if len(run) > 1:
+            adds: dict[int, dict] = {}
+            removes: list[int] = []
+            for d in run:
+                for rec in d.adds:
+                    adds[int(rec["id"])] = rec
+                for rid in d.removes:
+                    if adds.pop(int(rid), None) is None:
+                        removes.append(int(rid))
+            last.adds, last.removes = list(adds.values()), removes
+            for name in ("moved", "moved_vehicles", "moved_walkers", "moved_trains"):
+                setattr(last, name, list(dict.fromkeys(i for d in run for i in getattr(d, name))))
+            self.states_coalesced += len(run) - 1
+        del run[:]
+        self.table.diff = last
         self._call("on_state", self.table)
 
     def _on_capture(self, request: CaptureRequest) -> None:

@@ -25,8 +25,9 @@ reference frames) then `--probes M6b` (the streamed ring restricted to the same 
 Bars (research 6.4; a probe whose precondition is missing prints SKIP with the reason, never PASS):
 
   M1  unload frees GPU memory       per-cycle slope <= 5 MiB over ring A <-> ring B cycles; after unload within 5 % of before
-  M2  the semantic table follows    the instance annotator's uid map == the stage's semantic instances within 1,000 at
-                                    ring A, ring B, no ring and ring A again, and it shrinks when the ring leaves
+  M2  the semantic uid table        its fill (SdInstanceMappingPtr.numSemantics) == the catalog's cost of what was drawn within 5 %, an
+                                    unload gives nothing back, a new render product starts empty, and with the recycle guard 2x the
+                                    65,533 limit of tile cost over A <-> B cycles fails no capture
   M3  stall per tile                each LoadAndUnload chunk <= 0.5 s; a ring of 21 in <= 30 s; max/p95 app.update recorded;
                                     a worker-thread Sdf.Layer.FindOrOpen variant timed beside it
   M4  time to a drawn tile          from the toggle until the loader is idle AND the tile's depth is in the frame <= 5 s
@@ -70,7 +71,7 @@ try:                                                       # a hung Kit update c
 except Exception:                                          # noqa: BLE001
     pass
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "tools" / "usd" / "omniverse"))
 
 T0 = time.time()
@@ -345,51 +346,74 @@ def probe_m1(rig, args):
 
 
 def probe_m2(rig, args):
+    """M2: Kit's semantic uid table (SdInstanceMappingPtr.numSemantics) against payload load/unload and the recycle guard.
+
+    Measured by the first run of this probe (the original asked whether the instance annotator's map follows the stage: it counts
+    renderer instance ids, a different table): the semantic table takes `uids.total + trees + furniture` entries per tile the
+    product draws, an unload gives nothing back, and past 65,533 every plane is empty until the product is recreated.
+    """
     from valdrada_omni import scene as scene_mod
 
-    res = new_result("M2 semantic table follows load/unload", "node uid map == stage semantic instances within 1,000; shrinks on unload")
+    res = new_result("M2 semantic uid table vs load/unload", "fill == catalog cost of what was drawn (+-5 %); unload gives nothing back; a new "
+                     "product starts empty; with the guard 2x the limit of load cost over A <-> B cycles never fails a capture")
+    cap, host, stream = rig.capturer, rig.host, rig.stream
     a, b = xz("times"), xz("lower")
     far = (60000.0, 60000.0)
     rows = {}
 
-    def count(state, where):
-        rig.settle()
-        rig.snap((where[0], 30.0, where[1]), outputs=("rgb", "depth", "semantic", "instance"))
-        node_map = rig.capturer._instance_label_map(force=True)
-        stage_counts, _ = scene_mod.semantic_instances(rig.stage)
-        rows[state] = {"node": len(node_map), "stage": int(sum(stage_counts.values()))}
-        log(f"M2 {state}: node {rows[state]['node']}, stage {rows[state]['stage']}")
+    def fill():
+        return cap.semantic_uid_count()
 
-    rig.observe([a])
-    count("ring A", a)
-    rig.observe([b])
-    count("ring B", b)
+    def cost():
+        return sum(stream.catalog.near[k].uids for k in stream.resident) + sum(stream.catalog.far[k].uids for k in stream.far_resident)
+
+    saved_recycle, host.table_recycle = host.table_recycle, 0          # first the bare table: no guard
     rig.observe([far])
-    count("no ring", b)
+    rig.settle()
+    cap.recycle_product("M2 start")
+    rig.snap((a[0], 30.0, a[1]), outputs=("rgb", "depth", "semantic"))
+    rows["empty"] = {"fill": fill(), "cost": cost()}
     rig.observe([a])
-    count("ring A again", a)
-    ok = all(abs(r["node"] - r["stage"]) <= 1000 for r in rows.values()) and rows["no ring"]["node"] < rows["ring A"]["node"]
-    # the secondary R2 question: does hiding or deactivating a labelled subtree move the node's table?
-    tile = next(iter(rig.stream.resident), None)
-    extra = {}
-    if tile:
-        from pxr import Usd, UsdGeom
-        prim = rig.stage.GetPrimAtPath(f"/World/Tiles/T{tile.replace('-', 'n')}/Buildings")
-        if prim:
-            before = len(rig.capturer._instance_label_map(force=True))
-            with Usd.EditContext(rig.stage, rig.stage.GetSessionLayer()):
-                UsdGeom.Imageable(prim).MakeInvisible()
-            rig.snap((a[0], 30.0, a[1]), outputs=("rgb", "instance"))
-            extra["invisible"] = {"before": before, "after": len(rig.capturer._instance_label_map(force=True))}
-            with Usd.EditContext(rig.stage, rig.stage.GetSessionLayer()):
-                UsdGeom.Imageable(prim).MakeVisible()
-                prim.SetActive(False)
-            rig.snap((a[0], 30.0, a[1]), outputs=("rgb", "instance"))
-            extra["inactive"] = {"after": len(rig.capturer._instance_label_map(force=True))}
-            with Usd.EditContext(rig.stage, rig.stage.GetSessionLayer()):
-                prim.SetActive(True)
-    return verdict(res, ok, "; ".join(f"{k}: node {v['node']} / stage {v['stage']}" for k, v in rows.items()),
-                   rows=rows, **extra)
+    rig.settle()
+    rig.snap((a[0], 30.0, a[1]), outputs=("rgb", "depth", "semantic"))
+    rows["ring A in"] = {"fill": fill(), "cost": cost()}
+    rig.observe([far])
+    rig.settle()
+    rig.update(3)
+    rows["ring A out"] = {"fill": fill(), "cost": cost()}
+    rig.observe([b])
+    rig.settle()
+    rig.snap((b[0], 30.0, b[1]), outputs=("rgb", "depth", "semantic"))
+    rows["ring B in"] = {"fill": fill(), "cost": cost()}
+    cap.recycle_product("M2 mid")
+    rig.snap((b[0], 30.0, b[1]), outputs=("rgb", "depth", "semantic"))
+    rows["new product"] = {"fill": fill(), "cost": cost()}
+    for k, v in rows.items():
+        log(f"M2 {k}: table {v['fill']}, catalog cost of the resident tiles {v['cost']}")
+    ok_fill = abs(rows["ring A in"]["fill"] - rows["ring A in"]["cost"]) <= 0.05 * rows["ring A in"]["cost"] + 64
+    ok_unload = rows["ring A out"]["fill"] >= rows["ring A in"]["fill"]
+    ok_new = abs(rows["new product"]["fill"] - rows["new product"]["cost"]) <= 0.05 * rows["new product"]["cost"] + 64
+    host.table_recycle = saved_recycle                                 # now the production guard
+    recycles0 = host.table_recycles
+    loaded, cycles, failed = 0, 0, 0
+    want = 2 * scene_mod.SEMANTIC_UID_LIMIT
+    while loaded < want and cycles < (3 if args.quick else 10):
+        for where in (a, b):
+            rig.observe([where])
+            rig.settle()
+            loaded += cost()
+            try:
+                rig.snap((where[0], 30.0, where[1]), outputs=("rgb", "depth", "semantic", "instance"))
+            except Exception as exc:                                    # noqa: BLE001
+                failed += 1
+                log(f"M2 cycle {cycles} capture failed: {exc!r}")
+        cycles += 1
+    recycles = host.table_recycles - recycles0
+    top = fill() or 0
+    ok = ok_fill and ok_unload and ok_new and failed == 0 and loaded >= want and recycles >= 1 and top < scene_mod.SEMANTIC_UID_LIMIT
+    return verdict(res, ok, "; ".join(f"{k}: table {v['fill']} / cost {v['cost']}" for k, v in rows.items())
+                   + f"; guard: {cycles} A<->B cycles, {loaded:,} entries of tile cost loaded, {recycles} recycles, {failed} failed captures, "
+                   f"table now {top}", rows=rows, loaded=loaded, recycles=recycles, failed=failed)
 
 
 def probe_m3(rig, args):
@@ -438,13 +462,15 @@ def probe_m3(rig, args):
 
 def probe_m4(rig, args):
     import numpy as np
-    res = new_result("M4 time to a drawn tile", "toggle -> loader idle and tile depth in frame <= 5 s")
+    res = new_result("M4 time to a drawn tile", "toggle -> the camera's 3x3 tiles in and their depth in frame <= 5 s per chunk-pair (reported: seconds for the block)")
     far = (60000.0, 60000.0)
     a = xz("times")
     rig.observe([far])
     rig.settle()
+    gate_s, rig.host.stream_gate_s = rig.host.stream_gate_s, 0.0   # the capture gate would load the very tiles this probe times
     rig.snap((a[0], 30.0, a[1]))                              # the product is warm; nothing of the city is in
     empty = rig.snap((a[0], 30.0, a[1]), width=320, height=180)[0]["depth"]
+    rig.host.stream_gate_s = gate_s
     empty_frac = float(np.mean(empty < 2000.0))
     rig.observe([a])
     t0 = time.perf_counter()
@@ -459,7 +485,7 @@ def probe_m4(rig, args):
         busy = bool(status["assets"] or status["streaming"] or rig.stream.has_work())
         if not busy and idle_s is None:
             idle_s = time.perf_counter() - t0
-        if not rig.stream.has_work():
+        if rig.stream.ready_around(*a):                       # the camera's 3x3 tiles are in: the ring's outer tiles may still load
             t1 = time.perf_counter()
             depth = rig.snap((a[0], 30.0, a[1]), width=320, height=180)[0]["depth"]
             if first_capture_ms is None:
@@ -545,9 +571,8 @@ def probe_m6b(rig, args):
     block = {f"{x}_{z}" for x in range(0, 5) for z in range(-8, -3)}
     cat = rig.stream.catalog
     cat.near = {k: v for k, v in cat.near.items() if k in block}
-    cat.far = {}
-    big_ring(rig, 49)
-    rig.stream.cfg.max_far = 0
+    big_ring(rig, 49)                                       # the far ring stays on (the static stage has its far macros too)
+    rig.stream.cfg.max_far = __import__("valdrada_omni.stream", fromlist=["x"]).MAX_FAR
     rig.observe([(2.5 * 512, -6.0 * 512)])
     rig.settle()
     rig.wait_kit_idle(120.0)
@@ -633,7 +658,7 @@ def probe_m8(rig, args):
 def probe_a1(rig, args):
     """A1 (review finding 1): with actors on, the pools' roots under /Sim are composed, traversed and labelled."""
     from valdrada_omni import scene as scene_mod
-    res = new_result("A1 actors under /Sim with --stream", "pool roots loaded + traversed + labelled; /Sim has no payload; kept across rings")
+    res = new_result("A1 actors under /Sim with --stream", "pool roots loaded + traversed; /Sim has no payload; kept across rings")
     pool, walkers = rig.parts.pool, rig.parts.walkers
     if pool is None:
         return skip(res, "actors are off in this rig")
@@ -655,8 +680,9 @@ def probe_a1(rig, args):
         rig.settle()
         rig.snap((where[0], 30.0, where[1]), outputs=("rgb", "depth", "semantic", "instance"))
         states[name] = state()
-    ok = all(s["sim_loaded"] and not s["sim_payload"] and all(s["roots_traversed"]) and s["labelled_under_sim"] >= 1
-             for s in states.values())
+    # the pools author their labelled slots only when a core's hello registers the kinds: with no core the roots are all there is
+    # (labels and drawing of a real API vehicle are checked end to end by check_stream_e2e.py)
+    ok = all(s["sim_loaded"] and not s["sim_payload"] and all(s["roots_traversed"]) for s in states.values())
     return verdict(res, ok, "; ".join(f"{k}: loaded {v['sim_loaded']}, roots {v['roots_traversed']}, labelled {v['labelled_under_sim']}"
                                       for k, v in states.items()), states=states)
 

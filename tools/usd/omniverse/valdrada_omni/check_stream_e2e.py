@@ -8,9 +8,11 @@ What it does, in order:
 
   1. `run_omniverse.py --stream --start-lat 40.7580 --start-lon -73.9855` starts the core at Times Square and the renderer
      on out/usd_full/scene_full.usda (no tile loaded at open), and waits until the renderer has attached;
-  2. at each place (Times Square, then Lower Manhattan 40.7075,-74.0113, Downtown Brooklyn 40.6928,-73.9903, St George,
-     Staten Island 40.6437,-74.0736): teleport the spectator 40 m up, `world.wait_until_loaded()` (the load time is
-     recorded), then four views (yaw 0/90/180/270) each with an RGB, a semantic, an instance and a depth sensor at one pose;
+  2. at each place (Times Square, Lower Manhattan 40.7075,-74.0113, Downtown Brooklyn 40.6928,-73.9903, St George, Staten
+     Island 40.6437,-74.0736, Flushing, Queens 40.7590,-73.8300, Yankee Stadium, Bronx 40.8296,-73.9262, then the core's
+     default start in Harlem): teleport the spectator 40 m up, `world.wait_until_loaded()` (the load time is recorded), then
+     four views (yaw 0/90/180/270) each with an RGB, a semantic, an instance and a depth sensor at one pose; the building
+     under the camera (or the nearest within 200 m) is looked up with `get_building_at` / `get_buildings`;
   3. asserts per place: the planes arrive for the same frame; in at least 2 of the 4 views the semantic plane is >= 15 % city
      (anything but sky/unlabelled) and the depth is finite on >= 30 % of the pixels; over the four views at least 3 % of the
      pixels are `building` and some are `road`; the RGB is not a flat colour;
@@ -25,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import shutil
@@ -43,7 +46,10 @@ import spatialtwin          # noqa: E402
 PLACES = [("times", "Times Square", 40.7580, -73.9855),
           ("lower", "Lower Manhattan", 40.7075, -74.0113),
           ("dtbk", "Downtown Brooklyn", 40.6928, -73.9903),
-          ("stgeorge", "St George, Staten Island", 40.6437, -74.0736)]
+          ("stgeorge", "St George, Staten Island", 40.6437, -74.0736),
+          ("queens", "Flushing, Queens", 40.7590, -73.8300),
+          ("bronx", "Yankee Stadium, Bronx", 40.8296, -73.9262),
+          ("harlem", "Harlem (the core's default start)", 40.80955, -73.95905)]
 YAWS = (0.0, 90.0, 180.0, 270.0)
 NOT_CITY = {"sky", "unlabeled", "unlabelled"}
 MIN_CITY_FRAC = 0.15        # of a view's pixels
@@ -97,8 +103,52 @@ def core_rss_mib(port: int) -> float | None:
     return None
 
 
+def resident() -> dict:
+    """The renderer's own view of what is in, from its last log lines: `stream: step N ...; in: <near> near <far> far` and
+    `load: resident levels L ... compiling C`, plus buildings/uids of the last report."""
+    out = sh(["docker", "logs", "--tail", "400", CONTAINER], timeout=60)
+    row: dict = {}
+    for m in re.finditer(r"in: (\d+) near (\d+) far", out):
+        row["near"], row["far"] = int(m.group(1)), int(m.group(2))
+    return row
+
+
 def memory(port: int) -> dict:
-    return {"gpu_mib": gpu_mib(), "renderer_gib": container_mem_gib(), "core_rss_mib": core_rss_mib(port)}
+    return {"gpu_mib": gpu_mib(), "renderer_gib": container_mem_gib(), "core_rss_mib": core_rss_mib(port), **resident()}
+
+
+def road_pose(world, m, loc, height: float, pitch: float, timeout: float):
+    """Wait for the tiles at `loc`, then a pose `height` m up on the nearest lane of the road graph, looking along it (pitch down).
+    Returns (waypoint or None, load seconds, wait reply)."""
+    spectator = world.get_spectator()
+    spectator.set_transform(spatialtwin.Transform(spatialtwin.Location(loc.x, loc.y, loc.z + 40.0), spatialtwin.Rotation(pitch=-15.0)))
+    t0 = time.time()
+    reply = world.wait_until_loaded(timeout=timeout)
+    load_s = time.time() - t0
+    try:
+        wp = m.get_waypoint(loc, max_distance=80.0)
+    except Exception:                                    # noqa: BLE001 - no road near: the caller keeps the plain pose
+        wp = None
+    return wp, load_s, reply
+
+
+def building_phase(world, m, loc) -> dict:
+    """The building metadata of the place: the footprint holding the camera's (x, y) if any, else the nearest building within
+    200 m and the footprint lookup of its own centroid (id round trip). The metadata is served by the core, not drawn by Kit."""
+    row: dict = {}
+    try:
+        here = world.get_building_at(loc)
+        row["under_camera"] = None if here is None else {"id": here.id, "name": here.name, "use": here.use, "address": here.address,
+                                                         "floors": here.floors, "height": here.height, "bin": here.bin}
+        near = world.get_buildings(near=loc, radius=200.0, limit=1)
+        if near:
+            b = near[0]
+            again = world.get_building_at(b.location)
+            row["nearest"] = {"id": b.id, "distance": b.distance, "use": b.use, "name": b.name, "address": b.address,
+                              "floors": b.floors, "height": b.height, "bin": b.bin, "round_trip_id": None if again is None else again.id}
+    except Exception as exc:                             # noqa: BLE001 - recorded as a failure by the caller
+        row["error"] = repr(exc)
+    return row
 
 
 def launch(port: int, timeout: float) -> float:
@@ -107,6 +157,10 @@ def launch(port: int, timeout: float) -> float:
     t0 = time.time()
     cmd = [sys.executable, str(REPO / "tools/usd/omniverse/run_omniverse.py"), "--stream", "--port", str(port),
            "--start-lat", str(lat), "--start-lon", str(lon), "--timeout", str(int(timeout))]
+    # a Kit that was stopped hard leaves /dev/shm/sem.carbonite-sharedmemory behind and the launcher then refuses to start: the
+    # wrapper holds the Kit lock, so when no Kit container or process is left the stale file is ours to delete
+    if not sh(["docker", "ps", "-q", "--filter", "name=valdrada"]).strip() and not sh(["pgrep", "-f", "isaac/bin/python|kit_host\\.py|/kit/kit"]).strip():
+        cmd.append("--clean-shm")
     print("launch:", " ".join(cmd), flush=True)
     rc = subprocess.run(cmd).returncode
     if rc != 0:
@@ -180,10 +234,13 @@ def actor_phase(world, m, lib, wanted, args, out) -> dict:
             ground = float(m.get_surface(loc).get("height", loc.z))
         except Exception:                                   # noqa: BLE001 - a place with no sim tile falls back to the geo height
             ground = loc.z
-        world.get_spectator().set_transform(spatialtwin.Transform(spatialtwin.Location(loc.x, loc.y, ground + 3.0)))
-        world.wait_until_loaded(timeout=args.load_timeout)
-        car = world.spawn_actor(vehicles[0], spatialtwin.Transform(spatialtwin.Location(loc.x + 12.0, loc.y, ground + 0.4)))
-        pose = spatialtwin.Transform(spatialtwin.Location(loc.x, loc.y, ground + 3.0), spatialtwin.Rotation(pitch=-5.0, yaw=0.0))
+        wp, _l, _r = road_pose(world, m, loc, 3.0, -5.0, args.load_timeout)
+        yaw = wp.transform.rotation.yaw if wp is not None else 0.0
+        bx, by = (wp.transform.location.x, wp.transform.location.y) if wp is not None else (loc.x, loc.y)
+        ahead = (bx + 12.0 * math.cos(math.radians(yaw)), by + 12.0 * math.sin(math.radians(yaw)))
+        car = world.spawn_actor(vehicles[0], spatialtwin.Transform(spatialtwin.Location(ahead[0], ahead[1], ground + 0.4), spatialtwin.Rotation(yaw=yaw)))
+        pose = spatialtwin.Transform(spatialtwin.Location(bx, by, ground + 3.0), spatialtwin.Rotation(pitch=-5.0, yaw=yaw))
+        world.get_spectator().set_transform(pose)
         got = capture_views(world, lib, [pose], args.width, args.height)[0][0]
         car.destroy()
         if not all(d is not None for d in got.values()):
@@ -320,18 +377,20 @@ def main(argv=None) -> int:
             loc = m.geolocation_to_location(lat, lon, 0.0)
             t_move = time.time()
             views = []
-            for k, yaw in enumerate(YAWS):
-                pose = spatialtwin.Transform(spatialtwin.Location(loc.x, loc.y, loc.z + 40.0),
-                                             spatialtwin.Rotation(pitch=-15.0, yaw=yaw))
+            wp, load_s, loaded = road_pose(world, m, loc, 25.0, -20.0, args.load_timeout)
+            check(f"{label}: wait_until_loaded returned loaded", bool(loaded.get("loaded")), f"{loaded} in {load_s:.1f} s")
+            base = wp.transform if wp is not None else None
+            px, py, pz = (base.location.x, base.location.y, base.location.z) if base else (loc.x, loc.y, loc.z)
+            yaw0 = base.rotation.yaw if base else 0.0
+            road = getattr(wp, "road_name", None) if wp is not None else None
+            print(f"  pose: {'lane of ' + str(road) if wp else 'no road within 80 m, plain pose'} at ({px:.0f}, {py:.0f}), yaw {yaw0:.0f}", flush=True)
+            for k, dyaw in enumerate(YAWS):
+                yaw = (yaw0 + dyaw) % 360.0
+                pose = spatialtwin.Transform(spatialtwin.Location(px, py, pz + 25.0), spatialtwin.Rotation(pitch=-20.0, yaw=yaw))
                 spectator.set_transform(pose)
-                if k == 0:
-                    t_load = time.time()
-                    loaded = world.wait_until_loaded(timeout=args.load_timeout)
-                    load_s = time.time() - t_load
-                    check(f"{label}: wait_until_loaded returned loaded", bool(loaded.get("loaded")), f"{loaded} in {load_s:.1f} s")
                 got, tick_s = capture_view(world, lib, pose, args.width, args.height)
                 complete = all(d is not None for d in got.values())
-                v = {"yaw": yaw, "complete": complete, "tick_s": tick_s, "city_frac": 0.0, "building_frac": 0.0,
+                v = {"yaw": dyaw, "complete": complete, "tick_s": tick_s, "city_frac": 0.0, "building_frac": 0.0,
                      "road_frac": 0.0, "depth_finite": 0.0, "rgb_std": 0.0}
                 if complete:
                     sem, depth, rgb = got["semantic"].to_numpy(), got["depth"].to_numpy(), got["rgb"].to_numpy()
@@ -342,13 +401,20 @@ def main(argv=None) -> int:
                     v["road_frac"] = float(np.mean(names == "road"))
                     v["depth_finite"] = float(np.mean(np.isfinite(depth) & (depth < 5000.0)))
                     v["rgb_std"] = float(rgb[..., :3].std())
-                    got["rgb"].save_to_disk(str(out / f"{key}_{int(yaw)}_rgb.png"))
-                    got["semantic"].save_to_disk(str(out / f"{key}_{int(yaw)}_semantic.png"))
+                    got["rgb"].save_to_disk(str(out / f"{key}_{int(dyaw)}_rgb.png"))
+                    got["semantic"].save_to_disk(str(out / f"{key}_{int(dyaw)}_semantic.png"))
                 views.append(v)
             result = judge(label, views)
+            bld = building_phase(world, m, spatialtwin.Location(loc.x, loc.y, 0.0))
+            ident = bld.get("under_camera") or bld.get("nearest")
+            check(f"{label}: building metadata resolves (get_building_at / nearest within 200 m, centroid round trip)",
+                  bool(ident) and "error" not in bld and (bld.get("under_camera") is not None
+                                                         or bld.get("nearest", {}).get("round_trip_id") == bld.get("nearest", {}).get("id")),
+                  json.dumps(ident, default=str)[:200] if ident else bld.get("error", "no building within 200 m"))
             mem = memory(args.port)
             report["places"][key] = {"label": label, "load_s": load_s, "first_tick_s": views[0]["tick_s"],
-                                     "total_s": time.time() - t_move, "views": views, "memory": mem, **result}
+                                     "total_s": time.time() - t_move, "views": views, "memory": mem, "building": bld,
+                                     "loaded_reply": loaded, **result}
             print(f"{label}: load {load_s:.1f} s, first tick {views[0]['tick_s']:.1f} s; memory {mem}", flush=True)
         classes = classes or {}
         if wanted and not args.no_actors:

@@ -55,6 +55,8 @@ DEFAULT_FAR = 20000.0
 STALE_DEPTH_ENV = "VALDADA_DEBUG_STALE_DEPTH"
 
 
+SDG_PIPELINE_PATH = "/Render/PostProcess/SDGPipeline"          # the product's SyntheticData graph (omni.syntheticdata 0.6.10)
+INSTANCE_MAPPING_NODE = "omni.syntheticdata.SdInstanceMappingPtr"   # its `outputs:numSemantics` is the semantic uid table's fill
 DEPTH_MAX_M = 1000.0          # depth beyond this, and the sky, read as depth_max (ValdradaClient.h:51)
 SKY_FRACTION = 0.999          # class 0 with depth >= SKY_FRACTION * depth_max is sky (UECapture.cpp:361-379)
 WARM_ON_CUT = 16              # frames rendered before the read after a new or jumped camera (ValdradaClient.h:48)
@@ -406,6 +408,8 @@ class Capturer:
         self.gpu_index = gpu_index              # the GPU Kit renders on (kit_host --gpu); None = the first
         self.pt_warmup = bool(pt_warmup)        # warmup() also renders one path-traced frame (a cold shader cache is slow)
         self._tile_product_at: float | None = None   # when a tiled capture last used the current (tile) product
+        self._uid_node = None                    # the SdInstanceMappingPtr node of the current product (semantic_uid_count)
+        self.recycles = 0                        # render products dropped to empty the semantic uid table
         if self.stale_depth_debug:
             self.log(f"capture     : DEBUG {STALE_DEPTH_ENV}=1: depth is served one capture behind")
 
@@ -572,6 +576,7 @@ class Capturer:
         self._instance_params = None
         self._instance_map_cache = None
         self._instance_map_verified = False
+        self._uid_node = None
         # 1.11.35 returns a HydraTexture from create.render_product; destroy() disables the texture, drops the
         # SyntheticData node graph and removes the /Render/... prim (tests/test_create.py does exactly this).
         done = False
@@ -585,6 +590,50 @@ class Capturer:
             self.log(f"capture    : destroyed render product {path}")
         else:
             self.log(f"capture    : WARNING: could not destroy render product {path}; it keeps rendering")
+
+    # ---------------------------------------------------------------- the semantic uid table (stream mode)
+    def semantic_uid_count(self) -> int | None:
+        """Kit's semantic uid table fill (`SdInstanceMappingPtr.outputs:numSemantics`), or None with no product.
+
+        omni.syntheticdata's uint16 table (limit 65,533, SEMANTIC_UID_LIMIT) takes ~0.77 entries per prim of every tile the product
+        draws, labelled or not, and a payload unload gives nothing back: measured, 4 tiles loaded and unloaded 13 times fill it
+        (the same with every semantic label stripped). Past the limit rgb, depth and semantic all come back empty, for good, until
+        the render product is recreated: the table lives in the product's SDG pipeline (measured: 24 cycles clean with a new
+        product every cycle; a stage re-open resets it too). `numInstances`, the other counter of that node, reads 100,000s
+        with a full ring and is not the limited one. Reading the counter is one attribute get.
+        """
+        if self.rp is None:
+            return None
+        try:
+            node = self._uid_node
+            if node is None or not node.is_valid():
+                import omni.graph.core as og
+
+                node = None
+                graph = og.get_graph_by_path(SDG_PIPELINE_PATH)
+                if graph is not None:
+                    for candidate in graph.get_nodes():
+                        if candidate.get_type_name() == INSTANCE_MAPPING_NODE:
+                            node = candidate
+                            break
+                self._uid_node = node
+            if node is None:
+                return None
+            attr = node.get_attribute("outputs:numSemantics")
+            return int(attr.get()) if attr is not None else None
+        except Exception:                                      # noqa: BLE001 - a missing counter is "unknown", never a failed capture
+            self._uid_node = None
+            return None
+
+    def recycle_product(self, why: str = "") -> bool:
+        """Drop the render product so the next capture builds a new one with an empty uid table (a new product warms up in ~2.5 s)."""
+        if self.rp is None:
+            return False
+        count = self.semantic_uid_count()
+        self.log(f"capture    : recycling the render product ({why or 'uid table'}; table {count})")
+        self._destroy_product()
+        self.recycles += 1
+        return True
 
     def pose_from_scene_camera(self, path: str = "/Cam") -> bool:
         """Pose the capture camera like the scene's own camera, so the warm-up renders the block (and compiles it)."""

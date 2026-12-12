@@ -58,14 +58,22 @@ FAR_KEEP_MARGIN = 500.0
 MAX_TILES = 49
 MAX_FAR = 64
 MAX_BUILDINGS = 8000
-UID_BUDGET = 60000                  # districts.json `uidBudget`: Kit labels at most 65,533 per stage, minus the actors' room
+# Kit's semantic uid table (omni.syntheticdata, 65,533 entries, `Capturer.semantic_uid_count`) takes, per tile a render product
+# draws, the tile's labelled prims PLUS one entry per instance of its labelled point-instancer prototypes (street furniture, trees):
+# `uids.total + trees + furniture` of the export's meta, matched to 0.4 % on 4, 10, 21, 37 and 49 tiles of Midtown (the meta's own
+# `uids.total` counts the carriers once and is 15-20 times too small; mean tile 859, p95 1,829, max 2,752). A far tile costs its 64.
+# Nothing a payload unload does gives an entry back, so a product's table only fills; the host recreates the product (empty table)
+# at TABLE_RECYCLE, and the resident set (re-entered by the new product) must fit under UID_BUDGET with room for a chunk's growth.
+UID_BUDGET = 44000                  # fill of the resident tiles' entries (near + the far reserve): 21,500 below the limit for the actors and chunks
+TABLE_RECYCLE = 56000               # recreate the render product at this table fill: a chunk of two 2,752-entry tiles, the actors' 1,000 and a margin fit above it
 MAX_LOADS = 2
 MAX_UNLOADS = 4
+FAR_LOADS = 8
 NIGHT_ON = 0.6                      # env night value: the day variant below NIGHT_OFF, the night variant above NIGHT_ON
 NIGHT_OFF = 0.4
 
 DEFAULT_BUILDINGS = 400             # for a stage tile without meta (an export still running): above the 244 mean
-DEFAULT_UIDS = 100
+DEFAULT_UIDS = 1100                 # for a tile without meta: above the 859 mean
 
 
 # ---------------------------------------------------------------- keys
@@ -151,7 +159,7 @@ class TileCatalog:
         """Read `<root>/meta/<key>.json` (near) and `far_<key>.json` (far) written by tools/usd/city_full_to_usd.py.
 
         A row counts only when its status is ok; a far tile with no triangles (fully under near tiles) is not shown.
-        `districts.json` supplies `uidBudget` and `far_cells.json` (`cellToFarTile`) the far cells when present.
+        `districts.json` supplies `uidBudget` (a stage's labelled-prim budget: not the stream's, see UID_BUDGET) and `far_cells.json` (`cellToFarTile`) the far cells when present.
         """
         root = Path(root)
         near: dict[str, TileInfo] = {}
@@ -165,14 +173,15 @@ class TileCatalog:
             if doc.get("status") != "ok":
                 continue
             uids = doc.get("uids")
-            info = TileInfo(buildings=int(doc.get("buildings") or 0),
-                            uids=int(uids.get("total", 0)) if isinstance(uids, Mapping) else 0)
+            carriers = int(uids.get("total", 0)) if isinstance(uids, Mapping) else 0
             key = str(doc.get("key", ""))
             if doc.get("kind") == "far" or path.name.startswith("far_"):
                 if int(doc.get("triangles") or 0) > 0:
-                    far[key] = info
+                    far[key] = TileInfo(buildings=int(doc.get("buildings") or 0), uids=carriers)
             else:
-                near[key] = info
+                # the instances of the labelled instancers' prototypes each take an entry too (see UID_BUDGET above)
+                near[key] = TileInfo(buildings=int(doc.get("buildings") or 0),
+                                     uids=carriers + int(doc.get("trees") or 0) + int(doc.get("furniture") or 0))
         budget = None
         try:
             budget = int(json.loads((root / "districts.json").read_text()).get("uidBudget"))
@@ -222,6 +231,7 @@ class StreamConfig:
     max_buildings: int = MAX_BUILDINGS
     uid_budget: int | None = None          # None: the catalog's, else UID_BUDGET
     max_loads: int = MAX_LOADS
+    far_loads: int = FAR_LOADS             # far tiles in per chunk when no near tile loads in it (they cost ~0.2 s each, a chunk's update ~2 s)
     max_unloads: int = MAX_UNLOADS
     far_hide_min_near: int = 1             # 0: never hide a far cell (overlap)
     night_on: float = NIGHT_ON
@@ -518,7 +528,8 @@ class TileStream:
             loads.append(key)
             tiles, bld, uid = tiles + 1, bld + info.buildings, uid + info.uids
             budget -= 1
-        far_loads = [] if budget <= 0 else [f for f in plan.far_order if f not in self.far_resident][:budget]
+        far_budget = budget if (loads or reloads) else max(budget, cfg.far_loads)
+        far_loads = [] if far_budget <= 0 else [f for f in plan.far_order if f not in self.far_resident][:far_budget]
         for key in reloads:
             toggles.append(Toggle("near", key, False))
             after.pop(key)

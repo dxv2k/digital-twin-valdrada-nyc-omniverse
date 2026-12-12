@@ -153,6 +153,8 @@ def part_keys() -> None:
         meta = Path(tmp, "meta")
         meta.mkdir()
         (meta / "2_-6.json").write_text(json.dumps({"key": "2_-6", "status": "ok", "buildings": 244, "uids": {"total": 70}}))
+        (meta / "3_3.json").write_text(json.dumps({"key": "3_3", "status": "ok", "buildings": 100, "trees": 40, "furniture": 900,
+                                                   "uids": {"total": 60}}))
         (meta / "9_9.json").write_text(json.dumps({"key": "9_9", "status": "failed", "buildings": 5, "uids": {"total": 1}}))
         (meta / "far_1_1.json").write_text(json.dumps({"key": "1_1", "kind": "far", "status": "ok", "triangles": 800,
                                                        "uids": {"total": 4}}))
@@ -160,8 +162,9 @@ def part_keys() -> None:
                                                        "uids": {"total": 4}}))
         Path(tmp, "districts.json").write_text(json.dumps({"uidBudget": 61000}))
         cat = TileCatalog.from_export(tmp)
-        check("catalog: ok near rows with their buildings and uids; failed rows skipped",
-              cat.near == {"2_-6": TileInfo(244, 70)}, repr(cat.near))
+        check("catalog: ok near rows with their buildings and uids; failed rows skipped; a tile's uid cost adds the instances of its "
+              "labelled instancers (trees + furniture): Kit's table takes one entry each",
+              cat.near == {"2_-6": TileInfo(244, 70), "3_3": TileInfo(100, 60 + 40 + 900)}, repr(cat.near))
         check("catalog: far rows with geometry only; districts.json's uid budget",
               set(cat.far) == {"1_1"} and cat.uid_budget == 61000, repr((cat.far, cat.uid_budget)))
         r = cat.restricted(["2_-6", "5_5", "junk"], ["1_1", "7_7"])
@@ -1069,6 +1072,37 @@ def part_host_unit() -> None:
     gate_before = len(ad.calls)
     host.stream_gate(SimpleNamespace(camera={"pos": [256.0, 40.0, 256.0]}, capture=6))
     check("a capture whose tiles are already in waits for nothing", len(ad.calls) == gate_before)
+    # Kit's semantic uid table only fills (an unload gives nothing back): past table_recycle the render product is recreated
+    class Table(Capturer):
+        count = None
+        recycled = 0
+
+        def semantic_uid_count(self):
+            return self.count
+
+        def recycle_product(self, why=""):
+            self.recycled += 1
+            self.count = 0
+            return True
+
+    tab = Table()
+    hg = kit_host.Host(tab, log=lambda _m: None, status_fn=None, stage_levels=0, stream=stream, stream_update=lambda: None,
+                       stream_table_recycle=50000)
+    tab.count = None
+    a = hg.guard_uid_table()
+    tab.count = 49999
+    b = hg.guard_uid_table()
+    tab.count = 50000
+    c = hg.guard_uid_table()
+    check("the uid-table guard: no product / below the mark does nothing, at the mark the render product is recreated (table emptied)",
+          not a and not b and c and tab.recycled == 1 and tab.count == 0 and hg.table_recycles == 1)
+    tab.count = 60000
+    check("an explicit mark (the retry after a failed capture) overrides the host's", hg.guard_uid_table(at=57000) and tab.recycled == 2)
+    never = kit_host.Host(tab, log=lambda _m: None, status_fn=None, stage_levels=0, stream=stream, stream_update=lambda: None,
+                          stream_table_recycle=0)
+    tab.count = 10 ** 6
+    check("stream_table_recycle 0 never recycles; no --stream never recycles", not never.guard_uid_table() and not kit_host.Host(
+        tab, log=lambda _m: None, status_fn=None, stage_levels=0, stream_table_recycle=50000).guard_uid_table() and tab.recycled == 2)
     off = kit_host.Host(Capturer(), log=lambda _m: None, status_fn=None, stage_levels=3)
     check("no --stream: stream_step is False and the report is the static one",
           not off.stream_step() and off.stream_gate(SimpleNamespace(camera={"pos": [1, 2, 3]})) == 0.0

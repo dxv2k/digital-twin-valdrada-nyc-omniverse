@@ -62,7 +62,8 @@ def open_stage(ctx, simulation_app, path: Path, *, log=print, timeout: float = 1
         simulation_app.update()
     log(f"stage      : opening {_loading(Path(path))}")
     # load_set None is Kit's default (every payload loads: the 24-tile block); --stream passes LOAD_NONE and toggles tiles
-    ok = ctx.open_stage(str(path)) if load_set is None else ctx.open_stage(str(path), load_set)
+    # (omni.usd 1.12: open_stage(url, on_finish_fn=None, load_set=...): load_set is NOT the second positional)
+    ok = ctx.open_stage(str(path)) if load_set is None else ctx.open_stage(str(path), load_set=load_set)
     if not ok:
         raise RuntimeError(f"omni.usd failed to open {path}")
     stage = ctx.get_stage()

@@ -228,13 +228,14 @@ def _log(msg: str) -> None:
     print(f"[m0] {msg}", flush=True)
 
 
+
 class Host:
     """RendererClient handlers: the capture side, the M0 state bookkeeping and the M1 vehicle pool (when enabled)."""
 
     def __init__(self, capturer: capture_mod.Capturer, *, pool=None, writer=None, walkers=None, log=_log,
                  state_every: int = 100, env=None, night=None, cull_union: bool = True,
                  status_fn=None, stage_levels=None, streaming_grace_s: float = 2.0,
-                 stream=None, stream_update=None, stream_gate_s: float = 60.0):
+                 stream=None, stream_update=None, stream_gate_s: float = 60.0, stream_table_recycle: int = 0):
         self.capturer = capturer
         self.env = env
         self.night = night
@@ -280,6 +281,8 @@ class Host:
         self.stream_steps = 0
         self.last_stream_ms = 0.0
         self._settle_until = 0.0
+        self.table_recycle = max(0, int(stream_table_recycle))   # --stream: recreate the render product at this uid-table fill
+        self.table_recycles = 0
 
     # ---------------------------------------------------------------- messages
     def on_hello(self, hello) -> None:
@@ -389,6 +392,27 @@ class Host:
             resident["status"] = str(status["message"])
         return compiling, resident
 
+    # ---------------------------------------------------------------- Kit's semantic uid table (--stream)
+    def guard_uid_table(self, at: int | None = None) -> bool:
+        """Recreate the render product when Kit's semantic uid table holds `at` entries (default `table_recycle`).
+
+        omni.syntheticdata's uint16 table (limit 65,533) is filled by every prim the renderer draws and a payload unload gives
+        nothing back (measured on Kit: 13 load/unload cycles of the same 4 tiles overflow it, labels or no labels), so a
+        streaming renderer hits the limit after ~50 tile loads and from then on every plane (rgb, depth, semantic) is empty
+        for good. A new render product has an empty table (measured: 24 cycles clean with a new product each). The next
+        capture builds it (~3 s); the tiles already in are entered again when it first draws them.
+        """
+        limit = self.table_recycle if at is None else int(at)
+        if self.stream is None or limit <= 0:
+            return False
+        count = self.capturer.semantic_uid_count()
+        if count is None or count < limit:
+            return False
+        if self.capturer.recycle_product(f"uid table {count} >= {limit}"):
+            self.table_recycles += 1
+            return True
+        return False
+
     # ---------------------------------------------------------------- the tile stream (--stream)
     def stream_step(self) -> bool:
         """One chunk of tile work (`TileStream.step`: at most N payloads in, M out, one LoadAndUnload).
@@ -398,6 +422,7 @@ class Host:
         """
         if self.stream is None or not self.stream.has_work():
             return False
+        self.guard_uid_table()                   # before the chunk's prims are drawn, not after the table overflowed
         t0 = time.perf_counter()
         res = self.stream.step()
         self.last_stream_ms = (time.perf_counter() - t0) * 1000.0
@@ -682,6 +707,7 @@ class Host:
 
     def _on_capture(self, request):
         gate_ms = self.stream_gate(request) if self.stream is not None else 0.0
+        self.guard_uid_table()                     # the gate's last renders may have filled the table: capture on a new product
         t_night0 = time.perf_counter()
         if self.night is not None:
             self.night.update_lights(getattr(request, "camera", None), self.pool)
@@ -709,7 +735,15 @@ class Host:
         if self.aa_op is not None:
             import carb.settings
             verify_aa(carb.settings.get_settings(), self.aa_op, f"capture {getattr(request, 'capture', 0)}", log=self.log)
-        reply = self.capturer(request)
+        try:
+            reply = self.capturer(request)
+        except Exception:                                    # noqa: BLE001 - one retry on a new product (full uid table, CUDA error)
+            if self.stream is None:
+                raise
+            if not self.guard_uid_table(at=scene_mod.SEMANTIC_UID_LIMIT - 8192) and not self.capturer.recycle_product("capture failed"):
+                raise
+            self.log("capture    : failed; retrying on a new render product")
+            reply = self.capturer(request)
         if self.night is not None and isinstance(getattr(reply, "params", None), dict):
             timing_block = reply.params.get("timing")
             if isinstance(timing_block, dict):
@@ -819,8 +853,10 @@ def parse_args(argv=None) -> argparse.Namespace:
                     help="--stream: hard cap on resident near tiles (default %(default)s)")
     ap.add_argument("--stream-max-buildings", type=int, default=stream_mod.MAX_BUILDINGS,
                     help="--stream: hard cap on the buildings of the resident near tiles (default %(default)s)")
-    ap.add_argument("--stream-uid-budget", type=int, default=None,
-                    help="--stream: cap on the resident tiles' semantic uids (default: the export's districts.json uidBudget)")
+    ap.add_argument("--stream-uid-budget", type=int, default=stream_mod.UID_BUDGET,
+                    help="--stream: cap on the entries the resident tiles take in Kit's semantic uid table (a tile's labelled prims "
+                         "plus the instances of its labelled instancers: the export meta's uids.total + trees + furniture; a far "
+                         "tile 64), so a new render product's table fits with room to grow (default %(default)s)")
     ap.add_argument("--stream-loads", type=int, default=stream_mod.MAX_LOADS,
                     help="--stream: payloads loaded per chunk, one app.update() between chunks (default %(default)s)")
     ap.add_argument("--stream-unloads", type=int, default=stream_mod.MAX_UNLOADS,
@@ -834,6 +870,14 @@ def parse_args(argv=None) -> argparse.Namespace:
                          "(default %(default)s)")
     ap.add_argument("--stream-gate-s", type=float, default=60.0,
                     help="--stream: longest a capture waits for the tiles round its camera, in seconds (default %(default)s)")
+    ap.add_argument("--stream-texture-budget", type=float, default=0.0,
+                    help="--stream: share of GPU memory Kit's texture streaming may hold; 0 leaves Kit's value (default %(default)s). "
+                         "Measured with 0.3: no change in the GPU growth over teleports (22.2 vs 21.8 GiB after four)")
+    ap.add_argument("--stream-table-recycle", type=int, default=stream_mod.TABLE_RECYCLE,
+                    help="--stream: Kit's semantic uid table (omni.syntheticdata, 65,533 entries) is filled by every drawn prim and "
+                         "never emptied by an unload; at this fill the render product is recreated, which empties it (~3 s). "
+                         "Without it the table overflows after ~50 tile loads and every plane comes back empty; 0 = never "
+                         "(default %(default)s)")
     ap.add_argument("--no-actors", action="store_true",
                     help="M0 behaviour: do not draw the core's vehicles or walkers (no pools, no Fabric writes)")
     ap.add_argument("--no-walkers", action="store_true",
@@ -939,6 +983,11 @@ def open_scene(args, ctx, simulation_app):
                                      log=_log, timeout=args.load_timeout,
                                      load_set=omni.usd.UsdContextInitialLoadSet.LOAD_NONE)
         scene_mod.release_sim_payload(stage, log=_log)      # /Sim is a payload of the master: the pools need a loaded root
+        budget = float(getattr(args, "stream_texture_budget", 0.0) or 0.0)
+        if budget > 0.0:
+            import carb.settings
+            carb.settings.get_settings().set("/rtx-transient/resourcemanager/texturestreaming/memoryBudget", budget)
+            _log(f"stream     : texture streaming budget {budget:.2f} of GPU memory")
         _log("semantic   : --stream: no whole-stage uid fit; the tile stream budgets uids per tile "
              "(--instance-label-budget does not apply)")
     else:
@@ -1078,13 +1127,15 @@ def connect_core(args, parts):
                 state_every=args.state_every, env=parts.applier, night=parts.night, cull_union=args.cull_union,
                 status_fn=kit_load_status, stage_levels=stage_level_count(parts.stage),
                 stream=stream, stream_update=parts.simulation_app.update if stream is not None else None,
-                stream_gate_s=getattr(args, "stream_gate_s", 60.0))
+                stream_gate_s=getattr(args, "stream_gate_s", 60.0),
+                stream_table_recycle=getattr(args, "stream_table_recycle", 0))
     host.aa_op = parts.aa_op
     _log_sim_inventory(parts.stage, pool=parts.pool, walkers=parts.walkers)
     _log(f"load       : {host.stage_levels} stage level(s) open; render.loaded reports Kit's asset/streaming status")
     client = RendererClient(args.host, args.port, handlers=host, outputs=list(SERVED),
                             renderer="omniverse", amodal=bool(args.amodal_cuboid), tier=args.quality, log=_log,
-                            gpu=capture_mod.gpu_name(args.gpu), load_cameras=stream is not None)
+                            gpu=capture_mod.gpu_name(args.gpu), load_cameras=stream is not None,
+                            coalesce_states=stream is not None)
     if scene_mod.renderer_ground_labels():
         scene_mod.hello_with_renderer_ground_labels(client)
         _log("renderer   : --renderer-ground-labels: hello says ground_classes renderer (the core fills nothing)")
