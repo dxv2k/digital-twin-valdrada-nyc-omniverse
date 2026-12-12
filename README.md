@@ -140,10 +140,13 @@ The same core and the same Python code also drive an NVIDIA Omniverse renderer (
 traced). The city is exported to OpenUSD and a headless Kit process attaches to the core as its renderer; RGB, semantic
 and instance segmentation with labels, depth, albedo and normal come back through the API calls shown above.
 
-**Coverage today: one block, not the whole city.** The exported scene is 24 tiles of 512 m (about 2.5 km × 2.5 km of
-Morningside Heights and Harlem, 5,845 buildings) with a low-detail skyline ring around it. The export of all 3,532
-tiles and tile loading around the camera are in progress; until they land, a camera outside the block sees only the
-skyline ring.
+**Coverage today.** The default and verified scene is one block: 24 tiles of 512 m (about 2.5 km × 2.5 km of Morningside
+Heights and Harlem, 5,845 buildings) with a low-detail skyline ring around it; a camera outside it sees only the ring. The
+whole city is exported too, 3,532 near tiles and 261 far tiles, as 150 district stages (each opens normally in Isaac Sim)
+and a master stage `scene_full.usda` (open it with payloads unloaded): 10.1 GB, downloadable from Hugging Face (step 3).
+The streaming renderer that loads tiles around the cameras (`run_omniverse.py --stream`) is opt-in and **in
+verification** on Kit, not yet a verified path. City-wide building records (name, use, class, BIN, BBL) come from
+`tools/metadata/fetch_building_meta.py` (public dataset, 3,532 shards, no account).
 
 ### Set up the Omniverse backend
 
@@ -185,6 +188,20 @@ Or build it from the tiles of step 2 in about 15 minutes: [Export the city to US
 Details and licences: [Get the prebuilt USD assets](docs-vitepress/how-to/get-the-usd-assets.md). The published scene
 leaves out the CARLA pedestrian bank (Epic Games' MetaHuman terms); pedestrians are the Microsoft Rocketbox set (MIT).
 Keep its `LICENSES/` folder with the files (© OpenStreetMap contributors, ODbL 1.0; CC BY models).
+
+**3 (alternative). The whole city** (`out/usd_full/`, 31,070 files, 10.1 GB, Hugging Face only: Google Drive holds the
+block zip, not this set). Fetch one district (about 0.2 to 0.6 GB) or everything; both are verified against the set's
+`MANIFEST.json`:
+
+```bash
+uv run --with huggingface_hub python tools/usd/fetch_usd.py --set full --list-districts
+uv run --with huggingface_hub python tools/usd/fetch_usd.py --set full --district manhattan_010   # Midtown / Times Square
+uv run --with huggingface_hub python tools/usd/fetch_usd.py --set full                            # all of it
+bash tools/usd/omniverse/docker/run.sh out/usd_full/districts/manhattan_010.usda                # open a district in Isaac Sim
+```
+
+Details, the master stage and what streaming needs: [Get the whole-city USD export](docs-vitepress/how-to/get-the-whole-city-usd.md).
+Same licence terms as the block (CARLA pedestrian bank not included, `LICENSES/` travels with the files).
 
 **4. Start it and connect.** One command starts the core and the renderer; the first start takes 9 to 13 minutes while
 Kit opens the stage:

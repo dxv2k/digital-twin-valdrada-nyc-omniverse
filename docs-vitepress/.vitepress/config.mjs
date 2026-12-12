@@ -257,6 +257,10 @@ export default withMermaid(defineConfig({
      "link": "/how-to/get-the-usd-assets"
     },
     {
+     "text": "Get the whole-city USD export",
+     "link": "/how-to/get-the-whole-city-usd"
+    },
+    {
      "text": "Open the city in the Omniverse GUI",
      "link": "/how-to/open-in-omniverse-gui"
     },

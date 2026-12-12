@@ -10,6 +10,9 @@ The folder is the finished output of [Export the city to USD](/how-to/export-usd
 with two equal routes to the same files: Hugging Face (`visionq-anon-2026/valdrada-nyc-usd`, no account or token) and one
 zip in a Google Drive folder. Both carry the same `MANIFEST.json`, so the same check passes on either.
 
+This page is the 24-tile Harlem block, the default scene of the renderer (`--set block` of the tools, the default). The
+whole city is a separate, larger set on Hugging Face only: [Get the whole-city USD export](/how-to/get-the-whole-city-usd).
+
 ## Who needs this
 
 - You run the Omniverse renderer or open the city in the GUI ([Connect Python to the Omniverse
@@ -160,6 +163,7 @@ contain the CARLA files; do not use them as training data.
 
 ## Related
 
+- [Get the whole-city USD export](/how-to/get-the-whole-city-usd) — the 150 district stages and the master stage, 10.1 GB.
 - [Export the city to USD](/how-to/export-usd) — the exporters that produce this folder.
 - [USD scene layout](/reference/usd-scene-layout) — what each file contains.
 - [Data sources](/data/sources) — where the geometry and textures come from.

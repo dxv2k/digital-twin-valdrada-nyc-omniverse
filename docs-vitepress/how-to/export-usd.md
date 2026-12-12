@@ -203,3 +203,7 @@ no payloads loaded (`omni.usd.UsdContextInitialLoadSet.LOAD_NONE`). `districts.j
 small enough for Kit's 65,533 semantic labels. Labels are class-only (`--label-policy class`): one carrier per class per
 tile, no uid per building or per instance. Building metadata is joined from `client/public/data/buildings_meta/` and can
 be written later with `--meta-only`.
+
+Short on time or disk? The result is published as the public Hugging Face dataset `visionq-anon-2026/valdrada-nyc-usd-full`
+(10.1 GB, 31,070 files): download all of it or just one district and check it with `tools/usd/fetch_usd.py --set full`,
+see [Get the whole-city USD export](/how-to/get-the-whole-city-usd).
