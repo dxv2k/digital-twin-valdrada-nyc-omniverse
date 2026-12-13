@@ -175,8 +175,8 @@ metadata (1,085,937 buildings, 99.56 % footprint match). Measured: seven places 
 consecutive teleports, every capture drawn, pedestrians and an API vehicle drawn at each place, two cameras in one tick, night, and
 `get_building_at` resolving everywhere; depth error 0.4 to 1.4 mm at 31 km from the origin; streamed and static
 classes agree on 98.9 to 100 % and depth within 0.045 m at Harlem. What is still limited: pedestrians come from a fixed pool of 240 slots (an unbounded pool filled the GPU after about
-six teleports), static scenery has class labels only, a fresh teleport takes about 1.5 to 2 minutes (84 to 113 s with actors drawn at Times Square and
-Lower Manhattan since `--park`, against 124 to 214 s at seven places before it; 65 to 75 s without actors at lighter places) and a cold start about 8 minutes, and five of the thirteen named probes in
+six teleports), static scenery has class labels only, a fresh teleport takes about 1 to 1.5 minutes to the first drawn frame with actors drawn (67 to 97 s over 14 teleports since `--park`,
+against 124 to 214 s plus a 35 to 85 s first capture before it) and a cold start about 8 minutes, and five of the thirteen named probes in
 `probes_final3.log` are marked failing against the bars printed in the log (time to a drawn tile 18.6 s against 5 s, colour
 difference to the block 2.2 to 2.4/255 against 1.4, and three memory and stall probes); the 1,000-tick leak probe now passes
 (RSS +0.86 %, GPU +1.29 %). The table, the numbers and the evidence are in

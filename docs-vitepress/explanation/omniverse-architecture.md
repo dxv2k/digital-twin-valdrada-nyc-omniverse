@@ -400,7 +400,7 @@ route across the five boroughs. Omniverse's default scene opens one static 24-ti
 answers `render.load` with `pending: 0`; a camera outside the block sees the far ring and nothing near. Since 2026-12-13
 it also has an opt-in whole-city mode (`run_omniverse.py --stream`): it loads and unloads 512 m tile payloads of the
 whole-city USD export around every camera, tiles rather than cells and chunks, and reports a real `pending`. It was
-driven across seven places in all five boroughs; a fresh teleport takes about 1.5 to 2 minutes (84 to 113 s with actors drawn at Times Square and Lower Manhattan since `--park`; 124 to 214 s at seven places before it),
+driven across seven places in all five boroughs; a fresh teleport takes about 1 to 1.5 minutes to the first drawn frame with actors (67 to 97 s over 14 teleports since `--park`; 124 to 214 s plus a 35 to 85 s first capture before it),
 and static scenery has class labels only ([How the whole city loads in Omniverse](/explanation/omniverse-streaming)).
 The block remains the scene the parity gates were measured on.
 

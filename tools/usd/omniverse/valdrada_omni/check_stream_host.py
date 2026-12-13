@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import inspect
 import math
 import os
 import random
@@ -1548,11 +1549,16 @@ def part_capture_retry() -> None:
         def __init__(self, errors, recycle_ok=True):
             self.errors, self.calls, self.recycled, self.recycle_ok = list(errors), 0, 0, recycle_ok
 
+        count = 0
+
+        labels = SimpleNamespace(invalidate_instance_map=lambda: None)
+
         def semantic_uid_count(self):
-            return 0
+            return self.count
 
         def recycle_product(self, why=""):
             self.recycled += 1
+            self.count = 0
             return self.recycle_ok
 
         def __call__(self, request):
@@ -1582,6 +1588,11 @@ def part_capture_retry() -> None:
     h, _ = host_for(capt)
     h._on_capture(req)
     check("an empty-plane failure is retried too", capt.calls == 2 and capt.recycled == 1)
+    capt = Capt([RuntimeError("Warp copy error: Warp CUDA error 1: invalid argument (in function memcpy_d2h, warp.cu:682)")])
+    h, _ = host_for(capt)
+    h._on_capture(req)
+    check("the CUDA error a full uid table leaves in the readback is retried on a new product (the regression of finding 4)",
+          capt.calls == 2 and capt.recycled == 1)
     capt = Capt([ValueError("rgb shape (1, 2, 3), want (720, 1280, 4)")])
     h, _ = host_for(capt)
     try:
@@ -1614,6 +1625,48 @@ def part_capture_retry() -> None:
     except RuntimeError as exc:
         raised = exc
     check("without --stream nothing is retried", raised is not None and capt.calls == 1 and capt.recycled == 0)
+    # the guard: the uid table must be emptied BEFORE it overflows, by the chunk step and by a burst of states
+    load = SimpleNamespace(seq=1, frame=0, tier="high", tiles=[], cells=grid_cells(256.0, 256.0), cells_missing=[], chunks=[],
+                           cameras=[(256.0, 256.0)], centre=(256.0, 30.0, 256.0))
+    cat9 = TileCatalog({S.tile_key(x, z): TileInfo(10, 10) for x in range(-1, 2) for z in range(-1, 2)})
+    capt = Capt([])
+    capt.count = 50000
+    h = kit_host.Host(capt, log=lambda _m: None, status_fn=None, stage_levels=0,
+                      stream=TileStream(cat9, FakeAdapter(), StreamConfig(far_radius=0.0)), stream_update=lambda: None,
+                      stream_table_recycle=44000)
+    h.on_load(load)
+    moved = h.stream_step()
+    check("a chunk step recycles a table past the mark first (50,000 >= 44,000), then loads its tiles",
+          moved and capt.recycled == 1 and capt.count == 0 and h.table_recycles == 1)
+    capt.count = 43999
+    h.stream_step()
+    check("below the mark a chunk step leaves the render product alone", capt.recycled == 1)
+    check("the guard runs for a burst of states too: on_state calls it after the pools (source check)",
+          "self.guard_uid_table()" in inspect.getsource(kit_host.Host.on_state))
+    # a teleport: the old place's tiles go out in chunks; the product is recreated once 8 are out, before the new place fills the table
+    big = TileCatalog({S.tile_key(x, z): TileInfo(10, 10) for x in range(-3, 14) for z in range(-3, 14)})
+    capt = Capt([])
+    h = kit_host.Host(capt, log=lambda _m: None, status_fn=None, stage_levels=0,
+                      stream=TileStream(big, FakeAdapter(), StreamConfig(far_radius=0.0)), stream_update=lambda: None,
+                      stream_table_recycle=44000)
+
+    def settle(cam):
+        h.on_load(SimpleNamespace(seq=1, frame=0, tier="high", tiles=[], cells=[], cells_missing=[], chunks=[],
+                                  cameras=[cam], centre=(cam[0], 30.0, cam[1])))
+        while h.stream_step():
+            pass
+    settle((256.0, 256.0))
+    first_load = capt.recycled
+    settle((256.0 + 512.0 * 8, 256.0))
+    check("loading a first place unloads nothing and keeps the product; a teleport recreates it once enough old tiles are out",
+          first_load == 0 and capt.recycled >= 1 and h.table_recycles == capt.recycled, repr((first_load, capt.recycled)))
+    capt = Capt([])
+    h = kit_host.Host(capt, log=lambda _m: None, status_fn=None, stage_levels=0,
+                      stream=TileStream(big, FakeAdapter(), StreamConfig(far_radius=0.0)), stream_update=lambda: None,
+                      stream_table_recycle=0)
+    settle((256.0, 256.0))
+    settle((256.0 + 512.0 * 8, 256.0))
+    check("stream_table_recycle 0: a teleport never recreates the product", capt.recycled == 0)
 
 
 def part_furniture() -> None:

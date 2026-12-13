@@ -288,8 +288,8 @@ script is the one of step 2, with these differences:
 
 - The stage opens in seconds because nothing is loaded, and the cold start to `renderer: ready` is about 8 minutes
   (the owner's measurement on Kit; the block scene's 9 to 13 minutes in the table above is a different stage).
-- Move the spectator and call `world.wait_until_loaded(timeout=300.0)`: a fresh teleport took 84 to 113 s with actors drawn
-  (Times Square and Lower Manhattan; 124 to 214 s before `--park`) and 65 to 75 s without in the measured runs, and a nearby move about 30 s; `-- --stream-ready-block` returns once the 3 × 3 tiles round
+- Move the spectator and call `world.wait_until_loaded(timeout=300.0)`: a fresh teleport took 17 to 45 s to load and 38 to 62 s more to the first capture with actors drawn
+  (67 to 97 s in all; 124 to 214 s plus 35 to 85 s before `--park`) and 65 to 75 s to load without actors in the measured runs, and a nearby move about 30 s; `-- --stream-ready-block` returns once the 3 × 3 tiles round
   each camera are in. A capture also waits, up to 60 s (`--stream-gate-s`), for the 3 × 3 tiles
   round its camera.
 - Pedestrians are on, through a fixed pool of 240 slots (`--stream-walker-slots`; 0 is unbounded, which filled the GPU

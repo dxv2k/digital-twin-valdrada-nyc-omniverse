@@ -76,9 +76,13 @@ QUALITY_SETTINGS = {
 }
 
 
-# What a capture that broke on its render product says (capture.py): the semantic uid table is full or the annotators came back
-# empty. Only these are retried on a new product; any other failure is raised as it is.
-PRODUCT_FAILURES = ("uid pixels unmapped", "annotators returned no pixels", "carry no", "has no outputs:dataPtr")
+UNLOAD_RECYCLE = 8                  # --stream: near tiles unloaded since the last new render product that make the host recreate it
+
+# What a capture that broke on its render product says: the semantic uid table is full (capture.py), the annotators came back
+# empty, or the table's overflow left a CUDA error in the readback ("Warp CUDA error 1: invalid argument", measured on Kit with
+# the table past 65,533). Only these are retried on a new product; any other failure is raised as it is.
+PRODUCT_FAILURES = ("uid pixels unmapped", "annotators returned no pixels", "carry no", "has no outputs:dataPtr",
+                    "CUDA error", "Warp copy error")
 
 
 def product_failure(exc: BaseException) -> bool:
@@ -292,6 +296,7 @@ class Host:
         self._settle_until = 0.0
         self.table_recycle = max(0, int(stream_table_recycle))   # --stream: recreate the render product at this uid-table fill
         self.table_recycles = 0
+        self.unloaded_since_recycle = 0            # near tiles unloaded since the render product was last recreated
 
     # ---------------------------------------------------------------- messages
     def on_hello(self, hello) -> None:
@@ -419,6 +424,7 @@ class Host:
             return False
         if self.capturer.recycle_product(f"uid table {count} >= {limit}"):
             self.table_recycles += 1
+            self.unloaded_since_recycle = 0
             return True
         return False
 
@@ -441,13 +447,23 @@ class Host:
         self.mark_activity()
         self._settle_until = time.monotonic() + self.streaming_grace_s
         self.capturer.rendered_set_changed = True               # the rendered set changed: validate the uid table once
+        if self.table_recycle > 0:
+            # The uid table only fills (an unload gives nothing back) and its counter is only read after a capture: a teleport
+            # (the tiles of the old place going out) adds ~25,000 entries between two reads and overflowed it from 40,000 on.
+            # Recycle the product once the old place has largely gone, so the new place fills an empty table.
+            self.unloaded_since_recycle += len(res.near_unloaded)
+            if self.unloaded_since_recycle >= UNLOAD_RECYCLE:
+                if self.capturer.recycle_product(f"teleport: {self.unloaded_since_recycle} near tiles unloaded since the last new product"):
+                    self.table_recycles += 1
+                self.unloaded_since_recycle = 0       # no product (none built yet) means an empty table already
         self.capturer.labels.invalidate_instance_map()
         self.log(f"stream     : step {self.stream_steps} in {self.last_stream_ms:.0f} ms: "
                  f"+{len(res.near_loaded)} near +{len(res.near_reloaded)} reloaded -{len(res.near_unloaded)} near "
                  f"+{len(res.far_loaded)} far -{len(res.far_unloaded)} far "
                  f"cells hidden {len(res.cells_hidden)} shown {len(res.cells_shown)}"
                  + (f"; REFUSED {[(t.kind, t.key) for t in res.failed]}" if res.failed else "")
-                 + f"; in: {len(self.stream.resident)} near {len(self.stream.far_resident)} far")
+                 + f"; in: {len(self.stream.resident)} near {len(self.stream.far_resident)} far; uid table "
+                 f"{getattr(self.capturer, 'semantic_uid_count', lambda: None)()}")
         return True
 
     def stream_gate(self, request) -> float:
@@ -552,6 +568,8 @@ class Host:
                 wsync()                              # same build-then-attach rule for the walker fabric writer
             t_w1 = time.perf_counter()
         self.last_table = table
+        if self.stream is not None:
+            self.guard_uid_table()                   # a burst of adds (a teleport's actors) fills the table between two chunks
         self._labels_dirty = True
         elapsed = (time.perf_counter() - t0) * 1000.0
         block = getattr(table, "block", None)

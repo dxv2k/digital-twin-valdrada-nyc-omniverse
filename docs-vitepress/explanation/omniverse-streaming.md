@@ -167,8 +167,12 @@ The M1 row means the probe could not show that memory *grows* per cycle.
   costs about 45 ms of the next `app.update` per prim (measured: 200 vehicles 9.3 s, 100 walkers 3.7 s; displayColor, material
   binds, lamp and Fabric writes cost nothing). A teleport edited about 2,000 prims and stalled one update for 30 to 90 s.
   With `--park` (default) the host moves a hidden prim 5 km under the ground with a Fabric Set and writes its pose again to
-  show it; teleports then take 84 to 113 s at Times Square and Lower Manhattan, and the first capture after one 10 to 14 s
-  instead of 40 to 60 s. Evidence: `out/spikes/stream/probe_ops.log`, `teleport_bench_after.json`.
+  show it. Fourteen teleports at seven places then take 17 to 45 s for `wait_until_loaded` and 38 to 62 s more for the first capture
+  (67 to 97 s in all; the first capture builds a new render product, below), against 124 to 214 s and 35 to 85 s before. Evidence: `out/spikes/stream/probe_ops.log`, `e2e_fix2.log`.
+- **The semantic uid table is recreated at every teleport.** Its counter (`outputs:numSemantics`) is only refreshed after a
+  capture, so it reads stale during a teleport that adds ~25,000 entries; a 14-place run overflowed it at the third teleport
+  (every capture empty, `Warp CUDA error 1`). The host now recreates the render product once 8 near tiles have been unloaded
+  since the last one (`UNLOAD_RECYCLE`), and still retries a failed capture once on a new product, CUDA errors included.
 - **Static scenery has class labels only.** There are no per-building instance ids in the semantic or instance planes;
   a building's identity comes through the metadata API (`get_building_at`, `get_buildings`). The USD building prims carry
   `bin` on 99.56 % and `bbl` on 99.99 %.
