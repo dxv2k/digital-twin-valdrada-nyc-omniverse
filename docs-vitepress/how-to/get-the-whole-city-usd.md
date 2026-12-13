@@ -6,7 +6,7 @@ kind: how-to
 # How to get the whole-city USD export
 
 Goal: the OpenUSD export of all 3,532 near tiles and 261 far tiles on your machine, or just one district of it, verified
-against a manifest, and a first look at it in Isaac Sim. The set is **public**, **10.1 GB** (31,068 files, 10,136,199,152
+against a manifest, and a first look at it in Isaac Sim. The set is **public**, **10.1 GB** (31,068 files, 10,136,199,217
 bytes) and lives on Hugging Face only, as `visionq-anon-2026/valdrada-nyc-usd-full`; the Google Drive folder holds the
 24-tile block zip, not this set. For the block (1.49 GB, the default and the verified scene of the renderer) see [Get the
 prebuilt USD assets](/how-to/get-the-usd-assets).
@@ -112,7 +112,7 @@ python3 tools/usd/fetch_usd.py --set full --check --district manhattan_010 # one
 A good run of the first ends with this line and exit code 0:
 
 ```text
-/path/to/valdrada/out/usd_full: 31068/31068 files, 10,136,199,152/10,136,199,152 bytes (sizes checked): OK
+/path/to/valdrada/out/usd_full: 31068/31068 files, 10,136,199,217/10,136,199,217 bytes (sizes checked): OK
 ```
 
 It fails, listing the paths, if `scene_full.usda` (the entry stage) is missing or a listed file is missing, has another
