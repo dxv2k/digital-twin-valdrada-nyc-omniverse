@@ -76,6 +76,15 @@ QUALITY_SETTINGS = {
 }
 
 
+# What a capture that broke on its render product says (capture.py): the semantic uid table is full or the annotators came back
+# empty. Only these are retried on a new product; any other failure is raised as it is.
+PRODUCT_FAILURES = ("uid pixels unmapped", "annotators returned no pixels", "carry no", "has no outputs:dataPtr")
+
+
+def product_failure(exc: BaseException) -> bool:
+    return isinstance(exc, RuntimeError) and any(s in str(exc) for s in PRODUCT_FAILURES)
+
+
 def quality_settings(tier: str) -> dict:
     """One tier's settings (a copy: callers mutate subframes/readback without touching the table)."""
     try:
@@ -609,7 +618,8 @@ class Host:
                      f"live={walker_counts['live']} active={walker_counts['active']} "
                      f"slots={walker_counts['slots']} walkers={walker_counts['walkers']} "
                      f"adds={st['adds']} removes={st['removes']} creates={st['creates']} reuses={st['reuses']} "
-                     f"skipped={st['skipped']} carla={st['carla_substituted']} "
+                     f"skipped={st['skipped']} skipped_full={self.walkers.skipped_full} waiting={len(self.walkers._skipped)} "
+                     f"evicted={self.walkers.evicted} carla={st['carla_substituted']} "
                      f"writes={int(getattr(wsw, 'writes', 0))} froot={wst.get('fabric_root')} "
                      f"fskel={wst.get('fabric_skel')} "
                      f"uwrites={getattr(getattr(wsw, 'usd', None), 'writes', 0)} "
@@ -737,12 +747,12 @@ class Host:
             verify_aa(carb.settings.get_settings(), self.aa_op, f"capture {getattr(request, 'capture', 0)}", log=self.log)
         try:
             reply = self.capturer(request)
-        except Exception:                                    # noqa: BLE001 - one retry on a new product (full uid table, CUDA error)
-            if self.stream is None:
+        except Exception as exc:                             # noqa: BLE001 - one retry on a new product (full uid table, empty planes)
+            if self.stream is None or not product_failure(exc):
                 raise
-            if not self.guard_uid_table(at=scene_mod.SEMANTIC_UID_LIMIT - 8192) and not self.capturer.recycle_product("capture failed"):
+            self.log(f"capture    : failed ({exc!r}); retrying on a new render product")
+            if not self.capturer.recycle_product("capture failed"):
                 raise
-            self.log("capture    : failed; retrying on a new render product")
             reply = self.capturer(request)
         if self.night is not None and isinstance(getattr(reply, "params", None), dict):
             timing_block = reply.params.get("timing")
@@ -939,7 +949,10 @@ def parse_args(argv=None) -> argparse.Namespace:
     ap.add_argument("--pt-warmup", action="store_true",
                     help="render one path-traced frame at start: its shaders compile on the first one (minutes on a cold "
                          "cache) and the core waits 180 s for a capture; use it on a host that serves path-traced cameras")
-    ap.add_argument("--op-probe", action="store_true", help="TEMPORARY experiment")
+    ap.add_argument("--park", action=argparse.BooleanOptionalAction, default=True,
+                    help="--stream: hide a pooled vehicle or walker Fabric holds by moving it 5 km under the ground (a Fabric Set) instead of "
+                         "a USD visibility edit, which costs ~45 ms of the next app.update per prim (a teleport edits ~2,000: 30-90 s). "
+                         "--no-park is the A/B control (default on)")
     ap.add_argument("--dev-session", default=None, metavar="DIR",
                     help="persistent dev renderer: poll DIR for kit_session.py requests (reload the valdrada_omni code, "
                          "re-attach to another core) between messages; off by default (README_dev_session.md)")
@@ -1085,6 +1098,8 @@ def build_host(args, simulation_app, stage, cs, aa_op):
             else:
                 writer = UsdWriter(stage, prototypes, log=_log)
             pool = VehiclePool(stage, writer, log=_log, cull=cull, glass=args.glass)
+            if getattr(args, "stream", False):
+                writer.park_on_remove = bool(args.park)
         _log(f"pool       : {args.writer} writer, root {pool.root_path}, prototypes {prototypes}; cull "
              f"frustum={cull.frustum} distance={cull.distance_m} m margin={cull.margin_m} m")
     walkers = None
@@ -1100,8 +1115,10 @@ def build_host(args, simulation_app, stage, cs, aa_op):
             stream_on = bool(getattr(args, "stream", False))
             if stream_on:      # re-activating ~500 deactivated skinned prims after a teleport cost one 30-44 s app.update
                 (getattr(skel_writer, "usd", None) or skel_writer).deactivate_on_remove = False
+                skel_writer.park_on_remove = bool(args.park)
             walkers = WalkerPool(stage, skel_writer, log=_log, cull=cull,
-                                 max_slots=(args.stream_walker_slots or None) if stream_on else None)
+                                 max_slots=(args.stream_walker_slots or None) if stream_on else None,
+                                 max_dt=10.0 if stream_on else 0.1)
         _log(f"walkers    : {args.writer} skeleton writer, root {walkers.root_path}, layers {walker_dir}; "
              f"cull frustum={cull.frustum} distance={cull.distance_m} m margin={cull.margin_m} m")
     elif not args.no_actors:
@@ -1267,12 +1284,6 @@ def main(argv=None) -> int:
             capturer.release_idle_tile_product()       # a tile product (up to 4096^2 + guides) must not outlive its captures
             if host.loads:
                 host.refresh_load(client)      # render.loaded while Kit is still compiling (rows 12/66)
-            if getattr(args, "op_probe", False) and not getattr(host, "_probed", False) and host.states >= 8 \
-                    and host.pending == 0 and host.pool is not None and host.pool.active_count > 150 \
-                    and not host.stream.has_work():
-                host._probed = True
-                from valdrada_omni import _op_probe
-                _op_probe.run(host, simulation_app, _log)
             if now - last_report >= 60.0:
                 last_report = now
                 first = capturer.first_capture_ms

@@ -714,6 +714,12 @@ class FabricWriter(PoseWriter):
         self._batches: list = []                   # pose batches buffered while Fabric has no handles, replayed in order
         self._latest: dict[str, tuple] = {}        # newest pose per path, replayed for every active prim after an attach
         self._rehydrate: set[str] = set()          # re-shown prims to re-resolve without a full re-attach
+        # --stream: hide a prim Fabric holds by parking it far under the ground (a Fabric Set) instead of a USD visibility edit
+        # (~45 ms of the next app.update per prim: a teleport hides ~1,200 vehicles and shows ~700, 30-60 s in all).
+        self.park_on_remove = False
+        self.park_pos = (0.0, -5000.0, 0.0)
+        self._parked: set[str] = set()
+        self._park_pending: set[str] = set()
         self.reuse_ok = 0                          # re-shown prims resolved in the current Fabric snapshot
         self.reuse_fallbacks = 0                   # re-shown prims Fabric had dropped -> full re-attach
         self._renders = 0                          # capture/idle renders since the process started
@@ -734,11 +740,18 @@ class FabricWriter(PoseWriter):
 
     def create_vehicle(self, path: str, proto_kind: str) -> None:
         known = path in self._kinds
+        same_kind = self._kinds.get(path) == str(proto_kind)
+        was_parked = path in self._parked
         self.usd.create_vehicle(path, proto_kind)
         self._kinds[path] = str(proto_kind)
         if path not in self._order:
             self._order.append(path)
         self._active.add(path)
+        self._parked.discard(path)
+        self._park_pending.discard(path)
+        if was_parked and same_kind and path in self._handles:
+            self._handles[path].last = None       # parked by a Fabric Set: the prim never left Fabric, the next pose write brings it back
+            return
         self._handles.pop(path, None)
         if known:
             # A reused prim was in the last Fabric snapshot; re-resolve it there (S3: the snapshot does not grow,
@@ -749,8 +762,13 @@ class FabricWriter(PoseWriter):
             self._dirty_at = self._renders
 
     def remove(self, path: str) -> None:
-        self.usd.remove(path)                     # visibility only: the prim stays composed in Fabric
         self._active.discard(path)                # not part of a pose batch while hidden
+        h = self._handles.get(path) if self._ustage is not None else None
+        if self.park_on_remove and h is not None:
+            self._parked.add(path)                # the prim stays composed and visible; a Fabric Set moves it away (flush)
+            self._park_pending.add(path)
+            return
+        self.usd.remove(path)                     # visibility only: the prim stays composed in Fabric
         # the Fabric handle is kept: a re-shown prim uses it without an attach (or rehydrates if an attach cleared it)
 
     def set_displaycolor(self, path: str, rgb: Sequence[float]) -> None:
@@ -762,12 +780,39 @@ class FabricWriter(PoseWriter):
         self.usd.set_lamps(path, mask)
 
     def set_visible_many(self, paths: Iterable[str], visible: bool) -> int:
-        """The pool's view cull: visibility only, so Fabric keeps the prim and a re-shown one needs no re-attach.
+        """The pool's view cull. Visibility only, so Fabric keeps the prim and a re-shown prim draws without a re-attach.
 
+        With `park_on_remove` (--stream) a prim Fabric holds is hidden by moving it far under the ground and shown by
+        writing its pose again (a USD visibility change costs ~45 ms of the next app.update per prim, a Fabric Set ~0).
         The prim stays in `self._active` (its pose keeps being written), exactly as a hidden-but-pooled prim does
         after `remove`; the cull is a rendering decision, not an actor lifecycle change.
         """
-        return self.usd.set_visible_many(paths, visible)
+        if not self.park_on_remove:
+            return self.usd.set_visible_many(paths, visible)
+        changed, usd_paths = 0, []
+        for p in paths:
+            h = self._handles.get(p) if self._ustage is not None else None
+            if visible:
+                if p in self._parked:
+                    self._parked.discard(p)
+                    self._park_pending.discard(p)
+                    if h is not None:
+                        h.last = None
+                    changed += 1
+                else:
+                    usd_paths.append(p)
+            elif p in self._parked:
+                continue
+            elif h is not None:
+                self._parked.add(p)
+                self._park_pending.add(p)
+                changed += 1
+            else:
+                usd_paths.append(p)
+        if usd_paths:
+            changed += self.usd.set_visible_many(usd_paths, visible)
+        self.flush()
+        return changed
 
     # ---------------------------------------------------------------- Fabric attach and handles
     def sync(self) -> None:
@@ -789,11 +834,14 @@ class FabricWriter(PoseWriter):
                 for batch in batches:             # in order: a later batch (a re-shown prim) wins over an older one
                     self._write_batch(*batch)
             self._replay_latest()
+            if self._parked:                      # a fresh attach resets Fabric's attributes: every parked prim goes back to its parking pose
+                self._park_pending.update(p for p in self._parked if p in self._handles)
+        self.flush()
         self.sync_ms = (time.perf_counter() - t0) * 1000.0
 
     def _replay_latest(self) -> None:
         """Write the newest pose of every active prim after an attach (fresh attributes start at their USD pose)."""
-        keys = [p for p in self._order if p in self._active and p in self._latest]
+        keys = [p for p in self._order if p in self._active and p in self._latest and p not in self._parked]
         if not keys:
             return
         rows = [self._latest[p] for p in keys]
@@ -846,7 +894,7 @@ class FabricWriter(PoseWriter):
         self._rehydrate.clear()
         missing: list[str] = []
         for path in self._order:
-            if path not in self._active:
+            if path not in self._active and path not in self._parked:
                 continue
             h = self._build_handles(path, USdf, URt)
             if h is None:
@@ -930,7 +978,7 @@ class FabricWriter(PoseWriter):
             return
         self._write_batch(keys, pos, quat, spin, steer)
 
-    def _write_batch(self, keys, pos, quat, spin, steer) -> None:
+    def _write_batch(self, keys, pos, quat, spin, steer, park: bool = False) -> None:
         norm = np.linalg.norm(quat, axis=1)
         good = norm > 0.0
         quat = quat.copy()
@@ -939,7 +987,7 @@ class FabricWriter(PoseWriter):
         groups: dict[str, list[int]] = {}
         for i, key in enumerate(keys):
             h = self._handles.get(key)
-            if h is None:
+            if h is None or (not park and key in self._parked):     # a parked prim keeps its parking pose
                 continue
             groups.setdefault(h.kind, []).append(i)       # a kind without wheel prims still gets its body matrix
         for kind, idxs in groups.items():
@@ -992,7 +1040,17 @@ class FabricWriter(PoseWriter):
             h.last = new
 
     def flush(self) -> None:
-        """No-op: Fabric needs the attach outside the pool's USD edit context, so the Kit host calls `sync()`."""
+        """Fabric needs the attach outside the pool's USD edit context, so the Kit host calls `sync()`; this writes the parking poses."""
+        if self._park_pending and self._ustage is not None and not self._pending_attach:
+            keys = sorted(self._park_pending)
+            self._park_pending.clear()
+            self._write_park(keys)
+
+    def _write_park(self, keys: list[str]) -> None:
+        n = len(keys)
+        pos = np.tile(np.asarray(self.park_pos, dtype=np.float64), (n, 1))
+        quat = np.tile(np.asarray((0.0, 0.0, 0.0, 1.0)), (n, 1))
+        self._write_batch(keys, pos, quat, np.zeros((n, 4)), np.zeros((n, 2)), park=True)
 
     # ---------------------------------------------------------------- diagnostics for the Kit host
     def read_body_matrix(self, path: str):

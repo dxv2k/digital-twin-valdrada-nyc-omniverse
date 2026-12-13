@@ -377,6 +377,11 @@ class FabricSkelWriter(SkelWriter):
         self.reuse_ok = 0
         self.reuse_fallbacks = 0
         self._fabric_writes = 0
+        # --stream: hide a walker Fabric holds by parking its root far under the ground (a Fabric Set) instead of a USD visibility
+        # edit (~40 ms of the next app.update per walker) and keep its Fabric handles across a slot's reuse.
+        self.park_on_remove = False
+        self._parked: set[str] = set()
+        self._park_pending: set[str] = set()
 
     @property
     def writes(self) -> int:
@@ -388,13 +393,20 @@ class FabricSkelWriter(SkelWriter):
 
     def create_walker(self, path: str, body: str) -> None:
         known = path in self._bodies
-        self.usd.create_walker(path, body)
         layer_name = Path(self.usd.asset_for(body)).stem
+        same_body = self._bodies.get(path) == layer_name
+        was_parked = path in self._parked
+        self.usd.create_walker(path, body)
         self._bodies[path] = layer_name
         if path not in self._order:
             self._order.append(path)
         self._active.add(path)
         self._records.setdefault(path, _Record())
+        if was_parked and same_body and path in self._handles:
+            self._unpark(path)                   # parked by a Fabric Set: the prim never left Fabric, no rehydrate, no USD write
+            return
+        self._parked.discard(path)
+        self._park_pending.discard(path)
         self._handles.pop(path, None)
         if known:
             self._rehydrate.add(path)            # the Fabric snapshot may still hold a reactivated prim
@@ -403,12 +415,47 @@ class FabricSkelWriter(SkelWriter):
             self._dirty_at = self._renders
 
     def remove(self, path: str) -> None:
-        self.usd.remove(path)
         self._active.discard(path)
         self._touched.discard(path)
+        h = self._handles.get(path) if self._ustage is not None else None
+        if self.park_on_remove and h is not None and h.root is not None:
+            self._parked.add(path)               # the prim stays composed and visible; a Fabric Set moves it away (flush)
+            self._park_pending.add(path)
+            return
+        self.usd.remove(path)
 
     def set_visible_many(self, paths: Iterable[str], visible: bool) -> int:
-        return self.usd.set_visible_many(paths, visible)
+        """The pool's view cull. With `park_on_remove` a walker Fabric holds is hidden by moving its root far under the ground
+        and shown by writing its record again (a USD visibility edit costs ~40 ms of the next app.update per walker)."""
+        if not self.park_on_remove:
+            return self.usd.set_visible_many(paths, visible)
+        changed, usd_paths = 0, []
+        for p in paths:
+            h = self._handles.get(p) if self._ustage is not None else None
+            if visible:
+                if p in self._parked:
+                    self._unpark(p)
+                    rec = self._records.get(p)
+                    if h is not None and rec is not None:
+                        wrote = self._write_root(h, rec)
+                        if h.rotations is not None:
+                            wrote += self._write_skel(h, rec)
+                        self._fabric_writes += wrote
+                    changed += 1
+                else:
+                    usd_paths.append(p)
+            elif p in self._parked:
+                continue
+            elif h is not None and h.root is not None:
+                self._parked.add(p)
+                self._park_pending.add(p)
+                changed += 1
+            else:
+                usd_paths.append(p)
+        if usd_paths:
+            changed += self.usd.set_visible_many(usd_paths, visible)
+        self._flush_park()
+        return changed
 
     def handles(self, path: str) -> _FabricSkelHandles | None:
         return self._handles.get(path)
@@ -483,6 +530,7 @@ class FabricSkelWriter(SkelWriter):
 
     def flush(self) -> None:
         """Write this tick's touched walkers: direct Fabric Sets where attached, plain USD where not."""
+        self._flush_park()
         if not self._touched:
             return
         touched = sorted(self._touched)
@@ -497,6 +545,8 @@ class FabricSkelWriter(SkelWriter):
             return
         usd_root, usd_skel = [], []
         for path in touched:
+            if path in self._parked:                 # keeps its parking pose; the record is current for when it is shown
+                continue
             rec = self._records.get(path)
             if rec is None:
                 continue
@@ -569,7 +619,36 @@ class FabricSkelWriter(SkelWriter):
         if (self._ustage is None or self._pending_attach) and self._renders > self._dirty_at:
             self._attach()
             self._replay_current()
+            self._park_pending.update(p for p in self._parked if p in self._handles)   # a fresh attach resets the Fabric values
+        self._flush_park()
         self.sync_ms = (time.perf_counter() - t0) * 1000.0
+
+    # ---------------------------------------------------------------- parking (--stream)
+    PARK_MATRIX = (1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, -5000.0, 0.0, 1.0)
+
+    def _flush_park(self) -> None:
+        """Move the parked walkers' roots far under the ground: one Fabric Set each, no USD edit."""
+        if not self._park_pending or self._ustage is None:
+            return
+        from usdrt import Gf as UGf
+        for path in sorted(self._park_pending):
+            h = self._handles.get(path)
+            if h is None or h.root is None:
+                self.usd.remove(path)                      # Fabric has no handle for it: the USD visibility fallback
+                self._parked.discard(path)
+                continue
+            if h.last_matrix != self.PARK_MATRIX:
+                h.root.Set(UGf.Matrix4d(*self.PARK_MATRIX))
+                h.last_matrix = self.PARK_MATRIX
+                self._fabric_writes += 1
+        self._park_pending.clear()
+
+    def _unpark(self, path: str) -> None:
+        self._parked.discard(path)
+        self._park_pending.discard(path)
+        h = self._handles.get(path)
+        if h is not None:
+            h.last_matrix = None
 
     def attach_pending(self) -> bool:
         """A new walker prim (or a Fabric fallback) is waiting for the attach `sync()` performs."""
@@ -612,7 +691,7 @@ class FabricSkelWriter(SkelWriter):
         missing = []
         anim_usd = 0
         for path in self._order:
-            if path not in self._active:
+            if path not in self._active and path not in self._parked:
                 continue
             h = self._build_handles(path)
             if h is None:

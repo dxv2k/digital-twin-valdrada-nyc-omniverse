@@ -229,7 +229,7 @@ class StreamConfig:
     max_tiles: int = MAX_TILES
     max_far: int = MAX_FAR
     max_buildings: int = MAX_BUILDINGS
-    uid_budget: int | None = None          # None: the catalog's, else UID_BUDGET
+    uid_budget: int | None = None          # None: UID_BUDGET
     max_loads: int = MAX_LOADS
     ready_block: bool = False              # pending counts only the cameras' 3x3 blocks: wait_until_loaded returns with them in, the outer ring follows
     far_loads: int = FAR_LOADS             # far tiles in per chunk when no near tile loads in it (they cost ~0.2 s each, a chunk's update ~2 s)
@@ -300,7 +300,7 @@ class TileStream:
         self._cams: list[tuple[float, float]] = []
         self._pins: list[tuple[float, float]] = []
         self._cut_noted: tuple = ()
-        budget = self.cfg.uid_budget or catalog.uid_budget or UID_BUDGET
+        budget = self.cfg.uid_budget or UID_BUDGET       # never the catalog's (districts.json): that is a whole stage's labelled-prim budget
         far_uids = sorted((i.uids for i in catalog.far.values()), reverse=True)[:self.cfg.max_far]
         self._near_uid_budget = budget - sum(far_uids)       # the far tiles' labels are always reserved
 

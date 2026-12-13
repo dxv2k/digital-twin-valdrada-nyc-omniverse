@@ -1096,8 +1096,10 @@ def part_host_unit() -> None:
     c = hg.guard_uid_table()
     check("the uid-table guard: no product / below the mark does nothing, at the mark the render product is recreated (table emptied)",
           not a and not b and c and tab.recycled == 1 and tab.count == 0 and hg.table_recycles == 1)
-    tab.count = 60000
-    check("an explicit mark (the retry after a failed capture) overrides the host's", hg.guard_uid_table(at=57000) and tab.recycled == 2)
+    tab.count = 55000
+    below = hg.guard_uid_table(at=57000)
+    check("an explicit mark overrides the host's: 55,000 entries are under at=57000 (nothing) and over at=54000 (recycled)",
+          not below and tab.recycled == 1 and hg.guard_uid_table(at=54000) and tab.recycled == 2)
     never = kit_host.Host(tab, log=lambda _m: None, status_fn=None, stage_levels=0, stream=stream, stream_update=lambda: None,
                           stream_table_recycle=0)
     tab.count = 10 ** 6
@@ -1444,6 +1446,206 @@ def part_real() -> None:
     check("... and back to day: the lights are gone again", sphere_lights() == 0)
 
 
+# ------------------------------------------------------------------------------------------------ walker pool, client, retry, furniture
+def part_walker_pool() -> None:
+    print("--- 6c. the fixed walker pool: skipped walkers come back, API walkers are never left out")
+    try:
+        from pxr import Usd
+        from valdrada_omni.actors import API_IDS_BELOW, ActorTable
+        from valdrada_omni.walker_pool import WalkerPool
+        from valdrada_omni.walker_writers import UsdSkelWriter
+    except ImportError as exc:
+        print(f"  [SKIP] {exc}")
+        return
+    walkers = REPO / "out" / "usd" / "walkers"
+    if not (walkers / "manifest.json").is_file():
+        print("  [SKIP] out/usd/walkers is missing")
+        return
+    B = API_IDS_BELOW
+    stage = Usd.Stage.CreateInMemory()
+    pool = WalkerPool(stage, UsdSkelWriter(stage, walkers), walkers, max_slots=3)
+    table = ActorTable()
+    table.view = {"pos": [0.0, 0.0, 0.0]}
+    frame = [0]
+
+    def state(adds=(), removes=()):
+        frame[0] += 1
+        recs = [{"id": i, "type": "walker", "x": d, "y": 0.0, "z": 0.0, "variant": 3} for i, d in adds]
+        st = SimpleNamespace(frame=frame[0], timestamp=0.0, dt=0.05, adds=recs, removes=list(removes), blobs=[])
+        pool.update(table, table.apply_state(st))
+        return sorted(pool.active_actor_ids())
+
+    check("three walkers fill the three slots", state([(B + 1, 100), (B + 2, 200), (B + 3, 300)]) == [B + 1, B + 2, B + 3])
+    drawn = state([(B + 4, 1), (B + 5, 2)])
+    check("two walkers 1-2 m from the view, found the pool full, take the slots of the two farthest (300 m, 200 m)",
+          drawn == [B + 1, B + 4, B + 5] and pool.skipped_full == 2 and pool.evicted == 2
+          and set(pool._skipped) == {B + 2, B + 3}, repr((drawn, pool.skipped_full, pool.evicted, sorted(pool._skipped))))
+    drawn = state(removes=[B + 4])
+    check("a slot freed by a remove goes to the nearest waiting walker (200 m, not 300 m)",
+          drawn == [B + 1, B + 2, B + 5] and set(pool._skipped) == {B + 3}, repr((drawn, sorted(pool._skipped))))
+    drawn = state([(42, 0.5)])
+    check("an API walker (id < 1,000,000) is drawn with the pool full: it evicts the farthest background walker",
+          42 in drawn and B + 2 not in drawn and B + 2 in pool._skipped and pool.evicted == 3, repr(drawn))
+    drawn = state([(B + 6, 120)])
+    check("no churn: a waiting walker at 120 m does not take a slot from one at 100 m (not clearly nearer)",
+          drawn == [42, B + 1, B + 5] and B + 6 in pool._skipped, repr(drawn))
+    drawn = state(removes=[B + 1])
+    check("the nearest waiting walker (120 m) fills the slot a remove freed", drawn == [42, B + 5, B + 6], repr(drawn))
+    state(removes=[B + 3])
+    check("a removed walker leaves the waiting set", B + 3 not in pool._skipped and B + 2 in pool._skipped)
+    slots = pool.slot_count
+    state([(B + 7, 3)])
+    check("the pool never grows past its cap", pool.slot_count == slots == 3, f"{pool.slot_count} slots")
+    check("every drawn walker has a reused prim: nothing was re-bound or created after the cap",
+          pool.stats["creates"] == 3, repr(pool.stats))
+
+
+def part_client_coalesce() -> None:
+    print("--- 6d. the client's coalesced states (_flush_states)")
+    from valdrada_omni.actors import ActorTable
+    from valdrada_omni.client import RendererClient
+    c = RendererClient.__new__(RendererClient)
+    c.table = ActorTable()
+    c.stats = {"state": 0}
+    c.state_events = []
+    c.states_coalesced = 0
+    seen = []
+    c.handlers = SimpleNamespace(on_state=lambda tb: seen.append(
+        (sorted(int(r["id"]) for r in tb.diff.adds), sorted(tb.diff.removes), round(tb.diff.dt, 6))))
+    c._handler = lambda name: getattr(c.handlers, name, None)
+
+    def run_states(states):
+        run: list = []
+        for st in states:
+            c._on_state(st, run)
+        c._flush_states(run)
+
+    W = lambda i: {"id": i, "type": "walker"}          # noqa: E731
+    S_ = lambda frame, adds=(), removes=(): SimpleNamespace(frame=frame, dt=0.05, adds=list(adds), removes=list(removes), blobs=[])  # noqa: E731
+    run_states([S_(1, [W(9)]), S_(2, removes=[9]), S_(3, [W(9), {"id": 10, "type": "vehicle"}]), S_(4)])
+    check("add, remove, add of one id across a run is one add; the run's dt is summed; every state counted but one handler call",
+          seen == [([9, 10], [], 0.2)] and c.states_coalesced == 3, repr(seen))
+    seen.clear()
+    run_states([S_(5, [W(11)]), S_(6, removes=[11])])
+    check("an actor added and removed inside one run is never reported (no add, no remove)", seen == [([], [], 0.1)], repr(seen))
+    seen.clear()
+    run_states([S_(7, removes=[9]), S_(8, [W(9)])])
+    order_ok = seen == [([9], [9], 0.1)]
+    check("remove then add of one id keeps both (the pool removes first, then adds)", order_ok, repr(seen))
+    seen.clear()
+    run_states([S_(9, [W(12)])])
+    check("a run of one state is the state itself and counts nothing", seen == [([12], [], 0.05)] and c.states_coalesced == 5, repr(seen))
+
+
+def part_capture_retry() -> None:
+    print("--- 6e. the capture retry: one new render product, only for the uid-table / empty-plane failures")
+    from valdrada_omni import kit_host
+
+    class Capt:
+        by_id, by_name, sky_id, stage = {}, {}, 0, None
+        rendered_set_changed = False
+
+        def __init__(self, errors, recycle_ok=True):
+            self.errors, self.calls, self.recycled, self.recycle_ok = list(errors), 0, 0, recycle_ok
+
+        def semantic_uid_count(self):
+            return 0
+
+        def recycle_product(self, why=""):
+            self.recycled += 1
+            return self.recycle_ok
+
+        def __call__(self, request):
+            self.calls += 1
+            if self.errors:
+                raise self.errors.pop(0)
+            return SimpleNamespace(params={}, blobs=[])
+
+    cat = TileCatalog({S.tile_key(0, 0): TileInfo(10, 10)})
+    ad = FakeAdapter()
+
+    def host_for(capt, stream=True):
+        logs: list[str] = []
+        h = kit_host.Host(capt, log=logs.append, status_fn=None, stage_levels=0,
+                          stream=TileStream(cat, ad, StreamConfig(far_radius=0.0)) if stream else None,
+                          stream_update=lambda: None)
+        return h, logs
+
+    req = SimpleNamespace(outputs=(), camera=None, capture=1, frame=0)
+    uid = RuntimeError("instance plane: 5 of 9 uid pixels unmapped after rebuilding the uid table")
+    capt = Capt([uid])
+    h, logs = host_for(capt)
+    reply = h._on_capture(req)
+    check("a uid-table failure is retried once on a new render product, and the exception is logged",
+          capt.calls == 2 and capt.recycled == 1 and reply.blobs == [] and any("uid pixels unmapped" in m for m in logs), repr(logs))
+    capt = Capt([RuntimeError("annotators returned no pixels (rgb)")])
+    h, _ = host_for(capt)
+    h._on_capture(req)
+    check("an empty-plane failure is retried too", capt.calls == 2 and capt.recycled == 1)
+    capt = Capt([ValueError("rgb shape (1, 2, 3), want (720, 1280, 4)")])
+    h, _ = host_for(capt)
+    try:
+        h._on_capture(req)
+        raised = None
+    except ValueError as exc:
+        raised = exc
+    check("any other failure is raised as it is, with no render-product rebuild", raised is not None and capt.calls == 1 and capt.recycled == 0)
+    capt = Capt([uid, uid])
+    h, _ = host_for(capt)
+    try:
+        h._on_capture(req)
+        raised = None
+    except RuntimeError as exc:
+        raised = exc
+    check("a second failure on the new product is raised (one retry only)", raised is not None and capt.calls == 2 and capt.recycled == 1)
+    capt = Capt([uid], recycle_ok=False)
+    h, _ = host_for(capt)
+    try:
+        h._on_capture(req)
+        raised = None
+    except RuntimeError as exc:
+        raised = exc
+    check("no product to rebuild (GPU headroom): the original failure is raised", raised is not None and capt.calls == 1 and capt.recycled == 1)
+    capt = Capt([uid])
+    h, _ = host_for(capt, stream=False)
+    try:
+        h._on_capture(req)
+        raised = None
+    except RuntimeError as exc:
+        raised = exc
+    check("without --stream nothing is retried", raised is not None and capt.calls == 1 and capt.recycled == 0)
+
+
+def part_furniture() -> None:
+    print("--- 6f. furniture tiles list only the prototypes they use (renumbered protoIndices)")
+    try:
+        from pxr import Usd, UsdGeom
+        sys.path.insert(0, str(REPO / "tools" / "usd"))
+        import furniture_to_usd as fu
+    except ImportError as exc:
+        print(f"  [SKIP] {exc}")
+        return
+    variants = fu.kind_variants()
+    kind = "Hydrant"
+    vs = variants[kind]
+    infos = {fu.STEM_OF[kind]: {v: ((-0.5, 0.0, -0.5), (0.5, 1.0, 0.5)) for v in vs}}
+    pl = fu.Placement(variants)
+    for i, v in enumerate([vs[3], vs[1], vs[3]]):
+        pl.add(kind, v, float(i), 0.0, 0.0, 0.0)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "furn.usda")
+        total, _prims = fu.write_tile(path, pl, infos)
+        stage = Usd.Stage.Open(path)
+        inst = UsdGeom.PointInstancer(stage.GetPrimAtPath(f"/Furniture/{kind}"))
+        targets = [str(t) for t in inst.GetPrototypesRel().GetTargets()]
+        idx = list(inst.GetProtoIndicesAttr().Get())
+        protos = sorted(c.GetName() for c in stage.GetPrimAtPath("/Furniture/Prototypes").GetChildren())
+    want = [f"/Furniture/Prototypes/{kind}_{vs[1]}", f"/Furniture/Prototypes/{kind}_{vs[3]}"]
+    check("only the two used prototypes are written, in variant order", protos == [f"{kind}_{vs[1]}", f"{kind}_{vs[3]}"] and targets == want, repr((protos, targets)))
+    check("protoIndices are renumbered to the used list: each instance still names the model it had",
+          idx == [1, 0, 1] and [targets[i] for i in idx] == [want[1], want[0], want[1]] and total == 3, repr(idx))
+
+
 # ------------------------------------------------------------------------------------------------ main
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1460,6 +1662,10 @@ def main(argv=None) -> int:
     part_usd_cells()
     part_open_scene()
     part_host_unit()
+    part_walker_pool()
+    part_client_coalesce()
+    part_capture_retry()
+    part_furniture()
     if not args.no_core:
         part_core()
     if args.real:

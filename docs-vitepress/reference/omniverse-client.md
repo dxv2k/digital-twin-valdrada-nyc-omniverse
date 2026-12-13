@@ -108,7 +108,8 @@ API half, `bridge.js`, parses the `api<id>` suffix back into `ObjectLabel.actor_
 | `--stream-gate-s` | `60` | longest a capture waits for the 3 × 3 tiles round its camera |
 | `--stream-table-recycle` | `44000` | recreate the render product when Kit's semantic uid table reaches this many entries (0: never) |
 | `--stream-texture-budget` | `0` | share of GPU memory Kit's texture streaming may hold; 0 leaves Kit's value |
-| `--stream-walker-slots` | `240` | the pedestrian pool's size under `--stream`, fixed (0: unbounded); at the cap a new walker takes another walker's slot (the nearest to the view first) or is not drawn when none is free |
+| `--stream-walker-slots` | `240` | the pedestrian pool's size under `--stream`, fixed (0: unbounded); at the cap a new walker takes a free slot of any body, or waits and is drawn when a slot frees up or when it is clearly nearer the view than the farthest drawn walker (API walkers are never left out) |
+| `--park` / `--no-park` | on | `--stream`: hide a pooled vehicle or walker Fabric holds by parking it 5 km under the ground (a Fabric Set) instead of a USD visibility edit (about 45 ms of the next `app.update` each) |
 | `--stream-ready-block` | off | `render.loaded` counts only the tiles within one tile of each camera (and the far cells), so `world.wait_until_loaded` returns when that block is in and the outer ring keeps loading behind it |
 | `--night-lights-flag` | none | check-only file selecting `0` none, `l` lamps, `b` beams, else both; windows always stay |
 

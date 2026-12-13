@@ -288,13 +288,13 @@ script is the one of step 2, with these differences:
 
 - The stage opens in seconds because nothing is loaded, and the cold start to `renderer: ready` is about 8 minutes
   (the owner's measurement on Kit; the block scene's 9 to 13 minutes in the table above is a different stage).
-- Move the spectator and call `world.wait_until_loaded(timeout=300.0)`: a fresh teleport took 124 to 214 s with actors drawn
-  and 65 to 75 s without in the measured runs, and a nearby move about 30 s; `-- --stream-ready-block` returns once the 3 × 3 tiles round
+- Move the spectator and call `world.wait_until_loaded(timeout=300.0)`: a fresh teleport took 84 to 113 s with actors drawn
+  (Times Square and Lower Manhattan; 124 to 214 s before `--park`) and 65 to 75 s without in the measured runs, and a nearby move about 30 s; `-- --stream-ready-block` returns once the 3 × 3 tiles round
   each camera are in. A capture also waits, up to 60 s (`--stream-gate-s`), for the 3 × 3 tiles
   round its camera.
 - Pedestrians are on, through a fixed pool of 240 slots (`--stream-walker-slots`; 0 is unbounded, which filled the GPU
-  after about six teleports). At the cap a new walker takes another walker's slot or is not drawn. `-- --no-walkers`
-  turns them off.
+  after about six teleports). At the cap a new walker takes a free slot or waits until one frees up or it is clearly nearer the
+  view than the farthest drawn one; an API-spawned walker is always drawn. `-- --no-walkers` turns them off.
 - Static scenery has class labels only; ask `get_building_at` or `get_buildings` for a building's identity.
 - Renderer RAM is 14 to 15 GiB and the GPU 10 to 15.5 GiB over 14 teleports at 1280 × 720, with pedestrians on.
 

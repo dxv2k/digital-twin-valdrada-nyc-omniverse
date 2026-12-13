@@ -16,7 +16,7 @@ Status in one paragraph. Stream mode is **opt-in and newer than the block scene*
 is unchanged, and remains the reference for the parity gates (the checks of
 [Omniverse status and open risks](/explanation/omniverse-status-and-risks)). Stream mode was driven end to end on Kit
 across seven places in all five boroughs, with the evidence listed [below](#what-was-measured); its known limits are
-listed [after that](#known-limits), and the main ones are that a fresh teleport takes minutes and that static scenery has class labels only. An earlier owner decision of 2026-12-10 that placed streaming out of scope was reversed on 2026-12-13.
+listed [after that](#known-limits), and the main ones are that a fresh teleport takes one and a half to two minutes and that static scenery has class labels only. An earlier owner decision of 2026-12-10 that placed streaming out of scope was reversed on 2026-12-13.
 
 ## One decision, two ways to resolve it
 
@@ -158,10 +158,17 @@ The M1 row means the probe could not show that memory *grows* per cycle.
 ## Known limits
 
 - **Pedestrians come from a fixed pool of 240 slots** (`--stream-walker-slots`; 0 is an unbounded pool). Each slot is its
-  own skinned mesh of about 11 MiB of GPU. At the cap a new walker is drawn with another walker's slot (the nearest to
-  the view first) or is not drawn when none is free, so a crowded view can show fewer pedestrians than the core has. An
+  own skinned mesh of about 11 MiB of GPU. At the cap a new walker takes a free slot of any body, or waits: it is drawn
+  when a slot frees up, or when it is clearly nearer the view than the farthest drawn walker, which then waits in its
+  place; a walker spawned through the API is never left out. A crowded view can still show fewer pedestrians than the core has. An
   unbounded pool filled the 24 GiB card in six teleports (23.2 GiB, then captures failed with a CUDA error). With the pool
   fixed, the 14-teleport run ended at 15.5 GiB.
+- **Hiding an actor costs a stall unless it is parked.** A USD `visibility` or transform edit on a pooled vehicle or walker
+  costs about 45 ms of the next `app.update` per prim (measured: 200 vehicles 9.3 s, 100 walkers 3.7 s; displayColor, material
+  binds, lamp and Fabric writes cost nothing). A teleport edited about 2,000 prims and stalled one update for 30 to 90 s.
+  With `--park` (default) the host moves a hidden prim 5 km under the ground with a Fabric Set and writes its pose again to
+  show it; teleports then take 84 to 113 s at Times Square and Lower Manhattan, and the first capture after one 10 to 14 s
+  instead of 40 to 60 s. Evidence: `out/spikes/stream/probe_ops.log`, `teleport_bench_after.json`.
 - **Static scenery has class labels only.** There are no per-building instance ids in the semantic or instance planes;
   a building's identity comes through the metadata API (`get_building_at`, `get_buildings`). The USD building prims carry
   `bin` on 99.56 % and `bbl` on 99.99 %.

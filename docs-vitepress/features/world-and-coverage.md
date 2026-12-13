@@ -160,7 +160,7 @@ non-Python tool gets identical answers. See [the wire protocol](/reference/wire-
 The whole city, all 3,532 near tiles (925.9 km²) and 261 far tiles, is exported to USD (`out/usd_full/`, 10.1 GB) and
 loaded by `run_omniverse.py --stream`, which brings tile payloads in and out around every camera. It was driven on Kit
 at seven places in all five boroughs (14 consecutive teleports, every capture drawn, pedestrians drawn at every place). What is still limited: a fresh
-teleport takes minutes (124 to 214 s with actors drawn), static scenery has class labels only, and the parity gates
+teleport takes about 1.5 to 2 minutes (84 to 113 s with actors drawn at Times Square and Lower Manhattan; 124 to 214 s before `--park`), static scenery has class labels only, and the parity gates
 were measured on the block, not in stream mode. The numbers, the evidence and the known limits are in
 [How the whole city loads in Omniverse](/explanation/omniverse-streaming). The earlier statement that NVIDIA caps a
 scene at 100 km² was wrong: that is the bounding-box cap of NVIDIA's Aerial Omniverse Digital Twin GIS pipeline (25 km²

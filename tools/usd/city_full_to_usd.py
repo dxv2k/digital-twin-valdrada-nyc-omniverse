@@ -1153,9 +1153,9 @@ def main(argv=None):
         tasks = todo
     if a.limit is not None:
         far_t = [t for t in tasks if t[0] == "far"]
-        near_t = [t for t in tasks if t[0] == "near"][:a.limit]
+        near_t = [t for t in tasks if t[0] != "far"][:a.limit]      # near, furn (--only-layer) or meta tasks
         tasks = far_t + near_t
-    log(f"plan       : {len([t for t in tasks if t[0] == 'near'])} near + {len([t for t in tasks if t[0] == 'far'])} far "
+    log(f"plan       : {len([t for t in tasks if t[0] != 'far'])} near + {len([t for t in tasks if t[0] == 'far'])} far "
         f"tiles to convert, {skipped} already complete, {a.workers} workers -> {lay.root}")
     t0 = time.time()
     results = run_pool(lay, tasks, a.workers, all_near, a.label_policy, meta_dir, log, lay.p("progress.jsonl")) if tasks else []

@@ -193,7 +193,7 @@ class WalkerPool:
                  clips: str | Path | None = None, *, variant_table: Sequence | None = None,
                  semantic_classes_path: str | Path | None = SEMANTIC_CLASSES_JSON,
                  root_path: str = "/Sim/Walkers", cull: CullPolicy | None = None, log=None,
-                 max_slots: int | None = None):
+                 max_slots: int | None = None, max_dt: float = 0.1):
         self.stage = stage
         self.writer = writer
         self.walkers_dir = _resolve(walkers_dir or WALKERS_DIR)
@@ -263,6 +263,7 @@ class WalkerPool:
         # walker takes a free slot of ANY body (drawn with that slot's body, nothing re-bound) and, with none free, is not drawn; the adds of a
         # state are taken nearest the view first. None: unbounded (the static stage).
         self.max_slots = int(max_slots) if max_slots else None
+        self.max_dt = float(max_dt)             # the longest clip step one state advances (--stream: a coalesced run's summed dt)
         self.skipped_full = 0
         # Walkers that found the fixed pool full, id -> add record: drawn later, nearest the view first, when a slot frees up or
         # when one is nearer than the farthest drawn walker (the table reports a walker as an add only once). API walkers
@@ -871,7 +872,7 @@ class WalkerPool:
         rate = 1.0
         if clip["kind"] in ("walk", "run") and clip["speed"] > 0.1:
             rate = float(min(2.3, max(0.5, speed / max(clip["speed"] * gait, 1e-6))))
-        step = max(0.0, min(0.1, float(dt))) * clip["fps"] * rate * (pace if clip["kind"] == "walk" else 1.0)
+        step = max(0.0, min(self.max_dt, float(dt))) * clip["fps"] * rate * (pace if clip["kind"] == "walk" else 1.0)
         slot.clip_time += step
         phase = (slot.clip_time % clip["frames"]) / float(clip["frames"])
         w = amp

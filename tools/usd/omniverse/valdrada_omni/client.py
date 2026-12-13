@@ -358,6 +358,7 @@ class RendererClient:
             last.adds, last.removes = list(adds.values()), removes
             for name in ("moved", "moved_vehicles", "moved_walkers", "moved_trains"):
                 setattr(last, name, list(dict.fromkeys(i for d in run for i in getattr(d, name))))
+            last.dt = sum(d.dt for d in run)                 # the clip clocks advance by the whole run, as the poses do
             self.states_coalesced += len(run) - 1
         del run[:]
         self.table.diff = last
