@@ -229,6 +229,24 @@ schema. `scene.class_label(prim)` reads the authored `semantic:*:params:semantic
 relying on resolved applied schemas; the capture requests `semanticTypes: ["class"]` so the `Roof` instance is not merged
 into the class label.
 
+## The whole-city master (`out/usd_full/`)
+
+`tools/usd/city_full_to_usd.py` writes a different root stage for the whole city, `scene_full.usda` (and
+`scene_full_night.usda`, the same with the night layers in each tile payload). It is opened with nothing loaded
+(`UsdContextInitialLoadSet.LOAD_NONE`) and the renderer toggles its payloads (`stream_usd.py`):
+
+| Prim | Content |
+|---|---|
+| `/World/Tiles/T<tx>_n<tz>` | one per near tile (3,532): the origin translate, `customData tile`, and one payload, `tiles/<key>.usda` (city, trees and furniture) or `<key>_night.usda` (with the night emission and lamp lights). A negative component is written `n<k>` |
+| `/World/Far/F<fx>_n<fz>` | one per far tile (261): `customData farTile` and one payload, `far/<key>.usdc`, whose children are the 512 m far cells that `far_cells.json` lists (4,176) |
+| `/Sim`, `/Cam`, `/Sun`, `/Sky` | the recorded traffic take, the camera, the sun and the sky; `/Lights` and `/Env` live beside the tiles. None of them loads or unloads with a tile |
+
+Static scenery is labelled by class only (`--label-policy class`): one carrier per class per tile, no semantic uid per
+building or instance. `districts/<borough>_<NNN>.usda` are separate openable stages of at most 36 tiles each (149 of
+them, `districts.json`). The stream mode and the numbers are in
+[How the whole city loads in Omniverse](/explanation/omniverse-streaming); the files are in
+[Get the whole-city USD export](/how-to/get-the-whole-city-usd).
+
 ## Related
 
 - [How to export the city to USD](/how-to/export-usd) and [open it in the Omniverse GUI](/how-to/open-in-omniverse-gui).

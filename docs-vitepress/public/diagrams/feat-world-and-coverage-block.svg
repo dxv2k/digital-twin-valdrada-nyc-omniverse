@@ -65,10 +65,10 @@
     <text x="14" y="174" font-size="13" fill="#57606a">Unreal loads 128 m cells, chunks and landmarks</text>
 
     <rect x="0" y="196" width="500" height="96" rx="6" fill="#fff7ed" stroke="#b45309"/>
-    <text x="14" y="218" font-size="14" font-weight="700" fill="#7c2d12">Omniverse: one static block</text>
+    <text x="14" y="218" font-size="14" font-weight="700" fill="#7c2d12">Omniverse: static block (default)</text>
     <text x="14" y="239" font-size="13" fill="#57606a">24 near tiles already open, plus 44 far references</text>
     <text x="14" y="258" font-size="13" fill="#57606a">render.load answers pending: 0 and loads nothing new</text>
-    <text x="14" y="277" font-size="13" fill="#57606a">a camera outside the block sees the far ring only</text>
+    <text x="14" y="277" font-size="13" fill="#57606a">outside it: far ring only; --stream loads the city</text>
 
     <text x="0" y="326" font-size="15" font-weight="700" fill="#1f2328">Inside one 512 m tile</text>
     <g transform="translate(0,340)">

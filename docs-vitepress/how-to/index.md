@@ -84,7 +84,7 @@ first; if you want the reasoning behind a step, follow the links into [Explanati
 - [How to get the prebuilt USD assets](/how-to/get-the-usd-assets) — download and verify the exported `out/usd/` (the
   24-tile block) from the public Hugging Face dataset or the Google Drive zip instead of running the exporters, and
   publish a new revision.
-- [How to get the whole-city USD export](/how-to/get-the-whole-city-usd) — the 150 district stages and the master stage
+- [How to get the whole-city USD export](/how-to/get-the-whole-city-usd) — the 149 district stages and the master stage
   of all 3,532 tiles (Hugging Face, 10.1 GB): fetch one district or everything, open it in Isaac Sim, what the streaming
   renderer needs.
 - [How to open the city in the Omniverse GUI](/how-to/open-in-omniverse-gui) — inspect the exported scene in Isaac

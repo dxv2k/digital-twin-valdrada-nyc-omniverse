@@ -140,13 +140,17 @@ The same core and the same Python code also drive an NVIDIA Omniverse renderer (
 traced). The city is exported to OpenUSD and a headless Kit process attaches to the core as its renderer; RGB, semantic
 and instance segmentation with labels, depth, albedo and normal come back through the API calls shown above.
 
-**Coverage today.** The default and verified scene is one block: 24 tiles of 512 m (about 2.5 km × 2.5 km of Morningside
-Heights and Harlem, 5,845 buildings) with a low-detail skyline ring around it; a camera outside it sees only the ring. The
-whole city is exported too, 3,532 near tiles and 261 far tiles, as 150 district stages (each opens normally in Isaac Sim)
-and a master stage `scene_full.usda` (open it with payloads unloaded): 10.1 GB, downloadable from Hugging Face (step 3).
-The streaming renderer that loads tiles around the cameras (`run_omniverse.py --stream`) is opt-in and **in
-verification** on Kit, not yet a verified path. City-wide building records (name, use, class, BIN, BBL) come from
-`tools/metadata/fetch_building_meta.py` (public dataset, 3,532 shards, no account).
+**Coverage today.** The default scene, and the reference for the parity checks, is one block: 24 tiles of 512 m (about
+2.5 km × 2.5 km of Morningside Heights and Harlem, 5,845 buildings) with a low-detail skyline ring around it; a camera
+outside it sees only the ring. The whole city is exported too, 3,532 near tiles and 261 far tiles, as 149 district stages
+(each small enough for Kit's label limit by design) and a master stage `scene_full.usda` (open it with payloads unloaded):
+31,068 files, 10.1 GB, downloadable from Hugging Face (step 3). The streaming renderer that loads and unloads tiles
+around the cameras (`run_omniverse.py --stream --start-lat … --start-lon …`) is opt-in and newer than the block scene: on
+Kit (RTX 3090, 1280 × 720) it was driven twice around seven places in all five boroughs, 14 consecutive teleports with
+every capture drawn, pedestrians and an API vehicle drawn at every place, a fresh teleport taking minutes (120 to 215 s with
+actors, 65 to 75 s without). Static scenery has class labels only, and a cold start takes about 8 minutes; the numbers, the evidence and the limits are in
+[How the whole city loads in Omniverse](docs-vitepress/explanation/omniverse-streaming.md). City-wide building records
+(name, use, class, BIN, BBL) come from `tools/metadata/fetch_building_meta.py` (public dataset, 3,532 shards, no account).
 
 ### Set up the Omniverse backend
 
@@ -189,7 +193,7 @@ Details and licences: [Get the prebuilt USD assets](docs-vitepress/how-to/get-th
 leaves out the CARLA pedestrian bank (Epic Games' MetaHuman terms); pedestrians are the Microsoft Rocketbox set (MIT).
 Keep its `LICENSES/` folder with the files (© OpenStreetMap contributors, ODbL 1.0; CC BY models).
 
-**3 (alternative). The whole city** (`out/usd_full/`, 31,070 files, 10.1 GB, Hugging Face only: Google Drive holds the
+**3 (alternative). The whole city** (`out/usd_full/`, 31,068 files, 10.1 GB, Hugging Face only: Google Drive holds the
 block zip, not this set). Fetch one district (about 0.2 to 0.6 GB) or everything; both are verified against the set's
 `MANIFEST.json`:
 
@@ -219,6 +223,8 @@ print(client.wait_for_renderer(timeout=900))     # returns once the Omniverse re
 To look at the scene in the Isaac Sim window instead: `bash tools/usd/omniverse/docker/run.sh`.
 
 - What matches the Unreal client and what does not: [status](docs-vitepress/explanation/omniverse-status-and-risks.md).
+- How the whole city loads in Omniverse (`--stream`), what was measured and the known limits:
+  [explanation](docs-vitepress/explanation/omniverse-streaming.md).
 - Building records from Python (name, use, class, BIN, BBL, year), the road graph with street names and a 2D map
   image: [Python API reference](docs-vitepress/reference/python-api/), `World.get_buildings`, `Map.get_road_segments`,
   `Map.render_2d`.

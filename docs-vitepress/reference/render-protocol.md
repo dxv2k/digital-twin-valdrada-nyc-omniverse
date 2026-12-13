@@ -123,7 +123,7 @@ messages above.
 | `frame` | integer | — | echo the load's frame; the hub's idle check compares it |
 | `seq` | integer | — | echo `render.load.seq`; an answer with another sequence is acknowledged `{ok: true, stale: true}` and ignored |
 | `pending` | number | `0` | packages still in flight; a non-finite value counts as 0 |
-| `resident` | object | `null` | bookkeeping, e.g. `{cells: 49, chunks: 212}` |
+| `resident` | object | `null` | bookkeeping, e.g. `{cells: 49, chunks: 212}`; the Omniverse client in `--stream` mode sends `{tiles, levels, cells, chunks, levels_pending, cells_pending, compiling, far, night, buildings, uids}` (near tiles in, far tiles in, tiles in their night variant, buildings and semantic-table cost of the resident tiles); the core only stores it |
 
 Result: `{ok: true}` or `{ok: true, stale: true}`. A missing `frame` leaves the hub's loaded frame unchanged, so
 `world.wait_until_loaded` does not see the set as in. A missing `pending` counts as 0.

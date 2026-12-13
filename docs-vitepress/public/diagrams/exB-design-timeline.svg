@@ -116,7 +116,7 @@
     <rect x="52" y="706" width="230" height="72" rx="3" fill="#ffebe9" stroke="#cf222e"/>
     <text x="60" y="726" font-size="13" fill="#1f2328">Cells and chunks: the cell cache</text>
     <text x="60" y="744" font-size="13" fill="#1f2328">is absent; render.load has no</text>
-    <text x="60" y="762" font-size="13" fill="#1f2328">tiles array (M4).</text>
+    <text x="60" y="762" font-size="13" fill="#1f2328">tiles array (see --stream).</text>
     <text x="52" y="800" font-size="13" font-weight="700" fill="#8250df">EVIDENCE</text>
     <rect x="52" y="808" width="230" height="100" rx="3" fill="#fbefff" stroke="#8250df"/>
     <text x="60" y="828" font-size="13" fill="#1f2328">254 buildings and 564 trees</text>

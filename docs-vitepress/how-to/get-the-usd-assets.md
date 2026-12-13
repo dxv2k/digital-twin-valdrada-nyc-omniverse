@@ -163,7 +163,7 @@ contain the CARLA files; do not use them as training data.
 
 ## Related
 
-- [Get the whole-city USD export](/how-to/get-the-whole-city-usd) — the 150 district stages and the master stage, 10.1 GB.
+- [Get the whole-city USD export](/how-to/get-the-whole-city-usd) — the 149 district stages and the master stage, 10.1 GB.
 - [Export the city to USD](/how-to/export-usd) — the exporters that produce this folder.
 - [USD scene layout](/reference/usd-scene-layout) — what each file contains.
 - [Data sources](/data/sources) — where the geometry and textures come from.

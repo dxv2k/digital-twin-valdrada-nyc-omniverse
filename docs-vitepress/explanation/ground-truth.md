@@ -170,11 +170,11 @@ renderer; the differences below are the ones a dataset consumer can observe.
 | Surface | Browser three.js | Omniverse Kit |
 |---|---|---|
 | Ground classes | labels its own ground meshes in-process | releases the tile ground labels and takes the core fill by default; curb and paint stay renderer-labelled |
-| Instance and labels | all five planes, including instance and boxes | all five since M2; instance ids only for pool road users, static scenery class 0; amodal off by default |
+| Instance and labels | all five planes, including instance and boxes | all five since M2; instance ids only for pool road users, static scenery class 0 (class-only labels on the whole-city export); amodal off by default |
 | Rooftop clutter | `roof_structure` remains labelled | released in the session layer to fit 65,533 uids; reads as class 0 |
 | Walkers | the photoreal crowd, including the CARLA-derived bodies | Rocketbox bodies only; a CARLA variant is substituted, never drawn |
 | Depth | in-process; the S4 depth finding is specific to the Kit rig | the S4 rig returned the previous capture while RGB and semantic were current; the API effect is unmeasured |
-| Look and attachability | WebGL2 authoring tool; no `render.hello`/`render.state`, so it cannot attach to the headless core | Kit RTX; a live protocol renderer, one sensor group at a time, static 24-tile block |
+| Look and attachability | WebGL2 authoring tool; no `render.hello`/`render.state`, so it cannot attach to the headless core | Kit RTX; a live protocol renderer, one sensor group at a time, the static 24-tile block by default or the whole city with the opt-in `--stream` |
 
 The table is a difference list, not a ranking. The browser page is the reference for materials and the simulation; the
 Omniverse client is the narrower USD-ecosystem implementation, and its gaps are stated rather than smoothed over.

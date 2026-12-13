@@ -42,6 +42,8 @@ order.
   bank is constrained by licensing, and why the take format is a fixed binary block.
 - [Streaming and regions](/explanation/streaming) — why the simulation ring, the renderer's draw set and the actor
   region are three different regions with three different radii.
+- [How the whole city loads in Omniverse](/explanation/omniverse-streaming) — how the Unreal and Omniverse clients each resolve
+  the core's load decision to their own content, what was measured for the whole-city Omniverse mode and what is still limited.
 
 The remaining explanation pages go deeper into outputs and backends:
 

@@ -25,13 +25,13 @@ read across a row to see what moving a script to another renderer costs.*
 *A real capture from the 2026-12-05 showcase run (`valdrada_omni/showcase.py`, view 3, “25 m oblique”, 1280 × 720).
 The camera is 28 m above Amsterdam's centre line, looking down the avenue onto the intersection; a box truck, parked
 cars and pedestrians are visible, and the buildings are the exported tile content, not MetaHuman or Unreal output. This
-is the Omniverse renderer at its current coverage: a static 24-tile block.*
+is the Omniverse renderer in its default scene, a static 24-tile block; its opt-in whole-city mode loads the same kind of view anywhere in the five boroughs.*
 
 ## World and the map
 
 | Feature | What it does | Browser | Unreal 5 | Omniverse |
 |---|---|:---:|:---:|:---:|
-| [World and coverage](/features/world-and-coverage) | The compiled New York city around W 120th St: tiles, ground, buildings, streaming and where the world ends | ● | ● | ◐ |
+| [World and coverage](/features/world-and-coverage) | The compiled New York city around W 120th St: tiles, ground, buildings, streaming and where the world ends; on Omniverse the 24-tile block by default, the whole city with the opt-in `--stream` | ● | ● | ◐ |
 | [Map and routing](/features/map-and-routing) | Waypoints, lane poses, walk routes and geolocation queried from the loaded city | ● | ● | ● |
 | [Traffic](/features/traffic) | Background vehicles, ambient counts, autopilot and car-following on the loaded lanes | ● | ● | ◐ |
 | [Pedestrians](/features/pedestrians) | Walker banks and the pedestrian simulation: ambient crowds, API walkers, routes and manual control | ● | ● | ◐ |

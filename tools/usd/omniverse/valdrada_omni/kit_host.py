@@ -873,6 +873,9 @@ def parse_args(argv=None) -> argparse.Namespace:
     ap.add_argument("--stream-texture-budget", type=float, default=0.0,
                     help="--stream: share of GPU memory Kit's texture streaming may hold; 0 leaves Kit's value (default %(default)s). "
                          "Measured with 0.3: no change in the GPU growth over teleports (22.2 vs 21.8 GiB after four)")
+    ap.add_argument("--stream-ready-block", action="store_true",
+                    help="--stream: render.loaded counts only the tiles within one tile of each camera (and the far cells): "
+                         "world.wait_until_loaded returns when that block is in and the outer ring keeps loading behind it")
     ap.add_argument("--stream-table-recycle", type=int, default=stream_mod.TABLE_RECYCLE,
                     help="--stream: Kit's semantic uid table (omni.syntheticdata, 65,533 entries) is filled by every drawn prim and "
                          "never emptied by an unload; at this fill the render product is recreated, which empties it (~3 s). "
@@ -880,10 +883,10 @@ def parse_args(argv=None) -> argparse.Namespace:
                          "(default %(default)s)")
     ap.add_argument("--no-actors", action="store_true",
                     help="M0 behaviour: do not draw the core's vehicles or walkers (no pools, no Fabric writes)")
-    ap.add_argument("--stream-walkers", action="store_true",
-                    help="--stream draws no pedestrians unless this is given: the walker pool grows the GPU by ~12 GiB over a few "
-                         "teleports (23.2 GiB used after 6, then every capture fails with a CUDA error); without them it stays at "
-                         "7-12 GiB through 14 teleports")
+    ap.add_argument("--stream-walker-slots", type=int, default=240,
+                    help="--stream: the pedestrian pool's size, fixed (0: unbounded). Each slot is its own skinned mesh, ~11 MiB of GPU, and "
+                         "an unbounded pool filled the 24 GiB card in six teleports; at the cap a new walker re-binds a free slot (the "
+                         "nearest to the view first) and is not drawn when none is free (default %(default)s)")
     ap.add_argument("--no-walkers", action="store_true",
                     help="draw the vehicles but not the walkers (skips the WalkerPool and its skeleton writes)")
     ap.add_argument("--glass", action=argparse.BooleanOptionalAction, default=True,
@@ -936,6 +939,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     ap.add_argument("--pt-warmup", action="store_true",
                     help="render one path-traced frame at start: its shaders compile on the first one (minutes on a cold "
                          "cache) and the core waits 180 s for a capture; use it on a host that serves path-traced cameras")
+    ap.add_argument("--op-probe", action="store_true", help="TEMPORARY experiment")
     ap.add_argument("--dev-session", default=None, metavar="DIR",
                     help="persistent dev renderer: poll DIR for kit_session.py requests (reload the valdrada_omni code, "
                          "re-attach to another core) between messages; off by default (README_dev_session.md)")
@@ -944,8 +948,6 @@ def parse_args(argv=None) -> argparse.Namespace:
 
 def normalize_args(args: argparse.Namespace) -> argparse.Namespace:
     """rt_subframes is the quality tier's unless --subframes was given (a dev-session reload's flags go through here too)."""
-    if getattr(args, "stream", False) and not getattr(args, "stream_walkers", False):
-        args.no_walkers = True
     args.subframes_explicit = args.subframes is not None
     args.subframes = int(args.subframes) if args.subframes is not None else int(quality_settings(args.quality)["subframes"])
     return args
@@ -1019,7 +1021,8 @@ def build_stream(args, stage):
     config = stream_mod.StreamConfig(
         max_tiles=args.stream_max_tiles, max_buildings=args.stream_max_buildings, uid_budget=args.stream_uid_budget,
         max_loads=max(1, args.stream_loads), max_unloads=max(1, args.stream_unloads),
-        far_radius=max(0.0, args.stream_far_radius), far_hide_min_near=args.stream_far_hide_min_near)
+        far_radius=max(0.0, args.stream_far_radius), far_hide_min_near=args.stream_far_hide_min_near,
+        ready_block=bool(getattr(args, "stream_ready_block", False)))
     stream = stream_mod.TileStream(catalog, adapter, config, log=_log)
     _log(f"stream     : {len(catalog.near)} near tiles and {len(catalog.far)} far tiles "
          f"({len(catalog.far_cells)} far cells: " + ("a far cell hides exactly while its near tile is in" if catalog.far_cells
@@ -1094,7 +1097,11 @@ def build_host(args, simulation_app, stage, cs, aa_op):
                 skel_writer = FabricSkelWriter(stage, walker_dir, log=_log)
             else:
                 skel_writer = UsdSkelWriter(stage, walker_dir, log=_log)
-            walkers = WalkerPool(stage, skel_writer, log=_log, cull=cull)
+            stream_on = bool(getattr(args, "stream", False))
+            if stream_on:      # re-activating ~500 deactivated skinned prims after a teleport cost one 30-44 s app.update
+                (getattr(skel_writer, "usd", None) or skel_writer).deactivate_on_remove = False
+            walkers = WalkerPool(stage, skel_writer, log=_log, cull=cull,
+                                 max_slots=(args.stream_walker_slots or None) if stream_on else None)
         _log(f"walkers    : {args.writer} skeleton writer, root {walkers.root_path}, layers {walker_dir}; "
              f"cull frustum={cull.frustum} distance={cull.distance_m} m margin={cull.margin_m} m")
     elif not args.no_actors:
@@ -1260,6 +1267,12 @@ def main(argv=None) -> int:
             capturer.release_idle_tile_product()       # a tile product (up to 4096^2 + guides) must not outlive its captures
             if host.loads:
                 host.refresh_load(client)      # render.loaded while Kit is still compiling (rows 12/66)
+            if getattr(args, "op_probe", False) and not getattr(host, "_probed", False) and host.states >= 8 \
+                    and host.pending == 0 and host.pool is not None and host.pool.active_count > 150 \
+                    and not host.stream.has_work():
+                host._probed = True
+                from valdrada_omni import _op_probe
+                _op_probe.run(host, simulation_app, _log)
             if now - last_report >= 60.0:
                 last_report = now
                 first = capturer.first_capture_ms

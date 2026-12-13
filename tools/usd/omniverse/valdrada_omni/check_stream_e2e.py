@@ -411,10 +411,15 @@ def main(argv=None) -> int:
                     v["road_frac"] = float(np.mean(names == "road"))
                     v["depth_finite"] = float(np.mean(np.isfinite(depth) & (depth < 5000.0)))
                     v["rgb_std"] = float(rgb[..., :3].std())
+                    v["ped_px"] = int(np.sum(names == "pedestrian"))
+                    v["ped_rows"] = sum(1 for o in got["instance"].labels if o.class_name == "pedestrian")
                     got["rgb"].save_to_disk(str(out / f"{key}_{int(dyaw)}_rgb.png"))
                     got["semantic"].save_to_disk(str(out / f"{key}_{int(dyaw)}_semantic.png"))
                 views.append(v)
             result = judge(label, views)
+            ped_px, ped_rows = sum(v.get("ped_px", 0) for v in views), sum(v.get("ped_rows", 0) for v in views)
+            check(f"{label}: pedestrians drawn and labelled (semantic pixels, instance rows over the four views)", ped_px > 0 and ped_rows > 0,
+                  f"{ped_px} px, {ped_rows} rows")
             bld = building_phase(world, m, spatialtwin.Location(loc.x, loc.y, 0.0))
             ident = bld.get("under_camera") or bld.get("nearest")
             check(f"{label}: building metadata resolves (get_building_at / nearest within 200 m, centroid round trip)",

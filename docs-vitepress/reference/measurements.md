@@ -304,6 +304,38 @@ M0/Kit stage accounting, `out/usd/scene.usda`:
 | M1 vehicles | 200 measured ticks | not sampled per tick | not sampled | 816–832 slots, `stale=0`, `repaints=0` | README_M1.md |
 | M1 walkers | 220 ticks | 16,414.72 → 16,414.72 MiB (+0.00 %) | 8,938 → 9,002 MiB (+0.72 %) | 20–157 slots, active max 157 | README_M1_walkers.md |
 
+## Whole-city streaming (`--stream`)
+
+Kit (Isaac Sim 4.5), RTX 3090 24 GB, 1280 × 720, 2026-12-13. Evidence in `out/spikes/stream/` (gitignored):
+`e2e_run10_walkers_fixedpool.log` (final run, pedestrians on through a fixed pool of 240 slots), `e2e_v_noactors.log`,
+`probes_final3.log`, `stream_probes.json` and `compare/`; earlier runs with pedestrians off are `e2e_run7_2laps.log` and
+`e2e_run8_actors.log`. The block scene is the reference for everything else on this page; these rows are for the opt-in
+stream mode. The explanation and the limits are in [How the whole city loads in Omniverse](/explanation/omniverse-streaming).
+
+| Item | Value | Source |
+|---|---|---|
+| Places and teleports | seven places twice around, 14 consecutive teleports, every capture drawn, pedestrians drawn and labelled at every place | `e2e_run10_walkers_fixedpool.log` |
+| `wait_until_loaded` after a fresh teleport, actors drawn | 123.8 to 214.0 s over the 14 teleports | `e2e_run10_walkers_fixedpool.log` |
+| `wait_until_loaded` after a fresh teleport, no actors | 65.2 to 74.9 s (four places) | `e2e_v_noactors.log` |
+| Tiles in at the seven places (run 7) | 11 to 23 near, 41 to 64 far | `e2e_run7_2laps.log` |
+| Renderer RAM | 13.93 to 15.23 GiB | `e2e_run10_walkers_fixedpool.log` |
+| GPU memory | 10,217 MiB at the first place, 15,543 MiB after the 14 teleports (the second lap added 1.6 GiB) | `e2e_run10_walkers_fixedpool.log` |
+| Stage open | 5.9 s (nothing is loaded) | `e2e_run7_2laps.log` |
+| API vehicle 12 m ahead drawn | 14 of 14 | `e2e_run10_walkers_fixedpool.log` |
+| Two cameras in one tick (Lower Manhattan and Times Square) | both views city; 87.5 s | `e2e_run10_walkers_fixedpool.log` |
+| Night at Times Square | tiles reload as `_night`; frame changes (mean 47 → 88), still city | `e2e_run10_walkers_fixedpool.log` |
+| Depth error at about 31 km from the origin (M7) | 0.0014, 0.0004 and 0.0009 m mean over three poses | `probes_final3.log` |
+| Streamed against the static block at Harlem (M6) | class agreement 99.99 to 100 % on four poses, depth difference 0.000 m; colour difference 0.00, 0.00, 2.23, 2.40 /255 against a 1.4 bar | `stream_probes.json` |
+| Streamed against the static block, four views (compare run) | classes 98.9 to 100 %, depth within 0.045 m | `compare/compare.json` |
+| RAM and GPU per tile (M5) | 0.004 to 0.006 GiB RAM, 0.015 to 0.017 GiB GPU | `stream_probes.json` |
+| 1,000-tick leak probe, 25 tiles in (M8) | RSS +0.86 %, GPU +1.29 % (bars +1 % and +1.5 %): passes | `probes_final3.log` |
+| Stall per tile batch (M3) | up to 0.74 s a batch; a ring of 21 tiles in 58.4 s (54.2 s with the layers opened ahead) against bars of 0.5 s and 30 s | `stream_probes.json` |
+| Time to a drawn tile (M4) | 18.6 s against a 5 s bar | `stream_probes.json` |
+| Uid table (M2) | 12,299 empty, 26,667 after the first ring, unchanged after it unloaded, 13,462 in a new product; one recycle in three A↔B cycles, 0 failed captures | `stream_probes.json` |
+
+Pedestrians were off in runs 7 and 8. With an unbounded pool the GPU reached 23.2 GiB after six teleports and captures
+failed; the pool is now fixed at 240 slots (`--stream-walker-slots`).
+
 ## Rendering quality and segmentation (S2)
 
 One tile `2_-6`, two 1280 × 720 cameras, five authoring layouts; reference masks from layout D (plain references) and a

@@ -231,6 +231,7 @@ class StreamConfig:
     max_buildings: int = MAX_BUILDINGS
     uid_budget: int | None = None          # None: the catalog's, else UID_BUDGET
     max_loads: int = MAX_LOADS
+    ready_block: bool = False              # pending counts only the cameras' 3x3 blocks: wait_until_loaded returns with them in, the outer ring follows
     far_loads: int = FAR_LOADS             # far tiles in per chunk when no near tile loads in it (they cost ~0.2 s each, a chunk's update ~2 s)
     max_unloads: int = MAX_UNLOADS
     far_hide_min_near: int = 1             # 0: never hide a far cell (overlap)
@@ -448,7 +449,7 @@ class TileStream:
         """What is still to come in (the `levels_pending` / `cells_pending` of render.loaded)."""
         plan = self._plan()
         near_in = {k for k in plan.order if k in self.resident and self.resident[k] == self.night}
-        wait = [k for k in plan.order if k not in near_in]
+        wait = [k for k in plan.order if k not in near_in and (not self.cfg.ready_block or k in plan.protected)]
         far_wait = [f for f in plan.far_order if f not in self.far_resident]
         hidden = self._hidden_far(self.resident)
         want_hidden = self._desired_hidden(self.resident)

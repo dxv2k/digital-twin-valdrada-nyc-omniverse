@@ -133,8 +133,13 @@ where each one stops.
 
 Four hard limits are worth stating before the detail:
 
-1. **The Omniverse MVP is one static block.** There is no cell or chunk streaming: the stage is the 24 near tiles plus
-   the far ring, and a camera outside the block sees only the far skyline.
+1. **The default Omniverse scene is one static block, and the whole city is a separate export.** There is no cell or
+   chunk streaming: the default stage is the 24 near tiles plus the far ring, and a camera outside the block sees only
+   the far skyline. The whole city is exported by `city_full_to_usd.py` into `out/usd_full/` (3,532 near tiles and 261
+   far tiles, one payload per tile, far tiles split into 4,176 cells of 512 m, class-only labels on static scenery, 10.1
+   GB) and loaded as tile payloads by the opt-in `--stream` mode; see
+   [How the whole city loads in Omniverse](/explanation/omniverse-streaming) and
+   [Export the city to USD](/how-to/export-usd#_9-export-the-whole-city-optional).
 2. **Signals are state, not lenses.** The recorded export draws one sphere per signalised junction and approach axis
    (the core exposes the phase clock, not head geometry); the live client parses the signal bytes but does not light
    lenses. Traffic signal meshes in the street-furniture layers are point instances, not stateful heads.
@@ -144,7 +149,9 @@ Four hard limits are worth stating before the detail:
 4. **The environment is a runtime layer, not a second export.** Since M3 the live client applies the core's four
    presets: it repositions the sun, swaps one of four clamped EXRs, aligns the dome, sets the base exposure, meters each
    camera, and drives lit windows, 64 street lamps and 12 vehicle beams from `env.night`. The stage itself is not
-   rebuilt, rain is parsed and not drawn, and the base materials stay the static export's.
+   rebuilt, rain is parsed and not drawn, and the base materials stay the static export's. The whole-city export is the
+   one place where night is also a file: each tile payload has a `_night` composite with the emission baked in, which
+   the stream mode swaps in when the weather turns to night.
 
 ## How a conversion is checked
 

@@ -23,7 +23,7 @@ flowchart LR
 Three processes, one TCP port (default 2000). The core listens on it. Your script and the renderer are both clients of
 that port: the script asks for a camera, the core hands the renderer the camera pose and the live actors, the renderer
 sends the pixels back. **Your script never talks to Omniverse, and the renderer needs no port of its own.** The renderer
-attaches last, because Kit opens the whole city stage first; until then the core is up and a camera has nobody to
+attaches last, because Kit opens the whole stage first (the 24-tile block, or nothing with `--stream`); until then the core is up and a camera has nobody to
 answer it.
 
 ## 0. One-time setup
@@ -243,7 +243,7 @@ Flags of `run_omniverse.py`:
 | `--no-actors` | no vehicles or walkers; needs only the scene export |
 | `--attach` | start only the renderer, against a core already running on the port |
 | `--seed N` | the core's random seed (default 1) |
-| `--stream` | whole city, opt-in and in verification on Kit (the 24-tile block stays the default and the verified scene): open `out/usd_full/scene_full.usda` with no tile loaded; the renderer loads and unloads tiles round the cameras. Needs the complete whole-city export ([Get the whole-city USD export](/how-to/get-the-whole-city-usd)) |
+| `--stream` | whole city, opt-in and newer than the block scene, which stays the default and the parity reference: open `out/usd_full/scene_full.usda` with no tile loaded; the renderer loads and unloads tiles round the cameras. Needs the complete whole-city export ([Get the whole-city USD export](/how-to/get-the-whole-city-usd)); see [the whole-city run](#the-whole-city-run) |
 | `--start-lat`, `--start-lon` | where the core starts (default W 120th St & Amsterdam Ave); with `--stream` anywhere in the city |
 | `--timeout S` | seconds to wait for the renderer (default 1800); the processes keep running |
 | `--force` | skip the GPU-memory check |
@@ -271,6 +271,34 @@ The Unreal renderer attaches to the same port, and the same script runs unchange
 Starting the container accepts NVIDIA's Omniverse licence agreement for you (`OMNI_KIT_ACCEPT_EULA=YES`). The launcher
 refuses to start when the GPU has under 8 GiB free; a capture needs more: on the 24 GiB RTX 3090 the render product alone
 used 10.3 GiB at 1920×1080 and 12.4 GiB at 3840×2160, and a 6144×6144 one ran the GPU out of memory.
+
+## The whole city run
+
+The default run opens the 24-tile Harlem block. To cover the rest of the city, start the stack in stream mode, with the
+complete whole-city export (`--set full`, checked with `--set full --check`) and, for building lookups outside the block,
+the city-wide building metadata ([Get the whole-city USD export](/how-to/get-the-whole-city-usd)):
+
+```bash
+python3 tools/usd/omniverse/run_omniverse.py --stream --start-lat 40.758 --start-lon -73.9855   # core at Times Square
+```
+
+`--start-lat` and `--start-lon` are refused when the core is already running (it cannot be moved), and a running
+renderer container started with the other `--stream` setting is refused as well; `--stop` first. In stream mode the
+script is the one of step 2, with these differences:
+
+- The stage opens in seconds because nothing is loaded, and the cold start to `renderer: ready` is about 8 minutes
+  (the owner's measurement on Kit; the block scene's 9 to 13 minutes in the table above is a different stage).
+- Move the spectator and call `world.wait_until_loaded(timeout=300.0)`: a fresh teleport took 124 to 214 s with actors drawn
+  and 65 to 75 s without in the measured runs, and a nearby move about 30 s; `-- --stream-ready-block` returns once the 3 × 3 tiles round
+  each camera are in. A capture also waits, up to 60 s (`--stream-gate-s`), for the 3 × 3 tiles
+  round its camera.
+- Pedestrians are on, through a fixed pool of 240 slots (`--stream-walker-slots`; 0 is unbounded, which filled the GPU
+  after about six teleports). At the cap a new walker takes another walker's slot or is not drawn. `-- --no-walkers`
+  turns them off.
+- Static scenery has class labels only; ask `get_building_at` or `get_buildings` for a building's identity.
+- Renderer RAM is 14 to 15 GiB and the GPU 10 to 15.5 GiB over 14 teleports at 1280 × 720, with pedestrians on.
+
+What it does and how it was measured: [How the whole city loads in Omniverse](/explanation/omniverse-streaming).
 
 ## Without the launcher
 

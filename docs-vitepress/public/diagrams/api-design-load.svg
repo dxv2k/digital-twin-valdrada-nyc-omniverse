@@ -54,5 +54,5 @@
 <text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="533" font-size="13" fill="#1f2328">the 24-tile stage is already open; render.load is logged</text>
 <text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="551" font-size="13" fill="#1f2328">answers pending 0 and resident {tiles, cells, chunks}</text>
 <text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="569" font-size="13" fill="#1f2328">wait returns truthfully for pending, but cannot reflect texture,</text>
-<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="587" font-size="13" fill="#1f2328">PSO or MDL compilation; no new geography loads (M4)</text>
+<text font-family="DejaVu Sans, Helvetica, Arial, sans-serif" x="608" y="587" font-size="13" fill="#1f2328">PSO or MDL compilation; block scene loads no new geography</text>
 </svg>

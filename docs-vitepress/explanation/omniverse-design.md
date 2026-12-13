@@ -93,17 +93,26 @@ compared bitwise.
 ## Content: tiles before cells
 
 The protocol's streaming units are 128 m cells and L4–L6 chunks, and Unreal uses them. The Omniverse client uses the
-512 m tile export instead: the 24-tile Harlem block arranged as a 5 × 5 ring around W 120th St and Amsterdam Ave, less
-the corner tile that is not in the compiled city. The cell cache that feeds cells and chunks is absent on the build
+512 m tile export instead. Its first scene was the 24-tile Harlem block, a 5 × 5 ring around W 120th St and Amsterdam
+Ave less the corner tile that is not in the compiled city, and that block is still the default scene and the reference
+for the parity gates. The cell cache that feeds cells and chunks is absent on the build
 machine, so every load set would be empty; a cell package is glTF with meshopt, per-vertex material ids and
 `EXT_mesh_gpu_instancing`, so a glTF-to-USD converter would be a project of its own; and the hub's `render.load` does
-not emit the `tiles` array the protocol describes, so the client resolves the load set to the static stage it already
-has and answers `pending: 0` honestly for that stage. Adding `tiles` to the hub is an additive change for M4.
+not emit the `tiles` array the protocol describes, so the block client resolves the load set to the static stage it
+already has and answers `pending: 0` honestly for that stage.
 
-The trade-off is coverage, not correctness: a camera outside the block sees the far ring and nothing near. A whole-city
-stage is not attempted: about 1.09 million buildings, 3,532 near tiles and 261 far tiles, an estimated ~38 GB of
-`.usda` text (~15 GB as `.usdc`) plus ~7 GB of props, ~29 h of serial conversion, and NVIDIA's own city pipeline caps a
-scene at 100 km². The client keeps a ring of 3 × 3 to 5 × 5 tiles per camera and treats districts as future work.
+The block's trade-off was coverage, not correctness: a camera outside it sees the far ring and nothing near. The
+owner later reversed the decision to leave the rest of the city out (2026-12-13), and the whole city is now an opt-in
+second mode. It keeps the tile unit: 3,532 near tiles and 261 far tiles (about 1.09 million buildings, 925.9 km²) exported
+once to `out/usd_full/`, one payload per tile, far tiles split into 512 m cells. The hub still does not emit `tiles`;
+instead a renderer that asks for it (`load_cameras` in its hello) receives the cameras' positions in `render.load`
+and rings tiles round them itself, with the core's own simulation-ring radii, so the hub's message for every other renderer is
+unchanged. The earlier reason given for not attempting this, an estimate of ~38 GB of text, ~29 h of conversion and an
+NVIDIA cap of 100 km², was wrong on its last point: 100 km² is the bounding-box limit of NVIDIA's Aerial Omniverse
+Digital Twin GIS pipeline, not a Kit, RTX or USD limit. What forces streaming is residency: by a rough estimate
+from the measured cost of the block, holding every tile at once would need on the order of a terabyte of host RAM.
+Districts exist as well, as 149 stages of 10 to 36 tiles each, small enough for the label limit by design. The mechanism, the measurements and
+the limits are in [How the whole city loads in Omniverse](/explanation/omniverse-streaming).
 
 ## State to USD: pools, not prims per actor
 
@@ -215,9 +224,12 @@ stage drops to 47,368 instances. The host reserves 4,096 uids for actors, so it 
 walker roots add roughly 800 and 534 instances in the measured runs. The exported layers on disk are untouched; only
 the session layer changes.
 
-Whole-city labelling inherits the limit: a labelled instance per building and prop does not fit one stage's uid table
-and needs a stage split, merged clutter meshes or a wider table. Today's answer is a 24-tile block with rooftop clutter
-unlabelled, stated rather than hidden.
+Whole-city labelling inherits the limit: a labelled instance per building and prop does not fit one stage's uid table.
+The whole-city export took the merged answer: static scenery carries class labels only, one carrier per class per tile
+(`--label-policy class`), and the stream mode budgets the resident tiles against the table and recreates the render
+product, which empties it, at 44,000 entries (about 3 s), because unloading a tile returns no entries. The 24-tile
+block still uses the release described above, with rooftop clutter unlabelled, stated rather than hidden. How the table
+is handled while tiles come and go is in [How the whole city loads in Omniverse](/explanation/omniverse-streaming#what-the-renderer-does-with-the-set).
 
 ## Ground classes: release and let the core fill
 

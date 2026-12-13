@@ -366,7 +366,7 @@ status vocabulary and the evidence come from `docs/specs/omniverse-ue5-parity.md
 ![Side-by-side comparison of the Unreal 5 plugin and the Omniverse Kit client, row by row, with parity status](/diagrams/omni-vs-ue5.svg)
 
 *What to notice: the link, state decode and tick lifecycle are at parity; the capture model is deliberately different;
-the large gaps are streaming and coverage, plus the environment residuals, not the transport. The status vocabulary is the parity spec's:
+the large gaps are coverage (the whole city is opt-in and newer on Omniverse) and the environment residuals, not the transport. The status vocabulary is the parity spec's:
 PARITY, PARTIAL, MISSING, DIFFERENT-BY-DESIGN, UNKNOWN.*
 
 The protocol seam is genuinely shared. Both clients parse the same framing, answer `render.hello` with their served
@@ -396,9 +396,13 @@ golden and dusk was fitted on one checked view, so the look is credible rather t
 `world.set_weather(time_of_day=...)` changes the image and the capture's timing block reports the exposure state.
 
 Coverage is DIFFERENT-BY-DESIGN at the product level. Unreal streams 128 m cells and L4–L6 chunks and can follow a
-route across the five boroughs; Omniverse opens one static 24-tile block and a fixed far ring, and answers `render.load`
-with `pending: 0`. A camera outside the block sees the far ring and nothing near. M4 is not built, and a whole-city
-labelled stage does not fit the UID table without a stage split or merged clutter.
+route across the five boroughs. Omniverse's default scene opens one static 24-tile block and a fixed far ring, and
+answers `render.load` with `pending: 0`; a camera outside the block sees the far ring and nothing near. Since 2026-12-13
+it also has an opt-in whole-city mode (`run_omniverse.py --stream`): it loads and unloads 512 m tile payloads of the
+whole-city USD export around every camera, tiles rather than cells and chunks, and reports a real `pending`. It was
+driven across seven places in all five boroughs; a fresh teleport takes minutes (124 to 214 s with actors drawn),
+and static scenery has class labels only ([How the whole city loads in Omniverse](/explanation/omniverse-streaming)).
+The block remains the scene the parity gates were measured on.
 
 Walkers are DIFFERENT-BY-DESIGN for a legal reason. Unreal's default `--pedestrians photoreal` crowd is the peds24
 bank, whose MetaHuman-derived terms forbid building or enhancing a dataset. The Omniverse client draws Rocketbox
@@ -421,16 +425,16 @@ can over-estimate a car's box over the street or under-estimate a shape with hol
 
 ## What this architecture is good for
 
-It is a block-scale synthetic-data renderer with a clean protocol seam. It can draw the core's vehicles and walkers at
+It is a block-scale synthetic-data renderer, with an opt-in whole-city mode, and a clean protocol seam. It can draw the core's vehicles and walkers at
 the poses the core sent, answer RGB, depth, semantic, instance and labels from one frame, keep a steady tick around
 180–220 ms for a close camera, and run headless in a container with no display and no Unreal install. It gives the
 project a second implementation of `valdrada.render/0` and a USD-native path into NVIDIA's renderer, Fabric and
 synthetic-data tooling.
 
-It is not a city-scale renderer, a weather simulator, a path tracer or a multi-group production renderer yet. The
-block is fixed, the environment is a fitted four-preset set with no rain or dynamic sky, two full-rate products do not share a render, the semantic UID table
+It is not yet a production city-scale renderer, a weather simulator, a path tracer or a multi-group production renderer. The
+default scene is still the fixed block; the whole city is an opt-in mode that was measured at seven places but is newer and takes minutes per teleport; the environment is a fitted four-preset set with no rain or dynamic sky, two full-rate products do not share a render, the semantic UID table
 caps labelled instances, and a cold PSO/MDL cache can cost minutes. Those are milestone and product decisions, not
-mysteries: M4 is streaming, M5 is hardening, M6 is options; the definitions are section 8.2 of
+mysteries: M4 is streaming (built, opt-in), M5 is hardening, M6 is options; the definitions are section 8.2 of
 `docs/specs/omniverse-renderer-proposal.md`. The design reasons are in
 [Why the Omniverse backend is built this way](/explanation/omniverse-design); the measured status and the open risks
 are in [Omniverse status and open risks](/explanation/omniverse-status-and-risks); the exact numbers are collected in

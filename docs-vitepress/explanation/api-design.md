@@ -341,10 +341,12 @@ timeout.
 
 The backends mean different things by "loaded". Unreal streams cells, chunks, levels and landmarks, counts pending
 levels, cell tables, PSOs and shader jobs, and reports a resident block detailed enough to tell what is still compiling.
-The Omniverse client logs the load set and answers `pending: 0` because its 24-tile stage is already open; its resident
-block names the static stage. `wait_until_loaded` therefore returns truthfully in both cases, but on Omniverse it cannot
-reflect texture, PSO or MDL compilation, and no new geography loads; that is M4 work, and
-[API behaviour per backend](/reference/api-per-backend) keeps the row current.
+The Omniverse client's default scene is a 24-tile stage that is already open: it logs the load set and answers Kit's
+file and streaming count as `pending` (0 once the files are in), and its resident block names the static stage. In
+the opt-in whole-city mode (`--stream`) it also counts the tiles it still has to load or hide, so `wait_until_loaded`
+returns when the ring round every camera is in; that takes minutes for a fresh teleport (124 to 214 s with actors drawn in the measured run). In both modes it cannot
+reflect texture, PSO or MDL compilation, and the block scene loads no new geography. [API behaviour per backend](/reference/api-per-backend)
+keeps the row current, and [How the whole city loads in Omniverse](/explanation/omniverse-streaming) has the stream mode.
 
 ### start_take and stop_take
 

@@ -129,6 +129,9 @@ stage, attaches to the core as a renderer client and serves captures.
 | `--stream-gate-s` | `float` | `60` | `--stream`: longest a capture waits for its camera's tiles |
 | `--no-actors` | flag | off | M0 behaviour: draw no vehicles or walkers, no pools or Fabric writes |
 | `--no-walkers` | flag | off | Draw vehicles but not walkers; skips the walker pool |
+| `--stream-walker-slots` | `int` | `240` | `--stream`: the pedestrian pool's size, fixed (0: unbounded). Each slot is its own skinned mesh, about 11 MiB of GPU; an unbounded pool filled the 24 GiB card in six teleports (23.2 GiB, then captures failed with a CUDA error). At the cap a new walker re-binds a free slot (the nearest to the view first) and is not drawn when none is free. Pedestrians are on by default; `--no-walkers` turns them off |
+| `--stream-ready-block` | flag | off | `--stream`: `render.loaded` counts only the tiles within one tile of each camera (and the far cells), so `world.wait_until_loaded` returns when that block is in and the outer ring keeps loading behind it |
+| `--stream-texture-budget` | `float` | `0` | `--stream`: share of GPU memory Kit's texture streaming may hold (`/rtx-transient/resourcemanager/texturestreaming/memoryBudget`); 0 leaves Kit's value. Measured with 0.3: no change in the GPU growth over teleports (22.2 against 21.8 GiB after four, from the flag's own help text) |
 | `--glass` / `--no-glass` | flag | on | Bind the vehicles' glass to Unreal's opaque dark glossy material; `--no-glass` keeps the prototypes' own translucent glass (the A/B control) |
 | `--writer` | `fabric`\|`usd` | `fabric` | Pose writer when actors are drawn |
 | `--renderer-ground-labels` | flag | off | Keep the renderer's own ground classes and tell the core not to fill; also `$VALDADA_RENDERER_GROUND_LABELS` |

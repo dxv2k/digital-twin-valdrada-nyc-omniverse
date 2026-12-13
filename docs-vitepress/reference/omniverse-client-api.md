@@ -167,7 +167,7 @@ forever while `start()` is active. Pending ids are not cleared by a disconnect; 
 |---|---|---|
 | `frame` | `int = 0` | frame the load set was built at |
 | `seq` | `int \| None = None` | load-set sequence; `render.loaded` must echo it or the core ignores the answer |
-| `centre` | `tuple = ()` | streaming centre, metres |
+| `centre` | `tuple = ()` | the first camera's position, metres |
 | `tier` | `str \| None` | tier name |
 | `cells` | `list[str]` | resident cells |
 | `cells_missing` | `list[str]` | cells the core could not bake |
@@ -175,6 +175,7 @@ forever while `start()` is active. Pending ids are not cleared by a disconnect; 
 | `fading` | `list` | `[chunk, opacity, ttl]` rows |
 | `landmarks` | `list` | landmark rows |
 | `tiles` | `list[str]` | near-ring tiles |
+| `cameras` | `list[tuple[float, float]]` | x and z of every camera of the load set, metres; present only when the hello sent `load_cameras` (`--stream`), else empty |
 | `raw` | `dict` | the original params, excluded from `repr`/comparison |
 
 ### `StateEvent`
@@ -472,6 +473,9 @@ request's `camera.fov_y_deg`. An output outside `OUT_FORMAT` produces `error_res
 | `tier` | `"high"` | hello tier |
 | `amodal` | `True` | hello amodal flag; capture-side amodal is `Capturer.amodal_enabled` |
 | `log` | `None` | sink; default prints with `flush=True` |
+| `gpu` | `None` | the hello's `gpu`: the name of the GPU Kit renders on (omitted when `None`) |
+| `load_cameras` | `False` | the hello's `load_cameras`: every `render.load` also carries the cameras' x and z (`LoadSet.cameras`); `kit_host.py --stream` sets it |
+| `coalesce_states` | `False` | `pump()` hands the `on_state` handler one state per run of queued states (every state still updates the table); `--stream` turns it on, because while `world.wait_until_loaded` waits the core sends a state every 100 ms and the tile chunks run between pump calls |
 
 | Handler | Signature | Return | Called on |
 |---|---|---|---|
@@ -942,13 +946,18 @@ It writes `out/usd/night/lamps.json` (2,728 heads) and logs `night : <n> lamp he
 | `status_fn` | `None` | Kit's load-status probe (`kit_load_status` in the host, zeros in host checks) |
 | `stage_levels` | `None` | the stage's tile-prim count underneath, for `resident.levels` |
 | `streaming_grace_s` | `2.0` | how long a capture's streaming-busy flag counts as `compiling` |
+| `stream`, `stream_update` | `None` | the `TileStream` of `--stream` and the `app.update` to pump between its chunks; `None` is the static block scene |
+| `stream_gate_s` | `60.0` | longest a capture waits in `stream_gate`, seconds |
+| `stream_table_recycle` | `0` | recreate the render product at this fill of Kit's semantic uid table; 0 never |
 
 | Method | Signature | Returns | Meaning |
 |---|---|---|---|
 | `on_hello` | `(hello)` | `None` | replaces the capturer's class table and sky id, `pool.set_kinds`, `walkers.set_variants`, `labels.configure`; stores `hello.view` and `hello.train_kinds` and logs them |
 | `on_load` | `(load)` | `dict` | `{"pending": compiling, "resident": {tiles, levels, cells, chunks, levels_pending, cells_pending, compiling, [status]}}` from Kit's asset/streaming status |
-| `load_report` | `(load)` | `(int, dict)` | the same answer without the logging; `compiling` = files loading + a capture's fresh streaming |
+| `load_report` | `(load)` | `(int, dict)` | the same answer without the logging; `compiling` = files loading + a capture's fresh streaming. With a stream: `pending` = `compiling` + the tiles and far cells still to load or hide (+1 for a short settling window after a toggle), and `resident` also carries `far`, `night`, `buildings`, `uids` |
 | `refresh_load` | `(client, min_interval=1.0)` | `bool` | re-sends `render.loaded` while `pending` holds (one report per interval) and at once when it reaches 0 |
+| `stream_step` | `()` | `bool` | with a stream: one chunk of tile work (at most `--stream-loads` payloads in and `--stream-unloads` out, one `LoadAndUnload`); `True` when payloads were toggled, and the caller then pumps one `app.update()`. Recreates the render product first when the uid table is at `stream_table_recycle` entries |
+| `stream_gate` | `(request)` | `float` | with a stream: pins the capture's camera and runs chunks, an `app.update()` between them, until the 3 × 3 tiles round it are in or `stream_gate_s` has passed; returns the milliseconds waited |
 | `on_state` | `(table)` | `None` | with a pool, inside one `Usd.EditContext`: `pool.on_state(table)` then `walkers.on_state(table)`; outside it: `writer.sync()`, `walkers.writer.sync()`; without a pool it only records counts. Logs and sets `_labels_dirty` |
 | `on_capture` | `(request)` | `CaptureReply` | `_on_capture`, with a full traceback logged before re-raising |
 | `on_error` | `(err)` | `None` | logs the core error |
@@ -1545,7 +1554,7 @@ marks the decided gaps: amodal fields on a default host and rain (parsed, not dr
 | 34 | large captures | 4000×2200 and 8192×8192 (tiled) semantic captures deliver a plane of the requested size with no error row next to an rgb camera in another group, the tick raises nothing and the renderer stays healthy |
 | 35 | `needs_renderer` (no renderer attached) | on the `--no-renderer-port` core, `sensor.listen()` raises `needs_renderer` |
 | 36 | asynchronous mode | `tick()` raises `not_synchronous`; the core free-runs and delivers frames on its own clock |
-| 37 | `wait_until_loaded` outside the stage block | returns loaded, with the static block's far ring only |
+| 37 | `wait_until_loaded` outside the stage block | block scene: returns loaded, with the static block's far ring only (with `--stream` the ring is loaded instead) |
 
 Harness functions in `conformance_api.py`:
 

@@ -51,8 +51,8 @@ tools/usd/omniverse/run_omniverse.py            # prints the one address your sc
 Before the first run, build the USD export (about 15 minutes) and the renderer image `valdrada-omniverse:4.5.0` (about
 13 minutes, 17.8 GB); the commands are in step 0 of [Connect Python to the Omniverse
 renderer](/how-to/run-omniverse-renderer#_0-one-time-setup). The launcher needs Docker with the NVIDIA runtime, the image
-and the exports, checks them and says what is missing. The first start takes 9 to 13 minutes (Kit opens the whole city).
-The full path, with every flag, is in that page; stop it with `tools/usd/omniverse/run_omniverse.py --stop`.
+and the exports, checks them and says what is missing. The first start takes 9 to 13 minutes (Kit opens the 24-tile stage).
+The full path, with every flag, is in that page, including the opt-in whole-city mode (`--stream`); stop it with `tools/usd/omniverse/run_omniverse.py --stop`.
 
 ### Windows release
 

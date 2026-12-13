@@ -55,7 +55,7 @@
     <text x="740" y="356" fill="#1a7f37">●</text><text x="856" y="356" fill="#bf8700">◐</text><text x="950" y="356" fill="#bf8700">◐</text>
   </g>
   <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">
-    <text x="1000" y="186">24-tile static block only</text>
+    <text x="1000" y="186">24-tile block; opt-in city</text>
     <text x="1000" y="220">core-side on every client</text>
     <text x="1000" y="254">no trains; rigid buses</text>
     <text x="1000" y="288">Rocketbox bodies only</text>

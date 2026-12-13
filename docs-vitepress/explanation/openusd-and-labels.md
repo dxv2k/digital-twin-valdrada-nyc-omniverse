@@ -258,11 +258,13 @@ surface. That is 1,523 labels (road 1,452, terrain 24, grass 24, sidewalk 23) an
 
 The actor pools then add their budgeted 1,000 uids, one labelled root per live vehicle or walker. The resulting stage is
 46,845 uids, 18,688 below the hard cap and 13,155 below the 60,000 design target. The stage fits; the *city* does not.
-The same arithmetic at 37 resident tiles is 62,622 uids at the mean and 96,316 at p95, so the streaming ring cannot
-hold the current per-instance static labels. The census's strategies are the answer: merge each class's static
+The same arithmetic at 37 resident tiles is 62,622 uids at the mean and 96,316 at p95, so a streaming ring cannot
+hold the block's per-instance static labels. The census's strategies are the answer: merge each class's static
 instances into one carrier per tile (457 uids for this block), keep per-actor ids for the pools, or replace the
-annotator with a class-id texture/AOV. The first is the current recommendation; the third is the only whole-city
-answer but has no implementation in this pipeline.
+annotator with a class-id texture/AOV. The first is the current recommendation, and the whole-city export took it:
+static scenery carries class labels only, one carrier per class per tile. A render-product recycle at 44,000 table
+entries handles the entries that tile unloads do not give back
+([How the whole city loads in Omniverse](/explanation/omniverse-streaming)). The third is not implemented in this pipeline.
 
 This is an owner decision, not a free win. Class-only static scenery means this pipeline can never serve the Python
 API's documented per-instance rows for trees, street furniture and buildings, even though the browser client can and

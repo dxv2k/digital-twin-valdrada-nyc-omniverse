@@ -6,7 +6,7 @@ kind: how-to
 # How to get the whole-city USD export
 
 Goal: the OpenUSD export of all 3,532 near tiles and 261 far tiles on your machine, or just one district of it, verified
-against a manifest, and a first look at it in Isaac Sim. The set is **public**, **10.1 GB** (31,070 files, 10,136,758,750
+against a manifest, and a first look at it in Isaac Sim. The set is **public**, **10.1 GB** (31,068 files, 10,136,199,152
 bytes) and lives on Hugging Face only, as `visionq-anon-2026/valdrada-nyc-usd-full`; the Google Drive folder holds the
 24-tile block zip, not this set. For the block (1.49 GB, the default and the verified scene of the renderer) see [Get the
 prebuilt USD assets](/how-to/get-the-usd-assets).
@@ -15,7 +15,7 @@ prebuilt USD assets](/how-to/get-the-usd-assets).
 
 - You want to look at, or render, a part of the city outside the Harlem block: pick the district that holds it and fetch
   only that (about 0.2 to 0.6 GB).
-- You want the whole city on disk, for the master stage or for the streaming renderer (below).
+- You want the whole city on disk, for the master stage or for the [streaming renderer](#streaming-renderer).
 - You do **not** need it for the browser client, the core or the Python API on their own, nor for the default Omniverse
   renderer run, which opens the block.
 
@@ -27,7 +27,7 @@ Sizes are from `MANIFEST.json` (MB = 10^6 bytes).
 |---|---:|---:|---|
 | top level | 5 | 3.6 MB | `scene_full.usda` and `scene_full_night.usda` (the master stages), `districts.json`, `far_cells.json`, `README.md` (the dataset card) |
 | `LICENSES/` | 3 | 31.8 KB | the attributions and licence texts that travel with the files |
-| `districts/` | 300 | 4.9 MB | 150 district stages, each in a day and a `_night` version, at most 36 tiles each |
+| `districts/` | 298 | 4.9 MB | 149 district stages of 10 to 36 tiles, each in a day and a `_night` version |
 | `tiles/` | 7,064 | 2.9 MB | one small stage per near tile (day and `_night`) that composes its layers |
 | `city/` | 3,532 | 8.3 GB | per tile: buildings, roads, ground |
 | `trees/` | 3,573 | 111.5 MB | per tile: tree instancers; the shared tree models and textures |
@@ -38,7 +38,9 @@ Sizes are from `MANIFEST.json` (MB = 10^6 bytes).
 | `textures/`, `sky/` | 808 | 141.5 MB | shared tile textures and the sky EXRs |
 | `models/`, `vehicles/`, `walkers/`, `sim/` | 929 | 867.7 MB | vehicle and pedestrian layers and the recorded traffic take, shared by all tiles |
 
-Every near tile is one payload at its world origin. The layout, the label limits (class-only labels, 65,533 uids per
+Every near tile is one payload at its world origin (city, trees and furniture, plus a `_night` variant), and every far
+tile is one payload; `far_cells.json` maps each of the 4,176 cells of 512 m that the far tiles are split into to its
+far tile, so a far cell can be hidden while its near tile is loaded. The layout, the label limits (class-only labels, 65,533 uids per
 stage) and the exporter are in [Export the city to USD](/how-to/export-usd#_9-export-the-whole-city-optional).
 `districts.json` lists each district's tiles, bounds in metres and lat/lon, building count and stage paths. Borough and
 area names are assigned from each district's centre to the nearest anchor, so they are approximate.
@@ -110,7 +112,7 @@ python3 tools/usd/fetch_usd.py --set full --check --district manhattan_010 # one
 A good run of the first ends with this line and exit code 0:
 
 ```text
-/path/to/valdrada/out/usd_full: 31070/31070 files, 10,136,758,750/10,136,758,750 bytes (sizes checked): OK
+/path/to/valdrada/out/usd_full: 31068/31068 files, 10,136,199,152/10,136,199,152 bytes (sizes checked): OK
 ```
 
 It fails, listing the paths, if `scene_full.usda` (the entry stage) is missing or a listed file is missing, has another
@@ -139,15 +141,19 @@ omni.usd.get_context().open_stage("out/usd_full/scene_full.usda", omni.usd.UsdCo
 # plain pxr: Usd.Stage.Open(path, Usd.Stage.LoadNone), then stage.Load("/World/Tiles/Tn1_1")
 ```
 
-Loading everything at once is not meant to work: that is why the districts exist. A tile prim is named `T` plus its key
+Loading everything at once is not meant to work: that is why the districts exist and why the streaming renderer keeps a
+ring. A tile prim is named `T` plus its key
 with `-` written `n` (`-1_1` is `Tn1_1`); `districts.json` has the keys of each district.
 
-## Streaming renderer (in verification)
+## Streaming renderer
 
 `run_omniverse.py --stream` opens `out/usd_full/scene_full.usda` with no tile loaded and loads and unloads tile payloads
-round the cameras, so a camera can start anywhere in the city. It is opt-in, **in verification on Kit** and not yet a
-verified path; this page makes no performance claim for it. The block scene stays the default and the verified one. What
-it needs:
+round the cameras, so a camera can start anywhere in the city. It is opt-in and newer than the block scene, which stays
+the default and the reference for the parity gates. On Kit (Isaac Sim 4.5, RTX 3090, 1280 × 720, 2026-12-13) it was
+driven twice around seven places in all five boroughs, 14 consecutive teleports with every capture drawn; a fresh
+teleport took 124 to 214 s with actors drawn (65 to 75 s without) and the renderer used 13.9 to 15.2 GiB of RAM and 10.2 to 15.5 GiB of GPU
+memory, with pedestrians drawn at every place. Static scenery has class labels only. The measured numbers, the evidence files and the known
+limits are in [How the whole city loads in Omniverse](/explanation/omniverse-streaming). What it needs:
 
 - the **complete** `out/usd_full/` (it can load any tile, so a district subset is not enough), checked with
   `--set full --check`;
@@ -200,4 +206,6 @@ some of those walkers and those prims load empty; the tiles and the Rocketbox pe
 - [Export the city to USD](/how-to/export-usd) — the exporters, including the whole-city one.
 - [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer) — the renderer that opens the block, or streams
   the city with `--stream`.
+- [How the whole city loads in Omniverse](/explanation/omniverse-streaming) — how the tile payloads are loaded and what was
+  measured.
 - [USD scene layout](/reference/usd-scene-layout) — what each file contains.

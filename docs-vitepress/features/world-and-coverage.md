@@ -8,7 +8,8 @@ kind: feature
 The world feature is the compiled New York City itself: 3,532 near tiles of 512 m and 261 far tiles of 2,048 m, built
 from public records and streamed around whatever the spectator is looking at. It lives in the core's streaming manager,
 which every backend shares, and each renderer decides how much of it to hold: the browser and Unreal stream cells or
-tiles around the camera, while the Omniverse MVP opens one fixed 24-tile block. Coverage is therefore a property of the
+tiles around the camera, while the Omniverse client opens one fixed 24-tile block by default and, in its opt-in
+`--stream` mode, streams the whole city. Coverage is therefore a property of the
 backend as much as of the city, and the difference is visible the moment a camera leaves the block.
 
 ![The five boroughs, shaded by building height](/img/feat/world-and-coverage-map.jpg)
@@ -43,9 +44,14 @@ at 1,320 m. The browser's far-LoD visibility radius is 13 km by default; fog and
 depends on the quality tier (5 × 5 cells at `low`, 7 × 7 at `medium`, 9 × 9 at `high`, 11 × 11 at `cinematic`), plus
 persistent L6 chunks and every landmark. Four cells fit exactly inside one tile, so the grids nest.
 
-**The Omniverse block.** The Omniverse client opens a static 5 × 5 radius-2 ring around W 120th St and Amsterdam Ave:
+**The Omniverse block.** By default the Omniverse client opens a static 5 × 5 radius-2 ring around W 120th St and Amsterdam Ave:
 24 tile payloads and 44 far references. One position, `0_-8`, is not in the compiled city. `render.load` resolves to
 the block already open and answers `pending: 0`; no geography is added or removed at run time.
+
+**The Omniverse whole city.** With `--stream` the client opens a master stage with no tile loaded and holds a ring of
+512 m tile payloads round every camera, the same 1,000 m (unload 1,320 m) plus 0.7 tile radii as the core's ring, plus
+far cells (512 m pieces of the 2,048 m far tiles) hidden exactly while their near tile is loaded. It is opt-in, and
+[how it works and what it costs](/explanation/omniverse-streaming) is explained on its own page.
 
 ![The 24-tile block and where it sits in the city](/diagrams/feat-world-and-coverage-block.svg)
 
@@ -119,8 +125,9 @@ keeps `name` and `geo_origin`, while `tiles_loaded` — the cheapest coverage re
 **Core flags.** `tools/core/serve.mjs --start-lat/--start-lon` place the initial spectator; `--quality` selects the
 crowd LOD; `VALDRADA_TILES` points the streamer at another compiled set; `VALDRADA_RENDER_RADIUS` widens or narrows the
 actor ring, not the geometry. The browser takes `x`, `z`, `y` (metres) and `near` (near radius) in its URL query; the
-Unreal launcher takes the same start flags. The Omniverse renderer has no start flag: it opens `out/usd/scene.usda`, so
-the start position moves the spectator and actors, not the geometry.
+Unreal launcher takes the same start flags. `run_omniverse.py` takes `--start-lat` and `--start-lon` for the core it starts;
+the default block scene only has geometry round Harlem, so a start elsewhere moves the spectator and actors, not the
+geometry, unless the renderer runs with `--stream`, which loads the tiles round the start.
 
 **Protocol.** The wire methods `map.info`, `map.get_spawn_points`, `map.get_junctions`, `map.get_waypoint`,
 `map.get_surface`, `geo.to_location` and `geo.to_geolocation` are the same requests the Python client sends, so a
@@ -135,8 +142,9 @@ non-Python tool gets identical answers. See [the wire protocol](/reference/wire-
 - `map.get_spawn_points` returning an empty list means no road edges are loaded at that centre and radius, not that the
   city has no lanes. Move the spectator, raise the radius, or wait for the ring.
 - `map.get_surface` and `get_waypoint` answer only for loaded tiles; a `None` near the edge of the ring is expected.
-- In Omniverse, a black or empty view where the map should be usually means the camera left the 24-tile block. The far
-  ring is still drawn; near geometry is not. See [Fix port and UV errors](/how-to/fix-port-and-uv-errors) for the
+- In Omniverse's default block scene, a black or empty view where the map should be usually means the camera left the
+  24-tile block. The far ring is still drawn; near geometry is not. Start the renderer with `--stream` to cover the
+  whole city. See [Fix port and UV errors](/how-to/fix-port-and-uv-errors) for the
   renderer connection, and [Install and start](/how-to/install-and-start) for the first-frame path.
 
 ## Limits and availability
@@ -145,13 +153,18 @@ non-Python tool gets identical answers. See [the wire protocol](/reference/wire-
 |---|---|---|---|
 | Browser (three.js) | near tiles of 512 m, far tiles and L4–L6 LoD chunks, landmarks | yes, around the spectator; 1,000 m near ring, 13 km far | yes, any start latitude/longitude |
 | Unreal 5 | 128 m cells, L4–L6 chunks, landmarks, far ring | yes, per quality tier (5 × 5 to 11 × 11 cells) | yes, same start flags |
-| Omniverse (live) | 24 near tiles + 44 far references, opened once | none; `render.load` answers `pending: 0` | spectator and actors move; geometry does not |
+| Omniverse (live) | default: 24 near tiles + 44 far references, opened once; `--stream`: the whole city as tile payloads (3,532 near, 261 far, far cells of 512 m) | default: none, `render.load` answers `pending: 0`; `--stream`: tiles in a ring round every camera, 1,000 m + 0.7 tile in, 1,320 m + 0.7 tile out, far cells to 8 km | default: spectator and actors move, geometry does not; `--stream`: any start (`--start-lat/--start-lon`) and any teleport, minutes for a fresh place |
 | Headless core | tiles as simulation records and ground queries | yes, 1,000 m ring | yes; no pixels |
 
-**Not served yet.** The Omniverse client has no whole-city stage and no streaming. The repository's estimate for a
-whole-city USD export is about 29 hours of conversion and 15–45 GB depending on format, and NVIDIA's own city pipeline
-caps a scene at 100 km², so the 24-tile MVP is a scope decision rather than a missing flag. Interiors are not
-established in either code path.
+**Whole city in Omniverse: built, opt-in, newer.** The Omniverse client's default is still the fixed 24-tile block.
+The whole city, all 3,532 near tiles (925.9 km²) and 261 far tiles, is exported to USD (`out/usd_full/`, 10.1 GB) and
+loaded by `run_omniverse.py --stream`, which brings tile payloads in and out around every camera. It was driven on Kit
+at seven places in all five boroughs (14 consecutive teleports, every capture drawn, pedestrians drawn at every place). What is still limited: a fresh
+teleport takes minutes (124 to 214 s with actors drawn), static scenery has class labels only, and the parity gates
+were measured on the block, not in stream mode. The numbers, the evidence and the known limits are in
+[How the whole city loads in Omniverse](/explanation/omniverse-streaming). The earlier statement that NVIDIA caps a
+scene at 100 km² was wrong: that is the bounding-box cap of NVIDIA's Aerial Omniverse Digital Twin GIS pipeline (25 km²
+recommended), not a Kit, RTX or USD stage limit. Interiors are not established in either code path.
 
 ::: warning Map queries are local
 `get_spawn_points`, `get_junctions`, `get_waypoint` and `get_surface` see only what has streamed in. Scripts that query
@@ -180,8 +193,9 @@ for the ring.
 - [Install and start the simulator](/how-to/install-and-start) for the first run and the start flags.
 - [Move the spectator and attach a camera](/how-to/move-camera-and-attach) for camera placement over the city.
 - [Export the city to USD](/how-to/export-usd) and [open it in the Omniverse GUI](/how-to/open-in-omniverse-gui) for the
-  24-tile block.
+  24-tile block; [Get the whole-city USD export](/how-to/get-the-whole-city-usd) for the other 3,508 tiles.
 - [Command lines and environment](/reference/cli-and-env), [Map](/reference/python-api/map) and
   [Measurements](/reference/measurements) for the exact flags, call signatures and measured numbers.
-- [The world model](/explanation/world-model), [Streaming](/explanation/streaming) and
+- [The world model](/explanation/world-model), [Streaming](/explanation/streaming),
+  [How the whole city loads in Omniverse](/explanation/omniverse-streaming) and
   [Rendering clients](/explanation/rendering-clients) for why the city is stored in these representations.

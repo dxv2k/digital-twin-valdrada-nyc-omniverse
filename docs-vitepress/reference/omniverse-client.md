@@ -28,6 +28,8 @@ host checks. `tools/usd/omniverse/` also holds the Docker image, the GUI scene s
 | `writers.py` | vehicle pose writers | `PoseWriter` (`create_vehicle`, `remove`, `set_vehicle_poses`, `set_displaycolor`, `set_lamps`, `set_visible_many`, `flush`); `UsdWriter(stage, prototype_dir, *, instanceable=False, lamp_off_scale=0.04, log=None)`; `FabricWriter(stage, prototype_dir, *, stage_id=None, lamp_off_scale=0.04, log=None)`; `kind_asset(kind)` |
 | `walker_pool.py` | walker pools: one SkelRoot per live walker, per-body freelist, clip clock and pose sampling | `pose_at(clip, phase)`, `procedural_body_index(variant, actor_id, n)`, `WalkerPool(stage, writer, walkers_dir="out/usd/walkers", clips=None, *, variant_table=None, semantic_classes_path=..., root_path="/Sim/Walkers", cull=None, log=None)` with `set_variants`, `variant_index_for`, `body_for_variant`, `body_entry`, `layers_used`, `active_count`, `slot_count`, `active_paths`, `path_for`, `body_for`, `scale_for`, `gait_for`, `key_for`, `live_count` |
 | `walker_writers.py` | skeleton writers | `SkelWriter` (`create_walker`, `remove`, `set_root_poses`, `set_walker_scales`, `set_skel`, `set_visible_many`, `flush`); `UsdSkelWriter(stage, walkers_dir, *, log=None)`; `FabricSkelWriter(stage, walkers_dir, *, stage_id=None, log=None)`; `UsdSkelAnimation(prim)` |
+| `stream.py` | **new in M4** (pure Python, no Kit or USD): which 512 m near tiles and 2,048 m far cells the renderer holds for a set of cameras; the ring, caps, throttle, near/far swap and night variant rules | `TILE`, `CELL`, `FAR_TILE`, `NEAR_R`, `UNLOAD_R`, `MARGIN`, `LOAD_RADIUS`, `KEEP_RADIUS`, `FAR_LOAD_RADIUS`, `MAX_TILES`, `MAX_BUILDINGS`, `UID_BUDGET`, `TABLE_RECYCLE`, `MAX_LOADS`, `MAX_UNLOADS`; `parse_key`, `tile_key`, `tile_centre`, `tile_of_cell`, `far_key_of`, `far_rect`, `cameras_of(load)`; `TileInfo`, `TileCatalog` (`from_export(root)`, `restricted`), `Toggle`, `TileAdapter`, `StreamConfig`, `StepResult`, `Pending`, `TileStream(catalog, adapter, config=None, *, log=None)` with `observe`, `pin`, `unpin`, `set_night`, `pending`, `has_work`, `ready_around`, `report`, `step`, `settle` |
+| `stream_usd.py` | **new in M4**: the USD half of the stream: toggles the master stage's payload prims (`/World/Tiles/T<tx>_n<tz>`, `/World/Far/F<fx>_n<fz>`) with `Usd.Stage.LoadAndUnload`, the far cells' visibility and the per-tile session-layer edits | `NEAR_ROOT`, `FAR_ROOT`, `prim_key(prim, key_name)`, `StageTiles(stage, *, log=print, ground=True, far_cells_file=None)` with `apply(toggles)` |
 
 `link.py`, `protocol.py`, `actors.py` and `client.py` import neither `omni`, `isaacsim`, `pxr` nor `usd`; the Kit and USD
 modules import them. Handlers may be a dict or an object with any of `on_hello(hello)`, `on_load(load) -> pending`,
@@ -99,6 +101,15 @@ API half, `bridge.js`, parses the `api<id>` suffix back into `ObjectLabel.actor_
 | `--env-report` | none | write the effective environment (latest + history) as JSON after every change |
 | `--exposure-k` | `0.0` | additive EV calibration of Kit's exposure scale |
 | `--no-night-emission` | off | no window emissive, street lamps or vehicle beams (the A/B control) |
+| `--stream` | off | whole-city mode: open the master stage (default `out/usd_full/scene_full.usda`) with nothing loaded and hold tile payloads round the cameras of the load set; the hello sends `load_cameras: true` (see [CLI and environment](/reference/cli-and-env) for every `--stream-*` flag and its default) |
+| `--stream-max-tiles`, `--stream-max-buildings`, `--stream-uid-budget` | `49`, `8000`, `36000` | caps on resident near tiles, their buildings and the semantic-table cost of the resident tiles |
+| `--stream-loads`, `--stream-unloads` | `2`, `4` | payloads loaded and unloaded per chunk, one `app.update()` between chunks |
+| `--stream-far-radius`, `--stream-far-hide-min-near` | `8000`, `1` | far cells shown within this many metres of a camera (0: none); a far cell is hidden exactly while its near tile is in (any value above 0), 0 never hides |
+| `--stream-gate-s` | `60` | longest a capture waits for the 3 × 3 tiles round its camera |
+| `--stream-table-recycle` | `44000` | recreate the render product when Kit's semantic uid table reaches this many entries (0: never) |
+| `--stream-texture-budget` | `0` | share of GPU memory Kit's texture streaming may hold; 0 leaves Kit's value |
+| `--stream-walker-slots` | `240` | the pedestrian pool's size under `--stream`, fixed (0: unbounded); at the cap a new walker takes another walker's slot (the nearest to the view first) or is not drawn when none is free |
+| `--stream-ready-block` | off | `render.loaded` counts only the tiles within one tile of each camera (and the far cells), so `world.wait_until_loaded` returns when that block is in and the outer ring keeps loading behind it |
 | `--night-lights-flag` | none | check-only file selecting `0` none, `l` lamps, `b` beams, else both; windows always stay |
 
 ## Checks

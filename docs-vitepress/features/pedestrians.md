@@ -163,7 +163,7 @@ walker.apply_control(WalkerControl(direction=Vector3D(1, 0, 0), speed=1.2))
 |---|---|---|
 | Browser (three.js) | 86 variants, seated clips, props, live signals | not dataset-safe with the default bank |
 | Unreal 5 | 37 photoreal variants, walk/run/idle, labels for walkers | props, seated pose, per-actor outfit beyond the variant |
-| Omniverse (live) | 49 Rocketbox bodies, walk/idle/run, Unreal's height rule, a cylinder stand-in, instance codes and label rows | props, seated pose; amodal boxes off by default |
+| Omniverse (live) | 49 Rocketbox bodies, walk/idle/run, Unreal's height rule, a cylinder stand-in, instance codes and label rows | props, seated pose; amodal boxes off by default; in the opt-in `--stream` whole-city mode the pool is fixed at 240 slots (`--stream-walker-slots`): at the cap a new walker takes another walker's slot or is not drawn |
 | Headless core | the crowd, controllers and routes, no pixels | any rendering |
 
 **What is still missing.** Omniverse does serve instance and labels from its M2 pipeline: a walker pool root carries the

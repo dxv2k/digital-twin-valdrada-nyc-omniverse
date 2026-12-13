@@ -173,6 +173,7 @@ class _Slot:
     quat: tuple | None = None                             # this tick's root rotation, xyzw
     visible: bool = True                                  # the cull visibility last authored
     capsule: bool = False                                 # drawn as a capsule: no skeleton, written by the rigid drawer
+    rec: dict | None = None                               # the add record this slot draws (a rebalance re-adds an evicted walker from it)
 
 
 class WalkerPool:
@@ -191,7 +192,8 @@ class WalkerPool:
     def __init__(self, stage: Usd.Stage, writer, walkers_dir: str | Path = "out/usd/walkers",
                  clips: str | Path | None = None, *, variant_table: Sequence | None = None,
                  semantic_classes_path: str | Path | None = SEMANTIC_CLASSES_JSON,
-                 root_path: str = "/Sim/Walkers", cull: CullPolicy | None = None, log=None):
+                 root_path: str = "/Sim/Walkers", cull: CullPolicy | None = None, log=None,
+                 max_slots: int | None = None):
         self.stage = stage
         self.writer = writer
         self.walkers_dir = _resolve(walkers_dir or WALKERS_DIR)
@@ -256,6 +258,17 @@ class WalkerPool:
         self._slots: dict[str, _Slot] = {}
         self._by_actor: dict[int, _Slot] = {}
         self._free: dict[str, list[str]] = {}
+        # --stream: a fixed pool. Every slot is its own referenced skinned mesh (~11 MiB of GPU each, never instanced), and the
+        # ring's ~500 walkers change at every teleport, so an unbounded pool grew the GPU to the card's limit. At the cap a new
+        # walker takes a free slot of ANY body (drawn with that slot's body, nothing re-bound) and, with none free, is not drawn; the adds of a
+        # state are taken nearest the view first. None: unbounded (the static stage).
+        self.max_slots = int(max_slots) if max_slots else None
+        self.skipped_full = 0
+        # Walkers that found the fixed pool full, id -> add record: drawn later, nearest the view first, when a slot frees up or
+        # when one is nearer than the farthest drawn walker (the table reports a walker as an add only once). API walkers
+        # (id < API_IDS_BELOW) are never left out: they evict the farthest background walker.
+        self._skipped: dict[int, dict] = {}
+        self.evicted = 0
         self._order: list[str] = []
         self.missing_bodies: set[str] = set()
         self.carla_substituted = 0
@@ -420,6 +433,102 @@ class WalkerPool:
         """Client handler (`RendererClient(handlers=pool)`): apply the state the client already decoded."""
         return self.update(table, getattr(table, "diff", None))
 
+    @staticmethod
+    def _view_xz(table) -> tuple[float, float] | None:
+        view = (getattr(table, "view", None) or {}).get("pos")
+        if not view or len(view) < 3:
+            return None
+        return float(view[0]), float(view[2])
+
+    @staticmethod
+    def _dist2(rid: int, rec, table, view) -> float:
+        """Squared horizontal distance of an actor to the view; inf when either is unknown."""
+        if view is None:
+            return float("inf")
+        src = (getattr(table, "latest", {}) or {}).get(int(rid)) or rec or {}
+        try:
+            return (float(src["x"]) - view[0]) ** 2 + (float(src["z"]) - view[1]) ** 2
+        except (KeyError, TypeError, ValueError):
+            return float("inf")
+
+    def _nearest_first(self, adds, table):
+        """API walkers first, then nearest the view first."""
+        view = self._view_xz(table)
+        return sorted(adds, key=lambda rec: (int(rec.get("id", -1)) >= API_IDS_BELOW,
+                                             self._dist2(int(rec.get("id", -1)), rec, table, view)))
+
+    def _full(self) -> bool:
+        """No slot a skinned walker can take: the cap is reached and no free slot of any (non-capsule) body is left."""
+        return (bool(self.max_slots) and len(self._slots) >= self.max_slots
+                and not any(f for b, f in self._free.items() if b != CAPSULE_BODY))
+
+    def _skip(self, rid: int, rec: Mapping) -> None:
+        if rid not in self._skipped:
+            self.skipped_full += 1
+        self._skipped[rid] = dict(rec)
+
+    def _evict(self, rid: int) -> None:
+        """Take a drawn background walker's slot away; it waits in the skipped set for the next free slot."""
+        slot = self._by_actor.get(rid)
+        rec = slot.rec if slot is not None and slot.rec is not None else {"id": rid, "type": "walker"}
+        self._remove(rid)
+        self._skipped[rid] = rec
+        self.evicted += 1
+
+    def _farthest_background(self, table) -> int | None:
+        view = self._view_xz(table)
+        far, far_d = None, -1.0
+        for rid, slot in self._by_actor.items():
+            if rid < API_IDS_BELOW or slot.capsule:       # a freed capsule slot cannot hold a skinned walker
+                continue
+            d = self._dist2(rid, slot.rec, table, view)
+            if far is None or d > far_d:
+                far, far_d = rid, d
+        return far
+
+    def _make_room_for_api(self, rid: int, table) -> bool:
+        if rid >= API_IDS_BELOW:
+            return False
+        victim = self._farthest_background(table)
+        if victim is None:
+            return False
+        self._evict(victim)
+        return True
+
+    SWAP_RATIO = 0.64            # a skipped walker takes a drawn one's slot when it is under 0.8 x its distance (no churn at the ring edge)
+    MAX_SWAPS = 32               # per state
+
+    def _rebalance(self, table) -> None:
+        """Draw the walkers the fixed pool left out: free slots go to the nearest first; with none free the nearest skipped
+        walker takes the farthest drawn background walker's slot while it is clearly nearer."""
+        if not self.max_slots or not self._skipped:
+            return
+        view = self._view_xz(table)
+        waiting = sorted(self._skipped, key=lambda r: (r >= API_IDS_BELOW, self._dist2(r, self._skipped[r], table, view)))
+        drawn: list[tuple[float, int]] | None = None
+        swaps = 0
+        for rid in waiting:
+            rec = self._skipped.get(rid)
+            if rec is None:
+                continue
+            if rid < API_IDS_BELOW or not self._full():
+                self._add(rec, table)
+                continue
+            if view is None or swaps >= self.MAX_SWAPS:
+                break
+            if drawn is None:
+                drawn = sorted(((self._dist2(r, s.rec, table, view), r) for r, s in self._by_actor.items()
+                                if r >= API_IDS_BELOW and not s.capsule), reverse=True)
+            if not drawn:
+                break
+            far_d, far = drawn[0]
+            if not self._dist2(rid, rec, table, view) < self.SWAP_RATIO * far_d:
+                break                                       # the rest wait are farther still
+            drawn.pop(0)
+            self._evict(far)
+            self._add(rec, table)
+            swaps += 1
+
     def update(self, table, diff=None) -> dict:
         diff = diff if diff is not None else getattr(table, "diff", None)
         if diff is None:
@@ -427,8 +536,12 @@ class WalkerPool:
         self.stats["updates"] += 1
         for rid in getattr(diff, "removes", ()) or ():
             self._remove(int(rid))
-        for rec in getattr(diff, "adds", ()) or ():
+        adds = getattr(diff, "adds", ()) or ()
+        if self.max_slots and len(adds) > 1:
+            adds = self._nearest_first(adds, table)
+        for rec in adds:
             self._add(rec, table)
+        self._rebalance(table)
         block = getattr(diff, "block", None)
         if block is None:
             block = getattr(table, "block", None)
@@ -465,14 +578,23 @@ class WalkerPool:
         else:
             self.missing_bodies.add(str(variant))
         if layer is None:
-            self._add_capsule(rid, table)              # still drawn, labelled and keyed (parity row 69)
+            self._add_capsule(rec, rid, table)         # still drawn, labelled and keyed (parity row 69)
             return
         if substituted:
             self.carla_substituted += 1
             self.stats["carla_substituted"] += 1
         path = self._acquire(layer, rid)
+        if path is None and self._make_room_for_api(rid, table):
+            path = self._acquire(layer, rid)
+        if path is None:                               # the fixed pool is full: not drawn until a slot frees (see _rebalance)
+            self._skip(rid, rec)
+            return
         slot = self._slots[path]
-        slot.actor_id, slot.active, slot.entry = rid, True, entry
+        if slot.body != layer:                         # a free slot of another body at the cap: its body, its size
+            layer = slot.body
+            entry = self.body_entry(slot.body) or entry
+        slot.actor_id, slot.active, slot.entry, slot.rec = rid, True, entry, dict(rec)
+        self._skipped.pop(rid, None)
         latest = (getattr(table, "latest", {}) or {}).get(rid) or {}
         k = self._body_scale(entry, self._skin_of(latest.get("variant", variant), rid))
         slot.scale = (k, k, k)
@@ -486,11 +608,17 @@ class WalkerPool:
         """True when the Rocketbox layer is one of the exported bodies and its file exists."""
         return layer in self.rb27_layer_stems and (self.walkers_dir / (layer + ".usda")).exists()
 
-    def _add_capsule(self, rid: int, table) -> None:
+    def _add_capsule(self, rec: Mapping, rid: int, table) -> None:
         """Draw a walker whose body layer is missing as Unreal's cylinder stand-in: labelled class 23 and keyed."""
         path = self._acquire(CAPSULE_BODY, rid)
+        if path is None and self._make_room_for_api(rid, table):
+            path = self._acquire(CAPSULE_BODY, rid)
+        if path is None:
+            self._skip(rid, rec)
+            return
         slot = self._slots[path]
-        slot.actor_id, slot.active, slot.entry, slot.capsule = rid, True, None, True
+        slot.actor_id, slot.active, slot.entry, slot.capsule, slot.rec = rid, True, None, True, dict(rec)
+        self._skipped.pop(rid, None)
         slot.visible = True
         latest = (getattr(table, "latest", {}) or {}).get(rid) or {}
         sxz, sy = self._capsule_scale(None, latest)
@@ -508,6 +636,7 @@ class WalkerPool:
         self.stats["capsules"] += 1
 
     def _remove(self, rid: int) -> None:
+        self._skipped.pop(rid, None)
         slot = self._by_actor.pop(rid, None)
         if slot is None:
             return
@@ -520,7 +649,7 @@ class WalkerPool:
         self._free.setdefault(slot.body, []).append(slot.path)
         self.stats["removes"] += 1
 
-    def _acquire(self, body: str, rid: int) -> str:
+    def _acquire(self, body: str, rid: int) -> str | None:
         free = self._free.get(body)
         if free:
             path = free.pop()
@@ -528,6 +657,17 @@ class WalkerPool:
             slot.clip_name, slot.clip_time = None, None      # a reused slot starts its clip clock afresh
             self.stats["reuses"] += 1
             return path
+        if self.max_slots and len(self._slots) >= self.max_slots:
+            if body != CAPSULE_BODY:                         # re-bind a free skinned slot of another body (not a capsule stand-in)
+                other = max((b for b, f in self._free.items() if f and b != CAPSULE_BODY), key=lambda b: len(self._free[b]), default=None)
+                if other is not None:                        # drawn with that slot's body: re-binding a reference recomposes a whole skinned
+                    path = self._free[other].pop()           # character (~0.3 s of app.update each: 240 of them were a 75 s stall)
+                    slot = self._slots[path]
+                    slot.clip_name, slot.clip_time = None, None
+                    self.stats["reuses"] += 1
+                    self.stats["other_body"] = self.stats.get("other_body", 0) + 1
+                    return path
+            return None
         path = self._unique_path(rid)
         self._slots[path] = _Slot(path=path, body=body, capsule=(body == CAPSULE_BODY))
         self._order.append(path)

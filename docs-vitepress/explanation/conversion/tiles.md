@@ -335,6 +335,16 @@ Across the 24 tiles: 5,845 buildings, 1,428 roads, 2,234,242 tile triangles, 270
 The prim budget in the batch report is 4,000 per tile. The largest tile, `4_-8`, has 4,196 prims and is reported over
 budget; `2_-6` is 2,485. The budget is not enforced — it is a warning that the tile's facade material count is growing.
 
+The same translation runs for every tile of the city in the whole-city export (`tools/usd/city_full_to_usd.py`, into
+`out/usd_full/`): all 3,532 near tiles and 261 far tiles. The differences from the 24-tile export are in the packaging,
+not in the translation of a tile: one payload per near tile that composes the city layer, the trees and the street
+furniture (with a `_night` composite that adds the night emission), static scenery labelled by class only, and each
+2,048 m far tile written whole, with nothing cut out under the near tiles, and split into 512 m cells (4,176 cells,
+listed in `far_cells.json`) so that a far cell can be hidden exactly while its near tile is loaded. The 149 district stages of 10 to 36 tiles are listed in `districts.json`. The
+tile counts above are for the 24-tile block; the whole-city counts and sizes are in
+[Get the whole-city USD export](/how-to/get-the-whole-city-usd), and the way the tiles are loaded is in
+[How the whole city loads in Omniverse](/explanation/omniverse-streaming).
+
 ## What is lost
 
 The honest list, measured where possible:

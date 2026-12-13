@@ -84,7 +84,7 @@ simulator](/how-to/install-and-start), [How to run the Omniverse renderer](/how-
 |---|---|---|---|---|
 | **Browser three.js** | The authoring and reference client: three.js r185/WebGL2, the whole compiled city in 512 m tiles, in-process traffic and perception | `cd client && npm run dev`, or the Electron server (`server/main.js`) | RGB, depth, semantic, instance, labels; all at the window/server size | Complete for its own world. Not attachable to the headless core: no `render.hello`/`render.state` path. The Electron server exposes the page's API over TCP |
 | **Unreal Engine 5** | Production live renderer, release 0.7.1: cells and 1–8 km far chunks, Nanite, Lumen, virtual shadow maps, hardware ray tracing | `./ValdradaUE.sh` (or `--core-only` / `--renderer-only`) | RGB and depth always; semantic when the material loads; instance and labels for road users; path-traced RGB on request; albedo and normal unannounced | Widest live set. First tick 2.4–2.5 s with RGB and depth at 1280 × 720 (`--quality low`), then 0.14–0.26 s; 52.9 GB installed |
-| **Omniverse Kit** | USD-ecosystem client and second protocol implementation: a static 24-tile block, pooled vehicles (a box for a kind without a model), train boxes, Rocketbox walkers, one cached render product | `kit_host.py` in Isaac Sim 4.5, normally through the container, or the one-command launcher | RGB, depth, semantic, instance, labels; path-traced RGB; unannounced albedo and normal guides | M0–M3, S4 and the replay look measured; one sensor group per capture; four presets and night emission since M3; captures tiled above 4096 (8192² run on Kit); lamps by day, one open night item; no streaming, lit signal lenses or rain. See [The Omniverse renderer](/features/omniverse-renderer) |
+| **Omniverse Kit** | USD-ecosystem client and second protocol implementation: a static 24-tile block by default, or the whole city with the opt-in `--stream`; pooled vehicles (a box for a kind without a model), train boxes, Rocketbox walkers, one cached render product | `kit_host.py` in Isaac Sim 4.5, normally through the container, or the one-command launcher | RGB, depth, semantic, instance, labels; path-traced RGB; unannounced albedo and normal guides | M0–M3, S4 and the replay look measured; one sensor group per capture; four presets and night emission since M3; captures tiled above 4096 (8192² run on Kit); lamps by day, one open night item; no lit signal lenses or rain; whole-city mode newer, teleports of minutes. See [The Omniverse renderer](/features/omniverse-renderer) |
 | **Blender Cycles 4.5** | Offline quality path: renders a recorded take's USD with Cycles and writes frames and depth to disk | `tools/ad` harvest → USD writer → `blender -b` | RGB JPEG and depth, per frame; no labels or instance plane | No API, no tick and no sensor event; the contract is the take folder, not `valdrada.render/0` |
 
 The Cycles route is documented in the repository's `docs/blender-cycles.md`, not on this site: it is the offline
@@ -97,7 +97,7 @@ take pipeline, so it has no API page here.
 | Author a building, material, weather look or a shot | Browser | The full city, all five planes and the simulation in one process; fastest feedback |
 | Record a take in the city and inspect labels while authoring | Browser / Electron server | Same API surface as the live clients, no separate renderer to start |
 | Serve a production Python API with streaming, path tracing and the widest sensor set | Unreal 5 | Cells and far chunks, all five outputs, quality tiers, 0.7.1 release |
-| Work in USD or Isaac Sim, check the protocol against a second implementation, or need Rocketbox-only walkers | Omniverse Kit | All five outputs on a static block, with a measured scope |
+| Work in USD or Isaac Sim, check the protocol against a second implementation, or need Rocketbox-only walkers | Omniverse Kit | All five outputs on a static block (default) or, opt-in, the whole city, with a measured scope |
 | Deliver a hero frame or a high-quality offline sequence with depth | Blender Cycles | Path-traced quality without a tick budget; RGB and depth only |
 | Run map, actor, traffic or signal logic in CI | Core only | No GPU or renderer needed; sensors answer `needs_renderer` by design |
 
@@ -193,7 +193,7 @@ Per-tick timing is in `World.last_tick["timing"]`; the renderer's own timing obj
 |---|:---:|:---:|:---:|:---:|
 | RGB, depth, semantic | Yes | Yes | Yes | RGB + depth |
 | Instance + labels | Yes | Road users | Road users (M2) | No |
-| Streaming the whole city | Yes (512 m tiles) | Yes (cells/chunks) | No; static 24-tile block | No; a frozen take |
+| Streaming the whole city | Yes (512 m tiles) | Yes (cells/chunks) | Opt-in `--stream` (tile payloads, newer, measured at seven places); the default is the static 24-tile block | No; a frozen take |
 | Path-traced RGB | No | Yes, through `render_mode="pathtrace"` and `samples_per_pixel` | Yes, through the same two camera attributes (RTX path tracer, OptiX denoiser) | Yes (Cycles) |
 | Day/golden/dusk/night, rain | Yes | Four presets; no rain | Four presets, night emission, per-camera exposure; no rain (M3) | The take's baked light |
 | Attach to the headless core | No | Yes | Yes | No |

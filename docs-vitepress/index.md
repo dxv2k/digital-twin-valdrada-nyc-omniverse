@@ -55,7 +55,7 @@ Recent work on world models separates the evolution of an explicit, persistent w
 
 *The Omniverse renderer, one pose, three planes: RGB, the semantic palette and depth (colour-mapped here for display; the API returns metric depth). A live capture from `valdrada_omni/showcase.py`, view 3, 1280 × 720, cropped and sliced for this page.*
 
-The browser client is the interactive explorer; the Unreal Engine 5 client renders the 128 m cells round the cameras the core names; the Omniverse client is a headless Isaac Sim 4.5 process that opens a static block of the exported city as OpenUSD and answers the same camera captures. A script changes nothing but the host and port it connects to; [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer) shows the one command and the one address. The Omniverse backend is partly built: the milestone board, the numbers that passed and the ones that did not are in [Omniverse status and open risks](/explanation/omniverse-status-and-risks); the [renderer backends](/features/renderer-backends) page says which feature each client serves.
+The browser client is the interactive explorer; the Unreal Engine 5 client renders the 128 m cells round the cameras the core names; the Omniverse client is a headless Isaac Sim 4.5 process that opens a static block of the exported city as OpenUSD (or, opt-in, the whole city streamed as tile payloads) and answers the same camera captures. A script changes nothing but the host and port it connects to; [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer) shows the one command and the one address. The Omniverse backend is partly built: the milestone board, the numbers that passed and the ones that did not are in [Omniverse status and open risks](/explanation/omniverse-status-and-risks); the [renderer backends](/features/renderer-backends) page says which feature each client serves.
 
 ## Ground truth
 
@@ -114,7 +114,7 @@ The city is compiled from public records. Building footprints come from NYC Buil
 
 *The compiled city: buildings shaded by height, the tile grid and the streaming radii around a camera in Harlem.*
 
-The compiled city holds the buildings of the five boroughs, 1,085,937 in 3,532 tiles of 512 m. The client keeps the highest level of detail around the camera and draws coarser far-field tiles beyond it, so the city can be rendered on a laptop GPU. The Omniverse stage is a 24-tile block plus its far skyline; tile streaming is out of scope for it ([World and coverage](/features/world-and-coverage)).
+The compiled city holds the buildings of the five boroughs, 1,085,937 in 3,532 tiles of 512 m. The client keeps the highest level of detail around the camera and draws coarser far-field tiles beyond it, so the city can be rendered on a laptop GPU. The Omniverse client's default stage is a 24-tile block plus its far skyline; its opt-in `--stream` mode loads the whole city as tile payloads round the cameras, and was driven at seven places in all five boroughs ([How the whole city loads in Omniverse](/explanation/omniverse-streaming), [World and coverage](/features/world-and-coverage)).
 
 ## Gallery
 

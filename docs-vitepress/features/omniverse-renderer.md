@@ -6,7 +6,7 @@ kind: feature
 # The Omniverse renderer
 
 The Omniverse renderer is Valdrada's Kit client: a headless Isaac Sim 4.5 process that opens a static block of the
-exported city as OpenUSD, draws the core's live road users, and answers the same camera captures as Unreal. It is the
+exported city as OpenUSD (or, with the opt-in `--stream`, the whole city, streamed), draws the core's live road users, and answers the same camera captures as Unreal. It is the
 project's second implementation of `valdrada.render/0` and its route into the USD and Isaac Sim ecosystem. The process
 is `tools/usd/omniverse/valdrada_omni/kit_host.py`; the capture loop is `capture.py`, the stage and base look are `scene.py`, the environment and exposure are `env.py` and
 `night.py`, the actor pools are `pools.py` and `walker_pool.py`, and the label block is `labels.py`. `tools/usd/omniverse/run_omniverse.py` starts the core and this process with one command ([How to run the Omniverse
@@ -32,10 +32,11 @@ uid table, so those pixels arrive as class 0, not as `roof_structure`.*
 
 ## What you get
 
-**The stage.** `out/usd/scene.usda`: a 24-tile block of the compiled city (24 × 512 m tiles) plus its far skyline, with
+**The stage.** By default `out/usd/scene.usda`: a 24-tile block of the compiled city (24 × 512 m tiles) plus its far skyline, with
 the exported materials and textures. The live client releases the recorded `/Sim` reference and the `roof_structure`
-labels at open; the stage on disk is untouched. A camera outside the block sees only the far ring: tile streaming is
-out of scope for this client.
+labels at open; the stage on disk is untouched. In that mode a camera outside the block sees only the far ring. With
+`--stream` the stage is instead the whole-city master `out/usd_full/scene_full.usda`, opened with nothing loaded, and
+tile payloads come and go round the cameras (below).
 
 **The road users.** Vehicles are drawn from pooled prims by kind, with body pose, wheel spin, front-wheel steer, paint
 colour and lamps; a kind without a prototype is drawn as a labelled box of the hello's size. Train cars are drawn as
@@ -223,7 +224,8 @@ nothing. `--gpu N` is passed to `SimulationApp` as `active_gpu`; on this host (o
 ### Load status: `pending`, `resident` and `compiling`
 
 The renderer answers `render.load` with `render.loaded`. The answer echoes the load set's `seq` (the core ignores an
-answer to an older set), carries a `pending` integer and a `resident` object:
+answer to an older set), carries a `pending` integer and a `resident` object. The table is for the default block scene;
+the stream mode's fields are in [the next section](#whole-city-mode-stream):
 
 | Field | Meaning |
 |---|---|
@@ -247,6 +249,30 @@ finished and no tick, camera or capture yet, the renderer row read `pending 0 (c
 `wait_until_loaded()` returned `{'loaded': True, 'seconds': 0.4, 'tiles': 17, 'macro': 0}` in **0.37 s**; three captures
 after that ran cleanly. On a stage with real file loads in flight the answer is not zero: the host check holds
 `pending 2` while two files load, and a capture's streaming shows `1` for at most 2 s and then `0`.
+
+### Whole-city mode: `--stream`
+
+`--stream` (also a `run_omniverse.py` flag) opens the whole-city master `out/usd_full/scene_full.usda` with no tile
+loaded and keeps a ring of tile payloads round every camera of the core's load set. It is opt-in and newer than the
+block scene, which stays the default and the reference for the parity gates. The hello carries `load_cameras: true`, so
+each `render.load` also carries the cameras' x and z; `valdrada_omni/stream.py` turns them into the tiles to hold and the
+host toggles at most 2 payloads in and 4 out per `app.update()`. In this mode `render.loaded` is real:
+
+| Field | Meaning in stream mode |
+|---|---|
+| `pending` | `resident.compiling` plus the tiles and far cells still to load or hide, plus one for a short settling window after a toggle |
+| `resident.tiles`, `resident.far` | near tiles and far tiles in |
+| `resident.levels` | near plus far payloads in |
+| `resident.levels_pending`, `resident.cells_pending` | tiles still to load or hide; load-set cells whose tile is wanted but not in yet |
+| `resident.night`, `resident.buildings`, `resident.uids` | tiles in their `_night` variant, buildings in the resident tiles, the semantic-table cost of the resident tiles |
+
+A capture does not depend on `pending`: the host holds it until the 3 × 3 tiles round its camera are in (`--stream-gate-s`,
+60 s). `world.wait_until_loaded()` takes minutes for a fresh teleport (124 to 214 s with actors drawn in the measured run), so give it a timeout of
+minutes. Tuning flags, all in the [CLI and environment reference](/reference/cli-and-env): `--stream-max-tiles` (49),
+`--stream-max-buildings` (8,000), `--stream-uid-budget` (36,000), `--stream-loads` (2), `--stream-unloads` (4),
+`--stream-far-radius` (8,000 m), `--stream-far-hide-min-near` (1), `--stream-gate-s` (60), `--stream-texture-budget`
+(0, Kit's own), `--stream-table-recycle` (44,000), `--stream-walker-slots` (240) and `--stream-ready-block` (off). The explanation, the measured numbers and
+the limits are in [How the whole city loads in Omniverse](/explanation/omniverse-streaming).
 
 ### Capture size: one product, tiling above 4096
 
@@ -436,6 +462,7 @@ The measured milestones, on Kit 106.5 / Isaac Sim 4.5, RTX 3090, 1280 × 720:
 | **Outputs parity** | 97/97, cold start, quiet GPU | `bad_request` and `unsupported_output` paths, `depth_max`, warm frames, guides, path tracing, 8192² in 4 tiles in 15.9 s with no real seam |
 | **Pose changes** | 14/14, cold start, quiet GPU | tick p50 0.91 s for three groups at three poses; 13/14 on the shared GPU, where only the 1.5 s tick bar failed at 1.55 s |
 | **S4 live walker skinning** | Pass | Fabric joint arrays 2.03 ms p50 / 2.32 ms p95 for 150 walkers against a 15 ms bar; 600 ticks, no leak |
+| **M4 whole-city streaming** (opt-in `--stream`, 2026-12-13) | Built; driven on Kit at seven places in all five boroughs; five of thirteen named probes marked failing against their bars | 14 consecutive teleports, every capture drawn; fresh teleport 124–214 s with actors drawn (65–75 s without); RAM 13.9–15.2 GiB, GPU 10.2 → 15.5 GiB; depth error 0.4–1.4 mm at 31 km; classes 98.9–100 % against the block at Harlem; pedestrians drawn and labelled at every place through a pool of 240 slots ([How the whole city loads in Omniverse](/explanation/omniverse-streaming)) |
 
 The M2 row's first figures are the 2026-12-06 fast-readout run; an earlier full-scene run passed 21/25 before the readout
 and IoU fixes. The M3 row is the 2026-12-07 run with the true percentiles; its nested regressions were run separately.
@@ -484,7 +511,7 @@ the host checks need neither. Each prints `[PASS]`/`[FAIL]` per check, and the K
 
 | Area | What exists | What does not |
 |---|---|---|
-| Coverage | Static 24-tile block plus far skyline | M4 streaming; whole-city 3,532 near tiles; cells/chunks/landmarks |
+| Coverage | Default: static 24-tile block plus far skyline. Opt-in `--stream` (2026-12-13): the whole city, all 3,532 near tiles and 261 far tiles, loaded as tile payloads round every camera; measured on Kit at seven places in all five boroughs | In stream mode: a pedestrian pool beyond 240 slots, instance ids for static scenery (class labels only), fast teleports (minutes, not seconds), and parity-suite runs; in both modes: cells/chunks/landmarks |
 | Environment | Four presets, per-preset dome, sun/moon, ACES, auto/manual exposure, night windows/lamps/beams (M3); a replay's film grade, vignette, grain, fog, aerial perspective, atmosphere and skylight, with per-key status | Rain (parsed, not drawn); six replay-look keys with no RTX counterpart; dynamic clouds and cloud shadows; AgX; a held-out view for `dome_k`; live-motion night coverage |
 | Actors | Pooled vehicles with wheels, steer, paint, lamps (merged lens), boxes for kinds without a prototype, opaque glass; train cars as unlabelled boxes; Rocketbox walkers with the height rule, a run clip above 2.6 m/s and a cylinder stand-in | Train models; articulated bend; livery/metal/grime/roughness; bags/umbrellas/seated poses; a cold-start (acceptance) run of the lamp, box, run-clip and stand-in code: they were run in the dev session only |
 | Signals | State bytes decoded and exposed | Lit lenses; signal heads driven by the cycle |
@@ -495,8 +522,10 @@ the host checks need neither. Each prints `[PASS]`/`[FAIL]` per check, and the K
 | Viewing | GUI window, recordings, command channel | WebRTC viewing path; packaged release |
 
 The uid table is the hard constraint behind the stage: the composed 24-tile stage needed 137,774 semantic instances,
-and Kit's uint16 table stops at 65,533; releasing `roof_structure` (90,406 instances) leaves 47,368. A larger stage
-needs a labelling strategy — stage split, merged clutter or a wider table — that does not exist yet.
+and Kit's uint16 table stops at 65,533; releasing `roof_structure` (90,406 instances) leaves 47,368. The whole-city
+export avoids the problem with class-only labels on static scenery, but an unload gives no entries back, so stream
+mode budgets the resident tiles and recreates the render product at 44,000 entries
+([How the whole city loads in Omniverse](/explanation/omniverse-streaming#what-the-renderer-does-with-the-set)).
 
 ## Default conditions
 
@@ -505,7 +534,7 @@ needs a labelling strategy — stage split, merged clutter or a wider table — 
 | Host / port | `127.0.0.1` / `2000` | Container must share the core's network namespace |
 | Quality tier | `high` | `--quality low`/`medium`/`high`/`cinematic`; the hello announces it; `high` writes nothing (Kit's own RTX state) |
 | GPU | Kit's first | `--gpu N` passes `active_gpu` to `SimulationApp` |
-| Stage | `$VALDADA_SCENE` or `out/usd/scene.usda` | 24 tiles plus far skyline |
+| Stage | `$VALDADA_SCENE` or `out/usd/scene.usda`; with `--stream`, `out/usd_full/scene_full.usda` | 24 tiles plus far skyline; or the whole-city master with nothing loaded |
 | Window / warm-up product | 1280 × 720 | `--width`, `--height` |
 | Subframes | The tier's: 1 / 2 / 2 / 4 | `--subframes` overrides; S1's shipping setting is 2 with AA off |
 | Anti-aliasing | FXAA (`--aa fxaa`, op 2) | Spatial only: a lamp change shows on the next frame. Lag in ticks to 50 % / 90 % of a lamp change, on / off, and still-frame noise: `fxaa` 0/0, 0/0, 0.418/255; `off` (0) 0/0, 0/0, 0.386; `taa` (1) 0/0, 2/1, 0.535; `dlss` (3, Kit's own former default) 2/never, 7/never, 0.720; `dlaa` (4) 1/never, 5/never, 0.443 (dev session, day, 3 police cars; “never” = not within 8 ticks) |
@@ -557,3 +586,4 @@ measured, not a bug.
 - [Omniverse client modules](/reference/omniverse-client) — file-by-file map and settings.
 - [Omniverse status and open risks](/explanation/omniverse-status-and-risks) — the measured status and the risks.
 - [Why the Omniverse backend is built this way](/explanation/omniverse-design) — the design decisions.
+- [How the whole city loads in Omniverse](/explanation/omniverse-streaming) — the `--stream` mode next to Unreal's loader.

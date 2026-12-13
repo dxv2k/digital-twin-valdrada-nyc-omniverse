@@ -26,7 +26,7 @@ output is exactly its job.
 Omniverse exists for a different reason: the USD and Isaac Sim ecosystem. The city already exports to OpenUSD for
 offline work; a Kit-based client lets that same content answer the live API, gives the project a second implementation
 to check the protocol against, and opens NVIDIA's renderer, Fabric and synthetic-data tooling. It is deliberately
-narrower than Unreal: a static block, road users, and the five camera outputs (RGB, depth, semantic, instance, labels).
+narrower than Unreal: a static block by default (or the whole city in the opt-in `--stream` mode), road users, and the five camera outputs (RGB, depth, semantic, instance, labels).
 
 Blender Cycles is the offline quality path. It renders a recorded shot, not a live session, and it writes frames and
 depth to disk. There is no sensor event, no tick budget and no API — and for a hero shot that is the point.
@@ -125,13 +125,16 @@ scene. It lets the core fill unlabelled ground by default. The measured cost is 
 depth at 1280 × 720, then 0.14–0.26 s per tick. Known gaps are no rain, street lamps that cast no light at night, rigid
 trains and walkers without bags.
 
-**Omniverse / Isaac Sim.** A standalone Kit process that opens a static 24-tile USD block and answers captures with
+**Omniverse / Isaac Sim.** A standalone Kit process that opens a static 24-tile USD block by default, or the whole city
+with the opt-in `--stream` mode, and answers captures with
 RGB, depth, semantic, instance and labels, plus the unannounced albedo and normal guides. It is the USD-ecosystem client
 and a second protocol implementation; its design is discussed in
 [Why the Omniverse backend is built this way](/explanation/omniverse-design). It serves one sensor group per capture at
 full rate, applies the four environment presets, per-camera exposure and night emission, applies a replayed take's look
 as far as RTX raster allows, can render the RGB plane with the RTX path tracer on request, and draws Rocketbox walkers
-only for licensing reasons. Rain is undrawn by decision and streaming is out of scope by decision. Its measured status
+only for licensing reasons. Rain is undrawn by decision. The whole-city mode loads tile payloads round the cameras; it
+was measured at seven places in all five boroughs, is newer than the block scene, and draws pedestrians through a fixed pool of 240 slots
+([How the whole city loads in Omniverse](/explanation/omniverse-streaming)). Its measured status
 is in [Omniverse status and open risks](/explanation/omniverse-status-and-risks).
 
 **Blender Cycles.** The highest-quality offline frames of a fixed shot, with depth, from a take's USD. It consumes the
@@ -174,8 +177,9 @@ the persistent dev session (functional only) or from a host check.
 - **Never run on Kit.** The effect of the `--quality` tiers, a replay of a real take, and two Kit renderers on one core.
 - **Run on Kit.** Tiled captures above 4096: 8192² came back in 4 tiles with no real seam (cold start, quiet GPU,
   `check_outputs_parity.py` 97/97).
-- **Out of scope by decision.** Streaming: cells, chunks, landmarks and whole-city coverage are not planned, so the
-  24-tile block plus the far ring is the Omniverse coverage tier.
+- **Reversed on 2026-12-13.** Streaming and whole-city coverage had been put out of scope on 2026-12-10; the owner
+  reversed that and the whole city is built as an opt-in mode (see above). Cells, chunks and landmarks are still not
+  planned: the Omniverse client streams tiles.
 
 ## The offline route is a different contract
 
@@ -214,8 +218,9 @@ runs inside Kit and owns the main loop for that reason.
 **Cells and chunks instead of tiles.** The protocol's streaming units are 128 m cells and L4–L6 chunks, and Unreal uses
 them. The Omniverse client uses the 512 m tile export instead because the cell cache that feeds cells and chunks is not
 present on the build machine and a glTF-to-USD converter for cell packages would be a project of its own. The trade-off
-is coverage and streaming: tiles give a static block, and the owner has decided that streaming stays out, so the block is
-the Omniverse coverage tier rather than a step toward whole-city parity. The design discussion
+was coverage and streaming: tiles gave a static block. The owner later reversed the decision to leave streaming out, and
+the client now streams tiles of the whole-city export in an opt-in mode, which is not cell-and-chunk parity with Unreal
+(see [How the whole city loads in Omniverse](/explanation/omniverse-streaming)). The design discussion
 is in [Why the Omniverse backend is built this way](/explanation/omniverse-design#content-tiles-before-cells).
 
 **Path tracing everywhere.** Unreal and Omniverse both serve a path-traced RGB capture (`mode: "pathtrace"`), and the

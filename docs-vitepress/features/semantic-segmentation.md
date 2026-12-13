@@ -183,8 +183,9 @@ The core log's `semantic: releasing <class> labels (...)` line is the direct evi
 - **Semantic ids are uint8.** A renderer that writes an id outside 0–255 is outside the protocol.
 - **Omniverse's uid budget.** The 24-tile stage exceeds the 65,533-uid semantic table; `roof_structure` is released and
   its pixels are 0. A larger stage can lose more classes, or lose the annotator entirely.
-- **Omniverse coverage is the static block.** Classes outside the 24 tiles are not in the stage; a camera that leaves the
-  block sees no near geometry.
+- **Omniverse coverage is the static block by default.** Classes outside the 24 tiles are not in the default stage; a camera
+  that leaves the block sees no near geometry. With the opt-in `--stream` the whole city is covered, with class labels only
+  on static scenery (no per-building instance ids; building identity comes through the metadata API).
 - **Omniverse capture size.** A semantic camera may ask for up to 8192 per axis. A side above 4096 is rendered as tiles
   of at most 4096 and stitched, with the labels rebuilt from the stitched instance plane, so a vehicle crossing a tile
   border is one row. This is host-tested and was run on Kit: 8192 × 8192 semantic agrees with a direct 2048² capture of the same view on 99.993 % of pixels (cold start, quiet GPU, `check_outputs_parity.py` 97/97, `--aa off`).

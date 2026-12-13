@@ -172,13 +172,16 @@ class UsdSkelWriter(SkelWriter):
         self._bodies[path] = layer_name
         self.layers_used.add(layer_name)
 
+    deactivate_on_remove = True      # --stream sets False: re-activating ~500 skinned prims after a teleport cost one 30-44 s app.update
+
     def remove(self, path: str) -> None:
-        """Hide and deactivate: the prim stays composed so its over opinions survive for reuse."""
+        """Hide (and, unless `deactivate_on_remove` is off, deactivate): the prim stays composed so its over opinions survive for reuse."""
         prim = self.stage.GetPrimAtPath(path)
         if not prim:
             return
         UsdGeom.Imageable(prim).MakeInvisible()
-        prim.SetActive(False)
+        if self.deactivate_on_remove:
+            prim.SetActive(False)
         self._handles.pop(path, None)
 
     # ---------------------------------------------------------------- handles

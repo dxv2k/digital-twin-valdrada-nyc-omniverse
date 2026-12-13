@@ -7,9 +7,11 @@ the timeline. It was built and checked on Ubuntu 22.04 with an RTX 3090 (24 GB),
 It is an export, not a port of the engine: the city is converted once into USD files under `out/usd/`, and Omniverse only
 renders them. The simulation, the Python API and the sensors stay in the repository's own core; there is no
 Valdrada-to-Omniverse API bridge. The scope is a 5 x 5 block of 512 m tiles around W 120th St and Amsterdam Ave
-(24 tiles; the corner tile `0_-8` is not in the compiled city) plus the far-field skyline within 8 km. The whole city
-in one stage is not attempted: NVIDIA's own city pipeline (Aerial Omniverse Digital Twin) caps a scene at 100 km^2, and the
-repository's 1.09 million buildings would need several stages.
+(24 tiles; the corner tile `0_-8` is not in the compiled city) plus the far-field skyline within 8 km. That block is the
+default scene. The whole city is exported separately (`out/usd_full/`, `tools/usd/city_full_to_usd.py`) as one payload per
+tile and loaded by the opt-in `run_omniverse.py --stream`; see `docs-vitepress/explanation/omniverse-streaming.md`. (An
+earlier version of this page said NVIDIA's city pipeline caps a scene at 100 km^2: that is the bounding-box limit of
+NVIDIA's Aerial Omniverse Digital Twin GIS pipeline, 25 km^2 recommended, not a Kit, RTX or USD stage limit.)
 
 | Part | Source | Written by |
 |---|---|---|

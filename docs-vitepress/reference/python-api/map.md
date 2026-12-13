@@ -310,8 +310,8 @@ and `map.*` from `bridge.js`, which has no building handler: there the call fail
 
 Every `Map` call except the core-only ones below is `SERVED` by the shared `bridge.js` on all three backends. What differs is the loaded extent:
 the **browser** queries the page streamer's ring; **UE5** queries its streamed 1 km blocks, cells and far chunks;
-**Omniverse** queries the core's ring over a static 24-tile Harlem block plus a fixed far ring. Map queries follow the
-page/core streamer, not the renderer's stage — a camera outside the Omniverse block sees only the far ring.
+**Omniverse** queries the core's ring; its default scene is a static 24-tile Harlem block plus a fixed far ring, and with the opt-in `--stream` it is the whole city. Map queries follow the
+page/core streamer, not the renderer's stage — in the default scene a camera outside the Omniverse block sees only the far ring.
 
 The [building queries](#buildings) are not `Map` calls and are not in `bridge.js`: the headless core answers them on the
 UE5 and Omniverse backends, the browser backend does not. The same holds for `Map.get_road_segments`, `get_topology`, `get_street`,

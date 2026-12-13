@@ -91,8 +91,9 @@ not the whole map. Composed by `tools/figures/compose.mjs`; source `docs/assets/
 exactly 4 x 4 cells, so the fine grid nests cleanly inside the simulation's grid. A cell package is glTF with merged
 meshes and instanced prototypes, plus a sidecar describing buildings, ground, roads, nodes, signals and materials. The
 cell is the shared unit for the renderers that consume packages, because it is geometry rather than a tile record. The
-Omniverse MVP is the exception: it opens a static 24-tile USD block instead, because that client's export path uses
-tiles and the cell cache is not on its machine.
+Omniverse client is the exception: it uses 512 m tiles of a USD export instead, because that export path uses tiles and
+the cell cache is not on its machine. By default it opens a static 24-tile block; its opt-in `--stream` mode loads the
+tiles of the whole-city export around the cameras ([How the whole city loads in Omniverse](/explanation/omniverse-streaming)).
 
 **LOD chunks** are the persistent skyline: chunks at levels 4 to 6, with level 6 always resident and every landmark
 always resident. A chunk is replaced by its four children only when the children are resident and the chunk's
@@ -104,7 +105,7 @@ registry is the authority on which landmarks are packaged and which are already 
 
 ![The 5 by 5 ring of 512 m tiles around W 120th St and Amsterdam Ave](/diagrams/exA-tile-block.svg)
 
-*The static 24-tile block used by the Omniverse MVP. The 5 × 5 radius-2 ring has 25 positions, but tile `0_-8` is not in
+*The static 24-tile block, the default Omniverse scene. The 5 × 5 radius-2 ring has 25 positions, but tile `0_-8` is not in
 the compiled city, leaving 24. The red dot is W 120th St and Amsterdam Ave at (1024.2, −2939.6) m, 0.2 m inside tile
 `2_-6`'s west edge. Notice the nesting: 128 m cells, 4 × 4 inside each 512 m tile, and the far skyline as 2,048 m
 tiles within 8 km rather than a second simulation.*

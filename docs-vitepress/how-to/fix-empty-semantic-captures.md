@@ -57,6 +57,12 @@ If the `fit` line says the stage is under budget, the uid table is not your caus
 Do **not** try the semantic-filter API as a workaround: the uids are allocated before the filters apply, and the
 measured result was that the table still overflowed (`README_M0.md`). Reducing semantic instances is the fix.
 
+**With `--stream`** there is no whole-stage fit: tiles come and go, and an unload gives no entries back, so the table
+only fills until the host recreates the render product (an empty table, about 3 s) at `--stream-table-recycle` entries
+(44,000 by default). If every plane (RGB, depth and semantic) is empty after many teleports, check that the recycle was
+not set to `0`, and that the resident tiles fit `--stream-uid-budget` ([How the whole city loads in
+Omniverse](/explanation/omniverse-streaming#what-the-renderer-does-with-the-set)).
+
 ![Bar chart of semantic uid counts: 137,774 exported, 65,533 cap, 47,368 after roof release, 45,845 after ground release](/diagrams/howto-hb-uid-budget.svg)
 
 *The budget behind the fix, from `README_M0.md` and `tools/usd/omniverse/usd_census.md`. The exported stage needs

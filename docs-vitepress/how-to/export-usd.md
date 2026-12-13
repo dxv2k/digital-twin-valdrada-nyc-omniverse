@@ -202,8 +202,11 @@ city, trees and furniture; `_night` adds the night layers), at its world origin 
 no payloads loaded (`omni.usd.UsdContextInitialLoadSet.LOAD_NONE`). `districts.json` lists the per-district stages, each
 small enough for Kit's 65,533 semantic labels. Labels are class-only (`--label-policy class`): one carrier per class per
 tile, no uid per building or per instance. Building metadata is joined from `client/public/data/buildings_meta/` and can
-be written later with `--meta-only`.
+be written later with `--meta-only`. The far tiles are written whole, with nothing cut out under the near tiles, and split
+into 512 m cells (4,176, listed in `far_cells.json`) so that the streaming renderer can hide a far cell exactly while its near
+tile is loaded; the district stages (149, of 10 to 36 tiles) are in `districts.json`.
 
 Short on time or disk? The result is published as the public Hugging Face dataset `visionq-anon-2026/valdrada-nyc-usd-full`
-(10.1 GB, 31,070 files): download all of it or just one district and check it with `tools/usd/fetch_usd.py --set full`,
-see [Get the whole-city USD export](/how-to/get-the-whole-city-usd).
+(10.1 GB, 31,068 files): download all of it or just one district and check it with `tools/usd/fetch_usd.py --set full`,
+see [Get the whole-city USD export](/how-to/get-the-whole-city-usd). How the renderer loads these tiles is in
+[How the whole city loads in Omniverse](/explanation/omniverse-streaming).

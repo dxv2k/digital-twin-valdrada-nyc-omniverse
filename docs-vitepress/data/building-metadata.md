@@ -244,6 +244,12 @@ existed has no `valdrada:*` building attributes. The older un-namespaced attribu
 `label_semantics.py` and the Omniverse client read them. The core and the USD exporter read the same file, so a prim's
 `valdrada:bbl` equals `Building.bbl` for the same `<tile>:<index>`.
 
+The whole-city USD export (`out/usd_full/`, [Get the whole-city USD export](/how-to/get-the-whole-city-usd)) joins the same
+sidecar while converting, so its building prims carry `valdrada:bin` on 99.56 % of the 1,085,937 buildings and
+`valdrada:bbl` on 99.99 %, the BIN and BBL counts of [the city table](#the-whole-city-measured). Static scenery in that
+export is class-labelled only, so a building's identity in a stream-mode capture comes through `get_building_at` and
+`get_buildings`, not through the instance plane.
+
 ## Why the tile has no such fields
 
 The compiled `bldg` record is exactly 44 bytes: `start` u32, `len` u16, `landmarkId` i16, `baseY` f32, `height` f32,

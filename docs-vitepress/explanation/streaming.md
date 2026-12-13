@@ -69,9 +69,9 @@ the parts that affect correctness.
 
 *Our Omniverse client, showcase run 2026-12-05, view 6: 55 m above a corner, frame 106 at 5.3 s, beauty frame blended
 with the semantic plane. Road is purple, sidewalk magenta, cars navy and lane paint white; the blend leaves much of the
-building and tree colour visible. Notice the four-way junction: it sits inside the static 24-tile stage, while the
+building and tree colour visible. Notice the four-way junction: it sits inside the static 24-tile stage (the default Omniverse scene), while the
 1,000 m simulation ring described here is the core's tile residency, larger than the four blocks in this frame and not
-the same as the renderer's draw set.*
+the same as the renderer's draw set. The opt-in `--stream` mode of the Omniverse client applies the same ring radii to its own tile payloads (see [How the whole city loads in Omniverse](/explanation/omniverse-streaming)).*
 
 ## The draw set
 
@@ -181,6 +181,7 @@ the traffic model's lane graph. The three-region split is the cheaper design, on
 ## Where to go next
 
 The runtime messages are in [The render protocol](/reference/render-protocol); the measured effects of radius and tick
-cost are in [Measurements](/reference/measurements). For a task, read
+cost are in [Measurements](/reference/measurements). How the Omniverse client resolves the same load decision to USD tile payloads, so that it can cover the whole city, is in
+[How the whole city loads in Omniverse](/explanation/omniverse-streaming). For a task, read
 [How to move a camera or attach it to an actor](/how-to/move-camera-and-attach) or
 [How to fix empty semantic captures](/how-to/fix-empty-semantic-captures).

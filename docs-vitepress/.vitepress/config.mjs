@@ -463,6 +463,10 @@ export default withMermaid(defineConfig({
      "link": "/explanation/streaming"
     },
     {
+     "text": "How the whole city loads in Omniverse",
+     "link": "/explanation/omniverse-streaming"
+    },
+    {
      "text": "Ground truth",
      "link": "/explanation/ground-truth"
     },

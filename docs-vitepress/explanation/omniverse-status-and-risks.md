@@ -25,7 +25,8 @@ and what was never run as a cold start on the final code.
 
 ![Milestones M0 to M4 and spikes S1 to S4 with pass, partial and open status](/diagrams/exB-status-board.svg)
 
-*The status board as drawn at the M3 acceptance; the sections below carry the later results (M4, streaming, has since been ruled out of scope by the owner; M2 and M3 are still amber for the same residuals). Green is a pass, amber is
+*The status board as drawn at the M3 acceptance, with its M4 box updated on 2026-12-13 for the whole-city work, which is
+in [What is built and what is not](#what-is-built-and-what-is-not) and in [How the whole city loads in Omniverse](/explanation/omniverse-streaming). The sections below carry the later results; M2 and M3 are still amber for the same residuals. Green is a pass, amber is
 partial, grey is open. Read the two different M1 verdicts: walkers passed 12/12, while vehicles passed 3 of 4
 acceptance items and 9 of 11 checks — the owner accepted its 334 ms p95 on 2026-12-04, which is a budget waiver, not a
 pass. S3 is amber for a scope reason: the synthetic 500-vehicle layout missed the 10 ms criterion, while the shipping
@@ -164,8 +165,22 @@ are the two nested regressions and the tick-vs-M2 line. A first run of the same 
 (`film.Grain`, 0.0033 added against 0.0081 calibrated) failed, then passed in the next run and in three replay-only runs;
 its cause is unknown and it is not attributed to GPU contention. The unguarded edges are listed in the next sections.
 
-M4, streaming, is out of scope by owner decision (recorded 2026-12-10), not open work. The stage is one static 24-tile
-block; a camera outside it sees the far ring and nothing near. M5, product hardening, is partly built: a one-command
+M4, whole-city streaming, is built and was measured on Kit on 2026-12-13 (commit `2b5e61d`), after the owner reversed the
+2026-12-10 decision that had put it out of scope. It is opt-in: the default scene is still the static 24-tile block, and
+that block is the reference for the parity gates above, which were measured on it and not in stream mode. What exists: the whole-city USD export of all 3,532 near tiles and
+261 far tiles (`out/usd_full/`, 31,068 files, 10.1 GB, on Hugging Face as `visionq-anon-2026/valdrada-nyc-usd-full`), a
+renderer mode `run_omniverse.py --stream` that loads and unloads tile payloads in a ring around every camera, swaps far
+cells and night variants, and reports real pending counts so `world.wait_until_loaded()` works, and city-wide building
+metadata (1,085,937 buildings, 99.56 % footprint match). Measured: seven places in all five boroughs twice around, 14
+consecutive teleports, every capture drawn, pedestrians and an API vehicle drawn at each place, two cameras in one tick, night, and
+`get_building_at` resolving everywhere; depth error 0.4 to 1.4 mm at 31 km from the origin; streamed and static
+classes agree on 98.9 to 100 % and depth within 0.045 m at Harlem. What is still limited: pedestrians come from a fixed pool of 240 slots (an unbounded pool filled the GPU after about
+six teleports), static scenery has class labels only, a fresh teleport takes minutes (124 to 214 s with actors drawn, 65 to
+75 s without; a fix for the stall is being worked on) and a cold start about 8 minutes, and five of the thirteen named probes in
+`probes_final3.log` are marked failing against the bars printed in the log (time to a drawn tile 18.6 s against 5 s, colour
+difference to the block 2.2 to 2.4/255 against 1.4, and three memory and stall probes); the 1,000-tick leak probe now passes
+(RSS +0.86 %, GPU +1.29 %). The table, the numbers and the evidence are in
+[How the whole city loads in Omniverse](/explanation/omniverse-streaming). M5, product hardening, is partly built: a one-command
 launcher (`run_omniverse.py`), the Python API's `get_renderer_info()` and `wait_for_renderer()`, an API conformance
 matrix (`README_conformance.md`) and a persistent dev session for iterating on the renderer code exist, but there is no
 packaged release, no WebRTC viewing path and no CI smoke test. Of M6's options, path-traced RGB, albedo and normal, a
@@ -352,7 +367,7 @@ control was 189.3 / 190.6 ms, so emission costs about 10 ms there.
 - **The uid table is unchanged.** M3 adds 4,498 emissive material switches but no new semantic instances; the 65,533
   ceiling and the `roof_structure` release still govern labelling at scale.
 - **AgX is a decision, not a gap.** The owner chose ACES for the Omniverse client, so the page's AgX look is not
-  reproduced. Streaming is out of scope by owner decision.
+  reproduced. Whole-city streaming is built and opt-in; its limits are in the M4 paragraph above.
 - **The mean-luma ordering and the multiview no-pinned-EV bar are closed (2026-12-11).** The old check "luma ordering
   (mean, gaps ≥ 2)" read night above dusk by 1.9 and the multiview bar failed at `weather_time` dusk (−1.30 to −1.43
   against the −1.5 clamp). Single-variable captures on Kit (`README_M3.md` §9) found no calibration error: street and
@@ -413,11 +428,15 @@ and 80 m views barely helped by the cache because almost every pixel is a new ce
 high or far one cannot meet a synchronous budget with the fill on. The available mitigations — close semantic cameras,
 `ground_classes: "renderer"`, or a different data structure for the fill — are not a general fix today.
 
-**Whole-city scale and the uid table.** The block is 24 tiles. The repository has 3,532 near tiles and 261 far tiles;
-the export estimate is ~38 GB of text (~15 GB as `.usdc`) plus ~7 GB of props, ~29 h of serial conversion, and a
-labelled instance per building does not fit Kit's 65,533-uid table. NVIDIA's own city pipeline caps a scene at
-100 km². Whole-city coverage needs M4 streaming and a labelling strategy (stage split, merged clutter or a wider table),
-neither of which exists.
+**Whole-city scale and the uid table.** The block is 24 tiles; the repository has 3,532 near tiles (925.9 km²) and 261
+far tiles, and they are now exported to USD and streamed (`--stream`; see [How the whole city loads in Omniverse](/explanation/omniverse-streaming)).
+The earlier estimates of ~38 GB of text, ~29 h of serial conversion and no labelling strategy were superseded by the
+export itself: 31,068 files, 10.1 GB as binary `.usdc`, with class-only labels on static scenery. The label limit
+did not go away: a labelled instance per building still does not fit Kit's 65,533-uid table, unloading a tile gives
+no entries back, and stream mode handles it by budgeting the resident tiles and recreating the render product at
+44,000 entries (about 3 s). The "100 km²" cap that these docs once attributed to NVIDIA is the bounding-box limit of
+NVIDIA's Aerial Omniverse Digital Twin GIS pipeline (25 km² recommended, 100 km² hard), not a Kit, RTX or USD stage
+limit. What stays open is in the M4 paragraph of "What is built and what is not": a fixed pedestrian pool, class-only static labels, teleports of minutes, and the probes marked failing.
 
 **Cold start.** A new Kit process can spend minutes compiling PSO/MDL shaders before its first frame: ~7.3 min in S3,
 ~13 min in M0 with a cold cache, against a documented 5–10 min budget. The process spins at several hundred percent CPU
@@ -462,7 +481,7 @@ weather is exactly what the core sends, the four presets come from Unreal's sun 
 and night emission is real light. The env/emission switch budgets were raised to 250 ms and the meter bar to 3 ms after
 the true measurements; those are accepted measured costs, not passed original bars. The proposal's other recommended defaults, used by the plan until answered, are also the working assumptions:
 treat dataset generation as a use case, so Rocketbox and procedural walkers only and labels should be deterministic;
-the 24-tile block plus the far skyline for the MVP, with districts after acceptance; headless Docker on the host
+the 24-tile block plus the far skyline for the MVP (the block remains the default and the parity reference; the whole city followed as an opt-in mode, see the M4 paragraph in "What is built and what is not"); headless Docker on the host
 network as the product path and the desktop window as an artist tool; one GPU and one Omniverse renderer, with
 multi-GPU routing deferred; stay on Isaac Sim 4.5 until the MVP is accepted and re-run the spikes before moving; ground
 classes from the core by default, with `--renderer-ground-labels` as the opt-out; and the tile export as sufficient,
@@ -472,8 +491,11 @@ The live client's release of the recorded `/Sim` playback is an engineering deci
 stage still plays the recording, but a live capture contains only pool-drawn actors, so a live frame never mixes the
 recorded peds24 crowd with the live Rocketbox pool.
 
-Recorded 2026-12-10: **streaming stays out.** Cells, chunks, landmarks and whole-city coverage are not planned; M4 is out
-of scope by decision, not open work, and the 24-tile block plus the far ring is the coverage tier. The Python package is
+Recorded 2026-12-10, **reversed 2026-12-13**: streaming had been put out of scope, with cells, chunks, landmarks and
+whole-city coverage not planned, and the 24-tile block plus the far ring as the coverage tier. The owner reversed that:
+whole-city coverage in Omniverse is in scope and was built (see [How the whole city loads in Omniverse](/explanation/omniverse-streaming)).
+What stands from the original line is the tile-based design: there is still no cell, chunk or landmark parity with
+Unreal. The Python package is
 `spatialtwin` (0.3.0) with `valdrada` as a deprecated alias, and the product name stays Valdrada.
 
 Recorded 2026-12-11: **final cold-start acceptance re-runs are skipped because the GPU is shared** with other work. The

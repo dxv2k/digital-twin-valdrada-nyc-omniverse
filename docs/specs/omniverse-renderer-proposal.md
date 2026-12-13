@@ -292,7 +292,7 @@ asynchronously in RTX: `pending` stays above 0 until Kit reports the stage's ass
 | GPU memory (loaded) | 4-6 GiB for the block + far ring | not the limit for a 3 x 3 to 5 x 5 ring |
 | host RAM (loaded) | ~24 GB for the block incl. Kit | the limit: keep a ring of at most 5 x 5 tiles a camera; the High tier's 9 x 9 cell grid (1,152 m) fits a 3 x 3 tile ring |
 
-One stage for the whole city is not attempted (docs/omniverse.md notes NVIDIA's own city pipeline caps at 100 km^2 [R]).
+One stage for the whole city was not attempted in this proposal; it cites a "100 km^2 cap of NVIDIA's own city pipeline", which is the bounding-box limit of NVIDIA's Aerial Omniverse Digital Twin GIS pipeline (25 km^2 recommended, 100 km^2 hard), not a Kit, RTX or USD stage limit. The whole city was later built as tile payloads (`docs-vitepress/explanation/omniverse-streaming.md`).
 
 ### 5.5 Scope
 

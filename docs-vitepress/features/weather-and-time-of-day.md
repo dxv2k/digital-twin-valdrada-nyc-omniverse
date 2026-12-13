@@ -265,7 +265,7 @@ actor and no cheap moving sun gobo on a distant light.
   itself is p50 1.5 / p95 2.1 ms.
 - Vehicle lenses follow their lamp bit on the next capture, by day and by night (dev session, 3 of 3 cars, FXAA default, 0 ticks of lag, no static lens in 36 day/night car-cycles). The beams are real lights
   and refresh.
-- Streaming (M4) and AgX tone mapping are not built; ACES was the owner's decision. Rain is not drawn.
+- AgX tone mapping is not built; ACES was the owner's decision. Whole-city streaming (M4) is built as the opt-in `--stream` mode: it swaps every resident tile to a `_night` variant when the weather turns to night (measured at Times Square). Rain is not drawn.
 - The 2026-12-07 M3 acceptance run is 33 passed / 0 failed / 3 skipped; the three skips are the nested regressions,
   run separately (`check_m2.py` 30/31, `check_m1_walkers.py` 12/12). The cold-start runs of 2026-12-10 (50 checks with the
   four-view and replay-look checks, `sharp` available) read 44 passed / 2 failed / 3 skipped: the mean-luma ordering
