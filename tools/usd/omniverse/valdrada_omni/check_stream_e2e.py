@@ -126,7 +126,7 @@ def road_pose(world, m, loc, height: float, pitch: float, timeout: float):
     reply = world.wait_until_loaded(timeout=timeout)
     load_s = time.time() - t0
     try:
-        wp = m.get_waypoint(loc, max_distance=80.0)
+        wp = m.get_waypoint(loc, max_distance=400.0)
     except Exception:                                    # noqa: BLE001 - no road near: the caller keeps the plain pose
         wp = None
     return wp, load_s, reply
@@ -151,7 +151,7 @@ def building_phase(world, m, loc) -> dict:
     return row
 
 
-def launch(port: int, timeout: float) -> float:
+def launch(port: int, timeout: float, extra=()) -> float:
     """run_omniverse.py --stream with the core at Times Square; returns the seconds until the renderer is attached."""
     lat, lon = PLACES[0][2], PLACES[0][3]
     t0 = time.time()
@@ -161,6 +161,8 @@ def launch(port: int, timeout: float) -> float:
     # wrapper holds the Kit lock, so when no Kit container or process is left the stale file is ours to delete
     if not sh(["docker", "ps", "-q", "--filter", "name=valdrada"]).strip() and not sh(["pgrep", "-f", "isaac/bin/python|kit_host\\.py|/kit/kit"]).strip():
         cmd.append("--clean-shm")
+    if extra:
+        cmd += ["--"] + list(extra)                       # kit_host.py flags (--no-actors, --stream-table-recycle ...)
     print("launch:", " ".join(cmd), flush=True)
     rc = subprocess.run(cmd).returncode
     if rc != 0:
@@ -237,8 +239,13 @@ def actor_phase(world, m, lib, wanted, args, out) -> dict:
         wp, _l, _r = road_pose(world, m, loc, 3.0, -5.0, args.load_timeout)
         yaw = wp.transform.rotation.yaw if wp is not None else 0.0
         bx, by = (wp.transform.location.x, wp.transform.location.y) if wp is not None else (loc.x, loc.y)
+        ground = wp.transform.location.z if wp is not None else ground      # the lane's own height (the surface query's can sit below the drawn ground)
         ahead = (bx + 12.0 * math.cos(math.radians(yaw)), by + 12.0 * math.sin(math.radians(yaw)))
         car = world.spawn_actor(vehicles[0], spatialtwin.Transform(spatialtwin.Location(ahead[0], ahead[1], ground + 0.4), spatialtwin.Rotation(yaw=yaw)))
+        try:
+            car.set_autopilot(True)
+        except Exception:                                    # noqa: BLE001 - a parked pose is still a drawn, labelled vehicle
+            pass
         pose = spatialtwin.Transform(spatialtwin.Location(bx, by, ground + 3.0), spatialtwin.Rotation(pitch=-5.0, yaw=yaw))
         world.get_spectator().set_transform(pose)
         got = capture_views(world, lib, [pose], args.width, args.height)[0][0]
@@ -341,23 +348,26 @@ def main(argv=None) -> int:
     ap.add_argument("--no-launch", action="store_true", help="the stack (run_omniverse.py --stream) is already running")
     ap.add_argument("--keep", action="store_true", help="leave what this script started running")
     ap.add_argument("--places", default=",".join(p[0] for p in PLACES), help="comma list of " + ", ".join(p[0] for p in PLACES))
+    ap.add_argument("--laps", type=int, default=1, help="visit the places this many times round (the second lap is where memory must be flat)")
     ap.add_argument("--width", type=int, default=1280)
     ap.add_argument("--height", type=int, default=720)
     ap.add_argument("--load-timeout", type=float, default=300.0, help="world.wait_until_loaded timeout per place")
     ap.add_argument("--launch-timeout", type=float, default=3600.0)
     ap.add_argument("--out", default=str(REPO / "out" / "spikes" / "stream" / "e2e"))
+    ap.add_argument("--renderer-arg", action="append", default=[], help="a kit_host.py flag for the renderer this script starts (repeat)")
     ap.add_argument("--no-actors", action="store_true", help="skip the vehicle-in-view check at each place")
     ap.add_argument("--no-night", action="store_true", help="skip the night phase (weather night at the first place and back)")
     ap.add_argument("--no-two-cameras", action="store_true", help="skip the two-camera phase")
     args = ap.parse_args(argv)
     wanted = [p for p in PLACES if p[0] in {x.strip() for x in args.places.split(",")}]
+    wanted = [(k if lap == 0 else f"{k}#{lap + 1}", label, lat, lon) for lap in range(max(1, args.laps)) for k, label, lat, lon in wanted]
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     report: dict = {"places": {}, "launch_s": None, "memory_cold": None}
     launched = False
     try:
         if not args.no_launch:
-            report["launch_s"] = launch(args.port, args.launch_timeout)
+            report["launch_s"] = launch(args.port, args.launch_timeout, args.renderer_arg)
             launched = True
         client = spatialtwin.Client(args.host, args.port, timeout=30.0)
         client.set_timeout(900.0)
@@ -383,7 +393,7 @@ def main(argv=None) -> int:
             px, py, pz = (base.location.x, base.location.y, base.location.z) if base else (loc.x, loc.y, loc.z)
             yaw0 = base.rotation.yaw if base else 0.0
             road = getattr(wp, "road_name", None) if wp is not None else None
-            print(f"  pose: {'lane of ' + str(road) if wp else 'no road within 80 m, plain pose'} at ({px:.0f}, {py:.0f}), yaw {yaw0:.0f}", flush=True)
+            print(f"  pose: {'lane of ' + str(road) if wp else 'no road within 400 m, plain pose'} at ({px:.0f}, {py:.0f}), yaw {yaw0:.0f}", flush=True)
             for k, dyaw in enumerate(YAWS):
                 yaw = (yaw0 + dyaw) % 360.0
                 pose = spatialtwin.Transform(spatialtwin.Location(px, py, pz + 25.0), spatialtwin.Rotation(pitch=-20.0, yaw=yaw))

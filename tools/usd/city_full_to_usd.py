@@ -466,6 +466,43 @@ def process_near(key):
                 os.remove(f)
 
 
+def process_furn(key):
+    """Re-runnable furniture-layer pass: rewrite furn/<key>.usdc with only the prototypes the tile uses (furniture_to_usd.write_tile),
+    relabelled, and refresh the tile's meta (furniture, uids.furn/total, bytes). Nothing else of the tile is touched: the tile's
+    composite stage references furn/<key>.usdc by name. `furnProtos: used` in the meta marks a done tile (resume)."""
+    np, lay, fu, ls = (_W[k] for k in ("np", "lay", "fu", "ls"))
+    t0 = time.time()
+    with open(lay.meta(key)) as fh:
+        meta = json.load(fh)
+    src = os.path.join(TILES_DIR, f"t_{key}.bin")
+    hdr, secs = fu.parse_tile(src)
+    recs = secs["furn"].view(fu.FURN_DTYPE) if "furn" in secs else np.zeros(0, fu.FURN_DTYPE)
+    tx, tz = split_key(key)
+    segs = []
+    for dx in (-1, 0, 1):
+        for dz in (-1, 0, 1):
+            segs += road_segments_of(tkey(tx + dx, tz + dz))
+    pl = fu.Placement(_W["variants"])
+    fu.place(recs, segs, pl, float(hdr["origin"][0]), float(hdr["origin"][1]))
+    fpath = os.path.join(lay.p("furn"), f".tmp{os.getpid()}_{key}.usdc")
+    try:
+        n_furn, _prims = fu.write_tile(fpath, pl, _W["infos"])
+        uids_furn = label_layer(fpath, classifiers()["furn"])
+        os.replace(fpath, lay.layer("furn", key))
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(fpath)
+    meta["furniture"] = int(n_furn)
+    meta["uids"]["furn"] = uids_furn
+    meta["uids"]["total"] = meta["uids"]["city"] + meta["uids"]["trees"] + uids_furn
+    meta["bytes"]["furn"] = os.path.getsize(lay.layer("furn", key))
+    meta["bytesTotal"] = int(sum(meta["bytes"].values()))
+    meta["furnProtos"] = "used"
+    meta["seconds"] = round(time.time() - t0, 2)
+    write_json_atomic(lay.meta(key), meta)
+    return meta
+
+
 def process_far(key):
     """Convert one 2048 m far tile, labelled; buildings and ground under any near tile are dropped."""
     lay, fr, ls = _W["lay"], _W["fr"], _W["ls"]
@@ -544,7 +581,7 @@ def run_task(task):
     t0 = time.time()
     try:
         with open(os.devnull, "w") as dn, contextlib.redirect_stdout(dn):
-            meta = {"near": process_near, "far": process_far, "meta": process_meta}[kind](key)
+            meta = {"near": process_near, "far": process_far, "meta": process_meta, "furn": process_furn}[kind](key)
         return {"kind": kind, "key": key, "status": "ok", "seconds": meta["seconds"], "bytes": meta["bytesTotal"],
                 "buildings": meta.get("buildings"), "uids": meta["uids"]["total"], "triangles": meta["triangles"],
                 "metaBuildings": meta.get("metaBuildings"),
@@ -1017,6 +1054,9 @@ def main(argv=None):
     ap.add_argument("--no-far", action="store_true", help="skip the far tiles")
     ap.add_argument("--far-only", action="store_true", help="convert only the far tiles")
     ap.add_argument("--force", action="store_true", help="redo tiles that are already complete")
+    ap.add_argument("--only-layer", choices=("furn",), default=None,
+                    help="rewrite one layer of the finished tiles and nothing else (furn: only the prototypes a tile uses, relabelled; "
+                         "resumable; run the --stages-only pass after if districts.json counts matter)")
     ap.add_argument("--stages-only", action="store_true", help="only (re)write scene_full*.usda and districts")
     ap.add_argument("--no-stages", action="store_true", help="do not write stages after the conversion")
     ap.add_argument("--label-policy", choices=("class", "full"), default="class",
@@ -1087,12 +1127,19 @@ def main(argv=None):
     tasks = [("far", k) for k in far_sel] + [("near", k) for k in near_sel]    # far first: the heavy ones
     if a.meta_only:
         tasks = [("meta", k) for k in near_sel if os.path.isfile(lay.meta(k))]
+    if a.only_layer == "furn":          # resumable: a tile whose meta says `furnProtos: used` is done (--force redoes it)
+        def furn_todo(k):
+            if not os.path.isfile(lay.meta(k)):
+                return False
+            with open(lay.meta(k)) as fh:
+                return a.force or json.load(fh).get("furnProtos") != "used"
+        tasks = [("furn", k) for k in near_sel if furn_todo(k)]
     skipped = 0
     if not a.force:
         todo = []
         with open(lay.p("progress.jsonl"), "a") as prog:
             for t in tasks:
-                if t[0] != "meta" and is_done(lay, t, a.label_policy):
+                if t[0] not in ("meta", "furn") and is_done(lay, t, a.label_policy):
                     skipped += 1
                     mp = lay.meta(t[1]) if t[0] == "near" else lay.p("meta", f"far_{t[1]}.json")
                     with open(mp) as fh:

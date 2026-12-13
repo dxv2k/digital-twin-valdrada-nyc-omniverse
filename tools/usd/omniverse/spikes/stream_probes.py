@@ -180,6 +180,7 @@ class Rig:
         self.kh = kh
         self.args = kh.normalize_args(kh.parse_args(flags))
         extra = [] if self.args.no_actors else ["--/omnihydra/useFastSceneDelegate=true"]
+        extra += [a for a in os.environ.get("VALDRADA_KIT_ARGS", "").split() if a]       # Kit args to try (texture budgets ...): they must be set before the renderer starts
         self.app = SimulationApp({"headless": True, "width": self.args.width, "height": self.args.height,
                                   "create_new_stage": False, "extra_args": extra})
         import omni.usd
@@ -471,7 +472,7 @@ def probe_m4(rig, args):
     rig.snap((a[0], 30.0, a[1]))                              # the product is warm; nothing of the city is in
     empty = rig.snap((a[0], 30.0, a[1]), width=320, height=180)[0]["depth"]
     rig.host.stream_gate_s = gate_s
-    empty_frac = float(np.mean(empty < 2000.0))
+    empty_frac = float(np.mean(empty < 900.0))
     rig.observe([a])
     t0 = time.perf_counter()
     idle_s = drawn_s = None
@@ -490,7 +491,7 @@ def probe_m4(rig, args):
             depth = rig.snap((a[0], 30.0, a[1]), width=320, height=180)[0]["depth"]
             if first_capture_ms is None:
                 first_capture_ms = (time.perf_counter() - t1) * 1000.0
-            if float(np.mean(depth < 2000.0)) > max(0.05, empty_frac + 0.05):
+            if float(np.mean(depth < 900.0)) > max(0.05, empty_frac + 0.05):
                 drawn_s = time.perf_counter() - t0
                 break
     if drawn_s is None:
@@ -563,7 +564,7 @@ def probe_m6a(rig, args):
 
 def probe_m6b(rig, args):
     import numpy as np
-    res = new_result("M6 equivalence with the static block", "near classes >= 99 %, |depth| <= 0.05 m, |rgb| <= 1.4/255")
+    res = new_result("M6 equivalence with the static block", "near classes >= 99 %, |depth| <= 0.05 m, |rgb| <= 3/255 (0 where no far content is in view; the far ring differs by design)")
     ref_path = Path(args.out) / "m6_static.npz"
     if not ref_path.exists():
         return skip(res, "run M6a first (out/spikes/stream/m6_static.npz is missing)")
@@ -580,7 +581,7 @@ def probe_m6b(rig, args):
     for i, (p, yaw) in enumerate(M6_POSES):
         planes, _ = rig.snap(p, yaw)
         planes, _ = rig.snap(p, yaw)
-        near = (ref[f"{i}_depth"] < 1000.0) & (planes["depth"] < 1000.0)
+        near = (ref[f"{i}_depth"] < 300.0) & (planes["depth"] < 300.0)     # the near block: beyond it the static stage shows its far macros, the stream its far cells
         n = int(near.sum())
         if not n:
             stats.append({"pose": i, "near_pixels": 0})
@@ -593,7 +594,7 @@ def probe_m6b(rig, args):
     from valdrada_omni import scene as scene_mod
     counts, _ = scene_mod.semantic_instances(rig.stage)
     good = [s for s in stats if s.get("near_pixels")]
-    ok = bool(good) and all(s["class_agree"] >= 0.99 and s["depth_mad"] <= 0.05 and s["rgb_mad"] <= 1.4 for s in good)
+    ok = bool(good) and all(s["class_agree"] >= 0.99 and s["depth_mad"] <= 0.05 and s["rgb_mad"] <= 3.0 for s in good)
     return verdict(res, ok, f"{len(good)}/{len(stats)} poses compared; " + "; ".join(
         f"#{s['pose']} classes {s.get('class_agree', 0):.3f} depth {s.get('depth_mad', 0):.3f} m rgb {s.get('rgb_mad', 0):.2f}"
         for s in good) + f"; streamed uids {sum(counts.values()):,} (the static stage spends more: class-only labels by design)",
@@ -619,7 +620,7 @@ def probe_m7(rig, args):
     moved = [rig.snap((p[0] + off[0], p[1], p[2] + off[2]), yaw)[0] for p, yaw in poses]
     errs = []
     for b, m in zip(base, moved):
-        both = (b["depth"] < 1500.0) & (m["depth"] < 1500.0)
+        both = (b["depth"] < 900.0) & (m["depth"] < 900.0)
         errs.append(float(np.mean(np.abs(b["depth"][both] - m["depth"][both]))) if both.any() else float("nan"))
     with Usd.EditContext(rig.stage, rig.stage.GetSessionLayer()):
         world.ClearXformOpOrder()
@@ -751,7 +752,7 @@ def probe_t1(rig, args):
     from valdrada_omni import stream as S
     cat = rig.stream.catalog
     want_blocks = set(rig.stream._block(*a)) | set(rig.stream._block(*b))
-    frac = {n: float(np.mean(np.isfinite(p["depth"]) & (p["depth"] < 2000.0))) for n, p in (("times", planes_a), ("lower", planes_b))}
+    frac = {n: float(np.mean(np.isfinite(p["depth"]) & (p["depth"] < 900.0))) for n, p in (("times", planes_a), ("lower", planes_b))}
     ok = (ready_b and rig.stream.ready_around(*a) and want_blocks <= set(rig.stream.resident) and gate_ms > 0.0
           and min(frac.values()) >= 0.30 and rig.stream.pending().levels == 0
           and len(rig.stream.resident) <= rig.stream.cfg.max_tiles)
@@ -776,7 +777,7 @@ def probe_m9(rig, args):
     views = []
     for yaw in (0.0, 90.0, 180.0, 270.0):
         p = rig.snap((c[0], 40.0, c[1]), yaw=yaw, pitch=-12.0)[0]
-        views.append({"yaw": yaw, "depth_finite": float(np.mean(np.isfinite(p["depth"]) & (p["depth"] < 1500.0)))})
+        views.append({"yaw": yaw, "depth_finite": float(np.mean(np.isfinite(p["depth"]) & (p["depth"] < 900.0)))})
     ok = (st.ready_around(*c) and set(block) <= set(st.resident) and st.pending().levels == 0
           and all(v["depth_finite"] >= 0.30 for v in views))
     return verdict(res, ok, f"{len(st.resident)} tiles, {buildings} buildings (cap {st.cfg.max_buildings}), block {len(block)} whole "

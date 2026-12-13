@@ -1543,10 +1543,15 @@ def write_tile(path, pl, infos, log=None):
     stage.SetDefaultPrim(root.GetPrim())
     UsdGeom.Xform.Define(stage, "/Furniture/Prototypes")
     stems = {}
+    used = {}                                  # kind -> the variants this tile uses, in variant order
     for kind, d in pl.data.items():
         stem = STEM_OF[kind]
         stems[kind] = stem
-        for v in pl.variants[kind]:
+        # only the prototypes some instance uses: Hydra drops a prototype with no instance, and then warns "ProtoIndex N out
+        # of bounds" / "Empty InstanceIndices" for every instancer whose list ends in one
+        used[kind] = sorted(set(d["idx"]))
+        for i in used[kind]:
+            v = pl.variants[kind][i]
             xf = UsdGeom.Xform.Define(stage, f"/Furniture/Prototypes/{kind}_{v}")
             xf.GetPrim().GetReferences().AddReference(f"models/{stem}.usda", f"/Model/{v}")
     total_inst = 0
@@ -1560,9 +1565,10 @@ def write_tile(path, pl, infos, log=None):
                  for a in d["rot"]]
         pi.CreateOrientationsAttr(Vt.QuathArray(quats))
         pi.CreateScalesAttr(Vt.Vec3fArray([Gf.Vec3f(*s) for s in d["scale"]]))
-        pi.CreateProtoIndicesAttr(Vt.IntArray(d["idx"]))
+        remap = {old_i: new_i for new_i, old_i in enumerate(used[kind])}
+        pi.CreateProtoIndicesAttr(Vt.IntArray([remap[i] for i in d["idx"]]))
         pi.CreatePrototypesRel().SetTargets(
-            [Sdf.Path(f"/Furniture/Prototypes/{kind}_{v}") for v in pl.variants[kind]])
+            [Sdf.Path(f"/Furniture/Prototypes/{kind}_{pl.variants[kind][i]}") for i in used[kind]])
         pi.CreateIdsAttr(Vt.Int64Array(list(range(1, n + 1))))
         # extent: union of every instance's transformed prototype bbox
         lo = np.array([1e9, 1e9, 1e9])

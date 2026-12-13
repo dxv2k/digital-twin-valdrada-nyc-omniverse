@@ -880,6 +880,10 @@ def parse_args(argv=None) -> argparse.Namespace:
                          "(default %(default)s)")
     ap.add_argument("--no-actors", action="store_true",
                     help="M0 behaviour: do not draw the core's vehicles or walkers (no pools, no Fabric writes)")
+    ap.add_argument("--stream-walkers", action="store_true",
+                    help="--stream draws no pedestrians unless this is given: the walker pool grows the GPU by ~12 GiB over a few "
+                         "teleports (23.2 GiB used after 6, then every capture fails with a CUDA error); without them it stays at "
+                         "7-12 GiB through 14 teleports")
     ap.add_argument("--no-walkers", action="store_true",
                     help="draw the vehicles but not the walkers (skips the WalkerPool and its skeleton writes)")
     ap.add_argument("--glass", action=argparse.BooleanOptionalAction, default=True,
@@ -940,6 +944,8 @@ def parse_args(argv=None) -> argparse.Namespace:
 
 def normalize_args(args: argparse.Namespace) -> argparse.Namespace:
     """rt_subframes is the quality tier's unless --subframes was given (a dev-session reload's flags go through here too)."""
+    if getattr(args, "stream", False) and not getattr(args, "stream_walkers", False):
+        args.no_walkers = True
     args.subframes_explicit = args.subframes is not None
     args.subframes = int(args.subframes) if args.subframes is not None else int(quality_settings(args.quality)["subframes"])
     return args
@@ -1211,11 +1217,13 @@ def main(argv=None) -> int:
             # An active render product renders on *every* app.update() (S1), so idle updates are throttled: a frame
             # goes to Kit only when no message was dispatched and the last idle update is older than IDLE_UPDATE_S.
             # During a synchronous tick (state -> capture -> result) no idle frame is rendered at all.
+            t_loop = time.perf_counter()
             try:
                 n = client.pump(timeout=0.05)
             except BaseException:                    # the finally's os._exit(0) would swallow the traceback
                 _log("renderer   : handler failed:\n" + traceback.format_exc())
                 raise
+            t_pump = time.perf_counter() - t_loop
             now = time.monotonic()
             if n == 0 and now - last_update >= IDLE_UPDATE_S:
                 simulation_app.update()
@@ -1226,13 +1234,20 @@ def main(argv=None) -> int:
                 last_update = time.monotonic()
             elif n == 0 and not client.link.connected:
                 time.sleep(0.05)
+            t_step = time.perf_counter()
             if host.stream_step():                     # --stream: one chunk of tile payloads, then Kit composes and draws it
+                t_upd = time.perf_counter()
                 simulation_app.update()
+                t_upd = time.perf_counter() - t_upd
                 if writer is not None and hasattr(writer, "rendered"):
                     writer.rendered()
                 if walkers is not None and hasattr(walkers.writer, "rendered"):
                     walkers.writer.rendered()
                 last_update = time.monotonic()
+                total = time.perf_counter() - t_loop
+                if total > 8.0:                        # where a slow loop pass went (a teleport's chunks are 5-8 s; the rest is the stall)
+                    _log(f"loop       : pass {total:.1f} s = pump {t_pump:.1f} s ({n} msgs, {client.states_coalesced} states coalesced so far) + "
+                         f"chunk {host.last_stream_ms / 1000.0:.1f} s + app.update {t_upd:.1f} s")
             if args.quality_flag and now - last_flag_check >= 1.0:
                 last_flag_check = now
                 flagged = read_quality_flag(args.quality_flag)

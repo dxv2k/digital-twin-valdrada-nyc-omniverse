@@ -64,8 +64,8 @@ MAX_BUILDINGS = 8000
 # `uids.total` counts the carriers once and is 15-20 times too small; mean tile 859, p95 1,829, max 2,752). A far tile costs its 64.
 # Nothing a payload unload does gives an entry back, so a product's table only fills; the host recreates the product (empty table)
 # at TABLE_RECYCLE, and the resident set (re-entered by the new product) must fit under UID_BUDGET with room for a chunk's growth.
-UID_BUDGET = 44000                  # fill of the resident tiles' entries (near + the far reserve): 21,500 below the limit for the actors and chunks
-TABLE_RECYCLE = 56000               # recreate the render product at this table fill: a chunk of two 2,752-entry tiles, the actors' 1,000 and a margin fit above it
+UID_BUDGET = 36000                  # fill of the resident tiles' entries (near + the far reserve): 29,500 below the limit for the actors, chunks and the guard lag
+TABLE_RECYCLE = 44000               # recreate the render product at this table fill (measured: a gate burst grew the table 56k -> 63.8k between checks, and past 65,533 every plane fails)
 MAX_LOADS = 2
 MAX_UNLOADS = 4
 FAR_LOADS = 8
