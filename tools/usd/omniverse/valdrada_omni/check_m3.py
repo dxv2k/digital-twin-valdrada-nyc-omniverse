@@ -3,7 +3,7 @@
 
 Starts `node tools/core/serve.mjs` and the renderer container (`m3fin` by default), drives the real Python API:
 world.set_weather for day/golden/dusk/night, one fixed avenue view (rgb + semantic + depth, 1280x720) with three API
-vehicles ahead, and checks the contract of docs/specs/omniverse-m3-env-spec.md section 7 that a single view can carry:
+vehicles ahead, and checks the contract of docs-vitepress/specs/omniverse-m3-env-spec.md section 7 that a single view can carry:
 
   * env fields (hello/state), night per preset, rain round-trip, rain undrawn (identity), determinism;
   * luma ordering day > golden > dusk > night and each preset's metered median at its key;
@@ -81,7 +81,7 @@ EMISSIVE_Y = 100.0
 KEY_TOL = 8.0
 EV_REPLAY_TOL = 0.02
 CONVERGE_EV_TOL = 0.25          # the assignment's criterion: EV error < 0.25 by tick 10
-# RTX RGB is stochastic (docs/specs/omniverse-renderer-proposal.md: "RGB will not be bit-identical"); the identity
+# RTX RGB is stochastic (docs-vitepress/specs/omniverse-renderer-proposal.md: "RGB will not be bit-identical"); the identity
 # checks therefore compare against the same-view frame-noise floor calibrated on the first Kit run, not max=1.
 NOISE_MEAN_MAX = 2.0
 NOISE_P99_MAX = 15.0
@@ -450,9 +450,9 @@ def write_stub_cellcache(root: Path) -> None:
 
 
 def run_replay(args, takes: Path, cellcache: Path, shot: str, out: Path, extra: list[str]) -> dict:
-    """One real `node tools/core/replay.mjs --attach` run against the attached renderer; returns its summary + timing rows."""
+    """One real `node tools/core/replay.mjs` run against the attached renderer; returns its summary + timing rows."""
     out.mkdir(parents=True, exist_ok=True)
-    cmd = ["node", str(REPO / "tools/core/replay.mjs"), "--attach", "--port", str(args.port), "--takes", str(takes),
+    cmd = ["node", str(REPO / "tools/core/replay.mjs"), "--port", str(args.port), "--takes", str(takes),
            "--shot", shot, "--frames", f"0-{REPLAY_FRAMES - 1}", "--res", f"{RES[0]}x{RES[1]}", "--time", "day",
            "--out", str(out), "--depth", "--no-denoise", "--quality", "95"] + extra
     env = {**os.environ, "VALDRADA_CELLCACHE": str(cellcache)}

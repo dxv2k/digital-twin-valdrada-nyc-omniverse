@@ -1,6 +1,5 @@
-// The streaming manager (docs/notes/tile-system.md section 6; docs/specs/load-set.md): one module, renderer-agnostic, that
-// the three.js client (client/src/lod/manager.js), the load-set writer for takes (tools/core/loadsets.mjs) and through
-// those files Unreal and Blender all use, so every renderer loads the identical city by construction.
+// The streaming manager (docs/notes/tile-system.md section 6; docs-vitepress/specs/load-set.md): one module, renderer-agnostic, that
+// every renderer client and the load-set writers use, so every renderer loads the identical city by construction.
 //
 // Inputs per tick: the cameras (position, vertical field of view, viewport height in pixels), the tier (screen error in
 // pixels, budgets, the loaded grid), the time step, and the renderer's residency (which chunks it holds, their bytes).
@@ -24,14 +23,14 @@
 export const FADE_S = 0.45;
 export const HYSTERESIS = 0.8;
 export const EVICT_AFTER_S = 4;
-// the fallbacks when no preset table is given (client/public/data/tiers.json holds the real ones)
+// the fallbacks when no preset table is given (data/data/tiers.json holds the real ones)
 export const DEFAULT_TIERS = {
   low: { sse: 3, maxBytes: 384 << 20, maxNodes: 48, grid: 5 },
   medium: { sse: 2, maxBytes: 640 << 20, maxNodes: 96, grid: 7 },
   high: { sse: 1, maxBytes: 1024 << 20, maxNodes: 160, grid: 9 },
   cinematic: { sse: 1, maxBytes: 2048 << 20, maxNodes: 320, grid: 11, viewFar: 2500 },
 };
-// a preset of client/public/data/tiers.json (or a DEFAULT_TIERS name) as the manager's parameters
+// a preset of data/data/tiers.json (or a DEFAULT_TIERS name) as the manager's parameters
 export function tierParams(t, name) {
   const base = DEFAULT_TIERS[name] || DEFAULT_TIERS[(t && t.name) || ''] || DEFAULT_TIERS.low;
   if (!t || typeof t !== 'object') return { name: name || 'low', ...base };
@@ -46,7 +45,7 @@ export function tierParams(t, name) {
 }
 
 // ---------------------------------------------------------------- indexes
-// the chunk index of tools/lod/build_persistent.mjs (client/public/data/lod16/index.json: chunks[level][i_j].b =
+// the chunk index of tools/lod/build_persistent.mjs (data/data/lod16/index.json: chunks[level][i_j].b =
 // [x0, z0, x1, z1, y0, y1]) or of tools/lod/export_packages.mjs (cellcache/lod16/index.json: chunks['L<n>_i_j'].bounds =
 // [x0, y0, z0, x1, y1, z1]) as one list: { key 'L<n>_<i>_<j>', level, i, j, box [x0, y0, z0, x1, y1, z1], err, bytes, src }
 export function normalizeLod(index) {
@@ -73,7 +72,7 @@ export function normalizeCells(index) {
   if (!index || !index.cells) return { size: 128, cells: new Map() };
   return { size: index.cellSize || 128, cells: new Map(Object.entries(index.cells).map(([k, c]) => [k, { key: k, box: c.bounds, bytes: c.bytes ? (c.bytes.glb || 0) + (c.bytes.sidecar || 0) : 0, hash: c.hash }])) };
 }
-// the landmark registry (client/public/data/landmarks.json) or the packages index's `landmarks`
+// the landmark registry (data/data/landmarks.json) or the packages index's `landmarks`
 export function normalizeLandmarks(reg) {
   if (!reg) return [];
   const list = Array.isArray(reg.landmarks) ? reg.landmarks : Object.entries(reg.landmarks || {}).map(([key, v]) => ({ key, ...v }));

@@ -8,9 +8,9 @@ kind: feature
 Every tick answers with a timing block, and every process writes a log. This feature is the set of surfaces that say
 where a tick's milliseconds went and why a capture did not arrive: `World.last_tick["timing"]` on the Python client,
 the core's `[core-api]` log, the renderer's own timing in `render.result.params.timing` (which the core copies into the
-tick), the Unreal or Omniverse renderer log, and the `check_*.py` scripts that assert a live run's health. It is not an
+tick), the Omniverse renderer log, and the `check_*.py` scripts that assert a live run's health. It is not an
 optional debug mode: the per-tick totals and the ordinary logs are always on. Extra detail is opt-in (`--verbose` on
-the core or the Electron server), and the checks keep their own log folders.
+the core), and the checks keep their own log folders.
 
 ![Measured breakdowns of an Omniverse capture, a tick and the M2 instance cost](/diagrams/feat-diagnostics-timing.svg)
 
@@ -57,24 +57,25 @@ than its capture — M1 vehicles: tick p50 216 ms, capture p50 100.5 ms, with th
 109 ms p50 / 173 ms p95. Subtract before blaming a renderer.
 :::
 
-### The renderer's timing block, per backend
+### The renderer's timing block
 
-The object in `row["renderer"]` is whatever the attached renderer sent. The shapes are not the same, and a dashboard
-must not assume they are.
+The object in `row["renderer"]` is whatever the attached renderer sent. This branch has one renderer client, so this is
+its shape (`capture.py`); a custom client may send fewer fields, and a dashboard must not assume any of them beyond
+`total_ms`.
 
-| Omniverse (`capture.py`) | Unreal 5 (`ValdradaCapture.cpp`) | Browser page |
-|---|---|---|
-| `step_ms`, `read_ms`, `read_ms_by` (`rgb`, `depth`, `semantic`, `instance`), `convert_ms`, `total_ms` | `render_ms`, `readback_ms`, `convert_ms`, `depth_ms`, `semantic_ms`, `rgb_ms`, `total_ms` | `switch`, `rgb_ms`, `labels_ms`, `encode_send_ms` |
-| `subframes`, `first`, `renders`, `cut`, `warm_frames`, `warm_steps`, `burst`, `render_mode` | `renders`, `exposure_ev`, `instance_ms`, `instance_px`, `instance_unknown_px` | — |
-| `pose_ms`, `prepare_ms`, `warm_ms`, `fov_y_deg`, `aspect`, `focal_mm`, `near`, `far` | `albedo_ms`, `normal_ms` (served, not announced) | — |
-| RGB: `rgb_ms`, `render_ms`, `readback_ms`; planes: `depth_ms`, `semantic_ms`, `albedo_ms`, `normal_ms` | — | — |
-| instance: `instance_ms`, `labels_ms`, `instance_map_rebuilds`, `instance_px`, `instance_unknown_px`, `instance_map_stale` | — | — |
-| path trace: `spp`, `spp_rendered`, `spp_per_frame`, `pt_frames`, `denoise`, `pt_ms`, `pt_step_ms`, `pt_read_ms` | — | — |
-| tiled: `tiled`, `tiles`, `tile_size` | — | — |
-| exposure: `exposure_ev`, `exposure_camera_ev`, `exposure_preset`, `exposure_mode`, `exposure_compensation`, `exposure_cut`, `exposure_warm_passes`, `exposure_apply_ms`, `exposure_path`, `exposure_median`, `exposure_meter_ms`, `exposure_samples`, `exposure_next_ev` | `exposure_ev` | — |
-| environment: `env_look_applied`, `env_look_unsupported`, `env_fog_opacity_600m`, `night_light_ms` | — | — |
-| debug: `depth_stale` (`VALDADA_DEBUG_STALE_DEPTH=1`) | — | — |
-| `ground_ms`, `ground_px` (added by the core's fill) | — | — |
+| Group | Fields |
+|---|---|
+| Capture | `step_ms`, `read_ms`, `read_ms_by` (`rgb`, `depth`, `semantic`, `instance`), `convert_ms`, `total_ms` |
+| Frames | `subframes`, `first`, `renders`, `cut`, `warm_frames`, `warm_steps`, `burst`, `render_mode` |
+| Camera | `pose_ms`, `prepare_ms`, `warm_ms`, `fov_y_deg`, `aspect`, `focal_mm`, `near`, `far` |
+| Per plane | RGB `rgb_ms`, `render_ms`, `readback_ms`; `depth_ms`, `semantic_ms`, `albedo_ms`, `normal_ms` |
+| Instance | `instance_ms`, `labels_ms`, `instance_map_rebuilds`, `instance_px`, `instance_unknown_px`, `instance_map_stale` |
+| Path trace | `spp`, `spp_rendered`, `spp_per_frame`, `pt_frames`, `denoise`, `pt_ms`, `pt_step_ms`, `pt_read_ms` |
+| Tiled | `tiled`, `tiles`, `tile_size` |
+| Exposure | `exposure_ev`, `exposure_camera_ev`, `exposure_preset`, `exposure_mode`, `exposure_compensation`, `exposure_cut`, `exposure_warm_passes`, `exposure_apply_ms`, `exposure_path`, `exposure_median`, `exposure_meter_ms`, `exposure_samples`, `exposure_next_ev` |
+| Environment | `env_look_applied`, `env_look_unsupported`, `env_fog_opacity_600m`, `night_light_ms` |
+| Debug | `depth_stale` (`VALDADA_DEBUG_STALE_DEPTH=1`) |
+| Core fill | `ground_ms`, `ground_px` |
 
 The Omniverse list is complete for one capture: a field appears only when the output that produces it was asked for,
 so an RGB-only capture carries `render_ms`/`readback_ms`/`rgb_ms` but no `depth_ms` or `semantic_ms`, and only a tiled
@@ -82,14 +83,11 @@ capture carries `tiled`/`tiles`/`tile_size`. A tiled capture has its own message
 look fields, but it does carry `night_light_ms`. `total_ms` is always there. `renders` counts every frame the capture drew,
 warm frames and path-tracer frames included; `warm_ms` is the time spent on them. `read_ms_by` values are per-annotator
 reads for that capture (`rgb`, `depth`, `semantic`, and `instance` when the label path used the instance annotator). Since M3 the same block carries the exposure state: `exposure_ev` is
-the metered term plus compensation (excluding the preset base, Unreal's semantics), `exposure_camera_ev` is the total
+the metered term plus compensation (excluding the preset base, the film model's semantics), `exposure_camera_ev` is the total
 applied EV, `exposure_median` and `exposure_samples` describe the meter, and `exposure_meter_ms` times the histogram
 and median separately. `exposure_cut` and `exposure_warm_passes` appear on a camera cut. `first: true` marks the first
 capture on a newly created render product; its cost is not steady state. The core adds `ground_ms` and `ground_px` to
 the renderer's object when it runs the ground-class fill, so a timing object can carry a field the renderer never sent.
-
-The browser page is not a protocol renderer: its fields sit on the group row itself (`switch`, `rgb_ms`, `labels_ms`,
-`encode_send_ms`), and `render_ms`/`renderer` appear only when a protocol renderer (Unreal or Omniverse) is attached.
 
 ![The M1 check's projected-box frame, with the taxi's projected centre marked](/img/feat/diagnostics-projected.jpg)
 
@@ -105,9 +103,7 @@ plane there. Look at the crosshair, not at the whole frame — it is an assertio
 |---|---|---|
 | Python client | Your process, from exceptions | `SpatialTwinError.code`, `TimeoutError`, `ConnectionClosed`; `World.last_tick` |
 | Headless core | stdout; append to a file with `--log FILE` | `[core-api] listening on …`, `world ready in …`, `renderer #N: <kind> <version> (<outputs>; tier <tier>)`, `renderer #N (<kind>) detached`, `client #N connected/disconnected`; warnings `[api] sensor …: <code>: <message>` |
-| Electron server | stdout / `--log`; page console messages under `page:` | `[valdrada] listening on …`, `world ready in … s (api …); N queued request(s)`, `client #N …`, `ERROR cannot listen on …`, `ERROR renderer gone: …` |
 | Omniverse renderer | The container's stdout; checks redirect it to `renderer.log` | `[m0]` prefix: `m1capture … total_ms= … step= … read= … convert= …`, `m1state … ms= … pose_write= …`, `m1sem …`, `capture : FIRST …`, `capture : … failed (…); re-stepping (n/3)`, `renderer : stopped …` |
-| Unreal renderer | `logs/renderer.out` and, in a Development build, `logs/renderer.log`; `--log-dir` changes the folder | The Unreal output log; the check-style timing fields arrive in the API, not as a fixed text line |
 | Kit command channel | `<VALDRADA_CMD>.log` | `ok <mtime>` or a Python traceback |
 | Checks | stdout, plus `out/spikes/<run>/{core,renderer}.log` | `[PASS]` / `[FAIL]` per check, a summary block, `RESULT: all N checks passed` or `RESULT: k of N checks FAILED` |
 
@@ -168,7 +164,7 @@ one `[PASS]`/`[FAIL]` line per assertion followed by a summary. Exit code 0 mean
 | `check_outputs_host.py` | Host-only (no Kit, no GPU): capture request fields, camera validation and `bad_request`, `depth_max`/sky rule, guide encodings, warm-frame arithmetic and the spp split, GPU headroom, tiled stitching, and `render_mode` forwarding through the real core | — | one scripted run | stdout |
 | `check_outputs_parity.py` | Kit: outputs and error codes, guides, depth/sky numbers, warm frames, the path-tracer spp ladder and denoise, the size ladder and 8192 tiling with seam checks; exits 0 only when every check passes | 2350 (proxy on 2351) | per section | `out/spikes/outputs_parity/` |
 | `check_ops_host.py` | Host-only: the four tier tables and their readback, `--quality`/`--gpu`/`--quality-flag`, `render.loaded` pending/resident/compiling, and two renderers' tier routing and `serving()` | — | one scripted run | stdout |
-| `check_env_host.py` | Host-only (usd-core + stub `carb`): Unreal-unit sun, replay look precedence, `film.Expo`, no-op detection, moon and dome scalar, stable lamp slots, beam origin | — | 24 checks | stdout |
+| `check_env_host.py` | Host-only (usd-core + stub `carb`): film-unit sun, replay look precedence, `film.Expo`, no-op detection, moon and dome scalar, stable lamp slots, beam origin | — | 24 checks | stdout |
 | `check_step0.py` | First-capture and depth-lag behaviour, with a negative control that serves the previous depth | 2060 | 8 warm-up, 6 teleports | `out/spikes/step0/` |
 | `check_against_core.py` | Transport and state half against the real core with stub captures; no Kit | 2012 | one scripted run | temporary files |
 | `check_ground_classes.py` | The core's ground fill against the real core; no Kit, no GPU | 2012 | one scripted run | temporary files |
@@ -191,7 +187,6 @@ line names the measurement and the bar it missed.
 | `unsupported_output` | Renderer, when asked for an output it cannot serve | Becomes `needs_renderer` in the Python API |
 | `bad_request` | Renderer, when the capture is malformed (no camera, a bad `pos`/`quat`/`fov`/near/far; Omniverse also for `rgb` on a tiled capture) | Sensor row with the message; not raised by `World.tick()` by default |
 | `internal` | Either side, an unexpected exception | Sensor row; the message is the exception text |
-| `server_closing` | Electron server, window gone | Request error frame |
 | `TimeoutError` | Python client, no answer in the call's timeout | The exception, with `"<method>: no answer … within N s"` |
 | `ConnectionClosed` | Python client, reader thread ended | `code == 'connection_closed'` |
 
@@ -223,8 +218,7 @@ What the split tells you:
 ### Telling a renderer problem from a core problem
 
 1. Read the sensor row's `render_ms` and `renderer.total_ms`. If they agree, the time is inside the renderer.
-2. Read the renderer's own breakdown. Omniverse: `step_ms` vs `read_ms` vs `convert_ms`. Unreal: `render_ms` vs
-   `readback_ms` vs `convert_ms` vs `depth_ms`/`semantic_ms`/`instance_ms`.
+2. Read the renderer's own breakdown: `step_ms` vs `read_ms` vs `convert_ms`, then the per-plane `read_ms_by`.
 3. If `render_ms` is large but `renderer.total_ms` is small, the time is in the core's request path or the socket.
 4. If the row is a failure, read `error`, then `outputs` and `available`: the renderer announced a different set from
    the one the sensor needs. The core's `renderer #N: … (outputs; tier)` line is the announced set.
@@ -266,7 +260,7 @@ world.tick(raise_on_sensor_error=True)
 second request. The shape is in [Wire protocol](/reference/wire-protocol).
 
 **Command line.** `--log` writes timestamped lines to a file; `--verbose` adds one line per API method. Both exist on
-the Electron server and the headless core.
+the core.
 
 ```bash
 node tools/core/serve.mjs --port 2000 --seed 1 --idle-fps 0 --verbose --log /tmp/core.log
@@ -299,7 +293,6 @@ python tools/usd/omniverse/valdrada_omni/check_m1.py --port 2012 --ticks 200 --w
 | Semantic frame is empty | Kit log for a uid-budget overflow | The stage's semantic-instance cap; see [Fix empty semantic captures](/how-to/fix-empty-semantic-captures) |
 | Depth looks one capture late | `depth.frame` vs `sem.frame`; `check_step0.py --negative-control` | A known S4 observation; the negative control proves the checker can see a lag |
 | Instance capture doubled the time | `step_ms` vs `instance_ms` + `labels_ms`; M2 `+125 ms (true p95)` | The instance AOV pass (+78 ms step), not the readout |
-| Electron server never answers | `[valdrada] world ready` and `page:` lines | The page did not finish loading, or the window is gone (`server_closing`) |
 | `ERROR cannot listen` and exit 2 | Port in use | Choose another port; see [Fix port and uv errors](/how-to/fix-port-and-uv-errors) |
 
 The single most misleading reading is a p95 from one scene compared with a p50 from another. The M1 vehicle p95 of
@@ -308,15 +301,15 @@ condition with the number, or do not compare.
 
 ## Limits and availability
 
-| Surface | Browser (Electron) | Unreal 5 | Omniverse |
-|---|---|---|---|
-| `last_tick.timing` | Yes, in-process sensor rows | Yes, renderer rows from the plugin | Yes, renderer rows from `capture.py` |
-| Renderer self-timing | Page capture timings (`rgb_ms`, `labels_ms`, `encode_send_ms`) | `depth_ms`, `render_ms`, `readback_ms`, `convert_ms`, `*_ms`, `renders`, `exposure_ev`, `total_ms` | `step_ms`, `read_ms`, `read_ms_by`, `convert_ms`, `subframes`, `first`, `renders`, `cut`, `warm_frames`, `warm_steps`, `burst`, `render_mode`, instance/label costs, the path-tracer fields (`spp`, `spp_rendered`, `pt_*`, `denoise`), `tiled`/`tiles`/`tile_size`, the exposure fields (`exposure_ev`, `exposure_camera_ev`, `exposure_median`, `exposure_meter_ms`, …) and the look fields (`env_look_applied`, `env_look_unsupported`, `env_fog_opacity_600m`, `night_light_ms`) |
-| Core log | `[core-api]` | `[core-api]` (the same core) | `[core-api]` (the same core) |
-| Renderer log | Page console under `page:` | `logs/renderer.out`, plus `renderer.log` in a Development build | Container stdout / `renderer.log` |
-| Kit command channel | — | — | Viewing mode only (`load_scene.py`); not the headless renderer |
-| Acceptance checks | No live-sensor acceptance script; `tools/core/boot_check.mjs` checks a world boot | No M-series acceptance script; `ue_client/packaging/smoke_test.py` is a launch smoke test | `check_m0`–`check_m3`, `check_step0`, `check_outputs_host`, `check_outputs_parity`, `check_ops_host`, host checks |
-| Per-plane split | Yes, page passes | Yes (`rgb_ms`, `semantic_ms`, `albedo_ms`, `normal_ms`) | Yes (`read_ms_by`, per-plane `*_ms`), plus per-capture exposure, path-trace, tiling and look fields |
+| Surface | Core, no renderer | Omniverse |
+|---|---|---|
+| `last_tick.timing` | the step and no sensor rows | renderer rows from `capture.py` |
+| Renderer self-timing | none | `step_ms`, `read_ms`, `read_ms_by`, `convert_ms`, `subframes`, `first`, `renders`, `cut`, `warm_frames`, `warm_steps`, `burst`, `render_mode`, instance/label costs, the path-tracer fields (`spp`, `spp_rendered`, `pt_*`, `denoise`), `tiled`/`tiles`/`tile_size`, the exposure fields (`exposure_ev`, `exposure_camera_ev`, `exposure_median`, `exposure_meter_ms`, …) and the look fields (`env_look_applied`, `env_look_unsupported`, `env_fog_opacity_600m`, `night_light_ms`) |
+| Core log | `[core-api]` | `[core-api]` (the same core) |
+| Renderer log | — | Container stdout / `renderer.log` |
+| Kit command channel | — | Viewing mode only (`load_scene.py`); not the headless renderer |
+| Acceptance checks | `tools/core/boot_check.mjs` checks a world boot | `check_m0`–`check_m3`, `check_step0`, `check_outputs_host`, `check_outputs_parity`, `check_ops_host`, host checks |
+| Per-plane split | — | Yes (`read_ms_by`, per-plane `*_ms`), plus per-capture exposure, path-trace, tiling and look fields |
 
 ### Default conditions
 
@@ -349,8 +342,6 @@ condition with the number, or do not compare.
   `FIRST` log line mark them.
 - **Instance and labels are not free.** On Omniverse the M2 capture is 208.3 ms p50 against 92.2 ms without them
   (+125 ms (true p95)), and the instance AOV pass is most of it.
-- **The Unreal timing shape is not documented as a stable text log here.** The fields are asserted in the plugin and
-  arrive through the API; log line formats are the Unreal output log's, not a Valdrada contract.
 
 ## Related
 

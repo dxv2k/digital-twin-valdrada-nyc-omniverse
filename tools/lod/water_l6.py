@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # The far level's water, clipped to real water (R2B, 2026-10-11): for every L6 square of the persistent tier (8,192 m,
 # i -4..3, j -3..4: x -32.8 to +32.8 km, z -24.6 to +41.0 km), the part that is water: the charts' depth and dredged areas
-# (client/data/raw/enc_water.json, tools/lod/fetch_enc_water.mjs: NOAA ENC, public domain), and next to the city's land
-# (client/data/raw/boundaries.geojson) the strip between a chart's coarse shore and the bulkheads (the city's land grown
+# (raw/enc_water.json, tools/lod/fetch_enc_water.mjs: NOAA ENC, public domain), and next to the city's land
+# (raw/boundaries.geojson) the strip between a chart's coarse shore and the bulkheads (the city's land grown
 # 60 m, where a chart's water lies within 150 m), so the water reaches under every bulkhead; the city's own land covers
 # what lies under it. Land outside the city (New Jersey, Westchester, Nassau) gets no water: it stays empty until there
 # is land there. Triangulated (constrained Delaunay) in each square's own frame, for tools/lod/export_packages.mjs.
@@ -14,22 +14,22 @@
 #   * the extent is the backdrop's L6 squares, i -7..5, j -5..6 (the city's line buffered by 25 km);
 #   * the shore strip stays inside the city's line (it reached across the land borders into Westchester and Nassau);
 #   * the united, simplified water polygon itself is written beside the triangles (water_l6.wkb, world metres, shapely WKB):
-#     the backdrop's land is its exact complement outside the city (client/tools/pipeline/backdrop/land.py).
+#     the backdrop's land is its exact complement outside the city (tools/pipeline/backdrop/land.py).
 #
 #   python3 tools/lod/water_l6.py [--enc <enc_water.json>] [--out <dir>]
-#       writes <dir>/water_l6.json and <dir>/water_l6.wkb (default client/data/raw)
+#       writes <dir>/water_l6.json and <dir>/water_l6.wkb (default raw)
 import argparse, json, math, os, sys, time
 import shapely
 from shapely.geometry import shape, box, Polygon, MultiPolygon
 from shapely.ops import unary_union, transform
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-RAW = os.path.join(ROOT, 'client', 'data', 'raw')
+RAW = os.path.join(ROOT, 'raw')
 LAT0, LON0, MLAT = 40.7831, -73.9712, 111132.0
 MLON = 111320.0 * math.cos(math.radians(LAT0))
 SIZE = 8192.0
 I_RANGE, J_RANGE = range(-7, 6), range(-5, 7)   # BD40: the backdrop's L6 squares (was i -4..3, j -3..4)
-# BD40: the backdrop's records (client/tools/pipeline/backdrop/land.py base): the city's line and the coastline's land
+# BD40: the backdrop's records (tools/pipeline/backdrop/land.py base): the city's line and the coastline's land
 BD_REC = os.environ.get('BD_REC', '/data0/projectnyc_aux/tiles_backdrop/records')
 SIMPLIFY = 4.0   # metres
 
@@ -90,7 +90,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--enc', default=os.path.join(RAW, 'enc_water.json'))
     ap.add_argument('--out', default=RAW)
-    ap.add_argument('--tiles', default=os.path.join(ROOT, 'client', 'public', 'tiles'))
+    ap.add_argument('--tiles', default=os.path.join(ROOT, 'data', 'tiles'))
     a = ap.parse_args()
     enc = json.load(open(a.enc))
     # ==== BD40: water per chart scale, a scale counting only where no finer chart covers

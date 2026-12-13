@@ -5,45 +5,8 @@ kind: reference
 
 # Command lines and environment
 
-Every flag and environment variable read by the server, the headless core, the Omniverse client tools, the Unreal
-launcher and the container scripts. Defaults are the values in the source. Options accept `--name value` and
-`--name=value`; a URL uses the `=` form.
-
-## Electron server — `server/main.js`
-
-The packaged application is `Valdrada.exe`; from the repository it is started by Electron's normal host entry point.
-
-| Flag | Type | Default | Effect |
-|---|---|---|---|
-| `--port` | `int` | `2000` | TCP port for API clients; a failed listen exits with code 2 |
-| `--host` | `str` | `127.0.0.1` | Interface the TCP server binds to |
-| `--res` | `WxH` | `1280x720` | Window content size and default image size: RGB cameras render at this size, label cameras default to it. The window is not resizable and the device scale factor is forced to 1 |
-| `--headless` | flag | off | Creates the window with `show: false`; rendering still happens |
-| `--verbose` | flag | off | Logs every API method and more page console output |
-| `--dev-url` | URL | none | Loads the Vite dev server instead of `boundless://app/`; use `--dev-url=http://127.0.0.1:5219` |
-| `--content` | path | search below | Folder containing `index.html`, `tiles/`, `models/`; the search order is this flag, `<exe dir>/Content`, `<resources>/Content`, `<repo>/dist-package`. With no folder and no `--dev-url` the process exits with code 1 |
-| `--start-lat` | `float` | `40.80955` | Start latitude, converted to the page's x/z query (W 120th St & Amsterdam Ave) |
-| `--start-lon` | `float` | `-73.95905` | Start longitude |
-| `--time` | `str` | `day` | Time of day passed as the page's `time` query; `serve.mjs` also accepts `golden`, `dusk`, `night` |
-| `--quality` | `str` | `high` | `medium` adds `crowdlod=15,45` to the page query; any other value is high |
-| `--pedestrians` | `str` | `photoreal` | `procedural` adds `crowd=0` to the page query (one built-in mannequin); `photoreal` uses the walker bank |
-| `--log` | path | none | Appends timestamped log lines to this file; useful on Windows where a GUI app has no console |
-
-There is no map flag: the server always loads NYC.
-
-### Environment for the server
-
-Every option has an environment fallback:
-
-- `VALDRADA_<NAME>`, with dashes replaced by underscores: `--port` → `VALDRADA_PORT`, `--start-lat` →
-  `VALDRADA_START_LAT`, `--dev-url` → `VALDRADA_DEV_URL`.
-- `BOUNDLESS_<NAME>` is read as a legacy fallback when the `VALDRADA_` variable is absent.
-- Boolean flags are enabled only by the exact value `"1"` in the environment; command-line presence also enables them.
-- Command-line values win over the environment.
-
-Chromium is started with the high-performance GPU, GPU blocklist ignored, vsync and frame-rate limit disabled,
-device scale factor 1, renderer backgrounding and background timer throttling disabled, an 8 GB JS heap, and D3D11
-ANGLE on Windows.
+Every flag and environment variable read by the headless core, the Omniverse client tools and the container scripts.
+Defaults are the values in the source. Options accept `--name value` and `--name=value`; a URL uses the `=` form.
 
 ## Core + Omniverse launcher — `tools/usd/omniverse/run_omniverse.py`
 
@@ -77,7 +40,7 @@ container before `--stop` or the next start removes it.
 
 ## Headless core — `tools/core/serve.mjs`
 
-`node tools/core/serve.mjs [options]`. The core runs the page's API module against the headless simulation; it has no
+`node tools/core/serve.mjs [options]`. The core runs the simulation's API module against the headless world; it has no
 GPU and no window. Sensor data is answered with `needs_renderer` until a renderer client attaches.
 
 | Flag | Type | Default | Effect |
@@ -133,7 +96,7 @@ stage, attaches to the core as a renderer client and serves captures.
 | `--park` / `--no-park` | flag | on | `--stream`: hide a pooled vehicle or walker Fabric holds by moving it 5 km under the ground (one Fabric Set) instead of a USD visibility edit, which costs about 45 ms of the next `app.update` per prim: a teleport edited about 2,000 and stalled one update for 30 to 90 s. `--no-park` is the A/B control |
 | `--stream-ready-block` | flag | off | `--stream`: `render.loaded` counts only the tiles within one tile of each camera (and the far cells), so `world.wait_until_loaded` returns when that block is in and the outer ring keeps loading behind it |
 | `--stream-texture-budget` | `float` | `0` | `--stream`: share of GPU memory Kit's texture streaming may hold (`/rtx-transient/resourcemanager/texturestreaming/memoryBudget`); 0 leaves Kit's value. Measured with 0.3: no change in the GPU growth over teleports (22.2 against 21.8 GiB after four, from the flag's own help text) |
-| `--glass` / `--no-glass` | flag | on | Bind the vehicles' glass to Unreal's opaque dark glossy material; `--no-glass` keeps the prototypes' own translucent glass (the A/B control) |
+| `--glass` / `--no-glass` | flag | on | Bind the vehicles' glass to the opaque dark glossy material the live look uses; `--no-glass` keeps the prototypes' own translucent glass (the A/B control) |
 | `--writer` | `fabric`\|`usd` | `fabric` | Pose writer when actors are drawn |
 | `--renderer-ground-labels` | flag | off | Keep the renderer's own ground classes and tell the core not to fill; also `$VALDADA_RENDERER_GROUND_LABELS` |
 | `--label-source` | `instance`\|`semantic` | `instance` | `instance` uses `instance_id_segmentation_fast`; `semantic` uses the experimental one-annotator class+`valdrada_key` path. No environment variable |
@@ -155,33 +118,6 @@ stage, attaches to the core as a renderer client and serves captures.
 
 The host logs `sim` state and exits non-zero if the core or stage cannot be reached. It never writes to the
 repository; the stage and assets are read-only.
-
-## Unreal launcher — `ValdradaUE.sh`
-
-The packaged UE client's launcher starts the core and the renderer together; `ValdradaUE.bat` is the Windows form.
-Options are `--name value` only; anything after `--` goes to Unreal unchanged.
-
-| Flag | Type | Default | Effect |
-|---|---|---|---|
-| `--port` | `int` | `2000` | API port; the renderer connects to the same port |
-| `--host` | `str` | `127.0.0.1` | Core bind address; `0.0.0.0` accepts other machines |
-| `--core-host` | `str` | `127.0.0.1` | With `--renderer-only`: the core to connect to |
-| `--res` | `WxH` | `1280x720` | Window size and default RGB camera size |
-| `--quality` | `low`\|`medium`\|`high`\|`cinematic` | `high` | Renderer graphics tier and core crowd detail |
-| `--offscreen` | flag | off | Render without a window (Unreal's `-RenderOffScreen`) |
-| `--fullscreen` | flag | off | Full-screen window instead of a framed one |
-| `--gpu` | `int` | unset | GPU index for the renderer (`-graphicsadapter=N`, 0 = first) |
-| `--time` | `str` | `day` | `day`, `golden`, `dusk` or `night` |
-| `--start-lat`, `--start-lon` | `float` | `40.80955`, `-73.95905` | Where the city streams in first |
-| `--seed` | `int` | `1` | Simulation random seed |
-| `--pedestrians` | `str` | `photoreal` | `procedural` for the built-in variants |
-| `--core-only` | flag | off | Start only the core |
-| `--renderer-only` | flag | off | Start only the renderer; use `--core-host` to name the core |
-| `--log-dir` | path | `logs/` beside the script | Where `core.log`, `renderer.out` and (Development builds) `renderer.log` go |
-| `--verbose` | flag | off | Log every API request in `core.log` |
-| `-- <arguments>` | — | none | Passed to Unreal unchanged |
-
-There is no environment fallback for these flags.
 
 ## Omniverse checks
 
@@ -558,7 +494,7 @@ These are read by modules under `core/` and by core tools. Most take effect when
 
 | Variable | Default | Effect | Owner |
 |---|---|---|---|
-| `VALDRADA_TILES` | `<repo>/client/public/tiles` | Compiled tile set used by the core and tools | `core/world/streamer.mjs`, `tools/core/tile_cache.mjs`, `client/src/city/hhp.js` |
+| `VALDRADA_TILES` | `<repo>/data/tiles` | Compiled tile set used by the core and tools | `core/world/streamer.mjs`, `tools/core/tile_cache.mjs`, `sim/city/hhp.js` |
 | `VALDRADA_TILE_CACHE` | unset | Folder of cached laid tiles (`<key>.v8z`); a miss falls back to laying the tile | `core/world/simTile.mjs` |
 | `VALDRADA_TILE_CACHE_WRITE` | unset | `1` writes each laid tile into `VALDRADA_TILE_CACHE`; has no effect unless that folder is set | `core/world/simTile.mjs` |
 | `VALDRADA_RENDER_RADIUS` | `300` | Metres around each camera for the actors a renderer draws | `core/api/render.mjs` |

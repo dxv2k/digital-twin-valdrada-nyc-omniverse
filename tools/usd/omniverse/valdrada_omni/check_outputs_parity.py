@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kit check of the Omniverse capture-output parity work (docs/specs/omniverse-ue5-parity.md rows 2, 15, 31, 32, 37, 40,
+"""Kit check of the Omniverse capture-output parity work (docs-vitepress/specs/omniverse-ue5-parity.md rows 2, 15, 31, 32, 37, 40,
 41, 64, 65 and conformance finding F5), against the REAL core and a headless Kit renderer.
 
 The core never sends `albedo`, `normal`, `warm` or a malformed camera, so besides the Python API this check puts a

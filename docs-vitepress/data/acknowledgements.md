@@ -39,7 +39,7 @@ requires. [Licensing](/data/licensing) gives the licence of each part of the pro
 **OpenStreetMap contributors.** The project uses `building:colour` tags, gap-fill building footprints, the Columbia
 University campus micro-map and elevated-rail alignments. Attribution: **© OpenStreetMap contributors, ODbL 1.0**,
 linked to <https://www.openstreetmap.org/copyright>. Data derived from OpenStreetMap is contained in the compiled tiles
-and in `client/public/data/`, and is available under the ODbL 1.0. The attribution must accompany any distribution of the
+and in `data/data/`, and is available under the ODbL 1.0. The attribution must accompany any distribution of the
 compiled city or imagery rendered from it.
 
 **Backdrop data.** The far-field backdrop chunks, which are not in the repository, are built from Geofabrik OpenStreetMap
@@ -62,10 +62,10 @@ Traffic Control Devices (Series C) glyph outlines, extracted from the official P
 ## 3D models and animation
 
 - **CARLA Simulator** (<https://carla.org>), assets under **CC BY 4.0**.
-  - `client/public/models/carla/`: vehicles and about 180 street, construction and trash props, converted from
+  - `data/models/carla/`: vehicles and about 180 street, construction and trash props, converted from
     CARLA 0.9.15.
-  - `client/public/models/fleet24/`: 16 vehicle models, converted from CARLA 0.10.0.
-  - `client/public/models/peds24/`: 25 pedestrian bodies in 37 outfit variants, converted from CARLA 0.10.0.
+  - `data/models/fleet24/`: 16 vehicle models, converted from CARLA 0.10.0.
+  - `data/models/peds24/`: 25 pedestrian bodies in 37 outfit variants, converted from CARLA 0.10.0.
 
   NYC-specific edits: taxi and police liveries, New York licence plates, a plain white box-truck body, removed CARLA
   lettering and recalibrated skin tones. *Vehicle and pedestrian models: CARLA Simulator (carla.org), CC BY 4.0.*
@@ -77,29 +77,29 @@ Traffic Control Devices (Series C) glyph outlines, extracted from the official P
 - **Microsoft Rocketbox Avatar Library** (<https://github.com/microsoft/Microsoft-Rocketbox>), **MIT licence**, Copyright
   (c) 2020 Microsoft. M. Gonzalez-Franco et al., *The Rocketbox Library and the Utility of Freely Available Rigged
   Avatars*, Frontiers in Virtual Reality 1, 2020, doi:10.3389/frvir.2020.561558.
-  - `client/public/models/peds24/rb27/`: 49 pedestrian bodies (45 adults, 4 children), re-bound to the pedestrian
+  - `data/models/peds24/rb27/`: 49 pedestrian bodies (45 adults, 4 children), re-bound to the pedestrian
     skeleton; the licence text travels with them in `rb27/NOTICE.md`.
 - **Alma Mater photogrammetry scan** by M. K. Turkcan (<https://doi.org/10.5281/zenodo.10312053>), **CC BY 4.0**:
-  `client/public/models/landmarks/alma_mater.glb`, the statue on the Low Library steps (Daniel Chester French, 1903),
+  `data/models/landmarks/alma_mater.glb`, the statue on the Low Library steps (Daniel Chester French, 1903),
   cut to the bronze, its throne and the stone die and simplified by `tools/assets/alma_mater.mjs`.
 - **Vehicle bodies** (Sketchfab, obtained via Objaverse 1.0), each **CC BY 4.0**
   (<https://creativecommons.org/licenses/by/4.0/>) and modified for this project:
   - **"Dhl delivery van"** (Nissan NV200) by **memoov**,
     <https://sketchfab.com/3d-models/6f952a34d1f44905af42c803cba2805f>: re-proportioned, re-wheeled, glazed and fitted
-    with a cab interior, roof equipment and a TLC livery into `client/public/models/fleet24/taxinv200.glb`
-    (`client/tools/ar34/vehicles/taxi/build_nv200.py`).
+    with a cab interior, roof equipment and a TLC livery into `data/models/fleet24/taxinv200.glb`
+    (built by the repository's asset tools, not part of this branch).
   - **"Isuzu FFR"** by **mekanismo**, <https://sketchfab.com/3d-models/29931659dfe84909a226a625cf5a8f75>: the cab and
     chassis, re-materialised and lengthened to a 6.10 m wheelbase, with a 26 ft box built here, in
-    `client/public/models/fleet24/boxtruck26_vh36.glb` (`client/tools/ar34/vehicles/vh36/build_ftr26.py`).
+    `data/models/fleet24/boxtruck26_vh36.glb` (built by the repository's asset tools, not part of this branch).
 - **Bethesda Fountain figures** by noe-3d.at (Sketchfab, obtained via Objaverse 1.0), cut and simplified into
-  `client/public/models/cp33/bethesda/`: **"Engel"** (`angel.glb`), **CC BY 4.0**,
+  `data/models/cp33/bethesda/`: **"Engel"** (`angel.glb`), **CC BY 4.0**,
   <https://sketchfab.com/3d-models/15edd1e0e422482586dd4dd4aebe8d55>; **"Putto auf Fisch"** (`cherub.glb`), CC0 1.0,
   <https://sketchfab.com/3d-models/8ba656b736a54a24904d163c7097c3c9>.
 - **"Statue Of Liberty Bronze Model"** by jerryfisher
   (<https://sketchfab.com/3d-models/statue-of-liberty-bronze-model-5b9aa58d51624f01b9009b52379bf18a>; Sketchfab, obtained
   via Objaverse 1.0), **CC BY 4.0** (<https://creativecommons.org/licenses/by/4.0/>), a
   photogrammetry scan of a 19th-century bronze model of the statue:
-  `client/public/models/landmarks/liberty_statue_l0.glb` to `_l3.glb`, scaled and fitted to the Historic American
+  `data/models/landmarks/liberty_statue_l0.glb` to `_l3.glb`, scaled and fitted to the Historic American
   Engineering Record's drawings (HAER NY-138, 44.93 m from the statue's base to the flame), the scan's base removed,
   retextured and decimated by `tools/assets/liberty_bake.py` and `tools/assets/liberty_statue.mjs`; the changes are
   listed in `NOTICE_liberty.md` beside the models.
@@ -123,27 +123,20 @@ Traffic Control Devices (Series C) glyph outlines, extracted from the official P
   - eight 4K sky HDRIs
 - **ambientCG** (<https://ambientcg.com>), **CC0 1.0**: Asphalt025C, Asphalt031, Concrete031, Concrete037, Concrete048,
   Grass004, PavingStones128, Bricks090.
-- **Inter** by Rasmus Andersson, **SIL Open Font License 1.1** (`client/public/fonts/OFL.txt`).
+- **Inter** by Rasmus Andersson, **SIL Open Font License 1.1** (`data/fonts/OFL.txt`).
 - **Google Fonts** display families on the Times Square boards and shop signs, twenty families, each under the **SIL Open
-  Font License 1.1**; `client/public/fonts/ta31/FONTS.txt` lists them with their copyright holders, and each family's
+  Font License 1.1**; `data/fonts/ta31/FONTS.txt` lists them with their copyright holders, and each family's
   licence text is beside its files.
-- The colour-grade LUTs in `client/public/luts/` and the storefront signage are generated in this repository.
+- The colour-grade LUTs in `data/luts/` and the storefront signage are generated in this repository.
 
 ## Software
 
 | Component | Licence | Use |
 |---|---|---|
-| three.js 0.185 | MIT | renderer (bundled) |
-| postprocessing 6.39 | Zlib | post-processing passes (bundled) |
-| n8ao 2.0 | ISC | ambient occlusion (bundled) |
-| ez-tree 1.1 (Dan Greenheck) | MIT | parametric trees (bundled) |
-| earcut 3.2 | ISC | polygon triangulation (bundled, compiler) |
+| three.js 0.185 | MIT | simulation geometry and colliders (bundled) |
+| earcut 3.2 | ISC | polygon triangulation (bundled) |
 | meshoptimizer decoder | MIT | mesh decompression (bundled) |
 | Basis Universal transcoder | Apache-2.0 | KTX2 texture transcoding (bundled) |
-| Electron 44 (Chromium, Node.js) | MIT; Chromium licences in `LICENSES.chromium.html` | simulation server runtime (release builds) |
-| Vite 8, pngjs | MIT | build and tooling |
-| @electron/packager | BSD-2-Clause | release packaging |
-| Playwright, puppeteer-core | Apache-2.0 | headless render harnesses (tooling only) |
 | ffmpeg-static | GPL-3.0-or-later | video tooling only; not bundled or distributed |
 | Turbo colour map, polynomial fit (Anton Mikhailov, Google) | Apache-2.0 | depth visualisation in `tools/figures/` |
 

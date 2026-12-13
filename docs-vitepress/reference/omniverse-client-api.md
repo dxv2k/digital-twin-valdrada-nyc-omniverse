@@ -5,6 +5,12 @@ kind: reference
 
 # Omniverse renderer internals (`valdrada_omni`)
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 ::: tip To get frames from Python, use `spatialtwin`
 This page documents the renderer process (`valdrada_omni`), which your scripts never import. To get RGB, depth and
 semantic frames from Omniverse in a Python script, use the `spatialtwin` package and follow [Connect Python to the
@@ -1319,7 +1325,7 @@ tick.
 | `REF_HIPS` | `1.05008` m | crowd.js reference hip height |
 | `WALK_AMP` | `0.5` | `amp > 0.5` means walking |
 | `WALKERS_DIR` | `out/usd/walkers` | manifest, clips and body layers |
-| `CROWD_MANIFEST` / `RB27_MANIFEST` | `client/public/models/peds24/manifest.json` and `.../rb27/manifest.json` | crowd weights and Rocketbox bodies |
+| `CROWD_MANIFEST` / `RB27_MANIFEST` | `data/models/peds24/manifest.json` and `.../rb27/manifest.json` | crowd weights and Rocketbox bodies |
 | `SEMANTIC_CLASSES_JSON` | `tools/usd/omniverse/semantic_classes.json` | default class table |
 | `TARGET_H` | `{"m": 1.77, "f": 1.65, "child": 1.22}` m | Unreal's target height by gender and age (`ValdradaCrowd.cpp`, `crowd.js` `TARGET_H`) |
 | `SCALE_MIN` / `SCALE_MAX` | `0.7` / `1.1` | clamp of the uniform body scale `K = clamp(target × (0.96 + 0.08 × hash(seed, 3)) / body height, 0.7, 1.1)` |

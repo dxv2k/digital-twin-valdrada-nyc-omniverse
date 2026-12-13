@@ -66,7 +66,7 @@ or buildings.
 That matches Unreal, which labels only road users (parity spec row 33), but it does not match the documented
 Python API's per-instance rows: `docs/api/python_api.md` (~96–105) documents `ObjectLabel` instance rows for
 trees, street furniture and buildings (`actor_id` 0; trees and furniture carry `location`), and those are thing
-classes in `client/src/perception/segRender.js` (`vegetation`, `street_light`, `street_furniture`, `hydrant`,
+classes in `sim/perception/segRender.js` (`vegetation`, `street_light`, `street_furniture`, `hydrant`,
 `scaffold`, `building_appurtenance`, `roof_structure`, …). The API's actor ids are unaffected by this choice: each
 pool root keeps its own `SemanticsAPI` (`pools.py:481`, `walker_pool.py:477`), so vehicle and walker ids stay
 intact. Choosing route 1 therefore accepts that this pipeline can never serve the documented static-instance
@@ -245,7 +245,7 @@ release is not part of (b)/(c) because it removes classes the core fills itself.
 
 ### 5.2 Budget and extrapolation to the 3,532-tile city
 
-`client/public/tiles/manifest.json` declares **3,532** tiles, and every manifest entry's file exists (the check
+`data/tiles/manifest.json` declares **3,532** tiles, and every manifest entry's file exists (the check
 found 0 missing). `out/usd/city/city.usda` is a 24-tile sample of a
 5×5 radius-2 block; the extrapolation applies its per-tile mean and 95th percentile (linear interpolation over 24
 samples) to the rest. It assumes the sample is representative; see §7. The fit columns use

@@ -101,7 +101,7 @@ GROUND_SECTIONS = (
 TERRAIN_RGB = (0.045, 0.050, 0.038)
 STRUCTURAL_SECTIONS = {"bldg", "bldgXZ", "bholes", "roads", "roadVerts", "furn", "terrain"}
 
-# client/src/shared/geo.js
+# sim/shared/geo.js
 LAT0 = 40.7831
 LON0 = -73.9712
 M_PER_DEG_LAT = 111132.0
@@ -513,7 +513,7 @@ def _hsl_rgb(h, s, l):
 
 
 def palette_rgb(rec):
-    """client/src/world/assemble.js:643-716 fac8Palette, on the record bytes."""
+    """sim/world/assemble.js:643-716 fac8Palette, on the record bytes."""
     b = [int(rec["r"]), int(rec["g"]), int(rec["b"])]
     h, s, l = _rgb_hsl(b)
     style = int(rec["style"])
@@ -1187,7 +1187,7 @@ class Builder:
         top = base + height
         floor_h = max(0.6, float(rec["floorH"]))
         win_w = max(0.6, float(rec["winW"]))
-        # client/src/world/assemble.js:1893 -- a storefront needs BF.STOREFRONT
+        # sim/world/assemble.js:1893 -- a storefront needs BF.STOREFRONT
         # (bit 8) AND a storey height; 1413 of the 1422 storeH>1 buildings in the
         # 5x5 km set carry the flag
         store_h = float(rec["storeH"]) if (int(rec["flags"]) & 8) else 0.0
@@ -1648,7 +1648,7 @@ class Builder:
         """Deterministic rooftop programme (client roofEngine.js densities).
 
         One shared prototype class per kind, instanced per tile. Counts follow
-        client/src/city/roofEngine.js: bulkhead + tank singletons, packaged
+        sim/city/roofEngine.js: bulkhead + tank singletons, packaged
         units on commercial roofs, split condensers served/380 x era (5 at most
         on a small roof, 46 anywhere), soil vents area*floors/260 x 1.4 (2-26),
         a pre-1946 flue, skylights on industrial/big-box roofs, and the solar
@@ -1824,7 +1824,7 @@ class Builder:
     _road_mat = None
 
 
-BUILDING_META = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "client", "public", "data", "buildings_meta")
+BUILDING_META = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "data", "buildings_meta")
 
 
 _SHARD_SCHEMA = {}
@@ -1867,7 +1867,7 @@ def build(tile_path, out_dir, key, tex_dir=None, tex_src=None, log=None,
     `tex_src` the client texture folder the jpgs are converted from.
     `furniture=False` omits the street-furniture point instancers (their shared
     prototypes too), for a pipeline where another writer supplies real models.
-    `building_meta` is the building sidecar directory (default client/public/data/buildings_meta; "" for none): each
+    `building_meta` is the building sidecar directory (default data/data/buildings_meta; "" for none): each
     building prim gets valdrada:name / bldgclass / use / bin / bbl string attributes from it.
     `ext` is the layer format (".usda" text, ".usdc" binary); `stem` the file name stem (default the tile key), so a
     batch driver can write to a temporary name in the same folder and rename it.
@@ -2102,13 +2102,13 @@ def main(argv=None):
     ap.add_argument("--out", default="out/usd", help="output directory")
     ap.add_argument("--textures", default=None,
                     help="shared texture folder (default <out>/textures)")
-    ap.add_argument("--tiles", default="client/public/tiles", help="tile directory")
+    ap.add_argument("--tiles", default="data/tiles", help="tile directory")
     ap.add_argument("--texture-src", default=usd_tex.SOURCE_DIR,
                     help="client texture folder the jpgs are converted from")
     ap.add_argument("--no-furniture", action="store_true",
                     help="omit the street-furniture point instancers and prototypes")
     ap.add_argument("--building-meta", default=None,
-                    help="building metadata sidecar directory (default client/public/data/buildings_meta; '' for none)")
+                    help="building metadata sidecar directory (default data/data/buildings_meta; '' for none)")
     a = ap.parse_args(argv)
     tile_path = os.path.join(a.tiles, f"t_{a.tile}.bin")
     if not os.path.isfile(tile_path):

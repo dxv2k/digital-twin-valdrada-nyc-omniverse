@@ -5,6 +5,12 @@ kind: explanation
 
 # Ground truth
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 Valdrada's ground truth is the simulator's state, not the image. The core's actor table knows every actor's id, kind,
 pose, size and speed at a tick whether or not a camera sees it. A renderer contributes one thing the state cannot: which
 pixels it actually drew, and where. Every label Valdrada produces is a join of those two facts, and keeping them separate
@@ -53,7 +59,7 @@ depth plane carries geometry but no identity.*
 
 **Semantic segmentation** is a per-pixel class for drawn geometry. It comes from the 37-class table (ids 0–36) that the
 core sends in `render.hello` and serves through `map.get_semantic_classes()`. The table is defined once in
-`client/src/perception/segRender.js`; Omniverse reads a verbatim export of it. A semantic plane is complete over the
+`sim/perception/segRender.js`; Omniverse reads a verbatim export of it. A semantic plane is complete over the
 image but anonymous: two cars side by side are both class `car` (19), and a class says nothing about which actor drew
 the pixel. Its `is thing` flag separates objects that can receive an instance id from stuff classes such as road or sky.
 
@@ -179,7 +185,7 @@ renderer; the differences below are the ones a dataset consumer can observe.
 The table is a difference list, not a ranking. The browser page is the reference for materials and the simulation; the
 Omniverse client is the narrower USD-ecosystem implementation, and its gaps are stated rather than smoothed over.
 
-Annex A.2 of `docs/specs/omniverse-renderer-proposal.md` is the authoritative per-surface coverage list. Its conformance
+Annex A.2 of `docs-vitepress/specs/omniverse-renderer-proposal.md` is the authoritative per-surface coverage list. Its conformance
 rule matters more than any individual row: a call a renderer cannot serve must fail with the documented error, never
 hang or return a silent black frame. A missing output is therefore detectable in a pipeline, which is the property a
 dataset consumer needs.

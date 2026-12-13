@@ -1,6 +1,6 @@
 # Spike S1: synchronous Replicator capture loop (Isaac Sim 4.5, headless)
 
-Proposal: `docs/specs/omniverse-renderer-proposal.md` sections 7.1-7.3, 8.1 (S1).
+Proposal: `docs-vitepress/specs/omniverse-renderer-proposal.md` sections 7.1-7.3, 8.1 (S1).
 Script: `tools/usd/omniverse/spikes/s1_capture_loop.py`. Results: `out/spikes/s1/results.json`,
 `out/spikes/s1/prev_run4/results.json` (the sweep run), raw log `out/spikes/s1/s1_log.txt`, sample frames under
 `out/spikes/s1/`.

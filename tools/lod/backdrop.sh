@@ -2,7 +2,7 @@
 # The backdrop's chain (docs/notes/r2-backdrop.md; tile-system.md D12): records, ground, far levels, merged into a lod16
 # folder beside the city's chunks, so the backdrop ships as L3 to L6 chunks with the city's.
 #
-#   tools/lod/backdrop.sh records            the records from client/data/raw/backdrop (and client/data/raw/enc_water.json):
+#   tools/lod/backdrop.sh records            the records from raw/backdrop (and raw/enc_water.json):
 #                                            OSM extracts, the DEM grid, land and water, the ground heights, the buildings
 #   tools/lod/backdrop.sh ground <run dir>   the ground of every chunk (terrain, canopy, texture, night map) into <run>/ground
 #   tools/lod/backdrop.sh build <lod16 dir> <run dir>
@@ -14,7 +14,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 source /data0/projectnyc_aux/env.sh
 cd "$ROOT"
-P=client/tools/pipeline/backdrop
+P=tools/pipeline/backdrop
 JOBS="${BD_JOBS:-48}"
 REC="${BD_REC:-/data0/projectnyc_aux/tiles_backdrop/records}"
 case "${1:-}" in
@@ -23,7 +23,7 @@ case "${1:-}" in
     python3 $P/terrain.py
     python3 $P/land.py
     python3 tools/lod/water_l6.py
-    python3 $P/land.py final client/data/raw/water_l6.wkb
+    python3 $P/land.py final raw/water_l6.wkb
     python3 $P/heights.py
     python3 $P/buildings.py
     ;;

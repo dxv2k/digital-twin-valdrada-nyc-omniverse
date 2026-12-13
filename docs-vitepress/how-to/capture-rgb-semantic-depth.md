@@ -117,7 +117,7 @@ values are in `depth.npy` (float32 metres).*
 
 ![The original project's guide image: a two by two grid of RGB, semantic, instance and depth outputs from a city scene](/img/howto/capture-sensors-original.jpg)
 
-*The original project's output family (`docs/assets/guide/sensors.jpg`), not this run. Top-left is RGB, top-right
+*The original project's output family (`docs-vitepress/assets/guide/sensors.jpg`), not this run. Top-left is RGB, top-right
 semantic classes, bottom-left instance colours and bottom-right depth. Use it to see what the fourth camera,
 `instance_segmentation`, adds; the panels are illustrative and may not all be one frame, so do not use them to check
 registration.*

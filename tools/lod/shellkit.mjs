@@ -11,9 +11,9 @@
 //   K.aoPass(mesh, ids, size)               BD40: each vertex's open-sky share (Uint8) from the building tops round the chunk
 // Vertex format: position Int16 x3 (x, z about the mesh origin, y absolute; 1/SCALE m), colour Uint8 x4 (sRGB albedo,
 // alpha the lit share), uv Float32 x2 (the FW14 window grid), index Uint32, bk Uint32 (the building key's index).
-import earcut from '../../client/node_modules/earcut/src/earcut.js';
-import { crownKind, _internal as TW } from '../../client/src/world/towers.js';
-import { BF } from '../../client/src/shared/geo.js';
+import earcut from 'earcut';
+import { crownKind, _internal as TW } from '../../sim/world/towers.js';
+import { BF } from '../../sim/shared/geo.js';
 
 export const hash1 = (x) => { const s = Math.sin(x * 12.9898) * 43758.5453; return s - Math.floor(s); };   // world/towers.js
 

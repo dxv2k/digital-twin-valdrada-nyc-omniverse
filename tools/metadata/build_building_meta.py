@@ -2,18 +2,18 @@
 """Per-building metadata for the compiled tiles, every tile of the city: name, use class, BIN/BBL, address, year, floors, height.
 
     cd /tmp && nice -n 10 ~/.local/bin/uv run --no-config --no-project --with shapely --with numpy \
-        python -u <repo>/tools/metadata/build_building_meta.py            # every tile in client/public/tiles/manifest.json
+        python -u <repo>/tools/metadata/build_building_meta.py            # every tile in data/tiles/manifest.json
     ... build_building_meta.py --tiles block                               # the 24-tile Harlem block only
 
 The 44-byte tile record carries no building identity (out/spikes/building_metadata/REPORT.md). This recovers it from
-the artifacts that exist: every compiled building footprint (client/public/tiles/t_<ix>_<iz>.bin, bldgXZ + bholes) is
+the artifacts that exist: every compiled building footprint (data/tiles/t_<ix>_<iz>.bin, bldgXZ + bholes) is
 matched in space against the NYC building footprint layer (OTI BUILDING: NAME, BIN, BBL, construction year) and the
 footprint's lot is joined to MapPLUTO by BBL (BldgClass, LandUse, Address, YearBuilt). Where the footprint's BBL is not
 a MapPLUTO lot (a condo billing BBL) the PLUTO lot that holds the building's representative point supplies the PLUTO
 facts (`pluto_join` = "lot"; the BBL stays the footprint's). A compiled building whose footprint matches no raw
 footprint (the compiler's OSM gap-fill) takes the PLUTO lot that holds it (`match` = "lot": BBL and PLUTO facts, no
 BIN, no footprint name). A building with a landmark id and no footprint name takes the landmark registry's name
-(client/src/shared/landmarkSpec.js).
+(sim/shared/landmarkSpec.js).
 
 Sources (NYC Open Data terms, attribution): the Socrata endpoints answer 403 from some hosts, so both layers are read
 from NYC's ArcGIS feature services. Footprints: the official OTI layer BUILDING_view (org maps.nyc.data,
@@ -34,7 +34,7 @@ Stages (each resumable; `--stage` runs one, the default runs all four):
   index  index.json from the per-tile stats of every shard present, and the match report.
 
 Output (the runtime sidecar core/api/buildings.mjs serves, tools/usd/tile_to_usd.py --building-meta reads, the SDK's
-World.get_buildings answers from): the directory client/public/data/buildings_meta/ with
+World.get_buildings answers from): the directory data/data/buildings_meta/ with
   index.json     version, frame, sources, row field names, the class and land-use tables, totals, per-borough totals and
                  per tile: building count, match counts and the buildings' bounding box (the core's spatial lookup)
   <tx>_<tz>.json one shard per tile, {"tile": "1_-5", "rows": [[...]]}; a building is `<tile>:<index>` (the compiled
@@ -272,7 +272,7 @@ def esri_to_polygon(rings):
 
 def load_landmark_names():
     """id -> name from the landmark registry (a landmark id on a compiled building is +/- the entry's id)."""
-    src = open(os.path.join(REPO, "client/src/shared/landmarkSpec.js"), encoding="utf-8").read()
+    src = open(os.path.join(REPO, "sim/shared/landmarkSpec.js"), encoding="utf-8").read()
     out = {}
     for m in re.finditer(r"""\{\s*id:\s*(\d+),\s*key:\s*'[^']*',\s*name:\s*(?:"([^"]*)"|'([^']*)')""", src):
         out[int(m.group(1))] = m.group(2) or m.group(3)
@@ -608,7 +608,7 @@ def stage_index(a, tag, fl, fp_info, pl_info, bin_info, cache_dir):
             "footprints": {**fp_info, "owner": fl["owner"], "role": "building footprints: NAME, BIN, BBL, construction year", "pulled_features": bin_info["footprints"]},
             "pluto": {**pl_info, "owner": "NYC Department of City Planning", "release": sorted(v for v in bin_info["versions"] if v),
                       "role": "BldgClass, LandUse, Address, YearBuilt", "disclaimer": PLUTO_DISCLAIMER, "pulled_features": bin_info["lots"]},
-            "landmarks": "client/src/shared/landmarkSpec.js (registry names for compiled landmark ids)",
+            "landmarks": "sim/shared/landmarkSpec.js (registry names for compiled landmark ids)",
             "licence": "NYC Open Data terms of use; attribution to the City of New York",
             "built": time.strftime("%Y-%m-%d"),
         },
@@ -652,10 +652,10 @@ def stage_index(a, tag, fl, fp_info, pl_info, bin_info, cache_dir):
 # --------------------------------------------------------------------------- main
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--tiles-dir", default=os.path.join(REPO, "client/public/tiles"))
+    ap.add_argument("--tiles-dir", default=os.path.join(REPO, "data/tiles"))
     ap.add_argument("--tiles", default="all", help="`all` (every tile of manifest.json), `block` (the 24-tile Harlem block) or tile keys, comma-separated")
     ap.add_argument("--cache", default=os.path.join(REPO, "out/cache/building_metadata"))
-    ap.add_argument("--out", default=os.path.join(REPO, "client/public/data/buildings_meta"), help="the shard directory")
+    ap.add_argument("--out", default=os.path.join(REPO, "data/data/buildings_meta"), help="the shard directory")
     ap.add_argument("--report", default=os.path.join(REPO, "out/spikes/building_metadata/match_report.json"))
     ap.add_argument("--footprint-layer", choices=("auto", "oti", "mirror"), default="auto",
                     help="auto: the official OTI layer, the mirror only if the OTI service is unreachable")

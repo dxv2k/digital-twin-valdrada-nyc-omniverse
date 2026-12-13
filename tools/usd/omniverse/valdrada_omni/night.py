@@ -7,7 +7,7 @@ that overlay layer (Sdf-level default-value writes for the hot paths, `self._edi
 `out/usd` layers stay untouched and the stage's edit target is never left on it. Mask atlases and the lamp manifest are built host-side by `python tools/usd/night_windows.py masks ...`
 and `python -m valdrada_omni.night manifest ...`.
 
-Semantics (docs/specs/omniverse-m3-env-spec.md 5.5, m3_night_design.md 6): `N` is the `env.night` value the core
+Semantics (docs-vitepress/specs/omniverse-m3-env-spec.md 5.5, m3_night_design.md 6): `N` is the `env.night` value the core
 sent; windows scale = WINDOW_GAIN × N; lamps are off below `LAMPS_ON = 0.06` and beams below `BEAM_ON = 0.35`,
 otherwise candela × gain × N (Kit radiance per browser candela, calibrated by the light-transport probes in
 README_M3.md). The lamp lens materials get N × their constant colour (23 writes). The light prims are authored

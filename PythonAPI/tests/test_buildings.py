@@ -1,6 +1,6 @@
 """Live test against a running core: the building metadata query (map.get_buildings, World.get_buildings & co).
 Skipped unless VALDRADA_TEST_PORT names the port of a running server (VALDRADA_TEST_HOST, default 127.0.0.1). The
-headless core is enough (no renderer): the answer is the per-tile sidecar client/public/data/buildings_meta/, whose shards the core reads
+headless core is enough (no renderer): the answer is the per-tile sidecar data/data/buildings_meta/, whose shards the core reads
 when a query reaches a tile. The block expectations name the 24 block tiles (`tile=BLOCK`): a query that names no tile or place
 searches only the tiles the core has loaded.
 
@@ -30,7 +30,7 @@ OSM_MOUNT_SINAI = [(-73.9622594, 40.8049013), (-73.9612179, 40.8044538), (-73.96
                    (-73.9608452, 40.805122), (-73.9607937, 40.8051929), (-73.9607743, 40.8052197), (-73.9607488, 40.8052548),
                    (-73.9606965, 40.8053269), (-73.9606895, 40.8053365), (-73.9606739, 40.8053584), (-73.9609935, 40.8054927),
                    (-73.9608055, 40.8057502), (-73.9614427, 40.8060168)]
-# Registry coordinates of two Columbia buildings (client/src/shared/landmarkSpec.js: lat, lon, name): placed by hand there,
+# Registry coordinates of two Columbia buildings (sim/shared/landmarkSpec.js: lat, lon, name): placed by hand there,
 # not by the join under test
 LANDMARK_POINTS = [(40.80800, -73.96188, "Low Memorial Library"), (40.80642, -73.96319, "Butler Library")]
 

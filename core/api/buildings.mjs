@@ -1,5 +1,5 @@
 // map.get_buildings: the building metadata query. Served from the shards tools/metadata/build_building_meta.py writes
-// (client/public/data/buildings_meta/: index.json and one <tile>.json per compiled tile): per compiled building (keyed
+// (data/data/buildings_meta/: index.json and one <tile>.json per compiled tile): per compiled building (keyed
 // `<tile>:<index>`, the key segRender and the cell sidecar use) its name, PLUTO building class, land use and plain-words
 // use, BIN/BBL, address, year, floors, height, a footprint and its centroid in the API's ENU frame (x east, y north,
 // z up: the base elevation). It needs no renderer. The index (a few hundred KB: per tile the building count and box) is

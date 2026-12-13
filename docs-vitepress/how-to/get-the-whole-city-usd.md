@@ -160,7 +160,7 @@ limits are in [How the whole city loads in Omniverse](/explanation/omniverse-str
 - the core's compiled tiles, models and textures, as for the block;
 - the city-wide building metadata for building queries outside the block: `uv run --with huggingface_hub python
   tools/metadata/fetch_building_meta.py` installs the 3,532 shards from the public dataset
-  `visionq-anon-2026/valdrada-nyc-building-meta` into `client/public/data/buildings_meta/` ([What we know about each
+  `visionq-anon-2026/valdrada-nyc-building-meta` into `data/data/buildings_meta/` ([What we know about each
   building](/data/building-metadata));
 - the renderer image of [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer).
 

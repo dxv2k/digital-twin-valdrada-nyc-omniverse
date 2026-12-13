@@ -54,7 +54,7 @@ visible prim, so the plane holds the same visible pixels Unreal's depth-tested i
 ### Label ids and keys
 
 Label ids are **sequential in first-seen order**, kept for the renderer session by key (the reference
-`client/src/perception/segRender.js` and `docs-vitepress/reference/instance-codes.md`). The key is the pool's:
+`sim/perception/segRender.js` and `docs-vitepress/reference/instance-codes.md`). The key is the pool's:
 
 | actor | `valdrada:key` | plane code |
 |---|---|---|
@@ -63,7 +63,7 @@ Label ids are **sequential in first-seen order**, kept for the renderer session 
 | API walker | `ped:api<id>` | same |
 | core walker | `ped:<id>` | same |
 
-The API actor id is preserved in the key; the hub (`client/src/api/bridge.js labelsOut`) parses the `api<id>` suffix
+The API actor id is preserved in the key; the hub (`sim/api/bridge.js labelsOut`) parses the `api<id>` suffix
 into `ObjectLabel.actor_id`, and `id` is the label id whose code the plane carries. This is the Unreal convention and
 the protocol's, not a second one.
 
@@ -239,7 +239,7 @@ for a future Replicator version, and no measurements exist for it beyond that fa
 3. **`counts.unlabeled_id_px` differs in meaning.** Unreal counts coded pixels whose code matches no road user (its
    copy pass codes only road users). Here unknown uids are those Replicator did not map; static scenery is mapped to
    instance 0 and not counted.
-4. **`albedo`/`normal` are served but never announced**, as Unreal's guides are (`capture.py` `GUIDES`, `docs/specs/omniverse-ue5-parity.md` row 37): the core never asks for them, a render.capture may.
+4. **`albedo`/`normal` are served but never announced**, as Unreal's guides are (`capture.py` `GUIDES`, `docs-vitepress/specs/omniverse-ue5-parity.md` row 37): the core never asks for them, a render.capture may.
 
 ## Measured (full scene, `p1a`, 1280×720, aa off, RTX 3090, 2026-12-06)
 

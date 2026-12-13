@@ -5,6 +5,12 @@ kind: explanation
 
 # Actors
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 Every moving thing in Valdrada arrives at a renderer as a number, a small record and a kind. The record is fixed; what a
 client does with it is not. That is why the same taxi can be a set of USD time samples in one output, a pooled prim
 driven through Fabric in another, and an instanced mesh with a material-driven lamp in a third — and why the three
@@ -45,7 +51,7 @@ The vehicle record is ten fields:
 | 50 | kind | index into the header's vehicle-kind table |
 
 The walker record is different by design: id, feet position, yaw, speed, gait **phase**, gait **hz**, body scale
-`sxz`/`sy`, amplitude, seated pose and pace (`docs/specs/actor-tracks.md:59-91`). It carries no skeleton and no clip
+`sxz`/`sy`, amplitude, seated pose and pace (`docs-vitepress/specs/actor-tracks.md:59-91`). It carries no skeleton and no clip
 name. The train record is the largest (id, body pose, two truck poses, roll, doors, speed, lamps, kind, flags, side,
 number, destination), and is discussed below only because its fate in the converter is the simplest: it is not drawn.
 
@@ -83,11 +89,11 @@ to infer motion from poses, only to place the wheel angle it was given. It is al
 and `steer` (the recorded export does) still has correct vehicle poses, and a renderer that ignores `bend` (all three
 do) draws a rigid articulated bus.
 
-## How the Unreal client handles actors
+## How the Unreal client handled actors (removed; reference)
 
-`UEActors.cpp` below abbreviates
-`ue_client/ValdradaUE/Plugins/ValdradaRender/Source/ValdradaRender/Private/ValdradaActors.cpp`; `ValdradaCrowd.cpp`
-is its sibling in the same directory. Unreal draws one instanced static mesh per kind, with a slot per actor and a per-kind pool of free slots
+The Unreal client is not part of this branch. Its plugin's `ValdradaActors.cpp` and `ValdradaCrowd.cpp` are gone with
+it; the behaviour below is kept because it explains what the export format had to carry. Unreal drew one instanced
+static mesh per kind, with a slot per actor and a per-kind pool of free slots
 (`ValdradaActors.cpp:36-107,151-218`). A vehicle's body is the fleet mesh when `Data/fleet.json` names one, otherwise a
 box of the kind's recorded size (`UEActors.cpp:198-207,375-385`). Wheels are separate instanced meshes, one per wheel
 of the kind, placed at the kind's hub and rotated by `spin` about local x and by `steer` about y for the front pair
@@ -100,7 +106,7 @@ the crowd table is absent
 (`UEActors.cpp:465-481`). Trains are rigid car meshes where `Data/trains.json` has one, else boxes
 (`UEActors.cpp:430-454`). The record's `bend` is parsed but never used, and per-actor paint (`col`, `metal`, `grime`,
 `rough`) is not applied; each kind shows its baked paint (parity rows 19 and 22,
-`docs/specs/omniverse-ue5-parity.md:117-123`, a pre-M2 document).
+`docs-vitepress/specs/omniverse-ue5-parity.md:117-123`, a pre-M2 document).
 
 The result is the most complete live drawing of the three: wheels, lamps, trains and walkers all move. Its two
 deliberate omissions are shared with Omniverse (articulated bend) or opposite to it (per-actor paint).
@@ -160,7 +166,7 @@ Two limits are worth stating. The NPZ does not capture the walker record's `sxz`
 no per-actor scale to apply; the prototype's own variant scale wins, and the drawn body can differ from the core's box. And the recorded export's bodies
 come from the peds24 bank, which contains 25 CARLA-derived bodies plus 49 Rocketbox bodies; a take that samples
 `walker.pedestrian.0000..0036` draws a CARLA body, whose licence is not suitable for a released dataset
-(`out/usd/walkers/README.md:1-10`; `docs/specs/omniverse-ue5-parity.md:125-127`, pre-M2 document). The live client avoids this entirely.
+(`out/usd/walkers/README.md:1-10`; `docs-vitepress/specs/omniverse-ue5-parity.md:125-127`, pre-M2 document). The live client avoids this entirely.
 
 ### What the recorded stage cannot show
 
@@ -291,7 +297,7 @@ pivot on all 140 wheels.*
   merged; splitting them is future work (`pools.py:25-28`).
 - **Lamps on the live client** are written, but a lamp change after a prim's first draw has no measured refresh path in
   RTX; a lamp byte is effectively a spawn-time property until that is resolved
-  (`docs/specs/omniverse-ue5-parity.md:119-121`, pre-M2 document). The recorded export does not draw lamps at all.
+  (`docs-vitepress/specs/omniverse-ue5-parity.md:119-121`, pre-M2 document). The recorded export does not draw lamps at all.
 - **Wheels in the recorded export** are frozen at the models' rest pose. The record carries correct spin and steer; the
   converter has no wheel prims to write them to.
 - **Parked cars in the recorded export** are absent. The live client and Unreal draw them.
@@ -301,7 +307,7 @@ pivot on all 140 wheels.*
 - **Outfit, bags, umbrellas, seated poses** are ignored by every renderer; the live client also has no run clip and no
   gender/child target-height rule beyond the body's own profile (parity rows 27–28).
 - **Glass** differs: Unreal replaces the model's glass with an opaque dark material because translucent glass showed the
-  cabin through the roof; Omniverse draws the prototype's own glass (`docs/specs/omniverse-ue5-parity.md:158-160`, pre-M2 document).
+  cabin through the roof; Omniverse draws the prototype's own glass (`docs-vitepress/specs/omniverse-ue5-parity.md:158-160`, pre-M2 document).
 - **Licensing** differs: the recorded export may draw peds24 CARLA bodies; the live client never does. A dataset that
   needs clean rights must not use a recorded take that sampled blueprints 0000–0036.
 

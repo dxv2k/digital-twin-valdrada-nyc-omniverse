@@ -7,6 +7,8 @@ export default withMermaid(defineConfig({
   description: 'Tutorials, how-to guides, reference and explanation for the Valdrada NYC digital twin simulator',
   lang: 'en-US',
   cleanUrls: true,
+  // The specs are read as repository documents from the pages that cite them; they are not site pages.
+  srcExclude: ['specs/**'],
   appearance: 'dark',
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
@@ -134,7 +136,7 @@ export default withMermaid(defineConfig({
     "link": "/features/recording"
    },
    {
-    "text": "Renderer backends",
+    "text": "Renderers",
     "link": "/features/renderer-backends"
    },
    {
@@ -376,7 +378,7 @@ export default withMermaid(defineConfig({
      "link": "/reference/carla-vs-valdrada"
     },
     {
-     "text": "API behaviour per backend",
+     "text": "API on the core and the Omniverse renderer",
      "link": "/reference/api-per-backend"
     },
     {
@@ -397,10 +399,6 @@ export default withMermaid(defineConfig({
     {
      "text": "What Valdrada is and why",
      "link": "/explanation/what-and-why"
-    },
-    {
-     "text": "Architecture of the original system",
-     "link": "/explanation/original-architecture"
     },
     {
      "text": "Architecture with Isaac Sim, Kit and Replicator",

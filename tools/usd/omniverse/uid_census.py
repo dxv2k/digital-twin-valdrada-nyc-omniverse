@@ -33,7 +33,7 @@ Variant totals (tiles only; add ``outside.uids`` for the whole stage):
 
 The budget section checks a 60,000-uid target with 5,000 left for actor pools.  Each actor pool slot is one labelled
 root prim (pools.py / walker_pool.py), so 800 vehicles + 200 walkers really cost 1,000 uids; the 5,000 reserve is
-deliberately conservative.  The 3,532-tile city count comes from ``client/public/tiles/manifest.json``; per-tile
+deliberately conservative.  The 3,532-tile city count comes from ``data/tiles/manifest.json``; per-tile
 projections use the mean and the 95th percentile (linear interpolation over 24 samples) of this block.
 """
 from __future__ import annotations
@@ -54,7 +54,7 @@ from valdrada_omni import scene                      # noqa: E402
 
 SCENE_REL = "out/usd/scene.usda"
 CITY_REL = "out/usd/city"
-MANIFEST_REL = "client/public/tiles/manifest.json"
+MANIFEST_REL = "data/tiles/manifest.json"
 
 TARGET_UID_CAP = 60_000
 ACTOR_RESERVE = 5_000
@@ -62,7 +62,7 @@ VEHICLE_SLOTS = 800
 WALKER_SLOTS = 200
 ACTOR_UIDS = VEHICLE_SLOTS + WALKER_SLOTS
 
-TILE_M = 512                    # client/public/tiles/manifest.json "tile"
+TILE_M = 512                    # data/tiles/manifest.json "tile"
 NEAR_R_M = 1_000                # core/world/streamer.mjs NEAR_R
 UNLOAD_R_M = 1_320              # core/world/streamer.mjs UNLOAD_R = NEAR_R + 320
 RING_MARGIN_TILES = 0.7         # streamer.mjs: d > R + TILE * 0.7

@@ -5,11 +5,16 @@ kind: feature
 
 # Pedestrians
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 Pedestrians are the people on the sidewalks: an ambient crowd that fills the pavement around the spectator, plus API
-walkers that a script spawns and sends to a destination with a walking AI controller. The simulation lives in the core's
-pedestrian model (`client/src/sim/peds.js`) and chooses a walker variant, a skeleton and a gait; each renderer
-substitutes the body bank it ships, which is why the same walker can be a photoreal UE crowd member, a Rocketbox avatar
-in Omniverse, or a browser crowd body.
+walkers that a script spawns and sends to a destination with a walking AI controller. The simulation lives in the core's pedestrian model (`sim/sim/peds.js`) and chooses a walker variant, a skeleton
+and a gait. The renderer substitutes the body bank it ships: on this branch that is the Rocketbox set in Omniverse.
+The browser crowd and the Unreal crowd are history; see [Rendering clients and the alternatives](/explanation/rendering-clients).
 
 ![The crowd on a sidewalk in the live Omniverse client](/img/feat/pedestrians-omni-crowd.jpg)
 
@@ -23,8 +28,8 @@ These are Rocketbox bodies: the live Omniverse host removes the recorded take, w
 `walker.pedestrian.0085`: the 37 peds24 variants first, then the 49 Rocketbox bodies. A blueprint's tags carry
 `walker`, `pedestrian`, its age (`adult`, `child`) and its gender, and its attributes carry `name`, `gender`, `age`,
 `build`, `uniform`, `speed` (default `1.3`) and `role_name`. With `--pedestrians procedural` the core exposes one blueprint,
-`walker.pedestrian.procedural`, and no variant table: the browser uses its MIT mannequins, Unreal its procedural
-bodies, and Omniverse still draws Rocketbox, which is MIT.
+`walker.pedestrian.procedural`, and no variant table. The Omniverse client still draws Rocketbox, which is MIT, so the procedural flag changes the
+blueprints without changing the bodies a capture shows.
 
 **Ambient walkers.** The core keeps 520 background walkers around the spectator, with a hard cap of 700 including API
 walkers. They spawn between 8 m and 260 m, weighted by pavement length, footfall and distance, and despawn at 330 m.
@@ -45,20 +50,18 @@ park benches, Bryant Park chairs and Times Square tables where the seat fits the
 `start()` sets the controller to idle, `stop()` clears the route and stops the walker, and `get_state()` returns
 `stopped`, `idle`, `walking` or `arrived`. Arrival is within 0.35 m of the last path point.
 
-**Bodies per backend.** The core emits a variant fraction in [0, 1) plus animation parameters; the renderer chooses the body and samples its
+**Bodies per route.** The core emits a variant fraction in [0, 1) plus animation parameters; the renderer chooses the body and samples its
 own skeleton:
 
-| Backend | Default bodies | Alternatives | Notes |
+| Route | Default bodies | Alternatives | Notes |
 |---|---|---|---|
-| Browser (three.js) | 37 peds24 + 49 Rocketbox = 86 | `?rb27=0` removes Rocketbox; `?crowd=0` uses the MIT mannequins | seated clips and props in the crowd renderer |
-| Unreal 5 | 37 peds24 variants | `--pedestrians procedural` (mannequins/capsules) | walk, idle and run clips; no props or seated pose |
-| Omniverse (live) | 49 Rocketbox UsdSkel bodies | none | a CARLA variant is substituted by gender/age and index; a walker with no body layer is a labelled cylinder; walk, idle and run clips; Unreal's height rule |
+| Omniverse (live) | 49 Rocketbox UsdSkel bodies | none | a CARLA variant is substituted by gender/age and index; a walker with no body layer is a labelled cylinder; walk, idle and run clips; the height rule inherited from the earlier Unreal client |
+| Core, no renderer | the 86-variant table, a catalogue only | `--pedestrians procedural` changes the blueprint set | the record still names a variant; no body is loaded |
+| Removed: browser and Unreal | 37 peds24 + 49 Rocketbox (browser); 37 peds24 (Unreal) | — | not part of this branch; their banks are described in [Rendering clients and the alternatives](/explanation/rendering-clients) |
 
-**Animation.** The browser crossfades walk and idle clips and plays the walk at the speed the simulation moves the
-walker. Unreal picks walk, idle or run by amp and speed, with a run clip above 2.6 m/s where the body has one, and
-matches the clip rate to speed. Omniverse samples a 66-joint clip per tick on its own clip clock (the record's phase only
+**Animation.** Omniverse samples a 66-joint clip per tick on its own clip clock (the record's phase only
 seeds it), blends to idle as amp falls, plays the run clip `s_rushed_run` above 2.6 m/s (every body has it, children
-included; 2.6 m/s and below walks), and scales every Rocketbox body by Unreal's height rule: a uniform scale from a
+included; 2.6 m/s and below walks), and scales every Rocketbox body by the inherited height rule: a uniform scale from a
 target of 1.77 m (male), 1.65 m (female) or 1.22 m (child), clamped to 0.7–1.1. The record's `sx`/`sy` size only the
 cylinder stand-in.
 
@@ -100,22 +103,9 @@ notice forbids using the bodies or their animation curves to build, train or tes
 and video remain allowed with attribution. Rocketbox is MIT and the 100STYLE motion clips are CC BY 4.0; the procedural
 mannequins are MIT.
 
-That makes the safe dataset paths explicit: the core's `--pedestrians procedural` removes the photoreal bank entirely,
-the browser's `?crowd=0` uses the mannequins, and the Omniverse client never loads a peds24 mesh at all. Unreal's
-default `--pedestrians photoreal` does, so a dataset recorded there needs the procedural mode or the project owner's
-licence decision.
-
-![The three body banks and the licence boundary](/diagrams/feat-pedestrians-bodies.svg)
-
-*How one core variant becomes three different bodies. The core's 86 variants are a superset; each renderer maps the
-variant fraction to its own bank. The red callouts are the licence boundary that matters for datasets, not a rendering
-preference.*
-
-![The browser client's crowd](/img/feat/pedestrians-browser-crowd.jpg)
-
-*A 3.8× crop of `docs/assets/guide/first_frame.jpg`, the original browser client's first frame at W 120th St and
-Amsterdam Ave. Look at the dense corner cluster and the walking line: the browser's default bank is peds24 plus
-Rocketbox, so these bodies are exploration-safe but not dataset-safe; `?crowd=0` replaces them with the mannequins.*
+That makes the safe dataset path explicit: the Omniverse client never loads a peds24 mesh at all; it draws Rocketbox
+(MIT). `--pedestrians procedural` still changes the blueprint set the core exposes. A client that did load peds24 would
+need the procedural mode or the project owner's licence decision for a dataset.
 
 ### Walkers at crossings
 
@@ -123,14 +113,12 @@ A walker's kerb behaviour is tied to the signal clock. When a crossing is ahead,
 left for that axis and only steps off if the crossing can be finished (the current rule allows the walk time plus 5 s
 for the crossing at the walker's speed). If not, the walker waits at the kerb; after a long wait it walks back along the
 sidewalk rather than waiting for ever. Cars also yield to a walker already in the crossing. The result is that a crowd
-crosses in the WALK window and stands at the kerb otherwise, which is what the browser and Unreal draw; Omniverse draws its
-own clips from the same record but drives no pedestrian signal head.
+crosses in the WALK window and stands at the kerb otherwise, which Omniverse draws as its own clips from the same record; it lights no pedestrian signal head.
 
 ## Other ways to reach pedestrians
 
-The Python API is the scripted path. The crowd is also configured by the page query the server and core build:
-`pedtarget=520` sets the ambient target (capped at 700), `?crowd=0` selects the mannequins, and `?rb27=0` drops the
-Rocketbox bank in the browser. On the wire, each walker is a 44-byte row carrying pose, yaw, speed, phase, amplitude,
+The Python API is the scripted path. The crowd is also configured by the core's launch options: `--no-walkers` turns it off, the ambient target is
+capped at 700, and `--stream-walker-slots` sets the renderer's pool in the whole-city mode. On the wire, each walker is a 44-byte row carrying pose, yaw, speed, phase, amplitude,
 gait, scale and lamp/style bits; the renderer's body choice comes from the header's variant table, not from the row.
 
 Direct control, for a one-off walker that does not need a path:
@@ -154,30 +142,29 @@ walker.apply_control(WalkerControl(direction=Vector3D(1, 0, 0), speed=1.2))
 - In Omniverse, a walker whose body layer is missing is drawn as a 0.42 × 1.72 m cylinder, labelled and keyed like a
   body, instead of being skipped; `--pedestrians procedural` changes the blueprint set but still maps every record onto
   the same 49 Rocketbox bodies.
-- If the crowd looks wrong for a dataset, check the bank before the animation: a peds24 body in Unreal or the browser is
-  a licence problem even when the labels are correct.
+- If the crowd looks wrong for a dataset, check the bank before the animation: the Omniverse client draws Rocketbox
+  only, so a peds24 body in a capture would be a bug, not a licensing question.
 
 ## Limits and availability
 
-| Backend | Serves | Does not serve |
+| Route | Serves | Does not serve |
 |---|---|---|
-| Browser (three.js) | 86 variants, seated clips, props, live signals | not dataset-safe with the default bank |
-| Unreal 5 | 37 photoreal variants, walk/run/idle, labels for walkers | props, seated pose, per-actor outfit beyond the variant |
-| Omniverse (live) | 49 Rocketbox bodies, walk/idle/run, Unreal's height rule, a cylinder stand-in, instance codes and label rows | props, seated pose; amodal boxes off by default; in the opt-in `--stream` whole-city mode the pool is fixed at 240 slots (`--stream-walker-slots`): at the cap a new walker waits for a free slot (nearest first, or a nearer one takes the farthest drawn walker's slot); an API-spawned walker is always drawn |
-| Headless core | the crowd, controllers and routes, no pixels | any rendering |
+| Omniverse (live) | 49 Rocketbox bodies, walk/idle/run, the inherited height rule, a cylinder stand-in, instance codes and label rows | props, seated pose; amodal boxes off by default; in the opt-in `--stream` whole-city mode the pool is fixed at 240 slots (`--stream-walker-slots`): at the cap a new walker waits for a free slot (nearest first, or a nearer one takes the farthest drawn walker's slot); an API-spawned walker is always drawn |
+| Core, no renderer | the crowd, controllers and routes, no pixels | any rendering |
 
 **What is still missing.** Omniverse does serve instance and labels from its M2 pipeline: a walker pool root carries the
 pedestrian class and its `ped:api<id>` / `ped:<id>` key, so a live Omniverse walker gets an instance code and a visible
 label row. Amodal boxes are off by default (`hello` says `amodal: false`); `--amodal-cuboid` is the opt-in, so a dataset
-should not expect `amodal_bbox` unless the run enabled it. Its walker pool ignores the seated pose and outfit bits.
-Unreal ignores the seated pose and props too. The run clip, the height rule and the stand-in are covered by host checks
-on the final code and ran on Kit in the dev session (heights female 1.62 m, male 1.75 m, child 1.17 m; the renderer log showed the run clip at 3.4 m/s and the walk clip at 1.4 m/s; a stand-in cylinder labelled as a pedestrian); no cold-start run was made. The browser's crowd renderer does have seated clips and props
-for ambient walkers, but the API has no call that seats a walker.
+should not expect `amodal_bbox` unless the run enabled it. Its walker pool ignores the seated pose and outfit bits, as
+the earlier Unreal client ignored the seated pose and props. The run clip, the height rule and the stand-in are covered
+by host checks on the final code and ran on Kit in the dev session (heights female 1.62 m, male 1.75 m, child 1.17 m;
+the renderer log showed the run clip at 3.4 m/s and the walk clip at 1.4 m/s; a stand-in cylinder labelled as a
+pedestrian); no cold-start run was made.
 
 ::: warning The same crowd, different bodies
-Do not compare a peds24 frame from Unreal with a Rocketbox frame from Omniverse and call the difference a renderer
-regression. They are different body banks with different skeletons, clip sets and licences. The fair appearance comparison is Unreal
-`--pedestrians procedural` against Omniverse Rocketbox (both non-peds24), or a same-bank comparison within one renderer.
+The two body banks the project has used are not interchangeable for datasets: peds24 is CC BY 4.0 plus Epic's MetaHuman
+terms, Rocketbox is MIT. This branch loads only Rocketbox, so a comparison with an old peds24 capture is a comparison
+of banks with different skeletons, clip sets and licences, not a renderer regression.
 :::
 
 ### Default conditions

@@ -1,6 +1,6 @@
 # Omniverse M3 environment (presets, exposure, weather, night emission)
 
-`docs/specs/omniverse-m3-env-spec.md` is the contract; this is what the Omniverse client now implements of it.
+`docs-vitepress/specs/omniverse-m3-env-spec.md` is the contract; this is what the Omniverse client now implements of it.
 Owner decisions of 2026-12-07 are binding and are followed: **ACES** tone mapping (no AgX LUT), **rain stays undrawn**,
 weather is what the core sends, the four presets are `day | golden | dusk | night` from Unreal's sun table,
 per-camera exposure ports Unreal's meter, and night emission is real light: lit windows (emissive atlases), street
@@ -54,7 +54,7 @@ Unreal's −1.5 because no view is pinned any more (sections 8.1, 9.3). The sun,
 ### 1.3 Four domes
 
 `tools/usd/sky_presets.py` builds the golden/dusk `EXR`s from the client HDRIs (2048×1024, clamp 20), the synthetic
-night glow (`GLOW_LOW`/`GLOW_HIGH` from `client/src/world/night11.js`, with the below-horizon 0.35 fade), and a
+night glow (`GLOW_LOW`/`GLOW_HIGH` from `sim/world/night11.js`, with the below-horizon 0.35 fade), and a
 `{stem}.json` sidecar with the brightest texel's client-frame azimuth (the existing day dome gets one too). At a
 preset change the dome gets its texture, `inputs:intensity = 1500 × dome_k`, white colour and a Y rotation
 `-(tex_azimuth - preset_azimuth)`; the sign convention (USD rotateY vs the client equirect) was checked visually on
@@ -196,7 +196,7 @@ weather field in `env`; replay `fog`/`atmosphere` are look overrides, not weathe
 | `probes/m3_lights/` | **new**: the throw-away probe host and the probe scripts of section 2c (dev tool; needs a writable `/probe` mount) |
 | `tools/usd/sky_presets.py` | **new** host builder: golden/dusk EXRs, synthetic night glow, azimuth sidecars |
 | `tools/usd/night_windows.py` | mask/overlay/lamp/beam contract (host prototype); masks generated into `out/usd/night/tex` |
-| `docs/specs/omniverse-m3-env-spec.md` | dome table: golden/dusk scalar and why |
+| `docs-vitepress/specs/omniverse-m3-env-spec.md` | dome table: golden/dusk scalar and why |
 | `out/usd/sky/*`, `out/usd/night/*` | build output (gitignored): `golden_clamped.exr`, `dusk_clamped.exr`, `night_glow.exr` + sidecars; `block_night.usda`, `lamps.json`, `tex/` |
 
 ## 5. Acceptance (`check_m3.py`) and the host unit test
@@ -387,7 +387,7 @@ median ordering holds on all four views.
   `out = clip(clip((x-0.5)*contrast+0.5, 0)^(1/gamma) * gain + offset, 0, 1)`, order contrast, gamma, gain, offset (best of
   24 orders over 8 combined settings: mean error 0.0088 vs a 0.006 frame-noise floor); saturation mixes with Rec.709 luma
   (error 0.0057 at 0, 0.0087 at 3). Offsets and gains act on linear light.
-* The page's grade (`client/src/core/engine.js` GradeShader: levels Blk/Wht, S-curve Con, shoulder Hi, split tones
+* The page's grade (`sim/core/engine.js` GradeShader: levels Blk/Wht, S-curve Con, shoulder Hi, split tones
   Warm/TintG, then Sat) is display-referred, so `fit_colorcorr` fits contrast/gamma/gain/offset per channel to the grade's
   grey ramp (Levenberg-Marquardt on the display-domain error, ~160 ms per look change); `Sat` is passed through. Fit error
   for a typical take grade: max 0.037, rms 0.013 of the sRGB range. Measured on a Kit frame against the page's formula on

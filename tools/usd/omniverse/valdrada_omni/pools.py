@@ -6,7 +6,7 @@ high-water mark instead of growing with every spawn. `VehiclePool` consumes B1's
 `actors.remove` hides it and returns its path to the kind's freelist, and every state's ATRK frame block writes body
 poses, wheel spin/steer and lamps through a `writers.PoseWriter`.
 
-The frames are the tiles' own (docs/specs/actor-tracks.md, out/usd/vehicles/README.md): metres, x east, y up, z south;
+The frames are the tiles' own (docs-vitepress/specs/actor-tracks.md, out/usd/vehicles/README.md): metres, x east, y up, z south;
 the prototypes are already in the ATRK vehicle frame (+Y up, +Z forward, +X left, footprint origin, wheels on y=0), so a
 record's translation and quaternion apply as they are. Positions come from the frame block for moving vehicles and from
 the add record for parked ones.
@@ -65,8 +65,8 @@ REPO = HERE.parents[3]
 VEHICLES_JSON = REPO / "out" / "usd" / "vehicles" / "vehicles.json"
 SEMANTIC_CLASSES_JSON = REPO / "tools" / "usd" / "omniverse" / "semantic_classes.json"
 
-# The core's class-table name for each fleet kind: client/src/perception/segRender.js `classifyVehicle` (mirrored by
-# ue_client .../ValdradaActors.cpp VehicleClass), applied to the fleet's own kind names. It is a kind-name rule, not a
+# The core's class-table name for each fleet kind: sim/perception/segRender.js `classifyVehicle` (mirrored by
+# the Unreal client's ValdradaActors.cpp VehicleClass), applied to the fleet's own kind names. It is a kind-name rule, not a
 # fleet interpretation: only the literal `bus`/`minibus` kinds are `bus`; a kind whose name contains one of the truck
 # words is `truck`; everything else (the MTA and school buses, USPS, DSNY, ice cream, the police kinds) is `car`. The
 # class therefore does not depend on the renderer.
@@ -103,7 +103,7 @@ POSE_EPS_RAD = math.radians(0.01)
 BOX_DEFAULT_SIZE = (1.9, 1.5, 4.6)
 BOX_COLOR = (0.55, 0.55, 0.57)
 
-# M_client_glass (ue_client/ValdradaUE/Tools/make_materials.py `glass`): opaque, near black, glossy.
+# M_client_glass (the Unreal client's make_materials.py `glass`): opaque, near black, glossy.
 GLASS_MATERIAL = "/Sim/Looks/ClientGlass"
 GLASS_BASE_COLOR = (0.012, 0.015, 0.018)
 GLASS_ROUGHNESS = 0.04
@@ -859,7 +859,7 @@ class VehiclePool:
     def _flash(self, mask: int, t: float) -> int:
         """Blinkers flash at 1.5 Hz and sirens alternate red/blue at 2.3 Hz on the simulation clock.
 
-        The clock is the pool's, as client/src/sim/fleet24.js does (`step(0.5, fract(t*1.5))`, `fract(t*2.3)`) and
+        The clock is the pool's, as sim/sim/fleet24.js does (`step(0.5, fract(t*1.5))`, `fract(t*2.3)`) and
         Unreal's M_client_lamp does (blink = step(0.5, frac(T*1.5)); red siren = step(0.5, frac(T*2.3)), blue the
         rest), so the pooled lamp state stays a pure function of the state's timestamp. The ATRK byte has one siren
         bit; the pool turns it into the internal red/blue phase bits the writer reads.

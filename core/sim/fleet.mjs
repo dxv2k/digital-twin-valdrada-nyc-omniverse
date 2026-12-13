@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
-import { KIND24, R1D_FLEET_SEL } from '../../client/src/sim/fleet24.js';
+import { KIND24, R1D_FLEET_SEL } from '../../sim/sim/fleet24.js';
 import { PUBLIC } from '../env/shim.mjs';
 
 const { F27, NV34, VH36_OUT, VH36_BASE, VH36_FILE, BASE } = R1D_FLEET_SEL;

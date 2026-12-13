@@ -1,6 +1,6 @@
 # Spike S2 — semantic and instance segmentation of point-instanced props (1 tile)
 
-Proposal: `docs/specs/omniverse-renderer-proposal.md` sections 4.2 (point instancers, a critical risk) and 8.1 (spike S2).
+Proposal: `docs-vitepress/specs/omniverse-renderer-proposal.md` sections 4.2 (point instancers, a critical risk) and 8.1 (spike S2).
 Engine: Isaac Sim 4.5.0 / Kit 106.5, image `valdrada-omniverse:4.5.0`, RTX 3090, headless (no X server on the host).
 Pass criterion (proposal 8.1): **>= 95 % of the prop pixels carry the right class** at acceptable cost.
 

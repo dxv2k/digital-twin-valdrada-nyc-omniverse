@@ -31,15 +31,15 @@ A failed request is answered with the request's `id` and:
 ```
 
 The server does not close the connection for an API error. Framing violations (a length below 1 or above the
-server's cap) destroy the socket instead of producing an error frame: 512 MB on the Electron host, 1 GB on the core.
+server's cap) destroy the socket instead of producing an error frame: 1 GB on the core.
 Malformed JSON gets `bad_json`: the headless core echoes the request's `id` when the frame still contains a readable
 integer `id` (a non-standard `NaN`/`Infinity` token makes the frame unparseable but leaves the id legible), so the
-client gets the error instead of waiting for its timeout; the Electron host answers with `id: null`. The Python API
+client gets the error instead of waiting for its timeout. The Python API
 refuses non-finite floats before sending, so its own calls never reach this path.
 
 ## API error codes
 
-These are produced in `client/src/api/bridge.js` (run by the page or by `core/api/session.mjs`) and by the two TCP
+These are produced in `sim/api/bridge.js` (run by `core/api/session.mjs`) and by the two TCP
 hosts.
 
 | Code | Raised when |
@@ -61,7 +61,6 @@ hosts.
 | `no_such_waypoint` | `map.waypoint_next` names a waypoint whose road is not loaded |
 | `bad_weather` | `set_weather` with a `time_of_day` other than `day`, `golden`, `dusk`, `night` |
 | `needs_renderer` | A sensor needs pixels the renderer chosen for its group does not serve (an output another attached renderer could produce is still missing: one renderer serves a group). `sensor.listen()` raises it on the core with no renderer at all, and `world.tick()` raises it by default when a listening sensor's capture could not be served; the tick's served sensors have already delivered and `last_tick["timing"]["sensors"]` records the failure |
-| `server_closing` | The Electron window is gone; the request cannot be forwarded to the page |
 | `connection_closed` | The client marks pending calls with this code when the reader thread ends |
 | `internal` | Any unexpected exception; the message is the exception text |
 
@@ -75,12 +74,12 @@ the Python client.
 |---|---|
 | `needs_renderer` | No attached renderer serves any of the group's outputs, or the renderer chosen for the group does not announce one of them |
 | `unsupported_output` | A renderer cannot serve one requested output in a capture |
-| `bad_request` | The renderer rejects the capture as malformed. Unreal and Omniverse both answer this for a missing camera block, a `pos`/`quat` that is not 3 or 4 finite numbers, a zero-length quaternion, a `fov_y_deg` outside `(0, 180)`, a non-positive `aspect`, or `near`/`far` that is not `0 < near < far` (`capture.py:83-124`; `UECapture.cpp:33-46`). Omniverse also answers it for an `rgb` request on a tiled capture (a side above 4096). The core always fills a valid camera, so a Python sensor does not reach this code |
+| `bad_request` | The renderer rejects the capture as malformed. Omniverse answers this for a missing camera block, a `pos`/`quat` that is not 3 or 4 finite numbers, a zero-length quaternion, a `fov_y_deg` outside `(0, 180)`, a non-positive `aspect`, or `near`/`far` that is not `0 < near < far` (`capture.py:83-124`; `UECapture.cpp:33-46`). Omniverse also answers it for an `rgb` request on a tiled capture (a side above 4096). The core always fills a valid camera, so a Python sensor does not reach this code |
 | `not_a_renderer` | A `render.*` request other than `render.hello` arrives on a connection that has not said hello |
 | `bad_protocol` | `render.hello` names a protocol other than the core's `valdrada.render/0` |
 | `renderer_timeout` | No `render.result` arrived within `VALDRADA_CAPTURE_TIMEOUT_MS` (default 180 s), plus `spp × 1000` ms for a path-trace capture |
-| `renderer_exiting` | A renderer answered an outstanding capture while shutting down (`link.py` `cancel_pending()`, Unreal's `EndPlay`); the core passes it through |
-| `renderer_gone` | The renderer disconnected while a capture was pending, or between two sensor groups of one tick: every group the tick had not yet sent reports `renderer_gone` too (the core's own code: `core/api/render.mjs` `bye()` for pending captures, `client/src/api/bridge.js` for the groups not yet sent). Before 2026-12-11 the later groups reported `internal` (`P.group is not a function`) |
+| `renderer_exiting` | A renderer answered an outstanding capture while shutting down (`link.py` `cancel_pending()`); the core passes it through |
+| `renderer_gone` | The renderer disconnected while a capture was pending, or between two sensor groups of one tick: every group the tick had not yet sent reports `renderer_gone` too (the core's own code: `core/api/render.mjs` `bye()` for pending captures, `sim/api/bridge.js` for the groups not yet sent). Before 2026-12-11 the later groups reported `internal` (`P.group is not a function`) |
 | `unknown_method` | Unknown `render.*` method |
 | `internal` | Unexpected failure while handling a renderer message |
 

@@ -14,7 +14,7 @@ identical on every renderer and need no pixels.
 
 ![Map queries from the headless core at W 120th St and Amsterdam Ave](/img/feat/map-and-routing-overview.png)
 
-*Produced by the page's own probe (`mapdata.py`) against `tools/core/serve.mjs --port 2130 --seed 1`, day, no
+*Produced by a probe (`mapdata.py`) against `tools/core/serve.mjs --port 2130 --seed 1`, day, no
 renderer: 227 `get_spawn_points(radius=320, spacing=30)` poses, 35 `get_junctions(radius=420)` and the 17 loaded
 512 m tiles. The crop shows the footprints of the nine around the junction; the inset shows all 17. Spawn arrows are coloured by heading: blue east, green north, orange
 west, magenta south. Look at the lane-centre arrows following the Manhattan grid, the red signalized junctions,
@@ -59,7 +59,7 @@ computed from its merged nodes.
 The road graph as data: a `RoadSegment` per road segment with its polyline, width, lanes, one-way flag, street name and
 the junctions at its ends, from the same graph the waypoints use. A one-way segment's polyline always runs the way cars
 drive. `get_street("W 12? ST")` finds streets by name with the building filters' wildcards. The core answers these with
-no renderer (the browser backend does not); see [Road graph](/reference/python-api/map#road-graph).
+no renderer; see [Road graph](/reference/python-api/map#road-graph).
 
 **`Map.get_topology()`**
 CARLA's call: the network as `(entry, exit)` waypoint pairs, one pair per lane direction of every segment, built from
@@ -67,7 +67,7 @@ the road segments.
 
 **`Map.render_2d(center=None, radius=300.0, size=1024, ...)`**
 A 2D map as an image, rasterised in pure Python from the road graph, the junctions and the building footprints: no
-renderer, no third-party package. The Unreal client has no top-down map render; this works with none attached. See
+renderer, no third-party package. It needs no renderer attached. See
 [the 2D map](#a-2d-map-of-the-streets-and-buildings).
 
 **`Map.plan_walk_route(start, end)`**
@@ -307,8 +307,8 @@ queries. Connect the Python client to the core, not to the renderer's port.
 | OpenDRIVE import/export | no | `Map` is only obtained from `World.get_map()` |
 | Other cities | no | the map is always NYC |
 
-The browser three.js client, the Unreal 5 client, the Omniverse client and a headless core all answer these queries
-from the same core. The difference is only whether the core has the tiles; the map does not need a renderer attached.
+The core answers these queries; the map does not need a renderer attached. The difference between two runs is only
+whether the core has the tiles.
 
 ### Default conditions
 

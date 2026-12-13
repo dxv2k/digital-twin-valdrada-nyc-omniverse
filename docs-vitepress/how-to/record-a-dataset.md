@@ -21,11 +21,9 @@ Use the procedural pedestrian body. The photoreal walkers contain MetaHuman-deri
 datasets and model training or testing.
 
 ```bash
-Valdrada.exe --port 2000 --res 1280x720 --pedestrians procedural
+node tools/core/serve.mjs --port 2000 --res 1280x720 --pedestrians procedural
+tools/usd/omniverse/run_omniverse.py --attach --port 2000    # attach the renderer to that core
 ```
-
-On Linux add the same flag to the Electron command from
-[How to install and start the simulator](/how-to/install-and-start).
 
 ## 2. Fix the rig and the cadence
 

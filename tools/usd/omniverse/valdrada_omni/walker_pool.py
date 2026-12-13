@@ -7,10 +7,10 @@ returns its path to the body's freelist, and every state's ATRK frame block writ
 skeleton pose through a `walker_writers.SkelWriter`.
 
 Bodies. The core's crowd has 86 variants (`render.hello`'s ``walker_variants``: the 37 CARLA peds24 variants, then the
-49 Rocketbox rb27 bodies, `docs/specs/actor-tracks.md`). Only the Rocketbox bodies are exported (`out/usd/walkers/`),
+49 Rocketbox rb27 bodies, `docs-vitepress/specs/actor-tracks.md`). Only the Rocketbox bodies are exported (`out/usd/walkers/`),
 so a CARLA variant index is substituted with the rule `manifest.substitutions` records (gender/age class bucket, then
 ``variant % bucket.length``; empty bucket -> ``variant % 49`` over all bodies). An add record carries the crowd's
-``variant`` as a skin fraction [0, 1); it indexes the crowd's weighted pool exactly as `client/src/sim/crowd.js` does
+``variant`` as a skin fraction [0, 1); it indexes the crowd's weighted pool exactly as `sim/sim/crowd.js` does
 (``pool[min(len-1, floor(variant * len(pool)))]``; the weights are the rb27 manifest's own ``weight`` values, defaulting
 to crowd.js's rule for the peds24 entries). The procedural blueprint (``walker.pedestrian.procedural``) is the only
 blueprint when the core runs with no variant table (`--pedestrians procedural`); its record's ``variant`` is then a
@@ -75,8 +75,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
 WALKERS_DIR = REPO / "out" / "usd" / "walkers"
 SEMANTIC_CLASSES_JSON = REPO / "tools" / "usd" / "omniverse" / "semantic_classes.json"
-CROWD_MANIFEST = REPO / "client" / "public" / "models" / "peds24" / "manifest.json"
-RB27_MANIFEST = REPO / "client" / "public" / "models" / "peds24" / "rb27" / "manifest.json"
+CROWD_MANIFEST = REPO / "data" / "models" / "peds24" / "manifest.json"
+RB27_MANIFEST = REPO / "data" / "models" / "peds24" / "rb27" / "manifest.json"
 
 JOINTS = 66
 HIPS_JOINT = 1

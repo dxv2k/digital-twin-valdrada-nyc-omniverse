@@ -80,7 +80,7 @@ uv run --no-config --no-project --with numpy python \
 ```
 
 Pass the script's absolute path; the checks and most tools resolve the repository themselves. The city, tree and far
-exporters instead resolve `client/public/...` from the working directory. Do not `cd` into the tree: start `uv` in
+exporters instead resolve `data/...` from the working directory. Do not `cd` into the tree: start `uv` in
 `/tmp` and use the launcher in
 [Export the city to USD](/how-to/export-usd#start-the-exporters-outside-the-repository-tree), which changes directory
 after `uv` has started.

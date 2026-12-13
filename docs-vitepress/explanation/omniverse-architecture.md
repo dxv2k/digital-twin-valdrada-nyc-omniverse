@@ -5,10 +5,16 @@ kind: explanation
 
 # Architecture with Isaac Sim, Kit and Replicator
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 This is the architecture of the renderer that actually runs when the Python API is pointed at Omniverse: one Python
 program inside a headless Kit process, one container, one GPU, and a socket back to the Node core. It is a different
-kind of renderer from the browser client (`client/`) and from the Unreal plugin (`ue_client/`). The browser draws the
-city with three.js in the same process that simulates it; Unreal streams cells and chunks into a game engine. Omniverse,
+kind of renderer from the browser client and the Unreal plugin this branch removed: the browser drew the city with
+three.js in the same process that simulated it, and Unreal streamed cells and chunks into a game engine. Omniverse,
 under `tools/usd/omniverse/valdrada_omni/`, opens a static OpenUSD block, writes the core's actors into that stage
 through Fabric, and answers cameras with Replicator annotators.
 
@@ -356,12 +362,12 @@ Delegate that is off by default (`/app/useFabricSceneDelegate false`). The path 
 scene delegate, enabled with `--/omnihydra/useFastSceneDelegate=true`; without it, the USD scene delegate renders from
 USD and ignores every Fabric Set. The flag is passed whenever actors are drawn.
 
-## Side by side with the original renderer
+## Side by side with the removed Unreal client
 
-The Unreal plugin and the Kit client occupy the same slot: either can attach to the core and answer the Python API.
-The original system's architecture is in [Architecture of the original system](/explanation/original-architecture).
-They are not the same renderer, and the differences are easier to reason about when they are laid out together. The
-status vocabulary and the evidence come from `docs/specs/omniverse-ue5-parity.md` (rev 2026-12-06b).
+The Unreal plugin and the Kit client occupied the same slot: either could attach to the core and answer the Python
+API. The Unreal plugin is not part of this branch; the comparison is kept as reference, because the two clients are
+not the same renderer and their differences are easier to reason about when they are laid out together. The
+status vocabulary and the evidence come from `docs-vitepress/specs/omniverse-ue5-parity.md` (rev 2026-12-06b).
 
 ![Side-by-side comparison of the Unreal 5 plugin and the Omniverse Kit client, row by row, with parity status](/diagrams/omni-vs-ue5.svg)
 
@@ -435,7 +441,7 @@ It is not yet a production city-scale renderer, a weather simulator, a path trac
 default scene is still the fixed block; the whole city is an opt-in mode that was measured at seven places but is newer and takes minutes per teleport; the environment is a fitted four-preset set with no rain or dynamic sky, two full-rate products do not share a render, the semantic UID table
 caps labelled instances, and a cold PSO/MDL cache can cost minutes. Those are milestone and product decisions, not
 mysteries: M4 is streaming (built, opt-in), M5 is hardening, M6 is options; the definitions are section 8.2 of
-`docs/specs/omniverse-renderer-proposal.md`. The design reasons are in
+`docs-vitepress/specs/omniverse-renderer-proposal.md`. The design reasons are in
 [Why the Omniverse backend is built this way](/explanation/omniverse-design); the measured status and the open risks
 are in [Omniverse status and open risks](/explanation/omniverse-status-and-risks); the exact numbers are collected in
 [Measurements](/reference/measurements), and the module map is in

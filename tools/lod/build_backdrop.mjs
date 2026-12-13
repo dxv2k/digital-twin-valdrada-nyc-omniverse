@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The backdrop's far levels (docs/notes/r2-backdrop.md; tile-system.md D12, R5.2): what is visible from the city but
-// outside it, L3 to L6 chunks in the persistent tier's format, from our records (client/tools/pipeline/backdrop/) and
+// outside it, L3 to L6 chunks in the persistent tier's format, from our records (tools/pipeline/backdrop/) and
 // the far city's own generator (tools/lod/shellkit.mjs):
 //   * L3 and L4: every building on its own footprint (simplified within the level's error), its height, its facade's window
 //     grid at its own floor height, gabled or hipped roofs on houses; towers over 45 m as the far city's silhouettes
@@ -20,9 +20,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseTile } from '../../client/src/world/tiledata.js';
-import { writeTile } from '../../client/tools/pipeline/binio.mjs';
-import { _internal as TW } from '../../client/src/world/towers.js';
+import { parseTile } from '../../sim/world/tiledata.js';
+import { writeTile } from '../pipeline/binio.mjs';
+import { _internal as TW } from '../../sim/world/towers.js';
 import { makeShellKit } from './shellkit.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -243,7 +243,7 @@ function single(m, b, bi, P) {
 // The backdrop's towers over LM_H as landmark entries (tile-system.md section 5: never merged into chunks, never
 // evicted): a tower and the parts beside it (within LM_JOIN m) are one entry, drawn by its own silhouette (the far city's
 // tower at L3's error, at most about 2,000 triangles) from <out>/landmarks_bd.bin and listed in <out>/landmarks_bd.json
-// (the format of client/public/data/landmarks.json and lod16/landmarks_l6.bin: pos Int16 x3 at 1/8 m about each
+// (the format of data/data/landmarks.json and lod16/landmarks_l6.bin: pos Int16 x3 at 1/8 m about each
 // entry's origin, col, uv, idx relative to the entry's first vertex); the chunks leave those buildings out.
 const LM_H = Number(opt('lmh', '120')), LM_JOIN = 45;
 const lmOf = new Int32Array(NB).fill(-1);

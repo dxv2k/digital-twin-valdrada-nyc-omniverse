@@ -4,7 +4,7 @@
     cd /tmp && ~/.local/bin/uv run --no-config --no-project --with usd-core --with numpy --with pillow \
         python /media/ubuntu_data/self-project/valdrada/tools/usd/test_city_full_to_usd.py -v
 
-Needs the compiled tiles (client/public/tiles) and the 24-tile export (out/usd, read only: its heavy folders are
+Needs the compiled tiles (data/tiles) and the 24-tile export (out/usd, read only: its heavy folders are
 symlinked, the textures are copied). Skipped without usd-core or those inputs.
 """
 from __future__ import annotations
@@ -25,7 +25,7 @@ sys.path.insert(0, str(HERE))
 try:
     from pxr import Sdf, Usd, UsdGeom
     import city_full_to_usd as cf
-    HAVE = (REPO / "out/usd/textures").is_dir() and (REPO / "client/public/tiles/t_2_-6.bin").is_file()
+    HAVE = (REPO / "out/usd/textures").is_dir() and (REPO / "data/tiles/t_2_-6.bin").is_file()
 except ImportError:
     HAVE = False
 

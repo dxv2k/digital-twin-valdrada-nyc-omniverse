@@ -5,6 +5,12 @@ kind: reference
 
 # CARLA and Valdrada API compared
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 Class-by-class, method-by-method and attribute-by-attribute comparison of CARLA's Python API with the `spatialtwin`
 package (`PythonAPI/spatialtwin`, version 0.3.0). The Valdrada package is modelled on CARLA — same object model and verbs
 where the NYC simulator has them — but it is not a drop-in replacement: the map, the renderer, the sensor set and the
@@ -723,7 +729,7 @@ These are additions, not CARLA surfaces. They are the reason a port may end up s
 ## Surfaces not covered on any backend (proposal Annex A.3)
 
 This is the canonical "not in the Valdrada API" list from
-`docs/specs/omniverse-renderer-proposal.md`, Annex A.3. It applies to every renderer, not
+`docs-vitepress/specs/omniverse-renderer-proposal.md`, Annex A.3. It applies to every renderer, not
 only Omniverse.
 
 | CARLA surface | Valdrada status |

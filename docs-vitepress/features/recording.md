@@ -6,7 +6,7 @@ kind: feature
 # Recording takes and datasets
 
 Valdrada has two recording surfaces. A **take** freezes one vehicle or walker and the camera around it, tick by tick,
-as a small JSON file that the page replay and the offline export read, and that the Unreal replay path consumes after the export harvest. A **dataset**
+as a small JSON file that the core's replay tool and the offline export read. A **dataset**
 freezes synchronized sensor planes — RGB, depth, semantic, instance, labels — one file per plane per frame, joined by
 the frame number. `World.start_take()` / `World.stop_take()` own the first; the `listen()` loop and the examples in
 `PythonAPI/examples/data_collection/` own the second. Both rely on the core's synchronous tick, so every frame in a
@@ -94,9 +94,9 @@ car from the labels' tracks. On an RTX 6000 Ada at 1280 × 720 it took 118 s for
 (`first_frame.py` writes `_out/`, and its defaults are `127.0.0.1` and port `2000`, so point it at a core on another port with `--port`).
 
 **Replay consumers**
-A take JSON feeds the browser replay (`createReplay` via `tools/ad/takes.mjs`), the offline export, and the Unreal
-replay path (`tools/core/replay.mjs` drives the Unreal client from harvested cameras and `tracks.atrk` frame blocks).
-The Python API has no take replayer. Omniverse live replay is not implemented; the project's plan puts it in M5.
+A take JSON feeds the offline export and `tools/core/replay.mjs`, which replays harvested cameras and `tracks.atrk`
+frame blocks through a renderer. The Python API has no take replayer. Omniverse live replay is not implemented; the
+project's plan puts it in M5.
 
 **Full-scene takes**
 `tools/core/take.mjs --shot <name>` records every vehicle and walker near a shot's lens path into `tracks.atrk`
@@ -120,10 +120,10 @@ are in [Client and World](/reference/python-api/client-and-world#take-format).
 
 ![The body path and speed of the real take](/img/feat/recording-take-plot.png)
 
-*A real take from the page's probe against `tools/core/serve.mjs`: 89 frames, 2.933 s and 10,480 bytes for a taxi on
+*A real take from a probe against `tools/core/serve.mjs`: 89 frames, 2.933 s and 10,480 bytes for a taxi on
 autopilot. Left: the body path in plan view (x east, y north), with time markers at 0.00, 0.97, 1.97 and 2.93 s.
 Right: the body speed rising from 2.94 to 7.24 m/s. In this headless run the camera stayed at the pre-take spectator
-pose; on a page-backed server it is wherever the spectator or follow camera is.*
+pose; with a renderer attached it is wherever the core's spectator or follow camera is.*
 
 ### A synchronized dataset
 
@@ -182,7 +182,7 @@ JSON and writes it itself. See [the wire protocol](/reference/wire-protocol).
 | Server / core | `--pedestrians procedural` | the licence-clean walker set for datasets; default is photoreal |
 | Server / core | `--res WxH` | capture resolution; RGB renders at this size |
 | `tools/core/take.mjs` | `--shot`, `--frames`, `--seed`, `--out` | full-scene `tracks.atrk` take, not the API take |
-| `tools/core/replay.mjs` | `--shot`, `--frames`, `--out` | replay a harvested take through the Unreal client |
+| `tools/core/replay.mjs` | `--shot`, `--frames`, `--out` | replay a harvested take through an attached renderer |
 | `kit_host.py` | `--amodal-cuboid` | opt-in amodal/occlusion fields on Omniverse; off by default |
 | Core tools | `VALDRADA_CELLCACHE` | cell cache used by the render hub and replay |
 
@@ -222,16 +222,16 @@ with that fact.
 
 ### What is served
 
-| Capability | Browser three.js | Unreal 5 | Omniverse | Headless core |
-|---|---|---|---|---|
-| `start_take` / `stop_take` | yes | yes | yes | yes (no pixels) |
-| RGB / depth / semantic sensors | yes | yes | yes | no (needs a renderer) |
-| Instance segmentation / visible boxes | yes | yes | yes (M2) | no |
-| Amodal box / occlusion | when camera `amodal` > 0 | when camera `amodal` > 0 | host `--amodal-cuboid` + camera `amodal` | no |
-| Static scenery instance ids | class-only | class-only | class-only (instance 0) | no |
-| Dataset scripts | yes | yes | all five camera planes (M2) | no |
-| Live take replay | page replay | Unreal replay tool | **no (M5)** | no |
-| Offline export | yes | Movie Render Queue | no | yes (export tools) |
+| Capability | Omniverse | Headless core |
+|---|---|---|
+| `start_take` / `stop_take` | yes | yes (no pixels) |
+| RGB / depth / semantic sensors | yes | no (needs a renderer) |
+| Instance segmentation / visible boxes | yes (M2) | no |
+| Amodal box / occlusion | host `--amodal-cuboid` + camera `amodal` | no |
+| Static scenery instance ids | class-only (instance 0) | no |
+| Dataset scripts | all five camera planes (M2) | no |
+| Live take replay | **no (M5)** | no |
+| Offline export | no | yes (export tools) |
 
 The take is core-owned, so recording works on every backend. The dataset's available planes are the renderer's
 outputs: all five API cameras are served on Omniverse since M2. A group that asks for an output outside the five

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""The fleet's GLB bodies (client/public/models/fleet24) -> OpenUSD prototype layers + PNG textures.
+"""The fleet's GLB bodies (data/models/fleet24) -> OpenUSD prototype layers + PNG textures.
 
     ~/.local/bin/uv run --no-config --no-project --with usd-core --with numpy --with pillow --with meshoptimizer \
         python tools/usd/glb_to_usd.py --npz out/usd/sim/sim_recording.npz
 
-Reads the blueprints actually present in the recorded sim, maps each to the GLB the client draws (client/src/sim/
+Reads the blueprints actually present in the recorded sim, maps each to the GLB the client draws (sim/sim/
 fleet24.js KIND24, VH36_FILE, VH36_BASE), and writes one prototype layer per source GLB to out/usd/models/<name>.usda
 plus out/usd/models/models.json for tools/usd/sim_to_usd.py.
 
@@ -45,10 +45,10 @@ from PIL import Image
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, Vt
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-FLEET = os.path.join(REPO, "client", "public", "models", "fleet24")
+FLEET = os.path.join(REPO, "data", "models", "fleet24")
 KTX2_JS = os.path.join(REPO, "tools", "usd", "ktx2_to_rgba.mjs")
 
-# client/src/sim/fleet24.js: KIND24 + VH36_FILE / VH36_BASE (a derived kind draws its base's GLB)
+# sim/sim/fleet24.js: KIND24 + VH36_FILE / VH36_BASE (a derived kind draws its base's GLB)
 MODEL_FOR_KIND = {
     "taxi": "taxi",
     "taxi2": "lincoln",            # KIND24.taxi2.base = 'lincoln' (deriveKind: Camry-sized MKZ body + TLC look)
@@ -603,7 +603,7 @@ def convert(name, glb_path, out_dir, max_tris, manifest_models):
     UsdGeom.Xform.Define(stage, "/Model/Geo")
     UsdGeom.Scope.Define(stage, "/Model/Materials")
     root_cd = stage.GetRootLayer().customLayerData = {
-        "source": f"tools/usd/glb_to_usd.py from client/public/models/fleet24/{os.path.basename(glb_path)}",
+        "source": f"tools/usd/glb_to_usd.py from data/models/fleet24/{os.path.basename(glb_path)}",
         "frame": "Y up, metres, length along +X, front +X, footprint centre at origin, wheels on y=0",
         "lod": lod, "triangles": tris, "facing": source,
     }
@@ -752,7 +752,7 @@ def main():
     tex_total = sum(f.stat().st_size for f in os.scandir(texdir) if f.is_file())
     manifest = {
         "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "source": "client/public/models/fleet24 (glTF 2.0 + EXT_meshopt_compression + KHR_texture_basisu)",
+        "source": "data/models/fleet24 (glTF 2.0 + EXT_meshopt_compression + KHR_texture_basisu)",
         "frame": "Y up, metres, length +X, front +X, footprint centre at origin, wheels on y=0",
         "max_tris": a.max_tris, "kinds": kinds_used, "models": made,
         "texture_bytes": tex_total,

@@ -393,7 +393,7 @@ depth ground truth.
 | vehicle kinds in the M1 hello run | 23 | README_M1.md host check |
 | semantic classes | 37 (18 things) | `segRender.js` |
 | out/usd size, city / vehicles / walkers | 259 MB / 227 MB / 290 MB | `du -sh` on this checkout |
-| near tiles / far tiles in the compiled city | 3,532 / 261 | `docs/specs/omniverse-renderer-proposal.md` |
+| near tiles / far tiles in the compiled city | 3,532 / 261 | `docs-vitepress/specs/omniverse-renderer-proposal.md` |
 | M0 tile prims per tile (measured stage) | 254 buildings, 222 materials, 564 trees | s1_report.md fixture |
 
 ## Related

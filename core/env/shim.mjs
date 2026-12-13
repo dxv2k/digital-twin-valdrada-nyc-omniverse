@@ -1,9 +1,9 @@
 // The browser globals the page's simulation modules touch, for a headless Node process (no WebGL, no DOM).
 //
 // - `location` stays undefined unless the caller sets it (only `location.search` is ever read): undefined, every `?flag=`
-//   in the sim modules takes the page's default; tools/core/take.mjs sets the recorder's page query before the sim modules
-//   load, so every flag is the take's.
-// - `fetch` of a relative or root path reads client/public/<path> from disk (the data files the sims ask for:
+//   in the sim modules takes the page's default; a caller (the API session, a take) sets the page query before the sim modules
+//   load, so every flag is its own.
+// - `fetch` of a relative or root path reads data/<path> from disk (the data files the sims ask for:
 //   data/columbia_campus.json, data/lf39/lf39.json, ...).
 // - `document.createElement('canvas')` returns an inert canvas (a few material builders paint a texture at construction;
 //   the core never draws them).
@@ -13,8 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const CLIENT = path.join(ROOT, 'client');
-export const PUBLIC = path.join(CLIENT, 'public');
+export const PUBLIC = path.join(ROOT, 'data');
 
 const fetchLog = [];
 export const shimStats = { fetches: fetchLog };

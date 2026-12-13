@@ -1,6 +1,6 @@
 """Check the core's ground-class fill against the REAL headless core, without Kit or a GPU.
 
-The core (docs/specs/render-protocol.md section 11) fills the classes of the ground a renderer leaves unlabelled, from
+The core (docs-vitepress/specs/render-protocol.md section 11) fills the classes of the ground a renderer leaves unlabelled, from
 the frame's depth. It used to do so for `renderer: "unreal"` only; it now takes a hello field `ground_classes`
 (`"core"` / `"renderer"`) and treats `renderer: "omniverse"` as opting in by default. This driver starts
 `tools/core/serve.mjs` on a chosen port, attaches a stub renderer built on `valdrada_omni.RendererClient` whose

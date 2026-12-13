@@ -1,4 +1,4 @@
-// map.get_road_segments: the road graph of the loaded city as data. The core's traffic model (client/src/sim/traffic.js, the
+// map.get_road_segments: the road graph of the loaded city as data. The core's traffic model (sim/sim/traffic.js, the
 // page's own) holds one edge per compiled road segment of every streamed tile: a polyline, a width, a lane count, a
 // one-way flag and, since the street names of the tile header's name table ride along, the street's name. This request
 // lists those edges in the API's ENU frame (x east, y north, z up; bridge.js fromThree: x = x, y = -z, z = y of the

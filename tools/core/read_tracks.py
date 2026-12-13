@@ -1,4 +1,4 @@
-"""Reads an ATRK v1 actor-tracks file (docs/specs/actor-tracks.md) with the standard library only, so it runs inside
+"""Reads an ATRK v1 actor-tracks file (docs-vitepress/specs/actor-tracks.md) with the standard library only, so it runs inside
 Unreal's or Blender's Python as it is.
 
     python3 tools/core/read_tracks.py shots/core/tuApolloSweep_s1/tracks.atrk          # a summary

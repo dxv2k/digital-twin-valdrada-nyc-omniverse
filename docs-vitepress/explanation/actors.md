@@ -64,7 +64,7 @@ byte rather than simulating the cycle itself.
 The per-frame vehicle record carries only what changes: position, orientation, speed, wheel spin, steering angle,
 articulated bend, lamp bits and flags. The static add record carries kind, seed, paint and whether the actor is an API
 actor. Wheel spin is distance travelled divided by hub radius, wrapped; steering is derived from yaw rate and
-wheelbase; the bend is the rear body's angle about a bus's turntable. The core derives these exactly as the page's
+wheelbase; the bend is the rear body's angle about a bus's turntable. The core derives these exactly as the client used to
 renderer does, so every renderer draws the same wheels and the same articulated bus.
 
 The lamp byte says which lamp is active, not which phase of a blink. A renderer is expected to flash blinkers and
@@ -177,7 +177,7 @@ record carries only the result. That reduces hidden state and makes replay exact
 ## Why a fixed binary record
 
 A take is a header plus one fixed-size block per frame. The header carries the static data: the seed, the step, the
-page query, the camera rows, the vehicle kinds, the signal list, the parked vehicles and the per-actor static records.
+world query, the camera rows, the vehicle kinds, the signal list, the parked vehicles and the per-actor static records.
 Each frame block carries counts and then the vehicles, walkers, signal bytes and train cars. The same block is the blob
 of a live `render.state`.
 

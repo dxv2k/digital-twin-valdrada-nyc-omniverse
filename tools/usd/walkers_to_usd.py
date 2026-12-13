@@ -62,7 +62,7 @@ WS27 = {"s_neutral_walk": 80, "s_onphoneleft_walk": 4, "s_onphoneright_walk": 4,
 # clips.json marks 100STYLE clips with an S100_ source and the CARLA-exported gen2/gen3 clips with AS_. Only the
 # 100STYLE clips are exported: the CARLA AS_* clips (walk_m, walk_f, idle_a, idle_b, the child set) come from the
 # peds24 bank, which is flagged for Epic's MetaHuman terms, and neither their provenance nor their animation curves
-# can be cleared for dataset use (client/public/models/peds24/NOTICE.md, LICENSING.md). Their walk/idle roles map to
+# can be cleared for dataset use (data/models/peds24/NOTICE.md, LICENSING.md). Their walk/idle roles map to
 # the 100STYLE neutral pair: walk_m/walk_f -> s_neutral_walk, idle_a/idle_b -> s_neutral_idle.
 CLIP_SOURCE = "S100_"
 # The peds24 bank holds no 100STYLE run clip (its only runs, run_f/run_g, are CARLA AS_* clips and so excluded above).
@@ -464,7 +464,7 @@ def write_layer(bank, P, groups, rest_q, rest_t, tex, path, walk, idle):
         "nyc:restClip": REST_CLIP, "nyc:front": "+X", "nyc:hipsH": float(B["hipsH"]),
         "nyc:license": "MIT (Microsoft Rocketbox)"})
     stage.GetRootLayer().customLayerData = {
-        "source": "tools/usd/walkers_to_usd.py (client/public/models/peds24/rb27, sim/crowd.js rules)",
+        "source": "tools/usd/walkers_to_usd.py (data/models/peds24/rb27, sim/crowd.js rules)",
         "frame": "Y-up metres, front +X, feet on y=0 at /Walker/Anim's rest pose; xformOp:scale = crowd.js height scale",
         "drive": "/Walker/Anim rotations/translations per tick (clips.npz); see out/usd/walkers/README.md",
         "license": "Microsoft Rocketbox Avatar Library (MIT), Copyright (c) 2020 Microsoft"}
@@ -552,14 +552,14 @@ The 100STYLE clips do not include child-proportioned locomotion; children are dr
 
 The CARLA 0.10.0 peds24 bodies and their `AS_*` animation clips (`walk_m`, `walk_f`, `idle_a`, `idle_b`, the child
 clips) are **not exported or redistributed in this folder**. They remain in the source bank
-`client/public/models/peds24/` under CARLA's CC BY 4.0 licence, attribution "CARLA Simulator (carla.org), CC BY 4.0",
+`data/models/peds24/` under CARLA's CC BY 4.0 licence, attribution "CARLA Simulator (carla.org), CC BY 4.0",
 and are flagged for Epic Games' MetaHuman terms: all 25 CARLA-converted bodies carry `_MH` material instances and
 MetaHuman-style eye materials, and their animation curves cannot be cleared of the MetaHuman provenance. The
 MetaHuman licence (through the Unreal Engine EULA) forbids using MetaHuman characters or animation curves to build or
 enhance a dataset or to train or test an AI model. Because the provenance of the CARLA `AS_*` clips could not be
 established (clips.json names them `AS_*` while LICENSING.md credits only 100STYLE for the motion clips), they were
 removed from this export: only the `S100_` 100STYLE clips above are included. See
-`client/public/models/peds24/NOTICE.md` for the full MetaHuman notice.
+`data/models/peds24/NOTICE.md` for the full MetaHuman notice.
 
 ## Scope
 
@@ -808,7 +808,7 @@ def write_readme(out, bank, S, clips, bodies, entries, manifest, ntex, tex_bytes
     tris = [entries[r["V"]["name"]]["triangles"] for r in bodies]
     txt = """# Rocketbox walkers for the live renderer (out/usd/walkers)
 
-Built by `tools/usd/walkers_to_usd.py` from `client/public/models/peds24/rb27/` (Microsoft Rocketbox Avatar Library,
+Built by `tools/usd/walkers_to_usd.py` from `data/models/peds24/rb27/` (Microsoft Rocketbox Avatar Library,
 MIT) and the 100STYLE motion clips (CC BY 4.0, retargeted); see `NOTICE.md` for the licences and attributions. The
 CARLA-converted peds24 bodies and their `AS_*` animation clips (`walker.pedestrian.0000..0036`, CC BY 4.0 and Epic's
 MetaHuman terms) are never exported or drawn; a renderer substitutes a Rocketbox body with the rule below.
@@ -852,13 +852,13 @@ Until the first record row for a walker, the layer's prototype scale is the fall
 
 ## Driving one walker per tick
 
-The walker record (docs/specs/actor-tracks.md) gives `phase` [0,1), `hz`, `v`, `amp`, `pace`, `sxz`, `sy`; the add
+The walker record (docs-vitepress/specs/actor-tracks.md) gives `phase` [0,1), `hz`, `v`, `amp`, `pace`, `sxz`, `sy`; the add
 record gives the variant, outfit and tint. Per tick, pick a walk clip (walk while `amp > 0.5`, else the idle) from
 `manifest.byBody.<body>.walkClip` / `idleClip`, or from the style table; a walker above 2.6 m/s plays the body's
 `runClip` instead of its walk clip (Unreal `ValdradaCrowd.cpp:184`; `runClip` is null where the body has none, and
 then the walk plays). Write **only** `/Walker/Anim.rotations`
 and `/Walker/Anim.translations` (66 values each); `scales` stays all ones. One rule governs the clip time: a per-slot
-clip clock, exactly `client/src/sim/crowd.js`'s `st.tA`.
+clip clock, exactly `sim/sim/crowd.js`'s `st.tA`.
 
 1. Clip clock (frames), advanced every state with the state's `dt`:
    * first sight of a slot: `t = (phase * 13.7 % 1) * clip.frames` (the record's `phase` only seeds it);
@@ -945,7 +945,7 @@ thing the procedural mode needs: the clip, scale and semantics rules are the sam
 
 * **Bodies and textures:** Microsoft Rocketbox Avatar Library, MIT (full text in `NOTICE.md`).
 * **Motion clips:** 100STYLE dataset (Mason, Starke and Komura, 2022), CC BY 4.0 (attribution in `NOTICE.md`).
-* **What the source bank held.** `client/public/models/peds24/clips.json` has 42 exported gen2 walk/idle clips: four
+* **What the source bank held.** `data/models/peds24/clips.json` has 42 exported gen2 walk/idle clips: four
   with CARLA `AS_*` sources (`walk_m` = `AS_male2_WalkCicle0E`, `walk_f` = `AS_Girl_walkCicle0C`, `idle_a` =
   `AS_GEN2_idle`, `idle_b` = `AS_Girl_IdleCicle0C`) plus the CARLA child set (`walk_c` = `AS_ShortWalkingG3`, ...);
   every 100STYLE clip has an `S100_*` source. Its two run clips (`run_f`, `run_g`) are `AS_*` too, so the bank holds no

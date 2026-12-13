@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The client's photoreal walkers (client/public/models/peds24, sim/crowd.js) -> UsdSkel prototypes + gait clips.
+"""The client's photoreal walkers (data/models/peds24, sim/crowd.js) -> UsdSkel prototypes + gait clips.
 
     ~/.local/bin/uv run --no-config --no-project --with usd-core --with numpy --with pillow --with meshoptimizer \
         python tools/usd/peds_to_usd.py --npz out/usd/sim/sim_recording.npz [--preview]
@@ -13,7 +13,7 @@ _CLS / _PART. Its look comes from a VARIANT: a slot -> layer table into four KTX
 normal, orm, hair); _SLOT >= 100 is a fixed layer (a prop), an opaque face on UDIM tile u in [k, k+1) samples layer + k.
 Clips (clips.json + clips_<skeleton>.bin) are rows of per-bone local quaternion xyzw + translation xyz + valid flag.
 
-Blueprint -> variant (core/api/session.mjs crowdVariants, client/src/api/bridge.js blueprints/spawnWalker):
+Blueprint -> variant (core/api/session.mjs crowdVariants, sim/api/bridge.js blueprints/spawnWalker):
 `walker.pedestrian.NNNN` is variants[NNNN] of [manifest.variants..., rb27.variants...] (bodies present), and the
 walker's skin seed is (pool.indexOf(NNNN) + 0.5) / pool.length over the weighted pool. Everything per walker that
 crowd.js derives from that seed is reproduced: the walk style (setAnim: STYLE_BAG with the WS27 weights, heavyset on
@@ -52,13 +52,13 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 from glb_to_usd import KTX2_JS, accessor, node_worlds, read_glb  # noqa: E402
 
-PEDS24 = os.path.join(REPO, "client", "public", "models", "peds24")
+PEDS24 = os.path.join(REPO, "data", "models", "peds24")
 OUT = os.path.join(REPO, "out", "usd", "models", "peds")
 BUILD = 5                    # bump when prototype / clip output changes (prepare() rebuilds stale entries)
 STAGE_TCPS = 20.0            # sim.usda time codes per second (one tick = one time code)
 MAX_TRIS = 40000
 
-# client/src/sim/crowd.js
+# sim/sim/crowd.js
 TARGET_H = {"m": 1.77, "f": 1.65, "child": 1.22}
 STYLES = [
     (["s_neutral_walk", "s_neutral_walk_fast", "s_neutral_walk_slow", "walk_m"], ["s_neutral_idle", "idle_a"]),
@@ -555,7 +555,7 @@ def write_clip(bank, P, clip, path):
     stage.GetRootLayer().customLayerData = {"clip": clip["name"], "frames": clip["frames"], "fps": clip["fps"],
                                             "variant": P["variant"]["name"], "body": P["body"]["name"],
                                             "soleLowMin": float(g.min()), "soleLowMax": float(g.max()),
-                                            "source": "tools/usd/peds_to_usd.py (client/public/models/peds24)"}
+                                            "source": "tools/usd/peds_to_usd.py (data/models/peds24)"}
     an = UsdSkel.Animation.Define(stage, "/Anim")
     stage.SetDefaultPrim(an.GetPrim())
     tr, ro = an.CreateTranslationsAttr(), an.CreateRotationsAttr()
@@ -679,7 +679,7 @@ def write_prototype(bank, P, walk, tex, path, max_tris=MAX_TRIS):
         "nyc:lod": lod, "nyc:triangles": tris, "nyc:scale": float(k), "nyc:height": float(P["height"]),
         "nyc:style": int(P["style"]), "nyc:walkClip": walk["name"]})
     stage.GetRootLayer().customLayerData = {
-        "source": "tools/usd/peds_to_usd.py (client/public/models/peds24, sim/crowd.js rules)",
+        "source": "tools/usd/peds_to_usd.py (data/models/peds24, sim/crowd.js rules)",
         "frame": "Y-up metres, front +X, feet on y=0 at the crowd's instance origin; xformOp:scale = crowd.js height scale",
         "license": ("CARLA 0.10.0 walkers (CC-BY 4.0; contains Epic Games MetaHuman components)" if sname == "peds24"
                     else "Microsoft Rocketbox avatars (MIT)")}

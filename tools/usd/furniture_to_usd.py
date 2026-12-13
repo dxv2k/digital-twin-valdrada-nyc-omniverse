@@ -15,11 +15,11 @@ Writes
 
 Geometry and placement are ports of the client's furniture kit:
 
-  client/src/shared/geo.js:38        FURN kind enum (1 tree .. 32 parking meter)
-  client/src/city/furnitureKit.js    procedural meshes + KIND_MAP; SG13 signal build
-  client/src/city/props.js:233-236   CARLA GLBs the client swaps in for litter/dumpster/cone
-  client/src/world/assemble.js:3440  per-kind instance scales, colour variants, culling
-  client/tools/pipeline/compile.mjs   the 20-byte `furn` record layout
+  sim/shared/geo.js:38        FURN kind enum (1 tree .. 32 parking meter)
+  sim/city/furnitureKit.js    procedural meshes + KIND_MAP; SG13 signal build
+  sim/city/props.js:233-236   CARLA GLBs the client swaps in for litter/dumpster/cone
+  sim/world/assemble.js:3440  per-kind instance scales, colour variants, culling
+  tools/pipeline/compile.mjs   the 20-byte `furn` record layout
 
 Coordinates: the compiler stores `furn` x/z ALREADY tile-local (compile.mjs subtracts the
 tile origin) and y ABSOLUTE (metres above the world datum) — y is the client's furniture
@@ -46,8 +46,8 @@ from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, Vt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-TILES = os.path.join(REPO, "client", "public", "tiles")
-GLB_ROOT = os.path.join(REPO, "client", "public", "models")
+TILES = os.path.join(REPO, "data", "tiles")
+GLB_ROOT = os.path.join(REPO, "data", "models")
 CARLA = os.path.join(GLB_ROOT, "carla", "Carla", "Static")
 OUT = os.path.join(REPO, "out", "usd", "furn")
 TEX_DIR = os.path.join(OUT, "textures")
@@ -56,7 +56,7 @@ MODEL_DIR = os.path.join(OUT, "models")
 MAGIC = 0x43544C31
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
-# client/src/shared/geo.js:38 -- kinds this writer owns. 1 (tree) and 22-25/40-77
+# sim/shared/geo.js:38 -- kinds this writer owns. 1 (tree) and 22-25/40-77
 # (rooftop clutter) are drawn by the tree and roof layers.
 KIND_NAMES = {
     2: "LampCobra", 3: "LampCrook", 4: "Hydrant", 5: "SignalMast", 6: "SignalPed",
@@ -69,13 +69,13 @@ KIND_NAMES = {
     72: "CurbRamp",
 }
 
-# client/src/world/assemble.js:490-494
+# sim/world/assemble.js:490-494
 AWNING_COLORS = [0x8A2F2A, 0x27502F, 0x1F3F66, 0x6B6154, 0x7A2F55, 0x3A3F45]
 HYDRANT_COLORS = [0x1A1D20, 0x2E5C34, 0xB0B4B8, 0x8A2222]
 STOOP_TINTS = [0xFFFFFF, 0xF3E7DC, 0xEBDBCC]
 NEWSBOX_COLORS = [0xB02020, 0x2050A8, 0xC8A000, 0x20702A, 0xE05A10]
 
-# client/src/city/furnitureKit.js:27 (arm authored at 4.6 m, Z-scaled to the reach)
+# sim/city/furnitureKit.js:27 (arm authored at 4.6 m, Z-scaled to the reach)
 SG13_ARM = dict(ref=4.60, tipZ=4.631, headY=5.88, poleY=5.30, poleZ=0.42)
 
 
@@ -158,7 +158,7 @@ class Geo:
             self.tri(key, a, b, c, (uvs[0], uvs[1], uvs[2]))
             self.tri(key, a, c, d, (uvs[0], uvs[2], uvs[3]))
 
-    # ---- primitives (three.js helper semantics, client/src/city/furnitureKit.js:37-101)
+    # ---- primitives (three.js helper semantics, sim/city/furnitureKit.js:37-101)
     def box(self, key, w, h, d, x=0.0, y=0.0, z=0.0, ry=0.0):
         M = _tr(x, y, z) @ _ry(ry) @ _tr(0, h * 0.5, 0)
         self.box_m(key, w, h, d, M)
@@ -678,7 +678,7 @@ def build_glb_model(path, glb_rel, target_h, tint_hex, rough=0.78):
 
 # --------------------------------------------------------------------------- prototypes
 def build_lamp_cobra(g):
-    """client/src/city/furnitureKit.js:478-502 -- 9.1 m NYC cobra head, 2.42 m arm."""
+    """sim/city/furnitureKit.js:478-502 -- 9.1 m NYC cobra head, 2.42 m arm."""
     g.material("pole", "#5c6368", 0.5, metallic=0.35)
     g.material("pole_dark", "#464b50", 0.58, metallic=0.3)
     g.material("head", "#666d73", 0.45, metallic=0.4)
@@ -701,7 +701,7 @@ def build_lamp_cobra(g):
 
 
 def build_lamp_crook(g):
-    """client/src/city/furnitureKit.js:504-529 -- Bishop's Crook, 8.0 m, black."""
+    """sim/city/furnitureKit.js:504-529 -- Bishop's Crook, 8.0 m, black."""
     g.material("iron", "#1d1f1e", 0.55, metallic=0.35)
     g.material("iron_dark", "#121413", 0.6, metallic=0.3)
     g.material("glass", "#e8e2cf", 0.15, opacity=0.55)
@@ -720,7 +720,7 @@ def build_lamp_crook(g):
 
 
 def build_hydrant(g, tint):
-    """client/src/city/furnitureKit.js:531-559 -- dry-barrel hydrant, 0.86 m bonnet."""
+    """sim/city/furnitureKit.js:531-559 -- dry-barrel hydrant, 0.86 m bonnet."""
     g.material("body", tint, 0.62)
     g.material("silver", tint, 0.5, mul=1.75)
     g.cyl("body", 0.145, 0.165, 0.09, 0, 0, 0, 10)
@@ -752,7 +752,7 @@ def _sig_materials(g):
 
 
 def build_signal_pole(g):
-    """client/src/city/furnitureKit.js:850-877 (SG13) -- 6.15 m §38.9 octagonal shaft."""
+    """sim/city/furnitureKit.js:850-877 (SG13) -- 6.15 m §38.9 octagonal shaft."""
     _sig_materials(g)
     g.box("green_dark", 0.46, 0.06, 0.46)
     g.cyl("green", 0.16, 0.205, 0.51, 0, 0.04, 0, 8)
@@ -769,7 +769,7 @@ def build_signal_pole(g):
 
 
 def build_signal_arm(g):
-    """client/src/city/furnitureKit.js:828-846 -- curved arm at SG13_ARM.ref 4.6 m."""
+    """sim/city/furnitureKit.js:828-846 -- curved arm at SG13_ARM.ref 4.6 m."""
     _sig_materials(g)
     R0, SPRING, RISE, TIPT = SG13_ARM["ref"], 5.60, 0.46, 0.985
     armY = lambda t: SPRING + RISE * math.sin(t * math.pi * 0.5)
@@ -789,7 +789,7 @@ def build_signal_arm(g):
 
 
 def build_signal_head(g):
-    """client/src/city/furnitureKit.js:786-816 -- SE-002 12 in head, origin = top face."""
+    """sim/city/furnitureKit.js:786-816 -- SE-002 12 in head, origin = top face."""
     _sig_materials(g)
     W, HH, DD = 0.343, 1.029, 0.178
     SEC = HH / 3.0
@@ -811,7 +811,7 @@ def build_signal_head(g):
 
 
 def build_signal_ped(g):
-    """client/src/city/furnitureKit.js:880-902 -- 16x18 in countdown on its own post."""
+    """sim/city/furnitureKit.js:880-902 -- 16x18 in countdown on its own post."""
     _sig_materials(g)
     PY = 2.286
     g.box("green_dark", 0.30, 0.05, 0.30)
@@ -830,7 +830,7 @@ def build_signal_ped(g):
 
 
 def build_street_sign(g):
-    """client/src/city/furnitureKit.js:905-908 -- two crossed green blades, 3.4 m post."""
+    """sim/city/furnitureKit.js:905-908 -- two crossed green blades, 3.4 m post."""
     g.material("post", "#4c5358", 0.55, metallic=0.3)
     g.material("blade", "#1a7a3c", 0.6)
     g.material("edge", "#e8e8e8", 0.6)
@@ -842,7 +842,7 @@ def build_street_sign(g):
 
 
 def build_mailbox(g):
-    """client/src/city/furnitureKit.js:936-939 -- USPS relay box."""
+    """sim/city/furnitureKit.js:936-939 -- USPS relay box."""
     g.material("blue", "#2a4a8a", 0.55, metallic=0.2)
     g.material("leg", "#222831", 0.7)
     g.box("leg", 0.5, 0.18, 0.5)
@@ -851,7 +851,7 @@ def build_mailbox(g):
 
 
 def build_bus_shelter(g):
-    """client/src/city/furnitureKit.js:941-989 -- 4.267 x 1.524 m, 2.718 m high."""
+    """sim/city/furnitureKit.js:941-989 -- 4.267 x 1.524 m, 2.718 m high."""
     g.material("al", "#454b50", 0.5, metallic=0.4)
     g.material("al_dark", "#31363a", 0.55, metallic=0.3)
     g.material("glass", "#63737f", 0.08, opacity=0.28)
@@ -888,7 +888,7 @@ def build_bus_shelter(g):
 
 
 def build_subway(g):
-    """client/src/city/furnitureKit.js:991-1106 -- stair, cast-iron guard, globes, signs."""
+    """sim/city/furnitureKit.js:991-1106 -- stair, cast-iron guard, globes, signs."""
     g.material("iron", "#0f2c1c", 0.55, metallic=0.4)
     g.material("iron_dark", "#081a10", 0.62, metallic=0.3)
     g.material("granite", "#6a6862", 0.7)
@@ -944,7 +944,7 @@ def build_subway(g):
 
 
 def build_linknyc(g):
-    """client/src/city/furnitureKit.js:1108-1138 -- 2.896 m kiosk, 35x11 in faces."""
+    """sim/city/furnitureKit.js:1108-1138 -- 2.896 m kiosk, 35x11 in faces."""
     g.material("body", "#31363a", 0.45, metallic=0.4)
     g.material("dark", "#15181a", 0.5)
     g.material("al", "#8d949a", 0.4, metallic=0.6)
@@ -964,7 +964,7 @@ def build_linknyc(g):
 
 
 def build_newsstand(g):
-    """client/src/city/furnitureKit.js:1140-1152 -- 3.0 x 2.4 x 2.0 m booth."""
+    """sim/city/furnitureKit.js:1140-1152 -- 3.0 x 2.4 x 2.0 m booth."""
     g.material("body", "#2f6e46", 0.65)
     g.material("roof", "#245238", 0.7)
     g.material("news_board", "#ffffff", 0.5, emis=0.05)
@@ -976,7 +976,7 @@ def build_newsstand(g):
 
 
 def build_scaffold(g):
-    """client/src/city/furnitureKit.js:1156-1198 -- 10 m base, 2.50 m clear, 1.07 m parapet."""
+    """sim/city/furnitureKit.js:1156-1198 -- 10 m base, 2.50 m clear, 1.07 m parapet."""
     g.material("pipe", "#3a4045", 0.5, metallic=0.5)
     g.material("pipe_dark", "#2f353a", 0.55, metallic=0.4)
     g.material("plate", "#5f656a", 0.5, metallic=0.5)
@@ -1032,7 +1032,7 @@ def build_scaffold(g):
 
 
 def build_bench(g):
-    """client/src/city/furnitureKit.js:1200-1205 -- world's fair bench."""
+    """sim/city/furnitureKit.js:1200-1205 -- world's fair bench."""
     g.material("wood", "#6e5a3e", 0.85)
     g.material("iron", "#3d4045", 0.6, metallic=0.4)
     g.box("wood", 1.8, 0.07, 0.55, 0, 0.45, 0)
@@ -1042,7 +1042,7 @@ def build_bench(g):
 
 
 def build_awning(g, color):
-    """client/src/city/furnitureKit.js:1207-1218 -- 3.4 m canopy, 1.1 m projection."""
+    """sim/city/furnitureKit.js:1207-1218 -- 3.4 m canopy, 1.1 m projection."""
     g.material("canvas", color, 0.85)
     g.material("arm", "#3a3d40", 0.6, metallic=0.3)
     g.box_m("canvas", 3.4, 0.07, 1.1, _rx(-0.42) @ _tr(0, 0, 0.55))
@@ -1052,7 +1052,7 @@ def build_awning(g, color):
 
 
 def build_bike_rack(g):
-    """client/src/city/furnitureKit.js:1180-1196 -- DOT hoop, 0.86 m, 0.75 m wide."""
+    """sim/city/furnitureKit.js:1180-1196 -- DOT hoop, 0.86 m, 0.75 m wide."""
     g.material("steel", "#5c6469", 0.45, metallic=0.6)
     g.material("flange", "#4a5157", 0.5, metallic=0.4)
     T, RB, LEG = 0.026, 0.35, 0.51
@@ -1079,7 +1079,7 @@ def build_bike_rack(g):
 
 
 def build_stoop(g, tint):
-    """client/src/city/furnitureKit.js:1220-1373 -- 10 x 0.170 m Harlem stoop."""
+    """sim/city/furnitureKit.js:1220-1373 -- 10 x 0.170 m Harlem stoop."""
     stone = tuple(min(1.0, c) for c in L("#763e18"))
     stone_l = tuple(min(1.0, c) for c in L("#8c5426"))
     stone_d = tuple(min(1.0, c) for c in L("#4b2711"))
@@ -1162,7 +1162,7 @@ def build_stoop(g, tint):
 
 
 def build_fire_escape(g, floors):
-    """client/src/city/furnitureKit.js:1374-1432 -- fixed 3/4/5-floor escapes (never Y-scaled)."""
+    """sim/city/furnitureKit.js:1374-1432 -- fixed 3/4/5-floor escapes (never Y-scaled)."""
     g.material("deck", "#2d3236", 0.6, metallic=0.4)
     g.material("picket", "#272b2f", 0.65, metallic=0.3)
     g.material("dark", "#22262a", 0.7, metallic=0.3)
@@ -1200,7 +1200,7 @@ def build_fire_escape(g, floors):
 
 
 def build_standpipe(g):
-    """client/src/city/furnitureKit.js:1618."""
+    """sim/city/furnitureKit.js:1618."""
     g.material("iron", "#7a2020", 0.6, metallic=0.3)
     g.material("cap", "#8a6c1f", 0.55, metallic=0.5)
     g.cyl("iron", 0.07, 0.07, 0.8, -0.14, 0, 0, 6)
@@ -1209,7 +1209,7 @@ def build_standpipe(g):
 
 
 def build_sign_pole(g, one_way):
-    """client/src/city/furnitureKit.js:1990-2036 -- 3.1 m post + MUTCD blades."""
+    """sim/city/furnitureKit.js:1990-2036 -- 3.1 m post + MUTCD blades."""
     g.material("post", "#4c5358", 0.55, metallic=0.35)
     g.material("plate_back", "#9aa1a6", 0.55, metallic=0.4)
     TEXTURES_FOR_MAT["sign_park"] = "sign_park.png"
@@ -1230,14 +1230,14 @@ def build_sign_pole(g, one_way):
 
 
 def build_bollard(g):
-    """client/src/city/furnitureKit.js:2037-2038."""
+    """sim/city/furnitureKit.js:2037-2038."""
     g.material("iron", "#23262a", 0.55, metallic=0.4)
     g.cyl("iron", 0.085, 0.095, 0.85, 0, 0, 0, 8)
     g.sphere("iron", 0.09, 0, 0.87, 0, 8, 4)
 
 
 def build_newsbox(g, color):
-    """client/src/city/furnitureKit.js:2180 -- per-instance colour newspaper box."""
+    """sim/city/furnitureKit.js:2180 -- per-instance colour newspaper box."""
     g.material("body", color, 0.55, metallic=0.25)
     g.material("panel", "#d8dce0", 0.45)
     g.material("base", "#2a2d30", 0.7)
@@ -1247,7 +1247,7 @@ def build_newsbox(g, color):
 
 
 def build_foodcart(g):
-    """client/src/city/furnitureKit.js:2186-2193."""
+    """sim/city/furnitureKit.js:2186-2193."""
     g.material("steel", "#b8bcc0", 0.45, metallic=0.55)
     g.material("steel_dark", "#9a9ea2", 0.5, metallic=0.5)
     g.material("box", "#7a7e82", 0.55, metallic=0.4)
@@ -1264,7 +1264,7 @@ def build_foodcart(g):
 
 
 def build_viaduct_pier(g):
-    """client/src/city/furnitureKit.js:1970 -- 6.8 m pier, assemble.js scales Y by p0/7."""
+    """sim/city/furnitureKit.js:1970 -- 6.8 m pier, assemble.js scales Y by p0/7."""
     g.material("concrete", "#4c5358", 0.75)
     g.material("cap", "#3c4348", 0.75)
     g.box("concrete", 0.5, 6.8, 0.5, -2.6, 0, 0)
@@ -1309,7 +1309,7 @@ MODELS = {
     "foodcart": dict(kinds=[39], variants=[("V0", build_foodcart)]),
 }
 
-# client/src/city/props.js:233-236 (upgradeProps) + assemble.js:3007: the three pools
+# sim/city/props.js:233-236 (upgradeProps) + assemble.js:3007: the three pools
 # whose geometry is replaced by a CARLA GLB, and the height bakeGeo scales it to.
 GLB_MODELS = {
     "litter": dict(kinds=[8], glb="carla/Carla/Static/Dynamic/Trash/SM_TrashCan01.glb",
@@ -1380,7 +1380,7 @@ def on_road(x, z, segs):
 
 
 def sg_arm_aim(x, z, rot0, reach, segs):
-    """client/src/world/assemble.js:2218-2246 -- arm ~45 deg off the corner bisector."""
+    """sim/world/assemble.js:2218-2246 -- arm ~45 deg off the corner bisector."""
     nx, nz = math.cos(rot0), math.sin(rot0)
     best = None
     for base in (math.atan2(nx, nz) + math.pi / 4, math.atan2(nx, nz) - math.pi / 4):
@@ -1405,7 +1405,7 @@ def sg_arm_aim(x, z, rot0, reach, segs):
 
 
 def sg_ped_aim(x, z, rot0, segs):
-    """client/src/world/assemble.js:2250-2267 -- face across the roadway."""
+    """sim/world/assemble.js:2250-2267 -- face across the roadway."""
     nx, nz = math.cos(rot0), math.sin(rot0)
     best = None
     for base in (math.atan2(nx, nz) + math.pi / 4, math.atan2(nx, nz) - math.pi / 4):

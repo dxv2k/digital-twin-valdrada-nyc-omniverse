@@ -21,25 +21,25 @@ The tile `furn` section holds 20-byte records (u8 kind, 3 u8 params, f32 x/y/z, 
 rot); kind 1 is FURN.TREE. x/z are tile-local metres and y is ABSOLUTE (the
 compiler's pavement datum: `terrain` + 0.28 m in all 24 tiles of the block). There is
 no trees section in the tile: the client's whole street/park canopy comes from these
-furniture records plus the runtime fixes below (public/data/*.json). The client's
-runtime fixes are reproduced with the rules of client/src/world/assemble.js
+furniture records plus the runtime fixes below (data/data/*.json). The client's
+runtime fixes are reproduced with the rules of sim/world/assemble.js
 treeFixes():
 
-  * client/public/data/tree_forestry.json -- NYC Parks' current inventory inside its
+  * data/data/tree_forestry.json -- NYC Parks' current inventory inside its
     boxes: a census tree (p2 bit 0) takes the class/dbh of the nearest inventory point
     within 0.5 m, then within 5 m; an unmatched compiled street tree is dropped (felled
     since 2015); an inventory point with no tree within 3 m that stands on sidewalk is
     added in its own tile.
-  * client/public/data/tree_overlay.json -- remove / move / set / add rows, each matched
+  * data/data/tree_overlay.json -- remove / move / set / add rows, each matched
     to the nearest live street tree within 1.5 m in world metres.
-  * client/public/data/tree_species_extra.json -- a class-0 census street tree whose
+  * data/data/tree_species_extra.json -- a class-0 census street tree whose
     tile could not name it takes the class of the extra record within 0.35 m (tsxAt).
 
 A tree whose final point falls inside a solid building footprint (outer ring minus the
 `bholes` light courts) is dropped, as the client's placeGuard does.
 
 PLACEMENT
-client/src/world/assemble.js, TC13/FD14:
+sim/world/assemble.js, TC13/FD14:
   * form (species) from furnitureKit.js TREE_FORM_MIX at the record's world (x, z); the
     young form for a census sapling (p2 & 1 and dbh <= 4 in);
   * height/spread allometry from dbh (inches, +4 in of growth), TREE_ARCH envelope,
@@ -48,10 +48,10 @@ client/src/world/assemble.js, TC13/FD14:
     (sW, sH * jitter, sW) -- the client's claim() transform.
 
 PROTOTYPES
-The client's BX tree asset set (public/models/bxtrees, w1 LOD: limbs to the
+The client's BX tree asset set (data/models/bxtrees, w1 LOD: limbs to the
 secondaries, 1800 leaf cards, 11.7-15.2k triangles), i.e. the per-species trees the
 client swaps in with ?bxtrees=1. The ginkgo (class 4), absent from that set, comes from
-the trees25 bake (public/models/trees25, pool treeG, 2.2k tris) with its leaf-atlas cell.
+the trees25 bake (data/models/trees25, pool treeG, 2.2k tris) with its leaf-atlas cell.
 No conifer form exists in these tiles' records.
 
 Only UsdPreviewSurface / UsdUVTexture / UsdPrimvarReader_float2 materials are authored,
@@ -71,16 +71,16 @@ from PIL import Image
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, Vt
 
 # ---------------------------------------------------------------- project frame
-# client/src/shared/geo.js / tools/usd/tile_to_usd.py: metres, x east, y up, z south
+# sim/shared/geo.js / tools/usd/tile_to_usd.py: metres, x east, y up, z south
 LAT0, LON0 = 40.7831, -73.9712
 M_PER_DEG_LAT = 111132.0
 M_PER_DEG_LON = 111320.0 * math.cos((LAT0 * math.pi) / 180.0)
 TILE_SIZE = 512.0
-TREE_KIND = 1            # FURN.TREE, client/src/shared/geo.js
+TREE_KIND = 1            # FURN.TREE, sim/shared/geo.js
 PAVEMENT = 0.28          # the compiler's pavement datum over `terrain`
 
 # ---------------------------------------------------------------- species tables
-# client/src/city/furnitureKit.js TC13: mature canopy envelope at instance scale 1
+# sim/city/furnitureKit.js TC13: mature canopy envelope at instance scale 1
 TREE_ARCH = {"A": (12.6, 10.8), "B": (10.6, 9.2), "C": (8.0, 6.0)}
 # TREE_SPECIES (s stature, w spread, arch); index = census species class p0
 TREE_SPECIES = [
@@ -113,13 +113,13 @@ BXT_ID = {"P": ("P_m", "P_m2"), "H": ("H_m", "H_m2"), "Q": ("Q_m",),
           "Z": ("Z_m",), "R": ("R_m",), "L": ("L_m",), "M": ("M_m",),
           "S": ("S_m",), "Y": ("Y_m",), "X": ("X_m",), "W": ("W_m",)}
 
-BXTREES = "client/public/models/bxtrees"
-TREES25 = "client/public/models/trees25"
-FORESTRY = "client/public/data/tree_forestry.json"
-OVERLAY = "client/public/data/tree_overlay.json"
-SPECIES_EXTRA = "client/public/data/tree_species_extra.json"
+BXTREES = "data/models/bxtrees"
+TREES25 = "data/models/trees25"
+FORESTRY = "data/data/tree_forestry.json"
+OVERLAY = "data/data/tree_overlay.json"
+SPECIES_EXTRA = "data/data/tree_species_extra.json"
 
-# client/src/city/treeAtlas.js: 5x5 cells of 512 px, v up (cell row 0 = canvas bottom)
+# sim/city/treeAtlas.js: 5x5 cells of 512 px, v up (cell row 0 = canvas bottom)
 ATLAS_NC, ATLAS_CS = 5, 512
 GINKGO_CELL = 7
 
@@ -261,7 +261,7 @@ def on_walk(tri, x, z, eps=0.02):
 
 # ---------------------------------------------------------------- client fixes
 def hash_frac(x, z, k):
-    """client/src/city/furnitureKit.js _h25."""
+    """sim/city/furnitureKit.js _h25."""
     s = math.sin(x * (91.7 + k) + z * (47.3 - k * 0.37) + k * 13.1) * 43758.5453
     return s - math.floor(s)
 
@@ -911,7 +911,7 @@ def main(argv=None):
     ap.add_argument("--radius-tiles", type=int, default=2,
                     help="ring radius around the centre tile (2 -> 5x5)")
     ap.add_argument("--out", default="out/usd/trees", help="output directory")
-    ap.add_argument("--tiles", default="client/public/tiles", help="tile directory")
+    ap.add_argument("--tiles", default="data/tiles", help="tile directory")
     a = ap.parse_args(argv)
 
     keys, centre = tile_keys(a)
@@ -993,7 +993,7 @@ def main(argv=None):
         "recordSource": "tile `furn` section, 20-byte records kind 1 (FURN.TREE); "
                         "x/z tile-local, y absolute pavement height",
         "fixSources": [FORESTRY, OVERLAY, SPECIES_EXTRA],
-        "species": "client/src/city/furnitureKit.js TREE_FORM_MIX: census class p0 -> "
+        "species": "sim/city/furnitureKit.js TREE_FORM_MIX: census class p0 -> "
                    "client tree form (young form for p2&1 with dbh <= 4 in)",
         "sizing": "client assemble.js TC13/FD14 allometry: height = prototype height * "
                   "sH * jitter, crown = prototype crown * sW; TREE_ARCH envelope A 12.6/10.8, "

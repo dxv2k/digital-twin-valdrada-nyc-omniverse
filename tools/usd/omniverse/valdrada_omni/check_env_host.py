@@ -63,7 +63,7 @@ def sun_dir(stage) -> np.ndarray:
     return np.array([d[0], d[1], d[2]])
 
 
-# what tools/core/replay.mjs takeLook() sends with --fog --atmo (docs/specs/render-protocol.md: the take's own light)
+# what tools/core/replay.mjs takeLook() sends with --fog --atmo (docs-vitepress/specs/render-protocol.md: the take's own light)
 TAKE_LOOK = {
     "sun": {"dir": [0.4, 0.5, -0.77], "intensity": 2.4, "color": [0.95, 0.97, 1.0]},
     "film": {"Expo": 1.2414, "Sat": 1.07, "Con": 0.16, "Blk": 0.015, "Wht": 0.985, "Hi": 0.1, "Warm": 0.05, "TintG": 0.01,

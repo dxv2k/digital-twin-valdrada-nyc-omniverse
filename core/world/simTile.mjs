@@ -10,25 +10,25 @@
 // What it mirrors (closures inside world/assemble.js assembleTile, which also builds the tile's meshes, so they cannot
 // be imported): the section sampler (surfHash / sectionY / padYAt / grassOver / surfaceKindAt / roadAt) and the roads /
 // nodes records. The mirror keeps the page's names and constants; tools/core/parity.mjs compares it with the page.
-import { parseTile, roadsOf } from '../../client/src/world/tiledata.js';
-import { lf39Load, lf39Apply } from '../../client/src/world/lotfix39.js';
-import { tpTileHit, tpApply } from '../../client/src/city/tsqPlaza.js';
-import { bpApply } from '../../client/src/city/bryantPark.js';
-import { cpTileHit, cpApply, cpApplyP1 } from '../../client/src/city/centralPark.js';
-import { haPreload, haHoldDecks, haRestoreDecks, haAnchors } from '../../client/src/world/haAnchor.js';   // P1 TERRAIN: Central Park's chunks round the tile
-import { areaTileHit, areaApply } from '../../client/src/city/areas.js';
-import { st38GapFill } from '../../client/src/city/stations/subEnt38.js';
-import { gf38Load, gf38Apply, gf38Index } from '../../client/src/city/groundFix38.js';
-import { tileContentKey } from '../../client/src/shared/overlay.js';
-import { HA_P1, haTileReady, haApplyTile, haClampGround } from '../../client/src/world/heightAuthority.js';
-import { HHP, hhpReady, hhpPre, hhpPost, hhpAfterClamp } from '../../client/src/city/hhp.js';   // HIGHWAYS P2 (HHP_P2=1): the Henry Hudson Parkway
-import { wshGroundFix } from '../../client/src/city/wshGround.js';
-import { wshCoastReady } from '../../client/src/city/wshCoast.js';   // (the West Side Highway's and the northern parkway's shore ground)
+import { parseTile, roadsOf } from '../../sim/world/tiledata.js';
+import { lf39Load, lf39Apply } from '../../sim/world/lotfix39.js';
+import { tpTileHit, tpApply } from '../../sim/city/tsqPlaza.js';
+import { bpApply } from '../../sim/city/bryantPark.js';
+import { cpTileHit, cpApply, cpApplyP1 } from '../../sim/city/centralPark.js';
+import { haPreload, haHoldDecks, haRestoreDecks, haAnchors } from '../../sim/world/haAnchor.js';   // P1 TERRAIN: Central Park's chunks round the tile
+import { areaTileHit, areaApply } from '../../sim/city/areas.js';
+import { st38GapFill } from '../../sim/city/stations/subEnt38.js';
+import { gf38Load, gf38Apply, gf38Index } from '../../sim/city/groundFix38.js';
+import { tileContentKey } from '../../sim/shared/overlay.js';
+import { HA_P1, haTileReady, haApplyTile, haClampGround } from '../../sim/world/heightAuthority.js';
+import { HHP, hhpReady, hhpPre, hhpPost, hhpAfterClamp } from '../../sim/city/hhp.js';   // HIGHWAYS P2 (HHP_P2=1): the Henry Hudson Parkway
+import { wshGroundFix } from '../../sim/city/wshGround.js';
+import { wshCoastReady } from '../../sim/city/wshCoast.js';   // (the West Side Highway's and the northern parkway's shore ground)
 
 const warnOnce = new Set();
 const warn = (k, e) => { if (!warnOnce.has(k)) { warnOnce.add(k); console.warn(`[core] ${k}`, e?.message || e); } };
 
-// TILE CACHE (2026-11-04, the Unreal client's core): VALDRADA_TILE_CACHE names a folder of laid tiles' answers, each keyed by
+// TILE CACHE (2026-11-04, a renderer client's core): VALDRADA_TILE_CACHE names a folder of laid tiles' answers, each keyed by
 // the compiled tile's content and the ground flags: the records the sims read (roads, nodes, the terrain grid) and the
 // sampler's answers on a 0.5 m raster over the tile (surfaceY, surfaceInfo's kind and height, roadAt), read back bilinear
 // for heights and nearest for kinds. A tile found there skips its passes, which on the measured ground with the highways take
@@ -142,7 +142,7 @@ async function layTile(key, tile, arrayBuf) {
   if (areaTileHit(ox, oz)) { try { areaApply(tile, ox, oz); } catch (e) { warn('ar32', e); } }
   try { st38GapFill(tile); } catch (e) { warn('st38', e); }
   try { gf38Apply(tile, await gf38P); } catch (e) { warn('gf38', e); }
-  // P1 TERRAIN (client/src/world/heightAuthority.js; TERRAIN_P1=1): the region's relief, as assembleTile lays it
+  // P1 TERRAIN (sim/world/heightAuthority.js; TERRAIN_P1=1): the region's relief, as assembleTile lays it
   const HHPT = HHP && await hhpReady();
   const P1T = HA_P1 && await haTileReady(Math.floor(ox / 512), Math.floor(oz / 512));
   if (HHPT) { try { hhpPre(tile, ox, oz, P1T); } catch (e) { warn('hhp pre', e); } }

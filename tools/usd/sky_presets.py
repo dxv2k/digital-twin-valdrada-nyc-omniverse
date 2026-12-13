@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the four M3 sky-dome EXRs (docs/specs/omniverse-m3-env-spec.md section 5.3).
+"""Build the four M3 sky-dome EXRs (docs-vitepress/specs/omniverse-m3-env-spec.md section 5.3).
 
 day/golden/dusk are the Poly Haven HDRIs resized to 2048x1024 and clamped at 20 (the sun disc's energy is carried by
 the DistantLight, not the dome), exactly like tools/usd/hdr_to_exr.py; night is the synthetic N11 glow gradient (no
@@ -25,7 +25,7 @@ import numpy as np  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "out" / "usd" / "sky"
-HDR = REPO / "client" / "public" / "textures" / "hdri"
+HDR = REPO / "data" / "textures" / "hdri"
 SIZE = (2048, 1024)
 CLAMP = 20.0
 
@@ -36,7 +36,7 @@ SOURCES = {
     "dusk_clamped": HDR / "qwantani_dusk_2_puresky.hdr",
     "night_glow": None,
 }
-# the page's N11 glow (client/src/world/night11.js:94-102), linear RGB
+# the page's N11 glow (sim/world/night11.js:94-102), linear RGB
 GLOW_LOW = np.array((0.062, 0.048, 0.038), np.float32)
 GLOW_HIGH = np.array((0.0125, 0.0135, 0.0178), np.float32)
 

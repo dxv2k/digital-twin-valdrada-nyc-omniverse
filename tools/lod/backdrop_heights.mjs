@@ -1,5 +1,5 @@
 // The backdrop's ground heights as a function (docs/notes/r2-backdrop.md): the 8 m grid that the backdrop's terrain, its
-// buildings' bases and its far levels are drawn from (client/tools/pipeline/backdrop/heights.py: the USGS 3DEP DEM in
+// buildings' bases and its far levels are drawn from (tools/pipeline/backdrop/heights.py: the USGS 3DEP DEM in
 // metres NAVD88, joined to the city's ground along the land borders, land never under 1 m over the water plane), so other
 // generators (the bridge records' New Jersey ends) stand on the same ground the backdrop draws.
 //

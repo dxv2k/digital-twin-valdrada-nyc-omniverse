@@ -99,13 +99,13 @@ an attached camera keeps its own pitch; the parent's pitch and roll are not comp
 
 ![The original project's chase-camera example: a dark car seen from above and behind, following a yellow taxi down a multi-lane street](/img/howto/camera-chase.jpg)
 
-*The original project's chase camera (`docs/assets/tutorials/cameras_chase_1.jpg`), not this run. It is the shape the
+*The original project's chase camera (`docs-vitepress/assets/tutorials/cameras_chase_1.jpg`), not this run. It is the shape the
 `(-7, 0, 3)` offset produces: the parent car is in the lower frame and the road ahead is visible over its roof. Use it
 to judge your offset: too far back shows mostly road; too high loses the car.*
 
 ![The original project's dashcam example: a yellow hood at the bottom of the frame, looking down a turn lane toward a black car and a crosswalk](/img/howto/camera-dashcam.jpg)
 
-*The original project's dash camera (`docs/assets/tutorials/cameras_dashcam.jpg`), not this run. It is the shape of the
+*The original project's dash camera (`docs-vitepress/assets/tutorials/cameras_dashcam.jpg`), not this run. It is the shape of the
 `(0.9, 0, 1.55)` offset with a 100° field of view: the hood is visible, the horizon is high, and the lane markings stay
 readable. A dash camera that shows no hood is mounted too far forward.*
 

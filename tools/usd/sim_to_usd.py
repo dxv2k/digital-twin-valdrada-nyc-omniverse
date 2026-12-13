@@ -15,7 +15,7 @@
 
 Writes out/usd/sim/sim.usda and (live path only) out/usd/sim/sim_recording.npz.
 
-Frame. The API speaks ENU metres from the project origin (client/src/shared/geo.js LAT0/LON0): x east, y north,
+Frame. The API speaks ENU metres from the project origin (sim/shared/geo.js LAT0/LON0): x east, y north,
 z up, yaw degrees counter-clockwise from east (PythonAPI/spatialtwin/geometry.py). The shared tile frame is metres,
 x east, y up, z south (geo.js project()). The mapping is a coordinate permutation with no offset or scale:
 
@@ -36,7 +36,7 @@ actor to a UsdPreviewSurface tinted by the spawner colour (client palettes kept 
 white), with the paint atlas multiplied through UsdUVTexture scale where the model has one.
 Pedestrians: /Sim/Pedestrians/P<id> keeps the same translate/rotateY samples and holds Body, a reference to the
 walker blueprint's UsdSkel prototype (tools/usd/peds_to_usd.py: walker.pedestrian.NNNN = the crowd's variant NNNN,
-its body, outfit layers, height and walk style as client/src/sim/crowd.js picks them; ../models/peds/<variant>.usda).
+its body, outfit layers, height and walk style as sim/sim/crowd.js picks them; ../models/peds/<variant>.usda).
 Its SkelAnimation takes value clips (walk / idle loops of that body, ../models/peds/anim/): the walk clip plays at the
 crowd's speed-matched rate from the recorded speed, a walker under 0.15 m/s stands in its idle clip, and each walker
 starts at its own phase.
@@ -79,7 +79,7 @@ except Exception:                       # the live path below checks for None wi
     spatialtwin = None
     Location = Rotation = Transform = None
 
-# client/src/shared/geo.js
+# sim/shared/geo.js
 LAT0, LON0 = 40.7831, -73.9712
 M_PER_DEG_LAT = 111132.0
 M_PER_DEG_LON = 111320.0 * math.cos((LAT0 * math.pi) / 180.0)
@@ -103,7 +103,7 @@ SIGNAL_RGB = {"red": (0.82, 0.02, 0.02), "amber": (0.85, 0.42, 0.01), "green": (
 SIGNAL_CODE = {"red": 0, "yellow": 1, "green": 2}   # the API spells the amber phase "yellow"
 SIGNAL_NAME = ("red", "amber", "green")   # USD proxy colours: the API's yellow is drawn amber
 
-# client/src/sim/fleet24.js KIND24.palette: paintFor ignores the recorded colour for 'taxi' (TLC yellow) and
+# sim/sim/fleet24.js KIND24.palette: paintFor ignores the recorded colour for 'taxi' (TLC yellow) and
 # 'livery' (white; the atlas carries the livery); the other palettes seed the NYC paint bag from it. The recording
 # carries no seed, so those keep the recorded colour directly.
 PALETTE = {
@@ -319,7 +319,7 @@ def write_usd(path, rec, proto_sizes, signals, models=None, peds=None):
         "mapping": "world metres, x east, y up, z south; x_shared=x_api, y_shared=z_api, z_shared=-y_api; "
                    "rotateY = API yaw (deg CCW from east)",
         "sample_rate_hz": "20",
-        "models": "tools/usd/glb_to_usd.py (client/public/models/fleet24 GLBs), /Sim/Prototypes",
+        "models": "tools/usd/glb_to_usd.py (data/models/fleet24 GLBs), /Sim/Prototypes",
     }
 
     sim = UsdGeom.Xform.Define(stage, "/Sim")
@@ -365,7 +365,7 @@ def write_usd(path, rec, proto_sizes, signals, models=None, peds=None):
             body_paths[kind], cabin_paths[kind] = b, c
     if peds is not None:
         stage.GetRootLayer().customLayerData = dict(stage.GetRootLayer().customLayerData, pedestrians=(
-            "tools/usd/peds_to_usd.py (client/public/models/peds24 UsdSkel prototypes + value-clip gait), "
+            "tools/usd/peds_to_usd.py (data/models/peds24 UsdSkel prototypes + value-clip gait), "
             "../models/peds"))
     paint_mats = {}
     missing_paint = 0
@@ -537,7 +537,7 @@ def main():
     ap.add_argument("--dt", type=float, default=0.05)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--out", default=os.path.join(REPO, "out", "usd", "sim"))
-    ap.add_argument("--tiles", default=os.path.join(REPO, "client", "public", "tiles"))
+    ap.add_argument("--tiles", default=os.path.join(REPO, "data", "tiles"))
     ap.add_argument("--keep-ambient", action="store_true", help="keep the city's background traffic")
     ap.add_argument("--recycle-after", type=float, default=21.0,
                     help="seconds a car may stand with nothing ahead before it is re-placed (0: never)")

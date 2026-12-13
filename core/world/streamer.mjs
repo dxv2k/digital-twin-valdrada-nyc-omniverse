@@ -1,4 +1,4 @@
-// The headless streamer: the part of client/src/world/streamer.js the sims talk to (onTile, surfaceAt, surfaceInfoAt,
+// The headless streamer: the part of sim/world/streamer.js the sims talk to (onTile, surfaceAt, surfaceInfoAt,
 // roadAt, terrainAt, bridgeRoads), loading tiles from disk around a centre with the page's near ring (1000 m, unload at
 // 1320 m, both measured to the tile centre with the page's 0.7-tile margin). No meshes: each tile becomes its sim view
 // (simTile.mjs), plus its building footprints as collider prisms (the walkers' "inside a building" test, sim/peds.js).
@@ -8,12 +8,12 @@
 // it holds.
 import fs from 'node:fs';
 import path from 'node:path';
-import { TILE, tileAsk } from '../../client/src/shared/geo.js';
-import { parseTile, buildingsOf } from '../../client/src/world/tiledata.js';
-import { COLLIDERS } from '../../client/src/city/colliders.js';
+import { TILE, tileAsk } from '../../sim/shared/geo.js';
+import { parseTile, buildingsOf } from '../../sim/world/tiledata.js';
+import { COLLIDERS } from '../../sim/city/colliders.js';
 import { simTile } from './simTile.mjs';
 import { PUBLIC } from '../env/shim.mjs';
-import { HA_P1, haTerrainAt } from '../../client/src/world/heightAuthority.js';
+import { HA_P1, haTerrainAt } from '../../sim/world/heightAuthority.js';
 
 export const NEAR_R = 1000, UNLOAD_R = NEAR_R + 320;
 
@@ -54,10 +54,10 @@ export class HeadlessStreamer {
     this.stats = { near: 0, loaded: 0, unloaded: 0, loadMs: 0, bytes: 0, ...(this.obstaclesDir ? { obstacles: 0 } : {}) };
   }
   // P1 TERRAIN (TERRAIN_P1=1): the bridges' Manhattan ends on the authority's ground and their LiDAR decks
-  // (client/src/world/haAnchor.js haAnchorBridges), and the decks the cars drive with them; core/sim/world.mjs calls it
+  // (sim/world/haAnchor.js haAnchorBridges), and the decks the cars drive with them; core/sim/world.mjs calls it
   async anchorBridges() {
     if (!HA_P1) return 0;
-    const { haAnchorBridges } = await import('../../client/src/world/haAnchor.js');
+    const { haAnchorBridges } = await import('../../sim/world/haAnchor.js');
     const n = await haAnchorBridges(this.bridges);
     this.bridgeRoads = [];
     for (const br of this.bridges) {
@@ -72,12 +72,12 @@ export class HeadlessStreamer {
     for (const [key, t] of this.tiles) if (t.state === 'ready' && t.data) add(key, t.data);
   }
   _key(x, z) { return `${Math.floor(x / TILE)}_${Math.floor(z / TILE)}`; }
-  // (near a tile's edge the tiles across it answer too: client/src/shared/geo.js tileAsk)
+  // (near a tile's edge the tiles across it answer too: sim/shared/geo.js tileAsk)
   surfaceAt(x, z) { return tileAsk(this.surfaces, x, z, (fn) => fn(x, z)); }
   surfaceInfoAt(x, z, tol) { return tileAsk(this.surfInfos, x, z, (fn) => fn(x, z, tol)); }
   roadAt(x, z, tol) { return tileAsk(this.roadAts, x, z, (fn) => fn(x, z, tol)); }
   terrainAt(x, z) {
-    if (HA_P1) { const a = haTerrainAt(x, z); if (a !== null) return a; }   // P1 TERRAIN: the region's base (client/src/world/heightAuthority.js)
+    if (HA_P1) { const a = haTerrainAt(x, z); if (a !== null) return a; }   // P1 TERRAIN: the region's base (sim/world/heightAuthority.js)
     const t = this.terrains.get(this._key(x, z));
     if (!t) return null;
     const { grid, res, ox, oz } = t;

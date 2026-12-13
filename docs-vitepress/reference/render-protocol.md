@@ -7,8 +7,8 @@ kind: reference
 
 The contract between the headless core and a renderer client. The core simulates and answers the Python API; a renderer
 holds the city packages, draws the core's state and returns pixels, depth and labels, which the core hands to the API as
-`sensor` events. `docs/specs/render-protocol.md` is the specification; `core/api/render.mjs` is the hub and
-`client/src/api/bridge.js` the sensor-group code that feeds it.
+`sensor` events. `docs-vitepress/specs/render-protocol.md` is the specification; `core/api/render.mjs` is the hub and
+`sim/api/bridge.js` the sensor-group code that feeds it.
 
 | | Core | Renderer client |
 |---|---|---|
@@ -110,7 +110,7 @@ the tier its hello asked for.
 | `landmarks` | string[] | landmark packages in the set |
 | `cameras` | `[x, z][]` | only for a hello with `load_cameras: true`: the view, the spectator when it is elsewhere and every listening camera, metres in the renderer frame. A new set is sent when one crosses a 64 m cell, so a renderer can ring tiles round them |
 
-`tiles` appears in `docs/specs/render-protocol.md` as the page streamer's near ring, but the headless hub
+`tiles` appears in `docs-vitepress/specs/render-protocol.md` as the page streamer's near ring, but the headless hub
 (`core/api/render.mjs`) does not send it: its set is cells, chunks, landmarks. A client must treat the field as absent.
 A tile renderer asks for `cameras` instead (hello `load_cameras`) and applies the core's ring itself (tile within
 1,000 m + 0.7 tile, kept to 1,320 m + 0.7 tile, `core/world/streamer.mjs`); a renderer that does not ask gets exactly the
@@ -341,7 +341,7 @@ sides speak. This page documents `valdrada.render/0`.
 |---|---|
 | hub: hello, load, state, capture, result, ground fill | `core/api/render.mjs` |
 | socket framing and blob assembly | `core/api/server.mjs` |
-| sensor due, grouping, labels to API form | `client/src/api/bridge.js` |
+| sensor due, grouping, labels to API form | `sim/api/bridge.js` |
 | frame-block writer | `core/tracks/format.mjs` (`frameBlock`) |
 | records, static actor fields | `core/tracks/recorder.mjs` |
 | load sets | `core/streaming/stream.mjs` |

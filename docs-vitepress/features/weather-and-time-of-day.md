@@ -5,6 +5,12 @@ kind: feature
 
 # Weather and time of day
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 Weather is one value object and two methods on the `World`: `WeatherParameters(time_of_day, rain)` and
 `World.set_weather()` / `World.get_weather()`. `time_of_day` selects one of four fixed lighting presets (`day`,
 `golden`, `dusk`, `night`); `rain` is a single 0–1 scalar for wet streets and rain. The core owns the decision and
@@ -32,9 +38,9 @@ unknown value makes `set_weather` raise `SpatialTwinError('bad_weather')` and le
 name selects a preset with its own sun elevation and azimuth, exposure and night factor.
 
 **`rain`**
-A float from 0 (dry) to 1 (downpour). Default `0.0`. The server clamps it to 0–1. Rain is a visual parameter: it
-darkens and wets surfaces and drives the rain particles in the browser renderer; it does not change tyre grip, traffic
-behaviour or walker speed.
+A float from 0 (dry) to 1 (downpour). Default `0.0`. The server clamps it to 0–1. Rain is a visual parameter: where a
+renderer draws it, it darkens and wets surfaces and drives the particle field; it does not change tyre grip, traffic
+behaviour or walker speed. The Omniverse client parses it and does not draw rain.
 
 **Class presets**
 Six ready-made instances: `WeatherParameters.Day`, `.Golden`, `.Dusk`, `.Night`, `.RainyDay` and `.RainyNight`.
@@ -43,21 +49,19 @@ instances, so `WeatherParameters.RainyDay.rain` can be read or copied and change
 
 **`World.set_weather(weather)`**
 Applies both fields at once and returns `None`. The server validates the name, applies the preset (sun, sky, exposure,
-night materials) and stores the rain value. On the page-backed server the change is visible on the next rendered
-frame; on a synchronous client that means the next `world.tick()`. On the headless core it changes the reported weather
-and the night factor the simulation carries, but there are no pixels to change.
+night materials) and stores the rain value. A core with no renderer attached changes the reported weather and the night
+factor the simulation carries, but there are no pixels to change; with a renderer attached, the change is visible on the
+next frame that renderer draws, which on a synchronous client means the next `world.tick()`.
 
 **`World.get_weather()`**
 Returns a fresh `WeatherParameters` describing the server's current answer. This is the effective state, not
-necessarily what a particular renderer draws: the browser and Unreal apply the preset to their own rig, Omniverse
-applies it from Unreal's sun table (M3), and a headless core only stores it.
+necessarily what a particular renderer draws: the core only stores it, and Omniverse applies the preset from the sun
+table (M3).
 
 **Night factor**
-A derived scalar, not a separate API field: `day` 0, `golden` 0.05, `dusk` 0.55, `night` 1. The browser renderer uses
-it for lit windows and lamp heads and applies the preset's own exposure; the Unreal client writes it into
-`MPC_r1c.Night`, which drives lit windows, lamp heads and headlamps; Omniverse (M3) uses it for the window emissive
-scale, 64 street lamps and 12 beam lights. It is the `env.night` number a renderer receives, and the value is
-authoritative — a page can set it independently of the preset name.
+A derived scalar, not a separate API field: `day` 0, `golden` 0.05, `dusk` 0.55, `night` 1. Omniverse (M3) uses it
+for the window emissive scale, 64 street lamps and 12 beam lights. It is the `env.night` number a renderer receives,
+and the value is authoritative — the core can set it independently of the preset name.
 
 **Renderer `env` block**
 `render.state` and the renderer hello carry `{time_of_day, night, rain, clock}`. `clock` is the closed-form simulation
@@ -65,16 +69,16 @@ clock that water, fountains, boats and trains read. This is the contract between
 needed by a Python script.
 
 **Startup time of day**
-`--time day|golden|dusk|night` on both `server/main.js` and `tools/core/serve.mjs`, default `day`. The Electron server
-also reads `VALDRADA_TIME` through its generic environment fallback. The flag sets the initial value only; a later
-`set_weather` replaces it. No validation happens at startup, so use one of the four names.
+`--time day|golden|dusk|night` on `tools/core/serve.mjs`, default `day`. The flag sets the initial value only; a later
+`set_weather` replaces it. No validation happens at startup, so use one of the four names. The Omniverse launcher passes
+the core's port and scene; `--time` is a core flag.
 
 **Rendered weather extras**
 `WeatherParameters` has no cloud, wind, fog, sun-angle or puddle field. The four presets and the rain scalar are the
 entire public weather API. Extra look fields (`fog`, `atmosphere`, `aerial`, `film`, `sun`, `skylight_realtime`) exist
-only in the render protocol's replayed-take `env` block. The Unreal client applies all of them. The Omniverse client
-applies them through the closest RTX equivalents and reports every key as applied, approximated, equivalent or
-unsupported: in `EnvApplier.look_status`, in the `--env-report` JSON and in each capture's timing block as
+only in the render protocol's replayed-take `env` block. The Omniverse client applies them through the closest RTX
+equivalents and reports every key as applied, approximated, equivalent or unsupported: in
+`EnvApplier.look_status`, in the `--env-report` JSON and in each capture's timing block as
 `env_look_applied` / `env_look_unsupported`. The keys with no counterpart (six in the measured take, plus
 `skylight_realtime: true`) are listed in
 [The replay look: what each key becomes](#the-replay-look-what-each-key-becomes).
@@ -83,9 +87,9 @@ unsupported: in `EnvApplier.look_status`, in the `--env-report` JSON and in each
 
 ### Day, golden, dusk and night
 
-The preset table is fixed in `client/src/world/sky.js`; the Unreal client uses the same elevations and azimuths and
-its own exposure scale, and the Omniverse M3 client uses Unreal's table and dome per preset. The `exposure` column
-below is the page preset; Unreal and Omniverse rescale it. The numbers below are the ones a script can reason about.
+The preset table is fixed in `sim/world/sky.js`. The Omniverse M3 client uses the same elevations and azimuths through
+its per-preset dome and rescales the exposure; the `exposure` column below is the simulation preset, and the numbers are
+the ones a script can reason about.
 
 | Preset | Sun elevation | Sun azimuth | Exposure | Night factor | What changes |
 |---|---:|---:|---:|---:|---|
@@ -95,13 +99,14 @@ below is the page preset; Unreal and Omniverse rescale it. The numbers below are
 | `night` | −14° | 280° | 0.95 | 1.00 | night sky, lit windows and lamp heads |
 
 The presets are not interpolation points. There is no sunrise animation, no per-degree sun control and no way to
-derive a new preset from Python; a fourth or fifth look means editing the page's preset table, not calling the API.
+derive a new preset from Python; a fourth or fifth look means editing the preset table in `sim/world/sky.js`, not
+calling the API.
 
 ### Rain
 
-Rain is one number. The browser renderer eases surface wetness toward it and shows the particle field; the streets
-stay wet for a few simulated seconds after it returns to zero. The data-collection example therefore restores the
-original weather and ticks another 200 steps before it exits.
+Rain is one number. The core stores and publishes it; the Omniverse client parses it and does not draw rain (owner
+decision: no wet road, no particle field, no cloud response). The two rainy class presets and the settle ticks in the
+data-collection example are still useful for a renderer that draws it, and the state is what the simulation carries.
 
 ```python
 import spatialtwin
@@ -121,36 +126,33 @@ with spatialtwin.Client("127.0.0.1", 2000) as client:
         world.tick()
 ```
 
-`set_weather` is not a blocking render call. On a page-backed server the image changes as the renderer draws the
-next frames; on a synchronous client the next `tick()` is the first frame that can show it. On the headless core,
+`set_weather` is not a blocking render call. On a core with a renderer attached the image changes as the renderer draws
+the next frames; on a synchronous client the next `tick()` is the first frame that can show it. With no renderer,
 `get_weather()` is the only observable.
 
-### What each backend does
+### What each route does
 
-The same call means different things depending on which renderer is attached. The core stores and publishes the
+The same call means different things depending on whether a renderer is attached. The core stores and publishes the
 values; applying them is a renderer capability.
 
-| Backend | `time_of_day` | `rain` | What you see |
+| Route | `time_of_day` | `rain` | What you see |
 |---|---|---|---|
-| three.js / browser page | applied | applied | four lighting presets, night emission, wet streets, rain particles |
-| Unreal 5 `ValdradaRender` | applied | **not drawn** | sun/moon, night MPC, exposure, fog and atmosphere from a replayed take; rain stays dry |
-| Omniverse `valdrada_omni` | applied (M3) | **parsed, not drawn** | four presets from Unreal's sun table, per-preset dome, ACES, per-camera auto/manual exposure, lit windows, 64 street lamps and 12 vehicle beam lights; rain stays dry |
-| Headless core, no renderer | stored only | stored only | no pixels; useful for checking the decision and driving a renderer later |
+| Omniverse `valdrada_omni` | applied (M3) | **parsed, not drawn** | four presets from the sun table, per-preset dome, ACES, per-camera auto/manual exposure, lit windows, 64 street lamps and 12 vehicle beam lights; rain stays dry |
+| Core, no renderer | stored only | stored only | no pixels; useful for checking the decision and driving a renderer later |
 
-The Omniverse row was once a gap. M3 closed the presets and exposure on 2026-12-07, and the replay look
-followed: `env.py` applies the preset, the night factor, a replay's `sun`, `film`, fog, aerial perspective, atmosphere
-and `skylight_realtime` with the statuses in [the table below](#the-replay-look-what-each-key-becomes);
-`night.py` drives the window emission, the street lamps and the vehicle beams from `env.night`. Rain is still parsed
-and **not drawn** by owner decision — there is no wet road, no particle field and no cloud response. The parity table
-records environment and exposure as **PARTIAL**, with the deviations listed under
-[the M3 section below](#omniverse-m3-environment-what-is-applied).
+Two clients that used to fill the other rows — the browser page and Unreal — are not part of this branch; the browser
+applied rain, and Unreal did not. The Omniverse row was once a gap. M3 closed the presets and exposure on 2026-12-07,
+and the replay look followed: `env.py` applies the preset, the night factor, a replay's `sun`, `film`, fog, aerial
+perspective, atmosphere and `skylight_realtime` with the statuses in
+[the table below](#the-replay-look-what-each-key-becomes); `night.py` drives the window emission, the street lamps and
+the vehicle beams from `env.night`. Rain is still parsed and **not drawn** by owner decision — there is no wet road, no
+particle field and no cloud response. The parity table records environment and exposure as **PARTIAL**, with the
+deviations listed under [the M3 section below](#omniverse-m3-environment-what-is-applied).
 
-![Weather decisions and what each renderer applies](/diagrams/feat-weather-and-time-of-day-backends.svg)
+![Weather decisions and what the renderer applies](/diagrams/feat-weather-and-time-of-day-backends.svg)
 
-*The whole path of one call: the two fields, the core's validation and `env`, and the three renderer answers. The
-green row applies both time and rain, the orange row applies the four presets but not rain, and the Omniverse row now
-applies the presets while it parses rain without drawing it. The preset table at the bottom is the data behind
-`sky.apply`.*
+*The whole path of one call: the two fields, the core's validation and `env`, and the Omniverse answer. The preset
+table at the bottom is the data behind `sky.apply`.*
 
 ## Omniverse M3 environment: what is applied
 
@@ -287,7 +289,6 @@ single-condition run can save the call and pass `--time`.
 ```bash
 # initial condition, before any client connects
 node tools/core/serve.mjs --port 2000 --time dusk
-Valdrada.exe --port 2000 --time dusk          # the Electron server also accepts VALDRADA_TIME=dusk
 ```
 
 ## Other ways to reach it
@@ -318,12 +319,12 @@ The wire method is what the Python wrapper calls; a non-Python client can send t
 
 | Entry point | Flag / variable | Default | Scope |
 |---|---|---|---|
-| Electron server | `--time` / `VALDRADA_TIME` | `day` | initial condition |
 | Headless core | `--time` | `day` | initial condition |
-| Browser demo page | `?time=night&rain=0.8` | page default | demo-only URL override; the Electron `--time` is passed this way |
+| Omniverse launcher | passes the core's flags through | `day` | the core's initial condition |
+| Python API | `World.set_weather()` | core default | any time after connecting |
 
-`serve.mjs` reads no `VALDRADA_*` variables itself; the Electron options do have environment fallbacks. The full list
-is in [command lines and environment](/reference/cli-and-env).
+`serve.mjs` reads no `VALDRADA_*` variables for time of day; the full list of flags is in
+[command lines and environment](/reference/cli-and-env).
 
 ## Debugging
 
@@ -336,21 +337,20 @@ disabled: `renderer.log` has `env        : disabled (--no-env)` only when the fl
 calls with the same values correctly change nothing. Then wait: RTX temporal history settles a preset or light change
 over roughly 10–60 captures, and the acceptance check always waits 10 warm captures + 12 measured ones.
 
-**Rain is missing on Unreal.** Also expected: the Unreal client applies the time-of-day presets and night materials,
-but it does not draw rain (`docs/ue-client.md`). Rain is a browser-renderer feature today.
+**Rain is missing.** Expected: the Omniverse client parses `rain` and does not draw it. There is no wet road, particle
+field or cloud response on this branch.
 
-**Streets are still wet after `rain=0`.** Wetness is damped, not switched. Tick the world; a synchronous client that
-stops calling `tick()` stops drying. `weather_time.py` uses 200 extra ticks after restoring the weather.
+**Streets are still wet after `rain=0`.** Not applicable on Omniverse, which does not draw rain. A renderer that does
+would damp wetness over simulated seconds; tick the world to advance it.
 
 **`bad_weather`.** The name was not exactly `day`, `golden`, `dusk` or `night`. The constructor accepts any string;
 the error comes from `set_weather`. The previous weather stays in force.
 
-**A dark or broken first frame after `--time`.** The startup flag is not validated. If the page receives an unknown
+**A dark or broken first frame after `--time`.** The startup flag is not validated. If the core receives an unknown
 name, its sky has no preset for it. Use one of the four documented strings, or set the condition with
 `set_weather()` after connecting.
 
-**The image is dark but not night.** Check which preset is actually reported, then the renderer's exposure path. The
-Unreal client uses the preset's exposure and the browser renderer meters the frame. On Omniverse, read the capture's
+**The image is dark but not night.** Check which preset is actually reported, then the renderer's exposure path. On Omniverse, read the capture's
 timing block: `exposure_preset` must be the requested name, `exposure_mode` must be `auto` for a metered frame, and
 `exposure_camera_ev` is the total. A `manual` camera keeps the preset base and adds only compensation, so a manual
 night camera with a large negative compensation is legitimately dark. If `exposure_preset` stays on the old name, the
@@ -360,14 +360,14 @@ state did not carry the change; see the `env applied` line.
 
 ### What is served
 
-| Capability | Browser three.js | Unreal 5 | Omniverse | Headless core |
-|---|---|---|---|---|
-| Four time-of-day presets | yes | yes | yes (M3) | stores the name |
-| Night windows/lamp heads | yes | yes | yes, plus 64 street lamps and 12 vehicle beams (M3) | night factor only |
-| Rain particles / wet streets | yes | no | parsed, **not drawn** | stores the scalar |
-| Fog, atmosphere, aerial, film from a take | page look | yes | applied with RTX equivalents; six keys unsupported (see below) | pass-through |
-| Per-camera auto/manual exposure and compensation | page keeps its own exposure | yes | yes, with gain 1.0 and 4 warm passes (M3) | groups and forwards the request |
-| Per-degree sun, clouds, wind | no API | no API | no API | no API |
+| Capability | Omniverse | Core, no renderer |
+|---|---|---|
+| Four time-of-day presets | yes (M3) | stores the name |
+| Night windows/lamp heads | yes, plus 64 street lamps and 12 vehicle beams (M3) | night factor only |
+| Rain particles / wet streets | parsed, **not drawn** | stores the scalar |
+| Fog, atmosphere, aerial, film from a take | applied with RTX equivalents; six keys unsupported (see below) | pass-through |
+| Per-camera auto/manual exposure and compensation | yes, with gain 1.0 and 4 warm passes (M3) | groups and forwards the request |
+| Per-degree sun, clouds, wind | no API | no API |
 
 ### Default conditions
 
@@ -378,7 +378,7 @@ state did not carry the change; see the `env applied` line.
 | `night` factor | `0` | derived from the preset: 0, 0.05, 0.55, 1 |
 | `RainyDay` / `RainyNight` rain | `0.8` | the two class presets |
 | `weather_time.py` settle | 60 ticks | 3 simulated seconds at 0.05 s; example value, not an API default |
-| Drying after rain | a few simulated seconds | browser wetness is damped; tick to advance it |
+| Drying after rain | not drawn | no wetness on the Omniverse client |
 | Invalid `time_of_day` | `bad_weather` | exact, case-sensitive match |
 
 ### Warnings
@@ -388,16 +388,15 @@ state did not carry the change; see the `env applied` line.
 appearance, not in the simulation's behaviour.
 :::
 
-::: warning Omniverse night is not a pixel match for the browser or Unreal
+::: warning Omniverse night is a fitted look, not a proven reproduction
 M3 applies the four presets and real night lights, but the dome scalar was fitted on one view, the beams are a uniform
-28° cone rather than the browser's photometric wedge, and daylight/night ordering passes on that view by construction
-for dusk. Check the renderer's `env applied` line and the captured frame before recording a tier that depends on
-dusk/night; the look is credible, not a proven reproduction. Rain is parsed but not drawn on Omniverse or Unreal.
+28° cone, and daylight/night ordering passes on that view by construction for dusk. Check the renderer's `env applied`
+line and the captured frame before recording a tier that depends on dusk/night. Rain is parsed but not drawn.
 :::
 
 ::: warning Startup names are not validated
-`--time` is passed through to the page. A typo can produce a frame without a sky preset. `set_weather()` validates,
-but it runs later.
+`--time` is passed to the core unvalidated. A typo can produce a frame without a sky preset. `set_weather()`
+validates, but it runs later.
 :::
 
 ## Where to go next

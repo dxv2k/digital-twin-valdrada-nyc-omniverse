@@ -6,7 +6,7 @@ kind: reference
 # Wire protocol (API 0.1.0)
 
 The framed TCP protocol between a client and a Valdrada server. `PythonAPI/spatialtwin/transport.py` implements the client
-side; `core/api/server.mjs` the socket, `client/src/api/bridge.js` the method handlers, and `core/api/session.mjs` the
+side; `core/api/server.mjs` the socket, `sim/api/bridge.js` the method handlers, and `core/api/session.mjs` the
 headless core's glue. The specification is `docs/api/protocol.md`; this page follows the code where the two differ.
 
 The protocol is modelled on CARLA's object model and verbs but is not CARLA's RPC. Renderer clients speak the
@@ -61,9 +61,8 @@ These work while the city is still loading.
 | `server.status` | none | `{ready, server_version, uptime, clients}` |
 | `server.ping` | none | `"pong"` |
 
-`server.status`: `ready` boolean, `server_version` string (`"0.1.0"` on the headless core, `"0.6.1"` on the Electron
-host, which reports its app version — it is not the release version of either), `uptime` seconds since the server
-started, `clients` the current connection count.
+`server.status`: `ready` boolean, `server_version` string (`"0.1.0"`, the core's app version — not the release
+version), `uptime` seconds since the server started, `clients` the current connection count.
 
 ## Simulation methods
 

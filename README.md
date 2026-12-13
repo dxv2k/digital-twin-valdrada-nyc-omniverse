@@ -1,158 +1,77 @@
-<p align="center"><img src="docs/assets/figures/hero.jpg" alt="A simulator frame at W 125th St and Lenox Ave in Harlem, with its semantic segmentation and depth" width="100%"></p>
+<p align="center"><img src="docs-vitepress/assets/figures/hero.jpg" alt="A simulator frame at W 125th St and Lenox Ave in Harlem, with its semantic segmentation and depth" width="100%"></p>
 
 # Valdrada
 
-Valdrada is a city-scale digital twin of New York City compiled from
-public municipal records. It combines a
-real-time WebGL2 renderer, lane-level traffic and pedestrian simulation, pixel-exact perception ground truth and a
-client–server API modelled on CARLA. It is intended for synthetic data generation, closed-loop scenario simulation and
-streetscape studies in which every modelled element can be traced to a public record.
+Valdrada is a city-scale digital twin of New York City compiled from public municipal records: a headless simulation
+core with a TCP API, a Python client modelled on CARLA, and a renderer for NVIDIA Omniverse / Isaac Sim.
+
+This branch keeps the simulation and its data products, and nothing else:
+
+- **`sim/`** — the city as typed records: buildings, streets, lanes, signals, vehicles, pedestrians and perception.
+  It is plain JavaScript/Three.js geometry (colliders, ground classes, meshes built in memory); it draws nothing.
+- **`core/`** and **`tools/core/serve.mjs`** — the headless host. It runs the simulation, serves the `valdrada` wire
+  protocol on TCP (default `127.0.0.1:2000`) and routes sensor captures to an attached renderer.
+- **`PythonAPI/spatialtwin`** — the Python client: synchronous stepping, actor control, sensors, map and building
+  queries. `import valdrada` remains as a deprecated alias.
+- **`tools/usd/`** — the OpenUSD exporters and the Omniverse renderer (`valdrada_omni`): a static 24-tile block of
+  Harlem by default, or the whole city with `--stream`.
+- **`tools/metadata/`** — the city-wide building records (name, use, class, BIN, BBL, address) joined to the tiles.
+- **`data/`** — the compiled city and its runtime banks (tiles, models, textures, fonts, LUTs, data). The large banks
+  are downloaded, not committed.
+
+The three.js browser client, the Unreal Engine client, Blender/offline rendering, the Electron server and the
+Hugging Face Space are not part of this branch. Their descriptions survive in the docs only where they explain a
+design decision that the remaining system still makes.
 
 | | |
 |---|---|
-| Coverage | All five boroughs: Manhattan, the Bronx, Brooklyn, Queens and Staten Island, 1,085,937 buildings in 3,532 tiles of 512 m and 261 far tiles of 2,048 m |
-| Buildings | Every footprint of NYC Building Footprints, gap-filled from OpenStreetMap and joined to PLUTO (use, class, floors, year) and to facade-inspection filings (wall material); facade typologies with procedural architectural detail; landmarks with dedicated models |
-| Streets | NYC Street Centerline (CSCL): widths, lane counts, direction, speed limits and grade separation become the carriageway, kerbs, sidewalks, markings and a routable lane graph |
-| Street furniture | Street trees, hydrants, bus shelters, LinkNYC kiosks, bicycle racks and subway entrances placed from their records; signals at junctions derived from the street network; lamps, signage and street furniture generated along the kerbs |
-| Areas modelled in detail | 125th Street from Twelfth Avenue to the Harlem River: facades, storefront signs, street furniture and street life, the Riverside Drive and Manhattan Valley viaducts, the Park Avenue Viaduct, the 1 train's 125th Street station and the bridge approaches at the Harlem River. Central Park: relief, water bodies, 16,951 trees in 33 species groups, bridges, Bethesda Terrace, Belvedere Castle and the other landmarks. Hunters Point's waterfront, Times Square, Bryant Park and Columbia's Morningside campus. Midtown's towers rebuilt near the camera by a tower kit, among them 111 West 57th and 53 West 53rd. The Metropolitan Museum of Art, the American Museum of Natural History with the Rose Center and the Gilder Center, and the Guggenheim on their footprints. The Statue of Liberty on Liberty Island |
-| Streaming | Binary tiles streamed around the camera at full detail, with coarser far-field tiles beyond |
-| Simulation | IDM car following on the lane graph with signal phases and turn planning; pedestrians on the sidewalk graph with signal-aware crossings; vehicles of the NYC fleet: taxis, private cars, MTA buses on their routes, school buses, police, postal, sanitation and delivery vehicles, vans, box trucks and emergency vehicles; the 1 train on the Manhattan Valley viaduct and Metro-North on the Park Avenue tracks |
-| Sensors | RGB; semantic segmentation (Cityscapes-compatible classes); instance segmentation with visible and amodal boxes, occlusion ratios and 3D poses; metric depth |
-| Interfaces | Interactive browser client; simulation server with a TCP API and a Python client (synchronous stepping, actor control, sensors, map queries); export of a recorded take to OpenUSD, rendered offline in Blender Cycles and Unreal Engine 5; the whole city built into Unreal Engine 5 once, for shots that need only their take and their render; a packaged Unreal Engine 5 renderer for the simulation server and its Python API |
+| Coverage | All five boroughs: 1,085,937 buildings in 3,532 near tiles of 512 m and 261 far tiles of 2,048 m |
+| Buildings | Every NYC Building Footprint, gap-filled from OpenStreetMap and joined to PLUTO (use, class, floors, year), facade filings and a city-wide metadata sidecar with name, BIN, BBL and address |
+| Streets | NYC Street Centerline: widths, lanes, direction, speed limits and grade separation become the carriageway, kerbs, sidewalks, markings and a routable lane graph |
+| Simulation | IDM car following with signal phases and turn planning; pedestrians on the sidewalk graph; the NYC fleet; the 1 train and Metro-North |
+| Sensors | RGB, semantic segmentation (Cityscapes-compatible classes), instance segmentation with visible and amodal boxes, occlusion, 3D poses, metric depth |
+| Interfaces | The core's TCP API and `spatialtwin`; OpenUSD export of the block and of the whole city; the Omniverse renderer over `valdrada.render/0` |
+| Building metadata | `World.get_buildings` / `get_building` / `get_building_at`: 5,845 buildings in the block, 3,532 shards city-wide, answered by the core with no renderer |
 
 Links:
 
-- Documentation: <https://mkturkcan.github.io/valdrada/>
-- Videos: <https://mkturkcan.github.io/valdrada/media/>
-- Demo in the browser (WebGL2): <https://huggingface.co/spaces/mehmetkeremturkcan/valdrada>
+- Documentation: [`docs-vitepress/`](docs-vitepress/) (VitePress; run it with `npx vitepress dev docs-vitepress`)
 - Compiled city, models and textures: <https://huggingface.co/datasets/mehmetkeremturkcan/valdrada>
-- Simulation server for Windows x64, compiled city included: <https://github.com/mkturkcan/valdrada/releases>
-- Unreal Engine 5 client for Linux x86-64: <https://mkturkcan.github.io/valdrada/ue-client/>
-- NVIDIA Omniverse / Isaac Sim 4.5 renderer for the same Python API: [NVIDIA Omniverse client](#nvidia-omniverse-client)
 - OpenUSD scene of the Harlem block for Omniverse (1,732 files, 1.49 GB; the same files in both places):
   [Hugging Face](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-usd) ·
   [Google Drive zip](https://drive.google.com/drive/folders/1F6NvMw2Fwd-acIyqBv4nPoAvSmLCvcSf?usp=sharing)
+- The project is derived from [mkturkcan/valdrada](https://github.com/mkturkcan/valdrada), the upstream Valdrada;
+  its MIT code and the attribution and licence obligations in [LICENSING.md](LICENSING.md) and
+  [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md) apply to this branch.
 
 ## How it works
 
-![From public records to ground truth: records, compiled tiles, the real-time render and its labels for one block of Harlem](docs/assets/figures/pipeline.jpg)
+![From public records to ground truth: records, compiled tiles, the render and its labels for one block of Harlem](docs-vitepress/assets/figures/pipeline.jpg)
 
-A Node.js compiler reads the city's records and writes binary tiles. Building footprints are joined to tax lots and
-facade filings and classified into facade typologies. Street centrelines become carriageways, kerbs, crosswalks, lane
-paint and the lane and sidewalk graphs. The client streams the tiles around the camera, dresses the facades, simulates
-vehicles and pedestrians, and renders every frame together with its labels.
+Compiled records arrive as binary tiles; the core streams them around the spectator, steps the traffic and pedestrian
+simulation, and answers the Python API. A renderer client is a second connection to the same port: it announces the
+outputs it draws in `render.hello`, receives `render.load`, `render.state` and `render.capture`, and returns pixels,
+depth and labels, which the core hands back as sensor events. The core never loads a mesh or draws; the renderer never
+moves an actor or changes a class. That seam is what lets the same script run against the core alone (sensors answer
+`needs_renderer`) and against the Omniverse renderer.
 
-The same city renders in three engines. The three.js client is where the city is authored and simulated; a recorded
-take of a camera path is exported to OpenUSD, and Blender Cycles and Unreal Engine 5 render that export with the same
-geometry, traffic, trees and light, each with its own materials for the families it supports. The documentation
-describes the design ([One city, three renderers](https://mkturkcan.github.io/valdrada/architecture/)) and takes
-one shot through each offline renderer ([Blender Cycles](https://mkturkcan.github.io/valdrada/blender-cycles/),
-[Unreal Engine 5](https://mkturkcan.github.io/valdrada/unreal/)). For Unreal, the whole city can also be built once:
-every 128 m cell is baked by the client into a table of kit instances and its own meshes, imported by 1 km block over a
-shared material library, and a shot is a cut of that build
-([The whole city](https://mkturkcan.github.io/valdrada/unreal/#the-whole-city)).
-
-## Quick start
-
-**Binary release (Windows x64).** Download `Valdrada-<version>-win64.zip` and `Valdrada-<version>-win64-tiles.zip`
-from Releases (the server, and the compiled city's tiles), and since 0.6.0 `-terrain1.zip` and `-terrain2.zip` for the
-measured ground; extract them into the same folder, start the server and run an example:
+![Public records are compiled into binary tiles; the core streams and simulates them; a renderer draws the state and the Python API drives the core over TCP](docs-vitepress/assets/figures/architecture.png)
 
 ```
-StartServer.bat
-pip install PythonAPI/dist/spatialtwin-0.3.0-py3-none-any.whl
-python PythonAPI/examples/intersection_120_amsterdam.py
+sim/               simulation modules (city, world, sim, shared, api, game, core): the compiled city, the
+                   traffic and pedestrian models, the API bridge, perception and the renderer loop
+core/              headless host: TCP server, API session, renderer hub, streaming, takes
+tools/core/        serve.mjs and the headless tools (boot check, tracks, replay, tile cache)
+tools/usd/         OpenUSD exporters, fetch/verify tools and the Omniverse renderer (omniverse/valdrada_omni)
+tools/metadata/    building records: fetch, build, pack and push the city-wide sidecar
+data/              the compiled city and runtime banks; tiles, models and textures are downloaded (BUILDING.md)
+PythonAPI/         the `spatialtwin` Python client, examples and tutorials
+docs-vitepress/    the documentation site
 ```
 
-**From source.** See [BUILDING.md](BUILDING.md). In short:
+See [BUILDING.md](BUILDING.md) for the node and Python toolchain, the tile download, the USD export and the wheel.
 
-```
-npm install && (cd client && npm install)
-# binary banks (tiles, models, textures): download, or compile the tiles (BUILDING.md)
-hf download mehmetkeremturkcan/valdrada --repo-type dataset --revision v0.7.1 \
-    --include "Content/tiles/*" --include "Content/models/*" --include "Content/textures/*" --local-dir .cache/hf
-mv .cache/hf/Content/tiles .cache/hf/Content/models .cache/hf/Content/textures client/public/
-cd client && npm run dev        # http://127.0.0.1:5219
-```
-
-## Python API
-
-```python
-import spatialtwin
-from spatialtwin import Location, Rotation, Transform
-
-client = spatialtwin.Client("127.0.0.1", 2000)
-world = client.get_world()
-world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
-
-# tiles stream around the spectator: place it, then wait for the area to load
-m = world.get_map()
-here = m.geolocation_to_location(40.80955, -73.95905)            # W 120th St & Amsterdam Ave
-world.get_spectator().set_transform(Transform(here + Location(-40, -40, 35), Rotation(pitch=-30, yaw=45)))
-world.wait_until_loaded()
-
-lib = world.get_blueprint_library()
-junction = m.get_junctions(center=here, radius=60)[0]
-taxi = world.spawn_actor(lib.find("vehicle.taxi2"), m.get_spawn_points(center=junction.location, radius=90)[0])
-taxi.set_autopilot(True, route=["straight", "right"])
-
-# instance segmentation with per-object labels (visible and amodal boxes, occlusion, 3D pose), behind the taxi
-bp = lib.find("sensor.camera.instance_segmentation")
-bp.set_attribute("amodal", 8)                    # amodal box and occlusion for the 8 largest objects
-cam = world.spawn_actor(bp, Transform(Location(-6.5, 0, 3.0), Rotation(pitch=-12)), attach_to=taxi)
-cam.listen(lambda image: print(image.frame, [(l.class_name, l.bbox, l.occlusion) for l in image.labels]))
-
-for _ in range(100):
-    world.tick()
-```
-
-Frames are ENU metres (x east, y north, z up); attachment offsets are x forward, y left, z up. The
-[tutorials](https://mkturkcan.github.io/valdrada/tutorials/) go from a first connection to a recorded dataset, with
-one script per step in [PythonAPI/examples/tutorials/](PythonAPI/examples/tutorials/). The full reference is in
-[docs/api/python_api.md](docs/api/python_api.md); the language-independent wire protocol is in
-[docs/api/protocol.md](docs/api/protocol.md).
-
-![RGB, semantic segmentation, instance segmentation with visible and amodal boxes, and depth for one step at W 120th St and Amsterdam Ave](docs/assets/figures/sensors.jpg)
-
-## Unreal Engine 5 client
-
-ValdradaUE is Valdrada with an Unreal Engine 5 renderer, packaged so that it runs without compiling anything. A
-launcher starts the headless core (the simulation and the Python API on port 2000) and the renderer connected to it;
-the Python code above runs against it unchanged.
-
-```bash
-curl -LO https://github.com/mkturkcan/valdrada/releases/download/v0.7.1/fetch_valdrada_ue.py
-python3 fetch_valdrada_ue.py --version 0.7.1   # downloads, checks and assembles the release for this system
-./ValdradaUE.sh                                # Windows: ValdradaUE.bat
-```
-
-The [guide](https://mkturkcan.github.io/valdrada/ue-client/) gives the requirements, the options and what the
-renderer serves so far; [building it from source](https://mkturkcan.github.io/valdrada/ue-client-build/) covers the
-engine, the city's content, cooking, chunking and publishing on Linux and Windows. The renderer is distributed under
-the Unreal Engine End User License Agreement; the repository's code stays MIT.
-Release 0.7.1 provides the Linux x86-64 build (35 files, 35.3 GB to download, 52.9 GB installed) with four graphics
-tiers (`--quality low`, `medium`, `high` or `cinematic`). The Windows x64 build is made from source as the build guide
-describes.
-
-## NVIDIA Omniverse client
-
-The same core and the same Python code also drive an NVIDIA Omniverse renderer (Isaac Sim 4.5, RTX real-time or path
-traced). The city is exported to OpenUSD and a headless Kit process attaches to the core as its renderer; RGB, semantic
-and instance segmentation with labels, depth, albedo and normal come back through the API calls shown above.
-
-**Coverage today.** The default scene, and the reference for the parity checks, is one block: 24 tiles of 512 m (about
-2.5 km × 2.5 km of Morningside Heights and Harlem, 5,845 buildings) with a low-detail skyline ring around it; a camera
-outside it sees only the ring. The whole city is exported too, 3,532 near tiles and 261 far tiles, as 149 district stages
-(each small enough for Kit's label limit by design) and a master stage `scene_full.usda` (open it with payloads unloaded):
-31,068 files, 10.1 GB, downloadable from Hugging Face (step 3). The streaming renderer that loads and unloads tiles
-around the cameras (`run_omniverse.py --stream --start-lat … --start-lon …`) is opt-in and newer than the block scene: on
-Kit (RTX 3090, 1280 × 720) it was driven twice around seven places in all five boroughs, 14 consecutive teleports with
-every capture drawn, pedestrians and an API vehicle drawn at every place, a fresh teleport taking minutes (120 to 215 s with
-actors, 65 to 75 s without). Static scenery has class labels only, and a cold start takes about 8 minutes; the numbers, the evidence and the limits are in
-[How the whole city loads in Omniverse](docs-vitepress/explanation/omniverse-streaming.md). City-wide building records
-(name, use, class, BIN, BBL) come from `tools/metadata/fetch_building_meta.py` (public dataset, 3,532 shards, no account).
-
-### Set up the Omniverse backend
+## Set up the core and the Omniverse renderer
 
 You need Linux x86-64, an NVIDIA RTX GPU (measured on a 24 GB RTX 3090) with driver 550 or newer, Docker with the
 NVIDIA Container Toolkit, Node.js 20 or newer, about 32 GB of RAM and about 25 GB of disk. Full guide:
@@ -168,13 +87,16 @@ docker compose -f tools/usd/omniverse/docker/docker-compose.yml build      # ima
 ```
 
 **2. Get the city for the core.** The core simulates traffic and pedestrians from the compiled tiles, models and
-textures (or compile them yourself, [BUILDING.md](BUILDING.md)):
+textures, read from `data/`:
 
 ```bash
 hf download mehmetkeremturkcan/valdrada --repo-type dataset --revision v0.7.1 \
     --include "Content/tiles/*" --include "Content/models/*" --include "Content/textures/*" --local-dir .cache/hf
-mv .cache/hf/Content/tiles .cache/hf/Content/models .cache/hf/Content/textures client/public/
+mv .cache/hf/Content/tiles .cache/hf/Content/models .cache/hf/Content/textures data/
 ```
+
+The rest of `data/` (`basis/`, `data/`, `fonts/`, `luts/`, `settings/`) is committed. What each bank is used for:
+[BUILDING.md](BUILDING.md).
 
 **3. Get the OpenUSD scene for the renderer** (`out/usd/`, 1,732 files, 1.49 GB). Two mirrors hold the same files,
 checked against the same `MANIFEST.json`; use either:
@@ -222,52 +144,103 @@ print(client.wait_for_renderer(timeout=900))     # returns once the Omniverse re
 
 To look at the scene in the Isaac Sim window instead: `bash tools/usd/omniverse/docker/run.sh`.
 
-- What matches the Unreal client and what does not: [status](docs-vitepress/explanation/omniverse-status-and-risks.md).
-- How the whole city loads in Omniverse (`--stream`), what was measured and the known limits:
-  [explanation](docs-vitepress/explanation/omniverse-streaming.md).
-- Building records from Python (name, use, class, BIN, BBL, year), the road graph with street names and a 2D map
-  image: [Python API reference](docs-vitepress/reference/python-api/), `World.get_buildings`, `Map.get_road_segments`,
-  `Map.render_2d`.
-- The Python package is `spatialtwin`; `import valdrada` still works as a deprecated alias.
+### Run the core alone
 
-## Coverage
+Map, actor, traffic, signal and building queries need no GPU and no renderer:
 
-![Every building of the five boroughs shaded by height, with the tile grid and the streaming radii around a camera in Harlem](docs/assets/figures/coverage.jpg)
-
-## Architecture and repository layout
-
-![Public records are compiled into binary tiles; the client streams, simulates and renders them inside the simulation server, which the Python API drives over TCP](docs/assets/figures/architecture.png)
-
-```
-client/            renderer, simulation and perception client (three.js, Vite)
-  src/                  engine, streaming, materials, traffic, pedestrians, perception, API bridge
-  tools/pipeline/       city compiler: NYC Open Data -> binary tiles
-  tools/ar34/export/    take export to OpenUSD; the Blender Cycles and Unreal Engine 5 renderers
-  src/lod/              the persistent skyline tier (?lod16=1)
-  tools/                asset builders (vehicles, trees, vegetation, materials, Central Park), tile probes and audits
-  public/               LUTs, fonts, data; tiles, models and textures are downloaded (BUILDING.md)
-src/                    building-generator library shared with the client (@nyc alias); index.html is its demo
-core/                   the simulation core shared by the client and the headless tools: streaming, fleet, takes
-server/                 simulation server (Electron): TCP API, content serving, release builder
-ue_client/              ValdradaUE: the Unreal Engine 5 renderer client (project, plugins) and its packaging and release scripts
-PythonAPI/              `spatialtwin` Python client (`valdrada` and `boundless` kept as import aliases), examples
-space/                  the Hugging Face Space: static server for the dataset's Content/
-tools/                  figures, web packaging, headless rendering, film recorder and render QA, perception export, asset build scripts
-  ue/                   the whole city in Unreal Engine 5: the city build, the material library, the cell actor plugin, render_take
-  cells/ lod/ core/     the cell baker and export, the far levels and backdrop, the take and actor tools
-docs/                   documentation site, API reference, wire protocol, rendering techniques, building typologies
+```bash
+node tools/core/serve.mjs --port 2000 --seed 1 --idle-fps 0
 ```
 
-## Gallery
+Sensors then answer `needs_renderer` by design; attach a renderer when a script asks for pixels.
 
-![Six frames from the simulator: Fifth Avenue, 125th Street, Times Square at night, Harlem brownstones, Williamsburg in the rain and Columbia's Low Library](docs/assets/figures/gallery.jpg)
+## Python API
 
-The figures in this README are generated by `tools/figures/` from renders of the simulator and from the compiled tiles;
-the architecture diagram is a draw.io file in `docs/assets/figures/src/`.
+```python
+import spatialtwin
+from spatialtwin import Location, Rotation, Transform
+
+client = spatialtwin.Client("127.0.0.1", 2000)
+world = client.get_world()
+world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
+
+# tiles stream around the spectator: place it, then wait for the area to load
+m = world.get_map()
+here = m.geolocation_to_location(40.80955, -73.95905)            # W 120th St & Amsterdam Ave
+world.get_spectator().set_transform(Transform(here + Location(-40, -40, 35), Rotation(pitch=-30, yaw=45)))
+world.wait_until_loaded()
+
+lib = world.get_blueprint_library()
+junction = m.get_junctions(center=here, radius=60)[0]
+taxi = world.spawn_actor(lib.find("vehicle.taxi2"), m.get_spawn_points(center=junction.location, radius=90)[0])
+taxi.set_autopilot(True, route=["straight", "right"])
+
+# instance segmentation with per-object labels (visible and amodal boxes, occlusion, 3D pose), behind the taxi
+bp = lib.find("sensor.camera.instance_segmentation")
+bp.set_attribute("amodal", 8)                    # amodal box and occlusion for the 8 largest objects
+cam = world.spawn_actor(bp, Transform(Location(-6.5, 0, 3.0), Rotation(pitch=-12)), attach_to=taxi)
+cam.listen(lambda image: print(image.frame, [(l.class_name, l.bbox, l.occlusion) for l in image.labels]))
+
+for _ in range(100):
+    world.tick()
+```
+
+Frames are ENU metres (x east, y north, z up); attachment offsets are x forward, y left, z up. The
+[tutorials](docs-vitepress/tutorials/index.md) go from a first connection to a recorded dataset, with one script per
+step in [PythonAPI/examples/tutorials/](PythonAPI/examples/tutorials/). The full reference is the
+[tutorials and Python API pages](docs-vitepress/reference/python-api/index.md); the language-independent wire protocol
+is in [docs-vitepress/reference/wire-protocol.md](docs-vitepress/reference/wire-protocol.md).
+
+![RGB, semantic segmentation, instance segmentation with visible and amodal boxes, and depth for one step at W 120th St and Amsterdam Ave](docs-vitepress/assets/figures/sensors.jpg)
+
+## Whole-city streaming in Omniverse
+
+The default scene is one block: 24 tiles of 512 m (about 2.5 km × 2.5 km of Morningside Heights and Harlem, 5,845
+buildings) with a low-detail skyline ring; a camera outside it sees only the ring. The whole city is exported too,
+3,532 near tiles and 261 far tiles, as 149 district stages and a master stage `scene_full.usda`, 31,068 files,
+10.1 GB (step 3 above).
+
+The streaming renderer that loads and unloads tiles around the cameras is opt-in
+(`run_omniverse.py --stream --start-lat … --start-lon …`) and newer than the block scene: on Kit (RTX 3090,
+1280 × 720) it was driven twice around seven places in all five boroughs, 14 consecutive teleports with every capture
+drawn, pedestrians and an API vehicle drawn at every place, a fresh teleport taking minutes (120 to 215 s with actors,
+65 to 75 s without). Static scenery has class labels only, and a cold start takes about 8 minutes. The numbers, the
+evidence and the limits are in [How the whole city loads in Omniverse](docs-vitepress/explanation/omniverse-streaming.md).
+
+- What the Omniverse backend does and does not serve: [The Omniverse renderer](docs-vitepress/features/omniverse-renderer.md).
+- Status and open risks, including the comparison with the removed Unreal client:
+  [status](docs-vitepress/explanation/omniverse-status-and-risks.md).
+- Design: [Why the Omniverse backend is built this way](docs-vitepress/explanation/omniverse-design.md).
+
+## Building metadata
+
+The tile record carries geometry and a 44-byte building record, not names, BINs or BBLs. A city-wide sidecar
+(`data/buildings_meta/`, one shard per tile) is joined to the compiled buildings by `(tile, index)`, and the core
+answers it without a renderer:
+
+```python
+import spatialtwin
+
+world = spatialtwin.Client("127.0.0.1", 2000).get_world()
+here = world.get_map().geolocation_to_location(40.8075, -73.9626)
+for b in world.get_buildings(near=here, radius=150, limit=5):
+    print(b.id, b.name, b.landuse, b.bldgclass, b.bin, b.bbl)
+print(world.get_building_at(here))               # the building under a point
+```
+
+Build or refresh the sidecar with `tools/metadata/fetch_building_meta.py` and
+`tools/metadata/build_building_meta.py` (3,532 shards, public dataset, no account); the fields, their coverage and
+their caveats are in [What we know about each building](docs-vitepress/data/building-metadata.md).
+
+## Data sources
+
+Every dataset, its ID and the tile, API or USD field it becomes is listed in
+[Data sources and provenance](docs-vitepress/data/sources.md); the compiled city and the runtime banks are described
+in [BUILDING.md](BUILDING.md). Nothing about the city is drawn from an unrecorded source.
 
 ## Licensing
 
-- **Code:** MIT ([LICENSE](LICENSE)).
+- **Code:** MIT ([LICENSE](LICENSE)); the project derives from the upstream Valdrada by Mehmet Kerem Turkcan.
 - **Documentation and figures:** CC BY 4.0.
 - **Compiled city:** ODbL 1.0, because it contains data derived from OpenStreetMap. Images and labels rendered from it
   may be used under any terms with the attribution "© OpenStreetMap contributors".
@@ -276,16 +249,14 @@ the architecture diagram is a draw.io file in `docs/assets/figures/src/`.
   vehicles and the street trees are original models (CC BY 4.0); two vehicle bodies, the Angel of the Waters and the
   Statue of Liberty derive from CC BY 4.0 scans and models credited in ACKNOWLEDGEMENTS.md.
 - **Textures and skies:** CC0, from Poly Haven and ambientCG. **Typefaces:** SIL OFL 1.1 and Apache 2.0.
-- **Unreal Engine 5 client:** the source in `ue_client/` is MIT; the packaged renderer is built with Unreal Engine and
-  distributed in object code under the Unreal Engine End User License Agreement.
 
 The photoreal pedestrians contain components created with Epic Games' MetaHuman. The MetaHuman licence does not allow
 using MetaHuman characters to build or enhance a database or to train or test AI models. For datasets, training and
-evaluation, start the server with `--pedestrians procedural`, which uses the built-in procedural pedestrians instead.
+evaluation, start the renderer with `--pedestrians procedural`, which uses the built-in procedural pedestrians instead.
 
 [LICENSING.md](LICENSING.md) gives the licence of every component, including the MetaHuman notice.
 [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md) lists the required attributions, and
-[client/DATA_SOURCES.md](client/DATA_SOURCES.md) documents every source dataset.
+[Licensing and data](docs-vitepress/data/licensing.md) states the same terms for the documentation site.
 
 ## Citation
 

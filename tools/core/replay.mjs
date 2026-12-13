@@ -1,18 +1,18 @@
-// A recorded take through the Unreal renderer client (ue_client/ValdradaUE), with no simulation: this process speaks
-// the core's side of valdrada.render/0 (docs/specs/render-protocol.md) and, frame by frame, sends the take's camera
-// (harvest/cam_<shot>.json: three's column-major matrixWorld, vertical fov), the take's actors (tracks.atrk, one ATRK
-// frame block each) and the streaming manager's load set round the camera, waits until the load set is in, requests one
-// RGB capture and writes it as frame_NNNNN.jpg. The client keeps the city loaded between frames, so a shot costs its
-// frames and the client's start, nothing per shot.
+// A recorded take through a renderer client (the Omniverse renderer, or any client of valdrada.render/0), with no
+// simulation: this process speaks the core's side of valdrada.render/0 (docs-vitepress/specs/render-protocol.md) and, frame by
+// frame, sends the take's camera (harvest/cam_<shot>.json: three's column-major matrixWorld, vertical fov), the take's
+// actors (tracks.atrk, one ATRK frame block each) and the streaming manager's load set round the camera, waits until
+// the load set is in, requests one RGB capture and writes it as frame_NNNNN.jpg. The client keeps the city loaded
+// between frames, so a shot costs its frames, nothing per shot. The renderer client is started by hand and attached to
+// --port.
 //
-//   node tools/core/replay.mjs --shot lfBroadway125 --frames 0-299 --pci 61 --out <dir>
+//   node tools/core/replay.mjs --shot lfBroadway125 --frames 0-299 --takes <takes dir> --out <dir>
 //        [--mode lumen|pathtrace] [--spp 4] [--warm 1] [--res 2560x1440] [--time golden] [--tier cinematic]
-//        [--walkers] [--port 2410] [--attach] [--quality 95] [--pipeline 1] [--preset-light] [--sun-k 1] [--atmo '{...}'] [--fog] [--fog-density 0.0025] [--fog-radius 350] [--denoiser cpu|rdg]
-//        [--no-burst] [--sky-once] [--no-denoise] [--oidn high|balanced|fast] [--depth] [--temporal 0.7] [--ev 0] [--loadset <file> | --stream] [--reach 5000] [--nne fast|balanced|high] [--exec "cmd;cmd"]
+//        [--walkers] [--port 2410] [--quality 95] [--pipeline 1] [--preset-light] [--sun-k 1] [--atmo '{...}'] [--fog] [--fog-density 0.0025] [--fog-radius 350]
+//        [--no-burst] [--sky-once] [--no-denoise] [--oidn high|balanced|fast] [--depth] [--temporal 0.7] [--ev 0] [--loadset <file> | --stream] [--pci 61]
 //
-// --pci: the GPU's bus id (nvidia-smi), the client pinned to it (DRI_PRIME and -graphicsadapter=0); --attach: wait for a
-// client started by hand instead of starting one. Walkers are left out unless --walkers (the client draws them as
-// capsules). Writes timing.jsonl (one line a frame) and summary.json beside the frames.
+// --pci: the GPU's bus id (nvidia-smi) the outside denoiser runs on. Walkers are left out unless --walkers. Writes
+// timing.jsonl (one line a frame) and summary.json beside the frames.
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { readTracks, frameBlock } from '../../core/tracks/format.mjs';
 import { StreamManager, normalizeLod, normalizeCells, normalizeLandmarks, tierParams } from '../../core/streaming/stream.mjs';
-import { KIND24 } from '../../client/src/sim/fleet24.js';
+import { KIND24 } from '../../sim/sim/fleet24.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argv = process.argv.slice(2);
@@ -34,9 +34,9 @@ const [F0, F1] = String(opt('frames', '0-29')).split('-').map(Number);
 const PCI = opt('pci', '61'), PORT = Number(opt('port', '2410')), OUT = path.resolve(opt('out', `/data0/projectnyc_aux/dev/v2/speed/replay/${SHOT}`));
 const MODE = opt('mode', 'lumen'), SPP = Number(opt('spp', '4')), WARM = opt('warm'), TIME = opt('time', 'golden'), TIER = opt('tier', 'cinematic');
 const [W, H] = String(opt('res', '2560x1440')).split('x').map(Number);
-const QUALITY = Number(opt('quality', '95')), WALKERS = flag('walkers'), ATTACH = flag('attach');
-// --oidn [high|balanced|fast]: the path-traced frames denoised outside Unreal (tools/core/oidn_worker.py, Open Image
-// Denoise on this GPU through CUDA) from the noisy image and its albedo and normal guides; Unreal's denoiser off
+const QUALITY = Number(opt('quality', '95')), WALKERS = flag('walkers');
+// --oidn [high|balanced|fast]: the path-traced frames denoised outside the renderer (tools/core/oidn_worker.py, Open Image
+// Denoise on this GPU through CUDA) from the noisy image and its albedo and normal guides; the renderer's denoiser off
 const OIDN = flag('oidn') ? (opt('oidn') || 'high') : null;
 // --depth: each frame's planar depth too, as _depth/depth_NNNN.png (16 bit, log2 encoded: d = 2^(v / 65535 x 18 - 2) m,
 // the encoding dev/v2/fp18/reproj.py reads for the reprojected flicker measure)
@@ -86,8 +86,7 @@ const kinds = hd.vehicleKinds.map((k) => ({ ...k, base: KIND24[k.kind]?.base || 
 const kindIx = new Map(kinds.map((k, i) => [k.kind, i]));
 const parked = (hd.parked || []).map((p) => ({ ...p, type: 'parked', kind_index: kindIx.get(p.kind) ?? 65535 }));
 const signals = (hd.signals?.list || []).map((s, i) => ({ id: 3000000 + i, ...s }));
-// the take's own light from its harvest (as client/tools/ar34/export/ue_light.py builds the trailer's rig with the
-// physical light table and the cinematic preset): the sun's direction, intensity (the page's directional lights summed)
+// the take's own light from its harvest (the physical light table tools/core/phys_light.json and the cinematic preset): the sun's direction, intensity (the page's directional lights summed)
 // and colour (half the page's warmth over the atmosphere's), the film's exposure (phys_light.json for the time of day)
 // and the page's grade with the preset's vignette and grain, the aerial perspective from 6 km
 const pyjson = (t) => (typeof t === 'string' ? JSON.parse(t.replace(/'/g, '"').replace(/\bTrue\b/g, 'true').replace(/\bFalse\b/g, 'false').replace(/\bNone\b/g, 'null')) : t);
@@ -96,7 +95,7 @@ function takeLook() {
   try {
     const ls = JSON.parse(fs.readFileSync(path.join(H, 'light_static.json'), 'utf8'));
     const lj = JSON.parse(fs.readFileSync(path.join(H, 'lights.json'), 'utf8'));
-    const phys = JSON.parse(fs.readFileSync(path.join(ROOT, 'client/tools/ar34/export/phys_light.json'), 'utf8'));
+    const phys = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/core/phys_light.json'), 'utf8'));
     const sun = pyjson(ls.sun), g = pyjson(ls.grade) || {};
     const d = [sun.pos[0] - sun.target[0], sun.pos[1] - sun.target[1], sun.pos[2] - sun.target[2]], n = Math.hypot(...d);
     const dirs = (lj.lights || []).filter((l) => l.type === 'DirectionalLight' && l.visible !== false);
@@ -118,12 +117,7 @@ function takeLook() {
     };
   } catch (e) { log(`no take light (${e.message}): the time of day's preset`); return {}; }
 }
-function classes() {
-  const src = fs.readFileSync(path.join(ROOT, 'client/src/perception/segRender.js'), 'utf8');
-  const i = src.indexOf('const CLASS_ROWS = ['), j = src.indexOf('];', i);
-  return [...src.slice(i, j).matchAll(/\[\s*(\d+)\s*,\s*'([^']+)'\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([01])\s*\]/g)]
-    .map((m) => ({ id: +m[1], name: m[2], rgb: [+m[3], +m[4], +m[5]], isthing: m[6] === '1' }));
-}
+const classes = () => readJSON(path.join(ROOT, 'tools/usd/omniverse/semantic_classes.json'));
 // a camera row as the renderer's frame: position, quaternion, vertical fov
 const mtx = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
 function camAt(f) {
@@ -135,12 +129,12 @@ function camAt(f) {
 // ---------------------------------------------------------------- load sets round the camera
 const readJSON = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 const lodIdx = readJSON(path.join(CELLCACHE, 'lod16/index.json'));
-const tiers = readJSON(path.join(ROOT, 'client/public/data/tiers.json')).tiers || {};
+const tiers = readJSON(path.join(ROOT, 'data/data/tiers.json')).tiers || {};
 const lod = normalizeLod(lodIdx);
 const sm = new StreamManager({ lod, cells: normalizeCells(readJSON(path.join(CELLCACHE, 'index.json'))), landmarks: normalizeLandmarks(lodIdx),
   tier: tierParams(tiers[TIER] ? { name: TIER, ...tiers[TIER] } : null, TIER), finest: Math.max(3, Math.min(...lod.chunks.map((c) => c.level))) });
 let loadKey = '', loadSeq = 0;
-// the take's load set (tools/core/loadsets.mjs, <take>/loadset.json), what Movie Render Queue's takes draw: each frame's
+// the take's load set (<take>/loadset.json): each frame's
 // chunks, fading chunks and cells, with the persistent L6 chunks (the whole city's far ring, the bridges' blocks among
 // them) always; --loadset <file> names another, --stream uses this process's own manager instead (the frame's view only:
 // it left out persistent L6 chunks, the George Washington Bridge's among them, and some far L4 and L5 chunks)
@@ -148,31 +142,10 @@ const LSFILE = flag('stream') ? null : (opt('loadset') || path.join(TAKES, SHOT,
 const LS = LSFILE && fs.existsSync(LSFILE) ? readJSON(LSFILE) : null;
 const lsFrames = new Map((LS?.frames || []).map((x) => [Number(x.f), x]));
 const lsPersistent = LS?.persistent?.chunks || [];
-// --reach <m>: every city block within this distance of the lens is near (its block level and cells drawn whole), as the
-// takes' worlds hold them (tools/ue/render_take.py UE_NEAR_M, 5 km, city_build.city_cut): an aerial then draws whole
-// blocks to its horizon where the load set's cells stop at the streaming radius (one cell of each such block is added)
-const REACH = Number(opt('reach', '0'));
-const cityIdx = REACH > 0 ? readJSON(path.join(ROOT, 'ue_client/ValdradaUE/Data/city.json')) : null;
-const blockCell = new Map();
-if (cityIdx) for (const k of Object.keys(cityIdx.cells)) {
-  const [cx, cz] = k.split('_').map(Number), b = `${Math.floor(cx / 8)}_${Math.floor(cz / 8)}`;
-  if (cityIdx.city_blocks[b] && !blockCell.has(b)) blockCell.set(b, k);
-}
-function reachCells(cam) {
-  if (!cityIdx) return [];
-  const B = cityIdx.block || 1024, out = [];
-  for (const [b, k] of blockCell) {
-    const [bx, bz] = b.split('_').map(Number);
-    const dx = Math.max(0, bx * B - cam.pos[0], cam.pos[0] - (bx + 1) * B), dz = Math.max(0, bz * B - cam.pos[2], cam.pos[2] - (bz + 1) * B);
-    if (Math.hypot(dx, dz) < REACH) out.push(k);
-  }
-  return out;
-}
 function loadFor(f, cam, dt) {
   const e = lsFrames.get(f);
   if (e) {
     const chunks = [...new Set([...(e.chunks || []), ...lsPersistent])];
-    if (REACH > 0) e.cells = [...new Set([...(e.cells || []), ...reachCells(cam)])];
     const fading = (e.fading || []).map((x) => (Array.isArray(x) ? x : [x, 1, 0]));
     const key = JSON.stringify([e.cells, chunks, fading.filter((x) => x[1] >= 0.5).map((x) => x[0])]);
     if (key === loadKey) return null;
@@ -188,7 +161,7 @@ function loadFor(f, cam, dt) {
   return { event: 'render.load', frame: f, seq: ++loadSeq, centre: cam.pos, tier: TIER, cells: out.cells.baked, cells_missing: out.cells.missing, chunks, fading, landmarks: out.landmarks };
 }
 
-// ---------------------------------------------------------------- the link (docs/api/protocol.md framing)
+// ---------------------------------------------------------------- the link (docs-vitepress/reference/wire-protocol.md framing)
 let sock = null, openMsg = null;
 // incoming bytes as a list of chunks, joined only once a whole frame is there (a 14.7 MB image arrives in hundreds of
 // chunks; joining at every chunk copied it quadratically)
@@ -255,33 +228,10 @@ const wait = (key, ms) => new Promise((res, rej) => {
   setTimeout(() => { if (waiting.has(key)) { waiting.delete(key); rej(new Error(`${key}: no answer in ${ms / 1000} s`)); } }, ms);
 });
 
-// ---------------------------------------------------------------- the client
-let child = null;
-function startClient() {
-  const logf = path.join(OUT, 'client.log');
-  const extra = opt('denoiser') ? [`-ValdradaDenoiser=${opt('denoiser')}`] : [];
-  // --nne: the model Unreal's denoiser runs (NNEDenoiser.Asset; without it the project's, Open Image Denoise's
-  // balanced model with alpha, which denoises the alpha in a second pass)
-  const NNE = { fast: 1, balanced: 2, high: 3 }[opt('nne')];
-  // --exec "<console command>;...": console commands for the client after its start, "name=value" for "name value"
-  // (cvars: the path tracer's sampler and seed)
-  const cmds = [...(NNE ? [`NNEDenoiser.Asset ${NNE}`] : []), ...(opt('exec') ? opt('exec').split(';').map((c) => c.trim().replace('=', ' ')).filter(Boolean) : [])];
-  if (cmds.length) extra.push(`-ExecCmds=${cmds.join(',')}`);
-  child = spawn('bash', [path.join(ROOT, 'ue_client/ValdradaUE/Tools/run_client.sh'), logf, '-ValdradaNoView', `-ValdradaTier=${TIER}`, ...extra],
-    { env: { ...process.env, PORT: String(PORT), GPU_PCI: PCI, RES: '1280x720' }, stdio: 'ignore' });
-  child.on('exit', (c) => log(`client exited (${c})`));
-  log(`client starting on PCI ${PCI} (pid ${child.pid}, log ${logf})`);
-}
-function stopClient() {
-  if (!child || child.exitCode !== null) return Promise.resolve();
-  return new Promise((res) => { child.once('exit', res); child.kill('SIGTERM'); setTimeout(() => { try { child.kill('SIGKILL'); } catch { /* */ } res(); }, 15000).unref(); });
-}
-
 // ---------------------------------------------------------------- run
 await new Promise((res) => server.listen(PORT, '127.0.0.1', res));
 log(`listening on 127.0.0.1:${PORT}`);
 const hello = new Promise((res) => { onHello = res; });
-if (!ATTACH) startClient();
 const h = await hello;
 const cam0 = camAt(F0);
 const load0 = loadFor(F0, cam0, 0);
@@ -396,15 +346,14 @@ timing.end();
 const tEnd = secs(), n = last - F0 + 1;
 const rows = fs.readFileSync(path.join(OUT, 'timing.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 const steady = rows.slice(1).map((r) => r.frame_s);
-const sum = { shot: SHOT, frames: [F0, last], pipeline: PIPE, warm: WARM, denoise: !flag('no-denoise'), mode: MODE, spp: MODE === 'pathtrace' ? SPP : null, res: [W, H], pci: PCI, attach: ATTACH, hello_s: tHello, first_frame_s: tFirst,
+const sum = { shot: SHOT, frames: [F0, last], pipeline: PIPE, warm: WARM, denoise: !flag('no-denoise'), mode: MODE, spp: MODE === 'pathtrace' ? SPP : null, res: [W, H], pci: PCI, hello_s: tHello, first_frame_s: tFirst,
   total_s: tEnd, frame_s_mean: steady.length ? +(steady.reduce((a, b) => a + b, 0) / steady.length).toFixed(3) : null,
   frame_s_median: steady.length ? steady.slice().sort((a, b) => a - b)[Math.floor(steady.length / 2)] : null, load_wait_s: +loadWaitS.toFixed(2), loads: loadSeq,
-  oidn: OIDN, temporal: TEMPORAL, ev: Number(opt('ev', '0')), nne: opt('nne'), exec: opt('exec'), worker_ms_mean: workerDone.length ? Object.fromEntries(['unpack_ms', 'denoise_ms', 'temporal_ms', 'jpeg_ms'].map((k) => [k, +(workerDone.reduce((a, w) => a + w[k], 0) / workerDone.length).toFixed(1)])) : null,
+  oidn: OIDN, temporal: TEMPORAL, ev: Number(opt('ev', '0')), worker_ms_mean: workerDone.length ? Object.fromEntries(['unpack_ms', 'denoise_ms', 'temporal_ms', 'jpeg_ms'].map((k) => [k, +(workerDone.reduce((a, w) => a + w[k], 0) / workerDone.length).toFixed(1)])) : null,
   encode_ms_mean: encodeMs.length ? +(encodeMs.reduce((a, b) => a + b, 0) / encodeMs.length).toFixed(1) : null,
   renderer_ms_mean: (() => { const k = ['render_ms', 'readback_ms', 'convert_ms', 'total_ms'], o = {}; for (const x of k) { const v = rows.slice(1).map((r) => r.renderer?.[x]).filter((v) => v != null); if (v.length) o[x] = +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(1); } return o; })(),
   projected_2700_frames_3gpus_s: steady.length ? +((tFirst ?? 0) + (2700 / 3) * (steady.reduce((a, b) => a + b, 0) / steady.length)).toFixed(0) : null };
 fs.writeFileSync(path.join(OUT, 'summary.json'), JSON.stringify(sum, null, 1));
 log('done', JSON.stringify(sum));
-if (!ATTACH) await stopClient();
 server.close();
 process.exit(process.exitCode || 0);

@@ -164,8 +164,8 @@ within 1.4 m of the start; `get_junctions(here, 60)[0].names` is `['AMSTERDAM AV
 `get_junctions` lists has at least three segment ends in the graph and 718 of the 759 segments form one connected network
 through shared nodes and junctions. A bridge deck is a segment, with its name (`BROADWAY BRG`).
 
-`map.get_road_segments` is answered by the core, like the building queries: against the browser/Electron backend, whose `bridge.js` has no
-handler for it, the call fails with `unknown_method`. `road_name` and `names` come from `bridge.js` and are filled on every backend.
+`map.get_road_segments` is answered by the core, like the building queries: no renderer is involved. `road_name` and
+`names` come from `bridge.js` and are filled from the loaded tiles.
 
 ## 2D map
 
@@ -208,7 +208,7 @@ labels; 1.0 s for a 2000 m window), measured from the call to the returned image
 
 What each building is: its name, PLUTO class, plain-words use, BIN, BBL, address and year, with the footprint centroid and
 box in the API's ENU world frame. The calls live on `spatialtwin.World`, not on `Map`, and answer from the sidecar
-`client/public/data/buildings_meta/` (an `index.json` and one shard per compiled tile): **no renderer and no sensor is
+`data/data/buildings_meta/` (an `index.json` and one shard per compiled tile): **no renderer and no sensor is
 needed**. The core reads the index at session start and a tile's shard the first time a query reaches that tile. They cover
 every compiled tile of the city. A query reaches the tiles it names (`tile`, an id), the tiles around its `near` point or
 `get_building_at` location, and otherwise only the tiles the core has loaded (the streamer's near ring round the
@@ -293,31 +293,30 @@ A `list` of `Building`, returned by `get_buildings`.
 
 ### Backends and errors
 
-The core answers these calls itself, so they work on a core with **no renderer** attached and with either renderer
-attached: the **UE5** and **Omniverse** backends both talk to the core. The browser/Electron backend answers `world.*`
-and `map.*` from `bridge.js`, which has no building handler: there the call fails with `unknown_method`.
+The core answers these calls itself, so they work on a core with **no renderer** attached and with the Omniverse
+renderer attached.
 
 | Code or exception | Raised by | Meaning |
 |---|---|---|
 | `ValueError` | `get_buildings` | `radius` given without `near`, or a non-finite coordinate in `near` or `location`; raised locally |
 | `ValueError` | `BuildingList.filter` | The pattern is empty or longer than 128 characters |
 | `bad_request` | any building call, via `SpatialTwinError` | a query that reaches more than 64 tiles (a huge `radius`; the message names the cap); an unknown parameter; an empty list or an empty or over-long pattern; a wrong type (`limit` a `bool`, float or string, or below 1; `footprint` not a boolean); a negative or non-numeric `radius`; `radius` without a centre; `id` and `ids` together; an `id` that is not `<tile>:<index>` (`World.get_building("nope")`); a `bin` or `bbl` that is not digits; a point that is not `{x, y}` |
-| `no_building_metadata` | any building call | `client/public/data/buildings_meta/index.json`, or the shard of a tile the call names (or holds the `near` point), is not installed; the message names the file. A fresh clone has the 24 Harlem block shards: `tools/metadata/fetch_building_meta.py` downloads the rest ([Get the whole city](/data/building-metadata#get-the-whole-city)), `build_building_meta.py` builds them. a tile that is only reached through its buildings' box, or loaded but not named, is skipped and listed in `missing` (Python: a `UserWarning`) |
-| `unknown_method` | any building call | The server is the browser/Electron backend |
+| `no_building_metadata` | any building call | `data/data/buildings_meta/index.json`, or the shard of a tile the call names (or holds the `near` point), is not installed; the message names the file. A fresh clone has the 24 Harlem block shards: `tools/metadata/fetch_building_meta.py` downloads the rest ([Get the whole city](/data/building-metadata#get-the-whole-city)), `build_building_meta.py` builds them. a tile that is only reached through its buildings' box, or loaded but not named, is skipped and listed in `missing` (Python: a `UserWarning`) |
+| `unknown_method` | any building call | The server is not a Valdrada core (no building handler) |
 | `TimeoutError` | any call | No answer within the client timeout |
 
-## Backend coverage
+## Renderer coverage
 
-Every `Map` call except the core-only ones below is `SERVED` by the shared `bridge.js` on all three backends. What differs is the loaded extent:
-the **browser** queries the page streamer's ring; **UE5** queries its streamed 1 km blocks, cells and far chunks;
-**Omniverse** queries the core's ring; its default scene is a static 24-tile Harlem block plus a fixed far ring, and with the opt-in `--stream` it is the whole city. Map queries follow the
-page/core streamer, not the renderer's stage — in the default scene a camera outside the Omniverse block sees only the far ring.
+Every `Map` call is `SERVED` by the shared `bridge.js` in the core. What differs with a renderer attached is the loaded
+extent: **Omniverse** queries the core's ring; its default scene is a static 24-tile Harlem block plus a fixed far ring,
+and with the opt-in `--stream` it is the whole city. Map queries follow the core streamer, not the renderer's stage — in
+the default scene a camera outside the Omniverse block sees only the far ring.
 
-The [building queries](#buildings) are not `Map` calls and are not in `bridge.js`: the headless core answers them on the
-UE5 and Omniverse backends, the browser backend does not. The same holds for `Map.get_road_segments`, `get_topology`, `get_street`,
-`get_street_names` (the request `map.get_road_segments`) and `render_2d`, which is built on it and on the building queries: all five need the
-core and fail with `unknown_method` on the browser/Electron backend. `road_name`, `Junction.names` and `JunctionArm.road_name` come from
-`bridge.js` and are filled everywhere.
+The [building queries](#buildings) are not `Map` calls and are not in `bridge.js`: the core answers them from the
+sidecar, with no renderer. The same holds for `Map.get_road_segments`, `get_topology`, `get_street`, `get_street_names`
+(the request `map.get_road_segments`) and `render_2d`, which is built on it and on the building queries: all five need
+the core and no renderer. `road_name`, `Junction.names` and `JunctionArm.road_name` come from `bridge.js` and are filled
+from the loaded tiles.
 
 ## Errors
 
@@ -328,4 +327,4 @@ core and fail with `unknown_method` on the browser/Electron backend. `road_name`
 | `ValueError` | Any call with a coordinate | A non-finite float, raised locally before anything is sent |
 | `TimeoutError` | Any call | No answer within the client timeout |
 
-See [Errors](/reference/errors) and [API behaviour per backend](/reference/api-per-backend#map-and-content).
+See [Errors](/reference/errors) and [API on the core and the Omniverse renderer](/reference/api-per-backend#what-needs-a-renderer).

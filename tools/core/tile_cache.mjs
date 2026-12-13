@@ -13,7 +13,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const out = path.resolve(process.argv[2]);
-const TD = process.env.VALDRADA_TILES || path.join(ROOT, 'client', 'public', 'tiles');
+const TD = process.env.VALDRADA_TILES || path.join(ROOT, 'data', 'tiles');
 const MAN = JSON.parse(fs.readFileSync(path.join(TD, 'manifest.json'), 'utf8'));
 
 if (process.env.TILE_CACHE_WORKER) {

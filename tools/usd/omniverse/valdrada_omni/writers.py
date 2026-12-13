@@ -6,7 +6,7 @@ spike S3 (tools/usd/omniverse/spikes/s3_report.md) measured that plain USD write
 Kit, and the only crash-free fast path is direct USDRT/Fabric attribute Sets (`FabricWriter`, section 9.6 of the report).
 `UsdWriter` remains the plain-USD writer the host check uses; `FabricWriter` is the Kit path.
 
-Frames and units, fixed by out/usd/vehicles/README.md and docs/specs/actor-tracks.md:
+Frames and units, fixed by out/usd/vehicles/README.md and docs-vitepress/specs/actor-tracks.md:
 
 * Positions are metres in the tile frame: x east, y up, z south, footprint origin on the ground.
 * Quaternions are (x, y, z, w) in the tile frame; the prototype model faces +z with its left at +x, so a record's
@@ -48,7 +48,7 @@ LAMP_ROLES = ("Head", "Tail", "BlinkerFL", "BlinkerFR", "BlinkerRL", "BlinkerRR"
               "SirenRed", "SirenBlue", "Reverse", "Other")
 
 # Internal phase bits the pool's clock adds on top of the ATRK lamp byte: the byte has one siren bit, so the pool
-# selects the red or the blue shell (client/src/sim/fleet24.js alternates them at 2.3 Hz).
+# selects the red or the blue shell (sim/sim/fleet24.js alternates them at 2.3 Hz).
 LAMP_SIREN_RED = 1 << 6
 LAMP_SIREN_BLUE = 1 << 7
 
@@ -65,7 +65,7 @@ _LAMP_ON = {
 }
 
 OFF_SCALE = 0.04                 # a lamp that is off: its own colour, 4 % emissive
-# Emissive levels relative to the prototype's own lamp colour, from client/src/sim/fleet24.js: head 7.0, brake 6.0,
+# Emissive levels relative to the prototype's own lamp colour, from sim/sim/fleet24.js: head 7.0, brake 6.0,
 # tail 1.6, blinkers 6.0 (1.5 Hz), sirens 9.0 (2.3 Hz, alternating). The prototype's lamp colour is its shell colour
 # and the material reads displayColor as emissive, so scaling the colour scales the emission.
 _LAMP_LEVEL = {"Head": 7.0 / 6.0, "BlinkerFL": 1.0, "BlinkerFR": 1.0, "BlinkerRL": 1.0, "BlinkerRR": 1.0,

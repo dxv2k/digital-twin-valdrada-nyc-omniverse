@@ -1,1 +1,0 @@
---8<-- "docs/specs/omniverse-renderer-proposal.md"

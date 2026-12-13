@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish the building-metadata shards (`client/public/data/buildings_meta/`) to the public Hugging Face dataset repo.
+"""Publish the building-metadata shards (`data/data/buildings_meta/`) to the public Hugging Face dataset repo.
 
     python3 tools/metadata/push_building_meta.py --dry-run     # pack into the stage folder, write MANIFEST.json, no network
     HF_TOKEN=... uv run --with "huggingface_hub>=1,<2" python tools/metadata/push_building_meta.py [--tag v1]
@@ -28,7 +28,7 @@ DEFAULT_STAGE = bp.REPO_ROOT / "out" / "cache" / "building_meta_pack"
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", default=bp.DEFAULT_REPO, help=f"dataset repo id (default {bp.DEFAULT_REPO})")
-    ap.add_argument("--src", type=Path, default=bp.DEFAULT_DIR, help="shard folder (default client/public/data/buildings_meta)")
+    ap.add_argument("--src", type=Path, default=bp.DEFAULT_DIR, help="shard folder (default data/data/buildings_meta)")
     ap.add_argument("--stage", type=Path, default=DEFAULT_STAGE, help="where the archives are written (default out/cache/building_meta_pack)")
     ap.add_argument("--tag", help="tag the uploaded revision (consumers pin it with fetch_building_meta.py --revision)")
     ap.add_argument("--dry-run", action="store_true", help="pack and write MANIFEST.json; no network")

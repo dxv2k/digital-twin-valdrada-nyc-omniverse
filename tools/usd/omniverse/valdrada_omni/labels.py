@@ -12,7 +12,7 @@ path Replicator reports and the ``valdrada:key`` authored on the actor pool root
     * the plane is encoded with ``protocol.code_for_id`` (id * 3,635,641 mod 2^24), never with the raw label id.
 
 Label ids are allocated sequentially in first-seen order and kept for the session by key, as the reference
-`client/src/perception/segRender.js` and `instance-codes.md` specify. The key is the pool's own
+`sim/perception/segRender.js` and `instance-codes.md` specify. The key is the pool's own
 ``veh:<kind>:api<id>`` / ``ped:api<id>`` (API actors) or ``veh:<kind>:<id>`` / ``ped:<id>`` (the core's own actors);
 the hub's `labelsOut` parses the api suffix into the Python API's ``ObjectLabel.actor_id``.
 

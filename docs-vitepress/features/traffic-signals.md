@@ -5,6 +5,12 @@ kind: feature
 
 # Traffic signals
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 Traffic signals are the city's signalized junctions and the 40-second phase clock every one of them shares. The core
 computes the phase from `traffic.time`, hands each renderer one state byte per signalized junction and answers a
 heading-based query for scripts. Signal heads themselves are static tile geometry: the animation of their lenses is a

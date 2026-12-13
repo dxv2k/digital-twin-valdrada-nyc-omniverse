@@ -105,7 +105,7 @@ class FakeServer:
                     out = {"result": self.info}
                 elif method == "sensor.listen":
                     out = {"error": {"code": "needs_renderer", "message": "sensor 1: sensor data needs a renderer client; this server "
-                                     "is the headless core (simulation, no pixels). See docs/specs/render-protocol.md"}}
+                                     "is the headless core (simulation, no pixels). See docs-vitepress/specs/render-protocol.md"}}
                 else:
                     out = {"result": {}}
                 body = json.dumps({"id": msg["id"], **out}).encode()
@@ -151,7 +151,7 @@ class FakeServerTest(unittest.TestCase):
             client.wait_for_renderer(timeout=60.0, name="omniverse")
         self.assertLess(time.time() - started, 5.0)
         self.assertEqual(ctx.exception.code, "needs_renderer")
-        self.assertIn("Valdrada.exe", str(ctx.exception))
+        self.assertIn("built-in renderer", str(ctx.exception))
         self.assertIn("'omniverse'", str(ctx.exception))
         info = client.wait_for_renderer(timeout=5.0)                       # without a name it is attached at once
         self.assertEqual((info.name, info.attached, info.gpu), ("builtin", True, "Fake GPU"))
@@ -187,7 +187,6 @@ class FakeServerTest(unittest.TestCase):
             text = str(ctx.exception)
             self.assertIn(f"No renderer is attached to the core at 127.0.0.1:{fake.port}.", text)
             self.assertIn(f"run_omniverse.py --attach --port {fake.port}", text)
-            self.assertIn(f"ValdradaUE.sh --renderer-only --core-host 127.0.0.1 --port {fake.port}", text)
             self.assertNotIn(str(other.port), text)
             with self.assertRaises(spatialtwin.SpatialTwinError) as ctx:
                 client.wait_for_renderer(timeout=1.0)
@@ -198,9 +197,7 @@ class FakeServerTest(unittest.TestCase):
         from spatialtwin.transport import no_renderer_help
         text = no_renderer_help("10.0.0.5", 2001)
         self.assertIn("core at 10.0.0.5:2001", text)
-        self.assertIn("ValdradaUE.sh --renderer-only --core-host 10.0.0.5 --port 2001", text)
         self.assertIn("on 10.0.0.5 itself", text)                          # the Omniverse launcher attaches to a local core only
-        self.assertIn("Valdrada.exe", text)
 
     def test_no_connection_error_names_every_way_to_start_a_server(self):
         port = _free_port()
@@ -208,8 +205,7 @@ class FakeServerTest(unittest.TestCase):
             spatialtwin.Client("127.0.0.1", port, timeout=1.0)
         text = str(ctx.exception)
         self.assertIn(f"run_omniverse.py --port {port}", text)
-        self.assertIn(f"ValdradaUE.sh --port {port}", text)
-        self.assertIn(f"Valdrada.exe --port {port}", text)
+        self.assertIn(f"node tools/core/serve.mjs --port {port}", text)
 
     def test_an_error_without_a_connection_is_left_as_it_is(self):
         err = spatialtwin.SpatialTwinError("needs_renderer", "no renderer is attached")
@@ -284,8 +280,6 @@ class RendererWaitTest(unittest.TestCase):
         text = str(e)
         self.assertIn(f"no renderer attached to 127.0.0.1:{self.port} within 2 s", text)
         self.assertIn(f"tools/usd/omniverse/run_omniverse.py --attach --port {self.port}", text)
-        self.assertIn(f"ValdradaUE.sh --renderer-only --core-host 127.0.0.1 --port {self.port}", text)
-        self.assertIn("Valdrada.exe", text)
         self.assertIn("wait_for_renderer", text)
 
     def test_wait_with_a_name_says_which_one(self):

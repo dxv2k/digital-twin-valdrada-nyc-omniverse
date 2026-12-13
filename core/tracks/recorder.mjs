@@ -3,8 +3,8 @@
 // the page's renderer derives from motion (sim/fleet24.js installFleet24: wheel spin, steering, brake, blinkers, the
 // articulated bus's bend, the lamp mask), mirrored here per actor so every renderer draws the same lamps.
 import * as THREE from 'three';
-import { KIND24, R1D_FLEET_FNS } from '../../client/src/sim/fleet24.js';
-import { signalState } from '../../client/src/sim/signals.js';
+import { KIND24, R1D_FLEET_FNS } from '../../sim/sim/fleet24.js';
+import { signalState } from '../../sim/sim/signals.js';
 import { TRAIN_KINDS } from './format.mjs';
 
 const { hash, paintFor } = R1D_FLEET_FNS;

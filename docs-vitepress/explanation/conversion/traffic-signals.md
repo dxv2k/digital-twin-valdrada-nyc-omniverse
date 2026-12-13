@@ -5,6 +5,12 @@ kind: explanation
 
 # Traffic signals
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 A traffic signal is two things that never meet in this pipeline: a piece of street hardware and a number that changes
 with the clock. The hardware is compiled into the tiles as furniture. The number is computed in the core from the
 simulation clock and sent to every renderer as a byte. No converter ever builds a lamp that the simulation lights, and the
@@ -20,22 +26,22 @@ The **hardware** is a 20-byte `furn` record in each tile bank: `k`, `p0`, `p1`, 
 `rot` as float32 (mirrored in `tools/usd/tile_to_usd.py:134-137`). Signal masts use
 `k = 5` and pedestrian heads `k = 6`. The compiler writes one mast for every second approach around a signalised
 junction (`i % 2 === 0`), with `p0` the wider of the two crossed carriageways and `rot` the corner bisector plus π
-(`client/tools/pipeline/compile.mjs:3519`). A pedestrian head is placed 1.2 m off the corner on the same bisector
+(`the city compiler, not part of this branch`). A pedestrian head is placed 1.2 m off the corner on the same bisector
 (`compile.mjs:3520`). A fallback pass places a mast at corners the first pass misses (`compile.mjs:3591`). `x` and `z`
 are tile-local, while `y` is the absolute ground height; that mixed datum is the compiler's, not the exporter's
 (`tools/usd/furniture_to_usd.py:22-28`).
 
 The geometry that turns those records into a head is the browser's SG13 kit
-(`client/src/city/furnitureKit.js:720-815`).
+(`sim/city/furnitureKit.js:720-815`).
 It is a 6.15 m octagonal shaft, a curved arm authored at 4.6 m, and a 0.343 × 1.029 × 0.178 m three-section head with a
 12-inch lens in each visor. Each head claims one lit lens per colour (`sigR`, `sigA`, `sigG`) and a `signalLens` pool
 for the dark glass; the lit lens is scaled to 1 and the other two to 0.001
-(`client/src/world/assemble.js:3429-3433`). The arm's reach is the crossed width, and the head's aim is chosen so it
+(`sim/world/assemble.js:3429-3433`). The arm's reach is the crossed width, and the head's aim is chosen so it
 faces the traffic that stops for it (`tools/usd/furniture_to_usd.py:1382-1404`).
 
 The **state** is not in the tile at all. The tile's `nodes` section carries a `sig` flag per junction
 (`core/world/simTile.mjs:257`), and the traffic model collects those keys into a set
-(`client/src/sim/traffic.js:675`). Everything else is a pure function of `traffic.time`:
+(`sim/sim/traffic.js:675`). Everything else is a pure function of `traffic.time`:
 
 | time in the 40 s cycle | north-south (`servesEW = false`) | east-west (`servesEW = true`) |
 |---|---|---|
@@ -46,19 +52,19 @@ The **state** is not in the tile at all. The tile's `nodes` section carries a `s
 | 35–38 | red | amber |
 | 38–40 | red | red |
 
-`signalState(t, servesEW)` is six comparisons and a modulo (`client/src/sim/signals.js:1-17`). `walkTimeLeft` returns the
+`signalState(t, servesEW)` is six comparisons and a modulo (`sim/sim/signals.js:1-17`). `walkTimeLeft` returns the
 seconds of green left on an axis so a pedestrian does not step off the kerb into a crossing it cannot finish
 (`signals.js:18-22`). A car is served by the axis its travel direction is mostly on: `Math.abs(dirx) > Math.abs(dirz)`
-(`client/src/sim/traffic.js:1014-1016`), and it holds at the stop bar for red, or for amber when it cannot brake in time
+(`sim/sim/traffic.js:1014-1016`), and it holds at the stop bar for red, or for amber when it cannot brake in time
 (`traffic.js:2196-2201`). The API exposes the same clock per heading, mapped to `green` / `yellow` / `red` with a
-`time_left` and `axis` (`client/src/api/bridge.js:1091-1103`).
+`time_left` and `axis` (`sim/api/bridge.js:1091-1103`).
 
 There is no per-head state machine. A junction has one phase pair, every head that serves the same axis shows the same
 state, and a recorded take needs one byte per junction per frame. That is the design's central trade: deterministic
 replay and a one-byte state update, at the cost of per-approach lag, per-head failures, adaptive timing and a pedestrian
 countdown phase. The protocol's own words are the same: bits 0–1 north-south, bits 2–3 east-west, 0 red, 1 amber,
 2 green, one byte per junction in the order of the header's signal list
-(`docs/specs/actor-tracks.md:100-104`; `core/tracks/format.mjs:36-40,56-57`).
+(`docs-vitepress/specs/actor-tracks.md:100-104`; `core/tracks/format.mjs:36-40,56-57`).
 
 ![The 40 s cycle and the byte it produces](/diagrams/conv-signals-clock.svg)
 
@@ -66,23 +72,23 @@ countdown phase. The protocol's own words are the same: bits 0–1 north-south, 
 axes are the only independent facts. `traffic.time` is the only input; the same table is used by the traffic model, the
 recorder, the browser's lamps and the API.*
 
-## How the Unreal client handles signals
+## How the Unreal client handled signals (removed; reference)
 
-The Unreal plugin receives the same frame block and reads the signal count, then steps over the bytes without
-interpreting them: `P += (NS + 3) & ~3` (`ue_client/ValdradaUE/Plugins/ValdradaRender/Source/ValdradaRender/Private/ValdradaActors.cpp:430`).
-Nothing in `ValdradaActors.cpp` reads a state byte, drives a lens or spawns a signal actor. The plugin's streaming code
+The Unreal client is not part of this branch; this records how it read the block. It received the same frame block,
+read the signal count, then stepped over the bytes without interpreting them: `P += (NS + 3) & ~3`. Nothing in its
+actor code read a state byte, drives a lens or spawns a signal actor. The plugin's streaming code
 does not consume a signal table either; it opens the city's built levels and cell tables
 (`ValdradaStreaming.cpp:1-8`), so whatever head geometry those levels contain is drawn at whatever state the content
 build left it in. The cell-package specification does declare a `signals` table — masts, heads and pedestrian heads with
 kind, position and heading — and says the heads and lenses stay live because their state changes at run time
-(`docs/specs/cell-package.md:154,181,217`). The plugin consumes none of that table. The specification anticipates a
+(`docs-vitepress/specs/cell-package.md:154,181,217`). The plugin consumes none of that table. The specification anticipates a
 signal drawing the client does not implement.
 
 This is not a limitation of the engine. The same file handles vehicle lamps carefully: the lamp byte goes into the
 instance's custom data and `M_client_lamp` lights the per-vertex role
 (`ValdradaActors.cpp:88-95,237-253`). Signals were simply not given the same treatment. The pre-M2 parity document records it
 as a shared gap, not as an Omniverse shortfall: signal bytes are read only to skip them, and "traffic lights show the
-static export state in both" (`docs/specs/omniverse-ue5-parity.md:79`, pre-M2 document).
+static export state in both" (`docs-vitepress/specs/omniverse-ue5-parity.md:79`, pre-M2 document).
 
 ## How our converters handle signals
 
@@ -141,7 +147,7 @@ Omniverse: the recorded proxies are removed, so the only signal geometry left is
 
 ![The browser reference frame at the corner](/img/conv/live-browser-first-frame.jpg)
 
-*The browser three.js reference frame from the quickstart (`docs/assets/guide/first_frame.jpg`). Four yellow signal
+*The browser three.js reference frame from the quickstart (`docs-vitepress/assets/guide/first_frame.jpg`). Four yellow signal
 housings are visible at the intersection; the lenses are too small to read at this resolution. This is the client whose
 lamps actually change state: its `SignalController` rewrites the lens instance scales four times a second.*
 
@@ -187,7 +193,7 @@ disagree with the core.
 
 The cost is visible in a replay. A take watched through the recorded `sim.usda` shows the cycle (the spheres animate);
 the same take watched through the live client does not. The parity plan closes this with a signal pool that would drive
-the exported lens materials from the decoded bytes (`docs/specs/omniverse-ue5-parity.md:331-345`, pre-M2 document), but that pool does
+the exported lens materials from the decoded bytes (`docs-vitepress/specs/omniverse-ue5-parity.md:331-345`, pre-M2 document), but that pool does
 not exist in this tree. Until it does, the honest description of the live Omniverse image is: correct hardware, no
 state.
 

@@ -5,6 +5,12 @@ kind: explanation
 
 # Environment, materials and labels
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 Two conversions in this pipeline are global rather than per-object, and both are easy to mistake for details. The
 **environment** is a handful of numbers — time of day, night factor, rain, clock — that the original client turns into a
 sky, a sun, an exposure and a set of night materials. The **labels** are a class name attached to every drawable prim, so
@@ -17,25 +23,24 @@ authored once. This page explains how that split works, and exactly what survive
 The browser's environment is a table of four presets plus weather. The current day row, after the lighting rounds, is
 `elev 42°, azim 128°, expo 0.62, night 0, env 0.14, sun 2.5`; golden is `15°, 205°, 0.76, 0.05, 0.20, 4.0`; dusk is
 `−3°, 262°, 0.74, 0.55, 0.16, 1.0`; night is `−14°, 280°, 0.95, 1, 0.08, 1.0`
-(`client/src/world/sky.js:84-129`). A row also carries the fog colour and density (`fog`, `fogD`), the urban bounce
+(`sim/world/sky.js:84-129`). A row also carries the fog colour and density (`fog`, `fogD`), the urban bounce
 (`bnc`), `skyGain`, and the night ambient terms; `env` is `scene.environmentIntensity`, the sky-only image-based light,
 and `night` is the factor that lights windows, street lamps and headlamps. The browser's sun direction is the same
 spherical construction as Unreal's, with the key described above. Fog colour and density, cloud cover,
 wind, rain and snow are separate fields in the same table and the weather module. Rain is 46,000 camera-wrapped streak
-quads and snow 30,000 flakes (`client/src/world/weather.js:31,168-260`).
+quads and snow 30,000 flakes (`sim/world/weather.js:31,168-260`).
 
 The Unreal launcher exposes `--time day|golden|dusk|night` as the initial preset (`docs/ue-client.md:99`). The API
 exposes only two of these knobs: `world.set_weather(time_of_day=..., rain=...)`, with the four preset names and
-rain clamped to 0–1 (`client/src/api/bridge.js:1188-1193`). The core keeps a small env object —
+rain clamped to 0–1 (`sim/api/bridge.js:1188-1193`). The core keeps a small env object —
 `{ time_of_day, night, rain, clock }` — and sends it in the hello and in every `render.state`
 (`core/api/render.mjs:349-351`). It never sends a sun vector, a sky texture, an exposure or a fog setting. Everything
 else is the renderer's interpretation, which is why the same API call can produce a different image on each client.
 
-## How the Unreal client handles it
+## How the Unreal client handled it (removed; reference)
 
-Unreal is the client that uses the env. `ValdradaClient.cpp` here abbreviates
-`ue_client/ValdradaUE/Plugins/ValdradaRender/Source/ValdradaRender/Private/ValdradaClient.cpp`. It carries its own
-four-row table with the same elevations and azimuths and the
+The Unreal client is not part of this branch; its plugin source went with it. It was the first client to apply the
+whole env block, and the Omniverse mapping was derived from it. Its `ValdradaClient.cpp` carried its own four-row table with the same elevations and azimuths and the
 same sun-key multipliers, but its own exposure values (`1.0`, `1.2414`, `1.4`, `1.5523`), because its film curve is not
 the browser's (`ValdradaClient.cpp:42-55`). `ApplyEnv` computes the sun direction as
 `(cos el · sin az, sin el, −cos el · cos az)`, points the light the other way, and swaps to a moon below −1°; it scales
@@ -49,7 +54,7 @@ process volume with manual exposure, no motion blur/grain/vignette/flares, Lumen
 `M_bx_film` grade (`ValdradaClient.cpp:303-380`). A replayed take can add `sun`, `film`, `fog`, `atmosphere`,
 `aerial` and `skylight_realtime` blocks, which `ApplyEnvLook` applies over the preset
 (`ValdradaClient.cpp:448-547`). Rain is not drawn; the plugin never reads the field
-(`docs/specs/omniverse-ue5-parity.md:154`, pre-M2 document).
+(`docs-vitepress/specs/omniverse-ue5-parity.md:154`, pre-M2 document).
 
 ## What the Omniverse export carries
 
@@ -104,7 +109,7 @@ limitation; the separate beam lights do refresh.
 
 ![Six browser environments of the same corner](/img/conv/live-browser-weather.jpg)
 
-*`docs/assets/guide/weather.jpg`, the browser client's six weather/time-of-day panels of one intersection: clear day,
+*`docs-vitepress/assets/guide/weather.jpg`, the browser client's six weather/time-of-day panels of one intersection: clear day,
 golden hour, dusk, overcast wet dusk, daytime rain and night rain. Notice the changing sky colour, shadow length,
 lit windows, wet road and umbrellas. These are six different images from one scene because the browser applies the
 preset and the weather; the Omniverse M3 client applies the four dry presets but still draws no rain.*
@@ -124,7 +129,7 @@ meters the previous frame toward the key. The full numeric table, the night A/B 
 ## The label source
 
 The project's class table is 37 rows in the browser's semantic renderer,
-`client/src/perception/segRender.js:56-94`: `unlabeled` 0 through `rail_track` 36, each with a name, an RGB and an
+`sim/perception/segRender.js:56-94`: `unlabeled` 0 through `rail_track` 36, each with a name, an RGB and an
 `isthing` flag. The same table is served to renderers in the protocol's hello. `label_semantics.py` parses those rows
 from the JavaScript, validates that the ids are exactly 0..36 with no duplicate names, and writes them verbatim to
 `tools/usd/omniverse/semantic_classes.json` (`tools/usd/label_semantics.py:120-160`). The JSON is the table the live

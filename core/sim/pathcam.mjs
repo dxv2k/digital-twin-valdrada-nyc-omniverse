@@ -1,9 +1,9 @@
-// A shot's camera, headless: client/src/main.js PathCam (keys in lon/lat/alt with look points, centripetal-free
+// A shot's camera, headless: sim/main.js PathCam (keys in lon/lat/alt with look points, centripetal-free
 // Catmull-Rom at the path's tension, easeEnds, heights over the terrain unless `abs`, the seam low-pass on the ground)
 // driving a THREE.PerspectiveCamera that the spawn and view guards read. Plus the recorder's hold path
 // (tools/ad/record.mjs holdOf: the camera parked on key 0 through the warm-up).
 import * as THREE from 'three';
-import { project } from '../../client/src/shared/geo.js';
+import { project } from '../../sim/shared/geo.js';
 
 export const holdOf = (P) => ({
   duration: 1e6, ease: 0, abs: P.abs, tension: P.tension, fov: P.fov,

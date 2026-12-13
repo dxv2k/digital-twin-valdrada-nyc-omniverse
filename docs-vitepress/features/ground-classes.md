@@ -5,6 +5,12 @@ kind: feature
 
 # Ground classes
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 Ground classes decide which semantic id a pixel of road, pavement, plaza, path or lawn receives. Valdrada can do this
 two ways: the renderer labels its own ground meshes, or the core fills the ground from the frame's depth and the
 simulation's surface query. The fill lives in `core/api/render.mjs` (`groundClasses` and `groundFill`); the decision is
@@ -43,7 +49,7 @@ sky and classes outside the table. A dash means the class was absent in that run
 
 ![A red bus lane in the browser's own semantic pass](/img/feat/ground-classes-bus-lane.jpg)
 
-*A browser composite from the original tutorials (`docs/assets/figures/controls.jpg`): RGB, semantic and depth of a
+*A browser composite from the original tutorials (`docs-vitepress/assets/figures/controls.jpg`): RGB, semantic and depth of a
 125th Street view. The red "BUS" lane in the RGB panel is the `busred` surface kind; the core fill maps it to
 `bus_lane` (id 10). That class did not appear in the M0 view. This is the page's own labels, shown because it is the
 clearest picture of the surface the fill is naming.*
@@ -217,15 +223,15 @@ Common causes of a missing class:
 
 ## Limits and availability
 
-| Question | Browser three.js | Unreal 5 | Omniverse Kit |
-|---|---|---|---|
-| Who labels the ground | The page's own meshes | Renderer, then the core fills unlabelled ground by default | Renderer releases four ground sets, then the core fills by default |
-| Gutter, bus lane, plaza, footpath | The page's own perception pass | From the core fill | From the core fill |
-| Can the core fill be used | No; there is no protocol seam | Yes, default; the 0.7.1 plugin sends no opt-out | Yes, default; `--renderer-ground-labels` opts out |
-| Fill's depth requirement | Not applicable | Served | Served |
-| Cost on a close camera | In-process; not measured as a separate fill | 1,504 ms for 530,740 px on the M0 first tick; cached close views are 65.7 ms in the bench | Same core-side cost |
-| Cost on a high camera | In-process | Seconds; 5.9 s at 25 m, 8.5 s at 80 m | Seconds |
-| What the fill cannot name | Curb, white/yellow paint, roofs, ledges | Same | Same, plus the released `roof_structure` |
+| Question | Omniverse Kit |
+|---|---|
+| Who labels the ground | Renderer releases four ground sets, then the core fills by default |
+| Gutter, bus lane, plaza, footpath | From the core fill |
+| Can the core fill be used | Yes, default; `--renderer-ground-labels` opts out |
+| Fill's depth requirement | Served |
+| Cost on a close camera | Same core-side cost |
+| Cost on a high camera | Seconds |
+| What the fill cannot name | Same, plus the released `roof_structure` |
 
 The fill is not a geometry change and not a classifier: it reads the simulation's surface records, not the image. A
 pixel whose depth does not land on a recorded surface keeps class 0. That is why a roof, a ledge or a prop is never

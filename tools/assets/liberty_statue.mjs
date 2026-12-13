@@ -12,7 +12,7 @@ import { quantize, meshopt } from '@gltf-transform/functions';
 import { MeshoptSimplifier, MeshoptEncoder } from 'meshoptimizer';
 
 const [bake, outArg] = process.argv.slice(2);
-const OUT = outArg || path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../client/public/models/landmarks');
+const OUT = outArg || path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../data/models/landmarks');
 const H = JSON.parse(fs.readFileSync(path.join(bake, 'header.json'), 'utf8'));
 const pos = new Float32Array(fs.readFileSync(path.join(bake, 'pos.f32')).buffer.slice(0));
 const nrm = new Float32Array(fs.readFileSync(path.join(bake, 'nrm.f32')).buffer.slice(0));

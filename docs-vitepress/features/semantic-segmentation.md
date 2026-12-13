@@ -5,6 +5,12 @@ kind: feature
 
 # Semantic segmentation
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 `sensor.camera.semantic_segmentation` returns one class id per pixel: a uint8 plane in which 0 means unlabelled, 1
 means sky, and 2–36 name the 37-class table shared by the renderers, the core and the Omniverse export. The pixels come
 from the attached renderer's own labelling pass; the core can then fill unlabelled ground pixels from the simulation's
@@ -58,7 +64,7 @@ plane; a stuff class has no instance code.
 
 ![The 37-class colour legend](/img/feat/semantic-segmentation-legend.png)
 
-*The legend generated from `client/src/perception/segRender.js` `CLASS_ROWS`, the single source of truth the core
+*The legend generated from `sim/perception/segRender.js` `CLASS_ROWS`, the single source of truth the core
 parses for `map.get_semantic_classes` and the Omniverse export reads from `semantic_classes.json`. Read the id and name,
 not the swatch alone: 19 car, 20 bus and 21 truck are three very dark navies, and 13 plaza and 32 scaffold are close
 tans. The `thing` / `stuff` line under each name is the `isthing` flag that decides whether the class can own an
@@ -96,7 +102,7 @@ semantic capture that uses the fill.
 | Value | Meaning | How it arises |
 |---|---|---|
 | `0 unlabeled` | The pixel has no class from any pass | The renderer did not label it and the ground fill had no answer; or the renderer deliberately released the label; or the geometry is a roof, ledge or prop that is not on the simulation's ground |
-| `1 sky` | Background with no geometry behind it | Browser: the sky/background is labelled; Unreal and Omniverse: class 0 **and** depth at least `0.999 × depth_max` |
+| `1 sky` | Browser: the sky/background is labelled; Unreal and Omniverse: class 0 **and** depth at least `0.999 × depth_max` |
 
 Class 0 is therefore ambiguous. A roof pixel, a released `roof_structure` instance, a tree canopy above the ground and a
 genuinely unlabelled wall all read 0. Do not treat 0 as a single semantic class in a dataset without checking the
@@ -192,17 +198,17 @@ The core log's `semantic: releasing <class> labels (...)` line is the direct evi
 
 ### The per-backend class sets
 
-| Class or group | Browser three.js | Unreal 5 | Omniverse Kit |
-|---|---|---|---|
-| `road`, `sidewalk`, `terrain`, `grass` | renderer's own | core fill | core fill (released at load) |
-| `gutter`, `bus_lane`, `plaza`, `footpath` | renderer's own | core fill from surface kind | core fill from surface kind |
-| `curb` (5) | yes | no class; reads as ground | yes (`Curb` kept) |
-| `road_marking` (6) | yes | paint reads as `road` | yes (`PaintWhite` kept) |
-| `lane_marking_yellow` (8) | yes | paint reads as `road` | yes (`PaintYellow` kept) |
-| `crosswalk` (7) | yes, split from paint | no | no (`PaintWhite` maps to `road_marking`) |
-| `roof_structure` (34) | where the drawn content has it | where the content has it | released: pixels arrive as 0 |
-| Sky (1) | labelled background | class 0 + depth ≥ 0.999 × `depth_max` | class 0 + depth ≥ 0.999 × `depth_max` |
-| Other things (vehicles, pedestrians, furniture) | every drawn thing | components it labels | actor-pool roots only; trains are not instances |
+| Class or group | Omniverse Kit |
+|---|---|
+| `road`, `sidewalk`, `terrain`, `grass` | core fill (released at load) |
+| `gutter`, `bus_lane`, `plaza`, `footpath` | core fill from surface kind |
+| `curb` (5) | yes (`Curb` kept) |
+| `road_marking` (6) | yes (`PaintWhite` kept) |
+| `lane_marking_yellow` (8) | yes (`PaintYellow` kept) |
+| `crosswalk` (7) | no (`PaintWhite` maps to `road_marking`) |
+| `roof_structure` (34) | released: pixels arrive as 0 |
+| Sky (1) | class 0 + depth ≥ 0.999 × `depth_max` |
+| Other things (vehicles, pedestrians, furniture) | actor-pool roots only; trains are not instances |
 
 The sets are not identical, so a histogram is comparable only within one backend and one class-ownership setting.
 Omniverse is the one that can hand ground labelling back with `--renderer-ground-labels`; Unreal always takes the core
@@ -229,7 +235,7 @@ renderer log line and the class histogram. If a rooftop dataset matters, check t
 | Setting | Default | Notes |
 |---|---|---|
 | Plane format | `class_u8` | one uint8 per pixel |
-| Class table | 37 rows, 18 things | `client/src/perception/segRender.js` `CLASS_ROWS` |
+| Class table | 37 rows, 18 things | `sim/perception/segRender.js` `CLASS_ROWS` |
 | `0` | unlabelled | no pass wrote a class |
 | `1` | sky | backend-specific rule |
 | Ground fill | on for `unreal` and `omniverse` | a renderer can opt out with `ground_classes`; the browser labels its own ground |

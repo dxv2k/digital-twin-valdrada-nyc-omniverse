@@ -5,16 +5,21 @@ kind: reference
 
 # Conversion tables
 
-Exhaustive mapping from the sources the Valdrada core and browser compile (`client/public/tiles/*.bin`,
-`client/public/models/*`, the core's ATRK state) to the OpenUSD under `out/usd`, plus the constants, prim names and
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
+Exhaustive mapping from the sources the Valdrada core and browser compile (`data/tiles/*.bin`,
+`data/models/*`, the core's ATRK state) to the OpenUSD under `out/usd`, plus the constants, prim names and
 omissions that define the conversion. Verified against the code and the files in `out/usd` on 2026-12-06; a value the
 code does not state is marked **UNKNOWN**.
 
-Both clients consume the same compiled sources. The UE5 client does **not** read `out/usd`: it bakes 128 m cells from
-the same client data into glTF cell packages (`docs/specs/cell-package.md:1-20`) and cooks those, plus fleet and crowd
-content, into Unreal packages (`docs/ue-client-build.md:13-16`; the streaming contract is
-`ue_client/ValdradaUE/Plugins/ValdradaRender/Source/ValdradaRender/Private/ValdradaStreaming.cpp:1-10`). The exporters in
-`tools/usd/` are a second consumer of the same sources, not a conversion of the UE build.
+The shipped consumer of the compiled sources is the exporter in `tools/usd/`, which writes `out/usd`. The removed UE5
+client did **not** read `out/usd`: it baked 128 m cells from the same client data into glTF cell packages
+(`docs-vitepress/specs/cell-package.md:1-20`) and cooked those, plus fleet and crowd content, into Unreal packages. That
+path is history; the cell package spec stays as reference.
 
 Related pages: [USD scene layout](/reference/usd-scene-layout), [Actor track format](/reference/actor-tracks),
 [Semantic classes](/reference/semantic-classes), [Export the city to USD](/how-to/export-usd), and the
@@ -33,22 +38,22 @@ actor; the `omniverse/` scripts consume both. All Python runs on `usd-core`; non
 
 | Script | Purpose | Inputs | Outputs (measured) | CLI (defaults) | Extra deps | Build order | Consumed by |
 |---|---|---|---|---|---|---|---|
-| `tools/usd/hdr_to_exr.py` | Clamp and convert the client sky HDR to EXR | `client/public/textures/hdri/kloofendal_48d_partly_cloudy_puresky.hdr` | `out/usd/sky/partly_cloudy_clamped.exr`, 2048x1024, 6.7 MB | `--src <repo>/client/public/textures/hdri/kloofendal_48d_partly_cloudy_puresky.hdr`; `--out out/usd/sky/partly_cloudy_clamped.exr`; `--clamp 20.0` | `opencv-python-headless<5`, numpy | 1 (independent) | `load_scene.py`, `scene.setup_look` |
-| `tools/usd/ktx2_to_rgba.mjs` | Transcode one KTX2/Basis image to raw RGBA for the GLB readers | `client/public/models/fleet24` and peds KTX2 | raw `w*h*4` bytes plus a JSON size line, consumed by `glb_to_usd.py`/`peds_to_usd.py` | `--in`, `--out`, `--layer 0` | Node, three's Basis transcoder | inside the GLB exporters | `glb_to_usd.py`, `peds_to_usd.py` |
-| `tools/usd/usd_tex.py` | Shared texture converter/material library, imported, not run | `client/public/textures/*.jpg`, generated facade/ground maps | `out/usd/textures/` 477 files, 81.1 MB, `manifest.json` | none (`configure(tex_dir, src_dir)`) | pillow, numpy | inside city/tile | `tile_to_usd.py` |
-| `tools/usd/tile_to_usd.py` | One tile bin to one tile layer | `client/public/tiles/t_<tx>_<tz>.bin`, textures | `<out>/<tx>_<tz>.usda` (~10.8 MB mean over 24) | `--tile` required; `--out out/usd`; `--textures None`; `--tiles client/public/tiles`; `--texture-src client/public/textures`; `--no-furniture` off | usd-core, numpy, pillow | 2, per tile | `city_to_usd.py`, `compose_scene.py` |
-| `tools/usd/city_to_usd.py` | Batch tiles plus the payloading master | tile bins, `client/public/tiles/manifest.json` | `out/usd/city/city.usda` + 24 tile layers, 25 files, 270.9 MB | `--center-lat 40.80955`; `--center-lon -73.95905`; `--radius-tiles 2`; `--out out/usd/city`; `--textures None`; `--texture-src client/public/textures`; `--tiles client/public/tiles`; `--manifest None`; `--no-furniture` off | usd-core, numpy, pillow | 2 | `compose_scene.py`, GUI |
-| `tools/usd/trees_to_usd.py` | Tree furniture records plus client fixes to 21 prototypes and tile instancers | `furn` kind 1, `tree_forestry.json`, `tree_overlay.json`, `tree_species_extra.json`, `bxtrees`, `trees25` | `out/usd/trees/` 45 layers, 66 files, 46.2 MB, 10,376 instances | `--center-lat 40.80955`; `--center-lon -73.95905`; `--radius-tiles 2`; `--out out/usd/trees`; `--tiles client/public/tiles` | usd-core, numpy, pillow | 3 | `compose_scene.py`, GUI |
-| `tools/usd/furniture_to_usd.py` | Street furniture records to procedural/CARLA prototypes and tile instancers | `furn`, `roads`/`roadVerts`, CARLA prop GLBs, fonts | `out/usd/furn/` 50 layers, 57 files, 4.9 MB, 18,510 instances | `--tiles client/public/tiles`; `--out out/usd/furn`; `--tx 0..4`; `--tz -8..-4`; `--models-only`; `--tiles-only` | usd-core, numpy, pillow | 3 | `compose_scene.py`, GUI |
-| `tools/usd/far_to_usd.py` | Far macro soup to walls/roofs/terrain/water | `client/public/tiles/far_<fx>_<fz>.bin`, `far_windows_fw14.png` | `out/usd/far/` 45 layers + `far.json`, 47 files, 189.5 MB, 1,844,968 tris | `--tiles client/public/tiles`; `--out out/usd/far`; `--radius-m 8000`; `--center-x 1024.1`; `--center-z -2939.4`; `--margin-m 64`; `--near-lower-m 1.0`; `--max-tris 8e6`; `--max-layer-mb 40`; `--only None` | usd-core, numpy, pillow | 3 | `compose_scene.py`, GUI |
-| `tools/usd/label_semantics.py` | Add/refresh SemanticsAPI labels in place; export the class table | `out/usd/{city,trees,furn,far}/*.usda`, `client/src/perception/segRender.js` | edits layers; writes `tools/usd/omniverse/semantic_classes.json` (37 rows) | `--city out/usd/city`; `--trees out/usd/trees`; `--furn out/usd/furn`; `--far out/usd/far`; `--classes-json tools/usd/omniverse/semantic_classes.json`; `--zones city,trees,furn,far`; `--limit 0`; `--dry-run` off | usd-core | 4 (after every city/trees/furn/far run) | GUI, live renderer, checks |
-| `tools/usd/glb_to_usd.py` | Recorded fleet GLBs to static prototype layers | `sim_recording.npz`, `client/public/models/fleet24/*.glb`, KTX2 | `out/usd/models/` 17 layers + textures, 144 USD layers total | `--npz out/usd/sim/sim_recording.npz`; `--kinds ""`; `--out out/usd/models`; `--max-tris 150000` | usd-core, numpy, pillow, meshoptimizer, Node (KTX2) | 5 | `sim_to_usd.py` |
-| `tools/usd/peds_to_usd.py` | Recorded walkers to UsdSkel prototypes and gait clips | `sim_recording.npz`, `client/public/models/peds24` (bodies, KTX2 atlases, clips) | `out/usd/models/peds/` 42 layers + 84 clip layers + manifest + textures, 238 MB | `--npz out/usd/sim/sim_recording.npz`; `--out out/usd/models/peds`; `--force` off; `--preview ""` | usd-core, numpy, pillow, meshoptimizer, Node | 5, inside `sim_to_usd.py` | `sim_to_usd.py` |
-| `tools/usd/sim_to_usd.py` | A recorded core run to a time-sampled `/Sim` stage | live core on `127.0.0.1:2011` or `sim_recording.npz`, `models.json` | `out/usd/sim/sim.usda` + `sim_recording.npz`, 20.7 MB | `--host 127.0.0.1`; `--port 2011`; `--lat 40.80955`; `--lon -73.95905`; `--radius 400`; `--vehicles 100`; `--walkers 60`; `--warmup 100`; `--ticks 1200`; `--dt 0.05`; `--seed 7`; `--out out/usd/sim`; `--tiles client/public/tiles`; `--keep-ambient` off; `--recycle-after 21.0`; `--from-npz ""`; `--models out/usd/models/models.json` | usd-core, numpy, pillow, meshoptimizer | 6 | `compose_scene.py`, GUI |
-| `tools/usd/vehicles_to_usd.py` | Every fleet kind to a live prototype with split wheels and lamps | `client/public/models/fleet24`, `glb_to_usd` tables | `out/usd/vehicles/` 33 layers, 182 files, 237.3 MB, 1,587,891 tris, 147 PNGs, build 121 s | `--out out/usd/vehicles`; `--fleet <repo>/client/public/models/fleet24`; `--max-tris 150000`; `--only ""` | usd-core, numpy, pillow, meshoptimizer, Node | 6 | live `VehiclePool` |
+| `tools/usd/hdr_to_exr.py` | Clamp and convert the client sky HDR to EXR | `data/textures/hdri/kloofendal_48d_partly_cloudy_puresky.hdr` | `out/usd/sky/partly_cloudy_clamped.exr`, 2048x1024, 6.7 MB | `--src <repo>/data/textures/hdri/kloofendal_48d_partly_cloudy_puresky.hdr`; `--out out/usd/sky/partly_cloudy_clamped.exr`; `--clamp 20.0` | `opencv-python-headless<5`, numpy | 1 (independent) | `load_scene.py`, `scene.setup_look` |
+| `tools/usd/ktx2_to_rgba.mjs` | Transcode one KTX2/Basis image to raw RGBA for the GLB readers | `data/models/fleet24` and peds KTX2 | raw `w*h*4` bytes plus a JSON size line, consumed by `glb_to_usd.py`/`peds_to_usd.py` | `--in`, `--out`, `--layer 0` | Node, three's Basis transcoder | inside the GLB exporters | `glb_to_usd.py`, `peds_to_usd.py` |
+| `tools/usd/usd_tex.py` | Shared texture converter/material library, imported, not run | `data/textures/*.jpg`, generated facade/ground maps | `out/usd/textures/` 477 files, 81.1 MB, `manifest.json` | none (`configure(tex_dir, src_dir)`) | pillow, numpy | inside city/tile | `tile_to_usd.py` |
+| `tools/usd/tile_to_usd.py` | One tile bin to one tile layer | `data/tiles/t_<tx>_<tz>.bin`, textures | `<out>/<tx>_<tz>.usda` (~10.8 MB mean over 24) | `--tile` required; `--out out/usd`; `--textures None`; `--tiles data/tiles`; `--texture-src data/textures`; `--no-furniture` off | usd-core, numpy, pillow | 2, per tile | `city_to_usd.py`, `compose_scene.py` |
+| `tools/usd/city_to_usd.py` | Batch tiles plus the payloading master | tile bins, `data/tiles/manifest.json` | `out/usd/city/city.usda` + 24 tile layers, 25 files, 270.9 MB | `--center-lat 40.80955`; `--center-lon -73.95905`; `--radius-tiles 2`; `--out out/usd/city`; `--textures None`; `--texture-src data/textures`; `--tiles data/tiles`; `--manifest None`; `--no-furniture` off | usd-core, numpy, pillow | 2 | `compose_scene.py`, GUI |
+| `tools/usd/trees_to_usd.py` | Tree furniture records plus client fixes to 21 prototypes and tile instancers | `furn` kind 1, `tree_forestry.json`, `tree_overlay.json`, `tree_species_extra.json`, `bxtrees`, `trees25` | `out/usd/trees/` 45 layers, 66 files, 46.2 MB, 10,376 instances | `--center-lat 40.80955`; `--center-lon -73.95905`; `--radius-tiles 2`; `--out out/usd/trees`; `--tiles data/tiles` | usd-core, numpy, pillow | 3 | `compose_scene.py`, GUI |
+| `tools/usd/furniture_to_usd.py` | Street furniture records to procedural/CARLA prototypes and tile instancers | `furn`, `roads`/`roadVerts`, CARLA prop GLBs, fonts | `out/usd/furn/` 50 layers, 57 files, 4.9 MB, 18,510 instances | `--tiles data/tiles`; `--out out/usd/furn`; `--tx 0..4`; `--tz -8..-4`; `--models-only`; `--tiles-only` | usd-core, numpy, pillow | 3 | `compose_scene.py`, GUI |
+| `tools/usd/far_to_usd.py` | Far macro soup to walls/roofs/terrain/water | `data/tiles/far_<fx>_<fz>.bin`, `far_windows_fw14.png` | `out/usd/far/` 45 layers + `far.json`, 47 files, 189.5 MB, 1,844,968 tris | `--tiles data/tiles`; `--out out/usd/far`; `--radius-m 8000`; `--center-x 1024.1`; `--center-z -2939.4`; `--margin-m 64`; `--near-lower-m 1.0`; `--max-tris 8e6`; `--max-layer-mb 40`; `--only None` | usd-core, numpy, pillow | 3 | `compose_scene.py`, GUI |
+| `tools/usd/label_semantics.py` | Add/refresh SemanticsAPI labels in place; export the class table | `out/usd/{city,trees,furn,far}/*.usda`, `sim/perception/segRender.js` | edits layers; writes `tools/usd/omniverse/semantic_classes.json` (37 rows) | `--city out/usd/city`; `--trees out/usd/trees`; `--furn out/usd/furn`; `--far out/usd/far`; `--classes-json tools/usd/omniverse/semantic_classes.json`; `--zones city,trees,furn,far`; `--limit 0`; `--dry-run` off | usd-core | 4 (after every city/trees/furn/far run) | GUI, live renderer, checks |
+| `tools/usd/glb_to_usd.py` | Recorded fleet GLBs to static prototype layers | `sim_recording.npz`, `data/models/fleet24/*.glb`, KTX2 | `out/usd/models/` 17 layers + textures, 144 USD layers total | `--npz out/usd/sim/sim_recording.npz`; `--kinds ""`; `--out out/usd/models`; `--max-tris 150000` | usd-core, numpy, pillow, meshoptimizer, Node (KTX2) | 5 | `sim_to_usd.py` |
+| `tools/usd/peds_to_usd.py` | Recorded walkers to UsdSkel prototypes and gait clips | `sim_recording.npz`, `data/models/peds24` (bodies, KTX2 atlases, clips) | `out/usd/models/peds/` 42 layers + 84 clip layers + manifest + textures, 238 MB | `--npz out/usd/sim/sim_recording.npz`; `--out out/usd/models/peds`; `--force` off; `--preview ""` | usd-core, numpy, pillow, meshoptimizer, Node | 5, inside `sim_to_usd.py` | `sim_to_usd.py` |
+| `tools/usd/sim_to_usd.py` | A recorded core run to a time-sampled `/Sim` stage | live core on `127.0.0.1:2011` or `sim_recording.npz`, `models.json` | `out/usd/sim/sim.usda` + `sim_recording.npz`, 20.7 MB | `--host 127.0.0.1`; `--port 2011`; `--lat 40.80955`; `--lon -73.95905`; `--radius 400`; `--vehicles 100`; `--walkers 60`; `--warmup 100`; `--ticks 1200`; `--dt 0.05`; `--seed 7`; `--out out/usd/sim`; `--tiles data/tiles`; `--keep-ambient` off; `--recycle-after 21.0`; `--from-npz ""`; `--models out/usd/models/models.json` | usd-core, numpy, pillow, meshoptimizer | 6 | `compose_scene.py`, GUI |
+| `tools/usd/vehicles_to_usd.py` | Every fleet kind to a live prototype with split wheels and lamps | `data/models/fleet24`, `glb_to_usd` tables | `out/usd/vehicles/` 33 layers, 182 files, 237.3 MB, 1,587,891 tris, 147 PNGs, build 121 s | `--out out/usd/vehicles`; `--fleet <repo>/data/models/fleet24`; `--max-tris 150000`; `--only ""` | usd-core, numpy, pillow, meshoptimizer, Node | 6 | live `VehiclePool` |
 | `tools/usd/walkers_to_usd.py` | Rocketbox bodies to UsdSkel prototypes and a CPU clip bank | `peds24/rb27`, gen2 skeleton, 100STYLE clips | `out/usd/walkers/` 49 layers, 378 files, 303.2 MB, 1,468,059 tris, 38 clips / 5,010 frames | `--out out/usd/walkers`; `--force` off | usd-core, numpy, pillow, meshoptimizer, Node | 6 | live `WalkerPool` |
 | `tools/usd/compose_scene.py` | Compose the GUI stage and add camera and lights | city, trees, furn, far, sim | `out/usd/scene.usda`, 18,401 bytes | none | usd-core | 7 | Kit GUI, censuses, live renderer's static stage |
-| `tools/usd/drone_to_usd.py` | Procedural drone with a 60 s flight loop | none (mirrors `client/src/game/drone.js`) | `out/usd/drone/drone.usda` | `--out`; `--scale 1.4`; `--radius 120.0`; `--altitude 110.0`; `--center-x 1024.125`; `--center-z -2939.441` | usd-core, numpy | independent | manual inspection only (not referenced by `scene.usda`) |
+| `tools/usd/drone_to_usd.py` | Procedural drone with a 60 s flight loop | none (mirrors `sim/game/drone.js`) | `out/usd/drone/drone.usda` | `--out`; `--scale 1.4`; `--radius 120.0`; `--altitude 110.0`; `--center-x 1024.125`; `--center-z -2939.441` | usd-core, numpy | independent | manual inspection only (not referenced by `scene.usda`) |
 
 Live-side modules (not export scripts but part of the conversion at run time):
 
@@ -104,8 +109,8 @@ and roughly 15 minutes for the whole export (`:15`); the vehicle exporter's own 
 ## 3. Coordinates, units and constants
 
 Every USD stage sets `metersPerUnit = 1` and `upAxis = "Y"`; the shared world frame is metres, x east, y up, z south
-(north is −z), the same frame the tiles and the browser use (`client/src/shared/geo.js` `project`; ATRK spec
-`docs/specs/actor-tracks.md:11-16`). No exporter applies an axis swap to the static city. Conversions only exist where a
+(north is −z), the same frame the tiles and the browser use (`sim/shared/geo.js` `project`; ATRK spec
+`docs-vitepress/specs/actor-tracks.md:11-16`). No exporter applies an axis swap to the static city. Conversions only exist where a
 source uses another frame: the Python API's ENU (z up, y north) and Unreal's centimetres (see §8 and §10).
 
 | Constant | Value | Where | Meaning |
@@ -217,7 +222,7 @@ test (`far_to_usd.py:94-146`). There are no roads, no courtyards, no per-buildin
 
 ### 4.3 ATRK frame block
 
-`docs/specs/actor-tracks.md:30-72`; decoded with numpy dtypes in `actors.py:30-66`. One blob per `render.state`:
+`docs-vitepress/specs/actor-tracks.md:30-72`; decoded with numpy dtypes in `actors.py:30-66`. One blob per `render.state`:
 `u16 V,P,S,C`, then V×52-byte vehicle records, P×44-byte walkers, S signal bytes padded to 4, C×72-byte train cars.
 The static recording uses the same record definitions (`sim_to_usd.py:570-590` reads the npz arrays).
 
@@ -244,7 +249,7 @@ Fields in declaration order; dtype `tile_to_usd.py:118-125`. The mapping is one 
 | `style` | u8 | style 0..15 | wall family; roof/mansard/cornice rules; `style` |
 | `r`,`g`,`b` | u8 | facade colour | `fac8Palette` → cvar → `pow 1.22 * 0.88` → `wall_tint`; quantised material tint |
 | `roofKind` | u8 | shape bits 0-2, compiler membrane bits 3-4 (not read: FAC8 re-rolls), tank 5, solar 6, sedum 7 | roof shape/membrane/clutter; `roofKind`, `roofMembrane` |
-| `flags` | u8 | `WATERTOWER=1, CORNICE=2, FIRE_ESCAPE=4, STOREFRONT=8, SETBACKS=16, LANDMARK=32, STOOP=64, GABLE=128` (`client/src/shared/geo.js:98-101`) | storefront needs 8; cornice uses 2; others mostly unread (§11) |
+| `flags` | u8 | `WATERTOWER=1, CORNICE=2, FIRE_ESCAPE=4, STOREFRONT=8, SETBACKS=16, LANDMARK=32, STOOP=64, GABLE=128` (`sim/shared/geo.js:98-101`) | storefront needs 8; cornice uses 2; others mostly unread (§11) |
 | `lit` | u8 | lit-window flag | **not used** in USD |
 | `floorH` | f32 | floor height (m) | min 0.6; atlas floor zone; `floorH` |
 | `winW` | f32 | bay width (m) | min 0.6; snapped to `WF_LADDER`; whole bays per face |
@@ -468,7 +473,7 @@ Source: `furn` kind 1 records, 20 bytes; `p0` census class, `p1` DBH inches, `p2
 
 | Fix | Source | Rule |
 |---|---|---|
-| forestry inventory | `client/public/data/tree_forestry.json` | match census tree to nearest point ≤0.5 m then ≤5 m; unmatched compiled tree dropped; inventory point with no tree within 3 m and on sidewalk added |
+| forestry inventory | `data/data/tree_forestry.json` | match census tree to nearest point ≤0.5 m then ≤5 m; unmatched compiled tree dropped; inventory point with no tree within 3 m and on sidewalk added |
 | overlay | `tree_overlay.json` | remove/move/set/add rows matched to the nearest live tree ≤1.5 m |
 | species extra | `tree_species_extra.json` | class-0 census tree takes the class within 0.35 m |
 | place guard | building solids | a tree inside a solid footprint (outer ring minus courtyards) is dropped |
@@ -585,7 +590,7 @@ sources into Unreal assets at build time, so its per-subject handling is:
 | Subject | UE5 handling | Evidence |
 |---|---|---|
 | frame | metres → centimetres: `(x, z, y) * 100`; quaternion `(−qx, −qz, −qy, qw)`; camera looks down +X with +Z up | `ValdradaFrames.h:11-14` |
-| tiles / city | no tile or USD read: 128 m cells are baked from the client into `cell.glb` packages, merged per 1 km block, cooked to `/Game/CCB`, and streamed by block when `render.load` names cells or chunks | `docs/specs/cell-package.md:1-20`; `docs/ue-client-build.md:13-16`; `ValdradaStreaming.cpp:1-10,231-288` |
+| tiles / city | no tile or USD read: 128 m cells are baked from the client into `cell.glb` packages, merged per 1 km block, cooked to `/Game/CCB`, and streamed by block when `render.load` names cells or chunks | `docs-vitepress/specs/cell-package.md:1-20`; `docs/ue-client-build.md:13-16`; `ValdradaStreaming.cpp:1-10,231-288` |
 | far ring | the far chunks are cooked levels `/Game/CF`, streamed by chunk key, not generated from `out/usd/far` | `ValdradaStreaming.cpp:1-10,231-243` |
 | buildings, trees, furniture | part of the cell bake; no separate converter at run time; block meshes carry a class from `Data/classes.json` | `ValdradaStreaming.cpp:80-87,348-451` |
 | vehicles | one instanced static mesh per fleet kind, placed from each 52-byte ATRK record; wheels are separate instanced meshes at the GLB hub with spin/steer; lamps are a material slot driven by the record's lamp byte; missing fleet assets fall back to a box of the kind's size | `ValdradaActors.cpp:310-415` |
@@ -666,7 +671,7 @@ These are the static export's and the M0–M2 client's values. With env enabled,
 
 ### 10.3 Semantic labels
 
-`label_semantics.py` parses the 37 `CLASS_ROWS` from `client/src/perception/segRender.js`, exports them verbatim to
+`label_semantics.py` parses the 37 `CLASS_ROWS` from `sim/perception/segRender.js`, exports them verbatim to
 `tools/usd/omniverse/semantic_classes.json`, and writes one `SemanticsAPI:Semantics` instance with
 `semanticType="class"` and `semanticData="<name>"` (`label_semantics.py:1-60,120-240`). Roofs also get
 `SemanticsAPI:Roof` with `semanticType="roof"` and data `rooftop`/`rooftop_equipment` (`label_semantics.py:228-240`).
@@ -747,7 +752,7 @@ numbers. The composed stage is the authority for the GUI.
 
 ![Browser client first frame at W 120th St and Amsterdam Ave](/img/conv/tables-browser-first-frame.jpg)
 
-*The browser client's first frame, `docs/assets/guide/first_frame.jpg` (960x540): brick walk-ups, the scaffolding on
+*The browser client's first frame, `docs-vitepress/assets/guide/first_frame.jpg` (960x540): brick walk-ups, the scaffolding on
 the right, a zebra crossing and the bronze SUV at the intersection. Notice the facade colour, the window rhythm and the
 street furniture the exporters have to reproduce.*
 

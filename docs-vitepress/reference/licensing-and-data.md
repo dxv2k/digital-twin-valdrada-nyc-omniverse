@@ -5,6 +5,12 @@ kind: reference
 
 # Licensing and data
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 Each part of Valdrada carries its own licence. The authoritative file is `LICENSING.md`; this page is the per-asset view
 and the data terms that follow from the compiled city.
 
@@ -13,24 +19,23 @@ and the data terms that follow from the compiled city.
 | Part | Location | Licence | Terms |
 |---|---|---|---|
 | source code | everything in the repository not listed below | MIT (`LICENSE`) | |
-| documentation, figures and original media | `docs/`, READMEs, `docs/assets/figures/`, `client/public/luts/` | CC BY 4.0 | attribution |
-| compiled city: tiles, derived data, sky-occlusion bake | `Content/tiles/`, `Content/data/`, `Content/textures/cityao.*`, `client/public/data/` | ODbL 1.0 | contains OpenStreetMap data; share-alike, attribution |
-| OSM-derived data modules | the files under `client/src/` whose header carries the ODbL notice: `city/cpLandData.js`, `cpFloraData.js`, `cpReliefData.js`, `cpLandmarks.js`, `cpLandmarksKit.js`, `cpBethesdaKit.js`, `w125eData.js`, `w125wData.js`, `hptSignData.js`, `hptSignSouth.js`, `hptShoreData.js`, `bryantParkData.js`, `world/vg37Data.js` | ODbL 1.0 for the data; MIT for the code around it | |
-| vehicle and prop models | `Content/models/carla/`, the CARLA-derived models in `Content/models/fleet24/` | CC BY 4.0, CARLA Simulator | attribution "CARLA Simulator (carla.org), CC BY 4.0" |
-| vehicle bodies from Sketchfab | `Content/models/fleet24/taxinv200.glb`, `boxtruck26_vh36.glb` | CC BY 4.0, memoov and mekanismo | see `ACKNOWLEDGEMENTS.md` |
-| original NYC buses, service and delivery vehicles, street trees, Blender tree sets | `Content/models/fleet24/` (`mtalfs`, `mtalfsa`, `mtalfsal`, `mtaxd40`, `mtaxd60`, `nypd`, `uspsllv`, `uspsngdv`, `dsny`, `schoolbus`, `stepvan`, `cargovan`, `boxtruck26`, `foodtruck`, `icecream`), `Content/models/trees36/`, `Content/models/bxtrees/`, `Blender/bxtrees/`, `Blender/bxtrees2/` | CC BY 4.0, M. K. Turkcan; leaf and bark textures CC0 1.0 | attribution |
-| Bethesda Fountain figures | `Content/models/cp33/bethesda/` | `angel.glb` CC BY 4.0, "Engel" by noe-3d.at; `cherub.glb` CC0 1.0, "Putto auf Fisch" by noe-3d.at | |
-| Central Park boulders | `Content/models/cp33/rocks/` | CC0 1.0, Poly Haven scans | |
-| pedestrian models, CARLA bank | `Content/models/peds24/`, the rowboat passengers baked from them in `Content/models/cp33/lakeside/people/` | CC BY 4.0, CARLA Simulator, **and Epic Games' MetaHuman terms** | see [MetaHuman notice](#metahuman-notice) |
-| pedestrian models, Rocketbox set | `Content/models/peds24/rb27/` | MIT, Microsoft Rocketbox Avatar Library (`rb27/NOTICE.md`) | |
-| pedestrian motion clips | `Content/models/peds24/clips_*.bin` | CC BY 4.0, 100STYLE | attribution "100STYLE dataset, Mason, Starke and Komura (2022), CC BY 4.0" |
-| bag and backpack models | baked into `Content/models/peds24/` | CC BY 4.0, individual authors | `ACKNOWLEDGEMENTS.md` |
-| textures and sky HDRIs | `Content/textures/` except `cityao.*`; `Blender/bxwin/` | CC0 1.0, Poly Haven and ambientCG | |
-| Alma Mater statue | `Content/models/landmarks/alma_mater.glb` | CC BY 4.0, M. K. Turkcan, photogrammetry scan | doi:10.5281/zenodo.10312053 |
-| Inter and Times Square display typefaces | `client/public/fonts/`, `client/public/fonts/ta31/` | SIL Open Font License 1.1 | copyright holders listed in `FONTS.txt` |
-| 125th Street and Hunters Point sign typefaces | `client/public/fonts/ar33/` | SIL OFL 1.1; Apache License 2.0 for Roboto Slab and Yellowtail | `FONTS.txt` |
-| bundled client libraries | `Content/assets/` | three.js MIT, postprocessing Zlib, n8ao ISC, ez-tree MIT, meshoptimizer MIT, Basis Universal Apache-2.0 | |
-| Electron and Chromium | release builds | MIT (`LICENSE.electron.txt`) and the Chromium licences (`LICENSES.chromium.html`) | |
+| documentation, figures and original media | `docs/`, READMEs, `docs-vitepress/assets/figures/`, `data/luts/` | CC BY 4.0 | attribution |
+| compiled city: tiles, derived data, sky-occlusion bake | `data/tiles/`, `data/data/`, `data/textures/cityao.*`, `data/data/` | ODbL 1.0 | contains OpenStreetMap data; share-alike, attribution |
+| OSM-derived data modules | the files under `sim/` whose header carries the ODbL notice: `city/cpLandData.js`, `cpFloraData.js`, `cpReliefData.js`, `cpLandmarks.js`, `cpLandmarksKit.js`, `cpBethesdaKit.js`, `w125eData.js`, `w125wData.js`, `hptSignData.js`, `hptSignSouth.js`, `hptShoreData.js`, `bryantParkData.js`, `world/vg37Data.js` | ODbL 1.0 for the data; MIT for the code around it | |
+| vehicle and prop models | `data/models/carla/`, the CARLA-derived models in `data/models/fleet24/` | CC BY 4.0, CARLA Simulator | attribution "CARLA Simulator (carla.org), CC BY 4.0" |
+| vehicle bodies from Sketchfab | `data/models/fleet24/taxinv200.glb`, `boxtruck26_vh36.glb` | CC BY 4.0, memoov and mekanismo | see `ACKNOWLEDGEMENTS.md` |
+| original NYC buses, service and delivery vehicles, street trees, Blender tree sets | `data/models/fleet24/` (`mtalfs`, `mtalfsa`, `mtalfsal`, `mtaxd40`, `mtaxd60`, `nypd`, `uspsllv`, `uspsngdv`, `dsny`, `schoolbus`, `stepvan`, `cargovan`, `boxtruck26`, `foodtruck`, `icecream`), `data/models/trees36/`, `data/models/bxtrees/`, `Blender/bxtrees/`, `Blender/bxtrees2/` | CC BY 4.0, M. K. Turkcan; leaf and bark textures CC0 1.0 | attribution |
+| Bethesda Fountain figures | `data/models/cp33/bethesda/` | `angel.glb` CC BY 4.0, "Engel" by noe-3d.at; `cherub.glb` CC0 1.0, "Putto auf Fisch" by noe-3d.at | |
+| Central Park boulders | `data/models/cp33/rocks/` | CC0 1.0, Poly Haven scans | |
+| pedestrian models, CARLA bank | `data/models/peds24/`, the rowboat passengers baked from them in `data/models/cp33/lakeside/people/` | CC BY 4.0, CARLA Simulator, **and Epic Games' MetaHuman terms** | see [MetaHuman notice](#metahuman-notice) |
+| pedestrian models, Rocketbox set | `data/models/peds24/rb27/` | MIT, Microsoft Rocketbox Avatar Library (`rb27/NOTICE.md`) | |
+| pedestrian motion clips | `data/models/peds24/clips_*.bin` | CC BY 4.0, 100STYLE | attribution "100STYLE dataset, Mason, Starke and Komura (2022), CC BY 4.0" |
+| bag and backpack models | baked into `data/models/peds24/` | CC BY 4.0, individual authors | `ACKNOWLEDGEMENTS.md` |
+| textures and sky HDRIs | `data/textures/` except `cityao.*`; `Blender/bxwin/` | CC0 1.0, Poly Haven and ambientCG | |
+| Alma Mater statue | `data/models/landmarks/alma_mater.glb` | CC BY 4.0, M. K. Turkcan, photogrammetry scan | doi:10.5281/zenodo.10312053 |
+| Inter and Times Square display typefaces | `data/fonts/`, `data/fonts/ta31/` | SIL Open Font License 1.1 | copyright holders listed in `FONTS.txt` |
+| 125th Street and Hunters Point sign typefaces | `data/fonts/ar33/` | SIL OFL 1.1; Apache License 2.0 for Roboto Slab and Yellowtail | `FONTS.txt` |
+| Bundled JavaScript libraries | `node_modules/` after `npm install` | three.js MIT, earcut ISC, meshoptimizer MIT, Basis Universal Apache-2.0 | installed by the user, not redistributed |
 
 ## Compiled city data
 
@@ -53,8 +58,8 @@ suffix (128 of 249 material slots) and use MetaHuman-style eye materials (`MI_Ey
 meshes and textures derive from MetaHuman cannot be established from the assets, so the whole pedestrian bank is
 flagged:
 
-- `Content/models/peds24/manifest.json` carries `"metahuman": true` in its `license` block;
-- `Content/models/peds24/NOTICE.md` repeats the notice next to the assets.
+- `data/models/peds24/manifest.json` carries `"metahuman": true` in its `license` block;
+- `data/models/peds24/NOTICE.md` repeats the notice next to the assets.
 
 MetaHuman-derived components are subject to Epic's MetaHuman licence (<https://www.metahuman.com/license>), which
 operates through the Unreal Engine EULA, in addition to CC BY 4.0. The licence permits MetaHuman characters and
@@ -89,7 +94,7 @@ blueprint, `walker.pedestrian.procedural`; the browser client's `?crowd=0` does 
 made for the export: retargeting to the Rocketbox gen2 skeleton, resampling to 30 fps, the +X-forward root turn, loop
 centring of the hips' horizontal path, per-body hips scaling and a per-body per-frame ground offset.
 
-The CARLA peds24 bodies and their `AS_*` animation clips remain in `client/public/models/peds24/` under CARLA's CC BY 4.0
+The CARLA peds24 bodies and their `AS_*` animation clips remain in `data/models/peds24/` under CARLA's CC BY 4.0
 and the MetaHuman flag. They are not exported or redistributed in `out/usd/walkers/`. The `AS_*` clips were removed
 because their provenance could not be established: `clips.json` names them `AS_*` while `LICENSING.md` credits only
 100STYLE for motion clips, and MetaHuman animation curves cannot be cleared of the MetaHuman provenance. The 100STYLE

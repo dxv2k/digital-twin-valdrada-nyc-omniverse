@@ -5,134 +5,128 @@ kind: how-to
 
 # How to build from source
 
-Goal: run the client and server from a checkout, change them, and produce a release folder and the Python wheel.
+Goal: run the core, the exporters and the Python client from a checkout, change them, and build the wheel and the
+documentation site. There is no client bundle to build on this branch: the simulation is the core, and the only
+renderer is the Omniverse container.
 
-![The build graph: npm toolchain and city banks feed the development stack; the same checkout feeds the release folder, the Python wheel and the static package](/diagrams/howto-build-graph.svg)
+![The build graph: npm toolchain and city banks feed the core, the exporters and the wheel](/diagrams/howto-build-graph.svg)
 
-*What each command produces. The two inputs at the top are the ones people skip: without the city banks the server is
-useless, and without Electron's runtime the server exits at once. The three outputs on the right are independent.*
+*What each command produces. The input people skip is the city banks: without them the core has no traffic graph and
+the exporters have no geometry. The outputs on the right are independent.*
 
 ## 1. Install the toolchain
 
-You need Node.js 22.12 or later with npm, Python 3.8 or later, a WebGL2 GPU (Vulkan on Linux), and disk for the
-binary banks (3.1 GB).
+You need Node.js 20 or later with npm, Python 3.8 or later, and disk for the binary banks (3.1 GB). A GPU is needed
+only for the Omniverse renderer.
 
 ```bash
-git clone https://github.com/mkturkcan/valdrada.git
+git clone https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse.git
 cd valdrada
-npm install                 # three.js, postprocessing, n8ao
-(cd client && npm install)  # Vite and the client's own dependencies
-(cd server && npm install)  # Electron and the packager
+npm install                 # three and its addons, earcut: the simulation's geometry
 ```
 
-If npm skipped Electron's install script, the runtime is missing and the server cannot start:
-
-```bash
-ls server/node_modules/electron/dist/electron
-(cd server && node node_modules/electron/install.js)
-```
-
-The server pins Electron 44.4.5; the client uses Vite 8.
+`docs-vitepress/` has its own dependencies; install them only for the site (step 6).
 
 ## 2. Download the city banks
 
-`client/public/tiles`, `models` and `textures` are not in git. The server is useless without them.
+`data/tiles`, `data/models` and `data/textures` are not in git. The core is useless without the tiles.
 
 ```bash
 pip install -U "huggingface_hub>=1.0"
 hf download mehmetkeremturkcan/valdrada --repo-type dataset --revision v0.7.1 \
     --include "Content/tiles/*" --include "Content/models/*" --include "Content/textures/*" --local-dir .cache/hf
-mv .cache/hf/Content/tiles .cache/hf/Content/models .cache/hf/Content/textures client/public/
+mv .cache/hf/Content/tiles .cache/hf/Content/models .cache/hf/Content/textures data/
 ```
 
 This fetches 3,738 files (3.1 GB). The smaller banks (`basis/`, `data/`, `fonts/`, `luts/`, `settings/`) are
-committed.
+committed. The tile compiler is not part of this branch; the published tiles are the input.
 
-## 3. Run the development stack
-
-Three terminals, from the repository root:
+## 3. Run the core
 
 ```bash
-cd client && npm run dev      # http://127.0.0.1:5219, strict port
-cd server && npm run dev      # API on 127.0.0.1:2000, page loaded from :5219
-pip install -e PythonAPI && python PythonAPI/examples/data_collection/first_frame.py
+node tools/core/serve.mjs --port 2000 --seed 1 --idle-fps 0
 ```
 
-`npm run dev` in `server/` passes `--dev-url=http://127.0.0.1:5219`. On a headless Linux box use the explicit form;
-the `=` is required or Chromium opens the URL as a page and the server window shows the wrong thing.
-
-![The browser three.js reference frame: a loaded W 120th St and Amsterdam Ave intersection with crosswalks, traffic and pedestrians](/img/howto/build-dev-frame.jpg)
-
-*The original project's browser reference frame (`docs/assets/guide/first_frame.jpg`), not a capture from this build.
-Use it as the shape of a correct development stack: a full intersection, textures and shadows present, no missing tiles
-or black meshes. A blank or half-loaded frame means the `Content/` banks are not where the server expects them.*
+That is the whole development loop for the simulation: edit a module in `sim/` or `core/`, restart the core, connect a
+script. A sensor call answers `needs_renderer` until you start the Omniverse renderer:
 
 ```bash
-cd server
-env -u ELECTRON_RUN_AS_NODE npx electron . --dev-url=http://127.0.0.1:5219 --headless \
-    --ozone-platform=headless --use-angle=vulkan --enable-features=Vulkan
+tools/usd/omniverse/run_omniverse.py            # core + renderer, one port
 ```
 
-## 4. Rebuild the city tiles (optional)
+The launcher's stage and container requirements are in [Connect Python to the Omniverse
+renderer](/how-to/run-omniverse-renderer).
 
-The download is the normal path. To compile the tiles and the sky-occlusion bake from public records:
+![An Omniverse render of the W 120th St and Amsterdam Ave intersection](/img/howto/build-dev-frame.jpg)
+
+*What a working stack draws: a full intersection from the block export, textures and shadows present, no missing tiles
+or black meshes. A blank or half-loaded frame means the banks are not under `data/` or the export does not cover the
+camera.*
+
+### Metadata sidecar
+
+The building names, BINs, BBLs and addresses come from a sidecar, not from the tiles:
 
 ```bash
-cd client
-npm run fetch -- --boro 1,2,3,4,5      # NYC Open Data + NY State open data -> data/raw/ (cached)
-npm run compile -- --boro 1,2,3,4,5    # -> public/tiles/, public/textures/cityao.*
+python3 tools/metadata/fetch_building_meta.py --tiles block
+python3 tools/metadata/build_building_meta.py --tiles block --tiles-dir data/tiles
 ```
 
-Boroughs are `1` Manhattan, `2` the Bronx, `3` Brooklyn, `4` Queens, `5` Staten Island. The compile writes 3,532
-near tiles and 261 far-field tiles, peaks at 17.7 GB resident, and the npm script already gives Node a 24 GB heap.
-Optional inputs (OSM footprints, bus lanes, water tanks, roof solar, park elevation) are documented in `BUILDING.md`
-and picked up from `client/data/raw/` when present.
+The flags, the stages and the coverage of each field are in [What we know about each
+building](/data/building-metadata).
 
-## 5. Build the release folder
+## 4. Export the city to OpenUSD
+
+The exporters need `usd-core`, `numpy` and `pillow`, and no GPU or Kit:
 
 ```bash
-node server/build.mjs --platform win32 --link --zip
+uv run --with usd-core --with numpy --with pillow python tools/usd/city_to_usd.py \
+    --center-lat 40.80955 --center-lon -73.95905 --radius-tiles 2
+uv run --with usd-core --with numpy --with pillow python tools/usd/furniture_to_usd.py
+uv run --with usd-core --with numpy --with pillow python tools/usd/far_to_usd.py --radius-m 8000
+uv run --with usd-core python tools/usd/label_semantics.py
 ```
 
-It packages the Electron server, runs the Vite production build into `Content/`, copies `PythonAPI/` and builds its
-wheel when `uv` is installed, then writes `Docs/`, the launchers, the legal files and `RELEASE.json` under
-`release/Valdrada_<version>_<platform>/`.
+The whole sequence — sky conversion, trees, labels, the recorded take and the composed `scene.usda`, plus the 149
+district stages of the whole-city export — is [Export the city to USD](/how-to/export-usd). If `uv` fails on a
+checkout under `/media/ubuntu_data`, start it from `/tmp`; that page has the launcher.
 
-- `--link` hardlinks `Content/` instead of copying it; the output must be on the same volume.
-- `--skip-content` reuses the previous build's `Content/`.
-- `--zip` also writes `release/Valdrada-<version>-<platform>.zip`.
-- `--out DIR` changes the output directory.
-
-A Windows release folder is several GB (10.4 GB for 0.6.0) and a single archive of it was 4,113.9 MiB, over GitHub's
-2 GiB per-asset limit, which is why the published release is split into four archives. `--platform linux`
-cross-packages a Linux server; it is not tested for release. Every option is listed in the header of
-`server/build.mjs`.
-
-## 6. Build the Python wheel and the static package
+## 5. Build the Python wheel and run the checks
 
 ```bash
-uv build --wheel PythonAPI          # -> PythonAPI/dist/spatialtwin-<version>-py3-none-any.whl
-node tools/package.mjs --zip --verify   # -> dist-package/: static client + server, one frame shot
-(cd client && npm test)                 # geometry and tiling checks
+pip install -e PythonAPI                        # development install
+uv build --wheel PythonAPI                      # -> PythonAPI/dist/spatialtwin-<version>-py3-none-any.whl
+node tools/core/boot_check.mjs --frames 300     # boots a tile set and simulates at a few places
+python3 tools/usd/test_usd_assets.py            # entity, material and texture checks on an export
+python3 tools/usd/test_city_full_to_usd.py      # whole-city manifests and tile partitions
 ```
 
-`uv` is optional: without it, `pip install -e PythonAPI` works from source and `server/build.mjs` skips the wheel.
+`uv` is optional: without it, `pip install -e PythonAPI` works from source. The package has no required dependencies;
+`numpy` enables the array accessors.
 
-The static package fetches `/settings/graphics.json` from the server root, so serve it at a root path, not under a
-sub-path.
+## 6. Build the documentation site
+
+```bash
+cd docs-vitepress
+npm install
+npm run dev            # http://127.0.0.1:5230
+npm run build          # -> docs-vitepress/.vitepress/dist
+```
+
+The site is written as tutorials, how-to guides, reference and explanation, plus features and data; the sidebar is
+`docs-vitepress/.vitepress/config.mjs`.
 
 ## Adapt it
 
-- **Another port.** The client is fixed at 5219 (`strictPort`); change `client/vite.config.js` and the
-  `--dev-url=` value together.
-- **No local GPU for the build.** The release build needs no GPU, only the Electron runtime download. Running the
-  server does.
-- **A prebuilt `Content/`.** Download the whole `Content/*` tree and start the server with `--content ../Content`; no
-  Vite build is needed.
+- **Another tile set.** Set `VALDRADA_TILES` to its directory; the core, the metadata tools and the exporters read the
+  same layout.
+- **Another port.** The core takes `--port`; `run_omniverse.py` records the port its container was started with, so
+  stop it before changing the port.
+- **No GPU on the build machine.** The exporters, the wheel and the docs site need no GPU; only a rendered frame does.
 - **A development wheel.** `pip install -e PythonAPI` reflects source edits immediately; the wheel is for shipping.
 
 ::: warning Symlinked or mounted paths
-On a checkout whose path contains a symlinked ancestor, npm and uv can fail with an I/O or symlink error. Copy the
-checkout to a plain local disk for the build. If `uv build` fails only on path resolution, run it from `/tmp` with
-`--no-config` and an explicit source path.
+On a checkout whose path contains a symlinked ancestor, `uv` can fail with an I/O or symlink error. Run it from `/tmp`
+with `--no-config` and an explicit source path, as the export guide does. If `uv build` fails only on path resolution,
+build from `/tmp` with the wheel output directed back into the checkout.
 :::

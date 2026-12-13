@@ -45,8 +45,7 @@
 *.dbf            binary
 
 # derived / archive-only, keep out of language statistics and diffs
-client/public/textures/**   linguist-vendored
-client/public/models/**     linguist-vendored
-client/public/luts/**       linguist-vendored
-client/public/basis/**      linguist-vendored
-docs/techniques.md               linguist-documentation
+data/textures/**   linguist-vendored
+data/models/**     linguist-vendored
+data/luts/**       linguist-vendored
+data/basis/**      linguist-vendored

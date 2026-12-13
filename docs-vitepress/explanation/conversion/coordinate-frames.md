@@ -5,6 +5,12 @@ kind: explanation
 
 # Coordinate frames and units
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 A Valdrada scene passes through at least six frames before a pixel appears. The API speaks ENU metres; the browser,
 the protocol, glTF and USD share a Y-up frame; Unreal is Z-up centimetres and left-handed; a vehicle model has its own
 forward. Most conversion bugs are not geometry bugs — they are one of these frames applied twice, applied with the wrong
@@ -28,7 +34,7 @@ scripts expect.
 The browser was written in three.js, whose cameras look down local -Z with +Y up and whose world is Y-up. The tile
 compiler stores plan coordinates as `(x, z)` with heights in `y` because the renderer wants that directly. OpenUSD
 inherits the same Y-up convention, and glTF 2.0 is Y-up by specification, so the browser, the cell packages and USD all
-ended up in one frame (`docs/specs/cell-package.md:12-18`). Unreal is the outlier: Z-up, centimetres, and a left-handed basis.
+ended up in one frame (`docs-vitepress/specs/cell-package.md:12-18`). Unreal is the outlier: Z-up, centimetres, and a left-handed basis.
 
 The conversion therefore does not "convert from three.js" or "convert from Unreal". It converts *from the compiled
 tile and model data*, whose native frame is the Y-up one.
@@ -47,7 +53,7 @@ while the world's north is -Z.
 
 ## The one permutation, and the two constants
 
-`client/src/shared/geo.js:1-20` defines the projection. Everything else is a permutation of its output with no offset and
+`sim/shared/geo.js:1-20` defines the projection. Everything else is a permutation of its output with no offset and
 no scale:
 
 ```
@@ -144,7 +150,7 @@ so the converter keeps the stored index order rather than re-deriving it.
 
 USD, glTF and three.js are right-handed and treat a counter-clockwise face seen from the normal side as front. Unreal
 is left-handed, so a face that is counter-clockwise in the tile frame reads clockwise there; the engine's import and the
-cell conversion account for that. `docs/specs/cell-package.md` allows a mirrored instance to carry a negative X scale;
+cell conversion account for that. `docs-vitepress/specs/cell-package.md` allows a mirrored instance to carry a negative X scale;
 the tile converter never does.
 
 ## UV signs, image orientation and normal maps
@@ -186,7 +192,7 @@ The terrain and road heights are the same datum in all three. An actor's pose is
 | A whole block is 512 m off | `int()` instead of `floor()` at a negative coordinate | `floor(x / 512)`, `floor(z / 512)` |
 | Facades look mirrored, normal maps are inverted | u not negated on walls, or v not negated on ground | the sign rules above |
 | Actors are tiny and near the origin | tile metres fed to Unreal without the x100 | `ValdradaFrames.h` |
-| A car drives sideways | model +Z forward confused with world +X forward | `docs/specs/actor-tracks.md`; the ATRK quaternion is already the model's |
+| A car drives sideways | model +Z forward confused with world +X forward | `docs-vitepress/specs/actor-tracks.md`; the ATRK quaternion is already the model's |
 | A tile's geometry is inside out | a roof deck triangulated in `(a,b,c)` | the deck is `(a,c,b)` because a positive ring has a -Y normal |
 
 ::: warning What is not verified here

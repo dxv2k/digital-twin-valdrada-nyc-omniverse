@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The building-metadata distribution format shared by push_building_meta.py and fetch_building_meta.py.
 
-The sidecar (client/public/data/buildings_meta/: index.json and one `<tile>.json` shard per tile) is 3,532 small files,
+The sidecar (data/data/buildings_meta/: index.json and one `<tile>.json` shard per tile) is 3,532 small files,
 about 300 MB, so it is published as one `cells/<cx>_<cz>.tar.gz` per 2,048 m cell group (4 x 4 tiles: the join unit of
 tools/metadata/build_building_meta.py; about 270 archives) plus `index.json` and a `MANIFEST.json`. Archives are
 deterministic (sorted members, no timestamps or owners), so packing the same shards twice gives the same bytes and hashes.
@@ -26,7 +26,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools" / "usd"))
 import usd_manifest as um  # noqa: E402
 
 DEFAULT_REPO = "visionq-anon-2026/valdrada-nyc-building-meta"
-DEFAULT_DIR = REPO_ROOT / "client" / "public" / "data" / "buildings_meta"
+DEFAULT_DIR = REPO_ROOT / "data" / "data" / "buildings_meta"
 CELL_TILES = 4
 INDEX = "index.json"
 SHARD = re.compile(r"^(-?\d+)_(-?\d+)\.json$")

@@ -5,6 +5,12 @@ kind: feature
 
 # World and coverage
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 The world feature is the compiled New York City itself: 3,532 near tiles of 512 m and 261 far tiles of 2,048 m, built
 from public records and streamed around whatever the spectator is looking at. It lives in the core's streaming manager,
 which every backend shares, and each renderer decides how much of it to hold: the browser and Unreal stream cells or
@@ -14,7 +20,7 @@ backend as much as of the city, and the difference is visible the moment a camer
 
 ![The five boroughs, shaded by building height](/img/feat/world-and-coverage-map.jpg)
 
-*The original project's coverage figure (`docs/assets/figures/coverage.jpg`, composed by `tools/figures/compose.mjs`):
+*The original project's coverage figure (`docs-vitepress/assets/figures/coverage.jpg`, composed by `tools/figures/compose.mjs`):
 every building of the five boroughs shaded by height on its street network, with the full-detail area around W 125th St
 and Lenox Ave in yellow and the far-field skyline in blue. Look at the scale: the yellow block is one neighbourhood, not
 the map.*

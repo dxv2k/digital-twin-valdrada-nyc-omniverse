@@ -28,7 +28,7 @@ message: >-
   If you use this software, the compiled city or imagery rendered with it, please
   cite it as below. Valdrada is developed and maintained by Mehmet Kerem Turkcan.
 type: software
-version: "0.6.1"
+version: "0.7.1"
 abstract: >-
   A city-scale digital twin of the five boroughs of New York City compiled from
   public municipal records. 1,085,937 buildings, joined to tax-lot records and
@@ -37,11 +37,11 @@ abstract: >-
   recorded widths, lane counts, directions and speed limits become the roadbed,
   sidewalks, markings and the lane graph on which traffic is simulated. The city
   is compiled offline into 3,532 binary 512 m tiles and 261 far-field 2,048 m
-  tiles, which a WebGL2 client streams within a 1 km detail radius and a 13 km
-  far-field radius. A CARLA-style server and Python API provide synchronous
+  tiles, which a headless simulation core streams within a 1 km detail radius and
+  a 13 km far-field radius. A CARLA-style Python API provides synchronous
   stepping, vehicle and pedestrian control, and RGB, semantic, instance and depth
-  sensors with per-object visible and amodal boxes. A packaged Unreal Engine 5
-  client renders the same simulation, run by a headless core, through the same API.
+  sensors with per-object visible and amodal boxes. An OpenUSD export and an
+  Isaac Sim / Omniverse renderer draw the same state, served by the core.
 authors:
   - family-names: Turkcan
     given-names: Mehmet Kerem
@@ -55,7 +55,8 @@ keywords:
   - synthetic data
   - procedural generation
   - semantic segmentation
-  - WebGL
+  - OpenUSD
+  - Omniverse Kit
   - open data
 references:
   - type: data
@@ -72,12 +73,6 @@ references:
     notes: "Vehicle, pedestrian and prop assets, CC BY 4.0"
     url: "https://carla.org"
 ```
-
-::: warning Version in the CFF
-The checked-in `CITATION.cff` still declares `version: "0.6.1"`, while the release, `package.json` and the BibTeX above
-are `0.7.1`. Use the BibTeX or the release's own metadata until the CFF is updated; the CFF block above is reproduced
-as it is in the repository, not as it should be.
-:::
 
 Imagery rendered from the compiled city must carry the attributions listed under
 [Acknowledgements](/data/acknowledgements), in particular “© OpenStreetMap contributors, ODbL 1.0”

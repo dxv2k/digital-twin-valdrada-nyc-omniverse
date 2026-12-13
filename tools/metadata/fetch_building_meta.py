@@ -6,7 +6,7 @@
     python3 tools/metadata/fetch_building_meta.py --check [--deep]                  # verify the installed shards, no install
 
 Counterpart of tools/usd/fetch_usd.py (its download and report code, its manifest verification). Installs into
-`client/public/data/buildings_meta/` (`--dest`): `index.json` and one `<tile>.json` per tile, 3,532 shards, about 300 MB.
+`data/data/buildings_meta/` (`--dest`): `index.json` and one `<tile>.json` per tile, 3,532 shards, about 300 MB.
 The repo holds one `cells/<cx>_<cz>.tar.gz` per 2,048 m cell group; they are downloaded into the stage folder
 `out/cache/building_meta_hf/` (resumable), verified against `MANIFEST.json`, and extracted. `--tiles` names tile keys
 (comma-separated) or `block`: only the archives that hold them are downloaded, and every shard in those archives is
@@ -42,7 +42,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", default=bp.DEFAULT_REPO, help=f"dataset repo id (default {bp.DEFAULT_REPO})")
     ap.add_argument("--revision", help="branch, tag or commit to fetch (default main)")
-    ap.add_argument("--dest", type=Path, default=bp.DEFAULT_DIR, help="shard folder to install into (default client/public/data/buildings_meta)")
+    ap.add_argument("--dest", type=Path, default=bp.DEFAULT_DIR, help="shard folder to install into (default data/data/buildings_meta)")
     ap.add_argument("--stage", type=Path, default=DEFAULT_STAGE, help="download folder for the archives (default out/cache/building_meta_hf)")
     ap.add_argument("--tiles", help="`all` (default), `block`, or comma-separated tile keys")
     ap.add_argument("--check", action="store_true", help="verify the installed shards against the manifest; no install")

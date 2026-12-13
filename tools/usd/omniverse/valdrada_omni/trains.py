@@ -4,7 +4,7 @@ What Unreal does (`ValdradaActors.cpp` `SetupTrains` / `OnState`) and this pool 
 
 * a car is drawn from its record every state and kept only while the block carries it; there is no add record and no
   per-actor state. The car faces +x at yaw 0, turned about +y by the record's ``yaw`` (plus a half turn when ``flags``
-  bit 0 says the car is the reversed one of a married pair, docs/specs/actor-tracks.md);
+  bit 0 says the car is the reversed one of a married pair, docs-vitepress/specs/actor-tracks.md);
 * the kind index in the record (``kind``) indexes the hello's ``train_kinds`` (names only: ``r62a``, ``m7a``, ``m8``);
 * a kind with a model draws the model, any other kind a box of 15.5 x 2.6 x 3.6 m (length x width x height) whose centre
   is 1.8 m above the car's origin, which is the car's centre at rail height;

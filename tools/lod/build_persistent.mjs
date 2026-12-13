@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// The persistent tier (L6 8 km, L5 4 km chunks) and the L4 2 km chunks for ?lod16=1 (client/src/lod/), drawn from OUR
-// records: the compiled near tiles' building records (client/public/tiles/t_*.bin, with the LF39 lot fixes applied as
+// The persistent tier (L6 8 km, L5 4 km chunks) and the L4 2 km chunks for ?lod16=1 (sim/lod/), drawn from OUR
+// records: the compiled near tiles' building records (data/tiles/t_*.bin, with the LF39 lot fixes applied as
 // the client applies them) and the macro terrain grids (far_*.bin `terr`). Nothing is decimated: every level is drawn
 // again from the records at its own error.
 //
-//   node --max-old-space-size=24000 tools/lod/build_persistent.mjs [--tiles client/public/tiles]
-//        [--out client/public/data/lod16] [--levels 6,5,4] [--only 6:1_0] [--nolm]
+//   node --max-old-space-size=24000 tools/lod/build_persistent.mjs [--tiles data/tiles]
+//        [--out data/data/lod16] [--levels 6,5,4] [--only 6:1_0] [--nolm]
 //
 // Per chunk, every non-landmark building below the tower height is rasterised (cell centre inside the footprint) onto
 // a 1024 x 1024 grid as its absolute roof height rounded to the level's band; 4-connected cells of one band are a
@@ -19,10 +19,10 @@
 // Towers over the level's tower height stay out of the shells and are drawn as their own silhouettes: the simplified
 // footprint, the near tiles' 1916-zoning setback tiers (world/towers.js buildSetbacks) and the era crown, pylon and
 // mast rules of buildTower, with the same seeds (colorVar), so the far skyline has the near tiles' proportions.
-// Landmarks listed in client/public/data/landmarks.json are left out entirely (the registry draws them; --nolm keeps
+// Landmarks listed in data/data/landmarks.json are left out entirely (the registry draws them; --nolm keeps
 // them in the shells).
 //
-// Vertex format per chunk (client/src/lod/chunks.js reads it): position Int16 x3 (x, z relative to the chunk centre,
+// Vertex format per chunk (sim/lod/chunks.js reads it): position Int16 x3 (x, z relative to the chunk centre,
 // y absolute; 1/4 m units), colour Uint8 x4 (albedo as sRGB bytes; alpha = the lit share, the night windows), uv
 // Float32 x2 (the FW14 far window grid: along the wall in metres from the world origin / 12, height / 15.2; roofs on
 // the white texel), index Uint32, bk Uint32 (the vertex's building key: an index into the header's `bkeys`, each
@@ -31,17 +31,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseTile, buildingsOf } from '../../client/src/world/tiledata.js';
-import { lf39Apply } from '../../client/src/world/lotfix39.js';
-import { writeTile } from '../../client/tools/pipeline/binio.mjs';
-import { MACRO } from '../../client/src/shared/geo.js';
+import { parseTile, buildingsOf } from '../../sim/world/tiledata.js';
+import { lf39Apply } from '../../sim/world/lotfix39.js';
+import { writeTile } from '../pipeline/binio.mjs';
+import { MACRO } from '../../sim/shared/geo.js';
 import { makeShellKit } from './shellkit.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = process.argv.slice(2);
 const opt = (n, d = null) => { const i = args.indexOf('--' + n); return i >= 0 ? (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : '1') : d; };
-const TILES = path.resolve(root, opt('tiles', 'client/public/tiles'));
-const OUT = path.resolve(root, opt('out', 'client/public/data/lod16'));
+const TILES = path.resolve(root, opt('tiles', 'data/tiles'));
+const OUT = path.resolve(root, opt('out', 'data/data/lod16'));
 const WANT = opt('levels', '6,5,4').split(',').map(Number);
 const ONLY = opt('only');   // "6:1_0" builds one chunk (a test); BD40: a comma list ("3:-2_4,3:-2_5") builds those
 const ONLYS = ONLY ? new Set(ONLY.split(',')) : null;
@@ -65,13 +65,13 @@ const log = (...a) => console.log(`[lod16 ${((Date.now() - t0) / 1000).toFixed(1
 // ------------------------------------------------------------------------------------------------ records
 const manifest = JSON.parse(fs.readFileSync(path.join(TILES, 'manifest.json'), 'utf8'));
 let lf39 = null;
-try { lf39 = JSON.parse(fs.readFileSync(path.join(root, 'client/public/data/lf39/lf39.json'), 'utf8')); } catch { log('no LF39 data'); }
-// the landmarks the registry draws (client/public/data/landmarks.json, tools/lod/bake_landmarks.mjs)
+try { lf39 = JSON.parse(fs.readFileSync(path.join(root, 'data/data/lf39/lf39.json'), 'utf8')); } catch { log('no LF39 data'); }
+// the landmarks the registry draws (data/data/landmarks.json, tools/lod/bake_landmarks.mjs)
 const LM_DRAWN = new Set();
 const LM_AREAS = [];   // registry landmarks built by area kits (no landmark id): compiled footprints within excludeR leave the shells
 if (!NOLM) {
   try {
-    const reg = JSON.parse(fs.readFileSync(path.join(root, 'client/public/data/landmarks.json'), 'utf8'));
+    const reg = JSON.parse(fs.readFileSync(path.join(root, 'data/data/landmarks.json'), 'utf8'));
     for (const l of reg.landmarks || []) {
       if (l.lmId && l.l6) LM_DRAWN.add(Math.abs(l.lmId));
       else if (l.l6 && l.excludeR && l.center) LM_AREAS.push([l.center[0], l.center[2], l.excludeR]);

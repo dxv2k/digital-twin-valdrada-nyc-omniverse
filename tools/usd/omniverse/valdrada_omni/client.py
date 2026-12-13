@@ -1,4 +1,4 @@
-"""The renderer client's dispatch loop: render.hello, render.load, render.state, render.capture (docs/specs/render-protocol.md).
+"""The renderer client's dispatch loop: render.hello, render.load, render.state, render.capture (docs-vitepress/specs/render-protocol.md).
 
 `RendererClient` owns a `Link`, sends the hello once per connection, answers every render.load with render.loaded
 (pending from `on_load`, 0 by default), decodes each render.state into an `ActorTable` and hands it to `on_state`, and

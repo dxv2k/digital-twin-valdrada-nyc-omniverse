@@ -1,4 +1,4 @@
-"""The core's actor state: the ATRK v1 frame block and the actor table a USD layer draws (docs/specs/actor-tracks.md).
+"""The core's actor state: the ATRK v1 frame block and the actor table a USD layer draws (docs-vitepress/specs/actor-tracks.md).
 
 `parse_frame_block` decodes the blob of render.state with numpy structured dtypes, straight from the writer
 (core/tracks/format.mjs `frameBlock`): 52-byte vehicle records, 44-byte walker records, one signal state byte per
@@ -154,7 +154,7 @@ class FrameBlock:
 
 
 def parse_frame_block(blob: bytes | bytearray | memoryview) -> FrameBlock:
-    """Decode one ATRK v1 frame block (docs/specs/actor-tracks.md; core/tracks/format.mjs `frameBlock`)."""
+    """Decode one ATRK v1 frame block (docs-vitepress/specs/actor-tracks.md; core/tracks/format.mjs `frameBlock`)."""
     b = memoryview(blob)
     if len(b) < 8:
         raise ValueError(f"a frame block needs its 8-byte header, got {len(b)} bytes")

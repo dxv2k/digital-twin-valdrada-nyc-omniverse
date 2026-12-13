@@ -1,6 +1,6 @@
 # valdrada_omni — transport and state half of the Omniverse renderer client
 
-Speaks the core's `valdrada.render/0` protocol (docs/specs/render-protocol.md) and decodes the actor state it sends, so
+Speaks the core's `valdrada.render/0` protocol (docs-vitepress/specs/render-protocol.md) and decodes the actor state it sends, so
 that the same code runs on the host without Kit and later inside Isaac Sim / Kit 106.5 as the renderer's front half.
 It draws nothing: USD, Replicator, render products and tiles belong to the layers above.
 

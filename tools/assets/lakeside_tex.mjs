@@ -1,5 +1,5 @@
 // CP33 lakeside: download CC0 PBR sets (Poly Haven / ambientCG), pack each to <name>_alb.jpg (sRGB), <name>_nrm.jpg (GL
-// normal) and <name>_orm.jpg (R ao, G roughness, B metalness) at the given size under public/textures/cp33/lakeside/, and
+// normal) and <name>_orm.jpg (R ao, G roughness, B metalness) at the given size under data/textures/cp33/lakeside/, and
 // delete the downloads. node tools/assets/lakeside_tex.mjs <name>=<ph|acg>:<id>[@res] ...   (res default 1024)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 sharp.cache(false);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const OUT = path.join(ROOT, 'client/public/textures/cp33/lakeside');
+const OUT = path.join(ROOT, 'data/textures/cp33/lakeside');
 const HOME = process.env.USERPROFILE || process.env.HOME;
 const TMP = path.join(HOME, '.tools/texcache/cp33lakeside');
 const UA = 'valdrada-research/0.1 (project contact: github.com/mkturkcan/valdrada)';

@@ -2,7 +2,7 @@
 
     cd tools/usd/omniverse && python -m valdrada_omni --host 127.0.0.1 --port 2000
 
-Attaches to a running headless core (tools/core/serve.mjs or the Electron server), answers its hello/load/state/
+Attaches to a running headless core (tools/core/serve.mjs), answers its hello/load/state/
 capture messages with synthetic planes, and prints a message count every few seconds. This is the M0 link check
 without Kit; the Kit side imports RendererClient and replaces the handlers (see README.md).
 """

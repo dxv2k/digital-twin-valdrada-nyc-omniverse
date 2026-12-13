@@ -1,4 +1,4 @@
-// The ground-class fill's bench and bit-identity check (core/api/render.mjs `groundClasses`, docs/specs/render-protocol.md
+// The ground-class fill's bench and bit-identity check (core/api/render.mjs `groundClasses`, docs-vitepress/specs/render-protocol.md
 // section 11): the pre-change function below, kept verbatim as the reference, and the core's own against it on the real
 // tile set and real capture geometry at W 120th St & Amsterdam Ave — the start point `tools/core/serve.mjs` and
 // check_ground_classes.py use. The world is the core's (createWorld: the real streamer, the real tiles, the same startup
@@ -19,7 +19,7 @@ globalThis.location = { search: '?shot=1&hud=0&life=0&clean=1' };   // the page 
 await import('../env/shim.mjs');
 const THREE = await import('three');
 const { createWorld } = await import('../sim/world.mjs');
-const { unproject } = await import('../../client/src/shared/geo.js');
+const { unproject } = await import('../../sim/shared/geo.js');
 const { groundClasses, groundClassesCacheClear } = await import('./render.mjs');
 
 const argv = process.argv.slice(2);

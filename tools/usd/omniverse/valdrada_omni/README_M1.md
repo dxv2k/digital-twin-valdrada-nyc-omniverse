@@ -1,6 +1,6 @@
 # M1 vehicles — the host-testable half (pools and writers)
 
-Milestone M1 of the Omniverse renderer (`docs/specs/omniverse-renderer-proposal.md` section 8.2) draws the core's road
+Milestone M1 of the Omniverse renderer (`docs-vitepress/specs/omniverse-renderer-proposal.md` section 8.2) draws the core's road
 users on the Kit stage. This half is everything M1 needs except the Kit measurement: it turns `render.state` into USD
 prims and writes them every tick, and it is exercised against the real core with `usd-core` only. The Kit host
 (`kit_host.py`) plugs it in at `on_state` (see below); walkers are a separate pool (another agent), and instance
@@ -51,9 +51,9 @@ core ──render.state──► RendererClient (client.py, B1) ──ActorTable
   **Steer** is the record's `steer` (radians, + left) on the front pair only; a third axle repeats the rear spin and
   never steers. Spin/steer are skipped when a prim's values are unchanged (parked vehicles cost nothing after the first
   tick).
-* **Lamps.** The ATRK lamp byte (`docs/specs/actor-tracks.md`): bit 0 head, 1 tail, 2 brake, 3 left blinker, 4 right
+* **Lamps.** The ATRK lamp byte (`docs-vitepress/specs/actor-tracks.md`): bit 0 head, 1 tail, 2 brake, 3 left blinker, 4 right
   blinker, 5 siren. Brake shares the tail shells (the GLBs have no brake role). The pool's clock (`VehiclePool(flash=True)`)
-  flashes the blinkers at 1.5 Hz and alternates the sirens red/blue at 2.3 Hz, as `client/src/sim/fleet24.js` does
+  flashes the blinkers at 1.5 Hz and alternates the sirens red/blue at 2.3 Hz, as `sim/sim/fleet24.js` does
   (`step(0.5, fract(t*1.5))`, `fract(t*2.3)`); the single ATRK siren bit becomes the writer's internal
   `LAMP_SIREN_RED`/`LAMP_SIREN_BLUE` phase bits. Emissive levels follow the client too: head 7.0, brake 6.0, tail 1.6,
   blinkers 6.0, sirens 9.0 (relative to the prototype's own lamp colour, which the material reads as emissive). Reverse
@@ -67,7 +67,7 @@ core ──render.state──► RendererClient (client.py, B1) ──ActorTable
   prototype README's documented trade-off; rebinding the livery material is left to a later pass.
 * **Semantics.** The prototypes carry no labels; each root gets one `SemanticsAPI:Semantics` instance with
   `semanticType "class"` and `semanticData` = the class-table name for the kind. `pools.py classify_vehicle` applies
-  `client/src/perception/segRender.js classifyVehicle` (mirrored by the UE client's `VehicleClass`) exactly to the
+  `sim/perception/segRender.js classifyVehicle` (mirrored by the UE client's `VehicleClass`) exactly to the
   fleet's kind names: only the literal `bus`/`minibus` kinds are `bus` (20); a name containing
   `sprinter|ambulance|vwvan|van|truck|firetruck|carlacola|cybertruck` is `truck` (21); everything else -- including the
   MTA and school buses, USPS, DSNY, ice cream and the police kinds -- is `car` (19). The class is therefore the same on

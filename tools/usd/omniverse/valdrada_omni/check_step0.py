@@ -3,7 +3,7 @@
 
 Both tests drive the real core and the headless Kit container (`step0`) through the Python API.
 
-Depth frame identity (test (c) of docs/specs/omniverse-ue5-parity.md): one taxi and one capture camera group
+Depth frame identity (test (c) of docs-vitepress/specs/omniverse-ue5-parity.md): one taxi and one capture camera group
 (rgb + semantic + depth at the same pose, so the core answers them with ONE render.capture) look down at a straight
 road. Six times the taxi is teleported around three positions in a repeating cycle (B, C, A, ...): B is 24 m ahead of
 A and C is 12 m ahead and 6 m to the side of A, so the three positions are not collinear. The camera looks straight

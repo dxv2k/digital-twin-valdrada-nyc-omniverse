@@ -1,7 +1,7 @@
-// The Python API on the headless core: docs/api/protocol.md on a TCP port, answered by the page's own API module
-// (client/src/api/bridge.js) running against the core's simulation (core/api/session.mjs), with no page, no window and
-// no GPU. The options are server/main.js's; the page query it would open is the one the core's modules read. Sensor
-// data answers needs_renderer (docs/specs/render-protocol.md).
+// The Python API on the headless core: docs-vitepress/reference/wire-protocol.md on a TCP port, answered by the page's own API module
+// (sim/api/bridge.js) running against the core's simulation (core/api/session.mjs), with no page, no window and
+// no GPU. The page query the sim modules read is built from these options. Sensor
+// data answers needs_renderer (docs-vitepress/specs/render-protocol.md).
 //
 //   node tools/core/serve.mjs [--port 2000] [--host 127.0.0.1] [--start-lat 40.80955 --start-lon -73.95905]
 //        [--time day|golden|dusk|night] [--res 1280x720] [--quality high|medium] [--pedestrians photoreal|procedural]
@@ -32,7 +32,7 @@ const log = (...a) => {
   if (LOG_FILE) { try { fs.appendFileSync(LOG_FILE, new Date().toISOString() + ' ' + line + '\n'); } catch { /* */ } }
 };
 
-// the start position and the page query exactly as server/main.js builds them
+// the start position and the page query the sim modules read
 const LAT0 = 40.7831, LON0 = -73.9712, M_LAT = 111132.0, M_LON = 111320.0 * Math.cos((LAT0 * Math.PI) / 180);
 const sx = (START_LON - LON0) * M_LON, sz = -(START_LAT - LAT0) * M_LAT;
 const q = new URLSearchParams({ api: '1', hud: '0', clean: '1', life: '0', x: sx.toFixed(1), z: sz.toFixed(1), y: '60', time: TIME, pedtarget: '520', lmwait: '150' });

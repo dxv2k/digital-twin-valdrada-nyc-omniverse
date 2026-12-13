@@ -50,7 +50,7 @@ PORT = 2397
 FAILED: list[str] = []
 LAT0, LON0 = 40.7831, -73.9712
 M_LAT, M_LON = 111132.0, 111320.0 * math.cos(LAT0 * math.pi / 180.0)
-MANIFEST = REPO / "client/public/tiles/manifest.json"
+MANIFEST = REPO / "data/tiles/manifest.json"
 PLACES = {"harlem": (40.80955, -73.95905), "times": (40.7580, -73.9855), "lower": (40.7075, -74.0113),
           "dtbk": (40.6928, -73.9903), "stgeorge": (40.6437, -74.0736)}
 

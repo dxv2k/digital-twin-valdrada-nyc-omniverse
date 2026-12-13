@@ -5,6 +5,12 @@ kind: data
 
 # Licensing
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 Valdrada combines original code, original documentation, data compiled from public records and third-party assets.
 Each part carries its own licence. In short: **code is MIT**, **documentation and original media are CC BY 4.0**, the
 **compiled city is ODbL 1.0** because it contains OpenStreetMap data, and **third-party assets keep their licences**.
@@ -21,16 +27,14 @@ that is not a licence.*
 
 ## Repository parts
 
-Release builds spell `client/public/…` as `Content/…`; the table uses the repository paths.
-
 | Part | Location | Licence | Terms |
 |---|---|---|---|
 | Source code | everything in the repository not listed below | MIT (`LICENSE`) | keep the notice |
-| Documentation, figures and original media | `docs/`, the READMEs, `docs/assets/figures/`, `client/public/luts/` | CC BY 4.0 | attribution |
-| Compiled city: tiles, derived data, sky-occlusion bake | `client/public/tiles/`, `client/public/data/`, `client/public/textures/cityao.*` | ODbL 1.0 | contains OpenStreetMap data; share-alike, attribution |
+| Documentation, figures and original media | `docs/`, the READMEs, `docs-vitepress/assets/figures/`, `data/luts/` | CC BY 4.0 | attribution |
+| Compiled city: tiles, derived data, sky-occlusion bake | `data/tiles/`, `data/data/`, `data/textures/cityao.*` | ODbL 1.0 | contains OpenStreetMap data; share-alike, attribution |
 | Backdrop chunks (far levels outside the city) | `BD<lv>_<i>_<j>.bin`, built by `tools/lod/build_backdrop.mjs`; not in the repository and not near tiles | ODbL 1.0 | built from OpenStreetMap, OSM land polygons and Microsoft Global ML Building Footprints (ODbL); a published chunk set carries the same notice |
-| OSM-derived data modules | `client/src/city/cpLandData.js`, `cpFloraData.js`, `cpReliefData.js`, `cpLandmarks*.js`, `cpBethesdaKit.js`, `w125eData.js`, `w125wData.js`, `hptSignData.js`, `hptSignSouth.js`, `hptShoreData.js`, `bryantParkData.js`, `client/src/world/vg37Data.js` | ODbL 1.0 for the data; MIT for the code around it | each file's header carries the notice |
-| Vehicle and prop models | `client/public/models/carla/`, the CARLA-derived models in `client/public/models/fleet24/` | CC BY 4.0, CARLA Simulator | “CARLA Simulator (carla.org), CC BY 4.0” |
+| OSM-derived data modules | `sim/city/cpLandData.js`, `cpFloraData.js`, `cpReliefData.js`, `cpLandmarks*.js`, `cpBethesdaKit.js`, `w125eData.js`, `w125wData.js`, `hptSignData.js`, `hptSignSouth.js`, `hptShoreData.js`, `bryantParkData.js`, `sim/world/vg37Data.js` | ODbL 1.0 for the data; MIT for the code around it | each file's header carries the notice |
+| Vehicle and prop models | `data/models/carla/`, the CARLA-derived models in `data/models/fleet24/` | CC BY 4.0, CARLA Simulator | “CARLA Simulator (carla.org), CC BY 4.0” |
 | Vehicle bodies from Sketchfab | `fleet24/taxinv200.glb`, `boxtruck26_vh36.glb` | CC BY 4.0: "Dhl delivery van" by memoov (Nissan NV200) and "Isuzu FFR" by mekanismo | author, title, licence and link in [Acknowledgements](/data/acknowledgements#_3d-models-and-animation); both modified |
 | Statue of Liberty | `models/landmarks/liberty_statue_l0.glb` to `_l3.glb` | CC BY 4.0, "Statue Of Liberty Bronze Model" by jerryfisher (Sketchfab, via Objaverse 1.0) | author, title and link in [Acknowledgements](/data/acknowledgements#_3d-models-and-animation); changes in `NOTICE_liberty.md` |
 | Original NYC buses, service and delivery vehicles, tree sets | `fleet24/` (`mtalfs`, `mtalfsa`, `mtalfsal`, `mtaxd40`, `mtaxd60`, `nypd`, `uspsllv`, `uspsngdv`, `dsny`, `schoolbus`, `stepvan`, `cargovan`, `boxtruck26`, `foodtruck`, `icecream`), `trees36/`, `bxtrees/`, Blender tree sets | CC BY 4.0, M. K. Turkcan; leaf and bark textures CC0 1.0 | attribution |
@@ -40,12 +44,11 @@ Release builds spell `client/public/…` as `Content/…`; the table uses the re
 | Pedestrian models, Rocketbox set | `models/peds24/rb27/` | MIT, Microsoft Rocketbox Avatar Library (`rb27/NOTICE.md`) | keep the licence text with the files |
 | Pedestrian motion clips | `models/peds24/clips_*.bin` | CC BY 4.0, 100STYLE | “100STYLE dataset, Mason, Starke and Komura (2022), CC BY 4.0” |
 | Bag and backpack models | baked into `models/peds24/` | CC BY 4.0, individual authors | [Acknowledgements](/data/acknowledgements) |
-| Textures and sky HDRIs | `client/public/textures/` except `cityao.*`; `Blender/bxwin/` | CC0 1.0, Poly Haven and ambientCG | |
+| Textures and sky HDRIs | `data/textures/` except `cityao.*`; `Blender/bxwin/` | CC0 1.0, Poly Haven and ambientCG | |
 | Alma Mater statue | `models/landmarks/alma_mater.glb` | CC BY 4.0, M. K. Turkcan, photogrammetry scan | doi:10.5281/zenodo.10312053 |
-| Inter and Times Square display typefaces | `client/public/fonts/`, `fonts/ta31/` | SIL Open Font License 1.1 | copyright holders in `FONTS.txt` |
-| 125th Street and Hunters Point sign typefaces | `client/public/fonts/ar33/` | SIL OFL 1.1; Apache License 2.0 for Roboto Slab and Yellowtail | `FONTS.txt`, each licence beside its files |
-| Bundled client libraries | `Content/assets/` | three.js MIT, postprocessing Zlib, n8ao ISC, ez-tree MIT, meshoptimizer MIT, Basis Universal Apache-2.0 | |
-| Electron and Chromium | release builds | MIT (`LICENSE.electron.txt`) and the Chromium licences (`LICENSES.chromium.html`) | |
+| Inter and Times Square display typefaces | `data/fonts/`, `fonts/ta31/` | SIL Open Font License 1.1 | copyright holders in `FONTS.txt` |
+| 125th Street and Hunters Point sign typefaces | `data/fonts/ar33/` | SIL OFL 1.1; Apache License 2.0 for Roboto Slab and Yellowtail | `FONTS.txt`, each licence beside its files |
+| Bundled JavaScript libraries | `node_modules/` after `npm install` | three.js MIT, earcut ISC, meshoptimizer MIT, Basis Universal Apache-2.0 | installed by the user, not redistributed |
 
 ## Data terms
 
@@ -71,7 +74,7 @@ Release builds spell `client/public/…` as `Content/…`; the table uses the re
 
 ## The compiled city
 
-The near tiles in `client/public/tiles/` combine NYC Open Data and New York State open data with OpenStreetMap data:
+The near tiles in `data/tiles/` combine NYC Open Data and New York State open data with OpenStreetMap data:
 building colours, footprints the city file lacks, the Columbia campus map and the elevated-rail alignments. The
 backdrop is not in them: its far chunks (`BD<lv>_<i>_<j>.bin`) are built outside the repository from OpenStreetMap
 extracts, OSM land polygons and Microsoft Global ML Building Footprints, and are ODbL as well. The data modules listed
@@ -99,8 +102,8 @@ suffix (128 of 249 material slots) and use MetaHuman-style eye materials (`MI_Ey
 meshes and textures derive from MetaHuman cannot be established from the assets, so the whole pedestrian bank is
 flagged:
 
-- `client/public/models/peds24/manifest.json` carries `"metahuman": true` in its `license` block;
-- `client/public/models/peds24/NOTICE.md` repeats the notice next to the assets.
+- `data/models/peds24/manifest.json` carries `"metahuman": true` in its `license` block;
+- `data/models/peds24/NOTICE.md` repeats the notice next to the assets.
 
 MetaHuman-derived components are subject to Epic's MetaHuman licence (<https://www.metahuman.com/license>), which
 operates through the Unreal Engine EULA, in addition to CC BY 4.0. On artificial intelligence the licence states:
@@ -118,10 +121,11 @@ In practice:
 | exploring, rendering, publishing images or video, workflows that incorporate AI | permitted with the attributions above |
 | building or enhancing a dataset, training or testing a model | not permitted unless Epic's terms permit the use; use the procedural pedestrians instead |
 
-Dataset work must not use the MetaHuman-derived bank unless Epic's terms permit the use. The server flag
+Dataset work must not use the MetaHuman-derived bank unless Epic's terms permit the use. The renderer flag
 `--pedestrians procedural` replaces the bank with built-in procedural pedestrians (no third-party assets, MIT like the
-rest of the code) and exposes one walker blueprint, `walker.pedestrian.procedural`; the browser client's `?crowd=0` does
-the same. See [How to record a dataset](/how-to/record-a-dataset) and [Control walkers](/how-to/control-walkers).
+rest of the code) and exposes one walker blueprint, `walker.pedestrian.procedural`. The Omniverse client never loads
+the MetaHuman-derived bank at all. See [How to record a dataset](/how-to/record-a-dataset) and
+[Control walkers](/how-to/control-walkers).
 
 ## Omniverse walker export
 
@@ -138,7 +142,7 @@ the same. See [How to record a dataset](/how-to/record-a-dataset) and [Control w
 made for the export: retargeting to the Rocketbox gen2 skeleton, resampling to 30 fps, the +X-forward root turn, loop
 centring of the hips' horizontal path, per-body hips scaling and a per-body per-frame ground offset.
 
-The CARLA peds24 bodies and their `AS_*` animation clips remain in `client/public/models/peds24/` under CARLA's CC BY 4.0
+The CARLA peds24 bodies and their `AS_*` animation clips remain in `data/models/peds24/` under CARLA's CC BY 4.0
 and the MetaHuman flag. They are not exported or redistributed in `out/usd/walkers/`. The `AS_*` clips were removed
 because their provenance could not be established: `clips.json` names them `AS_*` while `LICENSING.md` credits only
 100STYLE for motion clips, and MetaHuman animation curves cannot be cleared of the MetaHuman provenance. The 100STYLE

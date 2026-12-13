@@ -9,7 +9,7 @@ Goal: ask the city what its buildings are — every hospital, school or police s
 building under a pixel of a depth image — and read the same facts back from an exported USD tile.
 
 Nothing here needs a renderer or a GPU. The answers come from the building sidecar, one shard per compiled tile
-(`client/public/data/buildings_meta/`), which the core reads a tile at a time, so a bare `node tools/core/serve.mjs` is
+(`data/data/buildings_meta/`), which the core reads a tile at a time, so a bare `node tools/core/serve.mjs` is
 enough. A query reaches the tiles it names (`tile=`, an id), the tiles round its `near` point or `get_building_at`
 location (anywhere in the city; at most 64 tiles per query, so a `radius` of 50 km is a `bad_request`), and otherwise the
 tiles the core has loaded, the near ring round the spectator. The
@@ -392,7 +392,7 @@ ValueError - radius needs near
   empty filter result is an empty `BuildingList`, not an error.
 
 ::: warning The sidecar has to exist
-`map.get_buildings` fails with `no_building_metadata` when `client/public/data/buildings_meta/index.json` or the shard of a
+`map.get_buildings` fails with `no_building_metadata` when `data/data/buildings_meta/index.json` or the shard of a
 tile the query names is missing. A fresh clone has the 24 Harlem block shards; the rest of the city (300 MB, not in git)
 is one download away, `uv run --with huggingface_hub python tools/metadata/fetch_building_meta.py`, or a build with
 `tools/metadata/build_building_meta.py` (see [Get the whole city](/data/building-metadata#get-the-whole-city) and

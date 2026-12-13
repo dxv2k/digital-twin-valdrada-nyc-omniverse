@@ -5,6 +5,12 @@ kind: feature
 
 # Bounding boxes
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 `sensor.camera.bounding_boxes` returns a frame's object labels without an image: one row per object with a visible
 2D box, its area, a truncation flag, the class, the `actor_id`, and — when the capture measures them — an amodal box and
 an occlusion value. The same rows come with `sensor.camera.instance_segmentation`, which adds the instance plane. The
@@ -218,22 +224,22 @@ belong to the boxes, not to judge the bodies.*
 | Boxes are offset from the RGB | `boxes.transform` vs the RGB camera's pose; `fov`; `width/height` | The cameras are not at the same pose or do not share `fov`; RGB may be at `--res` while labels use the requested size |
 | A visible object has no row | the backend's instance scope | Static scenery or a train; the browser would label it, Omniverse and Unreal may not |
 | `amodal_bbox` is `None` | the camera's `amodal` and the renderer's capability | `amodal = 0`, the renderer has no amodal path, or the object's class is not eligible |
-| `occlusion` differs from another backend | the amodal semantics | Browser measures the object alone; Unreal hides the scene but not other road users; Omniverse uses a projected cuboid |
-| `bbox` and `area` disagree | the mask and the box | The box is axis-aligned around visible pixels; an occluder can split the object inside its box |
+| `occlusion` differs from another backend | Browser measures the object alone; Unreal hides the scene but not other road users; Omniverse uses a projected cuboid |
+| `bbox` and `area` disagree | The box is axis-aligned around visible pixels; an occluder can split the object inside its box |
 
 The timing entry for a label group reports `render_ms`, the renderer's `labels_ms`/`instance_ms` where it has them, and
 `total_ms`. A large `amodal` value shows up as a larger `labels_ms`, not as a larger `step_ms`.
 
 ## Limits and availability
 
-| Capability | Browser three.js | Unreal 5 | Omniverse Kit |
-|---|---|---|---|
-| `sensor.camera.bounding_boxes` | yes | yes, with the id material | yes, since M2 |
-| Visible box, area, truncated | yes | yes | yes |
-| Amodal box and occlusion | yes, full-silhouette pass for an eligible class set, ~5 ms per object | yes, scene-hidden pass; other road users still occlude | off by default; `--amodal-cuboid` geometric approximation |
-| 3D pose fields | browser objects | road users | actor-pool poses |
-| Label scope | every drawn thing within 600 m | road users | actor-pool roots; static scenery and trains are not rows |
-| COCO / KITTI helpers | client-side | client-side | client-side |
+| Capability | Omniverse Kit |
+|---|---|
+| `sensor.camera.bounding_boxes` | yes, since M2 |
+| Visible box, area, truncated | yes |
+| Amodal box and occlusion | off by default; `--amodal-cuboid` geometric approximation |
+| 3D pose fields | actor-pool poses |
+| Label scope | actor-pool roots; static scenery and trains are not rows |
+| COCO / KITTI helpers | client-side |
 
 ::: warning Occlusion is not one number across backends
 The browser renders the object alone, so any occluder is gone. Unreal hides the scene but leaves other road users, so a

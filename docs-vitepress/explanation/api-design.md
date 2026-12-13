@@ -5,6 +5,12 @@ kind: explanation
 
 # The Python API: design and call flows
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 `spatialtwin` is one small Python package with a large promise: a script written against it keeps working when the thing
 that draws the city is replaced. The package owns no pixels and the renderer owns no simulation; between them sit a
 wire protocol and a core process that is the single authority on ids, time and state. This page explains why the API is
@@ -57,18 +63,17 @@ and the port has its own guide ([port a CARLA script](/how-to/port-a-carla-scrip
 
 ![The quickstart's first frame, drawn by the original three.js client](/img/api/original-first-frame.jpg)
 
-*The original stack, through the same package: `PythonAPI/examples/data_collection/first_frame.py` spawns one RGB
-camera and one bounding-box camera, ticks once, and writes this frame and its labels. Nothing in the script names a
-renderer; the same calls are made against Unreal and Omniverse, and what changes is the pixels and which outputs a
-client can serve.*
+*A historical capture of the original stack, through the same package: `PythonAPI/examples/data_collection/first_frame.py`
+spawns one RGB camera and one bounding-box camera, ticks once, and writes this frame and its labels. Nothing in the
+script names a renderer; what a client changes is the pixels and which outputs it can serve. The client that drew this
+frame, the three.js page, is not part of this branch.*
 
-## The three layers and the renderer slot
+## The API layers and the renderer slot
 
 ![The three API layers and the renderer slot](/diagrams/api-design-layers.svg)
 
 *One script-side package, one framed wire protocol, one core that owns the state, and a renderer slot behind
-`valdrada.render/0`. The core runs the browser page's `bridge.js` unchanged, so the API's semantics have one
-implementation and two hosts.*
+`valdrada.render/0`. The core runs the simulation's own `bridge.js`, so the API's semantics have one implementation.*
 
 Each layer has a narrow contract.
 
@@ -83,10 +88,10 @@ The package is deliberately thin. `World._call()` is a transport call, `Actor.ge
 `Sensor` is a handle plus a callback registered on the connection. That is why the object model ports cleanly and why a
 tight loop over `get_transform()` is a network loop, not a local read.
 
-The core is where the compatibility is implemented. `core/api/session.mjs` builds a headless world, provides the page
-objects `bridge.js` expects (`engine`, `streamer`, `traffic`, `peds`, `cam`), then imports `client/src/api/bridge.js`
-**unchanged**. `bridge.js` is therefore not a browser artifact with a server port; it is the API's semantics, hosted
-either by the page or by the core. `server.mjs` does the framing and answers `server.status` and `server.ping` while the
+The core is where the compatibility is implemented. `core/api/session.mjs` builds a headless world, provides the host
+objects `bridge.js` expects (`engine`, `streamer`, `traffic`, `peds`, `cam`), then imports `sim/api/bridge.js`
+**unchanged**. `bridge.js` is therefore not a host artifact with a server port; it is the API's semantics.
+`server.mjs` does the framing and answers `server.status` and `server.ping` while the
 city is still loading; every other request waits for ready and is routed to the session.
 
 The renderer slot is a protocol, not a plugin ABI. A process opens with `render.hello`, naming its outputs, maximum
@@ -94,8 +99,9 @@ size, tier and amodal flag; the core replies with the class table, vehicle kinds
 environment, view, the first load set and the output formats. From then on the core pushes `render.load`,
 `render.state` and `render.capture`, and the renderer answers `render.loaded` and `render.result`. Several renderers may
 be attached; a capture is served by the one that announces the most of that group's outputs, and the hub never splits
-one capture between two clients. The reference implementation is the Unreal Engine 5 plugin (release line 0.7); the
-browser page is the authoring implementation; the Omniverse Kit client is the USD path. The
+one capture between two clients. This branch ships the Omniverse Kit client as the implementation; the Unreal Engine 5
+plugin (release line 0.7) and the browser page that preceded it are removed, and their comparisons survive as reference.
+The
 [render protocol reference](/reference/render-protocol) has the message fields, and
 [rendering clients](/explanation/rendering-clients) explains why the slot exists.
 
@@ -142,7 +148,7 @@ on the same port and opens with `render.hello`. Against the headless core, `serv
 attached clients.*
 
 `Client.__init__` retries the TCP connection once a second until its `timeout`; it does not require the city to be
-ready. `get_world()` then calls `wait_until_ready`, polling `server.status` until the page (or the core's world) reports
+ready. `get_world()` then calls `wait_until_ready`, polling `server.status` until the core's world reports
 ready, and only then constructs the `World`. `server.status` and `server.ping` are answered by `server.mjs` even while
 the city is loading; every other method waits in the core's queue. On a first run the wait is dominated by shader
 compilation, which is why the default is 300 s for `get_world()` and why the API documents a first start of one to two
@@ -154,14 +160,13 @@ class table, the vehicle kinds, the walker variants and the first load set; a co
 rejects the hello with `bad_protocol`. The core immediately pushes the first `render.state`, so a renderer is useful
 before the script has spawned anything.
 
-The two implementations differ in what they declare, not in the handshake. The Unreal client always announces `rgb`
-and `depth`, adds `semantic` when its semantic material loaded and `instance`/`labels` when its id material loaded, and
-takes its tier from `--quality`. The Omniverse client announces all five outputs — `rgb`, `semantic`, `instance`,
+The live implementations differed in what they declare, not in the handshake. The removed Unreal client announced `rgb`
+and `depth`, added `semantic` when its semantic material loaded and `instance`/`labels` when its id material loaded, and
+took its tier from `--quality`. The Omniverse client announces all five outputs — `rgb`, `semantic`, `instance`,
 `depth` and `labels` — since M2 (`capture.py:30`; `kit_host.py:48,526`), takes its tier from `--quality` and announces
-it, and can declare `amodal: true` behind `--amodal-cuboid` (the shipped host's default is false). Both serve the
-denoiser guides `albedo` and `normal` without announcing them. Both clamp a capture to 8192 per axis; Unreal renders a
-larger non-RGB capture as one product, while Omniverse renders a side above 4096 as tiles of at most 4096 and stitches
-them (host-tested and run on Kit: 8192² in 4 tiles, no real seam, `check_outputs_parity.py` 97/97 on a quiet cold start). Against the headless core, a script that checks
+it, and can declare `amodal: true` behind `--amodal-cuboid` (the shipped host's default is false). The Omniverse client serves the
+denoiser guides `albedo` and `normal` without announcing them, and clamps a capture to 8192 per axis; it renders a
+side above 4096 as tiles of at most 4096 and stitches them (host-tested and run on Kit: 8192² in 4 tiles, no real seam, `check_outputs_parity.py` 97/97 on a quiet cold start). Against the headless core, a script that checks
 `server.info()["renderer"]` before a long run sees these declarations, not a guess.
 
 ### spawn_actor
@@ -185,11 +190,11 @@ returns a `Sensor`. The renderer sees none of this exchange. Its next state carr
 static fields — kind, seed, paint and finish for a vehicle; variant, outfit mask, tint, speed and phase0 for a walker;
 the `api` flag on an API actor — and the frame block carries the pose and per-tick bytes.
 
-The backend difference is a drawing difference. Unreal keeps an instanced mesh per kind and falls back to a box when a
-kind's model is missing; the Omniverse client keeps pooled USD prototypes and **skips** a kind with no prototype, so the
-actor is invisible rather than boxed. Unreal's default crowd is the photoreal peds24 set, whose MetaHuman-derived
-bodies carry dataset restrictions; the Omniverse client never draws them and uses Rocketbox or the procedural body
-instead. In both cases the actor exists in the core with the same id and transform, which is why `get_snapshot()` can
+The remaining difference between implementations is a drawing difference. The removed Unreal client kept an instanced
+mesh per kind and fell back to a box when a kind's model was missing; the Omniverse client keeps pooled USD prototypes
+and **skips** a kind with no prototype, so the actor is invisible rather than boxed. Unreal's default crowd was the
+photoreal peds24 set, whose MetaHuman-derived bodies carry dataset restrictions; the Omniverse client never draws them
+and uses Rocketbox instead. In both cases the actor exists in the core with the same id and transform, which is why `get_snapshot()` can
 name an actor that a renderer does not draw.
 
 ### set_autopilot and apply_control
@@ -207,8 +212,8 @@ turning right, up to 35° at the wheels. `Walker.apply_control` sets a world-fra
 AI controller route; a `WalkerAIController` instead plans over sidewalks and crosswalks and can fail with `no_route`.
 
 None of these verbs sends a message to a renderer. The next `render.state` carries the new pose and the wheel-spin,
-steering and lamp bytes, and each backend draws from those bytes. Unreal drives its lamp material from the lamp byte,
-so blinkers and sirens flash on material time. The Omniverse client writes a lamp mask per slot too, but a lamp change
+steering and lamp bytes, and the renderer draws from those bytes. The removed Unreal client drove its lamp material from the lamp byte,
+so blinkers and sirens flash on material time (historical comparison). The Omniverse client writes a lamp mask per slot too, but a lamp change
 after a prim's first draw has no measured refresh path, so lamp state can remain at spawn time; that is an open M6 item,
 not a protocol difference. Articulated buses do not bend in either renderer, because neither uses the record's `bend`
 field; the shared gap is documented rather than papered over.
@@ -243,9 +248,9 @@ key sensor data by the sensor event's `frame` (N) and treat the state frame as i
 
 **Grouping.** Sensors form a group when they share parent, relative transform, horizontal fov and image size. The group
 collects the union of their outputs, the largest `amodal`, the smallest `min_pixels`, and the RGB exposure of any RGB
-camera in it. The primary group is sent first: it is the window's view, and on the page path its RGB is the tick's own
-frame, so every per-camera cull already matches its pose. Every other pose is a separate capture; on the page path it
-is a camera switch that may need one `dt = 0` frame before the draw, and a renderer keeps its own per-camera history.
+camera in it. The primary group is sent first: it is the core's view (the spectator when no camera listens), and its
+RGB is the tick's own frame, so every per-camera cull already matches its pose. Every other pose is a separate capture;
+a renderer keeps its own per-camera history and may need one `dt = 0` frame before the draw.
 A group with RGB asks for the beauty frame; a label-only group does not.
 
 **Capture and result.** The hub chooses one renderer per group — the attached client that announces the most of the
@@ -263,7 +268,7 @@ for this client's sensors only, after the served sensors delivered; transient co
 `raise_on_sensor_error=True`. In asynchronous mode there is no tick to raise; the core logs every failure and a failed
 capture is retried after its `sensor_tick` or 1 s.
 
-The two backends diverge mostly in how they produce the planes. Unreal runs several scene captures per group, keeps
+The two implementations diverged mostly in how they produce the planes. The removed Unreal client ran several scene captures per group, kept
 per-camera temporal history, pre-renders warm frames on a cut or teleport, computes amodal boxes by drawing the road
 users with the scene hidden, and can serve instance, labels, path trace, albedo and normal. Its depth saturates at
 `min(far, 1000 m)` and its sky rule is depth-based. The Omniverse client served `rgb`, `depth` and `semantic` from M0/M1,
@@ -339,7 +344,7 @@ attached renderer has acknowledged the current load sequence (`seq` is echoed, s
 The package gives the call `timeout + 30 s` at the transport level so a long stage open is not cut off by the client
 timeout.
 
-The backends mean different things by "loaded". Unreal streams cells, chunks, levels and landmarks, counts pending
+The implementations meant different things by "loaded". The removed Unreal client streamed cells, chunks, levels and landmarks, counted pending
 levels, cell tables, PSOs and shader jobs, and reports a resident block detailed enough to tell what is still compiling.
 The Omniverse client's default scene is a 24-tile stage that is already open: it logs the load set and answers Kit's
 file and streaming count as `pending` (0 once the files are in), and its resident block names the static stage. In
@@ -362,7 +367,7 @@ internal frame (x east, y up, z south), which is the frame the replay tools cons
 recording surface, not CARLA's `start_recorder`: it records a run and a view, not the whole world's state.
 
 The flow involves no renderer. A take is later replayed by `tools/ad/record.mjs` and the offline export, which feed a
-renderer the same `render.state` and captures a live session would; on the Unreal side a replayed capture can ask for
+renderer the same `render.state` and captures a live session would; on the Unreal side a replayed capture could ask for
 warm, burst or denoise fields. The Omniverse client has no take replay path yet (M5) and ignores the environment fields
 a take carries, so a take recorded here replays identically only on the clients that implement that path.
 
@@ -492,7 +497,7 @@ likely to be silently wrong, and the [conversion pages](/explanation/conversion/
 [CARLA comparison](/reference/carla-vs-valdrada) exist to make the differences explicit.
 
 **The renderer is the replaceable half.** A script that names no backend, reads no renderer-specific field and branches
-on no client class runs on Unreal, on the browser page and on Omniverse; the only thing that changes is which of the
+on no client class runs on any renderer; the only thing that changes is which of the
 five cameras can deliver which planes. When a script needs an output that only one client serves, that is a deployment
 constraint to state, not a code path to hide.
 
@@ -502,8 +507,9 @@ constraint to state, not a code path to hide.
   [Sensors](/reference/python-api/sensors), [Map](/reference/python-api/map) — the tables this page explains.
 - [Wire protocol](/reference/wire-protocol) and [Render protocol](/reference/render-protocol) — the two message
   contracts.
-- [API behaviour per backend](/reference/api-per-backend) and [Omniverse client Python API](/reference/omniverse-client-api)
-  — the current per-backend facts and the client's own Python surface.
+- [API on the core and the Omniverse renderer](/reference/api-per-backend) and
+  [Omniverse client Python API](/reference/omniverse-client-api) — the surface-by-surface facts and the client's own
+  Python surface.
 - [Tick and time](/explanation/tick-and-time) — the clock and the step in more detail.
-- [The original architecture](/explanation/original-architecture) — the browser and Unreal stack this API was first
-  written against.
+- [Rendering clients and the alternatives](/explanation/rendering-clients) — the renderer seam, and the browser and
+  Unreal stacks this API was first written against.

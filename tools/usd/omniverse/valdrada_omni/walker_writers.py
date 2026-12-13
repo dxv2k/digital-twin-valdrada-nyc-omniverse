@@ -6,7 +6,7 @@ into prims the pool created, as fast as the host allows. The split is the same s
 vehicles, and it exists for the same reason: spike S3 measured that plain USD attribute writes are far over M1's
 per-tick budget in Kit, so `FabricSkelWriter` is the placeholder for the Kit path (spike S4, live UsdSkel deformation).
 
-Frames and units, fixed by `out/usd/walkers/README.md` and `docs/specs/actor-tracks.md`:
+Frames and units, fixed by `out/usd/walkers/README.md` and `docs-vitepress/specs/actor-tracks.md`:
 
 * Root poses are metres in the tile frame: x east, y up, z south, the walker's feet on the ground at the record's y.
 * Root orientations are (x, y, z, w) quaternions in the tile frame. The layer's model faces **+X** and the sim faces

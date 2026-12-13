@@ -11,7 +11,7 @@ tile origin translate and PAYLOAD the matching tile layer by relative asset path
 The tile layer's defaultPrim /Tile is the payload target and has no transform, so
 the origin is applied exactly once. Tiles missing from the manifest are skipped
 and reported. The shared jpg folder (default <out>/../textures, converted from
-client/public/textures by usd_tex.py) is written once for the whole batch.
+data/textures by usd_tex.py) is written once for the whole batch.
 
 After writing, the master is reopened with LoadNone, every payload loaded with
 Stage.Load(), and the composition, origins, world bbox and shared edges of
@@ -460,7 +460,7 @@ def main(argv=None):
                     help="shared texture folder (default <out>/../textures)")
     ap.add_argument("--texture-src", default=tt.usd_tex.SOURCE_DIR,
                     help="client texture folder the jpgs are converted from")
-    ap.add_argument("--tiles", default="client/public/tiles", help="tile directory")
+    ap.add_argument("--tiles", default="data/tiles", help="tile directory")
     ap.add_argument("--manifest", default=None,
                     help="manifest.json (default: <tiles>/manifest.json)")
     ap.add_argument("--no-furniture", action="store_true",

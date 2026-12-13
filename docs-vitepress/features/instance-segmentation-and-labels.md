@@ -203,15 +203,15 @@ there because this renderer writes code 0 for it.
 
 ## Limits and availability
 
-| Capability | Browser three.js | Unreal 5 | Omniverse Kit |
-|---|---|---|---|
-| `instance` plane | yes | yes, with the id material | yes, since M2 |
-| `labels` rows | yes | yes, with the id material | yes, since M2 |
-| Scope | every drawn thing within 600 m | road users | actor-pool roots; static scenery code 0; no trains |
-| Amodal / occlusion | full-silhouette pass; limited class set | scene hidden; other road users still occlude | off by default; projected-cuboid opt-in |
-| 3D pose in rows | browser objects | road users | actor-pool poses |
-| Encoding | code/id bijection | same constants | same constants |
-| Max objects per session | 16,777,215 | 16,777,215 | 16,777,215 |
+| Capability | Omniverse Kit |
+|---|---|
+| `instance` plane | yes, since M2 |
+| `labels` rows | yes, since M2 |
+| Scope | actor-pool roots; static scenery code 0; no trains |
+| Amodal / occlusion | off by default; projected-cuboid opt-in |
+| 3D pose in rows | actor-pool poses |
+| Encoding | same constants |
+| Max objects per session | 16,777,215 |
 
 ::: warning The code is not the id
 A raw PNG is nearly black because the codes are small; it is not an empty plane. Decode with the inverse before

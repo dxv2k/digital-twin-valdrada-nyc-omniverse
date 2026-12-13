@@ -17,7 +17,7 @@ Kit's table at startup.*
 
 ## Before you start
 
-- Node.js 22+, `uv`, and `npm install` at the repository root and in `client/`.
+- Node.js 22+, `uv`, and `npm install` at the repository root.
 - The compiled tiles, client models and textures from [Build the city from source](/how-to/build-from-source).
 - About 1–2 GB free under `out/usd/`, and roughly 15 minutes of export time.
 
@@ -35,7 +35,7 @@ assets](/how-to/get-the-usd-assets).
 error: failed to query metadata of symlink `/media/ubuntu_data/.venv`: Input/output error (os error 5)
 ```
 
-The city, tree and far exporters resolve `client/public/...` from the current directory, so start `uv` in `/tmp` and
+The city, tree and far exporters resolve `data/...` from the current directory, so start `uv` in `/tmp` and
 use this launcher, which changes directory after `uv` has started:
 
 ```bash
@@ -201,7 +201,7 @@ It is resumable (rerun the same command), writes `out/usd_full/progress.jsonl`, 
 city, trees and furniture; `_night` adds the night layers), at its world origin in `scene_full.usda`, which you open with
 no payloads loaded (`omni.usd.UsdContextInitialLoadSet.LOAD_NONE`). `districts.json` lists the per-district stages, each
 small enough for Kit's 65,533 semantic labels. Labels are class-only (`--label-policy class`): one carrier per class per
-tile, no uid per building or per instance. Building metadata is joined from `client/public/data/buildings_meta/` and can
+tile, no uid per building or per instance. Building metadata is joined from `data/data/buildings_meta/` and can
 be written later with `--meta-only`. The far tiles are written whole, with nothing cut out under the near tiles, and split
 into 512 m cells (4,176, listed in `far_cells.json`) so that the streaming renderer can hide a far cell exactly while its near
 tile is loaded; the district stages (149, of 10 to 36 tiles) are in `districts.json`.

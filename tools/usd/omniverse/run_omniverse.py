@@ -106,7 +106,7 @@ def clock(seconds: float) -> str:
 
 # ------------------------------------------------------------------------------------------------ the core's protocol
 def rpc(port: int, method: str, timeout: float = 5.0):
-    """One request to the core (docs/api/protocol.md: [u32 length][u8 kind=1][json]); the result, or None if unreachable."""
+    """One request to the core (docs-vitepress/reference/wire-protocol.md: [u32 length][u8 kind=1][json]); the result, or None if unreachable."""
     try:
         with socket.create_connection(("127.0.0.1", port), timeout=timeout) as s:
             s.settimeout(timeout)

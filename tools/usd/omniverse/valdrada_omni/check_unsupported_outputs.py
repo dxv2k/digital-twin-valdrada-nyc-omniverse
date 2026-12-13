@@ -1,7 +1,7 @@
 """Check the documented error for a sensor whose renderer cannot serve its outputs, against the REAL headless core.
 
 The Python API promises that a sensor whose outputs the renderer cannot serve fails with `needs_renderer`, never a hang
-or a silent no-frame (docs/specs/omniverse-renderer-proposal.md A.4 item 5). Until this check existed, bridge.js
+or a silent no-frame (docs-vitepress/specs/omniverse-renderer-proposal.md A.4 item 5). Until this check existed, bridge.js
 swallowed the core's capture failure and `world.tick()` returned success, so a script listening to an unsupported camera
 waited forever for a frame. The core now records one error entry per affected sensor in
 `world.last_tick["timing"]["sensors"]`; `World.tick()` raises `ValdradaError('needs_renderer')` for this client's

@@ -6,7 +6,7 @@ kind: reference
 # Semantic classes
 
 The 37-class segmentation table. Ids 0–36, Cityscapes-compatible names and colours. The table is defined once in
-`client/src/perception/segRender.js` (`CLASS_ROWS`, exported as `CLASSES`); the core parses the same rows for
+`sim/perception/segRender.js` (`CLASS_ROWS`, exported as `CLASSES`); the core parses the same rows for
 `map.get_semantic_classes` and `render.hello`; `tools/usd/label_semantics.py` exports them verbatim to
 `tools/usd/omniverse/semantic_classes.json`, which the Omniverse client and its checks read.
 
@@ -76,7 +76,7 @@ returned as 0 and only when the renderer opted in (`ground_classes: "core"` or a
 
 | File | Role |
 |---|---|
-| `client/src/perception/segRender.js` | `CLASS_ROWS`, `CLASSES`, `CLASS_BY_ID`, `encodeId`/`decodeCode`; the perception pass's material and pool mapping |
+| `sim/perception/segRender.js` | `CLASS_ROWS`, `CLASSES`, `CLASS_BY_ID`, `encodeId`/`decodeCode`; the perception pass's material and pool mapping |
 | `core/api/session.mjs` | parses `CLASS_ROWS` for the headless core without importing a renderer module |
 | `tools/usd/omniverse/semantic_classes.json` | the exported table the Omniverse client and checks read |
 | `tools/usd/label_semantics.py` | exports the table and writes the class labels onto the USD layers; mapping per prim below |

@@ -3,7 +3,7 @@
 //
 // The fleet's GLBs embed UASTC KTX2 images (KHR_texture_basisu); Kit 106.5 cannot read KTX2 and no Python KTX2
 // decoder is installed, so this helper transcodes one image with the Basis transcoder three.js already vendors
-// (client/node_modules/three/examples/jsm/libs/basis, also under node_modules/three). It writes width*height*4 bytes
+// (node_modules/three/examples/jsm/libs/basis, also under node_modules/three). It writes width*height*4 bytes
 // of straight RGBA and prints {"width":W,"height":H,"layers":L} on stdout; the Python converter downscales and PNGs.
 //
 //   node tools/usd/ktx2_to_rgba.mjs --in <file.ktx2> --out <file.rgba> [--layer N]

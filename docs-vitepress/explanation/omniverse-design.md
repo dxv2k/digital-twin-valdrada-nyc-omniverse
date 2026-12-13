@@ -5,6 +5,12 @@ kind: explanation
 
 # Why the Omniverse backend is built this way
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 The Omniverse backend is a renderer client, not a second simulator. One Python program runs inside a headless Isaac
 Sim 4.5 / Kit 106.5 process, opens a static USD block of the city, receives the Node core's state over
 `valdrada.render/0`, writes the actors' poses and joints, and answers camera captures with RGB, depth and semantic

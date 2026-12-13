@@ -5,9 +5,15 @@ kind: explanation
 
 # Omniverse status and open risks
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 The Omniverse backend is partly built and measured. This page separates what passed, what passed only under a
 condition, what the owner accepted as a deviation, and what does not exist yet. The milestone definitions are in
-section 8.2 of `docs/specs/omniverse-renderer-proposal.md`; the evidence is in
+section 8.2 of `docs-vitepress/specs/omniverse-renderer-proposal.md`; the evidence is in
 `tools/usd/omniverse/valdrada_omni/README_M0.md`, `README_M1.md`, `README_M1_walkers.md`, `README_M2.md`,
 `README_M3.md`, `README_conformance.md`, `tools/usd/omniverse/README_dev_session.md` and the four spike reports in
 `tools/usd/omniverse/spikes/`. The gate logs are in `out/kitgate/` (table: `RESULTS.md`) and

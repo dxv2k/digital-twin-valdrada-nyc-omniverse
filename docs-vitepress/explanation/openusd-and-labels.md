@@ -5,6 +5,12 @@ kind: explanation
 
 # OpenUSD scene, primitives and labels
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 The Omniverse client does not build a city. It opens one. The scene is an OpenUSD stage at `out/usd/scene.usda`: a
 composed 24-tile sample of upper Manhattan, 99,008 prims, 20,875 meshes and 16.5 million triangles, plus the semantic
 labels that let a camera return a class per pixel. That stage is the meeting point of three separate designs — the
@@ -111,7 +117,7 @@ The semantic table is a much smaller structure on top of it: 18,796 prims carry 
 
 ## The 37 classes, and which of them this stage can draw
 
-The class table is the contract. It is defined once in `client/src/perception/segRender.js` as 37 rows of
+The class table is the contract. It is defined once in `sim/perception/segRender.js` as 37 rows of
 `[id, name, r, g, b, isthing]`, exported to `semantic_classes.json`, and read by the core, the three.js client, the
 Unreal plugin and the Omniverse client. Eighteen rows are things. The colour is presentation; the id and the name are
 the contract. The full table is in [Semantic classes](/reference/semantic-classes), so this page only asks where each

@@ -8,7 +8,7 @@ canopy), with a night map (street lights along the roads, lit lots), for tools/l
 
 Chunks: every L6 square of the grid with land; the children of a chunk whose box lies within BAND[level] of the city's
 line (L5 12 km, L4 6 km, L3 3 km), all four at once (a parent gives way only to all its children). Mesh: the level's
-grid (L3 8 m, L4 16 m, L5 64 m, L6 128 m; 129 or 65 samples a side) of the backdrop's heights (client/tools/pipeline/
+grid (L3 8 m, L4 16 m, L5 64 m, L6 128 m; 129 or 65 samples a side) of the backdrop's heights (tools/pipeline/
 backdrop/heights.py), simplified as a right-triangulated irregular network within MAXERR[level], clipped to the land
 (constrained Delaunay inside each cut triangle, heights on the triangle's plane), with skirts on the chunk's border
 (cracks between levels) and on the shore (the bank down to below the water plane). Out: <out>/ground/L<lv>_<i>_<j>.ctl
@@ -32,7 +32,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from shapely.geometry import box
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', '..', 'client', 'tools', 'pipeline', 'backdrop'))
+sys.path.insert(0, os.path.join(HERE, '..', 'pipeline', 'backdrop'))
 import common as C  # noqa: E402
 import land as LD  # noqa: E402
 import terrain as T  # noqa: E402
@@ -534,7 +534,7 @@ def load_feats():
         if tags.get('natural') == 'tree':
             x, z = C.project(lon, lat)
             trees.append((float(x), float(z)))
-    # the buildings' roofs (client/tools/pipeline/backdrop/buildings.py): drawn into the ground, so the levels that leave
+    # the buildings' roofs (tools/pipeline/backdrop/buildings.py): drawn into the ground, so the levels that leave
     # small buildings out of their shells (L5, L6) keep them as roofs, and the finer ones have no bare lot under a wall
     hb, SB = C.read_ctl(os.path.join(C.REC, 'buildings.ctl'))
     nb = hb['count']

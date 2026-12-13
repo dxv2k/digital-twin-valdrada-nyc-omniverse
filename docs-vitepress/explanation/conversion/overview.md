@@ -5,6 +5,12 @@ kind: explanation
 
 # From compiled Valdrada to OpenUSD
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 This page is the map of the conversion: what the original system stores, what Unreal does with it, what our exporters
 write, and which parts of an Omniverse frame are baked content rather than conversion. The pages after it take one subject each —
 coordinates, tiles, assets, traffic signals, actors, environment and labels — and the reference carries the exhaustive
@@ -13,13 +19,13 @@ mappings.
 ::: tip We do not convert from Unreal
 Nothing in this path reads a `.uasset`, a cooked Unreal package, an Unreal level or a frame rendered by the UE5 client.
 The UE5 client and the Omniverse path are two consumers of the *same* compiled Valdrada sources: the tile banks
-`client/public/tiles/*.bin`, the GLB model banks `client/public/models/*`, the JPEG textures the page loads, and the
+`data/tiles/*.bin`, the GLB model banks `data/models/*`, the JPEG textures the simulation loads, and the
 core's actor state over `valdrada.render/0`. The UE5 toolchain turns those into its own assets and cell tables; our
 exporters turn them into OpenUSD layers under `out/usd/`. Neither renderer is an input to the other.
 :::
 
 One nuance does not contradict that: a few Unreal *code rules* were ported, not its data. `pools.py`'s
-`classify_vehicle`/`KIND_CLASS` mirrors the UE `VehicleClass` rule (and the page's `segRender.js` rule), and `link.py`
+`classify_vehicle`/`KIND_CLASS` mirrors the UE `VehicleClass` rule (and `segRender.js`'s rule), and `link.py`
 reimplements the framing and reconnect behaviour of `FValdradaLink`; both are source-level behaviours applied to the
 shared compiled records, not assets copied from Unreal.
 
@@ -34,11 +40,11 @@ renderer want to draw".
 
 | Source | Form | Who reads it |
 |---|---|---|
-| `client/public/tiles/t_<tx>_<tz>.bin` | CTL1: magic, JSON header, typed-array sections; one 512 m tile | the browser page, the UE cell bake, `city_to_usd.py` |
-| `client/public/tiles/manifest.json` | the tile keys and file names | every loader |
-| `client/public/models/fleet24/*.glb` | glTF 2.0, `EXT_meshopt_compression`, KTX2 textures | the browser fleet, the UE content build, `glb_to_usd.py` |
-| `client/public/models/peds24/` | the licensed walker bank | the browser crowd, the UE crowd, `peds_to_usd.py` |
-| `client/public/textures/*.jpg` | ground and wall photographs | the browser materials, `usd_tex.py` |
+| `data/tiles/t_<tx>_<tz>.bin` | CTL1: magic, JSON header, typed-array sections; one 512 m tile | the simulation, the UE cell bake, `city_to_usd.py` |
+| `data/tiles/manifest.json` | the tile keys and file names | every loader |
+| `data/models/fleet24/*.glb` | glTF 2.0, `EXT_meshopt_compression`, KTX2 textures | the browser fleet, the UE content build, `glb_to_usd.py` |
+| `data/models/peds24/` | the licensed walker bank | the browser crowd, the UE crowd, `peds_to_usd.py` |
+| `data/textures/*.jpg` | ground and wall photographs | the browser materials, `usd_tex.py` |
 | the core's `render.state` | ATRK v1 frame blocks: 52-byte vehicles, 44-byte walkers, one signal byte per junction, 72-byte train cars | every renderer, including `valdrada_omni/actors.py` |
 
 The tile banks are themselves compiled from public records; [the world model](/explanation/world-model) explains that
@@ -47,7 +53,7 @@ footprints, floors, styles, roof decisions, ground triangles, road polylines and
 
 ![The browser client's first frame at W 120th St and Amsterdam Ave](/img/conv/overview-browser.jpg)
 
-*The original browser render of the junction, source `docs/assets/guide/first_frame.jpg` (the quickstart's
+*The original browser render of the junction, source `docs-vitepress/assets/guide/first_frame.jpg` (the quickstart's
 `first_frame.py`). Notice the brick and stone facades, the green sidewalk shed on the right, the four crosswalks and
 the rooftop water tank. These are the facts the tile records and the client's shaders reconstruct.*
 

@@ -5,10 +5,16 @@ kind: explanation
 
 # Asset translation: vehicles, crowds, trees, furniture and the far city
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 The most persistent misunderstanding about this repository is that the Omniverse content is converted from Unreal. It
 is not. Both the UE5 client and the OpenUSD exporters read the **same compiled Valdrada sources**: the tile banks under
-`client/public/tiles/`, the GLB model banks under `client/public/models/` (`fleet24`, `peds24`, `bxtrees`, `trees25`,
-`carla/Static`), the texture banks under `client/public/textures/`, and the core's actor tracks on `valdrada.render/0`.
+`data/tiles/`, the GLB model banks under `data/models/` (`fleet24`, `peds24`, `bxtrees`, `trees25`,
+`carla/Static`), the texture banks under `data/textures/`, and the core's actor tracks on `valdrada.render/0`.
 The UE5 client turns those bytes into Unreal assets at run time or through its own editor scripts; `tools/usd/*.py`
 turns the same bytes into OpenUSD layers under `out/usd/`; the live Omniverse client turns the core's per-tick state into
 attribute writes on those layers. No step in the USD path opens a `.uasset`, a cell package or an Unreal scene, and no
@@ -28,13 +34,13 @@ conversions: no arrow crosses between the Unreal assets and `out/usd`.*
 
 | source | form | who reads it |
 |---|---|---|
-| near tiles | `client/public/tiles/t_<tx>_<tz>.bin`, 512 m, JSON header plus typed sections (`buildings`, `furn`, `terrain`, `roads`, …) | the browser client, the cell baker behind the UE5 build, and every `tools/usd` tile reader |
+| near tiles | `data/tiles/t_<tx>_<tz>.bin`, 512 m, JSON header plus typed sections (`buildings`, `furn`, `terrain`, `roads`, …) | the browser client, the cell baker behind the UE5 build, and every `tools/usd` tile reader |
 | far tiles | `far_<fx>_<fz>.bin`, 2048 m: `pos` Int16 (1/8 m) + `col` Uint8 RGBA triangle soup, `terr` Float32 33×33 | browser far pass, UE5 far chunks, `far_to_usd.py` |
-| fleet | `client/public/models/fleet24/*.glb` — 33 kinds, 159 MB, glTF 2.0 + `EXT_meshopt_compression` + `KHR_texture_basisu` | browser fleet, UE5 fleet import, `vehicles_to_usd.py` |
+| fleet | `data/models/fleet24/*.glb` — 33 kinds, 159 MB, glTF 2.0 + `EXT_meshopt_compression` + `KHR_texture_basisu` | browser fleet, UE5 fleet import, `vehicles_to_usd.py` |
 | pedestrians | `peds24/manifest.json` + 25 CARLA bodies, `peds24/rb27/manifest.json` + 49 Rocketbox bodies, `clips_gen2.bin` | browser crowd, UE5 crowd import, `walkers_to_usd.py` / `peds_to_usd.py` |
 | trees | `bxtrees/*.bin` (gzip web packs) and `trees25.bin`; placements are `furn` records in the tiles | browser tree layer, the cell baker, `trees_to_usd.py` |
-| street furniture | `furn` records plus procedural geometry in `client/src/city/furnitureKit.js` and three CARLA static GLBs | browser furniture layer, the cell baker, `furniture_to_usd.py` |
-| pixels | `client/public/textures/*.jpg` (35 files, 749 MB), `peds24/tex` KTX2 arrays | browser materials, UE5 material scripts, `usd_tex.py` |
+| street furniture | `furn` records plus procedural geometry in `sim/city/furnitureKit.js` and three CARLA static GLBs | browser furniture layer, the cell baker, `furniture_to_usd.py` |
+| pixels | `data/textures/*.jpg` (35 files, 749 MB), `peds24/tex` KTX2 arrays | browser materials, UE5 material scripts, `usd_tex.py` |
 | dynamic state | `valdrada.render/0` hello/state, ATRK vehicle, walker, signal and environment blocks | every live renderer |
 
 The compiled city is not a neutral interchange format. It is the browser's own runtime format, chosen for streaming and
@@ -194,7 +200,7 @@ Xforms and primvars the live client can overwrite.
 
 ### What the source contains
 
-`client/public/models/peds24/` holds two populations. `manifest.json` describes 25 CARLA bodies (37 variants,
+`data/models/peds24/` holds two populations. `manifest.json` describes 25 CARLA bodies (37 variants,
 `gen2` and `gen3` skeletons; the bank is 311 MB). `rb27/manifest.json` describes 49 Rocketbox bodies re-bound to the
 CARLA **gen2** 66-joint skeleton. A body is a GLB with three LOD nodes (a CARLA body's LOD0 is 32k–60k triangles and its
 LOD2 1.9k–6.2k; the Rocketbox bodies are 25.7k–36.7k), each with an `opaque` and a `hair` primitive in bind space, carrying
@@ -208,7 +214,7 @@ flag, at 30.0–30.44 fps. The bank has 54 clips across gen2/gen3. Only the 100S
 to the live path: 38 walk/idle clips, 5,010 frames at a uniform 30 fps (`walkers_to_usd.py:51-64,110-141`; measured
 `manifest.json`). The CARLA `AS_*` walk/idle clips are deliberately excluded, not lost by accident: the peds24 bank is
 flagged for Epic's MetaHuman terms, and the provenance of those curves could not be established for dataset use
-(`walkers_to_usd.py:59-64,793-835`; `client/public/models/peds24/NOTICE.md`).
+(`walkers_to_usd.py:59-64,793-835`; `data/models/peds24/NOTICE.md`).
 
 ### The prototype
 
@@ -361,7 +367,7 @@ in the same Kit GUI view, not separate assets.*
 
 Unreal does not read `furn` records. The cell baker behind the UE5 build packages trees as instanced nodes with a
 prototype in a shared library, `EXT_mesh_gpu_instancing` attributes and a prototype hash, so a tree used in sixteen cells
-is stored once (`docs/specs/cell-package.md:51-63`). The UE5 runtime streams the cell and block levels and draws those
+is stored once (`docs-vitepress/specs/cell-package.md:51-63`). The UE5 runtime streams the cell and block levels and draws those
 instanced sets; the tree geometry is Nanite-rendered, unlike the fleet, which is explicitly non-Nanite
 (`docs/ue-client.md:152-156`; `ValdradaStreaming.cpp:230-260`). So both paths instance trees, but one instances USD
 PointInstancers over 21 hand-picked prototypes and the other instances glTF nodes over the cell baker's own prototype
@@ -373,7 +379,7 @@ library.
 
 Furniture is the `furn` section of the near tile, the same 20-byte records: `kind` 2–39 and 72, parameters `p0..p2`,
 `x/y/z`, `rot`. The geometry is **not** in the tile and mostly not in a GLB: it is procedural code in
-`client/src/city/furnitureKit.js`, ported function by function into `tools/usd/furniture_to_usd.py` (kinds 2–39, 72;
+`sim/city/furnitureKit.js`, ported function by function into `tools/usd/furniture_to_usd.py` (kinds 2–39, 72;
 `furniture_to_usd.py:61-70,679-1273`). Three kinds are the exception and are replaced by CARLA static GLBs in the
 client — litter, dumpster and cone2 — and the exporter imports those GLBs, scales them to the client's `bakeGeo`
 height and tints them (`:1312-1321,635-676`).
@@ -416,7 +422,7 @@ procedural kit's own budget, not a decimation introduced by USD.*
 ### UE5's furniture path
 
 The UE5 client receives furniture the same way it receives trees: as instanced nodes in a cell package, with the pool
-name preserved for the renderer that wants its own prototype (`docs/specs/cell-package.md:54-63`). It does not port the
+name preserved for the renderer that wants its own prototype (`docs-vitepress/specs/cell-package.md:54-63`). It does not port the
 procedural kit; the cell baker has already run it. This is the cleanest division of labour in the repository: the
 browser and the baker run the JavaScript kit, while the USD converter ports the kit to Python so an offline USD scene
 can be built without a browser. The two implementations are kept in step by citing the same client line numbers, not by
@@ -424,7 +430,7 @@ sharing code.
 
 ## The far city: a triangle soup with no building records
 
-`client/public/tiles/far_<fx>_<fz>.bin` is a 2048 m macro tile. It holds:
+`data/tiles/far_<fx>_<fz>.bin` is a 2048 m macro tile. It holds:
 
 * `pos`, Int16 at 1/8 m, and `col`, Uint8 RGBA, as a **non-indexed triangle soup**. Per building, in order, there are
   `n` wall quads (6 vertices each, indices 0,1,2,0,2,3 of `[a@yB, a@yT, b@yT, b@yB]`) for the footprint ring, then an
@@ -567,7 +573,7 @@ scene.
 
 ![The browser reference frame at W 120th St and Amsterdam Ave, the same place the Kit showcase captured](/img/conv/assets-web-first-frame.jpg)
 
-*`docs/assets/guide/first_frame.jpg`, the quickstart's browser three.js frame (W 120th St and Amsterdam Ave, south-west
+*`docs-vitepress/assets/guide/first_frame.jpg`, the quickstart's browser three.js frame (W 120th St and Amsterdam Ave, south-west
 corner). The bronze SUV in the right foreground, the taxi and white van, the pedestrians on the left corner, the tree
 pits, the yellow signal heads and the scaffold are all present in the source; the next image is the Omniverse result of
 the same block.*

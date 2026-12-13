@@ -1,6 +1,6 @@
 # M0 — headless Omniverse renderer client (rgb, depth, semantic)
 
-Milestone M0 of the Omniverse renderer proposal (`docs/specs/omniverse-renderer-proposal.md` section 8.2), **minus the
+Milestone M0 of the Omniverse renderer proposal (`docs-vitepress/specs/omniverse-renderer-proposal.md` section 8.2), **minus the
 road users** (M1): a headless Isaac Sim 4.5 / Kit 106.5 process that attaches to the real core over
 `valdrada.render/0`, opens the static 24-tile block once and answers `render.capture` with the protocol's `rgba8`,
 `depth_f32` and `class_u8` planes at 1280x720. The transport and state half (`link.py`, `protocol.py`, `actors.py`,

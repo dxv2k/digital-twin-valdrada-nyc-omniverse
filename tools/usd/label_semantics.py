@@ -4,9 +4,8 @@
     uv run --no-config --no-project --with usd-core python tools/usd/label_semantics.py
     uv run --no-config --no-project --with usd-core python tools/usd/label_semantics.py --dry-run
 
-The class table is `CLASS_ROWS` in client/src/perception/segRender.js (the core serves the same table to renderers in
-`render.hello`). This script parses that table and exports it verbatim to tools/usd/omniverse/semantic_classes.json
-(id, name, rgb, isthing), then labels the prims of every tile layer under out/usd/{city,trees,furn,far} with the class
+The class table is tools/usd/omniverse/semantic_classes.json (id, name, rgb, isthing; the core serves the same table
+to renderers in `render.hello` and to `map.get_semantic_classes`). This script reads it, then labels the prims of every tile layer under out/usd/{city,trees,furn,far} with the class
 NAME, through the Omniverse SemanticsAPI instance `Semantics`:
 
     prepend apiSchemas = ["SemanticsAPI:Semantics"]
@@ -55,7 +54,6 @@ from collections import defaultdict
 from pxr import Sdf, Usd, UsdGeom
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-SEG_RENDER = os.path.join(REPO, "client", "src", "perception", "segRender.js")
 CLASSES_JSON = os.path.join(REPO, "tools", "usd", "omniverse", "semantic_classes.json")
 TILE_RE = re.compile(r"-?\d+_-?\d+\.usda")
 
@@ -65,9 +63,6 @@ SEM_API = "SemanticsAPI:" + SEM_INSTANCE
 ROOF_API = "SemanticsAPI:" + ROOF_INSTANCE
 ROOF_TYPE = "roof"
 
-CLASS_ROW_RE = re.compile(
-    r"\[\s*(\d+)\s*,\s*'([^']+)'\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\]"
-)
 CITY_BUILDING_RE = re.compile(r"B\d+(_Store)?")
 CITY_ROAD_RE = re.compile(r"R\d+")
 
@@ -117,42 +112,18 @@ FAR_COLLECTIONS = {
 
 
 # ------------------------------------------------------------------ class table
-def load_class_table():
-    """Parse CLASS_ROWS out of the (browser) ES module, validating one row per id from 0."""
-    text = open(SEG_RENDER, encoding="utf-8").read()
-    start = text.index("const CLASS_ROWS = [")
-    end = text.index("];", start)
-    rows = []
-    for m in CLASS_ROW_RE.finditer(text[start:end]):
-        cid, name, r, g, b, t = m.groups()
-        rows.append({
-            "id": int(cid),
-            "name": name,
-            "rgb": [int(r), int(g), int(b)],
-            "isthing": bool(int(t)),
-        })
+def load_class_table(path=CLASSES_JSON):
+    """Read the protocol's class table from its JSON file, validating one row per id from 0."""
+    with open(path, encoding="utf-8") as f:
+        rows = json.load(f)
     if [row["id"] for row in rows] != list(range(len(rows))):
-        raise SystemExit("CLASS_ROWS parse failed: ids are not 0..N-1: %r" % [r["id"] for r in rows])
+        raise SystemExit("%s: ids are not 0..N-1: %r" % (path, [r["id"] for r in rows]))
     if len(rows) != 37:
-        raise SystemExit("CLASS_ROWS parse failed: expected 37 classes, got %d" % len(rows))
+        raise SystemExit("%s: expected 37 classes, got %d" % (path, len(rows)))
     names = [row["name"] for row in rows]
     if len(set(names)) != len(names):
-        raise SystemExit("CLASS_ROWS parse failed: duplicate class names")
+        raise SystemExit("%s: duplicate class names" % path)
     return rows
-
-
-def export_class_table(rows, path):
-    text = json.dumps(rows, indent=2, ensure_ascii=False) + "\n"
-    old = None
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            old = f.read()
-    if old == text:
-        return False
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text)
-    return True
 
 
 # ------------------------------------------------------------------ prim authoring
@@ -392,18 +363,15 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="print the counts without writing anything")
     args = ap.parse_args()
 
-    classes = load_class_table()
+    classes = load_class_table(args.classes_json)
     known = {row["name"] for row in classes}
     used = set(GROUND_CLASS.values()) | set(FURN_KIND_CLASS.values()) | {FURN_FALLBACK} \
         | set(FAR_COLLECTIONS.values()) | {"building", "roof_structure", "road", "vegetation"}
     missing = sorted(used - known)
     if missing:
-        raise SystemExit("mapping uses class names absent from CLASS_ROWS: %s" % ", ".join(missing))
+        raise SystemExit("mapping uses class names absent from the class table: %s" % ", ".join(missing))
 
-    if not args.dry_run:
-        wrote = export_class_table(classes, args.classes_json)
-        print("class table: %d classes -> %s (%s)" %
-              (len(classes), os.path.relpath(args.classes_json, REPO), "written" if wrote else "unchanged"))
+    print("class table: %d classes from %s" % (len(classes), os.path.relpath(args.classes_json, REPO)))
 
     zone_paths = {
         "city": args.city, "trees": args.trees, "furn": args.furn, "far": args.far,

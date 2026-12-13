@@ -5,6 +5,12 @@ kind: feature
 
 # Cameras and sensors
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 Cameras are ordinary actors you spawn from the blueprint library: `sensor.camera.rgb`,
 `sensor.camera.semantic_segmentation`, `sensor.camera.instance_segmentation`, `sensor.camera.depth` and
 `sensor.camera.bounding_boxes`. Each one is placed at a world transform or attached to a parent actor, and each one
@@ -264,7 +270,7 @@ failures stay in the timing block and produce one throttled core-log warning per
 | Frames of one rig disagree | `frame` and `timestamp` on each event | They are not in one group (different pose, `fov` or size), or the renderer returned a stale plane. |
 | RGB is the wrong shape | the event's `width` and `height` | RGB ignores `image_size_x/y`; it is the server's `--res`. |
 | `renderer_timeout` | core log, renderer log | The renderer did not answer within 180 s (plus `spp` seconds for a path-traced request). |
-| Exposure changes nothing | `exposure_mode`, `exposure_camera_ev` in the renderer timing | Browser keeps fixed exposure; on Unreal and Omniverse check that the preset carried the change and that a manual camera is not simply at a large negative compensation. |
+| Exposure changes nothing | Browser keeps fixed exposure; on Unreal and Omniverse check that the preset carried the change and that a manual camera is not simply at a large negative compensation. |
 
 The core log line `renderer #N: <kind> <version> (<outputs>; tier <tier>)` is the first thing to check when a sensor
 fails: it lists the outputs the core will route captures against. See
@@ -272,19 +278,19 @@ fails: it lists the outputs the core will route captures against. See
 
 ## Limits and availability
 
-| Capability | Browser three.js | Unreal 5 | Omniverse Kit |
-|---|---|---|---|
-| `rgb`, `depth` | yes | yes (always declared) | yes |
-| `semantic` | yes | yes, if the semantic material loaded | yes |
-| `instance`, `labels` | yes | yes, if the id material loaded | yes, since M2 (`README_M2.md`) |
-| Label scope | every drawn thing within the 600 m id radius | road users | actor-pool roots; static scenery and trains are not instances |
-| Declared `max_size` | server `--res` for RGB; label planes at the requested size | `3840 × 2160` declared, accepts up to `8192 × 8192` | `3840 × 2160` declared, accepts up to `8192 × 8192`; non-RGB sides above 4096 are tiled |
-| `amodal` | yes, full-silhouette pass for a limited class set, ~5 ms per object | yes when the id material is loaded; scene hidden, other road users still occlude | off by default; `--amodal-cuboid` opt-in, geometric and approximate |
-| `render_mode="pathtrace"`, `samples_per_pixel` | not served: no path tracer | path-traced RGB, 1–4096 spp | path-traced RGB, 1–4096 spp, OptiX denoiser |
-| `exposure_mode`, `exposure_compensation` | page keeps its own fixed exposure | applied per camera, metered toward the preset key | applied per camera (M3); gain 1.0, ±0.1 EV dead-band, 4 warm passes on a cut |
+| Capability | Omniverse Kit |
+|---|---|
+| `rgb`, `depth` | yes |
+| `semantic` | yes |
+| `instance`, `labels` | yes, since M2 (`README_M2.md`) |
+| Label scope | actor-pool roots; static scenery and trains are not instances |
+| Declared `max_size` | `3840 × 2160` declared, accepts up to `8192 × 8192`; non-RGB sides above 4096 are tiled |
+| `amodal` | off by default; `--amodal-cuboid` opt-in, geometric and approximate |
+| `render_mode="pathtrace"`, `samples_per_pixel` | path-traced RGB, 1–4096 spp, OptiX denoiser |
+| `exposure_mode`, `exposure_compensation` | applied per camera (M3); gain 1.0, ±0.1 EV dead-band, 4 warm passes on a cut |
 
 ::: warning The parity matrix is the reference for differences
-`docs/specs/omniverse-ue5-parity.md` compares the two clients row by row, with the evidence for each row. The Omniverse
+`docs-vitepress/specs/omniverse-ue5-parity.md` compares the two clients row by row, with the evidence for each row. The Omniverse
 run serves `rgb, semantic, instance, depth, labels` from one product, applies the four presets, night emission and
 per-camera exposure, and draws vehicles, trains and walkers. Where the matrix and a run disagree, the run and the page's
 own `available` fields govern.

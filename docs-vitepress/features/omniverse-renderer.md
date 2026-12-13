@@ -5,6 +5,12 @@ kind: feature
 
 # The Omniverse renderer
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 The Omniverse renderer is Valdrada's Kit client: a headless Isaac Sim 4.5 process that opens a static block of the
 exported city as OpenUSD (or, with the opt-in `--stream`, the whole city, streamed), draws the core's live road users, and answers the same camera captures as Unreal. It is the
 project's second implementation of `valdrada.render/0` and its route into the USD and Isaac Sim ecosystem. The process
@@ -467,7 +473,7 @@ The measured milestones, on Kit 106.5 / Isaac Sim 4.5, RTX 3090, 1280 × 720:
 The M2 row's first figures are the 2026-12-06 fast-readout run; an earlier full-scene run passed 21/25 before the readout
 and IoU fixes. The M3 row is the 2026-12-07 run with the true percentiles; its nested regressions were run separately.
 The cold-start runs of 2026-12-10 were on a quiet GPU. The GPU was shared with other work afterwards, so the owner skipped the final cold-start re-runs: the 2026-12-11 results on the final code (`check_m3.py`, `conformance_api.py`, Unreal's `e2e_api.py` and `e2e_check.py`, the 22 examples, the actor checks) are dev-session runs, functional evidence only (see [Omniverse status and open risks](/explanation/omniverse-status-and-risks#evidence-on-the-final-code)).
-The parity table (`docs/specs/omniverse-ue5-parity.md`) is the reference for what is still different from Unreal.
+The parity table (`docs-vitepress/specs/omniverse-ue5-parity.md`) is the reference for what is still different from Unreal.
 
 ## Debugging
 

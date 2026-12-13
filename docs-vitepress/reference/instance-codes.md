@@ -5,6 +5,12 @@ kind: reference
 
 # Instance codes
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 An instance-segmentation pixel carries a 24-bit **code**, not the object's id directly. The code is a bijective
 scramble of the label id so that neighbouring ids do not differ in one channel only:
 
@@ -15,7 +21,7 @@ id   = code * 5,029,001 mod 2^24
 
 `3,635,641 × 5,029,001 ≡ 1 (mod 2^24)`. Both multipliers are odd, so the map is a bijection on the 24-bit range and the
 two directions round-trip for every id below 16,777,216. Constants: `ID_MUL = 3635641` (0x3779B9),
-`ID_INV = 5029001` (0x4CBC89), `ID_MOD = 1 << 24` (`client/src/perception/segRender.js`).
+`ID_INV = 5029001` (0x4CBC89), `ID_MOD = 1 << 24` (`sim/perception/segRender.js` (simulation geometry; no drawing)).
 
 ## Pixel packing
 
@@ -64,10 +70,10 @@ a fixed-width language, so decode in 64 bits.
 
 | Environment | API |
 |---|---|
-| three.js perception | `encodeId(id)`, `decodeCode(code)`, `ID_MUL`, `ID_INV`, `ID_MOD` in `client/src/perception/segRender.js` |
+| three.js perception | `encodeId(id)`, `decodeCode(code)`, `ID_MUL`, `ID_INV`, `ID_MOD` in `sim/perception/segRender.js` (simulation geometry; no drawing) |
 | Python API | `InstanceSegmentationImage.instance_ids()` returns `(H, W)` uint32 ids; `mask(label_or_id)` returns a boolean mask; `ID_MUL`, `ID_INV`, `ID_MOD` in `PythonAPI/spatialtwin/sensor_data.py` |
 | Omniverse client | `protocol.code_for_id(ids)`, `protocol.id_for_code(codes)`, `protocol.instance_rgba8(codes)`, `protocol.instance_rgba8_from_ids(ids)` |
-| Unreal plugin | same inverse (`ID_INV = 5029001`, `ID_MOD = 1 << 24`) in `ue_client/ValdradaUE/Tools/e2e_api.py` |
+| Unreal plugin (removed) | same inverse (`ID_INV = 5029001`, `ID_MOD = 1 << 24`) in its client source; historical reference |
 
 ```python
 code = r | (g << 8) | (b << 16)

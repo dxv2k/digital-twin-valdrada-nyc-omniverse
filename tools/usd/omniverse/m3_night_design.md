@@ -1,7 +1,7 @@
 # M3 night emission — design and host prototype (2026-12-07)
 
-Scope: the night part of milestone M3 (`docs/specs/omniverse-renderer-proposal.md` §8.2; parity rows 10, 42–44, 46,
-67 in `docs/specs/omniverse-ue5-parity.md`). Everything here was built and measured on the host with `usd-core`
+Scope: the night part of milestone M3 (`docs-vitepress/specs/omniverse-renderer-proposal.md` §8.2; parity rows 10, 42–44, 46,
+67 in `docs-vitepress/specs/omniverse-ue5-parity.md`). Everything here was built and measured on the host with `usd-core`
 (no Kit, no GPU, no Docker); every number below is a host measurement unless marked **[INFERENCE]** or
 **UNVERIFIED**. The prototype is `tools/usd/night_windows.py`; it writes only under `/tmp/m3_night/`, and nothing in
 `out/usd` or in the committed exporters was modified.
@@ -63,7 +63,7 @@ renderer's `UsdPreviewSurface.inputs:emissiveColor` is unauthored, so no night s
 
 ### 1.2 How the browser does it (the reference look)
 
-`client/src/world/materials.js` generates window emission inside the facade shader, not from a texture:
+`sim/world/materials.js` generates window emission inside the facade shader, not from a texture:
 
 * occupancy per **room per floor**: `lit = step(1 - litFrac, id3)` with `litFrac` = 0.44 apartments / 0.56 offices at
   night (0.20 / 0.42 by day), `smoothstep(0.15, 0.60, ENV.night)` blending (lines 2036–2046);
@@ -73,7 +73,7 @@ renderer's `UsdPreviewSurface.inputs:emissiveColor` is unauthored, so no night s
 * storefront glass: 82 % of bays lit (`litS = step(0.18, hash)`), plus internally-lit sign boxes (`materials.js:1778`,
   `fasciaAtlas.js`).
 
-`ENV.night` per preset (`client/src/world/sky.js` PRESETS): **day 0, golden 0.05, dusk 0.55, night 1**.
+`ENV.night` per preset (`sim/world/sky.js` PRESETS): **day 0, golden 0.05, dusk 0.55, night 1**.
 
 UE does the same thing through one scalar: `MPC_r1c.Night` (`ValdradaClient.cpp:421-429`), written only when
 `|night - NightValue| > 1e-4`. The city materials (`M_client_*`) read it for lit windows, lamp heads and headlamps
@@ -237,7 +237,7 @@ in the block.
 
 ### 4.2 What the browser does (the budget and the look)
 
-`client/src/world/cityLamps.js` evaluates **CL_N = 64** lamps per frame in *every* lit shader (no shadow-casting light
+`sim/world/cityLamps.js` evaluates **CL_N = 64** lamps per frame in *every* lit shader (no shadow-casting light
 in the scene): candidates are every lamp inside 520 m whose light sphere touches the frustum, nearest first; a slot
 holds a lamp while it stays in the best 1.25 × 64 and fades over ~0.4 s (LS26). Candela per fixture
 (`night11.js` FIXTURES): LED 3000 K 245 cd / 56 m, LED 4000 K 275 cd / 60 m, HPS 185 cd / 46 m; per lamp
@@ -353,7 +353,7 @@ constant. Rejected.
 ## 6. Exact attributes the live host writes, per preset
 
 `N` is **the `night` value the core sent** in `render.state.env` — never a value derived from the preset name: the
-message carries `night` independently (`docs/specs/omniverse-m3-env-spec.md` §1; the page can set it from an HDRI's
+message carries `night` independently (`docs-vitepress/specs/omniverse-m3-env-spec.md` §1; the page can set it from an HDRI's
 luminance while the name stays), and it is rounded to 1e-4, so a change below that is invisible by design. The four
 presets send day 0, golden 0.05, dusk 0.55, night 1.0 (`world/sky.js`; UE applies the same four through
 `MPC_r1c.Night`). The table below is therefore the *typical* row per preset, not a lookup the host performs.

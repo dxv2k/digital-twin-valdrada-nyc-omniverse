@@ -19,7 +19,7 @@ The vocabulary used across these docs, alphabetically, with the page that treats
 | CARLA | The simulator whose object model and verbs Valdrada mirrors; Valdrada does not run `import carla` or CARLA's server. | [What and why](/explanation/what-and-why) |
 | Cell | A 128 m square of static city, keyed `"<cx>_<cz>"`, with its own glTF package and `cell.json` sidecar; 4 × 4 cells per 512 m tile. | [World model](/explanation/world-model) |
 | Chunk | An LOD package at level *n*: a square of `128 × 2^n` m keyed `L<n>_<i>_<j>`. L6 is the persistent skyline. | [Streaming](/explanation/streaming) |
-| City compiler | The Node programs under `client/tools/pipeline/` that turn cached public records into binary near and far tiles. | [World model](/explanation/world-model) |
+| City compiler | The Node programs under `the city compiler (not part of this branch)` that turn cached public records into binary near and far tiles. | [World model](/explanation/world-model) |
 | Collider | A building footprint prism the walker simulation uses to keep pedestrians out of buildings. | [Simulation core](/explanation/simulation-core) |
 | Core | The headless Node process: clock, actors, traffic, walkers, signals, streaming decisions and API. It draws nothing. | [Simulation core](/explanation/simulation-core) |
 | Depth | The `depth_f32` output: metres along the camera's view axis, with `depth_max` marking pixels that hit no geometry. | [Render protocol](/reference/render-protocol) |
@@ -65,7 +65,7 @@ The vocabulary used across these docs, alphabetically, with the page that treats
 | S2 | Spike: semantic and instance segmentation of point-instanced props. It passes after an exporter fix. | [Measurements](/reference/measurements) |
 | S3 | Spike: per-tick pose write throughput. Fabric `_localMatrix` is stable but over the 10 ms bar at 2,650 Sets; plain USD is far over. | [Measurements](/reference/measurements) |
 | S4 | Spike: live walker skinning. Fabric joint arrays cost 2.03 ms for 150 walkers and the pose renders same-frame. | [Measurements](/reference/measurements) |
-| Semantic class | One of the 37 Cityscapes-compatible class ids in `CLASS_ROWS` (`client/src/perception/segRender.js`). | [Semantic classes](/reference/semantic-classes) |
+| Semantic class | One of the 37 Cityscapes-compatible class ids in `CLASS_ROWS` (`sim/perception/segRender.js`). | [Semantic classes](/reference/semantic-classes) |
 | Sensor group | Sensors that share a parent, pose, field of view and image size; the core issues one capture per group. | [Render protocol](/reference/render-protocol) |
 | Shot | A camera-path entry in `tools/ad/shots.json`; a take records that shot. | [Actor tracks](/reference/actor-tracks) |
 | Sidecar | The `cell.json` beside a cell's glb: buildings, ground grid, roads, signals, lights, furniture and material keys. | [World model](/explanation/world-model) |

@@ -32,7 +32,7 @@ the state wins.
 
 *The original project's banner frame at W 125th St and Lenox Ave, cut into RGB, semantic and depth strips from one
 simulated frame. Notice that the three strips share the same geometry: the label planes are not a second photograph or
-a second scene. Composed by `tools/figures/compose.mjs`; source `docs/assets/figures/hero.jpg`.*
+a second scene. Composed by `tools/figures/compose.mjs`; source `docs-vitepress/assets/figures/hero.jpg`.*
 
 ## The premise: state is the truth
 
@@ -41,9 +41,9 @@ walker has a body variant, a gait phase and a speed even when it is behind a tre
 actor table. A renderer adds visibility: which pixels it drew, how much of an actor is occluded, what a depth plane
 says. It cannot add, remove, rename or reclassify an actor.
 
-This is why a label survives a renderer swap. The same actor id, class and 3D pose can be checked in three.js, Unreal
-and Omniverse; the visible pixel box and the occlusion ratio change, and some renderers supply more pose fields than
-others. It is also why the system can make statements that an image cannot: an actor that is completely hidden still
+This is why a label survives a renderer swap. The same actor id, class and 3D pose could be checked in three.js,
+Unreal and Omniverse; the visible pixel box and the occlusion ratio change, and some renderers supply more pose fields
+than others. This branch ships Omniverse, and the records are readable with no renderer at all. It is also why the system can make statements that an image cannot: an actor that is completely hidden still
 exists, a label below the minimum pixel count is omitted rather than destroyed, and a depth plane that lags the colour
 frame changes the pixels but not the actor's pose.
 
@@ -51,7 +51,7 @@ frame changes the pixels but not the actor's pose.
 
 *The actor table is the only place an actor's identity, class and pose exist. Each renderer receives the same state and
 adds visibility; the pixel box, occlusion ratio and depth are its observations, not new facts about the actor. Notice
-that the class table is owned once by the core, so a class id means the same thing in three.js, Unreal and Omniverse.*
+that the class table is owned once by the core, so a class id means the same thing in every renderer that reads it.*
 
 The premise has limits, and the documentation states them rather than hiding them. Visibility is renderer-dependent. A
 class can be supplied by the renderer or filled by the core from the simulation's ground surface, and those are not the
@@ -88,7 +88,7 @@ papered over.
 Times Square at night, the brownstones of W 121st Street, rain under the elevated line in Williamsburg, and Low Library
 from College Walk. Notice that the streets, buildings and trees come from the compiled records while time of day,
 weather, traffic and pedestrians are simulated; this is one city, not six authored levels. Composed by
-`tools/figures/compose.mjs`; source `docs/assets/figures/gallery.jpg`.*
+`tools/figures/compose.mjs`; source `docs-vitepress/assets/figures/gallery.jpg`.*
 
 ## Why not the obvious alternatives
 
@@ -134,9 +134,9 @@ a renderer does not step the simulation or move an actor. The protocol between t
 *The original project's ground-truth figure at W 120th St and Amsterdam Ave: RGB, semantic, instance boxes and depth
 from one synchronous scene state, with a 17-class legend. Notice the solid boxes for visible extent and the dashed
 boxes for the amodal extent, including the occluded part. This is the premise drawn as a figure: the labels are
-rendered from the state, not annotated afterwards. Composed by `tools/figures/compose.mjs`; source `docs/assets/figures/sensors.jpg`.*
+rendered from the state, not annotated afterwards. Composed by `tools/figures/compose.mjs`; source `docs-vitepress/assets/figures/sensors.jpg`.*
 
-That division is what makes a dataset portable. A frame recorded in Unreal can be checked against the same take
+That division is what makes a dataset portable. A frame recorded in Unreal could be checked against the same take
 rendered in Omniverse; the state and labels should agree, while the beauty frame may not. It also means a renderer can
 be added without changing the Python API, and a new sensor output can be added without teaching every renderer a new
 simulation rule.
@@ -154,10 +154,10 @@ moment; only the actor records are the common source.*
 navy, pedestrians crimson, vegetation olive. The pixels differ from the original figure because the renderer
 and camera differ; the actor ids, classes and 3D poses behind both come from the core's actor table.*
 
-The split has a cost. Two hosts run the same simulation modules: the packaged Electron server runs them inside the
-page, and the headless core runs them without a page. Keeping those two hosts honest is ongoing work, and the parity
-tools exist because of it. The design accepts that cost in exchange for a simulation that can run on a machine with no
-GPU and a renderer that can be swapped without re-running the city's logic.
+The split has a cost. The simulation modules still expect a browser environment, so the headless host carries a shim
+for the globals they touch; keeping that shim honest is ongoing work, and the integration checks exist because of it.
+The design accepts that cost in exchange for a simulation that runs on a machine with no GPU and a renderer that can be
+swapped without re-running the city's logic.
 
 ## Scope and non-goals
 
@@ -192,7 +192,7 @@ flowchart LR
   R["Public records<br/>NYC, NY State, OSM, USGS, NOAA"] --> C["City compiler<br/>tiles, cells, LOD chunks"]
   C --> K["Headless core<br/>state, clock, actor table"]
   P["Python client"] <-->|"TCP API"| K
-  K -->|"state and capture requests"| D["Renderer<br/>three.js, Unreal, Omniverse"]
+  K -->|"state and capture requests"| D["Renderer<br/>Omniverse, or none"]
   D -->|"pixels, depth, labels"| K
   K --> T["Takes and datasets"]
 ```

@@ -5,9 +5,15 @@ kind: explanation
 
 # The simulation core
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 The simulation core is a headless Node process that owns the city's moving state and answers the Python API. It is not
 a rendering server with the graphics turned off, and it is not a thin wrapper around a game engine. It runs the same
-traffic, pedestrian, signal and train models as the browser client, without a page, a mesh or a GPU. Understanding why
+traffic, pedestrian, signal and train models the browser client used to run, without a page, a mesh or a GPU. Understanding why
 that separation exists is the key to understanding the rest of the system.
 
 ## The split
@@ -21,25 +27,24 @@ a tick and answers capture requests with pixels, depth and labels. A renderer ma
 of detail and temporal filtering. It may not create an actor, move one, resize one or change its class.
 
 That division is the reason the same actor id survives a renderer swap. It is also the reason a dataset recorded
-through Unreal can be checked against the same take rendered in Omniverse: the state and the labels should agree even
-where the beauty frames do not.
+through the removed Unreal client could be checked against the same take rendered in Omniverse: the state and the labels
+should agree even where the beauty frames do not.
 
 ## What the core actually is
 
-`tools/core/serve.mjs` starts a Node process that imports the browser client's simulation modules directly. Traffic,
-pedestrians, signals and trains are the page's own files. The browser globals those modules touch are supplied by
-`core/env/shim.mjs`: `fetch` reads files from `client/public/`, a canvas is an inert object, and `Math.random` is a
+`tools/core/serve.mjs` starts a Node process that imports the simulation modules in `sim/` directly. Traffic,
+pedestrians, signals and trains are those modules. The browser globals they still touch are supplied by
+`core/env/shim.mjs`: `fetch` reads files from `data/`, a canvas is an inert object, and `Math.random` is a
 seeded generator. No mesh is loaded. Fleet kinds are read from each GLB's JSON chunk for size, hubs, wheelbase,
 turntable pivot and plan box; a walker's "mesh" is an instance-matrix store with gait state, not a skin.
 
-On top of that world, `core/api/session.mjs` runs the page's API module, `client/src/api/bridge.js`, unchanged. The
-same code that serves the Python API inside the Electron client serves it here, against the headless world. The TCP
-half is `core/api/server.mjs`; the renderer half is `core/api/render.mjs`.
+On top of that world, `core/api/session.mjs` runs the simulation's API module, `sim/api/bridge.js`, unchanged.
+The TCP half is `core/api/server.mjs`; the renderer half is `core/api/render.mjs`.
 
-The core is therefore not a reimplementation. It is the page's simulation with a different host. That is a deliberate
-trade: the models do not have to be written twice, and a page query flag that changes the simulation changes it in
-both hosts. The cost is that the headless host has to emulate enough of the browser for the modules to run, and the two
-hosts can drift if a module starts depending on something the shim does not provide. The parity tools exist because of
+The core is therefore not a reimplementation. It is the original simulation with a headless host. That is a deliberate
+trade: the models do not have to be written twice, and a world-query flag that changes the simulation changes it in
+one place. The cost is that the headless host has to emulate enough of the browser environment for the modules to
+run; the shim can drift if a module starts depending on something it does not provide. The parity tools exist because of
 that risk.
 
 ## What the core owns
@@ -63,7 +68,7 @@ views of that state.
 ![Module map of core and the data each module owns](/diagrams/exA-core-modules.svg)
 
 *The core's files grouped by what they own. `api/server.mjs` owns the TCP framing and per-connection order;
-`api/session.mjs` runs the page's `bridge.js` and owns API actors, sensors and cameras; `sim/world.mjs` owns `dt`,
+`api/session.mjs` runs the simulation's `bridge.js` and owns API actors, sensors and cameras; `sim/world.mjs` owns `dt`,
 `W.frame` and simulation time; the fleet, rig and pathcam modules own vehicle motion state, gait phase and the take
 camera. On the right, `world/streamer.mjs` and `world/simTile.mjs` own tile residency and the lane graph,
 `streaming/stream.mjs` owns the load set, and `api/render.mjs` and the track modules own the two outward views. Notice
@@ -88,17 +93,17 @@ a 100.5 ms capture. That is not a core-only benchmark, and it is not a promise f
 separation is practical at the scale the project targets. The numbers are collected in
 [Measurements](/reference/measurements).
 
-## Why Node and the page's own modules
+## Why Node and the simulation's own modules
 
-The browser client is where the city is authored and where the simulation was first written. Rewriting the traffic
-and pedestrian models in C++ for a standalone server would give more headroom, but it would also create a second
-implementation of every rule: car following, signal phasing, walker gait, spawning, routing. The two would drift, and
-the page and the core would disagree about what a tick means.
+The browser client is where the city and the models were authored, and those modules are what `sim/` now holds. Rewriting
+the traffic and pedestrian models in C++ for a standalone server would give more headroom, but it would also create a
+second implementation of every rule: car following, signal phasing, walker gait, spawning, routing. The two would
+drift, and the old host and the core would have disagreed about what a tick means.
 
-Using Node and importing the page's modules keeps one implementation. It also keeps the page query as the simulation's
-configuration language: a flag such as `?crowd=0` or `?pedtarget=N` changes the simulation in both hosts because both
-read the same query. The core builds that query exactly as the Electron host does, including the start position in tile
-metres, the spectator height, the time of day and the population targets.
+Using Node and importing the same modules keeps one implementation. It also keeps the world query as the simulation's
+configuration language: a flag such as `?crowd=0` or `?pedtarget=N` changes the simulation because the modules read
+that query. The core builds it with the start position in tile metres, the spectator height, the time of day and the
+population targets.
 
 The trade-off is real. JavaScript is slower than a native simulation for the same work, and the core carries three.js
 for scene storage even though it never renders. The project accepts that because the simulation is kinematic and the
@@ -107,7 +112,7 @@ answer only if the models were being rewritten anyway, which would defeat the sh
 
 ## One step
 
-A step follows the page's frame order rather than an ad-hoc order invented for the server. The shared clock advances
+A step follows the client's original frame order rather than an ad-hoc order invented for the server. The shared clock advances
 first, because the shader and the closed-form effects read it. The API's pre-step hook runs, then the camera controller,
 then the spawn and view guards. The streamer loads the near ring synchronously inside the step, so the simulation never
 sees a half-loaded neighbourhood. Traffic advances, then pedestrians, then the API's post-step hook, which includes the
@@ -156,29 +161,23 @@ goes to the renderer that serves the most of that sensor group's outputs. Severa
 but one capture is answered by one of them. A renderer that cannot serve an output returns `unsupported_output`; the
 core maps that to `needs_renderer` rather than inventing a plane.
 
-The class table is owned by the core. It is defined once in `client/src/perception/segRender.js`, sent in
+The class table is owned by the core. It is defined once in `sim/perception/segRender.js`, sent in
 `render.hello`, served as `map.get_semantic_classes()` and exported to the Omniverse client's checks. That is why the
 package, the sensor plane and the API agree on class ids by construction.
 
-## The two hosts
+## One host
 
-There are two ways to run the simulation. The packaged Electron server runs the page and exposes the same TCP API; it is
-the release host. `tools/core/serve.mjs` runs the simulation without a page; it is the standalone, display-free host
-used for takes, batches and tests. They share the models and the API module, but they do not share the frame loop: the
-page uses `requestAnimationFrame` and its own streaming, while the core uses queued frames, a synchronous streamer and
-the `--idle-fps` pump.
-
-That is the main architectural risk in this part of the system. Two hosts mean two places where a frame can be
-scheduled, two places where a tile can arrive, and two places where a new simulation feature must be wired. The
-project mitigates it with shared modules, a shared page query and parity checks, but it cannot make the risk disappear
-without collapsing the two hosts into one. The standalone core exists because a GPU-free host is worth that cost.
+`tools/core/serve.mjs` runs the simulation without a page: it is the only host. It uses queued frames, a synchronous
+streamer and the `--idle-fps` pump. The browser host and its `requestAnimationFrame` loop were removed with the
+browser client, which closed the old risk of two hosts scheduling a frame and receiving a tile in different orders.
+What remains is the shim: the modules still expect a browser environment, so a new dependency on a browser global
+that `core/env/shim.mjs` does not provide is still a failure mode. The integration checks exist because of that risk.
 
 ## Alternatives and what they would cost
 
 Running the simulation inside the renderer would remove the transport hop and make captures cheaper. It would also tie
 the state to one engine's tick, make headless batches impossible without a GPU, and make a dataset depend on the
-renderer that produced it. The page does run the simulation in-process for interactive work; that is a different use
-case, not a replacement for the core.
+renderer that produced it. The page used to run the simulation in-process for interactive work; that use case is gone with it.
 
 Writing a native core would give more CPU headroom and a smaller memory footprint. It would also duplicate every model
 and every page-query branch, and the duplication would be hard to keep honest. The Node core is the cheaper way to

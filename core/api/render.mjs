@@ -1,10 +1,10 @@
-// The render protocol's core side (docs/specs/render-protocol.md, valdrada.render/0): what the headless core sends a
-// renderer client (the Unreal plugin ValdradaRender, a three.js page without its own sims) and what it takes back.
+// The render protocol's core side (docs-vitepress/specs/render-protocol.md, valdrada.render/0): what the headless core sends a
+// renderer client (the Omniverse renderer, or any client of the protocol) and what it takes back.
 //
 //   render.hello    a renderer identifies itself; the answer carries the class table, the fleet's kinds, the crowd's
 //                   variants, the time of day and the current load set
 //   render.state    after every step: the frame, the time of day, the view, the actors that entered or left, and one
-//                   ATRK v1 frame block (docs/specs/actor-tracks.md) as its blob
+//                   ATRK v1 frame block (docs-vitepress/specs/actor-tracks.md) as its blob
 //   render.load     the streaming manager's load set (core/streaming/stream.mjs) round the view and the listening cameras,
 //                   whenever it changes; the renderer answers render.loaded with its pending count
 //   render.capture  one per sensor group (bridge.js runSensors through window.__PERC.group); the renderer answers
@@ -19,8 +19,8 @@ import path from 'node:path';
 import { TrackRecorder } from '../tracks/recorder.mjs';
 import { frameBlock } from '../tracks/format.mjs';
 import { StreamManager, normalizeLod, normalizeCells, normalizeLandmarks, tierParams } from '../streaming/stream.mjs';
-import { R1D_FLEET_FNS, KIND24 } from '../../client/src/sim/fleet24.js';
-import { TILE } from '../../client/src/shared/geo.js';
+import { R1D_FLEET_FNS, KIND24 } from '../../sim/sim/fleet24.js';
+import { TILE } from '../../sim/shared/geo.js';
 
 export const RENDER_PROTOCOL = 'valdrada.render/0';
 const RADIUS = Number(process.env.VALDRADA_RENDER_RADIUS || 300);   // m round each camera: the actors a renderer draws
@@ -428,7 +428,7 @@ export function createRenderHub({ server, W, sky, weather, classes, walkerVarian
   // a sensor group's capture (bridge.js runSensors): resolves with the planes in the protocol's formats. ONE renderer
   // serves a group: the attached renderer that announces the most of its outputs (`serving`). The outputs that renderer
   // does not announce are `unserved` even when another attached renderer could serve them; the hub never splits a
-  // capture across renderers. bridge.js reports the unserved sensors in the tick's timing (docs/specs/render-protocol.md
+  // capture across renderers. bridge.js reports the unserved sensors in the tick's timing (docs-vitepress/specs/render-protocol.md
   // 8). With no renderer serving any output, it rejects needs_renderer, carrying the outputs it could not serve and
   // what the attached renderers do serve.
   function capture(g) {

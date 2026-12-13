@@ -12,7 +12,7 @@ consumer can still recover at the end.
 
 ![Public records, the compiled city, the real-time render and its ground truth for one block of Harlem](/img/data/pipeline.jpg)
 
-*The original project's pipeline figure (`docs/assets/figures/pipeline.jpg`): public records, the compiled city, the
+*The original project's pipeline figure (`docs-vitepress/assets/figures/pipeline.jpg`): public records, the compiled city, the
 real-time render and its ground truth, for one block of Harlem. Look at the middle step: the compiler is where a
 footprint becomes a building record, and where most of the record's context is dropped.*
 

@@ -1,1 +1,0 @@
---8<-- "client/DATA_SOURCES.md"

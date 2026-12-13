@@ -1,4 +1,4 @@
-"""The valdrada.render/0 messages and output-plane formats (docs/specs/render-protocol.md, docs/api/protocol.md).
+"""The valdrada.render/0 messages and output-plane formats (docs-vitepress/specs/render-protocol.md, docs-vitepress/reference/wire-protocol.md).
 
 Builders for what the renderer sends (hello, render.loaded, render.result) and parsers for what it receives
 (render.load, render.state, render.capture, ERROR replies). The plane encoders write the protocol's own formats, rows

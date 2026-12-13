@@ -27,7 +27,7 @@ then writes the stages (also on their own with --stages-only):
                              semantic uids (Kit labels at most 65,533 per stage), listed in districts.json
 
 --building-meta-dir DIR / --meta-only: per-tile building metadata shards (<tile key>.json + index.json) are
-joined while converting (default client/public/data/buildings_meta), or written later onto the existing city layers
+joined while converting (default data/data/buildings_meta), or written later onto the existing city layers
 without rebuilding any geometry.
 Layers are .usdc crate 0.8.0 (USD_WRITE_NEW_USDC_FILES_AS_VERSION), which Isaac Sim 4.5's USD 22.11 reads.
 
@@ -59,11 +59,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
-TILES_DIR = os.path.join(REPO, "client", "public", "tiles")
+TILES_DIR = os.path.join(REPO, "data", "tiles")
 SRC_USD = os.path.join(REPO, "out", "usd")
 OUT = os.path.join(REPO, "out", "usd_full")
-TEX_SRC = os.path.join("client", "public", "textures")      # cwd-relative, like the other writers
-BUILDING_META_DIR = os.path.join(REPO, "client", "public", "data", "buildings_meta")
+TEX_SRC = os.path.join("data", "textures")      # cwd-relative, like the other writers
+BUILDING_META_DIR = os.path.join(REPO, "data", "data", "buildings_meta")
 TILE = 512.0
 FAR_TILE = 2048.0
 LAT0, LON0 = 40.7831, -73.9712
@@ -1028,7 +1028,7 @@ def write_stages(lay, uid_budget, log):
                         "splitIntoNearCells": True, "cellMap": "far_cells.json"},
            "buildingMetadata": {"tiles": len(near), "tilesWithMetadata": sum(1 for m in near.values() if m["metaBuildings"]),
                                 "buildings": tb, "buildingsWithMetadata": sum(m["metaBuildings"] for m in near.values()),
-                                "source": "client/public/data/buildings_meta/ (valdrada:name/bldgclass/use/bin/bbl)"},
+                                "source": "data/data/buildings_meta/ (valdrada:name/bldgclass/use/bin/bbl)"},
            "maxTilesPerDistrict": MAX_DISTRICT_TILES,
            "note": "uid budget leaves room for actor pools (tools/usd/omniverse/uid_census.py); boroughs are "
                    "assigned from the tile centre by nearest anchor (approximate); districts bisect each borough",
@@ -1064,7 +1064,7 @@ def main(argv=None):
                          "full: the 24-tile exporter's per-prim labels (charges one uid per building and per instance)")
     ap.add_argument("--building-meta-dir", default=None,
                     help="folder of per-tile building metadata shards <tile key>.json + index.json "
-                         "(tools/metadata/build_building_meta.py; default client/public/data/buildings_meta); "
+                         "(tools/metadata/build_building_meta.py; default data/data/buildings_meta); "
                          "joined while converting, and by --meta-only")
     ap.add_argument("--meta-only", action="store_true",
                     help="only write valdrada:* building metadata from --building-meta-dir onto the existing city layers")

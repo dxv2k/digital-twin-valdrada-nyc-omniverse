@@ -73,7 +73,7 @@ is the separate `controller.ai.walker` actor; direct `WalkerControl` replaces it
 
 ![The original project's top-down path drawing: green and pink pedestrian routes on sidewalks and through a crosswalk, with yellow and blue vehicle paths](/img/howto/walkers-paths.jpg)
 
-*The original project's path drawing (`docs/assets/tutorials/actors_paths.jpg`), not this run. The green and pink lines
+*The original project's path drawing (`docs-vitepress/assets/tutorials/actors_paths.jpg`), not this run. The green and pink lines
 are pedestrian routes over the same sidewalk-and-crosswalk graph; the yellow and blue lines are vehicle paths. Look at
 the green crossing: that is the kind of leg `go_to_location` plans, while a `direct=True` walk would cut straight
 across.*

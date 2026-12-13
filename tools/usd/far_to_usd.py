@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Far LoD tiles (client/public/tiles/far_<fx>_<fz>.bin, 2048 m) -> one .usda per tile.
+"""Far LoD tiles (data/tiles/far_<fx>_<fz>.bin, 2048 m) -> one .usda per tile.
 
     uv run --no-config --no-project --with usd-core --with numpy --with pillow \
         python tools/usd/far_to_usd.py --radius-m 8000 --out out/usd/far
 
-What the client draws (client/src/world/streamer.js _fetchMacro, tools/pipeline/compile.mjs
+What the client draws (sim/world/streamer.js _fetchMacro, tools/pipeline/compile.mjs
 "far LoD macros", world/materials.js makeFarMaterial / fw14Uv):
   * `pos` Int16 (1/8 m, tile-local x,y,z) + `col` Uint8 RGBA per vertex: a NON-indexed triangle
     soup. Per building, in this order: n wall quads (6 vertices each, indices 0,1,2,0,2,3 of
@@ -64,7 +64,7 @@ CX, CZ = 1024.1, -2939.4
 NEAR_RECT = (0.0, 2560.0, -4096.0, -1536.0)     # x0, x1, z0, z1 world metres (near tiles tx 0..4, tz -8..-4)
 FW14_TILE = (12.0, 15.2)                        # materials.js FW14_TILE: metres per texture repeat
 TEX_NAME = "far_windows_fw14.png"
-TEX_SRC = "client/public/textures/" + TEX_NAME
+TEX_SRC = "data/textures/" + TEX_NAME
 Y_BLDG = -0.6                                   # makeFarMaterial: transformed.y -= 0.6
 Y_TERR = -0.5                                   # streamer.js: terr - 0.5
 WATER_Y = 0.0                                   # main.js: water plane at y = 0
@@ -590,7 +590,7 @@ def verify_tile(path, out_dir):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--tiles", default="client/public/tiles")
+    ap.add_argument("--tiles", default="data/tiles")
     ap.add_argument("--out", default="out/usd/far")
     ap.add_argument("--radius-m", type=float, default=8000.0)
     ap.add_argument("--center-x", type=float, default=CX)

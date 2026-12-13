@@ -30,7 +30,7 @@ still works as an alias and warns once. `ValdradaError` and `BoundlessError` are
 | Sensors and data | five cameras, `Sensor`, `Image` … `ObjectLabel` | [Sensors](/reference/python-api/sensors) |
 | Map and buildings | `Map`, `Waypoint`, `Junction`, `TrafficLightState`, `World.get_buildings`, `get_building`, `get_building_at`, `Building`, `BuildingList` | [Map](/reference/python-api/map), [Buildings](/reference/python-api/map#buildings) |
 | Geometry and utilities | vectors, transforms, projection, COCO/KITTI, PNG | [Utilities](/reference/python-api/utilities) |
-| Performance | milliseconds per step on the browser, UE5 and Omniverse | this page, [Performance](#performance) |
+| Performance | milliseconds per step on the core and Omniverse | this page, [Performance](#performance) |
 | Errors | `SpatialTwinError` and its aliases, `ConnectionClosed`, the `needs_renderer` text, API codes, backend routing | this page, [Errors](#errors); [Errors reference](/reference/errors) |
 
 ![Your script, the Client, the cached World, and the objects and renderer branch below it](/diagrams/apiref-client-world.svg)
@@ -53,7 +53,7 @@ client = spatialtwin.Client(host="127.0.0.1", port=2000, timeout=120.0, worker_t
 client.host, client.port           # the constructor values
 client.set_timeout(120.0)          # default answer timeout of later calls
 client.get_client_version()        # "0.3.0"
-client.get_server_version()        # "0.6.1" on the page, "0.1.0" on the headless core
+client.get_server_version()        # "0.1.0" on the core
 client.get_server_info()           # api_version, engine, resolution, gpu, fps, frame, renderer, ...
 info = client.get_renderer_info()  # RendererInfo: attached or not, what it serves; never waits for a renderer
 client.get_renderer_info(name="omniverse", timeout=None)   # the attached renderer of that name, else "none"
@@ -65,11 +65,11 @@ client.close()                     # or leave a `with spatialtwin.Client() as cl
 
 | call | what it does |
 |---|---|
-| `Client(host="127.0.0.1", port=2000, timeout=120.0, worker_threads=0)` | Retries the TCP connect once a second until `timeout` s, then raises `ConnectionError` with the last `OSError` as cause; its text names `host:port` and how to start a server on that port (the Omniverse launcher, `ValdradaUE`, `Valdrada.exe`). After 5 s of retrying it prints one note to `stderr`. `timeout` is also the default answer timeout. `worker_threads` is accepted for CARLA-shaped call sites and ignored. |
+| `Client(host="127.0.0.1", port=2000, timeout=120.0, worker_threads=0)` | Retries the TCP connect once a second until `timeout` s, then raises `ConnectionError` with the last `OSError` as cause; its text names `host:port` and how to start a server on that port (the Omniverse launcher). After 5 s of retrying it prints one note to `stderr`. `timeout` is also the default answer timeout. `worker_threads` is accepted for CARLA-shaped call sites and ignored. |
 | `host`, `port` | Attributes: the constructor values. |
 | `set_timeout(seconds) -> None` | Default answer timeout of later calls, as a float. A tick with many sensor groups can need more than 120 s. |
 | `get_client_version() -> str` | Installed package version, `"0.3.0"`. |
-| `get_server_version() -> str` | The host's own constant: `"0.6.1"` in `server/main.js`, `"0.1.0"` in `core/api/server.mjs`. Not the release version. |
+| `get_server_version() -> str` | The core's own constant, `"0.1.0"` in `core/api/server.mjs`. Not the release version. |
 | `get_server_info() -> dict` | One `server.info` answer; keys below. |
 | `get_renderer_info(name=None, timeout=None) -> RendererInfo` | The renderer attached to the core, as a typed object; see [Renderer](#renderer). With `name` (case-insensitive) the attached renderer of that name, else a `RendererInfo` named `"none"` whose text says which renderers are attached instead. Never waits for a renderer; `timeout` bounds this one answer (default: the client timeout), and the answer itself is queued while the core is still loading its world. |
 | `wait_for_renderer(timeout=900.0, name=None, progress=None) -> RendererInfo` | Blocks until a renderer (of that `name`, if given) is attached; see [Renderer](#renderer). Raises `SpatialTwinError('needs_renderer', ...)` after `timeout` s. |
@@ -82,22 +82,22 @@ client.close()                     # or leave a `with spatialtwin.Client() as cl
 | Key | Type | Meaning |
 |---|---|---|
 | `api_version` | `str` | Protocol version, `"0.1.0"`; use this for compatibility, not the two version strings above |
-| `engine` | `str` | `"valdrada"` on the page-backed Electron server, `"valdrada-core"` on the headless core |
+| `engine` | `str` | `"valdrada-core"` |
 | `map` | `str` | `"NYC"` |
 | `frame`, `timestamp` | `int`, `float` | Frame counter and simulated seconds at the answer |
 | `synchronous_mode`, `fixed_delta_seconds` | `bool`, `float` | Settings in force; step in seconds |
 | `resolution` | `[int, int]` | Server render size, `[W, H]` |
-| `gpu`, `fps` | `str`, `float` | Renderer string and the page's measured frame rate; the headless core reports `"none: the headless core (sensors need a renderer client)"` and `0` |
+| `gpu`, `fps` | `str`, `float` | Renderer string and the measured frame rate when a renderer reports one; a core with none reports `"none: the headless core (sensors need a renderer client)"` and `0` |
 | `geo_origin` | `{lat: float, lon: float}` | Geodetic origin of the ENU frame |
 | `vehicles`, `walker_variants` | `int` | Blueprint kinds and walker bodies the server loaded |
-| `renderer` | `list` of renderer rows, or `None` | Headless core only: one row per attached renderer in attach order, `None` when there is none; the page has no `renderer` key (`get_renderer_info()` reads these rows) |
-| `sensors` | `str` | Headless core only: `"need a renderer client"` |
+| `renderer` | `list` of renderer rows, or `None` | One row per attached renderer in attach order, `None` when there is none (`get_renderer_info()` reads these rows) |
+| `sensors` | `str` | `"need a renderer client"` with none attached, else what the attached renderer serves |
 
 A `renderer` row: `{renderer, version, outputs, tier, pending, max_size, gpu}` as the renderer's `render.hello` announced them (`renderer` is the name as sent, e.g. `"omniverse"`; `outputs` a list; `max_size` `[w, h]` or `null`; `pending` `null` until its first `render.loaded`; `version` and `gpu` may be `null`).
 
 ### Renderer
 
-The core simulates and draws nothing. A separate renderer process (Omniverse, Unreal) attaches to the address the client uses and serves the sensors' pixels; the Windows release (`Valdrada.exe`) draws for itself. A sensor whose output no attached renderer serves fails with `needs_renderer`.
+The core simulates and draws nothing. A separate renderer process (Omniverse) attaches to the address the client uses and serves the sensors' pixels. A sensor whose output no attached renderer serves fails with `needs_renderer`.
 
 ```python
 info = client.get_renderer_info()
@@ -112,7 +112,7 @@ if "semantic" not in info.outputs:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `name` | `str` | The renderer's name, lower case: `"omniverse"`, `"unreal"`, `"unknown"` when it sent none; `"builtin"` for the Windows release; `"none"` when nothing is attached |
+| `name` | `str` | The renderer's name, lower case: `"omniverse"`, or the name a custom client sends (`"unknown"` when it sent none); `"none"` when nothing is attached |
 | `attached` | `bool` | Whether a renderer is attached (and, with `name=`, whether that one is) |
 | `version` | `Optional[str]` | Its version string; `None` when not reported and for `"builtin"` and `"none"` |
 | `gpu` | `Optional[str]` | Its GPU; `None` when not reported. `"builtin"` carries the server's own `gpu` string |
@@ -129,10 +129,9 @@ if "semantic" not in info.outputs:
 | State | Text |
 |---|---|
 | Renderer attached | `omniverse 5.0 on NVIDIA RTX 3090 at 127.0.0.1:2000: serves rgb, depth, semantic, up to 3840x2160` (the ` on <gpu>` and `, up to WxH` parts are left out when `gpu` or `max_size` is `None`) |
-| Windows release | `built-in renderer of the server at 127.0.0.1:2000 on <gpu>` |
 | Nothing attached | `no renderer attached to 127.0.0.1:2000` |
-| `name=` asked, others attached | `no 'unreal' renderer attached to 127.0.0.1:2000 (attached: omniverse)` |
-| `name=` asked, nothing attached | `no 'unreal' renderer attached to 127.0.0.1:2000 (no renderer is attached)` |
+| `name=` asked, others attached | `no 'omniverse' renderer attached to 127.0.0.1:2000 (attached: omniverse)` |
+| `name=` asked, nothing attached | `no 'omniverse' renderer attached to 127.0.0.1:2000 (no renderer is attached)` |
 
 `wait_for_renderer(timeout=900.0, name=None, progress=None)` polls the core's `server.info` every 0.5 s and returns the `RendererInfo` of the first attached renderer, or of the first one called `name`. It behaves the same for every renderer. The default 15 minutes covers Omniverse's cold start (10–13 minutes: it opens the whole city stage first and attaches last; a warm start hardly shortens it). `progress`, if given, is called with one status line at once and then about every 15 s while waiting, e.g. `waiting for a renderer to attach to 127.0.0.1:2420 (0 s of 900 s)` (`progress=print`); the line adds `; attached: <names>` when other renderers are attached, or `the core was still loading its world`. The first poll also waits for the world to finish loading.
 
@@ -141,7 +140,6 @@ if "semantic" not in info.outputs:
 | A renderer (of that `name`) is attached | Returns its `RendererInfo`, at once if it already is |
 | `timeout` passes, none attached | `SpatialTwinError('needs_renderer', 'no renderer attached to H:P within N s.')` (`no renderer (wanted 'X') attached ...` with `name`; ` (the core was still loading its world)` appended when the core had not finished loading); the text ends with what to start, see [the `needs_renderer` text](#the-needs-renderer-text) |
 | `timeout` passes, `name` asked, others attached | `SpatialTwinError('needs_renderer', "renderer 'X' did not attach to H:P within N s; attached: a, b. See client.get_renderer_info().")` |
-| `name` asked and the server is `Valdrada.exe` | `SpatialTwinError('needs_renderer', ...)` at once, without waiting: its built-in renderer is the only one it will ever have. Without `name` it returns `RendererInfo("builtin", True, ...)` at once |
 
 The returned info is a snapshot: a renderer that detaches right after the return is not noticed here; the next sensor call or `world.tick()` raises `needs_renderer`.
 
@@ -173,9 +171,9 @@ world.set_ambient_traffic(vehicles=620, walkers=520)
 | `try_spawn_actor(blueprint, transform=None, attach_to=None) -> Optional[Actor]` | `spawn_actor` that turns any `SpatialTwinError`, `ConnectionClosed` included, into `None` |
 | `get_actors(filter=None) -> ActorList` | `filter` is a glob on `type_id` with `*` as the only wildcard, e.g. `"vehicle.*"`; lists the spectator and the API actors, not the ambient background population |
 | `get_actor(actor_id) -> Optional[Actor]` | `None` on any `SpatialTwinError`, not only `no_such_actor` (a dead connection included) |
-| `set_weather(weather)` / `get_weather() -> WeatherParameters` | Time of day and rain. The page draws rain; **UE5** and **Omniverse** parse it and leave the streets dry. |
+| `set_weather(weather)` / `get_weather() -> WeatherParameters` | Time of day and rain. Omniverse applies the presets and parses rain without drawing it. |
 | `set_ambient_traffic(vehicles=None, walkers=None) -> dict` / `get_ambient_traffic() -> dict` | Background population kept around the spectator; defaults 620 vehicles and 520 walkers, `0` empties the streets. API actors are never counted or removed. `set_ambient_traffic` returns `{vehicles, walkers}`, the target counts now in force (`None` leaves a count unchanged); `get_ambient_traffic` returns the targets plus `vehicles_now` and `walkers_now`, the ambient actors currently alive. |
-| `get_traffic_light_state(heading) -> TrafficLightState` | Signal state for traffic travelling at that yaw in degrees; one 40 s cycle. Lenses are unlit in **UE5** and **Omniverse**; the query is simulation data. |
+| `get_traffic_light_state(heading) -> TrafficLightState` | Signal state for traffic travelling at that yaw in degrees; one 40 s cycle. Lenses are unlit in **Omniverse**; the query is simulation data. |
 | `get_semantic_classes() -> List[dict]` | Cached `[{id, name, rgb, isthing}]`, a 37-class Cityscapes-compatible table. |
 | `start_take(actor, name="api_take") -> dict` | Starts recording a vehicle or walker and the view every tick; returns `{recording: <actor id>}`; `wrong_actor_type` for any other actor |
 | `stop_take(path=None) -> dict` | Stops, resamples to 30 fps and returns the take (see [Take format](#take-format)); also writes it as JSON to `path` when given. Returns `{frames: 0}` when fewer than two frames were sampled; `no_take` when nothing is recording |
@@ -193,21 +191,19 @@ world.set_ambient_traffic(vehicles=620, walkers=520)
 | `frame`, `timestamp` | The frame `tick()` returned and the simulated seconds |
 | `timing.step_ms`, `timing.total_ms` | Milliseconds for the simulation step, and for the whole tick with its sensor captures |
 | `timing.sensors` | A list, `[]` when no sensor was due: one row per captured sensor group and one row per failed sensor |
-| served group row | `sensors` (the group's sensor ids), `switch` (`true` when the group is not the primary camera's); **browser**: `rgb_ms` or `switch_ms`, `labels_ms`, `encode_send_ms`, and `labels` (the capture's own timing) when it ran a label pass; **UE5** and **Omniverse**: `render_ms` (the core's wall clock around the `render.capture` request), `renderer` (the renderer's own timing block), `total_ms`, and `unserved` (outputs asked for and not served) when the group was served in part |
+| served group row | `sensors` (the group's sensor ids), `switch` (`true` when the group is not the primary camera's); **Omniverse**: `render_ms` (the core's wall clock around the `render.capture` request), `renderer` (the renderer's own timing block), `total_ms`, and `unserved` (outputs asked for and not served) when the group was served in part |
 | failed sensor row | `sensors` (`[id]`), `type_id`, `error`, `outputs` (the missing ones), `renderer` (the chosen renderer's name, or `null`), `available` (what it serves, `[]` when none is attached), `message` |
 
 Sensor data carries no timing: `Image`, `DepthImage` and the other `SensorData` classes have no timing attribute, and
 `last_tick` is the only place these numbers appear. The `renderer` block is whatever the renderer sent, so its keys
-differ per backend; the core adds `ground_ms` and `ground_px` when it fills the ground classes of a semantic plane.
+depend on the client; the core adds `ground_ms` and `ground_px` when it fills the ground classes of a semantic plane.
 
-| Backend | Keys of `renderer` (or of the row itself) |
+| Backend | Keys of `renderer` |
 |---|---|
-| **Browser** | No `renderer` block; the row holds `switch`, `rgb_ms` or `switch_ms`, `labels_ms`, `encode_send_ms` |
-| **UE5** | `render_ms`, `readback_ms`, `convert_ms`, `depth_ms`, `semantic_ms`, `rgb_ms`, `renders`, `exposure_ev`, `instance_ms`, `instance_px`, `instance_unknown_px`, `total_ms` |
 | **Omniverse** | `step_ms`, `read_ms`, `read_ms_by`, `convert_ms`, `total_ms`, `subframes`, `first`, `renders`, `cut`, `warm_frames`, `warm_steps`, `burst`, `render_mode`, per-plane `*_ms`, the exposure block (`exposure_ev`, `exposure_camera_ev`, ...), `tiled`/`tiles`/`tile_size` for a capture tiled above 4096 px, and for `render_mode="pathtrace"` the path-tracer block: `spp` (requested), `spp_rendered` (whole 32-sample frames), `spp_per_frame`, `pt_frames`, `denoise`, `pt_ms` |
 
-A field appears only when the output that produces it was asked for. The complete per-backend lists are in
-[Diagnostics and timing](/features/diagnostics-and-timing#the-renderer-s-timing-block-per-backend).
+A field appears only when the output that produces it was asked for. The complete list is in
+[Diagnostics and timing](/features/diagnostics-and-timing#the-renderer-s-timing-block).
 
 Only this client's listening sensors are checked, so another client's sensor cannot fail the tick. In asynchronous
 mode there is no `tick()` to raise: every failure is logged and retried after `sensor_tick`, or after 1 s when that is 0.
@@ -300,24 +296,11 @@ a dataset or train or test AI models; see [Licensing and data](/reference/licens
 
 ## Performance
 
-Browser numbers: release build on Windows 11, NVIDIA RTX 3060 Laptop GPU (Direct3D 11 through ANGLE), W 120th St &
-Amsterdam Ave, 1280 × 720, synchronous mode, fixed step 0.05 s. `PythonAPI/examples/benchmark.py` runs 60 ticks after
-5 warm-up ticks; these are the second of two consecutive runs. Milliseconds per step, not p50/p95.
-
-| Sensor configuration | ms / step | × real time |
-|---|---:|---:|
-| none | 54 | 0.93 |
-| RGB | 67 | 0.75 |
-| depth | 90 | 0.56 |
-| RGB + semantic + instance, one pose | 152 | 0.33 |
-| RGB + semantic + instance, amodal boxes for 8 objects | 219 | 0.23 |
-| RGB + semantic + instance, plus a vehicle-mounted RGB camera | 201 | 0.25 |
-
-The same API on the other renderers, measured under their own conditions:
+Omniverse numbers, each measured under its own conditions. The numbers of the removed clients are kept in
+[Measurements](/reference/measurements) as history and are not a like-for-like comparison.
 
 | Backend | Condition | Measured |
 |---|---|---|
-| Unreal Engine 5 | RTX 6000 Ada, release 0.6.2, 1280×720 RGB + depth, `--quality low` | first tick 2.4–2.5 s, following ticks 0.14–0.26 s |
 | Omniverse, M0 | RTX 3090, 24 tiles, 1280×720 rgb + depth + semantic, renderer-labelled ground | p50 176 ms / p95 221 ms; with core ground fill 1,276 / 2,806 ms |
 | Omniverse, M1 | 634 live vehicles, frustum cull on | p50 216 ms / p95 334 ms |
 | Omniverse, walkers | 150 ambient + one API walker | p50 184.2 ms / p95 185.8 ms |
@@ -331,7 +314,6 @@ Rules of thumb:
 - The first RGB camera is the **primary** view: its image is the tick's own frame and the window shows it.
 - Every further camera pose costs one more rendered frame per tick. Co-locate cameras.
 - Label cameras cost their passes; use `sensor_tick` to run them less often than the simulation steps.
-- `server --quality medium` renders cheaper frames in the browser build.
 - **Omniverse** pays a full frustum re-cull on a pose switch (about 5 s measured); keep one pose per tick.
 
 ## Errors
@@ -356,7 +338,7 @@ A `needs_renderer` error raised for a connection (the client passes its `(host, 
 
 | Situation (the message) | What `str(error)` ends with |
 |---|---|
-| No renderer is attached (the message contains `no renderer` or `needs a renderer client`) | `No renderer is attached to the core at host:port.` and one start line per backend: the Omniverse launcher `run_omniverse.py --attach --port P` (for a non-local `host` it says to run it on that machine itself), the packaged Unreal `ValdradaUE.sh --renderer-only --core-host H --port P` (Windows: `.ps1` or `.bat`), `Valdrada.exe` as the server instead of a headless core, then `client.wait_for_renderer(timeout=900); client.get_renderer_info() shows what it serves.` Local hosts are `127.0.0.1`, `localhost`, `::1`, `0.0.0.0` |
+| No renderer is attached (the message contains `no renderer` or `needs a renderer client`) | `No renderer is attached to the core at host:port.` and the start line for the Omniverse launcher `run_omniverse.py --attach --port P` (for a non-local `host` it says to run it on that machine itself), then `client.wait_for_renderer(timeout=900); client.get_renderer_info() shows what it serves.` Local hosts are `127.0.0.1`, `localhost`, `::1`, `0.0.0.0` |
 | A renderer is attached and lacks an output | `What the attached renderer serves: client.get_renderer_info().outputs.` |
 | `address` is `None`, or any other `code` | Nothing appended |
 

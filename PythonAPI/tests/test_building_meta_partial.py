@@ -15,7 +15,7 @@ import unittest
 from types import SimpleNamespace
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-DATA = os.path.join(REPO, "client/public/data/buildings_meta")
+DATA = os.path.join(REPO, "data/data/buildings_meta")
 BLOCK = [f"{ix}_{iz}" for ix in range(0, 5) for iz in range(-8, -3) if f"{ix}_{iz}" != "0_-8"]
 
 PROBE = r"""

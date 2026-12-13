@@ -76,7 +76,7 @@ print(f'base: {bx:.3f} x {bz:.3f} scan units, its top at {ycut:.3f} (slab {k})',
 S = 44.93 / (y1 - ycut)
 # ---- the offset across: fitted to the front and side elevations (HAER: the body's extents every 0.2 m, city/libertyData.js)
 import re
-_js = open(os.path.join(os.path.dirname(__file__), '..', '..', 'client', 'src', 'city', 'libertyData.js')).read()
+_js = open(os.path.join(os.path.dirname(__file__), '..', '..', 'sim', 'city', 'libertyData.js')).read()
 body = json.loads(re.search(r'export const BODY = (\[.*?\]);\n', _js, re.S).group(1))
 def extents(P, ys):
     out = []

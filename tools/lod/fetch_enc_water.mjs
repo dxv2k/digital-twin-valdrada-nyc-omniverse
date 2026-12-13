@@ -6,7 +6,7 @@
 // to +57.3 km about the city's origin, the city's line buffered by 25 km), and each scale's coverage areas (M_COVR) and
 // unsurveyed areas come too, so water_l6.py takes a coarser chart only where no finer one covers.
 //
-//   node tools/lod/fetch_enc_water.mjs [--out <file>]     writes client/data/raw/enc_water.json (GeoJSON, lon/lat)
+//   node tools/lod/fetch_enc_water.mjs [--out <file>]     writes raw/enc_water.json (GeoJSON, lon/lat)
 //
 // One ArcGIS REST query per chart scale and layer, paged; the features keep their scale band and object class.
 import fs from 'node:fs';
@@ -15,10 +15,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const argOut = process.argv.indexOf('--out');
-const OUT = argOut > 0 ? path.resolve(process.argv[argOut + 1]) : path.join(root, 'client', 'data', 'raw', 'enc_water.json');
+const OUT = argOut > 0 ? path.resolve(process.argv[argOut + 1]) : path.join(root, 'raw', 'enc_water.json');
 const BASE = 'https://encdirect.noaa.gov/arcgis/rest/services/encdirect';
 const UA = 'valdrada-research/0.1 (project contact: github.com/mkturkcan/valdrada)';
-// the L6 squares' extent in lon/lat (client/src/shared/geo.js project(), inverted)
+// the L6 squares' extent in lon/lat (sim/shared/geo.js project(), inverted)
 const LAT0 = 40.7831, LON0 = -73.9712, MLAT = 111132.0, MLON = 111320.0 * Math.cos((LAT0 * Math.PI) / 180);
 const X0 = -57344, X1 = 49152, Z0 = -40960, Z1 = 57344;   // BD40: the backdrop's L6 squares (was x -32.8..32.8, z -24.6..41.0 km)
 const BBOX = [LON0 + X0 / MLON, LAT0 - Z1 / MLAT, LON0 + X1 / MLON, LAT0 - Z0 / MLAT];   // west, south, east, north

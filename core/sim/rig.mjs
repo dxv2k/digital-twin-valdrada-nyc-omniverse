@@ -27,7 +27,7 @@ export class HeadlessRig {
     // no material; a scene-graph node so the page's scene.add() takes it
     this.mesh = new InstanceStore(cap);
     const f = () => new Float32Array(cap);
-    // (speed: the crowd rig's per-slot walking speed, which src/game/control.js writes for a player's walker)
+    // (speed: the crowd rig's per-slot walking speed, which sim/game/control.js writes for a player's walker)
     // (ph0: the phase setAnim was given, the seed of the crowd's first clip time, sim/crowd.js update)
     // (pace: the last walk-rate factor peds.js asked for, unthresholded, as the crowd rig keeps it)
     this.st = { off: f(), rate: f(), base: f(), amp: f(), skin: f(), mask: f(), bag: f(), umb: f(), speed: f(), ph0: f(), pace: f().fill(1) };

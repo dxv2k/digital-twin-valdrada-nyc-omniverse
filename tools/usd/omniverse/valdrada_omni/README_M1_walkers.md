@@ -1,6 +1,6 @@
 # M1 walkers — pool, skeleton writers, live gait and the Kit path
 
-Milestone M1 of the Omniverse renderer (`docs/specs/omniverse-renderer-proposal.md` section 8.2) draws the core's road
+Milestone M1 of the Omniverse renderer (`docs-vitepress/specs/omniverse-renderer-proposal.md` section 8.2) draws the core's road
 users on the Kit stage. This half maps each live walker to a Rocketbox body, creates one SkelRoot prim per walker, and
 writes the root pose and the 66-joint skeleton pose every tick. The host half is exercised against the real core with
 `usd-core` only (no Kit, no GPU); spike S4 then measured the Kit path (`FabricSkelWriter`: direct USDRT/Fabric joint
@@ -52,13 +52,13 @@ substitutes a Rocketbox body.
 ```
 
 * **Frame.** The layer is Y-up metres, front +X, feet on y=0 at the rest pose; the tiles and ATRK are x east, y up,
-  z south (`docs/specs/actor-tracks.md`). The record's `x, y, z` is the feet point, so `translate` is applied as-is and
+  z south (`docs-vitepress/specs/actor-tracks.md`). The record's `x, y, z` is the feet point, so `translate` is applied as-is and
   the instantiation orientation is `R_y(yaw - 90 deg)`; the root y is the record's ground y with no other offset.
 * **Root scale.** The layer's `xformOp:scale` is only the blueprint-default prototype scale. The writer authors the
   referencing prim's `xformOp:scale = (sxz, sy, sxz)` from the 44-byte record every tick; because it is the same
   composed attribute, that opinion **overrides** the layer's scale (it is not multiplied). The drawn body therefore has
   the core's own box size: `sxz` across (`peds.js`'s `build`) and `sy` in height (`peds.js`'s
-  `0.92 + (slot*29 % 10)/55`, decomposed by `core/tracks/recorder.mjs` into the record; `docs/specs/actor-tracks.md`).
+  `0.92 + (slot*29 % 10)/55`, decomposed by `core/tracks/recorder.mjs` into the record; `docs-vitepress/specs/actor-tracks.md`).
   Until the first record row for a walker, the layer's prototype scale (`manifest.byBody.<body>.scale`) is the
   fallback; from the first state the record's `(sxz, sy)` replaces it. The gait uses the height part only:
   `gait = body.hipsH / 1.05008 * sy`.
@@ -83,7 +83,7 @@ substitutes a Rocketbox body.
   authored joint rotation is bit-equal to `pose_at(clip, clock phase)`.
 * **Bodies and substitution.** The hello's `walker_variants` has 86 entries: the 37 CARLA peds24 variants then the 49
   Rocketbox rb27 bodies (`index = 37 + rb27 index`). An add record's `variant` is the crowd's skin fraction [0, 1);
-  it indexes the crowd's weighted pool exactly as `client/src/sim/crowd.js` does:
+  it indexes the crowd's weighted pool exactly as `sim/sim/crowd.js` does:
   `pool[min(len-1, floor(variant * len(pool)))]`, with the weights from the rb27 manifest and crowd.js's default rule
   (`police 1`, `child 2`, `heavy 4`, else `10`) for the peds24 entries. A CARLA variant index is substituted with
   `manifest.substitutions` (gender/age class bucket, `variant % bucket.length`; empty bucket → `variant % 49`) and the

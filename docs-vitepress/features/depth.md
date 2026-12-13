@@ -5,6 +5,12 @@ kind: feature
 
 # Depth
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 `sensor.camera.depth` returns a metric depth plane: one float32 value per pixel, in metres, measured along the
 camera's view axis, with rows top to bottom. The plane also carries a `depth_max` value through which the renderer
 marks "no geometry here" — sky or anything at or beyond the far clip. The Python client wraps the plane in
@@ -53,7 +59,7 @@ distance. The value is per capture and per renderer:
 
 | Backend | `depth_max` | Evidence |
 |---|---|---|
-| Browser three.js page | `1000 m` by default (the perception pass's `depthmax` default) | `client/src/perception/segRender.js`; the depth shader clamps `vViewZ / uDepthMax` |
+| Browser three.js page | `1000 m` by default (the perception pass's `depthmax` default) | `sim/perception/segRender.js`; the depth shader clamps `vViewZ / uDepthMax` |
 | Unreal 5 | `min(camera far, 1000 m)` | `ValdradaCapture.cpp` (`DepthMax = min(J.Far, DepthMaxM)`, `DepthMaxM = 1000`) |
 | Omniverse Kit | `min(camera far, 1000 m)` | `capture.py` (`DEPTH_MAX_M = 1000`, `depth_plane`); measured `depth_max 1000.0` at `far` 20000 and `500.0` at `far` 500 (`out/spikes/outputs_parity/results.json`) |
 
@@ -203,14 +209,14 @@ alignment check.
 
 ## Limits and availability
 
-| Capability | Browser three.js | Unreal 5 | Omniverse Kit |
-|---|---|---|---|
-| `sensor.camera.depth` | yes | yes | yes |
-| Units and axis | metres, view axis | metres, view axis | metres, view axis |
-| `depth_max` | 1000 m default | `min(far, 1000 m)` | `min(far, 1000 m)` |
-| Capture size | requested size; RGB is separate | up to 8192 × 8192 accepted | up to 8192 × 8192 accepted, clamped per axis; a side above 4096 is tiled and stitched |
-| Exact float output | via API conversion | yes | yes |
-| Known timing risk | none measured | none measured | depth annotator returned the previous capture in the S4 rig; verify on moving cameras |
+| Capability | Omniverse Kit |
+|---|---|
+| `sensor.camera.depth` | yes |
+| Units and axis | metres, view axis |
+| `depth_max` | `min(far, 1000 m)` |
+| Capture size | up to 8192 × 8192 accepted, clamped per axis; a side above 4096 is tiled and stitched |
+| Exact float output | yes |
+| Known timing risk | depth annotator returned the previous capture in the S4 rig; verify on moving cameras |
 
 **Above 4096 a side.** A depth camera may ask for up to 8192 per axis. Omniverse renders such a capture as tiles of at
 most 4096 a side and pastes them into one plane; image-plane depth is the same for a pixel in any tile, so there is no

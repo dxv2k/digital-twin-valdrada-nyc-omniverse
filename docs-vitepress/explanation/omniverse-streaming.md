@@ -7,8 +7,8 @@ kind: explanation
 
 The Omniverse renderer can now cover all of New York, not only the 24-tile Harlem block. It does it with a second
 scene mode, `run_omniverse.py --stream`, that opens a master stage with nothing loaded and brings 512 m tile payloads
-in and out around the cameras. This page explains how that works next to the way the Unreal client loads the same city,
-what was measured on Kit, and what is still limited. It is the explanation behind two how-tos:
+in and out around the cameras. This page explains how that works, compares it with the way the removed Unreal client
+loaded the same city (kept as reference), and records what was measured on Kit and what is still limited. It is the explanation behind two how-tos:
 [Get the whole-city USD export](/how-to/get-the-whole-city-usd) (the data) and
 [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer) (the run).
 
@@ -31,11 +31,11 @@ The split that makes this possible is in the core. The renderer is told what to 
 2. **The renderer resolves the set to its own content.** What the set names is a world position; what a renderer loads
    for it is its own business, and the two clients have different content.
 
-| | Unreal client | Omniverse client (`--stream`) |
+| | Unreal client (removed; reference) | Omniverse client (`--stream`) |
 |---|---|---|
 | What the core's set is turned into | pre-cooked levels, by name from a manifest | tile payloads of a USD master stage |
 | Unit that streams | a 1,024 m block level (981 of them, up to 64 cells each), plus a 128 m kit table per cell (56,582 tables), plus quadtree far chunks L3 to L6 (1 km to 8 km; 1,576 chunks) | a 512 m near tile (3,532): city, trees and furniture in one payload, with a `_night` variant; far tiles of 2,048 m (261) split into 512 m cells |
-| Reads the compiled 512 m `.bin` tiles | no: those feed the core, the browser and the USD export | no: it reads the USD export of them |
+| Reads the compiled 512 m `.bin` tiles | no: those feed the core and the USD export | no: it reads the USD export of them |
 | What it is given | the set's cell keys and chunk keys (`cells`, `cells_missing`, `chunks`, `fading`, `landmarks`) | the cameras' x and z (`cameras`, asked for with `load_cameras` in the hello); the tiles are chosen from them, and the cell lists only feed the `cells_pending` count |
 | Who owns the ring | the core's manager (grid per tier, keep ring, hysteresis, fades) | the renderer: the same radii as the core's simulation ring, applied by `stream.py` |
 | Near and far | disjoint by construction: a far chunk is never drawn over a near block (a cut computed per load set) | disjoint by construction: a far cell is hidden exactly while its near tile is loaded |
@@ -43,8 +43,8 @@ The split that makes this possible is in the core. The renderer is told what to 
 | Static labels | class only; instance ids for vehicles and pedestrians | class only on static scenery; instance ids for vehicles and pedestrians; buildings are identified through the metadata API |
 | `pending` in `render.loaded` | levels and cell tables still queued, plus shader work | tiles still to load or hide, plus Kit's own file count |
 
-The Unreal rows come from reading `ValdradaStreaming.cpp`, `core/streaming/stream.mjs` and the Unreal build notes; they
-were not re-measured for this page. The Omniverse rows are the code in `tools/usd/omniverse/valdrada_omni/stream.py`,
+The Unreal rows come from reading that client's `ValdradaStreaming.cpp`, `core/streaming/stream.mjs` and the Unreal build
+notes; they were not re-measured for this page, and the client is not part of this branch. The Omniverse rows are the code in `tools/usd/omniverse/valdrada_omni/stream.py`,
 `stream_usd.py` and `kit_host.py`.
 
 On this repository's host the hub's cell cache does not exist, so the core's own set reduces to a grid of

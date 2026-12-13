@@ -8,7 +8,7 @@ Three things a night preset needs that the exported stage cannot express today:
      emissive input. This module bakes a fourth map, an emissive window atlas
      (`fac_<family>_<bay>_<floor>_em.jpg`, 512 px, RGB, sRGB), encodes the
      browser's per-window night occupancy and warm/cool room colours
-     (client/src/world/materials.js:2020-2100, N11), and wires it into
+     (sim/world/materials.js:2020-2100, N11), and wires it into
      `inputs:emissiveColor` through a UsdUVTexture whose `scale` is the whole
      day/night switch: (0,0,0,0) by day, (N,N,N,1) at night, ONE attribute per
      material.
@@ -68,19 +68,19 @@ except Exception:          # pragma: no cover - host runs without pillow
 MASK_PX = 512                  # emissive atlas resolution (window colour is low-frequency)
 MASK_QUALITY = 85
 
-# client/src/world/materials.js:2036-2046 (N11): night lit fractions of panes.
+# sim/world/materials.js:2036-2046 (N11): night lit fractions of panes.
 # Apartments fill after dark 0.20 -> 0.44; offices empty but keep floor lighting
 # 0.42 -> 0.56. Baked at the NIGHT values; the day/night switch is the scale.
 RESI_LIT_NIGHT = 0.44
 OFFICE_LIT_NIGHT = 0.56
 
-# client/src/world/materials.js:2064-2079: 88 % warm rooms, 12 % cool.
+# sim/world/materials.js:2064-2079: 88 % warm rooms, 12 % cool.
 WARM_A = (1.0, 0.72, 0.27)
 WARM_B = (1.0, 0.89, 0.61)
 COOL_A = (0.87, 0.91, 1.0)
 COOL_B = (0.62, 0.71, 1.0)
 
-# client/src/world/night11.js FIXTURES: (key, sRGB hex, candela, range m)
+# sim/world/night11.js FIXTURES: (key, sRGB hex, candela, range m)
 FIXTURES = (
     ("led3000", 0xFFDCB6, 245.0, 56.0),
     ("led4000", 0xFFEDDC, 275.0, 60.0),
@@ -96,7 +96,7 @@ def fixture_index(x: float, z: float) -> int:
 PRESET_NIGHT = {"day": 0.0, "golden": 0.05, "dusk": 0.55, "night": 1.0}
 # cityLamps.js LAMPS_ON / carlights.js: lamps and headlamp beams switch on at 0.06
 LAMPS_ON = 0.06
-# client/src/world/cityLamps.js CL_N — the browser's per-frame lamp budget.
+# sim/world/cityLamps.js CL_N — the browser's per-frame lamp budget.
 CL_N = 64
 # The vehicle beam pool (carlights.js HL26: 12 SpotLights held while within the
 # nearest 24 cars and 180 m, 3600 cd at night) is design-only here — see

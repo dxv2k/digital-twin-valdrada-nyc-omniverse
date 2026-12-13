@@ -14,7 +14,7 @@ same tick numbering.
 
 ![Tick cost of 24 synchronous ticks on the headless core](/img/feat/synchronous-mode-and-ticks-core.png)
 
-*Produced by the page's probe (`timing.py`) against `tools/core/serve.mjs --port 2130 --seed 1`, day, with no renderer
+*Produced by a probe (`timing.py`) against `tools/core/serve.mjs --port 2130 --seed 1`, day, with no renderer
 attached: 24 ticks at `dt = 0.05`, bars are `step_ms` from `World.last_tick["timing"]`. The steady state is mostly 6–11 ms
 (median 9.0 ms, p95 12.2 ms). The 1,077.9 ms bar at frame 19 is a one-off during the first simulated second, while the
 boot work is still settling; the simulation time still advanced exactly 0.05 s. The flat, cheap ticks are the point: with no sensor attached a
@@ -39,8 +39,7 @@ client's `timeout` (120 s), not the server's capture timeout.
 **`World.last_tick`**
 The complete answer of the most recent `tick()`: `{frame, timestamp, timing}`. `timestamp` is simulated seconds
 (`frame × fixed_delta_seconds` in a fresh run). `timing` is `{step_ms, sensors: [...], total_ms}`; a sensor group
-adds `total_ms` plus the backend's fields (`switch` on the page, `render_ms` and `renderer` on a renderer
-client), and a failed group adds `error`, `outputs`, `available` and `message` instead. The answer survives the exception, so a failed tick can still be diagnosed.
+adds `total_ms` and, on a renderer client, `render_ms` and `renderer`, and a failed group adds `error`, `outputs`, `available` and `message` instead. The answer survives the exception, so a failed tick can still be diagnosed.
 
 **`fixed_delta_seconds`**
 The simulated step per tick, and therefore the sensor cadence base. Clamped to 0.001–0.5 s. A `sensor_tick` of 0.5 s
@@ -157,9 +156,7 @@ step from the same core can use the wire field, but the setting is the documente
 |---|---|---|
 | Headless core | `--idle-fps N` | frames of `dt = 0` per second between ticks (default 0) |
 | Headless core | `--seed N` | the simulation's random stream (default 1) |
-| Both servers | `--res WxH` | capture size; larger images cost more per tick |
 | Core/renderer | `VALDRADA_CAPTURE_TIMEOUT_MS` | capture wait, default 180000 ms |
-| Electron | `--headless` | render without showing the window; the tick path is unchanged |
 
 There is no `--synchronous` flag: synchronous mode is the default, and it is set per client over the API. See
 [command lines and environment](/reference/cli-and-env).
@@ -176,7 +173,7 @@ timed loop, and keep the spectator near the capture so new tiles do not load mid
 
 **`needs_renderer` on a tick.** A listening sensor needs an output the chosen renderer does not serve, or no
 renderer is attached. The five API camera outputs (rgb, depth, semantic, instance and labels) are served on the
-Omniverse client since M2, as well as on the browser and Unreal clients. A direct `render.capture` for an output
+Omniverse client since M2. A direct `render.capture` for an output
 outside them (albedo or normal) still fails. The served sensors have already delivered; inspect
 `last_tick["timing"]["sensors"]` for the failing group and its `outputs`.
 
@@ -203,14 +200,14 @@ loading; raise the timeout for a cold start. Inspect the core log and the render
 
 ### What is served
 
-| Capability | Browser three.js | Unreal 5 | Omniverse |
-|---|---|---|---|
-| Synchronous ticks, fixed delta | yes | yes | yes |
-| Asynchronous mode | yes | yes | yes |
-| Sensor capture inside the tick | yes (all five cameras) | yes (all five) | yes (all five cameras, M2) |
-| Per-group timing in `last_tick` | yes | yes | yes |
-| Path-traced capture | API bug: `render_mode` is not forwarded | same API bug; replay-side path trace exists | no path trace |
-| Tick cost | GPU/CPU-dependent | GPU-dependent | GPU-dependent; ground fill can dominate |
+| Capability | Omniverse |
+|---|---|
+| Synchronous ticks, fixed delta | yes |
+| Asynchronous mode | yes |
+| Sensor capture inside the tick | yes (all five cameras, M2) |
+| Per-group timing in `last_tick` | yes |
+| Path-traced capture | no path trace |
+| Tick cost | GPU-dependent; ground fill can dominate |
 
 The clock semantics are shared because the core owns them; the latency and the available outputs are backend
 properties. A tick on a renderer without a served output is still a valid tick for the sensors it could serve.

@@ -15,18 +15,17 @@ gets an experienced user to a result; a reference states what the code provides;
 
 ![Map of the explanation section and the diagrams on each page](/diagrams/exB-explanation-map.svg)
 
-*The section as a map: foundations, outputs and backends, and the three architecture deep dives added for this review.
-Look at the purple band: it holds those three pages. The boxes for Actors, Ground truth, Rendering clients, Omniverse
-design and Status name their new figures, so the map is also an index to the diagrams: ATRK layout and walker clock
-in Actors, label join and ground planes in Ground truth, who-serves-what in Rendering clients, the decision tree in
-Why the Omniverse backend is built this way, and the status board and risk matrix in Omniverse status and open risks.*
+*The section as a map: foundations, outputs and backends, and the architecture deep dives. Look at the purple band:
+it holds those pages. The boxes for Actors, Ground truth, Rendering clients, Omniverse design and Status name their
+figures, so the map is also an index to the diagrams: ATRK layout and walker clock in Actors, label join and ground
+planes in Ground truth, who-serves-what in Rendering clients, the decision tree in Why the Omniverse backend is built
+this way, and the status board and risk matrix in Omniverse status and open risks.*
 
-The three deep dives are [Architecture of the original system](/explanation/original-architecture),
-[Architecture with Isaac Sim, Kit and Replicator](/explanation/omniverse-architecture) and
-[OpenUSD scene, primitives and labels](/explanation/openusd-and-labels). The first explains how the browser page and the
-Node core draw a frame without a protocol renderer; the second follows the live client inside Kit; the third follows a
-record into a prim and a semantic label. They are written to be read after the foundations and can be taken in any
-order.
+The two deep dives are [Architecture with Isaac Sim, Kit and Replicator](/explanation/omniverse-architecture) and
+[OpenUSD scene, primitives and labels](/explanation/openusd-and-labels). The first follows the live client inside Kit;
+the second follows a record into a prim and a semantic label. They are written to be read after the foundations and can
+be taken in any order. The browser page and the Unreal client are history: [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed and what the seam still teaches.
 
 ## Reading order
 
@@ -42,15 +41,15 @@ order.
   bank is constrained by licensing, and why the take format is a fixed binary block.
 - [Streaming and regions](/explanation/streaming) — why the simulation ring, the renderer's draw set and the actor
   region are three different regions with three different radii.
-- [How the whole city loads in Omniverse](/explanation/omniverse-streaming) — how the Unreal and Omniverse clients each resolve
-  the core's load decision to their own content, what was measured for the whole-city Omniverse mode and what is still limited.
+- [How the whole city loads in Omniverse](/explanation/omniverse-streaming) — how the Omniverse client resolves the
+  core's load decision to its own content, what was measured for the whole-city mode and what is still limited.
 
 The remaining explanation pages go deeper into outputs and backends:
 
 - [Ground truth](/explanation/ground-truth) — why labels, depth and boxes come from the state; where that guarantee
   stops and what each renderer changes.
 - [Rendering clients and the alternatives](/explanation/rendering-clients) — what a renderer owns, what it must not
-  do, and how the four clients differ.
+  do, and why Omniverse is the client this branch ships.
 - [Why the Omniverse backend is built this way](/explanation/omniverse-design) — the design of the newest renderer
   client, its pools and its transport.
 - [Omniverse status and open risks](/explanation/omniverse-status-and-risks) — what has been measured, what is

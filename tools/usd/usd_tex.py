@@ -5,7 +5,7 @@ Kit 106.5 reads JPEG/PNG only (no KTX2) and the USD here must stay plain text fo
 an older Kit (no UsdPhysics/UsdSkel; only UsdPreviewSurface, UsdUVTexture,
 UsdPrimvarReader_float2 and UsdTransform2d). This module
 
-  * converts the subset of client/public/textures/*.jpg the city needs into
+  * converts the subset of data/textures/*.jpg the city needs into
     out/usd/textures/ (downscaled to <= 1024 px, one copy per texture shared by
     every tile) and records each texture's linear mean;
   * generates facade ATLASES, three maps each: albedo (sRGB), tangent-space
@@ -28,23 +28,23 @@ UsdPrimvarReader_float2 and UsdTransform2d). This module
 
 Where a number comes from the client it is cited:
 
-  ground texture + tiling   client/src/world/materials.js:6320-6405
+  ground texture + tiling   sim/world/materials.js:6320-6405
                             (asphalt uv = xz*0.16, grass uv = xz*0.22; mean-
                              preserving multiply gdet at materials.js:3686)
-  sidewalk flags/joints     client/src/world/materials.js:4402-4455, 5354-5400
-  wall family per style     client/src/world/materials.js:2608-2624
-  window opening fractions  client/src/world/materials.js:1598-1614
-  wall family tile metres   client/src/world/materials.js:2615-2623
-  window dressing / glass   client/src/world/materials.js:2158-2283
-  sash colours / replaced   client/src/world/materials.js:2366-2398
-  reveal depth REC          client/src/world/materials.js:2090 (0.15 m, glass 0.045)
-  reveal / AC / punch       client/src/world/materials.js:2459-2573
-  weathering                client/src/world/materials.js:2585-2591, 2881-3032, 3340
-  keystone / brackets       client/src/world/materials.js:3098-3116
-  curtain-wall families     client/src/world/materials.js:1306-1323, 2474-2497
-  storefront / fascia       client/src/world/materials.js:1731-1818, 1955-1990,
-                            client/src/city/fasciaAtlas.js:76-85 (sign palette)
-  value calibration         client/src/world/materials.js:3341 (pow 1.22 * 0.88)
+  sidewalk flags/joints     sim/world/materials.js:4402-4455, 5354-5400
+  wall family per style     sim/world/materials.js:2608-2624
+  window opening fractions  sim/world/materials.js:1598-1614
+  wall family tile metres   sim/world/materials.js:2615-2623
+  window dressing / glass   sim/world/materials.js:2158-2283
+  sash colours / replaced   sim/world/materials.js:2366-2398
+  reveal depth REC          sim/world/materials.js:2090 (0.15 m, glass 0.045)
+  reveal / AC / punch       sim/world/materials.js:2459-2573
+  weathering                sim/world/materials.js:2585-2591, 2881-3032, 3340
+  keystone / brackets       sim/world/materials.js:3098-3116
+  curtain-wall families     sim/world/materials.js:1306-1323, 2474-2497
+  storefront / fascia       sim/world/materials.js:1731-1818, 1955-1990,
+                            sim/city/fasciaAtlas.js:76-85 (sign palette)
+  value calibration         sim/world/materials.js:3341 (pow 1.22 * 0.88)
 """
 import json
 import os
@@ -56,7 +56,7 @@ from pxr import Gf, Sdf, UsdShade
 
 MANIFEST_VERSION = 5
 TEXTURE_MAX = 1024
-SOURCE_DIR = "client/public/textures"
+SOURCE_DIR = "data/textures"
 OUT_DIR = "out/usd/textures"
 
 # name -> (file, is colour). Every source is a 4096x4096 (ground) or 1024x1024
@@ -211,7 +211,7 @@ SASH = ((0.66, 0.65, 0.60), (0.085, 0.085, 0.095), (0.22, 0.15, 0.10))
 REPLACED_SASH = ((0.80, 0.795, 0.775), (0.52, 0.53, 0.545), (0.16, 0.145, 0.125))
 GLASS_TINTS = ((0.64, 0.73, 0.78), (0.75, 0.78, 0.69), (0.70, 0.74, 0.77))
 AC_TINTS = ((1.04, 1.03, 1.0), (0.94, 0.92, 0.84), (0.66, 0.67, 0.70))
-# client/src/city/fasciaAtlas.js:78-85 (ground, ink): dark saturated grounds
+# sim/city/fasciaAtlas.js:78-85 (ground, ink): dark saturated grounds
 # with pale inks, then the internally-lit white light-boxes
 SIGN_GROUND = (("#8f1a1a", "#f6ecd2"), ("#12305e", "#ffffff"), ("#175733", "#eafff2"),
                ("#1a1a1e", "#ffd94a"), ("#6b1050", "#ffffff"), ("#8a5410", "#1a1410"),
@@ -1398,7 +1398,7 @@ def wall_family(style):
     """Building style -> (wall family, texture tile metres).
 
     The exact branch chain of the client's tile facade shader,
-    client/src/world/materials.js:2610-2624. Styles 3/11 are glass curtain
+    sim/world/materials.js:2610-2624. Styles 3/11 are glass curtain
     walls and 14/15 (FRAME_HOUSE / CONDO_NEW) fall through to the client's
     `else` (no photo tile), so those three are synthesised here.
     """

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Spike S2 (docs/specs/omniverse-renderer-proposal.md sections 4.2 and 8.1): does Replicator segment point-instanced props?
+"""Spike S2 (docs-vitepress/specs/omniverse-renderer-proposal.md sections 4.2 and 8.1): does Replicator segment point-instanced props?
 
 One tile (2_-6) with its roof clutter, trees and street furniture is written in four layouts and rendered headless in
 Isaac Sim 4.5; the semantic and instance-id segmentation of each is compared with a geometric ground truth (the pixels whose

@@ -1,6 +1,6 @@
-"""The socket half of the Omniverse renderer client (docs/api/protocol.md framing, docs/specs/render-protocol.md §2).
+"""The socket half of the Omniverse renderer client (docs-vitepress/reference/wire-protocol.md framing, docs-vitepress/specs/render-protocol.md §2).
 
-Mirrors Unreal's FValdradaLink (ue_client/.../ValdradaLink.h): a reader thread connects to the core, retrying every
+Mirrors Unreal's FValdradaLink (ValdradaLink.h): a reader thread connects to the core, retrying every
 second, and parses whole messages into a queue the dispatch loop drains. A frame is
 
     [u32 big-endian length N][u8 kind][N-1 bytes payload],  kind 1 JSON (UTF-8), kind 2 a binary blob

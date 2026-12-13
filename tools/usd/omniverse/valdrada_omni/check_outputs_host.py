@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Host-only checks of the Omniverse capture-output parity work (docs/specs/omniverse-ue5-parity.md rows 2, 15, 31, 32,
+"""Host-only checks of the Omniverse capture-output parity work (docs-vitepress/specs/omniverse-ue5-parity.md rows 2, 15, 31, 32,
 37, 40, 41, 64, 65 and conformance finding F5). No Kit, no GPU.
 
   1. protocol.parse_capture: `mode`, `spp` (1..4096), `denoise` (default true), `warm`, `burst`; a malformed scalar is its

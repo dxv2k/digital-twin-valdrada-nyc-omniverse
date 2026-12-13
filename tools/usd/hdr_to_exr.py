@@ -16,7 +16,7 @@ import numpy as np  # noqa: E402
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 ap = argparse.ArgumentParser()
-ap.add_argument("--src", default=os.path.join(REPO, "client/public/textures/hdri/kloofendal_48d_partly_cloudy_puresky.hdr"))
+ap.add_argument("--src", default=os.path.join(REPO, "data/textures/hdri/kloofendal_48d_partly_cloudy_puresky.hdr"))
 ap.add_argument("--out", default=os.path.join(REPO, "out/usd/sky/partly_cloudy_clamped.exr"))
 ap.add_argument("--clamp", type=float, default=20.0)
 a = ap.parse_args()

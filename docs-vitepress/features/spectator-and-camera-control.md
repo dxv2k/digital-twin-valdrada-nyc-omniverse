@@ -5,25 +5,25 @@ kind: feature
 
 # Spectator and camera control
 
-Camera control is two separate things in Valdrada. The **spectator** (actor 1) is the window's viewpoint and the centre
-the city streams around: moving it or making it follow an actor changes what the page shows and what the core keeps in
-memory. A **camera** is a sensor actor with its own pose, spawned in the world or attached to a vehicle or walker; its
-pose is what a renderer draws into a capture. The spectator lives in `client/src/api/bridge.js` and the core's world;
-attached-camera composition is in the same bridge; camera paths have two implementations, `PathCam` in
-`client/src/main.js` for shots and recordings and `core/sim/pathcam.mjs` for the headless tools. There is no Python
+Camera control is two separate things in Valdrada. The **spectator** (actor 1) is the point the city streams around and the view the core
+reports: moving it or making it follow an actor changes what the core keeps in memory and what a renderer is asked to
+draw. A **camera** is a sensor actor with its own pose, spawned in the world or attached to a vehicle or walker; its
+pose is what a renderer draws into a capture. The spectator lives in `sim/api/bridge.js` and the core's world;
+attached-camera composition is in the same bridge; camera paths live in `core/sim/pathcam.mjs` for the headless tools, and
+the removed client's `PathCam` is history. There is no Python
 camera-path object — a script moves a camera or the spectator each tick — and the spectator itself never appears in a
 sensor capture.
 
-![A chase camera following a taxi in the browser client](/img/feat/spectator-camera-chase.jpg)
+![A chase camera following a taxi in the removed browser client](/img/feat/spectator-camera-chase.jpg)
 
-*A real browser frame from the original camera tutorial (`docs/assets/tutorials/cameras_chase_2.jpg`): a chase camera
+*A real browser frame from the original camera tutorial (`docs-vitepress/assets/tutorials/cameras_chase_2.jpg`): a chase camera
 mounted behind and above a taxi, with the taxi's roof sign and rear light bar in the lower frame and the street ahead.
 This is the look of `spectator.follow(taxi, mode="chase")` and of an attached camera at a negative x offset. The frame
-is the page's own render; the same pose is what a live renderer receives in a capture.*
+is that removed client's own render; the same pose is what a live renderer receives in a capture.*
 
 ![A hood-mounted camera on the same taxi](/img/feat/spectator-camera-bonnet.jpg)
 
-*The bonnet view from the same tutorial set (`docs/assets/tutorials/cameras_dashcam.jpg`): the camera sits just above
+*The bonnet view from the same tutorial set (`docs-vitepress/assets/tutorials/cameras_dashcam.jpg`): the camera sits just above
 the hood, with the yellow body at the bottom and no cabin interior. This is the `mode="bonnet"` follow camera, or an
 attached camera at `Location(0.9, 0, 1.55)`, `Rotation(pitch=-3)` in the body frame.*
 
@@ -38,10 +38,11 @@ car's line because it trails the car along the same road; the inset is what make
 ## General features
 
 **The spectator actor.** `world.get_spectator()` returns the actor with id 1. It has a location and a rotation
-(pitch, yaw, roll) and is the centre of tile streaming. Its transform is also the page's camera view in server mode.
+(pitch, yaw, roll) and is the centre of tile streaming. With a renderer attached, its transform is also the `view` the
+core sends in `render.state`.
 
 **`set_transform()`.** Moves the spectator to a world pose. Partial dictionaries merge: a location alone keeps the
-current rotation, and a rotation alone keeps the location. The call updates the page camera when the page is not busy.
+current rotation, and a rotation alone keeps the location.
 
 **`get_transform()`, `get_location()`.** Read the current pose. After a follow, `get_transform()` returns where the
 follow camera left the spectator, not the followed actor's pose.
@@ -75,20 +76,18 @@ while attached, not a world pose.
 returns. `camera.stop()` stops the stream; `camera.destroy()` removes the actor. `listen` is what makes the core group
 sensors and ask a renderer for a capture.
 
-**Free-fly and browser controls.** The page has keyboard and mouse controls (W A S D, mouse, Shift/Ctrl, Tab, 1–6, T,
-R, G, P, L, O, H) and URL parameters (`spawn`, `x/y/z/yaw/pitch`, `time`, `rain`, `hud`, `api`). These are page
-features, not API methods; a Python script cannot drive the free-fly camera.
+**Free-fly controls.** The removed browser client had keyboard and mouse controls (W A S D, mouse, Shift/Ctrl, Tab, 1–6,
+T, R, G, P, L, O, H) and URL parameters. There is no such input in this branch; a script drives the spectator over the
+API, one `set_transform()` per tick.
 
-**Camera paths (`pathcam`).** The page's `PathCam` (client/src/main.js) takes keys in lon/lat/alt with look points, a
-FOV, a tension and `easeEnds`, and follows the terrain; the recorder injects one with `window.__SET_PATH(path)`. The
-headless core has the same camera in `core/sim/pathcam.mjs`, used by the take recorder and load-set tools. Neither is a
-Python API object. In a Python script a "path" is a loop of `camera.set_transform()` or `spectator.set_transform()`
+**Camera paths (`pathcam`).** `core/sim/pathcam.mjs` takes keys in lon/lat/alt with look points, a FOV, a tension
+and `easeEnds`, and follows the terrain; the take recorder and load-set tools use it. The removed browser client had
+the same camera in `sim/main.js`, injected with `window.__SET_PATH(path)`. Neither is a Python API object. In a Python script a "path" is a loop of `camera.set_transform()` or `spectator.set_transform()`
 calls, one per tick.
 
-**The server view, per backend.** In the page, the spectator is the camera. In Unreal, `render.state`'s `view` moves
-the server-window camera; it does not affect a sensor capture. In Omniverse the process is headless, so the view is
-ignored. In every case a capture carries the camera pose the renderer must draw, so a scripted camera is renderer
-independent.
+**The server view.** The core sends the spectator's pose as `render.state`'s `view`, which a client may use
+for a window or its default camera; the Omniverse process is headless, so it is ignored there. A capture carries its
+own camera pose, so a scripted camera is renderer independent.
 
 ## Notable options
 
@@ -161,7 +160,7 @@ pose, not the offset you passed.
 
 `world.start_take(actor, name)` records the actor and the view every tick, resampled to 30 fps; `world.stop_take()`
 returns the take. The camera stored in the take is the view path, so moving the spectator during the take changes what
-the offline export renders. Takes are the browser/offline route, not a live renderer output.
+the offline export renders. Takes are the offline-export route, not a live renderer output.
 
 ## The other routes to the same feature
 
@@ -188,9 +187,8 @@ near and far; a renderer draws exactly that pose:
             "fov_y_deg": 55.0, "aspect": 1.7778, "near": 0.1, "far": 20000}}
 ```
 
-The browser route is `window.__SET_PATH(path)` in shot/record mode, or the URL parameters for a fixed start pose. The
-command-line route is the server's `--start-lat`, `--start-lon` and `--time`; the camera itself is always a Python
-actor.
+The command-line route is the core's `--start-lat`, `--start-lon` and `--time`; the camera itself is always a
+Python actor.
 
 ## Debugging
 
@@ -202,7 +200,6 @@ actor.
 | The attached camera points the wrong way | `set_transform()` on an attached camera sets the offset, not a world pose | Read `camera.get_transform()`; check the x forward/y left/z up frame |
 | The follow camera does not move | The actor is destroyed, or no ticks are stepping | `world.tick()`; check `actor.is_alive` |
 | `set_transform` seems ignored | In synchronous mode the view updates on the next frame/tick | Tick once, then read the transform |
-| The page looks one way, the capture another | The page view and a sensor camera are different actors | Compare the camera's `get_transform()` with the spectator's |
 
 Logs: the core prints `renderer #N` when a client attaches; the Python exception carries `code`; a take records the
 view path in its JSON. Per-tick timing is in `World.last_tick` (see [Diagnostics and
@@ -210,19 +207,19 @@ timing](/features/diagnostics-and-timing)).
 
 ## Limits and availability
 
-| Capability | Browser three.js | Unreal 5 | Omniverse Kit |
-|---|---|---|---|
-| Spectator transform and follow | Yes | Yes (core-side) | Yes (core-side) |
-| Attached cameras | Yes | Yes | Yes |
-| Server-window view follows `render.state.view` | The page camera is the spectator | Yes | Ignored; headless |
-| Free-fly keyboard controls | Yes | No | No |
-| `PathCam` / `__SET_PATH` | Yes, in shot/record mode | Not applicable | Not applicable |
-| Python camera-path object | No | No | No |
-| A camera on a walker | Yes | Yes | Yes (Rocketbox body) |
-| Camera output | All five | All five for road users | All five |
+| Capability | Omniverse Kit |
+|---|---|
+| Spectator transform and follow | Yes (core-side) |
+| Attached cameras | Yes |
+| Server-window view follows `render.state.view` | Ignored; headless |
+| Free-fly keyboard controls | No |
+| `PathCam` / `__SET_PATH` | Not applicable |
+| Python camera-path object | No |
+| A camera on a walker | Yes (Rocketbox body) |
+| Camera output | All five |
 
-The spectator is a core actor on every live backend, but the *window* it drives exists only in the page and in Unreal.
-Omniverse has no window, and a capture is unaffected by any window view. There is no lens distortion, depth of field,
+The spectator is a core actor, but the *window* it used to drive is gone with the browser and Unreal clients. Omniverse
+has no window, and a capture is unaffected by any window view. There is no lens distortion, depth of field,
 motion blur or exposure control in the camera actor; those belong to a renderer's look or to an offline take.
 
 ## Default conditions
@@ -244,14 +241,14 @@ motion blur or exposure control in the camera actor; those belong to a renderer'
 | Streaming centre | The spectator and every listening camera | Actors within 300 m of the spectator or a camera are sent to renderers |
 
 ::: warning The spectator is not a camera in the capture
-Moving the spectator changes the page view and the streaming centre; it does not move a sensor camera. A script that
+Moving the spectator changes the core's view and the streaming centre; it does not move a sensor camera. A script that
 flies a camera across the city must move the spectator too, or the city will not be loaded where the camera looks. The
 [how-to](/how-to/move-camera-and-attach) shows both patterns; the [camera reference](/reference/python-api/sensors) has
 every attribute.
 :::
 
 ::: warning A path is not a renderer feature
-`PathCam` exists in the page and in the core's tools; there is no `world.follow_path()` or camera-path blueprint.
+`PathCam` exists in the core's tools only; there is no `world.follow_path()` or camera-path blueprint.
 Every live renderer receives only the pose for a capture, so a per-tick `set_transform()` works on all of them. If a
 script depends on `__SET_PATH`, it is a browser-record script, not a Python-API script.
 :::

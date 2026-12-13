@@ -6,7 +6,7 @@ kind: data
 # What we know about each building
 
 **Short answer.** Every one of the **1,085,937** compiled buildings of the city's 3,532 tiles can be asked what it is. The
-building sidecar, `client/public/data/buildings_meta/` (an `index.json` and one shard `<tile>.json` per tile), joins each
+building sidecar, `data/data/buildings_meta/` (an `index.json` and one shard `<tile>.json` per tile), joins each
 compiled building to the city's own records (the official NYC building footprint layer and MapPLUTO): **1,081,184
 (99.56 %)** match a NYC building footprint and so carry a **BIN**, **BBL**, address, year and, for most of the 2,274 named ones,
 the footprint's **name**; **4,657** match only the tax lot that holds them (a BBL and the PLUTO facts, no BIN); **96** match
@@ -39,7 +39,7 @@ Each field of a `Building` (`PythonAPI/spatialtwin/world.py`), what it is, and w
 | Field | What it is | Source | Present on |
 |---|---|---|---:|
 | `id`, `tile`, `index` | `<tile>:<index>`, the compiled record's position; the USD prim is `/Tile/Buildings/B<index:04d>` | the compiled tiles | 5,845 |
-| `name` | The building's name (`"Plimpton Hall"`) | NYC footprint layer `NAME` (`name_source` = `footprint`); else the landmark registry `client/src/shared/landmarkSpec.js` (`landmark`) | 92 (84 + 8) |
+| `name` | The building's name (`"Plimpton Hall"`) | NYC footprint layer `NAME` (`name_source` = `footprint`); else the landmark registry `sim/shared/landmarkSpec.js` (`landmark`) | 92 (84 + 8) |
 | `bldgclass` | PLUTO building class (`I1`, `Y2`, `W1`) | MapPLUTO `BldgClass`, through the footprint's BBL or, failing that, the lot under the building (`pluto_join`) | 5,837 |
 | `class_description` | The class's official text (`Hospital, sanitarium, mental institution`) | NYC Planning's building classification codes, `tools/metadata/pluto_classes.py` | 5,837 |
 | `use` | A plain-words use: `hospital`, `police station`, `church, synagogue or chapel` | derived from the class: full code first, then its first letter | 5,837 |
@@ -134,7 +134,7 @@ investigated.
 
 The tiles are the only thing a runtime sees, so the sidecar matches them in space (`tools/metadata/build_building_meta.py`):
 
-1. Read every compiled building's footprint from `client/public/tiles/t_<ix>_<iz>.bin` (the `bldg`, `bldgXZ` and `bholes`
+1. Read every compiled building's footprint from `data/tiles/t_<ix>_<iz>.bin` (the `bldg`, `bldgXZ` and `bholes`
    sections) and move it into world metres.
 2. Pull the city's building footprints (the official OTI `BUILDING_view` layer) and MapPLUTO lots, every page of both layers,
    cached once; the raw features are binned into 2,048 m cells (with a 128 m margin) so a join reads one cell, never the city.
@@ -221,7 +221,7 @@ The last two have no footprint name and are public facilities; the class is what
 | Landmark registry (`landmarkSpec.js`) | 8 | the building's public name (Apollo Theater, Hotel Theresa, Schomburg Center) |
 | `fk/specs/*.js` frontage specs | 163 specs keyed to distinct footprints (216 across all loaded files) | shopfront names, not the building's; runtime only, not in the sidecar |
 | OSM gap-fill `name` | unmeasured | not used: the compiler drops it and the sidecar does not read OSM |
-| `client/public/data/landmarks.json` | 59 citywide, 5 in the block | a far-LOD geometry sidecar, not a per-building query |
+| `data/data/landmarks.json` | 59 citywide, 5 in the block | a far-LOD geometry sidecar, not a per-building query |
 
 The frontage specs describe ground floors (“Nelson Cleaners”, “Good Health Family Pharmacy”) and answer “what is on the
 ground floor?” better than “what is this building?”.
@@ -281,7 +281,7 @@ The compiler reads the building class, land use, year, address, BIN and BBL whil
 The record is a fixed-size layout read by the compiler, `tile_to_usd.py`, the web client and the renderers, and nothing in
 it holds a string, so the identity is kept beside the tile and the tile format does not change. The sidecar is keyed by
 `(tile, index)`, which stays valid only while the tile's record order does: recompile a tile and rebuild the sidecar with it. The cell sidecar *specifies* `bin` and `bbl` fields but the page baker that writes
-`cell.json` does not fill them (`client/src/cells/bakeLib.js:580-582`).
+`cell.json` does not fill them (`sim/cells/bakeLib.js:580-582`).
 
 ## The 24-tile block, measured (compiled tiles)
 
@@ -291,9 +291,9 @@ the masks shown.
 
 | Measure | Count | Where it comes from |
 |---|---:|---|
-| Compiled buildings | 5,845 | sum of `b` in `client/public/tiles/manifest.json` |
+| Compiled buildings | 5,845 | sum of `b` in `data/tiles/manifest.json` |
 | Compiled buildings with a landmark id | 13 (0.22 %) | `bldg.landmarkId ≠ 0` |
-| Tower records with class + landuse (≥ 30 m) | 371 (6.3 %; 94.9 % of the 391 buildings ≥ 30 m) | `client/public/data/towers/records.json` |
+| Tower records with class + landuse (≥ 30 m) | 371 (6.3 %; 94.9 % of the 391 buildings ≥ 30 m) | `data/data/towers/records.json` |
 | Roads | 1,428 | sum of `r` |
 | Furniture records | 27,729 | sum of `fu` |
 | Buildings with a `STOREFRONT` flag | 1,413 | `bldg.flags & 8` |
@@ -312,7 +312,7 @@ the masks shown.
 Every row of this table, the facade styles below and the flag counts are recomputed by parsing the `bldg` section of the
 24 checked-in `t_*.bin` tiles (44-byte records, layout above) and applying the masks shown. The roof bits mean: shape
 `& 7`, membrane `& 24`, tank `& 32`, solar `& 64`, green `& 128`. The compiler sets the solar and green bits only on flat
-roofs (shape 0). The frontage-spec counts come from importing the seven loaded segment files in `client/src/city/fk/specs/`
+roofs (shape 0). The frontage-spec counts come from importing the seven loaded segment files in `sim/city/fk/specs/`
 (`west`, `bid1`–`bid4`, `east`, `hpt`; the `_kit` test specs and specs marked `skip` are not counted) and testing each
 `comp` tile key against the block's 24 tiles.
 
@@ -396,7 +396,7 @@ python3 tools/metadata/fetch_building_meta.py --check [--deep]                  
 ```
 
 The download is resumable (staged in `out/cache/building_meta_hf/`), checked against the manifest, then extracted into
-`client/public/data/buildings_meta/`. `--tiles` takes tile keys or `block` and installs every shard of the archives that
+`data/data/buildings_meta/`. `--tiles` takes tile keys or `block` and installs every shard of the archives that
 hold them. The maintainers publish with `tools/metadata/push_building_meta.py`, which packs the shards and uploads the
 folder. Restart a running core afterwards: it counts the installed shards at start (a shard that appears later is read
 on the next query that reaches its tile).
@@ -422,14 +422,14 @@ nice -n 10 ~/.local/bin/uv run --no-config --no-project --with shapely --with nu
     python -u /media/ubuntu_data/self-project/valdrada/tools/metadata/build_building_meta.py --jobs 3
 ```
 
-That is every tile of `client/public/tiles/manifest.json`; `--tiles block` builds the 24 Harlem tiles only (the unit tests'
+That is every tile of `data/tiles/manifest.json`; `--tiles block` builds the 24 Harlem tiles only (the unit tests'
 block expectations hold for either). It runs four stages, each resumable:
 
 | Stage | What it does | Where it keeps its work |
 |---|---|---|
 | `fetch` | both layers whole, 2,000 features a page keyed on `OBJECTID`, one request at a time per layer with `--pause` (0.3 s) between: about 540 footprint and 430 MapPLUTO pages, 20 minutes | `out/cache/building_metadata/city/*.json.gz`; a cached page is never requested again |
 | `bin` | the pages binned into 2,048 m cells | `.../city/cells/*.pkl` |
-| `join` | per cell, in `--jobs` processes, one shard per tile | `client/public/data/buildings_meta/<tile>.json`, stats in `.../city/stats/` |
+| `join` | per cell, in `--jobs` processes, one shard per tile | `data/data/buildings_meta/<tile>.json`, stats in `.../city/stats/` |
 | `index` | `index.json` and the match report from the stats of every shard present | `index.json`, `match_report.json` |
 
 | Option | Default | Meaning |
@@ -440,10 +440,10 @@ block expectations hold for either). It runs four stages, each resumable:
 | `--pause` | 0.3 | seconds between two page requests of a layer |
 | `--force` | off | join tiles that already have a shard again |
 | `--refresh` | off | pull the raw layers again instead of using the cache |
-| `--tiles-dir` | `client/public/tiles` | the compiled `t_<ix>_<iz>.bin` tiles to read |
+| `--tiles-dir` | `data/tiles` | the compiled `t_<ix>_<iz>.bin` tiles to read |
 | `--cache` | `out/cache/building_metadata` | raw pages and binned cells; never committed |
 | `--footprint-layer` | `auto` | `auto` and `oti` read the official OTI layer; `mirror` selects the old third-party mirror (`services2` `NYC_Building_Footprint`, owner unverified), whose attribute names differ. Use `oti` unless the service is unreachable |
-| `--out` | `client/public/data/buildings_meta` | the shard directory the core and the USD exporter read |
+| `--out` | `data/data/buildings_meta` | the shard directory the core and the USD exporter read |
 | `--report` | `out/spikes/building_metadata/match_report.json` | city, borough and block totals, the tiles under 95 %, class counts, the unmatched list |
 
 The two layers are NYC's public ArcGIS feature services: the official OTI layer `BUILDING_view` (`services6.arcgis.com/yG5s3afENB5iO9fj`,

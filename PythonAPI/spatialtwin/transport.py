@@ -1,4 +1,4 @@
-"""Wire protocol: length-prefixed frames over TCP (docs/api/protocol.md).
+"""Wire protocol: length-prefixed frames over TCP (docs-vitepress/reference/wire-protocol.md).
 
 Every frame is ``[u32 big-endian length N][u8 kind][N-1 payload bytes]``; kind 1 is a UTF-8 JSON object, kind 2 a
 binary blob. A JSON message with ``"blobs": k`` is followed by exactly k blob frames. Requests carry an ``id``;
@@ -56,9 +56,6 @@ def no_renderer_help(host: str, port: int) -> str:
         f"\nNo renderer is attached to the core at {host}:{port}. The core simulates the city and draws nothing; a renderer "
         f"process attaches to this same address and draws. Start one:\n"
         f"{omni}"
-        f"  Packaged Unreal: ValdradaUE.sh --renderer-only --core-host {host} --port {port}   "
-        f"(Windows: ValdradaUE.ps1 or ValdradaUE.bat with the same options)\n"
-        f"  Windows release: Valdrada.exe draws for itself; use it as the server instead of a headless core.\n"
         f"Then block until it is attached: client.wait_for_renderer(timeout=900); client.get_renderer_info() shows what it serves.")
 
 

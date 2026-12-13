@@ -5,7 +5,7 @@
 //   source /data0/projectnyc_aux/env.sh
 //   node tools/core/boot_check.mjs [--tiles <dir>] [--at "name:x,z;name:x,z"] [--frames 300] [--seed 1] [--json out.json]
 //
-// --tiles defaults to the core's own set (VALDRADA_TILES, else client/public/tiles); --at takes world metres (x east,
+// --tiles defaults to the core's own set (VALDRADA_TILES, else data/tiles); --at takes world metres (x east,
 // z south), each place held with the camera 30 m up looking 200 m north. One world boots once and is moved from place
 // to place (the streamer loads the new ring and unloads the old one, as the page does on a teleport).
 import fs from 'node:fs';
@@ -23,7 +23,7 @@ globalThis.location = { search: '?shot=1&hud=0&life=0&clean=1' };
 await import('../../core/env/shim.mjs');
 const { createWorld } = await import('../../core/sim/world.mjs');
 const { TILES_DIR } = await import('../../core/world/streamer.mjs');
-const { unproject } = await import('../../client/src/shared/geo.js');
+const { unproject } = await import('../../sim/shared/geo.js');
 const tilesDir = opt('tiles') ? path.resolve(opt('tiles')) : TILES_DIR;
 
 const t0 = performance.now();

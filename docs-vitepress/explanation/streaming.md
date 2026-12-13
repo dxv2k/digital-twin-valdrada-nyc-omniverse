@@ -78,7 +78,7 @@ the same as the renderer's draw set. The opt-in `--stream` mode of the Omniverse
 The draw set is the renderer's city. Its fine unit is a 128 m cell, four by four inside a 512 m tile. A cell is a glTF
 package with merged meshes and instanced prototypes, plus a sidecar for simulation-facing facts. Cells are baked from
 the running page's generated detail and stored by content hash, so a renderer can load the same package without
-running the page's facade generators.
+running the simulation's facade generators.
 
 Around each camera, the streaming manager loads a tier's grid of cells: 5 x 5 at Low, 7 x 7 at Medium, 9 x 9 at High
 and 11 x 11 at Cinematic. A cell stays until it is two cells outside the grid, which gives a keep ring and avoids
@@ -153,7 +153,7 @@ values are not re-sent per frame. A renderer that requires either behaviour will
 
 ## Data locations
 
-The simulation reads its tiles from `client/public/tiles` by default; `VALDRADA_TILES` points it at another compiled
+The simulation reads its tiles from `data/tiles` by default; `VALDRADA_TILES` points it at another compiled
 set. The draw set reads the LOD and cell indexes from `VALDRADA_CELLCACHE`, whose default is a development-machine path
 under `/data0/`. On a machine without that cache, the manager has no cells and no chunks, the grid appears as
 `cells_missing`, and there is nothing drawable. The actor radius is `VALDRADA_RENDER_RADIUS`, default 300 m.

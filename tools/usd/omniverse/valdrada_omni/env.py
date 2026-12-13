@@ -1,4 +1,4 @@
-"""M3 environment: the four presets of docs/specs/omniverse-m3-env-spec.md, applied to Kit/RTX, and the ported
+"""M3 environment: the four presets of docs-vitepress/specs/omniverse-m3-env-spec.md, applied to Kit/RTX, and the ported
 Unreal exposure meter.
 
 The core sends one small `env` object per state (`time_of_day`, `night`, `rain`, `clock`) and, for a replay, the
@@ -186,7 +186,7 @@ def dome_fallback_color(row: dict) -> tuple[float, float, float]:
 
 # ---------------------------------------------------------------- replay look -> RTX (parity rows 10, 43, 46, 67)
 # Unreal applies `env.film`, `env.fog`, `env.aerial`, `env.atmosphere` and `env.skylight_realtime` of a replayed take
-# (ue_client .../ValdradaClient.cpp ApplyEnvLook). Every key has an RTX equivalent below or an explicit reason in
+# (the Unreal client's ValdradaClient.cpp ApplyEnvLook). Every key has an RTX equivalent below or an explicit reason in
 # `EnvApplier.look_status`; the formulas are the behaviour *measured* on Kit 106.5 (README_M3.md section 8), not documented ones.
 LUMA709 = np.array((0.2126, 0.7152, 0.0722))
 FILM_DEFAULT = {"Sat": 1.0, "Con": 0.0, "Blk": 0.0, "Wht": 1.0, "Hi": 0.0, "Warm": 0.0, "TintG": 0.0}
@@ -241,7 +241,7 @@ def _smoothstep(a: float, b: float, x):
 
 
 def web_grade(u, film: dict) -> np.ndarray:
-    """The page's grade (client/src/core/engine.js GradeShader, which M_bx_film ports) on display values `u` of a grey
+    """The page's grade (sim/core/engine.js GradeShader, which M_bx_film ports) on display values `u` of a grey
     input; (3, N) display values. Saturation and the spatial terms (vignette, grain) are separate settings."""
     f = {**FILM_DEFAULT, **{k: float(v) for k, v in film.items() if k in FILM_DEFAULT}}
     u = np.asarray(u, np.float64)

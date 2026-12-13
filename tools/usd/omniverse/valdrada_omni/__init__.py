@@ -1,6 +1,6 @@
 """Transport and state half of the Omniverse renderer client, without Kit or USD.
 
-The core (docs/specs/render-protocol.md) simulates and sends state; a renderer draws it. This package speaks the
+The core (docs-vitepress/specs/render-protocol.md) simulates and sends state; a renderer draws it. This package speaks the
 protocol on the host and decodes the actor state, so it is testable outside Kit and importable inside it:
 
     link.py       framing, reader thread, serialised sends, reconnect, pending-capture bookkeeping

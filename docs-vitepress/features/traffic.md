@@ -5,9 +5,15 @@ kind: feature
 
 # Traffic
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 Traffic is the city's ambient vehicle population: hundreds of cars, taxis, vans, trucks and buses that the core spawns
 around the spectator, drives through the lane graph, stops at signals and retires behind the camera, plus the parked
-cars that come with each loaded tile. It lives in the core's traffic model (`client/src/sim/traffic.js`, imported by the
+cars that come with each loaded tile. It lives in the core's traffic model (`sim/sim/traffic.js`, imported by the
 headless core so every renderer sees the same vehicles), is configured through `world.set_ambient_traffic` and the
 vehicle blueprint library, and is drawn by each backend from the same 52-byte vehicle rows.
 
@@ -125,25 +131,25 @@ lamps from the lamp mask. In Omniverse a lamp change reaches the image on the ne
 
 ![The browser client's traffic at W 120th and Amsterdam](/img/feat/traffic-browser-120th.jpg)
 
-*`docs/assets/guide/first_frame.jpg`, the original browser client's first frame at W 120th St and Amsterdam Ave. Look at
+*`docs-vitepress/assets/guide/first_frame.jpg`, the original browser client's first frame at W 120th St and Amsterdam Ave. Look at
 the mixed traffic — a bronze SUV, a white van, a yellow cab and a red car — and the parked cars at the kerb. This is the
 three.js reference against which the two GPU backends' vehicle appearance is compared.*
 
 ### Per-backend visual differences
 
-| | Browser (three.js) | Unreal 5 | Omniverse |
-|---|---|---|---|
-| Bodies | all 23 kinds, fleet GLBs | all 23 kinds, instanced meshes, box fallback per kind | USD prototypes; a kind without a prototype is a box of the hello's size |
-| Paint | per-actor palette | kind's baked paint | per-actor `displayColor`; livery kinds painted white |
-| Glass | not compared | opaque dark glossy | opaque dark glossy; the glass over lamp lenses is cut out so the lamps show |
-| Wheels / steering | yes | yes | yes (Fabric/USD wheel transforms) |
-| Lamps after spawn | live | live | live, day and night (one merged lens mesh per vehicle, FXAA) |
-| Articulated bend | not drawn | not drawn | not drawn |
-| Trains | drawn | drawn rigid (model or box), no class or label row | drawn as boxes (no model is exported), class 0, no label row |
+| | Omniverse |
+|---|---|
+| Bodies | USD prototypes; a kind without a prototype is a box of the hello's size |
+| Paint | per-actor `displayColor`; livery kinds painted white |
+| Glass | opaque dark glossy; the glass over lamp lenses is cut out so the lamps show |
+| Wheels / steering | yes (Fabric/USD wheel transforms) |
+| Lamps after spawn | live, day and night (one merged lens mesh per vehicle, FXAA) |
+| Articulated bend | not drawn |
+| Trains | drawn as boxes (no model is exported), class 0, no label row |
 
 ## Other ways to reach traffic
 
-The Python API above is the normal path. The same population is also the page query the core builds for itself
+The Python API above is the normal path. The same population is also the world query the core builds for itself
 (`pedtarget=520`, no vehicle count: the script sets it through `set_ambient_traffic`), and the vehicle rows are the
 `render.state` block every renderer receives. There is no CLI flag for ambient vehicle count. The blueprint's
 `capacity` attribute reports the storage slots for that kind (8–150; 1,012 across the 23 loaded kinds), which is the

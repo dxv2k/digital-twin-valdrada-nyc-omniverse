@@ -1,17 +1,17 @@
-// CARLA 0.10 walkers -> the NYC twin's crowd assets (client/public/models/peds24/).
+// CARLA 0.10 walkers -> the NYC twin's crowd assets (data/models/peds24/).
 //   node tools/assets/build_peds.mjs [--notex] [--only SK_name,...]
 //
 // BODIES (25 skeletal meshes): one GLB each with LOD0/LOD1/LOD2 nodes, and per LOD TWO primitives — `opaque` (skin,
 // clothes, eyes merged) and `hair` (alpha-tested cards). Attributes: POSITION, NORMAL, TEXCOORD_0 (UDIM u kept in [0, 2)),
 // JOINTS_0 (CANONICAL bone order = the clip tracks' order), WEIGHTS_0 (4, renormalised), _SLOT (material slot), _CLS (0 skin,
 // 1 cloth, 2 eye, 3 hair), _PART (tint group: 1 top, 2 bottom, 3 shoes, 0 other). No skin object and no images: the
-// runtime (src/sim/crowd.js) skins on the GPU from a pose texture.
+// runtime (sim/sim/crowd.js) skins on the GPU from a pose texture.
 // TEXTURES: every material's maps are deduplicated into TEXTURE SETS and packed as layers of four 2D ARRAY textures —
 // albedo (1024, sRGB), normal (512, OpenGL), orm (512: R occlusion, G roughness, B metal) in parallel, and hair (1024 RGBA,
 // colour baked from the root/tip/diffuse parameters, alpha = strand mask). A UDIM skin (two 4K tiles) takes two consecutive
 // layers. A VARIANT (walker blueprint) is then just a slot -> layer table, so all 37 outfits of 25 bodies draw in two
 // calls per body per LOD.
-// Sources: CARLA 0.10.0 content, CC-BY 4.0 (client/DATA_SOURCES.md; provenance note in docs/notes/peds-veh-v2.md).
+// Sources: CARLA 0.10.0 content, CC-BY 4.0 (DATA_SOURCES.md; provenance note in docs/notes/peds-veh-v2.md).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +26,7 @@ import { BASISU } from './lib/tex.mjs';
 import { FITS, loadProps, fitProps, propGeometry } from './lib/propfit.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../..');
-const OUT = path.join(ROOT, 'client/public/models/peds24');
+const OUT = path.join(ROOT, 'data/models/peds24');
 const TMP = (process.env.ASSET_TOOLS || `${process.env.USERPROFILE || process.env.HOME}/.tools`) + '/pedtex';
 const args = process.argv.slice(2);
 const NOTEX = args.includes('--notex');

@@ -1,5 +1,4 @@
-"""Every method of docs/api/protocol.md that needs no pixels, called once against a running server (the page's, through
-server/main.js, or the headless core's, tools/core/serve.mjs) with a check of what comes back; the sensors' listen is
+"""Every method of docs-vitepress/reference/wire-protocol.md that needs no pixels, called once against a running server (the headless core's, tools/core/serve.mjs) with a check of what comes back; the sensors' listen is
 expected to answer needs_renderer on the core and data on a renderer. Prints one line per method and a summary.
 
     python3 tools/core/api_check.py [--port 2000] [--host 127.0.0.1] [--json out.json]

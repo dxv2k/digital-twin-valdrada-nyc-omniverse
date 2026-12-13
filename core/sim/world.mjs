@@ -1,24 +1,24 @@
-// The headless world: the page's own traffic, walker and signal models (client/src/sim/traffic.js, peds.js,
+// The headless world: the page's own traffic, walker and signal models (sim/sim/traffic.js, peds.js,
 // signals.js, imported as they are) on the headless streamer, stepped with a fixed dt in the page's frame order
 // (main.js engine.onFrame: controller, spawn and view guards, streamer, traffic, peds, signals). No WebGL: the
 // three.js objects the models write their instance matrices into are storage, never rendered.
 import { seedRandom, shimStats } from '../env/shim.mjs';
 import * as THREE from 'three';
-import { Traffic, PK34_TABLES } from '../../client/src/sim/traffic.js';
-import { Peds } from '../../client/src/sim/peds.js';
-import { spawnGuard, viewGuard } from '../../client/src/sim/spawnGuard.js';
-import { signalState } from '../../client/src/sim/signals.js';
-import { areasReady } from '../../client/src/city/areas.js';
-import { lf39Load } from '../../client/src/world/lotfix39.js';
+import { Traffic, PK34_TABLES } from '../../sim/sim/traffic.js';
+import { Peds } from '../../sim/sim/peds.js';
+import { spawnGuard, viewGuard } from '../../sim/sim/spawnGuard.js';
+import { signalState } from '../../sim/sim/signals.js';
+import { areasReady } from '../../sim/city/areas.js';
+import { lf39Load } from '../../sim/world/lotfix39.js';
 import { HeadlessStreamer, TILES_DIR } from '../world/streamer.mjs';
 import path from 'node:path';
 import { loadFleetMeta, installFleetMeta } from './fleet.mjs';
 import { installFleetState } from './fleetState.mjs';
-import { R1D_FLEET_FNS } from '../../client/src/sim/fleet24.js';
+import { R1D_FLEET_FNS } from '../../sim/sim/fleet24.js';
 import { HeadlessRig } from './rig.mjs';
 import { PathCam } from './pathcam.mjs';
-import { initTrains } from '../../client/src/sim/trains.js';
-import { createReplay } from '../../client/src/game/control.js';
+import { initTrains } from '../../sim/sim/trains.js';
+import { createReplay } from '../../sim/game/control.js';
 
 // world/sky.js PRESETS night factor per time of day (the only sim-visible effect of time: lamps on at night > 0.35)
 export const NIGHT_OF = { day: 0, golden: 0.05, dusk: 0.55, night: 1 };
@@ -66,7 +66,7 @@ export async function createWorld({ seed = 1, peds: withPeds = true, trains: wit
   const W = {
     scene, streamer, traffic, peds, rig, camera, cam, trains, ENV, kinds, fleetKinds: names, seed,
     frame: 0, simTime: 0,
-    // the API's camera and hooks (core/api/session.mjs): an ApiCam in place of the shot's PathCam, and src/api/bridge.js's
+    // the API's camera and hooks (core/api/session.mjs): an ApiCam in place of the shot's PathCam, and sim/api/bridge.js's
     // preStep / postStep around the sims, where main.js engine.onFrame calls them
     controller: null, hooks: null,
     bootMs: performance.now() - t0,
@@ -91,7 +91,7 @@ export async function createWorld({ seed = 1, peds: withPeds = true, trains: wit
     },
     setSpawnGuard(on) { spawnGuard.on = !!on; spawnGuard.update(camera); },
     // the page's __SET_PATH as sim/trains.js wraps it: the camera path (a player take's body back in the sims, main.js
-    // PathCam.setPath with src/game/control.js createReplay), then the trains' timetable phased for this path
+    // PathCam.setPath with sim/game/control.js createReplay), then the trains' timetable phased for this path
     setPath(P) {
       cam.setPath(P);
       if (P.takeData) {

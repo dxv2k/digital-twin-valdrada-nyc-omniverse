@@ -23,7 +23,7 @@ except ImportError:  # pragma: no cover
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 USD = os.environ.get("VALDRADA_TEST_BUILDING_USD", os.path.join(REPO, "out/spikes/building_metadata/usd/1_-5.usda"))
-SIDECAR = os.path.join(REPO, "client/public/data/buildings_meta")
+SIDECAR = os.path.join(REPO, "data/data/buildings_meta")
 KEYS = ("name", "bldgclass", "use", "bin", "bbl")
 # the plain-words use of a few PLUTO classes, written out here rather than read from the sidecar's own table
 USE_OF = {"I1": "hospital", "M1": "church, synagogue or chapel", "H8": "dormitory", "Y2": "police station", "W1": "public school",

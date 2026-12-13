@@ -99,7 +99,7 @@ Without `amodal`, both fields are `None`. Each measured object costs about 5 ms,
 
 ![The original project's 2D box example: solid boxes on pedestrians and cars, and one dashed wider box around a partly hidden car at the left](/img/howto/boxes-original.jpg)
 
-*The original project's box drawing (`docs/assets/tutorials/boxes_2d.jpg`), not this run. The dashed box at the left is
+*The original project's box drawing (`docs-vitepress/assets/tutorials/boxes_2d.jpg`), not this run. The dashed box at the left is
 wider than the solid box inside it; it reads as the visible-versus-amodal distinction that the API exposes as `bbox` and
 `amodal_bbox`. Treat the figure as a convention, not as this run's measured values; the tutorial image has no legend.*
 

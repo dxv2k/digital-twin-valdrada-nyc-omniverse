@@ -1,4 +1,4 @@
-"""Spike S1 (docs/specs/omniverse-renderer-proposal.md section 8.1): synchronous Replicator capture loop, headless.
+"""Spike S1 (docs-vitepress/specs/omniverse-renderer-proposal.md section 8.1): synchronous Replicator capture loop, headless.
 
 Run inside the Isaac Sim 4.5 container (repo mounted at /workspace/valdrada), from the repo root:
 

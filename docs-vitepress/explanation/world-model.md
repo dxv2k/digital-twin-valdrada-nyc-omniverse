@@ -33,7 +33,7 @@ changed. The compiler is the boundary between the messy public record and the de
 *One block of Harlem at W 125th St and Lenox Ave at each stage: public records joined to tax lots and street
 centrelines, compiled buildings and lane paint packed into binary tiles, the real-time client streaming and dressing
 the block, and the rendered ground truth. Notice that stage 3 is a renderer's interpretation of stage 2, while stage 4
-returns to the state rather than to stage 3's pixels. Composed by `tools/figures/compose.mjs`; source `docs/assets/figures/pipeline.jpg`.*
+returns to the state rather than to stage 3's pixels. Composed by `tools/figures/compose.mjs`; source `docs-vitepress/assets/figures/pipeline.jpg`.*
 
 ## One metric frame
 
@@ -85,7 +85,7 @@ loading full-detail geometry.
 *The original project's coverage figure: every building of the five boroughs shaded by height on its street network,
 with the full-detail area around W 125th St and Lenox Ave in yellow and the far-field skyline in blue. Notice the scale
 of the near city — 3,532 tiles of 512 m and 1,085,937 buildings — and that the yellow block is a small neighbourhood,
-not the whole map. Composed by `tools/figures/compose.mjs`; source `docs/assets/figures/coverage.jpg`.*
+not the whole map. Composed by `tools/figures/compose.mjs`; source `docs-vitepress/assets/figures/coverage.jpg`.*
 
 **Cells** are 128 m packages of static city, baked from the running page's generated detail. A 512 m tile contains
 exactly 4 x 4 cells, so the fine grid nests cleanly inside the simulation's grid. A cell package is glTF with merged
@@ -127,11 +127,12 @@ a mesh, and giving it one would make the core heavier without making the simulat
 right size for the streamer: 512 m is large enough that a ring of tiles covers a neighbourhood, and small enough that
 loading one is a bounded operation.
 
-A renderer needs *drawable content*: merged geometry, material keys, instance prototypes, labels. The page generates
-that content at run time from the tile records, with facade shaders, window kits and dressed buildings. Unreal,
-Blender and Omniverse cannot run the page's generators, so the cell bake captures the generated result into a portable
-package. The cell is therefore not a second source of truth; it is a snapshot of the page's generated static detail,
-with a sidecar for the simulation-facing facts.
+A renderer needs *drawable content*: merged geometry, material keys, instance prototypes, labels. The simulation
+generates that content at run time from the tile records, with facade shaders, window kits and dressed buildings. A USD
+renderer cannot run those JavaScript generators, so the OpenUSD export writes the content it can represent into
+portable layers. The earlier cell bake for the removed Unreal client was the same idea in another format; the cell
+package spec stays in the repository as reference. The cell is therefore not a second source of truth; it is a
+snapshot of the generated static detail, with a sidecar for the simulation-facing facts.
 
 The 128 m size follows from that packaging role and from the 4 x 4 relationship with a tile. The repository states the
 size; it does not record a separate derivation. What matters is the nesting: a renderer's loaded grid, the cell index
@@ -150,12 +151,12 @@ The most important distinction in the world model is between what the compiler k
 
 The compiler knows the footprint, the base height, the roof height, the floor count, the style, the palette, the roof
 kind and the window width. It does not know the final facade geometry, the punched walls, the sills, the cornices, the
-storefront glazing, the doors or the parapets. The three.js client generates those from the records. The cell bake
-captures them for the other renderers. The same split applies to roads, furniture, trees and ground: positions and
+storefront glazing, the doors or the parapets. The simulation generates those from the records. The OpenUSD export
+captures as much of them as its materials represent. The same split applies to roads, furniture, trees and ground: positions and
 types are compiled; geometry, materials and shading are generated.
 
-This is why a change to a generated look is not automatically visible in Unreal or Omniverse. The change must reach the
-cell bake, or be ported to that renderer's material family. A change to a compiled record reaches every renderer at the
+This is why a change to a generated look is not automatically visible in the OpenUSD export or in Omniverse. The change
+must reach the export, or be ported to that renderer's material family. A change to a compiled record reaches every renderer at the
 next bake or render. The boundary is not arbitrary: it follows what can be traced to a public record and what is a
 rendering decision.
 

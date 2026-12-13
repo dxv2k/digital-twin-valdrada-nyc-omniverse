@@ -506,7 +506,7 @@ class World:
         return r["frame"]
 
     def _raise_sensor_errors(self, timing: Optional[dict], all_errors: bool = False) -> None:
-        """Turn the tick's per-sensor capture failures into the documented error (docs/specs/render-protocol.md 8),
+        """Turn the tick's per-sensor capture failures into the documented error (docs-vitepress/specs/render-protocol.md 8),
         for this client's own listening sensors only; another client's sensor must not fail this tick. By default only
         `needs_renderer` (a capability gap) raises; `all_errors` includes the transient codes."""
         ids = set(self._client._transport.listening_ids())

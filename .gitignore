@@ -8,7 +8,6 @@ __pycache__/
 *.egg-info/
 .venv/
 .cache/
-.vite/
 *.tsbuildinfo
 
 # ---------------------------------------------------------------- build output
@@ -17,26 +16,24 @@ dist-*/
 release/
 PythonAPI/build/
 PythonAPI/dist/
-server/.stage/
 
 # ---------------------------------------------------------------- binary banks (BUILDING.md: download, or compile tiles)
 # distributed through the Hugging Face dataset mehmetkeremturkcan/valdrada (Content/)
-client/public/tiles/
-client/public/tiles
-client/public/tiles_*/
-client/public/tiles_*
-client/public/models/
-client/public/textures/
+data/tiles/
+data/tiles
+data/tiles_*/
+data/tiles_*
+data/models/
+data/textures/
 # The measured ground of the five boroughs (?terrain=p1, ?hhp=1): the page data, in the dataset's Content/data/
-client/public/data/terrain_p1/
-client/public/data/terrain_p1a/
-client/public/data/terrain_grade/
-client/public/data/veg_p1/
-client/public/data/hhp_p2/
+data/data/terrain_p1/
+data/data/terrain_p1a/
+data/data/terrain_grade/
+data/data/veg_p1/
+data/data/hhp_p2/
 
-# ---------------------------------------------------------------- raw source data (npm run fetch)
-client/data/
-client/raw_data/
+# ---------------------------------------------------------------- raw source data (npm run fetch, node tools/pipeline/fetch.mjs)
+raw/
 
 # ---------------------------------------------------------------- reference imagery (not redistributable)
 refs/
@@ -45,7 +42,6 @@ ref_*.png
 # ---------------------------------------------------------------- renders, logs, local state
 shots/
 screenshots/
-client/shots/
 _out/
 *.log
 *.mp4
@@ -63,41 +59,35 @@ tools/gpu*.queue/
 Thumbs.db
 desktop.ini
 
-# ---------------------------------------------------------------- figure sources (tools/figures: renders and maps)
-docs/assets/figures/raw/
-docs/assets/figures/maps/
-tools/figures/.*.html
-site/
-
 # ---------------------------------------------------------------- Omniverse/USD export output (regenerable by tools/usd/)
 out/
 
 # ---------------------------------------------------------------- building metadata shards (300 MB for the city)
 # The 24 Harlem block shards and index.json (2.5 MB) are tracked; the other 3,508 are fetched
 # (tools/metadata/fetch_building_meta.py) or built (tools/metadata/build_building_meta.py); see docs-vitepress/data/building-metadata.md
-client/public/data/buildings_meta/*
-!client/public/data/buildings_meta/index.json
-!client/public/data/buildings_meta/0_-7.json
-!client/public/data/buildings_meta/0_-6.json
-!client/public/data/buildings_meta/0_-5.json
-!client/public/data/buildings_meta/0_-4.json
-!client/public/data/buildings_meta/1_-8.json
-!client/public/data/buildings_meta/1_-7.json
-!client/public/data/buildings_meta/1_-6.json
-!client/public/data/buildings_meta/1_-5.json
-!client/public/data/buildings_meta/1_-4.json
-!client/public/data/buildings_meta/2_-8.json
-!client/public/data/buildings_meta/2_-7.json
-!client/public/data/buildings_meta/2_-6.json
-!client/public/data/buildings_meta/2_-5.json
-!client/public/data/buildings_meta/2_-4.json
-!client/public/data/buildings_meta/3_-8.json
-!client/public/data/buildings_meta/3_-7.json
-!client/public/data/buildings_meta/3_-6.json
-!client/public/data/buildings_meta/3_-5.json
-!client/public/data/buildings_meta/3_-4.json
-!client/public/data/buildings_meta/4_-8.json
-!client/public/data/buildings_meta/4_-7.json
-!client/public/data/buildings_meta/4_-6.json
-!client/public/data/buildings_meta/4_-5.json
-!client/public/data/buildings_meta/4_-4.json
+data/data/buildings_meta/*
+!data/data/buildings_meta/index.json
+!data/data/buildings_meta/0_-7.json
+!data/data/buildings_meta/0_-6.json
+!data/data/buildings_meta/0_-5.json
+!data/data/buildings_meta/0_-4.json
+!data/data/buildings_meta/1_-8.json
+!data/data/buildings_meta/1_-7.json
+!data/data/buildings_meta/1_-6.json
+!data/data/buildings_meta/1_-5.json
+!data/data/buildings_meta/1_-4.json
+!data/data/buildings_meta/2_-8.json
+!data/data/buildings_meta/2_-7.json
+!data/data/buildings_meta/2_-6.json
+!data/data/buildings_meta/2_-5.json
+!data/data/buildings_meta/2_-4.json
+!data/data/buildings_meta/3_-8.json
+!data/data/buildings_meta/3_-7.json
+!data/data/buildings_meta/3_-6.json
+!data/data/buildings_meta/3_-5.json
+!data/data/buildings_meta/3_-4.json
+!data/data/buildings_meta/4_-8.json
+!data/data/buildings_meta/4_-7.json
+!data/data/buildings_meta/4_-6.json
+!data/data/buildings_meta/4_-5.json
+!data/data/buildings_meta/4_-4.json

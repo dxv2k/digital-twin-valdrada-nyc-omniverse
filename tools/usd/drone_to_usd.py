@@ -1,4 +1,4 @@
-"""Procedural quadcopter as OpenUSD, mirroring client/src/game/drone.js, with a slow animated flight loop.
+"""Procedural quadcopter as OpenUSD, mirroring sim/game/drone.js, with a slow animated flight loop.
 
     cd /tmp && uv run --no-config --no-project --with usd-core --with numpy python /path/to/tools/usd/drone_to_usd.py
 
@@ -409,7 +409,7 @@ def main():
     st.SetEndTimeCode(FRAMES)
     root = UsdGeom.Xform.Define(st, "/Drone")
     st.SetDefaultPrim(root.GetPrim())
-    root.GetPrim().SetDocumentation("Procedural quadcopter (tools/usd/drone_to_usd.py), mirrors client/src/game/drone.js")
+    root.GetPrim().SetDocumentation("Procedural quadcopter (tools/usd/drone_to_usd.py), mirrors sim/game/drone.js")
     M = build_materials(st)
     build_model(st, M)
     animate_flight(st, (a.center_x, a.center_z), a.radius, a.altitude, a.scale)

@@ -5,6 +5,12 @@ kind: explanation
 
 # Tile translation
 
+::: info Unreal and browser comparisons are historical
+The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
+an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
+alternatives](/explanation/rendering-clients) explains why they were removed.
+:::
+
 A tile is the unit the browser streams and the cell bake packages: 512 m square, keyed `<tx>_<tz>`, containing 4 x 4
 cells of 128 m. The browser assembles one from its binary at stream-in; Unreal's city build bakes the cells once into
 kit instances; our exporter
@@ -45,7 +51,7 @@ is not converted to USD. The origin is the tile's minimum corner: tile `2_-6` is
 ## The two consumers
 
 Unreal does **not** parse the `.bin` at run time. `tools/ue/city_build.py` enumerates the 4 x 4 cells of every tile in
-the manifest (`city_build.py:42-55`), bakes each cell through the page's assembly into the shared cell cache, imports
+the manifest (`city_build.py:42-55`), bakes each cell through the simulation's assembly into the shared cell cache, imports
 the kit meshes and materials once, and writes a `.vcel` table for each cell's kit instances. At run time `AValdradaCell::Build` reads that
 table and calls `AddInstances` with a matrix per instance (`ValdradaCell.cpp:14-16, 57-111`); the twelve floats are the
 three scaled basis rows and the location, in Unreal axes and centimetres. `ValdradaStreaming.cpp:2-9` describes the cut:
@@ -65,7 +71,7 @@ overlay `Trees` and `Furniture` groups are references added by `compose_scene.py
 
 ![UE5 render under the Riverside Drive viaduct](/img/conv/tiles-ue5-viaduct.jpg)
 
-*What UE5 makes of the same compiled city, source `docs/assets/guide/unreal_frame.jpg` — a Movie Render Queue take of
+*What UE5 makes of the same compiled city, source `docs-vitepress/assets/guide/unreal_frame.jpg` — a Movie Render Queue take of
 `t7ArchSoffit` (described in [Rendering clients and the alternatives](/explanation/rendering-clients)). It is a
 different place from the junction, so compare construction rather than view: repeated structural bays, a brick wall on
 the left with a glass curtain wall on the right, and the fleet drawn from the same GLBs. Notice how much of the image
@@ -184,7 +190,7 @@ building, leaving the budget for the facade materials' normal and roughness node
 ### Rooftop clutter
 
 Flat roofs without courtyards and above 4 m get a deterministic rooftop programme from
-`client/src/city/roofEngine.js` densities (`_roof_clutter`, line 1635):
+`sim/city/roofEngine.js` densities (`_roof_clutter`, line 1635):
 
 | Class | Count rule (per building) | Placed at |
 |---|---|---|

@@ -15,7 +15,7 @@ from .world import World
 class RendererInfo:
     """What `Client.get_renderer_info()` says about the renderer attached to the core.
 
-    The core simulates and draws nothing; a separate renderer process (Omniverse, Unreal) attaches to the same address
+    The core simulates and draws nothing; a separate renderer process (Omniverse) attaches to the same address
     this client uses and serves the sensors' pixels. `attached` is False (and `name` "none") until one has connected
     and said hello. `outputs` are the planes it serves (rgb, depth, semantic, ...): a sensor that needs a plane that is not
     listed fails with `needs_renderer`. `gpu` and `max_size` are None when the renderer did not report them."""
@@ -35,7 +35,7 @@ class RendererInfo:
     def _from_core(cls, row: Optional[dict], address: str, wanted: Optional[str] = None, rows: Tuple[dict, ...] = ()) -> "RendererInfo":
         if not row:
             return cls("none", False, address=address, wanted=wanted, others=tuple(_row_name(r) for r in rows) if wanted else ())
-        if row.get("builtin"):   # the Electron server (Valdrada.exe) draws for itself: no renderer process to wait for
+        if row.get("builtin"):   # a server with a built-in renderer draws for itself: no renderer process to wait for
             return cls("builtin", True, gpu=row.get("gpu"), address=address)
         size = row.get("max_size")
         return cls(str(row.get("renderer") or "unknown").lower(), True, row.get("version"), row.get("gpu"),
@@ -56,7 +56,7 @@ class RendererInfo:
 
 
 def _is_builtin(info: dict) -> bool:
-    """Whether a server.info answer comes from the Electron server (Valdrada.exe), which draws for itself, rather than from the
+    """Whether a server.info answer comes from a server with a built-in renderer, which draws for itself, rather than from the
     headless core (`engine` "valdrada-core"). A server that reports no `engine` is told apart by its missing `renderer` key."""
     engine = info.get("engine")
     return engine == "valdrada" if engine is not None else "renderer" not in info
@@ -64,7 +64,7 @@ def _is_builtin(info: dict) -> bool:
 
 def _renderer_rows(info: dict) -> list:
     """The attached renderers in a server.info answer. The headless core lists them under `renderer` (null when none); the
-    Electron server (Valdrada.exe) has a built-in one."""
+    server with a built-in renderer reports no `renderer` list."""
     if _is_builtin(info):
         return [{"builtin": True, "gpu": info.get("gpu")}]
     return info.get("renderer") or []
@@ -100,13 +100,12 @@ class Client:
                 if time.time() > deadline:
                     raise ConnectionError(
                         f"no Valdrada server on {host}:{port} after {timeout:.0f} s ({e}). Start one on that port:\n"
-                        f"  Source checkout, Omniverse: tools/usd/omniverse/run_omniverse.py --port {port} (core and renderer; --status shows what runs)\n"
-                        f"  Packaged Unreal: ValdradaUE.sh --port {port} (core and renderer; Windows: ValdradaUE.ps1 or ValdradaUE.bat)\n"
-                        f"  Windows release: Valdrada.exe --port {port} (core and renderer in one process)") from e
+                        f"  Omniverse: tools/usd/omniverse/run_omniverse.py --port {port} (core and renderer; --status shows what runs)\n"
+                        f"  Headless core only (no sensors): node tools/core/serve.mjs --port {port}") from e
                 if not told and time.time() - started > 5.0:
                     told = True
                     print(f"spatialtwin: still waiting for a server on {host}:{port} ({e}); retrying for {timeout:.0f} s. "
-                          f"Is the Valdrada server (the Omniverse launcher, ValdradaUE or Valdrada.exe) running on that port?",
+                          f"Is the Valdrada server (tools/usd/omniverse/run_omniverse.py or tools/core/serve.mjs) running on that port?",
                           file=sys.stderr, flush=True)
                 time.sleep(1.0)
         self._world: Optional[World] = None
@@ -143,8 +142,7 @@ class Client:
         default timeout is 15 minutes; a warm start hardly shortens it. `progress`, if given, is called with a status
         line at once and then every 15 s while waiting (`progress=print`). On timeout raises
         `SpatialTwinError('needs_renderer', ...)` that says what to start and how. Fails at once, without waiting, when
-        a `name` was asked for but the server is the Windows release (Valdrada.exe), whose built-in renderer is the only
-        one it will ever have. Works the same for every renderer.
+        a `name` was asked for but the server has a built-in renderer, the only one it will ever have. Works the same for every renderer.
 
         The returned info is a snapshot: a renderer that detaches right after this returns is not noticed here; the next
         sensor call or `world.tick()` then raises `needs_renderer`."""
@@ -172,7 +170,7 @@ class Client:
                 attached = ", ".join(_row_name(r) for r in rows)
                 if want and _is_builtin(info):
                     raise SpatialTwinError(
-                        "needs_renderer", f"the server at {self.host}:{self.port} is the Windows release (Valdrada.exe) with its built-in "
+                        "needs_renderer", f"the server at {self.host}:{self.port} has a built-in "
                         f"renderer; no '{name}' renderer will attach to it. Drop name=, or connect to a headless core.")
             now = time.time()
             if now >= deadline:

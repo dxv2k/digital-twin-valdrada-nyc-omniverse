@@ -8,7 +8,7 @@ kind: reference
 The binary format of a take's moving actors, frame by frame, and of the `render.state` blob. One file per take,
 `tracks.atrk`; little-endian; a JSON header followed by one fixed-layout record block per frame. The writer and reader
 are `core/tracks/format.mjs` (`writeTracks`, `readTracks`, `frameBlock`); the specification is
-`docs/specs/actor-tracks.md`.
+`docs-vitepress/specs/actor-tracks.md`.
 
 The same frames, code, seed and step count give a byte-identical file.
 
@@ -162,7 +162,7 @@ the actor is recorded on.
 |---|---|
 | Node | `core/tracks/format.mjs` `readTracks(file)` → `{version, header, frames}` |
 | Python (standard library; runs in Unreal and Blender) | `tools/core/read_tracks.py` `read_tracks(file)`, `to_ue(...)`, `signal_states(byte)` |
-| Browser | `client/src/replay/coreReplay.js` `parseTracks(arrayBuffer)` |
+| Browser | `sim/replay/coreReplay.js` `parseTracks(arrayBuffer)` |
 
 `readTracks` returns each frame as `{veh, walk, sig, train}` with named fields; `sig` is a `Uint8Array`. The Python
 reader's `to_ue` applies the Unreal axis and quaternion conversion; `read_tracks.py <file> --frame 0 --ue` prints one
