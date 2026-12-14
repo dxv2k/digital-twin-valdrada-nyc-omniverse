@@ -270,7 +270,7 @@ export const BUILDING_OVERRIDES = [
 // the boulevard; the Theresa is the 51.5 m, 12-storey footprint between 124th and 125th Streets west of the boulevard
 // (Wikipedia: "2082-96 Adam Clayton Powell Jr. Boulevard between West 124th and 125th Streets", 13 storeys, white
 // terracotta) and the State Office Building the 88.9 m, 19-storey tower east of it (163 W 125th St). Points are the
-// footprints' centroids (tools/ar32/w125c_inside.mjs: each lies inside its footprint).
+// footprints' centroids (build/ar32/w125c_inside.mjs: each lies inside its footprint).
 {
   const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
   if (q && q.get('ar32c') !== '0' && q.get('ar32') !== '0') BUILDING_OVERRIDES.push(
@@ -288,7 +288,7 @@ export const BUILDING_OVERRIDES = [
 
 // CP33 (landmarks round, 2026-09-30; owner on teaser 4: the park's surroundings must not read as flat low-poly blocks).
 // Read-time like the AR32C entries (world/tiledata.js applies them when a tile is read; `?rto=0` disables them): each point is
-// the pole of inaccessibility of its compiled footprint (tools/ar33 style probe: tile and index in the name).
+// the pole of inaccessibility of its compiled footprint (build/ar33 style probe: tile and index in the name).
 // - the San Remo's landmark id (48) sat on an 18-storey block at Columbus and W 73rd (tile -1_1 #36), 370 m from the building,
 //   so the twin-tower builder drew that block and the real San Remo (tile -1_1 #13) stayed a plain 120 m extrusion
 // - One57's id (60) sat on a 31 m 9-storey building (tile -2_3 #81) beside the tower, which the blue-glass builder had replaced

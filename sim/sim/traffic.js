@@ -89,7 +89,7 @@ function plateTexture() {
   return t;
 }
 
-// XW11: NYC DOT crosswalk depth, in step with XW_DEPTH in tools/pipeline/compile.mjs — the stop
+// XW11: NYC DOT crosswalk depth, in step with XW_DEPTH in build/pipeline/compile.mjs — the stop
 // line sits 4 ft behind the crossing, so the queue position has to follow the painted depth
 const XW_DEPTH = (rclass, width) => (rclass === 2 && width >= 16.5 ? 7.62 : 4.57);
 const CAR_TARGET = 620; // reference streets run near-saturated (fleet caps sum 854)
@@ -249,7 +249,7 @@ const cpDrive = (r) => {
   const q = r.pts[r.pts.length >> 1];
   return q[0] > -960 && q[0] < 1900 && q[2] > -2000 && q[2] < 2150;
 };
-// kerbs; the twin had 0-2 per block face). Three causes, measured with tools/ar34/vehicles/sim/park_probe.mjs on the
+// kerbs; the twin had 0-2 per block face). Three causes, measured with build/ar34/vehicles/sim/park_probe.mjs on the
 // compiled tiles: (1) the occupancy hash |sin(...)| > 0.74 is not uniform (|sin| piles up near 1) and refused 283 of 588
 // slots on 125th (48 %, not the 26 % its comment said); (2) the slots on the compiled `busred` were refused (76 of 588),
 // and from Frederick Douglass to ACP and from Third to Second Avenue the compiled red lane lies AT the kerb, where the
@@ -338,7 +338,7 @@ const TP34 = typeof location === 'undefined' || new URLSearchParams(location.sea
 const BL34 = typeof location === 'undefined' || new URLSearchParams(location.search).get('bl34') !== '0';
 const BL_RIGHT = 60, BL_LOOK = 60, DP_RED = 0.33;
 // VC36 (AR34 VEHICLES, owner 2026-10-02: "I also see in one of the shots a vehicle colliding into the back of a truck"). An
-// audit of every pair of DRAWN bodies (tools/ar34/vehicles/sim/ov36_audit.js: each kind's LOD0 plan box with its own
+// audit of every pair of DRAWN bodies (build/ar34/vehicles/sim/ov36_audit.js: each kind's LOD0 plan box with its own
 // overhangs, the articulated rear body at the angle fleet24 draws, parked records; every fixed 1/30 s step of a take's
 // warm-up, path and 10 s more, run as record.mjs runs it) found the drawn lengths right (every kind's model is centred on
 // its pose; the MTA buses reach 0.3 m past their nominal half length) and these causes, worst first:
@@ -482,7 +482,7 @@ const VQ31T = VQ31 && (typeof location === 'undefined' || new URLSearchParams(lo
 const lcTan = (v) => (VQ31T ? 0.268 - (0.268 - 0.1405) * Math.max(0, Math.min(1, (v - 3) / 5)) : 0.1405);
 const lcRoom = (v, lw, lanes = 1) => (Math.abs(lw) * lanes) / lcTan(v) + 6;
 const CG = 10;   // car grid cell (m)
-// for the offline probes (tools/ar34/vehicles/sim/): the tables the corridor rules read
+// for the offline probes (build/ar34/vehicles/sim/): the tables the corridor rules read
 export const PK34_TABLES = { VLEN, PARK125, BUS125, STOP_ZONE, hydrants: () => HYDRANTS, ready: () => HYD_P };
 
 export class Traffic {
@@ -754,7 +754,7 @@ export class Traffic {
       }
     }
     // LF39 (LOTFIX, world/lotfix39.js; `?lf39=0` none): the stalls of the NYC Planimetric parking lots in this tile (GF38
-    // paves them as roadway; empty they read as vacant lots), laid out and 72 % occupied by tools/ar34/lotfix/lf39_bake.mjs.
+    // paves them as roadway; empty they read as vacant lots), laid out and 72 % occupied by build/ar34/lotfix/lf39_bake.mjs.
     // LF39b (lead 2026-10-09, OV41 on t7ArchSoffit: box trucks and vans in car stalls, 41 parked pairs inside each other):
     // a stall takes only a kind whose DRAWN plan box (fleet24 LOD0, the box drawnOverlaps tests) fits a standard stall,
     // 2.45 x 5.25 m, so the tile waits for the fleet's sizes as PK41's 125th Street kerbs do; and a body that would stand

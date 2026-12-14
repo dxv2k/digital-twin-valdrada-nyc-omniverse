@@ -120,7 +120,7 @@ export async function createWorld({ seed = 1, peds: withPeds = true, trains: wit
   };
   // the simulation's own random stream starts here: three.js draws Math.random for every object's uuid, so the number of
   // meshes, materials and geometries the constructors above happened to create must not shift what the models draw
-  // (the take reseeds again once the ring is loaded, tools/core/take.mjs)
+  // (the take reseeds again once the ring is loaded, core/take.mjs)
   W.reseed = (tag = 0) => seedRandom((Math.imul(seed | 0, 0x9e3779b1) ^ Math.imul(tag + 1, 0x85ebca6b)) >>> 0);
   W.reseed(0);
   return W;

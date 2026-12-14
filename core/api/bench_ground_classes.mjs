@@ -1,6 +1,6 @@
-// The ground-class fill's bench and bit-identity check (core/api/render.mjs `groundClasses`, docs-vitepress/specs/render-protocol.md
+// The ground-class fill's bench and bit-identity check (core/api/render.mjs `groundClasses`, docs/specs/render-protocol.md
 // section 11): the pre-change function below, kept verbatim as the reference, and the core's own against it on the real
-// tile set and real capture geometry at W 120th St & Amsterdam Ave — the start point `tools/core/serve.mjs` and
+// tile set and real capture geometry at W 120th St & Amsterdam Ave — the start point `core/serve.mjs` and
 // check_ground_classes.py use. The world is the core's (createWorld: the real streamer, the real tiles, the same startup
 // serve.mjs runs), the cameras are the render protocol's (a three.js camera's quaternion, vertical fov, frame aspect),
 // and the depth planes are what a renderer with a flat ground answers (the same construction check_ground_classes.py's

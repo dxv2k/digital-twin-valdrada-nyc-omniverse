@@ -80,8 +80,8 @@ class BlockOnlyShardsTest(unittest.TestCase):
 
 
 def _load_builder():
-    spec = importlib.util.spec_from_file_location("build_building_meta", os.path.join(REPO, "tools/metadata/build_building_meta.py"))
-    sys.path.insert(0, os.path.join(REPO, "tools/metadata"))
+    spec = importlib.util.spec_from_file_location("build_building_meta", os.path.join(REPO, "metadata/build_building_meta.py"))
+    sys.path.insert(0, os.path.join(REPO, "metadata"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

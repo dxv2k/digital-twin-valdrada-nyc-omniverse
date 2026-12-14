@@ -1,7 +1,7 @@
 // FLEET24 — the CARLA 0.10 (2024) vehicle set (CC-BY 4.0, see DATA_SOURCES.md) for the traffic sim.
 // docs/notes/peds-veh-v2.md. `?fleet24=0` restores the legacy 0.9.15 fleet (sim/vehicles.js + sim/vehicleCull.js).
 //
-// Assets come from tools/assets/build_vehicle.mjs: one GLB per kind in data/models/fleet24/ with three LOD nodes
+// Assets come from build/assets/build_vehicle.mjs: one GLB per kind in data/models/fleet24/ with three LOD nodes
 // (LOD0 ~140k tris, LOD1 = CARLA's parked mesh ~10k, LOD2 ~3k), KTX2 textures, meshopt geometry, and per-vertex
 // `_wheel` (1..4 = FL FR RL RR) and `_lamp` (role, ROLE below) attributes. Model frame: +Z forward, +Y up, origin at
 // the ground centre, left side at +X.
@@ -75,7 +75,7 @@ export const KIND24 = {
   minibus: { w: 1, pw: 0, cap: 12, palette: 'truck' },    // a Japanese Fuso Rosa: rare shuttle duty only
   firetruck: { w: 1, pw: 0, cap: 8, palette: 'livery' },
   // FLEET27 (2026-09-26): older CARLA cars from the same 0.10 package (15-21k tris, the Impala's generation; built by
-  // tools/assets/build_vehicle.mjs). `?fleet27=0` drops them (f27 'qa' would hold a kind back unless `?fleet27=all`).
+  // build/assets/build_vehicle.mjs). `?fleet27=0` drops them (f27 'qa' would hold a kind back unless `?fleet27=all`).
   // The Tesla Model 3 is one of the most common NYC ride-hail and private cars; the Audi TT is a rare coupe; the 1966
   // Mustang convertible only stands parked (a classic). Their pw count in half units of a second copy of the parked list
   // (loadFleet24), so the parked cars of the older kinds mostly keep the kinds they had.
@@ -453,7 +453,7 @@ function roofLight(meta, roofY, zc) {
 
 // NY PLATE QUADS: 12 x 6 in (0.305 x 0.152 m), placed 6 mm proud of the rearmost / frontmost body surface on the centre
 // line at plate height (probed on the LOD0 parts, glass excluded). Texture: the Empire Gold design drawn at runtime (the
-// same design tools/assets/livery_plate.mjs bakes for CARLA's shared plate sheet); cabs carry a TLC "T...C" medallion
+// same design build/assets/livery_plate.mjs bakes for CARLA's shared plate sheet); cabs carry a TLC "T...C" medallion
 // plate with the TAXI legend.
 // 8 x 8 cells of 256 px laid out like CARLA's plate sheet (the plate in the band v 0.289-0.758, u 0.016-0.984; UV v runs
 // down, flipY off), so CARLA's own plate meshes and the procedural quads both index it. Rows 0-6: NY Empire Gold plates

@@ -147,7 +147,7 @@ export default [
       'cornice 15.0-16.4. Shops (2024-08) west to east: GameStop, BALLERS, a narrow door to the upstairs (a DREADLOCKS ' +
       'salon), PORTABELLA (menswear, WEAR 243 SHOES). Cinderella EYEBROWS spa: a navy backer across the west half of the ' +
       'second floor; two Portabella suit banners at the east end; a faded yellow DREADLOCK sign on the third floor. The ' +
-      'sign specs follow SIGN\'s calibration board (tools/ar33/signs/boardSpecs.js).',
+      'sign specs follow SIGN\'s calibration board (build/ar33/signs/boardSpecs.js).',
   },
   {
     id: 'w125-239', addr: '239 W 125th St', name: 'Jimmy Jazz', bin: '1058656',

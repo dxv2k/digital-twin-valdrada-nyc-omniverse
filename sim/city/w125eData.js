@@ -1,4 +1,4 @@
-// AR32 w125e data, written by tools/ar32/w125e_data.mjs from OpenStreetMap (Overpass export 2026-09-30,
+// AR32 w125e data, written by build/ar32/w125e_data.mjs from OpenStreetMap (Overpass export 2026-09-30,
 // OSM base 2026-05-31). World metres (shared/geo.js project(): x east, z south). OpenStreetMap data (c) OpenStreetMap
 // contributors, available under the Open Database Licence (ODbL 1.0).
 // The Park Avenue Viaduct's four tracks, west to east, each from the south (between 122nd and 123rd St) to the Harlem River lift bridge

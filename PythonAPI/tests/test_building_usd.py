@@ -1,8 +1,8 @@
-"""A re-exported tile carries the building identity as valdrada:* attributes (tools/usd/tile_to_usd.py), read back with usd-core.
+"""A re-exported tile carries the building identity as valdrada:* attributes (export/tile_to_usd.py), read back with usd-core.
 Skipped without usd-core or without an exported tile. Export one first, then point the test at it:
 
     cd /tmp && uv run --no-config --no-project --with usd-core --with numpy --with pillow \
-        python <repo>/tools/usd/tile_to_usd.py --tile 1_-5 --out <repo>/out/spikes/building_metadata/usd
+        python <repo>/export/tile_to_usd.py --tile 1_-5 --out <repo>/out/spikes/building_metadata/usd
     VALDRADA_TEST_BUILDING_USD=<repo>/out/spikes/building_metadata/usd/1_-5.usda \
         uv run --no-config --no-project --with usd-core python -m unittest discover -s PythonAPI/tests -p test_building_usd.py
 

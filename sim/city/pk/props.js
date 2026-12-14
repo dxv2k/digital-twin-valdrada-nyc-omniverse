@@ -3,7 +3,7 @@
 // racks, docks, hydrants, meters, planters, tree guards, sheds, subway entrances, vendors' carts). `?pk=0` restores the
 // compiled furniture. Owner: the PROPS worker (docs/notes/ar33-props.md).
 //
-// PLACEMENT. pkData.js holds every surveyed piece in world metres (baked by tools/ar33/props/bake.mjs from
+// PLACEMENT. pkData.js holds every surveyed piece in world metres (baked by build/ar33/props/bake.mjs from
 // the compiled city's furniture of the kinds this part draws is dropped (dropFurniture) and this part's own is built.
 // BUILD. Per tile, per 96 m cell: every piece's model (pkKit.js) is posed and merged into one mesh per material, a near
 // model and a far one; a cell draws its far model while the camera is more than LOD_R from its box.

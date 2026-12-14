@@ -1,4 +1,4 @@
-// Actor tracks, binary (docs-vitepress/specs/actor-tracks.md): 'ATRK' v1. Little-endian; a JSON header (the take, the actor table,
+// Actor tracks, binary (docs/specs/actor-tracks.md): 'ATRK' v1. Little-endian; a JSON header (the take, the actor table,
 // the static actors, the signal list, the camera per frame) and one record block per frame.
 import fs from 'node:fs';
 

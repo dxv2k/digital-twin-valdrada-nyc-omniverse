@@ -1,7 +1,7 @@
 // AR33 SIGN: the font side of the sign kit (no three.js here). Registers the sign fonts (data/fonts/ar33/, raw TTF
 // files from github.com/google/fonts, SIL OFL / Apache, licences beside them) with FontFace + document.fonts on first
 // use, loads the letter outlines (data/fonts/ar33/o/*.json, three typeface JSON made by
-// tools/ar33/signs/mk_outlines.mjs), and lays text out on a canvas: cap-height fitting, tracking, stacked lines,
+// build/ar33/signs/mk_outlines.mjs), and lays text out on a canvas: cap-height fitting, tracking, stacked lines,
 // synthetic slant when a family has no italic, strokes, and the logo slot.
 // Owner: SIGN (docs/notes/ar33-signs.md).
 import { SIGN_FONTS } from './signFonts.js';

@@ -1,4 +1,4 @@
-// BRIDGES (AR34) data, written by tools/ar34/bridges/rfk_data.mjs (do not edit by hand): the RFK Bridge's Manhattan
+// BRIDGES (AR34) data, written by build/ar34/bridges/rfk_data.mjs (do not edit by hand): the RFK Bridge's Manhattan
 // approach ramps and the Harlem River Drive's viaduct round 125th-129th St. Plan: NYC CSCL centrelines (the elevated segments of
 // the east end, their roadway widths and levels), smoothed; heights: solved from the levels, the lift span's documented 55 ft
 // clearance and a 6.0 m clearance over every road crossed (see the tool's header). Each chain: n name, w deck width (m), l lanes,

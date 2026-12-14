@@ -16,7 +16,7 @@ const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search)
 // `?cpr33=0` restores the CP32 outcrops and boulders (cpLand.js)
 export const CPR33 = !(Q && (Q.get('cp32') === '0' || Q.get('cp32l') === '0' || Q.get('cpr33') === '0'));
 
-// ---------------------------------------------------------------- textures (tools/cp33/rocks_build.mjs)
+// ---------------------------------------------------------------- textures (build/cp33/rocks_build.mjs)
 const px = (r, g, b, srgb) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
 const SETS = {
   // mean linear albedo of the packed maps (rocks_build.mjs log), so the gain lands the set on the target colour
@@ -346,7 +346,7 @@ export function rockMat(kind, wl) {   // 'outcrop' | 'boulder' | 'vista' (an out
 }
 
 // ---------------------------------------------------------------- the scanned pieces
-// tools/cp33/rocks_build.mjs: each piece on its base, centred, its footprint's larger side 1 m, three LODs
+// build/cp33/rocks_build.mjs: each piece on its base, centred, its footprint's larger side 1 m, three LODs
 let _pieces = null, _piecesP = null;
 export function rockPieces() { return _pieces; }
 // CP34: the height (a fraction of the piece's) up to which the scan narrows: the lowest of ten slices whose widest point

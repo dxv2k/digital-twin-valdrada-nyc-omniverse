@@ -4,7 +4,7 @@
 // What was: Central Park's understorey shrubs were the street-tree generator's crowns on the tree atlas's cells (city/
 // cpFloraKit.js shrubForms), and the city had no hedges, no planted beds and no garden shrubs at all.
 //
-// THE LEAF ATLAS (data/textures/veg/vg37_leaf_col.webp, _nrm.webp; tools/ar35/veg/build_vg37.py): sixteen 512 px cells
+// THE LEAF ATLAS (data/textures/veg/vg37_leaf_col.webp, _nrm.webp; build/ar35/veg/build_vg37.py): sixteen 512 px cells
 // composed from scanned CC0 leaves (ambientCG LeafSet001 / 017 / 019 / 020 / 022 / 024 / 026), each leaf cut out, scaled to
 // its species' size, turned and recoloured in linear light with its normal map turned with it: boxwood sprigs and a
 // boxwood cushion, yew sprays, privet, rhododendron whorls, hydrangea leaves and an October mophead, two understorey sprigs
@@ -155,7 +155,7 @@ export function vg37LeafMat() {
   _leaf = applyLightTrim(applyCityAO(applySnowCap(m, 0.6)), CAL);
   return _leaf;
 }
-// VG37H: the hedge's face relief-mapped. The textures (tools/ar35/veg/build_vg37h.py): vg37_hedge_col (albedo; A the cavity's
+// VG37H: the hedge's face relief-mapped. The textures (build/ar35/veg/build_vg37h.py): vg37_hedge_col (albedo; A the cavity's
 // AO) and vg37_hedge_nrm (tangent normal; A the height: 1 the clipped surface, 0 the dark inside 9 cm in). Per pixel: the
 // tangent frame from the uv's screen derivatives (the hull's uv is world metres / 0.5 on every face), a march down the view
 // ray through the height field (12-40 steps by the view's angle, the last step interpolated) to the leaf it meets; that

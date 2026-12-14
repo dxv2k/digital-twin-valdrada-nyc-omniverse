@@ -38,7 +38,7 @@ export class HeadlessStreamer {
     this.listeners = { add: [], remove: [] };
     this.terrains = new Map(); this.surfaces = new Map(); this.surfInfos = new Map(); this.roadAts = new Map();
     this.ctx = {};   // the page's ctx.instancer: here only the walkers' obstacle pools, from obstacle files when given
-    // OBSTACLES (prototype of the cell sidecar's colliders, tools/core/obstacles.mjs): per pool its footprint boxes
+    // OBSTACLES (prototype of the cell sidecar's colliders, core/obstacles.mjs): per pool its footprint boxes
     // (foot.json) and per tile its live instances (t_<tile>.json), as instancer-shaped pools sim/peds.js reads
     const footFiles = obstaclesDir && fs.existsSync(obstaclesDir) ? fs.readdirSync(obstaclesDir).filter((f) => /^foot.*\.json$/.test(f)).sort() : [];
     this.obstaclesDir = footFiles.length ? obstaclesDir : null;

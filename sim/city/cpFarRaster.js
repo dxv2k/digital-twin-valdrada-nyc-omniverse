@@ -1,4 +1,4 @@
-// CP33 FAR PARK, the rasters (pure data, no three.js: tools/cp/farpark_probe.mjs runs it in node). Teaser 4 review: "everything
+// CP33 FAR PARK, the rasters (pure data, no three.js: build/cp/farpark_probe.mjs runs it in node). Teaser 4 review: "everything
 // more than ~900 m from the lens renders as a flat grey plane with no trees and a straight edge across the park ... the
 // Reservoir shows as a darker grey slab". Past the near tiles (~1.3 km) the city is the far LoD, and the far LoD's park is the
 // NAIP photo laid flat on the ground (materials.js, matId 8): no canopy, no relief, no water. This module bakes the park again

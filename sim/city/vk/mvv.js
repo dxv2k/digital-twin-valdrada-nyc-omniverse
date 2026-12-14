@@ -265,7 +265,7 @@ export function archBuild(group, gy) {
 export const COLL = 4.6;           // column lines +-l
 const ST34M = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('st34') === '0');
 export function mvvBents() {
-  // placed off the compiled cross streets by tools/ar33/vk/plan_bents.mjs (vk/vkData.js)
+  // placed off the compiled cross streets by build/ar33/vk/plan_bents.mjs (vk/vkData.js)
   if (MVV_BENTS && MVV_BENTS.length) return MVV_BENTS.map((b) => ({ ...b }));
   const H = MV.span / 2, out = [];
   for (const sgn of [-1, 1]) {

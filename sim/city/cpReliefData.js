@@ -1,4 +1,4 @@
-// CP32 relief grid, baked by tools/cp/relief_bake.py from the USGS 3DEP points in raw/park_elev_1.json
+// CP32 relief grid, baked by build/cp/relief_bake.py from the USGS 3DEP points in raw/park_elev_1.json
 // (public domain) and the NYC Parks polygon M010: rel = the ground over the membrane through the park's edge,
 // dem = the ground itself, both int16 centimetres, row-major z then x, on the 14 m lattice from (x0, z0).
 export const CP_RELIEF = { x0: -966.000, z0: -1946.000, step: 14.0, nx: 203, nz: 292,

@@ -825,14 +825,14 @@ export function buildTree(F, H, W, seed, opts) {
 // pavement that reads as a few big flat cut-outs. TR36 keeps the trees25 skeleton (the same envelope, scaffolds,
 // secondaries and leafy shoots from the same random stream, so a tree keeps its place, size and habit) and replaces the
 // leaves: every leafy shoot becomes a twig (a bark tube) carrying the species' leaf units along it, each a small card of a
-// composed scan (tools/ar35/trees/build36.py: a honeylocust spur cluster of once-pinnate leaves 0.34 x 0.24 m, a sophora
+// composed scan (build/ar35/trees/build36.py: a honeylocust spur cluster of once-pinnate leaves 0.34 x 0.24 m, a sophora
 // shoot of pinnate leaves), folded along its stem line into a shallow umbrella and drooping toward its tip. Per vertex:
 // the crown-volume / clump normals and the baked sky and sun visibility of trees25 (so the TV25 / TC26 crown shading holds),
 // plus `aWind` (x flutter weight 0 at the card's stem .. 1 at its tip, y the card's own phase) for the TR36 crown material.
 // LOD1 (beyond the pool's swap distance) is a quarter of the shoots as larger cards of the same cells plus the crossed-quad
 // trunk proxy in the atlas's bark swatch.
 export const TREE36_VERSION = 16;   // 16: crown gaps (TR39: `gap`), the plane's smaller units, the zelkova's inner sprays; 2: the shadow caster's bark (trunkS); 3: units turned in their plane; 4: LOD1 900 cards; 5: trunk foot, collars, an open H; 6: TR37 bark wound outward, no stub scaffolds; 7: roundb habit, the fork trunk ends at its limbs; 8: in a short dome; 9: LOD2 (the far pool); 10: the London plane, H aoK 0.55; 11: zelkova / elm; 12: young budgets by crown box; 13: oak; 14: the bake in half floats; 15: H opened (n0 5400), bake format v3
-// per form id: the atlas cells (tools/ar35/trees/build36.py), the leaf unit spacing along a twig (m), the card budget at
+// per form id: the atlas cells (build/ar35/trees/build36.py), the leaf unit spacing along a twig (m), the card budget at
 // LOD0 / LOD1, the fold and droop of a card (radians / fraction of its height), the card scale range
 // shoots: the twig count the form grows to (trees25's shoots plus sister shoots); from: the shoot's leafless base (fraction)
 // form: TREE_FORMS fields overridden for the TR36 build only (the trees25 fallback keeps the kit's); wk: crown width factor.

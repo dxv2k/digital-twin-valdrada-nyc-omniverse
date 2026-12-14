@@ -428,7 +428,7 @@ export function bowPromenade(W, gS, gN) {
 // ---- the rowboats ---------------------------------------------------------------------------------------------------
 // The Loeb Boathouse's rowboats (the Boathouse rents about 100): a 4.3 m (14 ft) rowboat of 1.3 m beam, the rower on the
 // centre thwart facing the stern, 2.1 m oars pivoting in oarlocks at the gunwale, passengers on the stern and bow seats.
-// Each boat keeps to its own course (tools/cp/lm_boats.mjs: ellipses 6 m or more off every shore and clear of the bridges
+// Each boat keeps to its own course (build/cp/lm_boats.mjs: ellipses 6 m or more off every shore and clear of the bridges
 // and landings) at a rowing pace, or drifts with its oars shipped. Instanced: 8 meshes for the whole fleet, the matrices
 // written in place once per sim step (ENV.time, so a recorded take steps them frame-exactly), no allocation per frame.
 const BL = 4.3, BB = 0.66;                              // length, half beam
@@ -1648,7 +1648,7 @@ export function buildBalcony(group, W, yDeckA, yDeckB) {
 // The park's arches and smaller bridges (Vaux and Mould's Greyshot, Dalehead, Willowdell, Denesmouth, Green Gap,
 // Springbanks, Glen Span, Winterdale, Eaglevale, Trefoil, Huddlestone and the others): with the lead's deck hold the drive
 // or path over each keeps its level while the ground falls away under it, so each gets its masonry here: in its frame
-// (u along the upper way, w across it; tools/cp/lm_arches.mjs from the OSM outlines), walls of rubble schist from the
+// (u along the upper way, w across it; build/cp/lm_arches.mjs from the OSM outlines), walls of rubble schist from the
 // ground to the deck across the outline, sliced every 1.5 m along u to follow the ground, the arch's opening at the middle
 // (its width a third of the crossing, 3.5-5.5 m) under a ring of voussoirs, the barrel's soffit, parapets with a coping.
 // deckAt(x, z): the upper way's surface there (null off it), groundAt(x, z): the ground under it.

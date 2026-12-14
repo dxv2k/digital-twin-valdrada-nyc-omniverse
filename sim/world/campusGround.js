@@ -40,7 +40,7 @@
 // The ground keeps the bare earth where the model does not reach: South Field, past the building lines, under Dodge Hall
 // (c' < -54.4, a' -39.5 .. -22) and the pits.
 // Readers: world/heightAuthority.js (the TIN cut along the model's lines, every section laid on it), city/campus.js (the
-// walls, flights and landings built on the same numbers), tools/tests/campus_ground.mjs (the test). `?cu03=0` off.
+// walls, flights and landings built on the same numbers), build/tests/campus_ground.mjs (the test). `?cu03=0` off.
 import { CU_GRID } from './campusGroundData.js';
 
 const q = typeof location !== 'undefined' && location.search ? new URLSearchParams(location.search) : null;
@@ -167,7 +167,7 @@ export function cuLawnFate(x, z, upper) {
   for (const [a0, a1, c0, c1] of upper ? PAVED.concat(PAVED_ALL) : PAVED_ALL) if (a >= a0 && a < a1 && c >= c0 && c < c1) return 'brick';
   return null;
 }
-// LP28 (2026-11-03): the compile's parterre panels by Low Plaza's fountains (tools/pipeline/compile.mjs PANEL_POLYS, in
+// LP28 (2026-11-03): the compile's parterre panels by Low Plaza's fountains (build/pipeline/compile.mjs PANEL_POLYS, in
 // its pad frame from Alma Mater: a along PAD_A, c across) cut a 7 m chamfer at each fountain, a pale triangle up to 3 x 5 m
 // between the panel and the fountain's ring, where the reference's lawns run to the ring along an arc 4.9 m from the
 // basin's centre (world/materials.js LP27 paves inside it). Before the lift, on the campus tile: each chamfered corner

@@ -11,7 +11,7 @@
 // classified into canopy and lawn by NDVI, the green/NIR ratio and the NIR texture, the canopy split into crowns by a
 // watershed of its NIR from each sunlit crown top, a trunk at each crown's centroid (moved off the water, drives, paths,
 // steps, buildings, hard pitches and plazas), the crown width from the crown's area; OpenStreetMap's mapped trees take
-// the place of the crowns they stand in; the Mall's four rows of American elms by rule (tools/cp/flora_*.py, baked in
+// the place of the crowns they stand in; the Mall's four rows of American elms by rule (build/cp/flora_*.py, baked in
 // city/cpFloraData.js). Each tree is one of the kit's species forms (furnitureKit TREE_FORMS) by where it stands:
 // woodland mixes (oak, maple, black locust, black cherry and the small understorey trees), London planes, elms and pin
 // oaks along the drives, the Reservoir's and Cherry Hill's cherries, the Conservatory Garden's crabapples, the Pinetum.
@@ -20,7 +20,7 @@
 // trunk diameter p1 that the allometry sizes to that crown, and nudges each trunk by at most 0.35 m to the point at which
 // the kit's own position hash (treePoolFor) routes that species to the intended form.
 //
-// LAMPS, BENCHES, LITTER BASKETS (tools/cp/flora_furn.py): OpenStreetMap's mapped ones where they are, elsewhere along
+// LAMPS, BENCHES, LITTER BASKETS (build/cp/flora_furn.py): OpenStreetMap's mapped ones where they are, elsewhere along
 // the paved paths and the drives, the Mall's continuous benches; built per tile as one instanced mesh per kind, on the
 // tile's ground; the lamps join world/cityLamps.js at night; every bench place is a seat for the crowd (seats()).
 import * as THREE from 'three';

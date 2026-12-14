@@ -8,8 +8,8 @@
 // What the page lends bridge.js and the core has no use for stands in here: the engine (its camera is the world's
 // lens; the drawing buffer's size is the server's --res; no renderer), main.js's ApiCam, world/sky.js (the time of day:
 // its name and the night factor the models read), world/weather.js (the rain value), the protocol's class
-// table (tools/usd/omniverse/semantic_classes.json). Sensors need pixels: sensor.listen answers needs_renderer
-// (docs-vitepress/specs/render-protocol.md is what a renderer client implements to serve them from this state).
+// table (renderer/semantic_classes.json). Sensors need pixels: sensor.listen answers needs_renderer
+// (docs/specs/render-protocol.md is what a renderer client implements to serve them from this state).
 import * as THREE from 'three';
 import { createWorld, NIGHT_OF } from '../sim/world.mjs';
 import { PUBLIC, ROOT } from '../env/shim.mjs';
@@ -56,9 +56,9 @@ function crowdVariants(query) {
 }
 
 // the segmentation classes (map.get_semantic_classes): the protocol's class table, id, name, rgb and isthing per class,
-// kept as data in tools/usd/omniverse/semantic_classes.json (the USD labelling and the Omniverse renderer read it too)
+// kept as data in renderer/semantic_classes.json (the USD labelling and the Omniverse renderer read it too)
 export function semanticClasses() {
-  return JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/usd/omniverse/semantic_classes.json'), 'utf8'));
+  return JSON.parse(fs.readFileSync(path.join(ROOT, 'renderer/semantic_classes.json'), 'utf8'));
 }
 
 export async function createApiSession({ server, seed = 1, time = 'day', start, res = [1280, 720], procedural = false, idleFps = 0, log = console.log }) {
@@ -67,7 +67,7 @@ export async function createApiSession({ server, seed = 1, time = 'day', start, 
   const cam = new ApiCam(W.camera, start.x, start.y, start.z);
   W.controller = cam;
   if (!procedural && W.rig) Object.assign(W.rig, (({ variants, pool }) => ({ A: { variants }, pool }))(crowdVariants(location.search)));
-  // the near ring round the start, then the simulation's own random stream (tools/core/take.mjs does the same)
+  // the near ring round the start, then the simulation's own random stream (core/take.mjs does the same)
   const tl = performance.now();
   await W.step(0);
   W.reseed(1);
@@ -77,7 +77,7 @@ export async function createApiSession({ server, seed = 1, time = 'day', start, 
   globalThis.window = globalThis.window || globalThis;
   for (const k of ['addEventListener', 'removeEventListener']) if (typeof window[k] !== 'function') window[k] = () => {};
   const classes = semanticClasses();
-  // a renderer client (docs-vitepress/specs/render-protocol.md) serves the sensors: bridge.js runSensors hands each group to
+  // a renderer client (docs/specs/render-protocol.md) serves the sensors: bridge.js runSensors hands each group to
   // __PERC.group while one is attached
   let hub = null;
   // server.info's gpu line: the attached renderer's own name and version, not a WebGL stub string
@@ -164,7 +164,7 @@ export async function createApiSession({ server, seed = 1, time = 'day', start, 
     if (m === 'sensor.listen' && !hub.count) {
       const a = window.__API.actors.get(p.id | 0);
       const what = a ? `${a.type_id} ${a.id}` : `sensor ${p.id}`;
-      return server.send(cid, { id: msg.id, error: { code: NEEDS_RENDERER, message: `${what}: sensor data needs a renderer client; this server is the headless core (simulation, no pixels). See docs-vitepress/specs/render-protocol.md` } });
+      return server.send(cid, { id: msg.id, error: { code: NEEDS_RENDERER, message: `${what}: sensor data needs a renderer client; this server is the headless core (simulation, no pixels). See docs/specs/render-protocol.md` } });
     }
     if (m === 'server.info') {
       return window.__API.call('server.info', p).then((r) => server.send(cid, { id: msg.id, result: { ...r, engine: 'valdrada-core', gpu: rendererGpu() || r.gpu, renderer: hub.count ? hub.info() : null, sensors: hub.count ? 'served by the renderer client' : 'need a renderer client' } }),

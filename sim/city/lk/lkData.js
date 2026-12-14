@@ -1,4 +1,4 @@
-// tools/ar34/life/survey/*.json; do not edit by hand). Rows: [kind, x, z, yaw (model +z toward it), params (id: file:index)].
+// build/ar34/life/survey/*.json; do not edit by hand). Rows: [kind, x, z, yaw (model +z toward it), params (id: file:index)].
 export const LK_ITEMS = [
   ["produceStall",2046.64,-2824.26,-0.5074,{"len":6.8,"id":"c125:0"}],
   ["handTruck",2044.22,-2824.64,-0.5074,{"load":true,"id":"c125:2"}],

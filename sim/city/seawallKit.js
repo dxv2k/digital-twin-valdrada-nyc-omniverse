@@ -30,7 +30,7 @@ import { pbrMaterial } from './mat/pbrLib.js';
 const isNode = typeof window === 'undefined';
 export const SEAWALL = isNode ? process.env.SEAWALL !== '0' : new URLSearchParams(location.search).get('seawall') !== '0';
 const SIZE = { granite: 2.1, concrete: 2.71, capc: 2.71, coping: 1.802, paving: 1.6, timber: 0.5 };
-// the faces' height atlases (tools/assets/seawall_tex.py): u along the wall, v by the height over the water plane
+// the faces' height atlases (build/assets/seawall_tex.py): u along the wall, v by the height over the water plane
 const ATL = { granite: { w: 8.4, h: 16.8, y0: -4.2 }, concrete: { w: 8.13, h: 16.26, y0: -5.42 } };
 const fuv = (k, s, y) => { const a = ATL[k]; return [s / a.w, (y - a.y0) / a.h]; };
 const COPE_H = 0.5, PROJ = 0.16;   // (a projection deep enough to throw a shadow line on the face from 400 m)

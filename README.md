@@ -1,4 +1,4 @@
-<p align="center"><img src="docs-vitepress/assets/figures/hero.jpg" alt="A simulator frame at W 125th St and Lenox Ave in Harlem, with its semantic segmentation and depth" width="100%"></p>
+<p align="center"><img src="docs/assets/figures/hero.jpg" alt="A simulator frame at W 125th St and Lenox Ave in Harlem, with its semantic segmentation and depth" width="100%"></p>
 
 # Valdrada
 
@@ -9,7 +9,7 @@ core with a TCP API, a Python client modelled on CARLA, and a renderer for NVIDI
 flowchart LR
   S["your script on the host<br/>import spatialtwin"] -->|"API, 127.0.0.1:2000"| C
   subgraph DC["docker compose up -d (both containers on the host network)"]
-    C["core<br/>node:22-slim<br/>tools/core/serve.mjs"]
+    C["core<br/>node:22-slim<br/>core/serve.mjs"]
     K["renderer<br/>valdrada-omniverse:4.5.0<br/>Isaac Sim 4.5, kit_host.py"]
     P["preflight<br/>runs once: stale /dev/shm semaphore"]
   end
@@ -47,7 +47,7 @@ mv .cache/hf/Content/tiles .cache/hf/Content/models .cache/hf/Content/textures d
 goes to `out/usd/`, verified against its manifest.
 
 ```bash
-uv run --with huggingface_hub python tools/usd/fetch_usd.py
+uv run --with huggingface_hub python export/fetch_usd.py
 ```
 
 **4. Start both programs** (the first time: about 13 minutes to build the 17.8 GB Omniverse image, a few seconds for the
@@ -62,7 +62,7 @@ silent for most of that: `docker compose logs -f renderer`). Then a first image 
 capture of a fresh renderer takes 1 to 3 minutes more while Kit compiles materials):
 
 ```bash
-uv run --with-editable PythonAPI --with numpy python tools/usd/omniverse/valdrada_omni/tutorial_first_frame.py
+uv run --with-editable PythonAPI --with numpy python renderer/valdrada_omni/tutorial_first_frame.py
 # writes out/tutorial-first-frame/rgb.png: W 120th St & Amsterdam Ave
 ```
 
@@ -99,16 +99,16 @@ files of the city data 31 minutes, the 1,734 files of the block scene 8 minutes,
 | Dataset | What | Size | Fetch it |
 |---|---|---|---|
 | [`mehmetkeremturkcan/valdrada`](https://huggingface.co/datasets/mehmetkeremturkcan/valdrada) | the core's compiled tiles, models and textures | 4.8 GB | step 2 above |
-| [`visionq-anon-2026/valdrada-nyc-usd`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-usd) | OpenUSD scene of the 24-tile Harlem block (`out/usd/`) | 1.49 GB | `uv run --with huggingface_hub python tools/usd/fetch_usd.py` |
-| [`visionq-anon-2026/valdrada-nyc-usd-full`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-usd-full) | OpenUSD export of the whole city (`out/usd_full/`) | 10.1 GB; one district 0.2 to 0.6 GB | `uv run --with huggingface_hub python tools/usd/fetch_usd.py --set full` or `--set full --district manhattan_010` (list: `--list-districts`) |
-| [`visionq-anon-2026/valdrada-nyc-building-meta`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-building-meta) | name, BIN, BBL, address, class, year, floors and footprint of all 1,085,937 buildings (`data/data/buildings_meta/`; the 24 Harlem block tiles are in git already) | about 85 MB | `uv run --with huggingface_hub python tools/metadata/fetch_building_meta.py` |
+| [`visionq-anon-2026/valdrada-nyc-usd`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-usd) | OpenUSD scene of the 24-tile Harlem block (`out/usd/`) | 1.49 GB | `uv run --with huggingface_hub python export/fetch_usd.py` |
+| [`visionq-anon-2026/valdrada-nyc-usd-full`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-usd-full) | OpenUSD export of the whole city (`out/usd_full/`) | 10.1 GB; one district 0.2 to 0.6 GB | `uv run --with huggingface_hub python export/fetch_usd.py --set full` or `--set full --district manhattan_010` (list: `--list-districts`) |
+| [`visionq-anon-2026/valdrada-nyc-building-meta`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-building-meta) | name, BIN, BBL, address, class, year, floors and footprint of all 1,085,937 buildings (`data/data/buildings_meta/`; the 24 Harlem block tiles are in git already) | about 85 MB | `uv run --with huggingface_hub python metadata/fetch_building_meta.py` |
 
 The Harlem block scene is also one zip on Google Drive, the same files as the dataset (checked against the same
 `MANIFEST.json`): download `valdrada-nyc-usd-public.zip` from
 <https://drive.google.com/drive/folders/1F6NvMw2Fwd-acIyqBv4nPoAvSmLCvcSf>, then
-`unzip valdrada-nyc-usd-public.zip -d out/ && python3 tools/usd/fetch_usd.py --check`. Or build the scene from the tiles of
-step 2 in about 15 minutes: [Export the city to USD](docs-vitepress/how-to/export-usd.md). Details and licences:
-[Get the prebuilt USD assets](docs-vitepress/how-to/get-the-usd-assets.md). The published scene leaves out the CARLA
+`unzip valdrada-nyc-usd-public.zip -d out/ && python3 export/fetch_usd.py --check`. Or build the scene from the tiles of
+step 2 in about 15 minutes: [Export the city to USD](docs/how-to/export-usd.md). Details and licences:
+[Get the prebuilt USD assets](docs/how-to/get-the-usd-assets.md). The published scene leaves out the CARLA
 pedestrian bank (Epic Games' MetaHuman terms); pedestrians are the Microsoft Rocketbox set (MIT). Keep its `LICENSES/` folder
 with the files (© OpenStreetMap contributors, ODbL 1.0; CC BY models).
 
@@ -116,22 +116,22 @@ with the files (© OpenStreetMap contributors, ODbL 1.0; CC BY models).
 camera instead of loading them all:
 
 ```bash
-uv run --with huggingface_hub python tools/usd/fetch_usd.py --set full --district manhattan_010   # Midtown / Times Square, in out/usd_full/
+uv run --with huggingface_hub python export/fetch_usd.py --set full --district manhattan_010   # Midtown / Times Square, in out/usd_full/
 STREAM=1 docker compose up -d                                                                      # opens out/usd_full/scene_full.usda
-bash tools/usd/omniverse/docker/run.sh out/usd_full/districts/manhattan_010.usda                    # or open one district in an Isaac Sim window
+bash renderer/docker/run.sh out/usd_full/districts/manhattan_010.usda                    # or open one district in an Isaac Sim window
 ```
 
-Details, the master stage and what streaming needs: [Get the whole-city USD export](docs-vitepress/how-to/get-the-whole-city-usd.md).
+Details, the master stage and what streaming needs: [Get the whole-city USD export](docs/how-to/get-the-whole-city-usd.md).
 Same licence terms as the block (CARLA pedestrian bank not included, `LICENSES/` travels with the files).
 
 **The launcher instead of compose.** `./start` (also `npm start`; `./start --status` or `npm run status`; `./start --stop` or
 `npm run stop`) runs the core as a process on the host and the renderer in Docker, then waits until the renderer is attached.
 It needs Node.js 20 or newer and `npm install`. It also refuses to start when another Kit is running, the GPU has under
 8 GiB free or the port is taken, and `./start --stream --start-lat 40.7 --start-lon -73.99` takes the start position as
-flags. It is `tools/usd/omniverse/run_omniverse.py`; flags after `--` go to the renderer. Do not run both at once: one Kit
-at a time. Full guide: [Connect Python to the Omniverse renderer](docs-vitepress/how-to/run-omniverse-renderer.md).
+flags. It is `renderer/run_omniverse.py`; flags after `--` go to the renderer. Do not run both at once: one Kit
+at a time. Full guide: [Connect Python to the Omniverse renderer](docs/how-to/run-omniverse-renderer.md).
 
-To look at the scene in the Isaac Sim window instead: `bash tools/usd/omniverse/docker/run.sh`.
+To look at the scene in the Isaac Sim window instead: `bash renderer/docker/run.sh`.
 
 ### Run the core alone
 
@@ -139,7 +139,7 @@ Map, actor, traffic, signal and building queries need no GPU and no renderer:
 
 ```bash
 docker compose up -d core                                    # in a container, nothing to install
-npm install && node tools/core/serve.mjs --port 2000 --seed 1 --idle-fps 0      # or on the host (Node 20+)
+npm install && node core/serve.mjs --port 2000 --seed 1 --idle-fps 0      # or on the host (Node 20+)
 ```
 
 Sensors then answer `needs_renderer` by design; attach a renderer when a script asks for pixels.
@@ -150,13 +150,13 @@ This branch keeps the simulation and its data products, and nothing else:
 
 - **`sim/`** — the city as typed records: buildings, streets, lanes, signals, vehicles, pedestrians and perception.
   It is plain JavaScript/Three.js geometry (colliders, ground classes, meshes built in memory); it draws nothing.
-- **`core/`** and **`tools/core/serve.mjs`** — the headless host. It runs the simulation, serves the `valdrada` wire
+- **`core/`** and **`core/serve.mjs`** — the headless host. It runs the simulation, serves the `valdrada` wire
   protocol on TCP (default `127.0.0.1:2000`) and routes sensor captures to an attached renderer.
 - **`PythonAPI/spatialtwin`** — the Python client: synchronous stepping, actor control, sensors, map and building
   queries. `import valdrada` remains as a deprecated alias.
-- **`tools/usd/`** — the OpenUSD exporters and the Omniverse renderer (`valdrada_omni`): a static 24-tile block of
+- **`export/`** — the OpenUSD exporters and the Omniverse renderer (`valdrada_omni`): a static 24-tile block of
   Harlem by default, or the whole city with `--stream`.
-- **`tools/metadata/`** — the city-wide building records (name, use, class, BIN, BBL, address) joined to the tiles.
+- **`metadata/`** — the city-wide building records (name, use, class, BIN, BBL, address) joined to the tiles.
 - **`data/`** — the compiled city and its runtime banks (tiles, models, textures, fonts, LUTs, data). The large banks
   are downloaded, not committed.
 
@@ -176,7 +176,7 @@ design decision that the remaining system still makes.
 
 Links:
 
-- Documentation: [`docs-vitepress/`](docs-vitepress/) (VitePress; run it with `npx vitepress dev docs-vitepress`)
+- Documentation: [`docs/`](docs/) (VitePress; run it with `npx vitepress dev docs`)
 - Compiled city, models and textures: <https://huggingface.co/datasets/mehmetkeremturkcan/valdrada>
 - OpenUSD scene of the Harlem block for Omniverse (1,732 files, 1.49 GB; the same files in both places):
   [Hugging Face](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-usd) ·
@@ -187,7 +187,7 @@ Links:
 
 ## How it works
 
-![From public records to ground truth: records, compiled tiles, the render and its labels for one block of Harlem](docs-vitepress/assets/figures/pipeline.jpg)
+![From public records to ground truth: records, compiled tiles, the render and its labels for one block of Harlem](docs/assets/figures/pipeline.jpg)
 
 Compiled records arrive as binary tiles; the core streams them around the spectator, steps the traffic and pedestrian
 simulation, and answers the Python API. A renderer client is a second connection to the same port: it announces the
@@ -196,18 +196,19 @@ depth and labels, which the core hands back as sensor events. The core never loa
 moves an actor or changes a class. That seam is what lets the same script run against the core alone (sensors answer
 `needs_renderer`) and against the Omniverse renderer.
 
-![Public records are compiled into binary tiles; the core streams and simulates them; a renderer draws the state and the Python API drives the core over TCP](docs-vitepress/assets/figures/architecture.png)
+![Public records are compiled into binary tiles; the core streams and simulates them; a renderer draws the state and the Python API drives the core over TCP](docs/assets/figures/architecture.png)
 
 ```
-sim/               simulation modules (city, world, sim, shared, api, game, core): the compiled city, the
-                   traffic and pedestrian models, the API bridge, perception and the renderer loop
-core/              headless host: TCP server, API session, renderer hub, streaming, takes
-tools/core/        serve.mjs and the headless tools (boot check, tracks, replay, tile cache)
-tools/usd/         OpenUSD exporters, fetch/verify tools and the Omniverse renderer (omniverse/valdrada_omni)
-tools/metadata/    building records: fetch, build, pack and push the city-wide sidecar
-data/              the compiled city and runtime banks; tiles, models and textures are downloaded (BUILDING.md)
-PythonAPI/         the `spatialtwin` Python client, examples and tutorials
-docs-vitepress/    the documentation site
+sim/        simulation modules (city, world, sim, shared, api, game, core): the compiled city, the
+            traffic and pedestrian models, the API bridge, perception and the renderer loop
+core/       headless host: serve.mjs (the TCP server), API session, renderer hub, streaming, takes; checks/
+renderer/   the Omniverse renderer (valdrada_omni, docker/, run_omniverse.py, tests); the ./start launcher
+export/     OpenUSD exporters, and the USD fetch, push and verify scripts
+metadata/   building records: fetch, build, pack and push the city-wide sidecar
+build/      everything that only rebuilds data: the compile pipeline, asset, tree and landmark builders, probes
+data/       the compiled city and runtime banks; tiles, models and textures are downloaded (BUILDING.md)
+PythonAPI/  the `spatialtwin` Python client, examples and tutorials
+docs/       the documentation site (VitePress)
 ```
 
 See [BUILDING.md](BUILDING.md) for the node and Python toolchain, the tile download, the USD export and the wheel.
@@ -244,12 +245,12 @@ for _ in range(100):
 ```
 
 Frames are ENU metres (x east, y north, z up); attachment offsets are x forward, y left, z up. The
-[tutorials](docs-vitepress/tutorials/index.md) go from a first connection to a recorded dataset, with one script per
+[tutorials](docs/tutorials/index.md) go from a first connection to a recorded dataset, with one script per
 step in [PythonAPI/examples/tutorials/](PythonAPI/examples/tutorials/). The full reference is the
-[tutorials and Python API pages](docs-vitepress/reference/python-api/index.md); the language-independent wire protocol
-is in [docs-vitepress/reference/wire-protocol.md](docs-vitepress/reference/wire-protocol.md).
+[tutorials and Python API pages](docs/reference/python-api/index.md); the language-independent wire protocol
+is in [docs/reference/wire-protocol.md](docs/reference/wire-protocol.md).
 
-![RGB, semantic segmentation, instance segmentation with visible and amodal boxes, and depth for one step at W 120th St and Amsterdam Ave](docs-vitepress/assets/figures/sensors.jpg)
+![RGB, semantic segmentation, instance segmentation with visible and amodal boxes, and depth for one step at W 120th St and Amsterdam Ave](docs/assets/figures/sensors.jpg)
 
 ## Whole-city streaming in Omniverse
 
@@ -263,12 +264,12 @@ The streaming renderer that loads and unloads tiles around the cameras is opt-in
 1280 × 720) it was driven twice around seven places in all five boroughs, 14 consecutive teleports with every capture
 drawn, pedestrians and an API vehicle drawn at every place, a fresh teleport taking minutes (120 to 215 s with actors,
 65 to 75 s without). Static scenery has class labels only, and a cold start takes about 8 minutes. The numbers, the
-evidence and the limits are in [How the whole city loads in Omniverse](docs-vitepress/explanation/omniverse-streaming.md).
+evidence and the limits are in [How the whole city loads in Omniverse](docs/explanation/omniverse-streaming.md).
 
-- What the Omniverse backend does and does not serve: [The Omniverse renderer](docs-vitepress/features/omniverse-renderer.md).
+- What the Omniverse backend does and does not serve: [The Omniverse renderer](docs/features/omniverse-renderer.md).
 - Status and open risks, including the comparison with the removed Unreal client:
-  [status](docs-vitepress/explanation/omniverse-status-and-risks.md).
-- Design: [Why the Omniverse backend is built this way](docs-vitepress/explanation/omniverse-design.md).
+  [status](docs/explanation/omniverse-status-and-risks.md).
+- Design: [Why the Omniverse backend is built this way](docs/explanation/omniverse-design.md).
 
 ## Building metadata
 
@@ -286,14 +287,14 @@ for b in world.get_buildings(near=here, radius=150, limit=5):
 print(world.get_building_at(here))               # the building under a point
 ```
 
-Build or refresh the sidecar with `tools/metadata/fetch_building_meta.py` and
-`tools/metadata/build_building_meta.py` (3,532 shards, public dataset, no account); the fields, their coverage and
-their caveats are in [What we know about each building](docs-vitepress/data/building-metadata.md).
+Build or refresh the sidecar with `metadata/fetch_building_meta.py` and
+`metadata/build_building_meta.py` (3,532 shards, public dataset, no account); the fields, their coverage and
+their caveats are in [What we know about each building](docs/data/building-metadata.md).
 
 ## Data sources
 
 Every dataset, its ID and the tile, API or USD field it becomes is listed in
-[Data sources and provenance](docs-vitepress/data/sources.md); the compiled city and the runtime banks are described
+[Data sources and provenance](docs/data/sources.md); the compiled city and the runtime banks are described
 in [BUILDING.md](BUILDING.md). Nothing about the city is drawn from an unrecorded source.
 
 ## Licensing
@@ -314,7 +315,7 @@ evaluation, start the renderer with `--pedestrians procedural`, which uses the b
 
 [LICENSING.md](LICENSING.md) gives the licence of every component, including the MetaHuman notice.
 [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md) lists the required attributions, and
-[Licensing and data](docs-vitepress/data/licensing.md) states the same terms for the documentation site.
+[Licensing and data](docs/data/licensing.md) states the same terms for the documentation site.
 
 ## Citation
 

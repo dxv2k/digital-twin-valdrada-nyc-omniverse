@@ -26,7 +26,7 @@ cd valdrada
 npm install                        # three and its addons, earcut: the simulation's geometry
 ```
 
-`docs-vitepress/` has its own dependency tree; install it only if you build the site (see below).
+`docs/` has its own dependency tree; install it only if you build the site (see below).
 
 ## Binary banks: tiles, models and textures
 
@@ -57,17 +57,17 @@ exporters and the metadata tools.
 ## Simulation core from source
 
 ```bash
-node tools/core/serve.mjs --port 2000 --seed 1 --idle-fps 0
+node core/serve.mjs --port 2000 --seed 1 --idle-fps 0
 ```
 
 The core listens on `127.0.0.1:2000` by default, answers map, actor, traffic, signal and building queries, and answers
 sensor calls with `needs_renderer` until a renderer for that output is attached. Options are in
-[Command lines and environment](docs-vitepress/reference/cli-and-env.md).
+[Command lines and environment](docs/reference/cli-and-env.md).
 
 A check that a tile set loads, streams and simulates before you rely on it:
 
 ```bash
-node tools/core/boot_check.mjs --frames 300 --seed 1
+node core/checks/boot_check.mjs --frames 300 --seed 1
 ```
 
 ## Building metadata
@@ -75,12 +75,12 @@ node tools/core/boot_check.mjs --frames 300 --seed 1
 The city-wide sidecar that gives a building its name, BIN, BBL, address, use and class:
 
 ```bash
-python3 tools/metadata/fetch_building_meta.py --tiles block     # the 24-tile research block
-python3 tools/metadata/build_building_meta.py --tiles block --tiles-dir data/tiles   # join, one shard per tile
+python3 metadata/fetch_building_meta.py --tiles block     # the 24-tile research block
+python3 metadata/build_building_meta.py --tiles block --tiles-dir data/tiles   # join, one shard per tile
 ```
 
 `--tiles` accepts tile keys or `block`; the scripts, their flags and the coverage of every field are in
-[What we know about each building](docs-vitepress/data/building-metadata.md).
+[What we know about each building](docs/data/building-metadata.md).
 
 ## OpenUSD export
 
@@ -88,17 +88,17 @@ The exporters read `data/tiles`, `data/models` and `data/textures` and write `ou
 and `pillow`, and no GPU or Kit:
 
 ```bash
-uv run --with usd-core --with numpy --with pillow python tools/usd/city_to_usd.py \
+uv run --with usd-core --with numpy --with pillow python export/city_to_usd.py \
     --center-lat 40.80955 --center-lon -73.95905 --radius-tiles 2
-uv run --with usd-core --with numpy --with pillow python tools/usd/furniture_to_usd.py
-uv run --with usd-core --with numpy --with pillow python tools/usd/far_to_usd.py --radius-m 8000
-uv run --with usd-core python tools/usd/label_semantics.py
+uv run --with usd-core --with numpy --with pillow python export/furniture_to_usd.py
+uv run --with usd-core --with numpy --with pillow python export/far_to_usd.py --radius-m 8000
+uv run --with usd-core python export/label_semantics.py
 ```
 
 The whole sequence — sky conversion, trees, labels, the recorded take, the composed `scene.usda` and the whole-city
-`scene_full.usda` — is [How to export the city to USD](docs-vitepress/how-to/export-usd.md). To fetch the published
-export instead of building it, use [Get the prebuilt USD assets](docs-vitepress/how-to/get-the-usd-assets.md) or
-[the whole-city export](docs-vitepress/how-to/get-the-whole-city-usd.md).
+`scene_full.usda` — is [How to export the city to USD](docs/how-to/export-usd.md). To fetch the published
+export instead of building it, use [Get the prebuilt USD assets](docs/how-to/get-the-usd-assets.md) or
+[the whole-city export](docs/how-to/get-the-whole-city-usd.md).
 
 ## Omniverse renderer
 
@@ -112,9 +112,9 @@ docker compose up -d                    # core + renderer in containers, one por
 
 The launcher refuses to start when Docker, the image, the exports or the GPU are not ready, and prints the fix. The
 first start takes 9 to 13 minutes while Kit opens the 24-tile stage. `--stream` turns on the whole-city tile mode.
-Flags, the container and the checks: [Connect Python to the Omniverse renderer](docs-vitepress/how-to/run-omniverse-renderer.md),
-[How the whole city loads in Omniverse](docs-vitepress/explanation/omniverse-streaming.md) and
-[Omniverse renderer internals](docs-vitepress/reference/omniverse-client-api.md).
+Flags, the container and the checks: [Connect Python to the Omniverse renderer](docs/how-to/run-omniverse-renderer.md),
+[How the whole city loads in Omniverse](docs/explanation/omniverse-streaming.md) and
+[Omniverse renderer internals](docs/reference/omniverse-client-api.md).
 
 ## Python package
 
@@ -129,33 +129,33 @@ dependencies; `numpy` enables the array accessors (`to_numpy`, `instance_ids`, `
 ## Building the checks and the exporters' tests
 
 ```bash
-python3 tools/usd/test_usd_assets.py          # entity, material and texture checks on an export
-python3 tools/usd/test_city_full_to_usd.py    # the whole-city export's manifests and tile partitions
+python3 export/test_usd_assets.py          # entity, material and texture checks on an export
+python3 export/test_city_full_to_usd.py    # the whole-city export's manifests and tile partitions
 ```
 
 The renderer's own checks (`check_m0.py` … `check_m3.py`, `check_outputs_host.py`, `check_outputs_parity.py`) run
-against a live Kit or read its output; [How to run the Omniverse checks](docs-vitepress/how-to/run-omniverse-checks.md)
+against a live Kit or read its output; [How to run the Omniverse checks](docs/how-to/run-omniverse-checks.md)
 lists the commands and what each proves.
 
 ## Documentation site
 
-The site is `docs-vitepress/`, built with VitePress:
+The site is `docs/`, built with VitePress:
 
 ```bash
-cd docs-vitepress
+cd docs
 npm install
 npm run dev            # http://127.0.0.1:5230
-npm run build          # -> docs-vitepress/.vitepress/dist
+npm run build          # -> docs/.vitepress/dist
 ```
 
 The content is written as tutorials, how-to guides, reference and explanation (the Divio system), plus features and
-data; the sidebar is `docs-vitepress/.vitepress/config.mjs`.
+data; the sidebar is `docs/.vitepress/config.mjs`.
 
 ## Coordinate frames
 
 - **Simulation and tiles.** Metres, with x east and z south; +y is up. Tiles are 512 m squares on the projected plane
   (`sim/shared/geo.js`).
 - **OpenUSD export.** Y-up, metres, with the tile frame converted once at the exporter boundary; see
-  [Coordinate frames and units](docs-vitepress/explanation/conversion/coordinate-frames.md).
+  [Coordinate frames and units](docs/explanation/conversion/coordinate-frames.md).
 - **Python API.** ENU metres (x east, y north, z up) from 40.7831 N, 73.9712 W. Rotations are pitch, yaw and roll in
   degrees, with yaw counter-clockwise from east. Attachment offsets are x forward, y left, z up.

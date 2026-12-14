@@ -1,6 +1,6 @@
 // Valdrada EXTERNAL CONTROL API — the in-page half (loaded by main.js under ?api=1).
 //
-// A client (PythonAPI/valdrada, or anything that speaks docs-vitepress/reference/wire-protocol.md) sends requests to the host process
+// A client (PythonAPI/valdrada, or anything that speaks docs/reference/wire-protocol.md) sends requests to the host process
 // (server/main.js: TCP -> Electron IPC -> window.boundlessHost). This module executes them against the live simulation
 // and pushes sensor data back as events. Without a host (a harness or the browser console), `window.__API.call(method,
 // params)` runs the same handlers and events queue on `window.__API.events`.
@@ -771,7 +771,7 @@ export function initApi(ctx) {
   // dt = 0 frame is enough (film-8 API test: label passes read without it drew the road users culled for the OTHER
   // camera). A label-only group runs that frame without drawing it (engine.skipDraw); an RGB group draws it with its own
   // TAA history swapped in, and that frame is its image.
-  // The headless core with a renderer client attached (core/api/render.mjs, docs-vitepress/specs/render-protocol.md): one
+  // The headless core with a renderer client attached (core/api/render.mjs, docs/specs/render-protocol.md): one
   // render.capture per group, the primary group first, each answered with its planes in the protocol's own formats (rows
   // top to bottom, class ids, metres), so nothing is converted here; labels go through labelsOut as the page's do.
   // A group the attached renderer(s) cannot fully serve (needs_renderer, a renderer error or a timeout) records one
@@ -797,7 +797,7 @@ export function initApi(ctx) {
           // (render_mode 'pathtrace': the renderer's path tracer, samples_per_pixel samples, for a renderer that has one)
           ...(((x) => (x && x.attributes.render_mode === 'pathtrace' ? { mode: 'pathtrace', spp: x.attributes.samples_per_pixel || 64 } : {}))(g.find((a) => a.type_id === 'sensor.camera.rgb'))) });
       } catch (e) {
-        // one entry per sensor: World.tick raises the deterministic ones by default (docs-vitepress/specs/render-protocol.md 8)
+        // one entry per sensor: World.tick raises the deterministic ones by default (docs/specs/render-protocol.md 8)
         const unserved = e.unserved || outs;
         for (const a of g) {
           const miss = a.outputs.filter((o) => unserved.includes(o));

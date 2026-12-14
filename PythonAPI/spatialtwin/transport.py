@@ -1,4 +1,4 @@
-"""Wire protocol: length-prefixed frames over TCP (docs-vitepress/reference/wire-protocol.md).
+"""Wire protocol: length-prefixed frames over TCP (docs/reference/wire-protocol.md).
 
 Every frame is ``[u32 big-endian length N][u8 kind][N-1 payload bytes]``; kind 1 is a UTF-8 JSON object, kind 2 a
 binary blob. A JSON message with ``"blobs": k`` is followed by exactly k blob frames. Requests carry an ``id``;
@@ -47,10 +47,10 @@ def no_renderer_help(host: str, port: int) -> str:
     """What to do when a sensor needs a renderer and none is attached to the core at host:port (the text a needs_renderer
     error ends with). The address is the one of the connection that failed."""
     if host in _LOCAL_HOSTS:
-        omni = (f"  Source checkout, Omniverse: tools/usd/omniverse/run_omniverse.py --attach --port {port}\n"
+        omni = (f"  Source checkout, Omniverse: renderer/run_omniverse.py --attach --port {port}\n"
                 f"      (without --attach it starts the core and the renderer; a cold start takes 10-13 min)\n")
     else:
-        omni = (f"  Source checkout, Omniverse: run tools/usd/omniverse/run_omniverse.py --attach --port {port} on {host} itself "
+        omni = (f"  Source checkout, Omniverse: run renderer/run_omniverse.py --attach --port {port} on {host} itself "
                 f"(it attaches to a core on its own machine)\n")
     return (
         f"\nNo renderer is attached to the core at {host}:{port}. The core simulates the city and draws nothing; a renderer "

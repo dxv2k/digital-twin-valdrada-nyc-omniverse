@@ -13,7 +13,7 @@ What it does
 
     python intersection_120_amsterdam.py [--frames 240] [--every 4] [--out _out/amsterdam120] [--time day|golden|dusk|night]
 
-Needs a running server with a renderer (tools/usd/omniverse/run_omniverse.py). numpy is optional (it adds box overlays).
+Needs a running server with a renderer (renderer/run_omniverse.py). numpy is optional (it adds box overlays).
 """
 import argparse
 import json

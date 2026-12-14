@@ -3,7 +3,7 @@
 // Long Island City", 1481634301, 1082168061 "East 34th Street - Hunters Point South", 1456980628 "Greenpoint - Hunters
 // Point South"; the landings' amenity=ferry_terminal nodes: East 34th Street/Midtown at (41, 4352), Long Island City -
 // Gantry Plaza at (1136, 3853), Hunters Point South/Long Island City at (831, 4585)). OpenStreetMap contributors, ODbL 1.0.
-// The river's banks are the compiled terrain grid's water (tools/ar32/hptw_probe.mjs): at z 4200 the river
+// The river's banks are the compiled terrain grid's water (build/ar32/hptw_probe.mjs): at z 4200 the river
 // runs from x ~100 (Manhattan, East 38th Street) to x 1050 (Gantry Plaza's piers); at z 4600 to x 875 (Hunters Point
 // South Park); the mouth of Newtown Creek is at z 4830-4990, x 750-1150.
 

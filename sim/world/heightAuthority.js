@@ -2524,7 +2524,7 @@ function capGround(tile, st) {
 // CU04: Columbia's superblock (world/campusGround.js) is built ground laid exactly on the authored model; the clamp's and
 // the grade's passes (natural ground meeting the paving's edges) are the city's natural ground's, and on the campus they
 // bent the lawns (the parterres' laid in waves up to 0.5 m under their own base) and dropped 6,700 of its lawn points
-// (tools/tests/campus_ground.mjs): its ground is held out of them and put back after, as laid
+// (build/tests/campus_ground.mjs): its ground is held out of them and put back after, as laid
 const CU_HOLD = ['asphalt', 'sidewalk', 'curb', 'paintW', 'paintY', 'grass', 'path', 'paintG', 'brick', 'gutter', 'busred', 'warn', 'warnIron', 'grassU', 'plaza', 'gravel', 'terrP1', 'terrBack', 'terrRock', 'terrWall'];
 const CU_HOLD_ATT = { terrWall: [['terrWallUV', 6], ['terrWallWe', 9], ['terrWallMat', 1]] };
 function cuHoldGround(tile) {

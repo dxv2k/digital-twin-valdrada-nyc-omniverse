@@ -697,7 +697,7 @@ if (typeof document !== 'undefined') {
 // (owner 2026-09-25: the trailer's first shot, Columbia's College Walk, "feels really flat and low quality".) The campus
 // kit and the campus landmarks were plain single-colour MeshStandardMaterials, so a 60 m granite stair, the Low Plaza
 // panels and Low Library's limestone were each one flat value. This gives such a material a real stone surface: colour
-// variation, micro-relief normals and roughness from a photographed CC0 set (Poly Haven; tools/assets/encode_stone.mjs),
+// variation, micro-relief normals and roughness from a photographed CC0 set (Poly Haven; build/assets/encode_stone.mjs),
 // projected TRIPLANAR in the campus frame (the Manhattan grid, 29 deg off true north), so it needs no UVs and the
 // texture runs square to the steps and walks. The colour term is the texture divided by its own linear mean: a material
 // keeps its calibrated value on average (applyLightTrim, the critic-round palette) and takes only the variation.
@@ -915,7 +915,7 @@ export function initGTEX(renderer) {
       for (let i = GTEX_UNIFORM_REFS.length - 1; i >= 0; i--) { const u = GTEX_UNIFORM_REFS[i].deref(); if (!u) { GTEX_UNIFORM_REFS.splice(i, 1); continue; } if (u[un]) u[un].value = t; }   // MEM41
     };
     if (GP31) {
-      // GP31: the two ground arrays (tools/assets/encode_ground_pbr.mjs). There is no JPG fallback for an array: until
+      // GP31: the two ground arrays (build/assets/encode_ground_pbr.mjs). There is no JPG fallback for an array: until
       // both land gpReady stays 0 and the ground draws its calibrated tones without detail.
       let n = 0;
       for (const [slot, file, srgb] of [['alb', 'gp31_alb', true], ['nrm', 'gp31_nrm', false]]) {
@@ -3698,7 +3698,7 @@ const GND_GLSL = /* glsl */ `
 // pour, new utility cuts), ambientCG Concrete048 (broom finish) and Concrete037 (an old flag walked down to its
 // aggregate), Poly Haven stone_wall_03 (the granite kerb face, the plaza's smooth pavers), gravel_floor_02 (Bryant Park's
 // walks) and aerial_asphalt_01 (a 30 m scan of a real road surface: tyre marks, stains and weathering at 0.1-10 m).
-// tools/assets/encode_ground_pbr.mjs packs them into two KTX2 arrays (docs/notes/ground-pbr.md has every source and
+// build/assets/encode_ground_pbr.mjs packs them into two KTX2 arrays (docs/notes/ground-pbr.md has every source and
 // licence). A 2 m tile is hex-tiled (Mikkelsen 2022) so it never repeats, every texel is taken relative to its set's mean
 // so the calibrated tones (LB14/GT13) hold at every distance, and the owner's second note on the first previews ("complex
 // procedural materials ... potholes, mud, imperfections, weathering ... extreme AAA quality", two fab.com stills as the
@@ -3717,7 +3717,7 @@ export const CP32R_MASK = !(typeof location !== 'undefined' && /(^|[?&])cp32r?=0
 const CP_PARK_IN = (v) => `(abs(dot(${v} - vec2(447.2, 82.2), vec2(0.4848, -0.8746))) < 2084.0 && abs(dot(${v} - vec2(447.2, 82.2), vec2(0.8746, 0.4848))) < 451.0)`;
 // CP32R: the far LoD drew the park's ground one flat grey, so every aerial up the park turned grey past the near tiles
 // (~1.3 km). Over the same rectangle it lays the park as the USGS NAIP aerial has it (public domain; resampled onto the
-// rectangle at ~2 m a texel by tools/cp/relief_farphoto.py): woods, lawns, the Lake and the Reservoir.
+// rectangle at ~2 m a texel by build/cp/relief_farphoto.py): woods, lawns, the Lake and the Reservoir.
 let _cpFarPhoto = null;
 const cpFarPhoto = () => {
   if (!_cpFarPhoto && typeof document !== 'undefined') {

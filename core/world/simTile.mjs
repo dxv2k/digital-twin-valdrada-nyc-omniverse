@@ -9,7 +9,7 @@
 //   cpApply, city/areas.js areaApply, city/stations/subEnt38.js st38GapFill, city/groundFix38.js gf38Apply).
 // What it mirrors (closures inside world/assemble.js assembleTile, which also builds the tile's meshes, so they cannot
 // be imported): the section sampler (surfHash / sectionY / padYAt / grassOver / surfaceKindAt / roadAt) and the roads /
-// nodes records. The mirror keeps the page's names and constants; tools/core/parity.mjs compares it with the page.
+// nodes records. The mirror keeps the page's names and constants; core/parity.mjs compares it with the page.
 import { parseTile, roadsOf } from '../../sim/world/tiledata.js';
 import { lf39Load, lf39Apply } from '../../sim/world/lotfix39.js';
 import { tpTileHit, tpApply } from '../../sim/city/tsqPlaza.js';
@@ -32,7 +32,7 @@ const warn = (k, e) => { if (!warnOnce.has(k)) { warnOnce.add(k); console.warn(`
 // the compiled tile's content and the ground flags: the records the sims read (roads, nodes, the terrain grid) and the
 // sampler's answers on a 0.5 m raster over the tile (surfaceY, surfaceInfo's kind and height, roadAt), read back bilinear
 // for heights and nearest for kinds. A tile found there skips its passes, which on the measured ground with the highways take
-// 15 to 45 s a tile; VALDRADA_TILE_CACHE_WRITE=1 writes each tile it lays (tools/core/tile_cache.mjs builds a release's).
+// 15 to 45 s a tile; VALDRADA_TILE_CACHE_WRITE=1 writes each tile it lays (core/tile_cache.mjs builds a release's).
 // The raster runs RM past the tile's edges, where its roads overhang the next tile (the streamer asks across an edge).
 let CACHE_SIG;
 async function cacheSig() {

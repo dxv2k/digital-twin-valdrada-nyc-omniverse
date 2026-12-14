@@ -897,5 +897,5 @@ function buildTile(group, ctx) {
   if (n || list.length) console.log(`[cpr33] ${ox / 512}_${oz / 512}: ${n} outcrops, ${list.length} boulders in ${t0 ? (performance.now() - t0).toFixed(0) : '?'} ms`);
 }
 
-// harness access (tools/cp33/rocks_shade.mjs: hill-shaded height maps of the outcrops, no GPU)
+// harness access (build/cp33/rocks_shade.mjs: hill-shaded height maps of the outcrops, no GPU)
 export const CPR33_DBG = { RKS, rockY, distOf, gridOf, surfY, ringInsideDist, buildPatch, tuftsOf, boulderTufts };

@@ -1,4 +1,4 @@
-// What a take shows near its lens, measured the same way in the core and in the page (tools/core/page_take.mjs
+// What a take shows near its lens, measured the same way in the core and in the page (core/page_take.mjs
 // evaluates this function's source inside the page against window.__gtRefs): vehicles and walkers within each radius of
 // the camera, how many move, their mean speeds, and the page's own plausibility checks (traffic.js drawnOverlaps: bodies
 // inside each other on screen; offRoad: a wheel or centre on a non-road surface on screen).

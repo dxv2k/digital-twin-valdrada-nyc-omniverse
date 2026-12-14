@@ -343,7 +343,7 @@ def _wildcard_match(pattern: str, text: str) -> bool:
 
 
 class Building:
-    """One building of the city, from the building metadata sidecar (tools/metadata/build_building_meta.py).
+    """One building of the city, from the building metadata sidecar (metadata/build_building_meta.py).
 
     id is `<tile>:<index>` (tile `1_-5`, compiled record 39: the key of USD prim /Tile/Buildings/B0039 in that tile).
     name is None when the source has none (the NYC footprint layer names 1.4 % of buildings; a landmark takes the
@@ -506,7 +506,7 @@ class World:
         return r["frame"]
 
     def _raise_sensor_errors(self, timing: Optional[dict], all_errors: bool = False) -> None:
-        """Turn the tick's per-sensor capture failures into the documented error (docs-vitepress/specs/render-protocol.md 8),
+        """Turn the tick's per-sensor capture failures into the documented error (docs/specs/render-protocol.md 8),
         for this client's own listening sensors only; another client's sensor must not fail this tick. By default only
         `needs_renderer` (a capability gap) raises; `all_errors` includes the transient codes."""
         ids = set(self._client._transport.listening_ids())
@@ -615,7 +615,7 @@ class World:
         if r.get("missing"):
             warnings.warn(f"building metadata is not installed for {len(r['missing'])} tile(s) ({', '.join(r['missing'][:5])}"
                           f"{'...' if len(r['missing']) > 5 else ''}), so they were not searched: fetch it with "
-                          "tools/metadata/fetch_building_meta.py", stacklevel=3)
+                          "metadata/fetch_building_meta.py", stacklevel=3)
         return r
 
     def get_building(self, building_id: str) -> Optional[Building]:

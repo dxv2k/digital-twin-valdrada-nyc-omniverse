@@ -5,4 +5,4 @@
 #   ./start --stop          stop what it started
 #   ./start --stream        the whole city; flags after `--` go to the renderer (./start -- --subframes 1)
 # The same as `docker compose up -d`, except that the core runs as a host process (it needs Node 20+ and node_modules).
-exec "$(dirname "$(readlink -f "$0")")/tools/usd/omniverse/run_omniverse.py" "$@"
+exec "$(dirname "$(readlink -f "$0")")/renderer/run_omniverse.py" "$@"

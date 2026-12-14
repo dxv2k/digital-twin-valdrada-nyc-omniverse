@@ -122,7 +122,7 @@ export class TrackRecorder {
     const ns = SIG_CODE[signalState(T.time, false)], ew = SIG_CODE[signalState(T.time, true)];
     const sig = new Uint8Array(this.signalList.length).fill(ns | (ew << 2));
     // ---- train cars on the drawn track (sim/trains.js carsAt at the sim clock, with the take's cue shift), nearer than
-    // the radius + 300 m (a train is long and seen from far; tools/ar34/export/harvest.mjs takes the same margin)
+    // the radius + 300 m (a train is long and seen from far; build/ar34/export/harvest.mjs takes the same margin)
     const train = [];
     if (W.trains) {
       const R2 = (this.radius + 300) ** 2;

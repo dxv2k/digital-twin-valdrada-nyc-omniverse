@@ -1,6 +1,6 @@
 """Client.get_renderer_info / wait_for_renderer against a real headless core: no renderer, then a fake renderer client.
 
-Starts its own core (`node tools/core/serve.mjs` on a free port, about 10 s for the world) and attaches a minimal fake
+Starts its own core (`node core/serve.mjs` on a free port, about 10 s for the world) and attaches a minimal fake
 renderer that only says render.hello, so no Kit, GPU or Docker is needed:
 
     python -m unittest discover -s PythonAPI/tests -p 'test_renderer_wait.py' -v
@@ -105,7 +105,7 @@ class FakeServer:
                     out = {"result": self.info}
                 elif method == "sensor.listen":
                     out = {"error": {"code": "needs_renderer", "message": "sensor 1: sensor data needs a renderer client; this server "
-                                     "is the headless core (simulation, no pixels). See docs-vitepress/specs/render-protocol.md"}}
+                                     "is the headless core (simulation, no pixels). See docs/specs/render-protocol.md"}}
                 else:
                     out = {"result": {}}
                 body = json.dumps({"id": msg["id"], **out}).encode()
@@ -205,7 +205,7 @@ class FakeServerTest(unittest.TestCase):
             spatialtwin.Client("127.0.0.1", port, timeout=1.0)
         text = str(ctx.exception)
         self.assertIn(f"run_omniverse.py --port {port}", text)
-        self.assertIn(f"node tools/core/serve.mjs --port {port}", text)
+        self.assertIn(f"node core/serve.mjs --port {port}", text)
 
     def test_an_error_without_a_connection_is_left_as_it_is(self):
         err = spatialtwin.SpatialTwinError("needs_renderer", "no renderer is attached")
@@ -222,7 +222,7 @@ class RendererWaitTest(unittest.TestCase):
         cls.port = _free_port()
         cls.log = tempfile.NamedTemporaryFile("w+", suffix=".log", prefix="valdrada-core-test-")
         env = {k: v for k, v in os.environ.items() if k != "DISPLAY"}
-        cls.core = subprocess.Popen([NODE, os.path.join(REPO, "tools/core/serve.mjs"), "--port", str(cls.port), "--host", "127.0.0.1",
+        cls.core = subprocess.Popen([NODE, os.path.join(REPO, "core/serve.mjs"), "--port", str(cls.port), "--host", "127.0.0.1",
                                      "--seed", "1", "--idle-fps", "0", "--pedestrians", "procedural"],
                                     stdout=cls.log, stderr=subprocess.STDOUT, env=env, cwd=REPO)
         client = spatialtwin.Client("127.0.0.1", cls.port, timeout=60)
@@ -279,7 +279,7 @@ class RendererWaitTest(unittest.TestCase):
         self.assertEqual(e.code, "needs_renderer")
         text = str(e)
         self.assertIn(f"no renderer attached to 127.0.0.1:{self.port} within 2 s", text)
-        self.assertIn(f"tools/usd/omniverse/run_omniverse.py --attach --port {self.port}", text)
+        self.assertIn(f"renderer/run_omniverse.py --attach --port {self.port}", text)
         self.assertIn("wait_for_renderer", text)
 
     def test_wait_with_a_name_says_which_one(self):

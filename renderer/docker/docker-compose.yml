@@ -1,0 +1,8 @@
+# The services live in the repository's root docker-compose.yml (core, renderer, and the `omniverse` window service);
+# this file only keeps the old path working: `docker compose -f renderer/docker/docker-compose.yml build|up|run ...`.
+# Prefer, from the repository root:  docker compose up -d   and   bash renderer/docker/run.sh
+#
+# Starting a container from this image accepts NVIDIA's Omniverse licence agreement for you (OMNI_KIT_ACCEPT_EULA=YES in the root file).
+name: valdrada
+include:
+  - ../../docker-compose.yml

@@ -1,5 +1,5 @@
 // VG37 (GROUND, docs/notes/ar35-veg.md): hedges, planted beds and scrub from OpenStreetMap (© OpenStreetMap contributors,
-// ODbL 1.0; tools/ar35/veg/osm_vg37.mjs fetched, tools/ar35/veg/bake_vg37.py baked). World decimetres [x, z, x, z, ...].
+// ODbL 1.0; build/ar35/veg/osm_vg37.mjs fetched, build/ar35/veg/bake_vg37.py baked). World decimetres [x, z, x, z, ...].
 // hedge: a = 1 an area (its outline), 0 a line; g the garden it stands in; z the area (cp, bp, col, h125, gp); h its mapped height (0: none).
 export const VG37_HEDGES = [{"id":354590137,"a":0,"g":"","z":"cp","h":0,"p":[9064,-16306,9140,-16444]},
 {"id":386469203,"a":1,"g":"french","z":"cp","h":0,"p":[16239,-12200,16243,-12175,16237,-12174,16219,-12172,16193,-12169,16163,-12175,16142,-12180,16123,-12187,16104,-12196,16086,-12207,16070,-12220,16056,-12234,16040,-12252,16028,-12272,16020,-12290,16017,-12296,16040,-12306,16043,-12300,16050,-12284,16060,-12267,16074,-12251,16087,-12238,16101,-12227,16116,-12218,16132,-12210,16150,-12204,16168,-12200,16194,-12194,16216,-12196,16233,-12199]},

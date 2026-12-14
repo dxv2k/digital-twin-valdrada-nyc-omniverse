@@ -8,7 +8,7 @@ photoreal pedestrians additionally fall under Epic Games' MetaHuman terms (see t
 | Part | Location | Licence |
 |---|---|---|
 | Source code | everything in this repository unless listed below | [MIT](LICENSE) |
-| Documentation, figures and other original media | `docs/`, the READMEs, `docs-vitepress/assets/figures/`, `data/luts/` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Documentation, figures and other original media | `docs/`, the READMEs, `docs/assets/figures/`, `data/luts/` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Compiled city: tiles, derived data and the sky-occlusion bake | dataset `Content/tiles/`, `Content/data/`, `Content/textures/cityao.*`; `data/data/` | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) |
 | Data modules with OpenStreetMap-derived positions and outlines | the files under `sim/` whose header carries the ODbL notice (`city/cpLandData.js`, `cpFloraData.js`, `cpReliefData.js`, `cpLandmarks.js`, `cpLandmarksKit.js`, `cpBethesdaKit.js`, `w125eData.js`, `w125wData.js`, `hptSignData.js`, `hptSignSouth.js`, `hptShoreData.js`, `bryantParkData.js`, `world/vg37Data.js`) | ODbL 1.0 for the data they hold; the code around it is MIT |
 | Vehicle and prop models | dataset `Content/models/carla/`, the CARLA-derived models in `Content/models/fleet24/` | CC BY 4.0, CARLA Simulator |

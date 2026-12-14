@@ -1,5 +1,5 @@
 // MARINA KIT (2026-10-24): every marina and dock in the city by one rule, from data/data/marinas/marinas.json
-// (tools/pipeline/marinas/marina_build.py: OpenStreetMap's man_made=pier lines, ODbL; the slab audit audit_slabs.py).
+// (build/pipeline/marinas/marina_build.py: OpenStreetMap's man_made=pier lines, ODbL; the slab audit audit_slabs.py).
 //   docks     floating docks swept along their smoothed centrelines: a planked deck (Poly Haven weathered_planks, CC0) on
 //             concrete float pontoons (concrete_floor_worn_001) down into the water, a timber whaler (rough_wood) on both
 //             edges, cleats every 5 m; finger piers the same at 1.1 m; fixed piers a deck on pile bents with timber rails
@@ -212,7 +212,7 @@ function sweepLine(pts) {
 }
 
 const COL = {
-  deck: lin(0xeeeeea), deckF: lin(0xe6e6e2),   // (the planks' set is weathered grey: tools/assets/marina_tex.py)
+  deck: lin(0xeeeeea), deckF: lin(0xe6e6e2),   // (the planks' set is weathered grey: build/assets/marina_tex.py)
   float: lin(0xb9b7b0), whaler: lin(0x9a9184), pile: lin(0x5e5244), steel: lin(0x8e9399), cleat: lin(0x3a3d40),
   gangway: lin(0xc9cdd1), rail: lin(0xd2d6da), timber: lin(0x8a7660),
 };

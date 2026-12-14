@@ -1,6 +1,6 @@
 // TERRAIN INT2: Central Park's drives as continuous roads (P1 TERRAIN). The per-vertex deck lift (centralPark.js decksP1)
 // switched on at a deck's edge, so a drive over an arch tore along the edge and stepped across tile borders. Here every
-// drive (cpDrivesData.js: the compiled road lines chained, tools/cp/cp_drives.mjs) carries one profile:
+// drive (cpDrivesData.js: the compiled road lines chained, build/cp/cp_drives.mjs) carries one profile:
 //   - its stations every 2 m along the centreline take the park's measured surface there: the bridge deck where a deck
 //     line holds it (cpRelief.js cpBridgeRelief: the LiDAR's class-17 returns along the arches), else the bare earth;
 //   - the drive's height at any point is the Gaussian mean (sigma 3.5 m) of the stations within 11 m: one smooth function of

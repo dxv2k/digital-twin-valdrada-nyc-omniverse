@@ -4,7 +4,7 @@
 // stops, racks, docks, hydrants, meters, planters, tree guards, subway entrances). Notes: docs/notes/ar34-life.md.
 // `?lk=0` leaves the part out.
 //
-// PLACEMENT. lkData.js holds every surveyed piece in world metres (baked by tools/ar34/life/bake.mjs from
+// PLACEMENT. lkData.js holds every surveyed piece in world metres (baked by build/ar34/life/bake.mjs from
 // BUILD. Per tile, per 96 m cell: every piece's model (lkKit.js) is posed and merged into one mesh per material, a near
 // model and a far one; a cell draws its far model while the camera is more than LOD_R from its box. Only the large
 // pieces (canopies, cloth, the shed's deck and parapet) cast shadows.
@@ -223,7 +223,7 @@ export function build(group, ctx) {
     W.stats = stats;
   }
 }
-// the part's cost in the last drawn frame (bshot --evalfile tools/ar34/life/stats_eval.js): the meshes the view's camera drew
+// the part's cost in the last drawn frame (bshot --evalfile build/ar34/life/stats_eval.js): the meshes the view's camera drew
 // (aspect over 1.2: the square light-probe / cube passes are left out),
 // their triangles (the geometry each drew: near or far), per material key
 function stats() {

@@ -2,7 +2,7 @@
 // the Loeb Boathouse and its dock, Cleopatra's Needle, rebuilt for the near field (the owner, 2026-09-30 22:15: "stones, parts
 // of bridges, and the castle area look really low poly ... nothing flat-shaded"). Called from city/cpLandmarks.js (its old
 // builders in cpLandmarksKit.js stay as the `?cp33l=0` fallback). Everything here is built in code or baked from the project's
-// own assets; the textures are CC0 (Poly Haven, ambientCG), packed by tools/assets/lakeside_tex.mjs.
+// own assets; the textures are CC0 (Poly Haven, ambientCG), packed by build/assets/lakeside_tex.mjs.
 //
 // THE BOATS. A 4.3 m (14 ft) rowboat of 1.32 m beam: a smooth hull (a lofted shell, 40 stations x 36 points, normals from the
 // surface) in weathered dark green-grey paint on planking (Poly Haven green_rough_planks), an inner shell, ribs, floorboards,
@@ -10,7 +10,7 @@
 // horns on pads, and 2.2 m spruce oars with leather collars and spoon blades. One instanced mesh per material for the whole
 // fleet; the matrices are written once per sim step (ENV.time) with no allocation.
 //
-// THE PEOPLE. Seated photoreal people baked from the crowd's own bodies (tools/assets/lakeside_people.mjs: the CARLA 0.10
+// THE PEOPLE. Seated photoreal people baked from the crowd's own bodies (build/assets/lakeside_people.mjs: the CARLA 0.10
 // walkers, CC BY 4.0, in the crowd's seated clips with each body's solved arms), static geometry in three LODs with the
 // crowd's texture layers resolved per vertex; the page draws them with a copy of the crowd's PV2 skin / cloth / hair
 // shading on the crowd's own texture arrays (window.__CROWD). A rower's upper body (the spine up, the arms and head, by skin
@@ -303,7 +303,7 @@ function boatMats() {
 export { boatGeos as lsBoatGeos, boatMats as lsBoatMats };
 
 // ---- the people ---------------------------------------------------------------------------------------------------------
-// Types baked by tools/assets/lakeside_people.mjs into models/cp33/lakeside/people/<name>.bin (a body in an outfit in a seated
+// Types baked by build/assets/lakeside_people.mjs into models/cp33/lakeside/people/<name>.bin (a body in an outfit in a seated
 // pose, three LODs, the pivot of its hips at the origin): the rowers' hands rest together at the chest (the crowd's phone pose,
 // each walker's own solved arms), the passengers sit upright or relaxed with their hands in their laps.
 export const LS_ROWERS = ['rowM1', 'rowM2', 'rowM3', 'rowF1'];

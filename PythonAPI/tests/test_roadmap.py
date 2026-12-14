@@ -2,7 +2,7 @@
 the street names on waypoints and junctions, and the 2D map render (Map.render_2d). Skipped unless VALDRADA_TEST_PORT
 names the port of a running server (VALDRADA_TEST_HOST, default 127.0.0.1). The headless core is enough: no renderer.
 
-    node tools/core/serve.mjs --port 2490 --host 127.0.0.1 --start-lat 40.80955 --start-lon -73.95905 --seed 1 --idle-fps 0
+    node core/serve.mjs --port 2490 --host 127.0.0.1 --start-lat 40.80955 --start-lon -73.95905 --seed 1 --idle-fps 0
     VALDRADA_TEST_PORT=2490 python -m unittest discover -s PythonAPI/tests -p 'test_roadmap.py'
 
 The start is W 120th St & Amsterdam Ave. The checks that need an outside witness use what the city is: Amsterdam Avenue and

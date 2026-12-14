@@ -1,4 +1,4 @@
-// map.get_buildings: the building metadata query. Served from the shards tools/metadata/build_building_meta.py writes
+// map.get_buildings: the building metadata query. Served from the shards metadata/build_building_meta.py writes
 // (data/data/buildings_meta/: index.json and one <tile>.json per compiled tile): per compiled building (keyed
 // `<tile>:<index>`, the key segRender and the cell sidecar use) its name, PLUTO building class, land use and plain-words
 // use, BIN/BBL, address, year, floors, height, a footprint and its centroid in the API's ENU frame (x east, y north,
@@ -43,7 +43,7 @@ export const BUILDINGS_METHOD = 'map.get_buildings';
 export const MAX_PATTERN = 128;
 export const MAX_SHARDS = 256;
 export const MAX_QUERY_TILES = 64;
-const TILE_M = 512;     // the tile grid's edge in metres (tools/metadata/build_building_meta.py TILE)
+const TILE_M = 512;     // the tile grid's edge in metres (metadata/build_building_meta.py TILE)
 const KEYS = new Set(['use', 'landuse', 'bldgclass', 'name', 'address', 'text', 'id', 'ids', 'bin', 'bbl', 'tile', 'center', 'radius', 'contains', 'limit', 'footprint']);
 
 export const fail = (code, message) => Object.assign(new Error(message), { code });
@@ -118,7 +118,7 @@ const tileOrder = (a, b) => { const [ax, az] = a.split('_').map(Number), [bx, bz
 export function loadBuildingIndex(dir) {
   const file = path.join(dir, 'index.json');
   if (!fs.existsSync(file)) {
-    throw fail('no_building_metadata', `building metadata is not installed (${file} is missing): fetch it with tools/metadata/fetch_building_meta.py or build it with tools/metadata/build_building_meta.py`);
+    throw fail('no_building_metadata', `building metadata is not installed (${file} is missing): fetch it with metadata/fetch_building_meta.py or build it with metadata/build_building_meta.py`);
   }
   const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
   return { dir, version: doc.version, sources: doc.sources, fields: Object.fromEntries(doc.fields.map((k, i) => [k, i])),
@@ -129,7 +129,7 @@ export function loadBuildingIndex(dir) {
 function readShard(idx, tile) {
   const file = path.join(idx.dir, `${tile}.json`);
   if (!fs.existsSync(file)) {
-    throw fail('no_building_metadata', `building metadata for tile ${tile} is not installed (${file} is missing): fetch it with tools/metadata/fetch_building_meta.py or build it with tools/metadata/build_building_meta.py`);
+    throw fail('no_building_metadata', `building metadata for tile ${tile} is not installed (${file} is missing): fetch it with metadata/fetch_building_meta.py or build it with metadata/build_building_meta.py`);
   }
   const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
   const f = idx.fields;

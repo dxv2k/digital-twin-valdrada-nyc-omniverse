@@ -10,7 +10,7 @@
 // compiled surface of that class beside it (3-4 mm under it, run a few cm under it), with a kerb face wherever a filled
 // walk meets roadway, or a filled roadway meets a walk, and no compiled kerb stands. The ground beside the viaducts and
 // under them takes its planimetric class at grade (roadway, walk or lot). What the city's polygons leave out and the probe
-// still calls a gap takes the surface it borders most. Baked per tile by tools/ar34/ground/gf38_bake.py (from
+// still calls a gap takes the surface it borders most. Baked per tile by build/ar34/ground/gf38_bake.py (from
 // the ground as world/assemble.js has it at this point: gf38_dump.mjs) into data/data/gf38/<tile>.bin; a tile whose
 // compiled content differs from the one baked against is left as it is, with a warning (OV39, shared/overlay.js: the content
 // key, and the tile set's own overlays/gf38/ read before the copy in data/data). `?gf38=0` restores the bare ground.

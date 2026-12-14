@@ -15,7 +15,7 @@
 # connect to 127.0.0.1:$PORT: both containers use the host network.
 #
 # Starting the renderer accepts NVIDIA's Omniverse licence agreement for you (OMNI_KIT_ACCEPT_EULA=YES).
-# The same image and cache volume are used by tools/usd/omniverse/run_omniverse.py (the launcher that runs the core on the host).
+# The same image and cache volume are used by renderer/run_omniverse.py (the launcher that runs the core on the host).
 name: valdrada
 
 # The Omniverse image, defined once: `docker compose up -d` builds it when it is missing (about 13 minutes, 17.8 GB), for
@@ -23,7 +23,7 @@ name: valdrada
 x-omniverse-image: &omniverse-image
   image: valdrada-omniverse:4.5.0
   build:
-    context: tools/usd/omniverse/docker
+    context: renderer/docker
     args:
       APT_MIRROR: "${APT_MIRROR:-https://mirrors.edge.kernel.org/ubuntu}"   # the default Ubuntu mirrors are unreachable from some networks
 
@@ -31,20 +31,20 @@ services:
   core:
     build:
       context: .                              # only package.json and package-lock.json are sent (.dockerignore)
-      dockerfile: tools/core/Dockerfile
+      dockerfile: core/Dockerfile
     image: valdrada-core:node22
     network_mode: host                        # the API and the renderer's port are on 127.0.0.1:$PORT of the host
     working_dir: /workspace/valdrada
     volumes:
-      - .:/workspace/valdrada:ro              # tools/core/serve.mjs, core/, sim/ and data/ (tiles, models, textures, buildings_meta)
+      - .:/workspace/valdrada:ro              # core/serve.mjs, core/, sim/ and data/ (tiles, models, textures, buildings_meta)
     environment:
       PORT: "${PORT:-2000}"
       START_LAT: "${START_LAT:-40.80955}"     # the start position: W 120th St & Amsterdam Ave
       START_LON: "${START_LON:--73.95905}"
       SEED: "${SEED:-1}"
-    command: ["sh", "tools/core/docker-start.sh"]
+    command: ["sh", "core/docker-start.sh"]
     healthcheck:                              # passes when the core answers server.status with ready=true
-      test: ["CMD", "node", "/workspace/valdrada/tools/core/healthcheck.mjs"]
+      test: ["CMD", "node", "/workspace/valdrada/core/healthcheck.mjs"]
       interval: 3s
       timeout: 5s
       retries: 100
@@ -86,12 +86,12 @@ services:
       STREAM: "${STREAM:-0}"                  # 1: kit_host.py --stream and out/usd_full/scene_full.usda
       RENDERER_ARGS: "${RENDERER_ARGS:-}"     # more kit_host.py flags, split on spaces
     volumes:
-      - .:/workspace/valdrada:ro              # out/usd/ (the scene) and tools/usd/omniverse/valdrada_omni
+      - .:/workspace/valdrada:ro              # out/usd/ (the scene) and renderer/valdrada_omni
       - omni-cache:/opt/ov                    # shader, texture and Kit caches: the first start compiles shaders for minutes
     command: ["renderer"]
     restart: "no"
 
-  # Isaac Sim's own window on the host's X display: `bash tools/usd/omniverse/docker/run.sh` (or
+  # Isaac Sim's own window on the host's X display: `bash renderer/docker/run.sh` (or
   # `docker compose run --rm omniverse`). Not started by `docker compose up`.
   omniverse:
     <<: *omniverse-image
@@ -106,7 +106,7 @@ services:
       VALDRADA_SCENE: "${VALDRADA_SCENE:-/workspace/valdrada/out/usd/scene.usda}"
     volumes:
       - /tmp/.X11-unix:/tmp/.X11-unix
-      - .:/workspace/valdrada:ro              # the repository: out/usd/ (the scene), tools/usd/omniverse/load_scene.py
+      - .:/workspace/valdrada:ro              # the repository: out/usd/ (the scene), renderer/load_scene.py
       - omni-cache:/opt/ov
       - ${VALDRADA_KIT_DIR:-/tmp/valdrada-kit}:/tmp/valdrada-kit   # live command channel: write cmd.py here to run it in Kit
     ipc: host

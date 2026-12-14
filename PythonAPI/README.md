@@ -62,7 +62,7 @@ waiting.
 ### 0.2.0
 
 `World.tick()` now raises `SpatialTwinError("needs_renderer", ...)` when a sensor this client listens to needs outputs the
-renderer chosen for its group does not serve (a deterministic capability gap, docs-vitepress/specs/render-protocol.md 8). This is a
+renderer chosen for its group does not serve (a deterministic capability gap, docs/specs/render-protocol.md 8). This is a
 behaviour change for scripts that listened to a camera their renderer could not serve and previously received no frame
 silently (or waited):
 
@@ -94,7 +94,7 @@ print(world.get_map().get_junctions(center=here, radius=60)[0])
 ## Sensors need a renderer
 
 The core simulates and draws nothing; a renderer process (Omniverse) attaches to the same address and serves the
-cameras. Start both from a source checkout with `tools/usd/omniverse/run_omniverse.py`. Then in the script:
+cameras. Start both from a source checkout with `renderer/run_omniverse.py`. Then in the script:
 
 ```python
 client = spatialtwin.Client("127.0.0.1", 2000)
@@ -119,7 +119,7 @@ nothing is attached).
 
 | script | what it shows |
 |---|---|
-| `examples/omniverse_quickstart.py` | against the Omniverse renderer: connect, `client.wait_for_renderer()`, spawn rgb + depth + semantic cameras at one pose, save one frame of each. Start the core and renderer first with `tools/usd/omniverse/run_omniverse.py` |
+| `examples/omniverse_quickstart.py` | against the Omniverse renderer: connect, `client.wait_for_renderer()`, spawn rgb + depth + semantic cameras at one pose, save one frame of each. Start the core and renderer first with `renderer/run_omniverse.py` |
 | `examples/quickstart.py` | connect, stream the tiles in, spawn a taxi on autopilot with a chase camera, save frames |
 | `examples/intersection_120_amsterdam.py` | a scripted scenario at W 120th St & Amsterdam Ave: a taxi under direct control that stops for the light, autopilot cars with planned turns, pedestrians crossing with AI routes, a pole-mounted camera writing RGB, semantic, instance and COCO boxes, and a dashcam |
 | `examples/generate_traffic.py` | fill an area with autopilot vehicles and wandering pedestrians |

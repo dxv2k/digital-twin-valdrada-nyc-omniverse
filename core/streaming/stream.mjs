@@ -1,4 +1,4 @@
-// The streaming manager (docs/notes/tile-system.md section 6; docs-vitepress/specs/load-set.md): one module, renderer-agnostic, that
+// The streaming manager (docs/notes/tile-system.md section 6; docs/specs/load-set.md): one module, renderer-agnostic, that
 // every renderer client and the load-set writers use, so every renderer loads the identical city by construction.
 //
 // Inputs per tick: the cameras (position, vertical field of view, viewport height in pixels), the tier (screen error in
@@ -45,8 +45,8 @@ export function tierParams(t, name) {
 }
 
 // ---------------------------------------------------------------- indexes
-// the chunk index of tools/lod/build_persistent.mjs (data/data/lod16/index.json: chunks[level][i_j].b =
-// [x0, z0, x1, z1, y0, y1]) or of tools/lod/export_packages.mjs (cellcache/lod16/index.json: chunks['L<n>_i_j'].bounds =
+// the chunk index of build/lod/build_persistent.mjs (data/data/lod16/index.json: chunks[level][i_j].b =
+// [x0, z0, x1, z1, y0, y1]) or of build/lod/export_packages.mjs (cellcache/lod16/index.json: chunks['L<n>_i_j'].bounds =
 // [x0, y0, z0, x1, y1, z1]) as one list: { key 'L<n>_<i>_<j>', level, i, j, box [x0, y0, z0, x1, y1, z1], err, bytes, src }
 export function normalizeLod(index) {
   const levels = {}, chunks = [];

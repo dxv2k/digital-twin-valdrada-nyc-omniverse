@@ -1,4 +1,4 @@
-// CP32F: Central Park's trees (city/cpFlora.js), baked by tools/cp/flora_grid.py, flora_canopy.py, flora_crowns.py,
+// CP32F: Central Park's trees (city/cpFlora.js), baked by build/cp/flora_grid.py, flora_canopy.py, flora_crowns.py,
 // flora_place.py and flora_species.py (docs/notes/central-park-flora.md, docs/notes/cp-species.md). Sources: USGS NAIP
 // orthoimagery (public domain; red, green, blue, near-infrared at 0.6 m) classified into canopy and lawn, the canopy split into
 // crowns; OpenStreetMap (natural=tree, the water bodies, paths, drives, buildings and pitches, extracted 2026-09-30; (c)
@@ -3205,7 +3205,7 @@ export const CP_TRANSVERSE = [
   [13432,-6096,12694,-6515,12347,-6730,12117,-6856,11894,-6949],
   [11894,-6949,12101,-6807,12169,-6750,12290,-6636,12391,-6508,12495,-6321,12543,-6185,12572,-6016,12600,-5753,12613,-5695,12635,-5643,12692,-5558,12771,-5478,12825,-5434,13009,-5335],
 ];
-// lamps (tools/cp/flora_furn.py): world x, z in decimetres, source (0 along a path, 1 OpenStreetMap, 2 the Mall)
+// lamps (build/cp/flora_furn.py): world x, z in decimetres, source (0 along a path, 1 OpenStreetMap, 2 the Mall)
 export const CP_LAMPS = [
   -7183,17589,1,-5696,18416,1,1155,14059,1,925,14414,1,1982,13494,1,1770,13650,1,1566,13851,1,-8026,15469,1,
   -8055,15524,1,15807,-16667,1,-7054,13972,1,-6890,14124,1,-4827,11265,1,-6311,13949,1,-4970,11153,1,-7104,13825,1,

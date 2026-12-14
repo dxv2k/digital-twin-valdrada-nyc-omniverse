@@ -38,7 +38,7 @@ export function build(group, ctx) {
   }
   // the seawall's guardrail (the gangway's foot left open), on the compiled esplanade (its paved or planted sections, else
   // the tile's pad sampler). Off unless `?hptRail=1`: the compiled ground slopes to the water over its last terrain cell
-  // (y 2.0-3.5 within 8 m of the OSM edge, none at all along 38 of the 68 edge segments; tools/ar32 probe),
+  // (y 2.0-3.5 within 8 m of the OSM edge, none at all along 38 of the 68 edge segments; build/ar32 probe),
   // so the rail came out in pieces on a slope; it wants the esplanade re-kinded flat to the edge first (an apply hook).
   if (RAIL) {
     const ground = (x, z) => {

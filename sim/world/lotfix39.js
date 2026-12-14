@@ -1,5 +1,5 @@
 // LF39 (LOTFIX, docs/notes/ar34-lotfix.md; `?lf39=0` off): the ground the compiled tiles leave as an empty lot where the
-// city is built or in use, from tools/ar34/lotfix/lf39_bake.mjs (data/data/lf39/lf39.json):
+// city is built or in use, from build/ar34/lotfix/lf39_bake.mjs (data/data/lf39/lf39.json):
 //   * buildings in the current NYC Building Footprints that our footprint export lacks (53 W 53rd St and 32 more inside the
 //     trailer and shorts views), as ordinary 44-byte tile records styled by the compiler's classify() from PLUTO, so the
 //     facade shader, the roofs, the harvest (Cycles, Unreal) and the far LoD (lf39Macro) all take them like any other;

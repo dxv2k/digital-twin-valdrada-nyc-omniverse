@@ -133,7 +133,7 @@ function mallTextures() {
   return (_tex = { map, nrm });
 }
 
-export { mallTextures as _mallTextures };   // (tools/cp/mall_probe.mjs bakes it in node)
+export { mallTextures as _mallTextures };   // (build/cp/mall_probe.mjs bakes it in node)
 let _mat = null;
 function mallMat() {
   if (_mat) return _mat;

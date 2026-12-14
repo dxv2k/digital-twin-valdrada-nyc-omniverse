@@ -2,7 +2,7 @@
 // Drive's viaduct round 125th-129th St. Called by city/w125e.js (its apply() and build() hooks); flag `?rfk34=0` (the AR32
 // pieces of w125e.js come back). Notes: docs/notes/ar34-bridges.md.
 //
-// THE RAMPS (city/rfkData.js, written by tools/ar34/bridges/rfk_data.mjs from the CSCL centrelines): each elevated
+// THE RAMPS (city/rfkData.js, written by build/ar34/bridges/rfk_data.mjs from the CSCL centrelines): each elevated
 // roadway a smoothed alignment (curvature continuous) with a solved profile (vertical curves, the crossings' clearances), drawn
 // as a deck: asphalt with its lane lines, a 0.25 m slab, steel plate girders, New Jersey safety-shape parapets (0.81 m), light
 // poles, scuppers; concrete piers about every 27 m where the ground under is not a street; where the deck is under 3 m over
@@ -126,7 +126,7 @@ export function apply(tile, ox, oz) {
     }
     if (cut) { tile.S[name] = Float32Array.from(out); nt += cut; }
   }
-  // the compiled shoreline walls that stand in open water (tools/pipeline/compile.mjs "shoreline bulkheads": a face 3.4 m off
+  // the compiled shoreline walls that stand in open water (build/pipeline/compile.mjs "shoreline bulkheads": a face 3.4 m off
   // the land polygon's ring, but the tiles' 16 m terrain grid draws the coast up to ~12 m from that ring, so along the Harlem
   // River's shores stretches of wall stood free in the water with water behind them): a face with water 4 m and 7 m to both
   // sides goes, with its cap and skirt; the coast there is the terrain's (the finer grid is recompile item 7)

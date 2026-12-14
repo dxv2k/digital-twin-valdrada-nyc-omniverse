@@ -5,7 +5,7 @@
     world = client.get_world()
 
 Frames: ENU metres (x east, y north, z up) from 40.7831 N, 73.9712 W; Rotation(pitch, yaw, roll) in degrees with yaw
-counter-clockwise from east. Attachments: x forward, y left, z up. See docs-vitepress/reference/python-api/ for the full reference.
+counter-clockwise from east. Attachments: x forward, y left, z up. See docs/reference/python-api/ for the full reference.
 """
 __version__ = "0.3.0"
 

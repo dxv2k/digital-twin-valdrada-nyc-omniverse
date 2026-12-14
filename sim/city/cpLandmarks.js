@@ -127,7 +127,7 @@ function bowBuild(group, ctx) {
 }
 
 // ---- the rowboats on the Lake -------------------------------------------------------------------------------------
-// Courses from tools/cp/lm_boats.mjs over the Lake's OpenStreetMap outline (relation 7895705; OpenStreetMap contributors,
+// Courses from build/cp/lm_boats.mjs over the Lake's OpenStreetMap outline (relation 7895705; OpenStreetMap contributors,
 // ODbL): [cx, cz, a, b, psi, dir, v (m/s), phase], a 0 for a boat drifting with its oars shipped. Built with Bow Bridge's
 // tile, which holds most of the Lake.
 const COURSES = [[-68.66, 607.75, 20.39, 10.19, 0.48, 1, 0.7, 1.85], [-110.13, 727.13, 15.14, 8.17, 0.61, -1, 0.57, 2.3],
@@ -397,7 +397,7 @@ function balcBuild(group, ctx) {
 }
 
 // ---- the stone arches ---------------------------------------------------------------------------------------------
-// tools/cp/lm_arches.mjs over the OSM man_made=bridge outlines (OpenStreetMap contributors, ODbL): [way, name, material,
+// build/cp/lm_arches.mjs over the OSM man_made=bridge outlines (OpenStreetMap contributors, ODbL): [way, name, material,
 // cx, cz, ax, az (the upper way), u0, u1, w0, w1]. Built only where the lead's deck hold (cpRelief.js cpBridgeRelief) keeps
 // the way 2 m or more over the ground; the deck there is the flat compile's asphalt (3.38) plus that relief.
 const ARCHES = [[385446613, 'Greyshot Arch', '', -729.43, 1539.75, -0.33, 0.94, -11.02, 9.26, -8.63, 11.2],
@@ -454,7 +454,7 @@ function needleBuild(group, ctx) {
   console.log(`[cp32m] Cleopatra's Needle built on the knoll at ${G.toFixed(2)}, its tip at ${r.top.toFixed(2)}: ${r.out.map(([n, t]) => `${n} ${t}`).join(', ')}`);
 }
 
-// the compiled footprints this part builds itself: [x, z] centroids (tools/cp/lm_bldgs.mjs), 4 m tolerance
+// the compiled footprints this part builds itself: [x, z] centroids (build/cp/lm_bldgs.mjs), 4 m tolerance
 const SKIP = [[210.3, 861.4],    // the Loeb Boathouse (OSM relation 3698871, 7.3 m)
   [186.9, 412.6],                // Belvedere Castle (OSM way 278363023, 7.8 m)
   [15.6, 1158.3],                // the Naumburg Bandshell (OSM way 265347581, 12.8 m)
@@ -580,6 +580,6 @@ export function promenades() {
   return out;
 }
 // ==== R1D (CORE, docs/notes/arch-r1-d.md): the Lake's boat courses and water level, shared with the headless core
-// (tools/core/tracks_to_boats.mjs builds the fleet with lsBuildFleet from these, as boatsBuild does)
+// (core/tracks_to_boats.mjs builds the fleet with lsBuildFleet from these, as boatsBuild does)
 export const R1D_LAKE = { COURSES, waterY };
 // ==== R1D end

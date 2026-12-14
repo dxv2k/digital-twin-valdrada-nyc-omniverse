@@ -1,5 +1,5 @@
 // The API's TCP half for a core process: the framing and routing of the wire protocol, with no page.
-// Clients speak docs-vitepress/reference/wire-protocol.md:
+// Clients speak docs/reference/wire-protocol.md:
 //
 //   [u32 big-endian length N][u8 kind][N-1 payload bytes]      kind 1 = JSON (UTF-8), kind 2 = binary blob
 //
@@ -62,7 +62,7 @@ export function startServer({ port = 2000, host = '127.0.0.1', log = () => {}, v
       return out;
     };
     const head = () => { if (chunks[0].length < 5) { const b = take(have >= 5 ? 5 : have); chunks.unshift(b); have += b.length; } return chunks[0]; };
-    // a request with `blobs: n` (a renderer client's render.result, docs-vitepress/specs/render-protocol.md) is handled once its n
+    // a request with `blobs: n` (a renderer client's render.result, docs/specs/render-protocol.md) is handled once its n
     // binary frames have arrived; they reach the session as msg._blobs
     let open = null;
     sock.on('data', (chunk) => {

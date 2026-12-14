@@ -52,11 +52,11 @@ for (const m of [GRANITE, STONE, BRONZE, ALMABRONZE, MARBLE, DARKMETAL, GREENPOS
 // AM30 (owner 2026-09-28: "Columbia University athena statue is extremely barebones as well and blocky I'd like a more
 // realistic reconstruction"): Alma Mater from M. K. Turkcan's photogrammetry scan of the monument (CC BY 4.0,
 // https://doi.org/10.5281/zenodo.10312053), cut to the bronze, its throne and the stone die, moved into her frame and
-// simplified by tools/assets/alma_mater.mjs (61k triangles, the capture's photo texture). The capture is metric (its
+// simplified by build/assets/alma_mater.mjs (61k triangles, the capture's photo texture). The capture is metric (its
 // throne is 1.68 m wide against the 1.7 m published); its underside stood on uneven steps, so it is cut level and seated
 // on a granite plinth. The faceted model stays until the scan has loaded. `?am30=0` restores it.
 // AL31 (owner 2026-09-29: "slightly tilted towards back and has an unnecessary square raise around it"): the capture's
-// up was 5.6 deg off the vertical (tools/assets/alma_tilt.mjs, from her base's treads and risers), which is also what
+// up was 5.6 deg off the vertical (build/assets/alma_tilt.mjs, from her base's treads and risers), which is also what
 // made its underside look uneven; the scan is now levelled and cut where its base meets the landing, and stands on the
 // landing on its own stepped pedestal, without the plinth or the faceted model's apron slab.
 // AL32 (owner 2026-09-29: "still leaned the wrong way. You might need to prop up the base"): AL31 turned the scan the

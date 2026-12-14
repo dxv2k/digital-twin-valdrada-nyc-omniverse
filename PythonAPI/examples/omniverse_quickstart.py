@@ -2,7 +2,7 @@
 
 First start the core and the Omniverse renderer with ONE command (from the Valdrada checkout; the first start takes ~10-13 min):
 
-    tools/usd/omniverse/run_omniverse.py             # prints the address this script uses, e.g. 127.0.0.1:2000
+    renderer/run_omniverse.py             # prints the address this script uses, e.g. 127.0.0.1:2000
 
 Then run it from anywhere (the script finds the package in its own checkout; `uv run --with-editable "$REPO/PythonAPI"` gives
 the same package to a script of your own):

@@ -1,6 +1,6 @@
 // AR32C measured facts for 125th Street's middle segment (docs/notes/area-w125c.md). World metres (x east, z south).
-// Frontages are read off the compiled footprints (tools/probe_buildings.mjs, the tiles of 2026-09-30); the
-// sidewalk and roadway widths off the compiled ground (tools/ar32/w125c_probe.mjs, a line at bearing 209 deg).
+// Frontages are read off the compiled footprints (build/probe_buildings.mjs, the tiles of 2026-09-30); the
+// sidewalk and roadway widths off the compiled ground (build/ar32/w125c_probe.mjs, a line at bearing 209 deg).
 
 // The Apollo Theater, 253 W 125th St (compiled footprint #281 in tile 3_-6, landmark -8, h 20.0 m, pavement 3.52): the
 // lobby building's 125th Street frontage, west end to east end, facing 209 deg. The north sidewalk is 5.75 m from the
@@ -28,7 +28,7 @@ export const FACADE = {
 // to the east (bearing 119 deg), b across it to the south (b = 0 the north building line, the north kerb at 5.75, the
 // south kerb at 24.0, the south building line at 30.5; the Apollo's line probe). Frederick Douglass Blvd crosses the north
 // sidewalk at t -101..-83, Adam Clayton Powell Jr Blvd at t 168..199 (a grass median at 182-186), both from the line
-// probe at b = 3 (tools/ar32/w125c_probe.mjs). Everything here stays west of t 280 (Lenox Avenue's west kerb is at t 447,
+// probe at b = 3 (build/ar32/w125c_probe.mjs). Everything here stays west of t 280 (Lenox Avenue's west kerb is at t 447,
 // so the lenoxRef view's 40 m margin begins at t 407).
 export const STREET = { o: [1775.45, -2978.2], u: [0.8746, 0.4848], n: [-0.4848, 0.8746] };
 

@@ -37,7 +37,7 @@ const BODIES = WATER.map((w) => {
   return { ...w, outer, holes, box: [x0, z0, x1, z1], wmax, sdf: null, surf: null, mat: null, probe: null };
 });
 const BY_KEY = new Map(BODIES.map((b) => [b.k, b]));
-// the 3DEP level of each body (NAVD88 m; tools/cp/land_levels.mjs): the mode of the park elevation samples > 10 m inside
+// the 3DEP level of each body (NAVD88 m; build/cp/land_levels.mjs): the mode of the park elevation samples > 10 m inside
 export const CP_WATER_DEM = Object.fromEntries(BODIES.filter((b) => b.dem != null).map((b) => [b.k, b.dem]));
 
 const lawnY = (x, z) => CP_DATUM + cpRelief(x, z);

@@ -18,7 +18,7 @@ import { cpPoolWaterMat } from './cpWaterMat.js';
 const CPFW = !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('cpfw') === '0');
 // CP33 (owner 2026-09-30 22:15: "for Central Park, stones, parts of bridges, and the castle area look really low poly ...
 // update all details and objects so that nothing looks flat low poly"): the Angel of the Waters from a photogrammetry
-// scan (models/cp33/bethesda/angel.glb, tools/cp33/bethesda/angel.mjs) in a patinated bronze, every bronze and stone
+// scan (models/cp33/bethesda/angel.glb, build/cp33/bethesda/angel.mjs) in a patinated bronze, every bronze and stone
 // part smooth-shaded, the fountain's tiers in their own stones (a dark granite base and frieze, eight pink-red granite
 // columns with bronze capitals and bases, an octagonal pink-tan lower basin with a bronze rim), the lower veil as eight
 // streams off the basin's corners and the upper one broken into drops, the bronze rock, the drive over the Arcade in
@@ -177,7 +177,7 @@ function patinaBronze(o) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.paBase = { value: base }; sh.uniforms.paVerd = { value: verd }; sh.uniforms.paAmt = { value: o.amt ?? 0.55 };
     // o.attr: the cavity map is a per-vertex attribute 'cavity' (the cherubs: a scan without a texture, its photo shading baked
-    // into the vertices by tools/cp33/bethesda/cherub.mjs)
+    // into the vertices by build/cp33/bethesda/cherub.mjs)
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPaW; varying vec3 vPaN;' + (o.attr ? '\nattribute float cavity; varying float vPaC;' : ''))
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvPaW = (modelMatrix * vec4(transformed, 1.0)).xyz; vPaN = normalize(mat3(modelMatrix) * objectNormal);' + (o.attr ? '\nvPaC = cavity;' : ''));
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
@@ -204,7 +204,7 @@ function patinaBronze(o) {
   m.customProgramCacheKey = () => 'cp33patina' + (o.cav ? 'C' : '') + (o.attr ? 'A' : '');
   return LT(m);
 }
-// CP33 the scanned cherubs (tools/cp33/bethesda/cherub.mjs: noe-3d.at's "Putto auf Fisch", CC0): two hands (A and B, mirror
+// CP33 the scanned cherubs (build/cp33/bethesda/cherub.mjs: noe-3d.at's "Putto auf Fisch", CC0): two hands (A and B, mirror
 // images) in three LODs each (70k, 12k and 2.5k triangles), the photo shading in a per-vertex 'cavity' attribute
 let _cherubScan = null;
 export const cherubScan = () => _cherubScan || (_cherubScan = (async () => {
@@ -268,7 +268,7 @@ function settsMat() {
   _setts = LT(new THREE.MeshStandardMaterial({ map, normalMap: nrm, normalScale: new THREE.Vector2(1.2, 1.2), roughness: 0.86, metalness: 0 }));
   return _setts;
 }
-// CP33 the scanned angel (tools/cp33/bethesda/angel.mjs: noe-3d.at's "Engel", CC BY 4.0), its three LODs, loaded once
+// CP33 the scanned angel (build/cp33/bethesda/angel.mjs: noe-3d.at's "Engel", CC BY 4.0), its three LODs, loaded once
 let _angelScan = null;
 export const angelScan = () => _angelScan || (_angelScan = (async () => {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');

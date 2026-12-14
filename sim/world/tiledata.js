@@ -61,7 +61,7 @@ function applyReadOverride(b, o) {
   if (o.height) b.height = o.height;   // TW: a compiled height the live footprints correct (30 Rockefeller Plaza)
   if (o.drop) b.drop = true;           // BP69: a record that is no building (a canopy the gap-fill drew as a solid block)
 }
-// Binary tile parser (matches tools/pipeline/binio.mjs writer)
+// Binary tile parser (matches build/pipeline/binio.mjs writer)
 export function parseTile(buf) {
   const dv = new DataView(buf);
   const magic = dv.getUint32(0, true);

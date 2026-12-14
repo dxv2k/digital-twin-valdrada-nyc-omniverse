@@ -8,7 +8,7 @@
 //     touched, and a tile whose content did change is refused with a warning (never silently);
 //   * overlays travel with their tile set: the compile bakes them into <tiles>/overlays/ (compile.mjs, the overlays step),
 //     and the page reads <tiles>/overlays/<name> first and the copy in data/data second.
-// tools/pipeline/overlaygate.mjs checks a set's overlays against its tiles (the compile runs it; a swap should too).
+// build/pipeline/overlaygate.mjs checks a set's overlays against its tiles (the compile runs it; a swap should too).
 
 // the tile set the page draws (world/streamer.js: `?tiles=` or tiles/); the headless core sets globalThis.VALDRADA_TILES_BASE
 export function tilesBase() {
@@ -73,5 +73,5 @@ export function warnStale(name, key, e, ckey) {
   _warned.add(w);
   if (typeof window !== 'undefined') { const W = (window.__overlayStale = window.__overlayStale || {}); (W[name] = W[name] || []).push(key); }
   console.warn(`[${name}] tile ${key}: its compiled content is not the one this overlay was baked against (${e.ckey ? `key ${e.ckey}, tile ${ckey}` : `${e.bytes} bytes`}); `
-    + `not applied. Re-bake (tools/pipeline/overlaygate.mjs lists the stale tiles).`);
+    + `not applied. Re-bake (build/pipeline/overlaygate.mjs lists the stale tiles).`);
 }

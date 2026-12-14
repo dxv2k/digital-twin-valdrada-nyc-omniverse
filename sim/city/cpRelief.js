@@ -7,7 +7,7 @@
 //   cpRelief(x, z): metres to add to the flat datum at world (x, z) (0 outside the park)
 //   cpDem(x, z): the 3DEP ground itself (NAVD88 metres), for levels quoted from surveys
 //   cpDemToWorld(h, x, z): a 3DEP level (a lake's surface, a terrace) as a world y at (x, z)
-// The grid is baked by tools/cp/relief_bake.py into cpReliefData.js (14 m, int16 cm); city/centralPark.js
+// The grid is baked by build/cp/relief_bake.py into cpReliefData.js (14 m, int16 cm); city/centralPark.js
 // re-heights the park's ground sections, terrain grid and road lines with it before any part's apply() runs.
 // `?cp32r=0` keeps the park flat (cpRelief returns 0 everywhere).
 import { CP_RELIEF } from './cpReliefData.js';

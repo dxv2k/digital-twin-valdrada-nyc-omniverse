@@ -685,7 +685,7 @@ export function haBpWarp(y0) {
 // (Into the compile: a section piece tagged with its cut road or street bridge takes the structure's level instead of the
 // relief; the profiles stay data.)
 const CUT_NEAR = 0.7, BR_WIN = 60, BR_SIDE = 5;
-const CPD_NAME = /( DR$|^CENTRAL PARK (ENTRANCE|EXIT|EN |GREAT HL|LENOX AVE ACCESS)|^102 STREET CROSSING$)/;   // (as tools/cp/cp_drives.mjs)
+const CPD_NAME = /( DR$|^CENTRAL PARK (ENTRANCE|EXIT|EN |GREAT HL|LENOX AVE ACCESS)|^102 STREET CROSSING$)/;   // (as build/cp/cp_drives.mjs)
 // (a street bridge carries its street: the carriageway, kerbs, walks and paint; a lawn or a park path in its rectangle is
 // ground beside it)
 const BR_KINDS = new Set(['asphalt', 'sidewalk', 'curb', 'paintW', 'paintY', 'gutter', 'busred', 'brick', 'plaza', 'warn', 'warnIron']);
