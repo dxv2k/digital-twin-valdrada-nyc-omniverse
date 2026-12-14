@@ -25,6 +25,8 @@ data/tiles_*/
 data/tiles_*
 data/models/
 data/textures/
+# the manifest `./fetch core` leaves beside them
+data/MANIFEST.json
 # The measured ground of the five boroughs (?terrain=p1, ?hhp=1): the page data, in the dataset's Content/data/
 data/data/terrain_p1/
 data/data/terrain_p1a/
@@ -61,7 +63,7 @@ out/
 
 # ---------------------------------------------------------------- building metadata shards (300 MB for the city)
 # The 24 Harlem block shards and index.json (2.5 MB) are tracked; the other 3,508 are fetched
-# (metadata/fetch_building_meta.py) or built (metadata/build_building_meta.py); see docs/data/building-metadata.md
+# (./fetch buildings) or built (metadata/build_building_meta.py); see docs/data/building-metadata.md
 data/data/buildings_meta/*
 !data/data/buildings_meta/index.json
 !data/data/buildings_meta/0_-7.json

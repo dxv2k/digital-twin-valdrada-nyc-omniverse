@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""Download the building-metadata shards of the whole city from the public Hugging Face dataset repo and install them.
+"""Download the building-metadata shards of the whole city from the public Hugging Face dataset and install them.
 
-    uv run --with huggingface_hub python metadata/fetch_building_meta.py      # no account or token needed
-    python3 metadata/fetch_building_meta.py --tiles block --revision v1
-    python3 metadata/fetch_building_meta.py --check [--deep]                  # verify the installed shards, no install
+    ./fetch buildings                                 # all 3,532 tiles: 86 MB download, 295 MB installed
+    ./fetch buildings --tiles block                   # only the 24 Harlem block tiles
+    ./fetch buildings --check [--deep]                # verify the installed shards, no install
+    uv run --with huggingface_hub python metadata/fetch_building_meta.py --revision v1
 
-Counterpart of export/fetch_usd.py (its download and report code, its manifest verification). Installs into
-`data/data/buildings_meta/` (`--dest`): `index.json` and one `<tile>.json` per tile, 3,532 shards, about 300 MB.
-The repo holds one `cells/<cx>_<cz>.tar.gz` per 2,048 m cell group; they are downloaded into the stage folder
-`out/cache/building_meta_hf/` (resumable), verified against `MANIFEST.json`, and extracted. `--tiles` names tile keys
-(comma-separated) or `block`: only the archives that hold them are downloaded, and every shard in those archives is
-installed. The 24 Harlem block shards are in git already; this is for the rest of the city. `--check` compares the
-installed shards of `--tiles` (default all) with the manifest's per-shard sizes (`--deep`: sha256).
+Counterpart of export/fetch_usd.py (its download and report code, its manifest verification); the dataset folder is
+`building-meta/` of `visionq-anon-2026/valdrada-nyc`. Installs into `data/data/buildings_meta/` (`--dest`): `index.json` and
+one `<tile>.json` per tile, 3,532 shards, about 300 MB. The folder holds one `cells/<cx>_<cz>.tar.gz` per 2,048 m cell
+group; they are downloaded into the stage folder `out/cache/building_meta_hf/` (resumable), verified against
+`MANIFEST.json`, and extracted. `--tiles` names tile keys (comma-separated) or `block`: only the archives that hold them
+are downloaded, and every shard in those archives is installed. The 24 Harlem block shards are in git already; this is for
+the rest of the city. `--check` compares the installed shards of `--tiles` (default all) with the manifest's per-shard
+sizes (`--deep`: sha256).
 
 Anonymous download works; a token (HF_TOKEN or `hf auth login`) only raises rate limits, and there is no token argument.
 Without these shards a tile's building queries fail with `no_building_metadata`; the other build route is
@@ -26,7 +28,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "export"))
 import building_meta_pack as bp  # noqa: E402
-import fetch_usd as fu  # noqa: E402  (hub_download, report: the USD fetcher's)
+import fetch_usd as fu  # noqa: E402  (hub_download_files, report: the USD fetcher's)
 
 um = bp.um
 DEFAULT_STAGE = bp.REPO_ROOT / "out" / "cache" / "building_meta_hf"
@@ -40,7 +42,7 @@ def wanted_tiles(spec: str | None) -> list[str] | None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--repo", default=bp.DEFAULT_REPO, help=f"dataset repo id (default {bp.DEFAULT_REPO})")
+    ap.add_argument("--repo", default=um.REPO, help=f"dataset repo id (default {um.REPO})")
     ap.add_argument("--revision", help="branch, tag or commit to fetch (default main)")
     ap.add_argument("--dest", type=Path, default=bp.DEFAULT_DIR, help="shard folder to install into (default data/data/buildings_meta)")
     ap.add_argument("--stage", type=Path, default=DEFAULT_STAGE, help="download folder for the archives (default out/cache/building_meta_hf)")
@@ -50,16 +52,22 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     dest, stage, tiles = args.dest.resolve(), args.stage.resolve(), wanted_tiles(args.tiles)
 
-    print(f"fetching MANIFEST.json from {args.repo}" + (f"@{args.revision}" if args.revision else ""), flush=True)
-    fu.hub_download(args.repo, args.revision, stage, [um.MANIFEST_NAME])
+    sizes: dict[str, int] = {}
+
+    def fetch(paths: list[str]) -> None:
+        fu.hub_download_files(args.repo, args.revision, stage, paths, sizes, um.META_PREFIX)
+
+    print(f"fetching {um.META_PREFIX}/MANIFEST.json from {args.repo}" + (f"@{args.revision}" if args.revision else ""), flush=True)
+    fetch([um.MANIFEST_NAME])
     try:
-        manifest = um.load_manifest(stage)
+        manifest = um.load_manifest(stage, um.META_PREFIX)
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    if manifest.get("kind") != "building-meta" or "shards" not in manifest:
-        print(f"error: {args.repo} is not a building-metadata dataset (no kind/shards in its manifest)", file=sys.stderr)
+    if manifest.get("kind") != um.META_PREFIX or "shards" not in manifest:
+        print(f"error: {args.repo}/{um.META_PREFIX} is not a building-metadata folder (no kind/shards in its manifest)", file=sys.stderr)
         return 2
+    sizes.update({e["path"]: e["size"] for e in manifest["files"]})
     shards = {s["path"]: s for s in manifest["shards"]}
     if tiles is not None:
         unknown = [t for t in tiles if f"{t}.json" not in shards]
@@ -76,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
     archives = bp.cells_for(manifest, tiles)
     entries = [f for f in manifest["files"] if f["path"] in set(archives) | {bp.INDEX}]
     print(f"downloading {len(entries)} files, {um.human(sum(e['size'] for e in entries))} into {stage} (resumable) ...", flush=True)
-    fu.hub_download(args.repo, args.revision, stage, [bp.INDEX, *archives])
+    fetch([bp.INDEX, *archives])
     res = um.verify(stage, entries, deep=args.deep)
     res["extra"] = []
     if not fu.report(res, "download", args.deep):

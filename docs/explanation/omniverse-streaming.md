@@ -114,16 +114,15 @@ and the 1,000-tick leak probe M8: RSS +0.86 %, GPU +1.29 % against +1 % and +1.5
 
 ## How to run it
 
-You need the complete whole-city export, the compiled tiles for the core (`data/tiles`, 3.1 GB, step 2 of
-[Build from source](/how-to/build-from-source#_2-download-the-city-banks)), the city-wide building metadata, and the
-renderer image from [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer).
+You need the complete whole-city export, the compiled tiles for the core (`./fetch core`: `data/tiles`, `data/models` and
+`data/textures`, 4.84 GB, step 2 of [Build from source](/how-to/build-from-source#_2-download-the-city-banks)), the city-wide
+building metadata, and the renderer image from [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer).
 
 ```bash
-hf download mehmetkeremturkcan/valdrada --repo-type dataset --revision v0.7.1 --include "Content/tiles/*" --local-dir .cache/hf
-mv .cache/hf/Content/tiles data/                                                   # the core's compiled tiles, 3.1 GB
-uv run --with huggingface_hub python export/fetch_usd.py --set full          # 10.1 GB, resumable
-python3 export/fetch_usd.py --set full --check                                # sizes and counts
-uv run --with huggingface_hub python metadata/fetch_building_meta.py       # 3,532 building shards
+./fetch core                        # the core's tiles, models and textures, 4.84 GB, resumable
+./fetch city                        # the whole-city export, 10.1 GB, resumable
+./fetch city --check                # sizes and counts
+./fetch buildings                   # 3,532 building shards
 python3 renderer/run_omniverse.py --stream --start-lat 40.758 --start-lon -73.9855
 ```
 

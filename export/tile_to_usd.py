@@ -2116,7 +2116,7 @@ def main(argv=None):
     meta = BUILDING_META if a.building_meta is None else a.building_meta
     if meta and os.path.isfile(os.path.join(meta, "index.json")) and not os.path.isfile(os.path.join(meta, a.tile + ".json")):
         print(f"note: building metadata for tile {a.tile} is not installed ({meta}): its buildings get no valdrada:* identity; "
-              "fetch it with metadata/fetch_building_meta.py or build it with metadata/build_building_meta.py",
+              "fetch it with ./fetch buildings or build it with metadata/build_building_meta.py",
               file=sys.stderr)
     st = build(tile_path, a.out, a.tile, tex_dir=a.textures, tex_src=a.texture_src,
                furniture=not a.no_furniture, building_meta=a.building_meta)

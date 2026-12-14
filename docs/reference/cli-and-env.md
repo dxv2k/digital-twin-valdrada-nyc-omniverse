@@ -6,7 +6,7 @@ kind: reference
 # Command lines and environment
 
 Each program in a Valdrada run parses its own flags and reads its own environment variables. This page lists them: the
-launcher `renderer/run_omniverse.py`, the core `core/serve.mjs`, the Omniverse renderer
+dataset downloader `./fetch`, the launcher `renderer/run_omniverse.py`, the core `core/serve.mjs`, the Omniverse renderer
 `valdrada_omni/kit_host.py`, the check scripts that start the two, the container entrypoints, and the variables the core
 and renderer modules read. Defaults are the values in the source. Flags after `--` go to `kit_host.py` on the launcher
 and on the checks that accept them.
@@ -34,6 +34,40 @@ Two prefixes that differ by one letter are in use, and they are not aliases:
 | `VALDRADA_` (with R) | The core modules (`core/`, `sim/`), the tools and the container scripts (`entrypoint.sh`, `run.sh`, `docker-compose.yml`) | `VALDRADA_TILES`, `VALDRADA_RENDER_RADIUS`, `VALDRADA_SCENE`, `VALDRADA_SKY`, `VALDRADA_CMD`, `VALDRADA_KIT_DIR`, `VALDRADA_HOME` |
 
 `VALDADA_SCENE` and `VALDRADA_SCENE` are two different variables: the first is read by `kit_host.py`, the second by the GUI entrypoint and the viewing service.
+
+## Dataset downloader — `./fetch`
+
+`./fetch` (a shell script at the repository root) downloads one folder of the public dataset `visionq-anon-2026/valdrada-nyc` and verifies it
+against that folder's `MANIFEST.json`. It runs the tool in the table under `uv run --with huggingface_hub` (or `python3` when `uv` is not
+installed). Flags after the name go to the tool; downloads are resumable, anonymous (an optional `HF_TOKEN` only raises rate limits),
+and end with `N/N files, ... bytes: OK`.
+
+```mermaid
+flowchart LR
+  F["./fetch"] -->|"core"| A["core/fetch_data.py<br/>data/tiles, models, textures"]
+  F -->|"scene"| B["export/fetch_usd.py<br/>out/usd/"]
+  F -->|"city"| C["export/fetch_usd.py --set full<br/>out/usd_full/"]
+  F -->|"buildings"| D["metadata/fetch_building_meta.py<br/>data/data/buildings_meta/"]
+  F -->|"all"| E["the four, one after the other"]
+```
+
+| Command | Tool | Folder of the dataset | Into | Size |
+|---|---|---|---|---|
+| `./fetch core` | `core/fetch_data.py` | `core-data/` | `data/tiles`, `data/models`, `data/textures`, and `data/MANIFEST.json` | 4,980 files, 4.84 GB |
+| `./fetch scene` | `export/fetch_usd.py` | `usd-block/` | `out/usd/` | 1,732 files, 1.49 GB |
+| `./fetch city` | `export/fetch_usd.py --set full` | `usd-city/` | `out/usd_full/` | 31,068 files, 10.1 GB |
+| `./fetch buildings` | `metadata/fetch_building_meta.py` | `building-meta/` | `data/data/buildings_meta/` | 275 files, 86 MB (3,532 shards, 295 MB installed) |
+| `./fetch all` | the four above, no flags | all | all | about 17 GB |
+
+| Flag | Tools | Meaning |
+|---|---|---|
+| `--check`, `--deep` | all | verify what is on disk against the manifest without downloading (`--deep`: sha256 of every file) |
+| `--revision TAG` | all | a tag, branch or commit of the dataset (default `main`) |
+| `--dest DIR` | all | another target folder (for `buildings`, also `--stage DIR` for the downloaded archives) |
+| `--repo ID` | all | another dataset repo with the same folders |
+| `--only a,b` | `core` (`tiles`, `models`, `textures`), `scene` and `city` (top-level folders such as `city,far`) | fetch a subset |
+| `--district NAME[,NAME]`, `--night`, `--list-districts` | `city` | one or more of the 149 districts, with the night stage, or the list |
+| `--tiles block` or `--tiles=KEY,KEY` | `buildings` | only the archives that hold those tiles (`block` is the 24 Harlem tiles) |
 
 ## Core + Omniverse launcher — `renderer/run_omniverse.py`
 

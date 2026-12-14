@@ -118,7 +118,7 @@ const tileOrder = (a, b) => { const [ax, az] = a.split('_').map(Number), [bx, bz
 export function loadBuildingIndex(dir) {
   const file = path.join(dir, 'index.json');
   if (!fs.existsSync(file)) {
-    throw fail('no_building_metadata', `building metadata is not installed (${file} is missing): fetch it with metadata/fetch_building_meta.py or build it with metadata/build_building_meta.py`);
+    throw fail('no_building_metadata', `building metadata is not installed (${file} is missing): fetch it with ./fetch buildings or build it with metadata/build_building_meta.py`);
   }
   const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
   return { dir, version: doc.version, sources: doc.sources, fields: Object.fromEntries(doc.fields.map((k, i) => [k, i])),
@@ -129,7 +129,7 @@ export function loadBuildingIndex(dir) {
 function readShard(idx, tile) {
   const file = path.join(idx.dir, `${tile}.json`);
   if (!fs.existsSync(file)) {
-    throw fail('no_building_metadata', `building metadata for tile ${tile} is not installed (${file} is missing): fetch it with metadata/fetch_building_meta.py or build it with metadata/build_building_meta.py`);
+    throw fail('no_building_metadata', `building metadata for tile ${tile} is not installed (${file} is missing): fetch it with ./fetch buildings or build it with metadata/build_building_meta.py`);
   }
   const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
   const f = idx.fields;

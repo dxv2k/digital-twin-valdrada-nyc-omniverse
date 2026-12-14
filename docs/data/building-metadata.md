@@ -377,20 +377,20 @@ draws the Riverside massing on the Interchurch Center and leaves the church as c
 ## Get the whole city
 
 The repository carries `index.json` and the 24 block shards (2.2 MB). The other 3,508 shards are published as the
-Hugging Face dataset [`visionq-anon-2026/valdrada-nyc-building-meta`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-building-meta),
+folder `building-meta/` of the Hugging Face dataset [`visionq-anon-2026/valdrada-nyc`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc),
 one `cells/<cx>_<cz>.tar.gz` per 2,048 m cell group plus a `MANIFEST.json` with the size and sha256 of every archive and
 shard:
 
 ```bash
-uv run --with huggingface_hub python tools/metadata/fetch_building_meta.py                # every tile
-uv run --with huggingface_hub python tools/metadata/fetch_building_meta.py --tiles=-3_7   # the archive that holds one tile
-python3 tools/metadata/fetch_building_meta.py --check [--deep]                            # verify what is installed
+./fetch buildings                  # every tile: 86 MB download, 295 MB installed
+./fetch buildings --tiles=-3_7     # the archive that holds one tile
+./fetch buildings --check [--deep] # verify what is installed
 ```
 
 The download is resumable (staged in `out/cache/building_meta_hf/`), checked against the manifest, then extracted into
 `data/data/buildings_meta/`. `--tiles` takes tile keys or `block` and installs every shard of the archives that hold
-them; the tile key after `--tiles` needs `=`, because it starts with `-`. `tools/metadata/push_building_meta.py` packs
-and uploads the folder.
+them; the tile key after `--tiles` needs `=`, because it starts with `-`. `export/push_dataset.py` packs
+and uploads the folder (`metadata/building_meta_pack.py` is the format).
 
 A query fails with `no_building_metadata` when it names a tile without an installed shard (`tile`, `id`/`ids`, or the
 tile that holds a `center` or `contains` point); the message carries the fetch command. Any other tile the query would

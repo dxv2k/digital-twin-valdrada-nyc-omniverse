@@ -218,7 +218,7 @@ Labels are class-only (`--label-policy class`): one carrier per class per tile, 
 
 The run is resumable: rerun the same command and finished tiles are skipped. Failing tiles are listed at the end and the run continues. Selection flags: `--only <tile keys>`, `--bbox S,W,N,E`, `--limit N`, `--pilot N`, `--no-far`, `--far-only`, `--force`, `--stages-only`.
 
-The result is published as the Hugging Face dataset `visionq-anon-2026/valdrada-nyc-usd-full` (10.1 GB, 31,068 files). Download all or one district with `export/fetch_usd.py --set full`: [Get the whole-city USD export](/how-to/get-the-whole-city-usd). How the renderer loads these tiles: [How the whole city loads in Omniverse](/explanation/omniverse-streaming).
+The result is published as the folder `usd-city/` of the Hugging Face dataset `visionq-anon-2026/valdrada-nyc` (10.1 GB, 31,068 files). Download all or one district with `./fetch city`: [Get the whole-city USD export](/how-to/get-the-whole-city-usd). How the renderer loads these tiles: [How the whole city loads in Omniverse](/explanation/omniverse-streaming).
 
 ## If it fails
 

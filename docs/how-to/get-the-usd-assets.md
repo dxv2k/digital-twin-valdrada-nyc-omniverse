@@ -5,28 +5,28 @@ kind: how-to
 
 # How to get the prebuilt USD assets
 
-Goal: the folder `out/usd/` (1,732 files, 1,491,515,518 bytes) on your machine, verified against its `MANIFEST.json`,
+Goal: the folder `out/usd/` (1,732 files, 1,491,515,187 bytes) on your machine, verified against its `MANIFEST.json`,
 without running the 15-minute exporter chain. The folder is the output of [Export the city to USD](/how-to/export-usd)
 plus `night/`, three of the four `sky/` EXRs and `drone/` and `preview/`, which those steps do not write. It
-is a public dataset with two download routes that carry the same files and the same `MANIFEST.json`: Hugging Face
-(`visionq-anon-2026/valdrada-nyc-usd`, no account or token) and one zip in a Google Drive folder.
+is the folder `usd-block/` of the public dataset `visionq-anon-2026/valdrada-nyc`, with two download routes that carry the same
+files and the same `MANIFEST.json`: Hugging Face (no account or token) and one zip in a Google Drive folder.
 
 ```mermaid
 flowchart LR
-  HF["Hugging Face dataset<br/>visionq-anon-2026/valdrada-nyc-usd"] -->|"fetch_usd.py (route A)"| U["out/usd/<br/>scene.usda + MANIFEST.json"]
+  HF["Hugging Face dataset<br/>visionq-anon-2026/valdrada-nyc, folder usd-block/"] -->|"./fetch scene (route A)"| U["out/usd/<br/>scene.usda + MANIFEST.json"]
   GD["Google Drive zip<br/>valdrada-nyc-usd-public.zip"] -->|"unzip -d out/ (route B)"| U
-  U -->|"fetch_usd.py --check"| OK["1732/1732 files: OK"]
+  U -->|"./fetch scene --check"| OK["1732/1732 files: OK"]
   U -->|"opened by Kit"| R["Omniverse renderer<br/>run_omniverse.py"]
 ```
 
-This is the 24-tile Harlem block, the stage the renderer opens by default (`fetch_usd.py --set block`, the default).
-The whole city is a separate, larger set on Hugging Face only: [Get the whole-city USD export](/how-to/get-the-whole-city-usd).
+This is the 24-tile Harlem block, the stage the renderer opens by default (`./fetch scene`).
+The whole city is a separate, larger folder, `usd-city/`, on Hugging Face only: [Get the whole-city USD export](/how-to/get-the-whole-city-usd).
 
 ## Prerequisites
 
-- Route A: `uv` (the command below uses `uv run --with huggingface_hub`), or `huggingface_hub` installed in Python 3, or the `hf` command on `PATH`.
+- Route A: `uv` (`./fetch` runs the tool with `uv run --with huggingface_hub`), or `huggingface_hub` installed in Python 3, or the `hf` command on `PATH`.
 - Route B: `unzip` and a browser.
-- Free disk: about 1.5 GB (1,491,515,518 bytes), plus the zip for route B.
+- Free disk: about 1.5 GB (1,491,515,187 bytes), plus the zip for route B.
 
 ## Who needs this
 
@@ -68,10 +68,10 @@ and sha256, the commit of this repository that produced the export (`code_repo.c
 From the root of the checkout:
 
 ```bash
-uv run --with huggingface_hub python export/fetch_usd.py
+./fetch scene
 ```
 
-It downloads into `out/usd/` anonymously and ends with the check of the last section. It is resumable: after a dropped
+It runs `export/fetch_usd.py` and downloads `usd-block/` of the dataset into `out/usd/` anonymously and ends with the check of the last section. It is resumable: after a dropped
 connection, run the same command and only the missing files are fetched. Without the `huggingface_hub` module the tool
 uses the `hf` command if it is on your `PATH`; with neither it prints an install hint. A token (`HF_TOKEN` or `hf auth login`)
 is optional and only raises rate limits; the tool has no token argument, so a token cannot end up in shell history.
@@ -81,8 +81,8 @@ is optional and only raises rate limits; the tool has no token argument, so a to
 | `--only city,far,vehicles` | fetch only those top-level folders plus the top-level files (`scene.usda`, the manifest). Enough for tile or prototype work, not for opening `scene.usda` whole |
 | `--revision v1` | a tag, branch or commit; pin one to make a run reproducible |
 | `--dest DIR` | a folder other than `out/usd` |
-| `--repo ID` | another dataset repo |
-| `--set full` | the whole-city set, see [Get the whole-city USD export](/how-to/get-the-whole-city-usd) |
+| `--repo ID` | another dataset repo with the same folders |
+| `./fetch city` | the whole-city folder `usd-city/`, see [Get the whole-city USD export](/how-to/get-the-whole-city-usd) |
 
 ## Route B: Google Drive zip
 
@@ -92,7 +92,7 @@ root of the checkout:
 
 ```bash
 unzip valdrada-nyc-usd-public.zip -d out/
-python3 export/fetch_usd.py --check
+./fetch scene --check
 ```
 
 The zip has one top folder, `usd/`, so it unpacks to `out/usd/` including `MANIFEST.json`. The check needs no network and
@@ -103,20 +103,20 @@ no `huggingface_hub`. Unzip into a fresh `out/` rather than over an older export
 Route A ends with this check. For route B, or to repeat it later, run it without a network:
 
 ```bash
-python3 export/fetch_usd.py --check            # file sizes and counts, a few seconds
-python3 export/fetch_usd.py --check --deep     # also sha256 of every file, reads all 1.49 GB
+./fetch scene --check            # file sizes and counts, a few seconds
+./fetch scene --check --deep     # also sha256 of every file, reads all 1.49 GB
 ```
 
 A good run ends with this line and exit code 0 (observed on the local `out/usd`):
 
 ```text
-/path/to/valdrada/out/usd: 1732/1732 files, 1,491,515,518/1,491,515,518 bytes (sizes checked): OK
+/path/to/valdrada/out/usd: 1732/1732 files, 1,491,515,187/1,491,515,187 bytes (sizes checked): OK
 ```
 
 With `--deep` the parenthesis reads `(sha256 checked)`. The check fails and lists the paths when `scene.usda` is missing, a
 listed file is missing, or a file has another size or (with `--deep`) another hash. Files on disk that the manifest does
 not list are reported as a note and ignored; the CARLA walkers that a locally built `out/usd` contains are not published
-and are not counted. `--check --only far,vehicles` checks a subset.
+and are not counted. `--check --only far,vehicles` checks a subset (`./fetch scene --check --only far,vehicles`).
 
 After a good check, run the last step of [Export the city to USD](/how-to/export-usd):
 
@@ -128,7 +128,7 @@ ls out/usd/scene.usda out/usd/vehicles/vehicles.json out/usd/walkers/manifest.js
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `error: neither the huggingface_hub module nor the hf command is available` | route A without the client | run it as `uv run --with huggingface_hub python export/fetch_usd.py`, or `pip install huggingface_hub` |
+| `error: neither the huggingface_hub module nor the hf command is available` | route A without the client | run `./fetch scene` (it uses `uv run --with huggingface_hub`), or `pip install huggingface_hub` |
 | `error: RepositoryNotFoundError` or `RevisionNotFoundError` | wrong `--repo` or `--revision`, or no network | check both values; the repo is public |
 | the download stops part-way | dropped connection | run the same command again; present files are kept |
 | `--check` lists missing or wrong-size files | incomplete download or a modified file | re-run route A; for route B unzip again into a fresh `out/` |
@@ -141,24 +141,28 @@ dataset is a copy of that output at the commit recorded in `MANIFEST.json` under
 
 ## Publish a new revision
 
-For maintainers, after re-running the export. Both destinations are produced from one `out/usd/MANIFEST.json`:
+For maintainers, after re-running the export (or changing a folder of the dataset). One tool, `export/push_dataset.py`, publishes the
+four folders of `visionq-anon-2026/valdrada-nyc` (`usd-block/`, `usd-city/`, `building-meta/`, `core-data/`) and the root card:
 
 ```bash
-python3 export/push_usd.py --dry-run                     # hashes out/usd, writes out/usd/MANIFEST.json, lists what would go; no network
-python3 export/push_usd.py --zip valdrada-nyc-usd-public.zip   # the same files as one zip, top folder usd/; no network
+python3 export/push_dataset.py --dry-run                       # stage, hash, list files and bytes per folder; no network
+python3 export/push_dataset.py --zip valdrada-nyc-usd-public.zip   # the block as one zip, top folder usd/; no network
 export HF_TOKEN=...   # or hf auth login; a write token
-uv run --with "huggingface_hub>=1,<2" python export/push_usd.py --tag v2
+uv run --with "huggingface_hub>=1,<2" python export/push_dataset.py --tag v2
 ```
 
-`push_usd.py` writes the manifest (every file except `.cache/`, the manifest itself and the CARLA walkers listed in
-`NOT_REDISTRIBUTED` in `export/usd_manifest.py`), creates the dataset repo if it does not exist, uploads with
-`upload_large_folder` (resumable: run it again after an interruption), and then deletes every repo file the manifest does
-not list. `--tag v2` marks the result so consumers can pin it with `fetch_usd.py --revision v2`. It needs `huggingface_hub`
-1.x, because 2.x removed `upload_large_folder`.
+`push_dataset.py` builds the staging tree `out/hf_staging/valdrada-nyc/` from hard links (no copy, no extra disk): each folder has its own
+`MANIFEST.json` (path, size, sha256 of every file, the commit of this repository, the date), `README.md` is the dataset card
+(`export/dataset_card/README.md`, with the sizes filled in from the manifests), and `CITATION.cff` and `LICENSES/` come with it. The
+manifest of `usd-block/` lists every file of `out/usd/` except `.cache/` and the CARLA walkers listed in `NOT_REDISTRIBUTED` in
+`export/usd_manifest.py`, and its `README.md` is the folder card `export/dataset_card/usd-block.md`, not the one in `out/usd/`. Then it creates
+the dataset repo if it does not exist (public), uploads with `upload_large_folder` (resumable: run it again after an interruption), and
+deletes every repo file the manifests do not list. `--only usd-block` restages and uploads one folder. `--tag v2` marks the result so
+consumers can pin it with `./fetch scene --revision v2`. It needs `huggingface_hub` 1.x, because 2.x removed `upload_large_folder`.
 
 The Drive copy is uploaded by hand: put the zip from `--zip` into the Drive folder, replacing the old one under the same
-name. Create the zip and the upload from the same manifest so the two copies stay identical, then run
-`python3 export/fetch_usd.py --check --deep` on a fresh download of each.
+name. The zip holds the staged `usd-block/` files, so both copies carry the same manifest; run `./fetch scene --check --deep` on a
+fresh download of each.
 
 ## Licence note
 
@@ -180,6 +184,7 @@ training data.
 ## Related
 
 - [Get the whole-city USD export](/how-to/get-the-whole-city-usd): the 149 district stages and the master stage, 10.1 GB.
+- The dataset card (sources, licences, how to cite): [visionq-anon-2026/valdrada-nyc](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc), derived from the upstream [Valdrada](https://github.com/mkturkcan/valdrada) by Mehmet Kerem Turkcan.
 - [Export the city to USD](/how-to/export-usd): the exporters that produce this folder.
 - [USD scene layout](/reference/usd-scene-layout): what each file contains.
 - [Data sources](/data/sources): where the geometry and textures come from.

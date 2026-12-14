@@ -30,8 +30,10 @@ npm install                        # three and its addons, earcut: the simulatio
 
 ## Binary banks: tiles, models and textures
 
-Three binary banks under `data/` are not under version control. The Hugging Face dataset
-`mehmetkeremturkcan/valdrada` distributes them (folder `Content/`):
+Three binary banks under `data/` are not under version control. The folder `core-data/` of the Hugging Face dataset
+`visionq-anon-2026/valdrada-nyc` distributes them: a byte-for-byte mirror of `Content/tiles`, `Content/models` and
+`Content/textures` of the upstream Valdrada dataset `mehmetkeremturkcan/valdrada` at revision v0.7.1 (Valdrada by Mehmet Kerem
+Turkcan, <https://github.com/mkturkcan/valdrada>):
 
 | Folder | Contents |
 |---|---|
@@ -43,13 +45,12 @@ The smaller banks (`basis/`, `data/`, `fonts/`, `luts/`, `settings/`) and the bu
 (`data/buildings_meta/`) are committed.
 
 ```bash
-hf download mehmetkeremturkcan/valdrada --repo-type dataset --revision v0.7.1 \
-    --include "Content/tiles/*" --include "Content/models/*" --include "Content/textures/*" --local-dir .cache/hf
-mv .cache/hf/Content/tiles .cache/hf/Content/models .cache/hf/Content/textures data/
+./fetch core                     # 4,980 files, 4.84 GB into data/tiles, data/models, data/textures, verified
+./fetch core --check [--deep]    # verify what is there, no network
 ```
 
-This fetches 3,738 files (3.1 GB). While the dataset is private, run `hf auth login` first with an account that has
-access. The tile compiler is not part of this branch; treat the published tiles as the input of the core, the
+No account or token is needed. `./fetch` is `core/fetch_data.py` under `uv run --with huggingface_hub`. The tile compiler is not
+part of this branch; treat the published tiles as the input of the core, the
 exporters and the metadata tools.
 
 `VALDRADA_TILES` points the core at another tile directory; without it the core reads `data/tiles`.
@@ -75,7 +76,7 @@ node core/checks/boot_check.mjs --frames 300 --seed 1
 The city-wide sidecar that gives a building its name, BIN, BBL, address, use and class:
 
 ```bash
-python3 metadata/fetch_building_meta.py --tiles block     # the 24-tile research block
+./fetch buildings --tiles block     # the 24-tile research block; ./fetch buildings for the whole city
 python3 metadata/build_building_meta.py --tiles block --tiles-dir data/tiles   # join, one shard per tile
 ```
 

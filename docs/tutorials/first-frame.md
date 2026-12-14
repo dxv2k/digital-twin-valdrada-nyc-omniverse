@@ -30,8 +30,8 @@ is [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer).
 
 - Linux x86-64, an NVIDIA GPU, Docker with the compose plugin and the NVIDIA runtime, `uv`, about 32 GB of RAM. Node is not
   needed: the core runs in a container.
-- The compiled city in `data/tiles`, `data/models` and `data/textures` (README step 2) and the USD export in `out/usd/`
-  (`uv run --with huggingface_hub python export/fetch_usd.py`, or build it with
+- The compiled city in `data/tiles`, `data/models` and `data/textures` (`./fetch core`, README step 2) and the USD export in `out/usd/`
+  (`./fetch scene`, or build it with
   [step 0 of Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer#_0-one-time-setup), about 15 minutes).
   `docker compose up -d` builds the images it needs the first time (the Omniverse one takes about 13 minutes).
 

@@ -75,6 +75,25 @@ references:
     url: "https://carla.org"
 ```
 
+The Hugging Face dataset [`visionq-anon-2026/valdrada-nyc`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc) is derived
+from Valdrada: its `core-data/` folder is a byte-for-byte mirror of the tiles, models and textures of the upstream dataset
+[`mehmetkeremturkcan/valdrada`](https://huggingface.co/datasets/mehmetkeremturkcan/valdrada) at v0.7.1, and the USD scenes and
+building records are compiled from them. If you use any folder of it, cite Valdrada as above, and add the dataset:
+
+```bibtex
+@misc{valdradanyc2026dataset,
+  title        = {Valdrada NYC: OpenUSD scenes, building records and core data (dataset derived from Valdrada)},
+  year         = {2026},
+  howpublished = {Hugging Face dataset, visionq-anon-2026/valdrada-nyc},
+  url          = {https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc},
+  note         = {Derived from Turkcan, M. K., Valdrada, https://github.com/mkturkcan/valdrada}
+}
+```
+
+The dataset card repeats the attribution of every other source (NYC Open Data and the dataset ids, OpenStreetMap, CARLA, Microsoft
+Rocketbox, 100STYLE, the CC BY model authors, Poly Haven and ambientCG, the rooftop inventories) and carries the MetaHuman notice for
+`core-data/models/peds24`.
+
 Imagery rendered from the compiled city must carry the attributions listed under
 [Acknowledgements](/data/acknowledgements), in particular “© OpenStreetMap contributors, ODbL 1.0”
 (linked to <https://www.openstreetmap.org/copyright>) and, where CARLA assets appear,

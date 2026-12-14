@@ -13,7 +13,7 @@ renderer](/how-to/run-omniverse-renderer)).
 ```mermaid
 flowchart LR
   A["git clone<br/>npm install"] --> C["node core/serve.mjs<br/>port 2000"]
-  B["hf download<br/>data/tiles, data/models, data/textures"] --> C
+  B["./fetch core<br/>data/tiles, data/models, data/textures"] --> C
   B --> D["export/*.py<br/>out/usd/"]
   D --> E["run_omniverse.py<br/>renderer container"]
   C --> E
@@ -49,17 +49,18 @@ drawing. `docs/` has its own `package.json`; install it only for step 6.
 
 ## 2. Download the city banks
 
-`data/tiles`, `data/models` and `data/textures` are not in git. The Hugging Face dataset `mehmetkeremturkcan/valdrada`
-holds them under `Content/`:
+`data/tiles`, `data/models` and `data/textures` are not in git. The folder `core-data/` of the Hugging Face dataset
+`visionq-anon-2026/valdrada-nyc` holds them: a byte-for-byte mirror of `Content/tiles`, `Content/models` and
+`Content/textures` of the upstream Valdrada dataset `mehmetkeremturkcan/valdrada` at revision v0.7.1 (Valdrada by Mehmet Kerem
+Turkcan, [github.com/mkturkcan/valdrada](https://github.com/mkturkcan/valdrada)).
 
 ```bash
-hf download mehmetkeremturkcan/valdrada --repo-type dataset --revision v0.7.1 \
-    --include "Content/tiles/*" --include "Content/models/*" --include "Content/textures/*" --local-dir .cache/hf
-mv .cache/hf/Content/tiles .cache/hf/Content/models .cache/hf/Content/textures data/
+./fetch core                     # 4,980 files, 4.84 GB; resumable; ends with the manifest check
+./fetch core --check [--deep]    # verify what is on disk, no network
 ```
 
-The three folders take 4.6 GB on disk (`du -sh`: tiles 3.1 GB, models 767 MB, textures 716 MB). If the dataset is private, run
-`hf auth login` first. The folders `data/basis`, `data/data`, `data/fonts`, `data/luts` and `data/settings` are in git.
+No account or token is needed. The three folders take 4.6 GB on disk (`du -sh`: tiles 3.1 GB, models 767 MB, textures 716 MB).
+`data/MANIFEST.json`, left beside them, is the list the check compares with. The folders `data/basis`, `data/data`, `data/fonts`, `data/luts` and `data/settings` are in git.
 `build/pipeline/` holds the tile compiler (`fetch.mjs`, `compile.mjs`); recompiling the tiles is not covered here (not
 verified on this branch), and the published tiles are the input for everything below.
 
@@ -113,7 +114,7 @@ The 24 Harlem block shards (`data/data/buildings_meta/`) are in git. For other t
 
 | Route | Command | Cost |
 |---|---|---|
-| Download the finished shards | `uv run --with huggingface_hub python metadata/fetch_building_meta.py` (`--tiles block` for the block only) | 3,532 shards, about 300 MB, no account needed |
+| Download the finished shards | `./fetch buildings` (`--tiles block` for the block only) | 3,532 shards, about 300 MB, no account needed |
 | Build them from the city's open layers | `python3 metadata/build_building_meta.py --tiles block --tiles-dir data/tiles` (`--tiles all` for the city) | about 25 minutes (from the script's own header) |
 
 The download ends with `installed <n> shards into data/data/buildings_meta`.

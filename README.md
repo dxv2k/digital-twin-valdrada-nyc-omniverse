@@ -17,6 +17,8 @@ flowchart LR
   P -.->|"before the renderer starts"| K
   D[("data/<br/>tiles, models, textures")] -->|"read-only"| C
   U[("out/usd/<br/>scene.usda")] -->|"read-only"| K
+  H[("Hugging Face dataset<br/>visionq-anon-2026/valdrada-nyc")] -->|"./fetch core"| D
+  H -->|"./fetch scene"| U
 ```
 
 ## Quick start
@@ -33,21 +35,19 @@ starts both on one TCP port; the folders they read are mounted read-only (diagra
 git clone https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse.git valdrada && cd valdrada
 ```
 
-**2. Get the city for the core** (4.8 GB in 4,980 files, 31 minutes measured anonymously; dataset [mehmetkeremturkcan/valdrada](https://huggingface.co/datasets/mehmetkeremturkcan/valdrada)):
-the compiled tiles, models and textures land in `data/`.
+**2. Get the city for the core** (4.84 GB in 4,980 files; folder `core-data/` of the dataset
+[visionq-anon-2026/valdrada-nyc](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc), a byte-for-byte mirror of the
+upstream Valdrada data at v0.7.1): the compiled tiles, models and textures land in `data/`, verified against the manifest.
 
 ```bash
-uv run --with huggingface_hub hf download mehmetkeremturkcan/valdrada --repo-type dataset --revision v0.7.1 \
-    --include "Content/tiles/*" --include "Content/models/*" --include "Content/textures/*" --local-dir .cache/hf
-mv .cache/hf/Content/tiles .cache/hf/Content/models .cache/hf/Content/textures data/ && rm -rf .cache/hf
+./fetch core
 ```
 
-**3. Get the OpenUSD scene for the renderer** (1.49 GB, 1,732 files, 8 minutes measured anonymously; dataset
-[visionq-anon-2026/valdrada-nyc-usd](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-usd)): the Harlem block
-goes to `out/usd/`, verified against its manifest.
+**3. Get the OpenUSD scene for the renderer** (1.49 GB, 1,732 files; folder `usd-block/`): the Harlem block goes to
+`out/usd/`, verified against its manifest.
 
 ```bash
-uv run --with huggingface_hub python export/fetch_usd.py
+./fetch scene
 ```
 
 **4. Start both programs** (the first time: about 13 minutes to build the 17.8 GB Omniverse image, a few seconds for the
@@ -88,25 +88,38 @@ Starting the renderer accepts NVIDIA's Omniverse licence agreement for you. Noth
 flags, for example `--subframes 1`) and `CLEAN_SHM=0`. `PORT=2012 docker compose up -d` moves both programs to another
 port; `docker compose up -d core` starts the core alone; `docker compose ps` shows the state.
 
-### The datasets
+### The dataset
 
-All four are public: no account, no token. The fetch scripts verify every file against the dataset's `MANIFEST.json` and resume
-after an interruption (run the same command again). Hugging Face rate-limits anonymous clients (HTTP 429) when a download is
-many small files: the tools print `Rate limited. Waiting ...` and retry, so a run can pause for minutes (measured: the 4,980
-files of the city data 31 minutes, the 1,734 files of the block scene 8 minutes, the 973 files of the district `manhattan_010` 16 minutes). A free read token, exported as
-`HF_TOKEN`, raises the limit; nothing else changes.
+One public dataset, [`visionq-anon-2026/valdrada-nyc`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc), with four
+folders. No account, no token. `./fetch` downloads a folder, verifies every file against the folder's `MANIFEST.json` and
+resumes after an interruption (run the same command again). `./fetch <part> --check [--deep]` verifies what is on disk
+without a network. Hugging Face rate-limits anonymous clients (HTTP 429) when a download is many small files: the tools
+print `Rate limited. Waiting ...` and retry, so a run can pause for minutes. A free read token, exported as `HF_TOKEN`,
+raises the limit; nothing else changes.
 
-| Dataset | What | Size | Fetch it |
+```text
+visionq-anon-2026/valdrada-nyc          ./fetch ...         local folder
+  usd-block/      1,732 files   1.49 GB   scene           -> out/usd/
+  usd-city/      31,068 files   10.1 GB   city            -> out/usd_full/   (one district: city --district NAME)
+  building-meta/    275 files   86 MB     buildings       -> data/data/buildings_meta/
+  core-data/      4,980 files   4.84 GB   core            -> data/tiles, data/models, data/textures
+  README.md  CITATION.cff  LICENSES/                      the dataset card, how to cite, the licence texts
+```
+
+| Folder | What | Size | Fetch it |
 |---|---|---|---|
-| [`mehmetkeremturkcan/valdrada`](https://huggingface.co/datasets/mehmetkeremturkcan/valdrada) | the core's compiled tiles, models and textures | 4.8 GB | step 2 above |
-| [`visionq-anon-2026/valdrada-nyc-usd`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-usd) | OpenUSD scene of the 24-tile Harlem block (`out/usd/`) | 1.49 GB | `uv run --with huggingface_hub python export/fetch_usd.py` |
-| [`visionq-anon-2026/valdrada-nyc-usd-full`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-usd-full) | OpenUSD export of the whole city (`out/usd_full/`) | 10.1 GB; one district 0.2 to 0.6 GB | `uv run --with huggingface_hub python export/fetch_usd.py --set full` or `--set full --district manhattan_010` (list: `--list-districts`) |
-| [`visionq-anon-2026/valdrada-nyc-building-meta`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-building-meta) | name, BIN, BBL, address, class, year, floors and footprint of all 1,085,937 buildings (`data/data/buildings_meta/`; the 24 Harlem block tiles are in git already) | about 85 MB | `uv run --with huggingface_hub python metadata/fetch_building_meta.py` |
+| `usd-block/` | OpenUSD scene of the 24-tile Harlem block (`out/usd/`) | 1.49 GB | `./fetch scene` |
+| `usd-city/` | OpenUSD export of the whole city (`out/usd_full/`) | 10.1 GB; one district 0.2 to 0.6 GB | `./fetch city` or `./fetch city --district manhattan_010` (list: `./fetch city --list-districts`) |
+| `building-meta/` | name, BIN, BBL, address, class, year, floors and footprint of all 1,085,937 buildings (`data/data/buildings_meta/`; the 24 Harlem block tiles are in git already) | 86 MB | `./fetch buildings` (the block only: `./fetch buildings --tiles block`) |
+| `core-data/` | the core's compiled tiles, models and textures (`data/`) | 4.84 GB | `./fetch core` |
 
-The Harlem block scene is also one zip on Google Drive, the same files as the dataset (checked against the same
+`./fetch all` fetches the four (about 17 GB). The dataset card, with the sources, licences and how to cite, is the
+[README of the dataset](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc).
+
+The Harlem block scene is also one zip on Google Drive, the same files as `usd-block/` (checked against the same
 `MANIFEST.json`): download `valdrada-nyc-usd-public.zip` from
 <https://drive.google.com/drive/folders/1F6NvMw2Fwd-acIyqBv4nPoAvSmLCvcSf>, then
-`unzip valdrada-nyc-usd-public.zip -d out/ && python3 export/fetch_usd.py --check`. Or build the scene from the tiles of
+`unzip valdrada-nyc-usd-public.zip -d out/ && ./fetch scene --check`. Or build the scene from the tiles of
 step 2 in about 15 minutes: [Export the city to USD](docs/how-to/export-usd.md). Details and licences:
 [Get the prebuilt USD assets](docs/how-to/get-the-usd-assets.md). The published scene leaves out the CARLA
 pedestrian bank (Epic Games' MetaHuman terms); pedestrians are the Microsoft Rocketbox set (MIT). Keep its `LICENSES/` folder
@@ -116,7 +129,7 @@ with the files (© OpenStreetMap contributors, ODbL 1.0; CC BY models).
 camera instead of loading them all:
 
 ```bash
-uv run --with huggingface_hub python export/fetch_usd.py --set full --district manhattan_010   # Midtown / Times Square, in out/usd_full/
+./fetch city --district manhattan_010                                                              # Midtown / Times Square, in out/usd_full/
 STREAM=1 docker compose up -d                                                                      # opens out/usd_full/scene_full.usda
 bash renderer/docker/run.sh out/usd_full/districts/manhattan_010.usda                    # or open one district in an Isaac Sim window
 ```
@@ -177,9 +190,11 @@ design decision that the remaining system still makes.
 Links:
 
 - Documentation: [`docs/`](docs/) (VitePress; run it with `npx vitepress dev docs`)
-- Compiled city, models and textures: <https://huggingface.co/datasets/mehmetkeremturkcan/valdrada>
+- The one dataset (OpenUSD scenes, building records, the core's tiles, models and textures; card with sources, licences and
+  citation): <https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc>. Its `core-data/` mirrors the upstream dataset
+  <https://huggingface.co/datasets/mehmetkeremturkcan/valdrada> at v0.7.1.
 - OpenUSD scene of the Harlem block for Omniverse (1,732 files, 1.49 GB; the same files in both places):
-  [Hugging Face](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-usd) ·
+  [Hugging Face, folder `usd-block/`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc/tree/main/usd-block) ·
   [Google Drive zip](https://drive.google.com/drive/folders/1F6NvMw2Fwd-acIyqBv4nPoAvSmLCvcSf?usp=sharing)
 - The project is derived from [mkturkcan/valdrada](https://github.com/mkturkcan/valdrada), the upstream Valdrada;
   its MIT code and the attribution and licence obligations in [LICENSING.md](LICENSING.md) and
@@ -203,8 +218,9 @@ sim/        simulation modules (city, world, sim, shared, api, game, core): the 
             traffic and pedestrian models, the API bridge, perception and the renderer loop
 core/       headless host: serve.mjs (the TCP server), API session, renderer hub, streaming, takes; checks/
 renderer/   the Omniverse renderer (valdrada_omni, docker/, run_omniverse.py, tests); the ./start launcher
-export/     OpenUSD exporters, and the USD fetch, push and verify scripts
-metadata/   building records: fetch, build, pack and push the city-wide sidecar
+export/     OpenUSD exporters, the dataset push tool and the USD fetch and verify script
+metadata/   building records: fetch, build and pack the city-wide sidecar
+fetch       ./fetch core | scene | city | buildings | all: downloads the dataset and verifies it (core/fetch_data.py among others)
 build/      everything that only rebuilds data: the compile pipeline, asset, tree and landmark builders, probes
 data/       the compiled city and runtime banks; tiles, models and textures are downloaded (BUILDING.md)
 PythonAPI/  the `spatialtwin` Python client, examples and tutorials
@@ -257,7 +273,7 @@ is in [docs/reference/wire-protocol.md](docs/reference/wire-protocol.md).
 The default scene is one block: 24 tiles of 512 m (about 2.5 km × 2.5 km of Morningside Heights and Harlem, 5,845
 buildings) with a low-detail skyline ring; a camera outside it sees only the ring. The whole city is exported too,
 3,532 near tiles and 261 far tiles, as 149 district stages and a master stage `scene_full.usda`, 31,068 files,
-10.1 GB (step 3 above).
+10.1 GB (`./fetch city`, above).
 
 The streaming renderer that loads and unloads tiles around the cameras is opt-in
 (`run_omniverse.py --stream --start-lat … --start-lon …`) and newer than the block scene: on Kit (RTX 3090,
@@ -287,8 +303,8 @@ for b in world.get_buildings(near=here, radius=150, limit=5):
 print(world.get_building_at(here))               # the building under a point
 ```
 
-Build or refresh the sidecar with `metadata/fetch_building_meta.py` and
-`metadata/build_building_meta.py` (3,532 shards, public dataset, no account); the fields, their coverage and
+Install the sidecar with `./fetch buildings` (3,532 shards, public dataset, no account) or rebuild it with
+`metadata/build_building_meta.py`; the fields, their coverage and
 their caveats are in [What we know about each building](docs/data/building-metadata.md).
 
 ## Data sources
@@ -331,3 +347,11 @@ rendered with it, please cite Valdrada itself:
   url     = {https://github.com/mkturkcan/valdrada}
 }
 ```
+
+The datasets are derived from Valdrada: the `core-data/` folder of the Hugging Face dataset
+[`visionq-anon-2026/valdrada-nyc`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc) is a byte-for-byte mirror of the
+tiles, models and textures of the upstream dataset
+[`mehmetkeremturkcan/valdrada`](https://huggingface.co/datasets/mehmetkeremturkcan/valdrada) at v0.7.1 (Valdrada by Mehmet Kerem
+Turkcan, <https://github.com/mkturkcan/valdrada>), and the USD scenes and building records are compiled from it. Cite Valdrada
+as above; the dataset card lists every other source with its licence and attribution (NYC Open Data, OpenStreetMap, CARLA,
+Microsoft Rocketbox, 100STYLE, the CC BY model authors, Poly Haven and ambientCG, the rooftop inventories).

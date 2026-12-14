@@ -1,0 +1,40 @@
+#!/bin/sh
+# The dataset downloader from the repository root: one public Hugging Face dataset, visionq-anon-2026/valdrada-nyc, no account.
+#   ./fetch core                       tiles, models, textures for the core      -> data/            4.84 GB, 4,980 files
+#   ./fetch scene                      OpenUSD scene of the Harlem block          -> out/usd/         1.49 GB, 1,732 files
+#   ./fetch city [--district NAME]     OpenUSD scene of the whole city (or one district: --list-districts, --night)
+#                                                                                 -> out/usd_full/    10.1 GB, 31,068 files
+#   ./fetch buildings [--tiles block]  one record per building                   -> data/data/buildings_meta/   86 MB
+#   ./fetch all                        the four above (about 17 GB)
+# Every command downloads (resumable: run it again after an interruption), then verifies the files against the dataset's
+# MANIFEST.json. Flags after the name go to the tool: --check [--deep] verifies without downloading, --dest DIR, --revision TAG.
+# The tools are core/fetch_data.py, export/fetch_usd.py and metadata/fetch_building_meta.py; they run under `uv` (which brings
+# huggingface_hub) or, without it, under python3 with huggingface_hub or the `hf` command installed.
+set -e
+root="$(dirname "$(readlink -f "$0")")"
+
+py() {
+  if command -v uv >/dev/null 2>&1; then uv run --no-project --with huggingface_hub python "$@"; else python3 "$@"; fi
+}
+
+usage() {
+  sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+cmd="${1:-}"
+[ $# -eq 0 ] || shift
+case "$cmd" in
+  core)      py "$root/core/fetch_data.py" "$@" ;;
+  scene)     py "$root/export/fetch_usd.py" "$@" ;;
+  city)      py "$root/export/fetch_usd.py" --set full "$@" ;;
+  buildings) py "$root/metadata/fetch_building_meta.py" "$@" ;;
+  all)
+    if [ $# -ne 0 ]; then echo "./fetch all takes no flags; run the four commands one by one to pass flags" >&2; exit 2; fi
+    py "$root/core/fetch_data.py"
+    py "$root/export/fetch_usd.py"
+    py "$root/export/fetch_usd.py" --set full
+    py "$root/metadata/fetch_building_meta.py"
+    ;;
+  ""|-h|--help|help) usage ;;
+  *) echo "unknown command: $cmd" >&2; usage >&2; exit 2 ;;
+esac

@@ -1,25 +1,23 @@
 #!/usr/bin/env python3
-"""Download a prebuilt USD export from its public Hugging Face dataset repo into `out/usd*/` and verify it.
+"""Download a prebuilt USD export from the public Hugging Face dataset `visionq-anon-2026/valdrada-nyc` and verify it.
 
-    uv run --with huggingface_hub python export/fetch_usd.py     # the block (default set), no account or token needed
-    python3 export/fetch_usd.py --only city,far,vehicles --revision v1
-    python3 export/fetch_usd.py --check [--deep]     # verify an existing folder, no download
+    ./fetch scene                                    # the Harlem block into out/usd/, 1.49 GB (this script, --set block)
+    ./fetch city --district manhattan_010 [--night]  # one district of the whole city into out/usd_full/
+    ./fetch city                                     # the whole city, 10.1 GB
+    uv run --with huggingface_hub python export/fetch_usd.py --check [--deep]    # verify an existing folder, no download
 
-    uv run --with huggingface_hub python export/fetch_usd.py --set full --list-districts
-    uv run --with huggingface_hub python export/fetch_usd.py --set full --district manhattan_010 [--night]
-    uv run --with huggingface_hub python export/fetch_usd.py --set full      # the whole city, 9.7 GB
-
-Two named sets: `block` (default, `out/usd`, entry stage `scene.usda`) and `full` (`out/usd_full`, the whole city, entry
-`scene_full.usda`). Anonymous download works. A token is optional (it only raises rate limits): it is read from `HF_TOKEN`
-or the cached `hf auth login` only; there is deliberately no token argument. The download is resumable (re-run the same
-command after an interruption). Verification compares the folder with the repo's `MANIFEST.json`: the entry stage present,
-every listed file present with its size (`--deep` also checks sha256), and the file count and total bytes. With `--only`,
-the top-level files and the named folders are fetched and checked. `--check` also verifies the zip from the Google Drive
-folder after `unzip valdrada-nyc-usd-public.zip -d out/`: same files, same manifest.
+Two named sets, two folders of the dataset: `block` (`usd-block/` to `out/usd/`, entry stage `scene.usda`) and `full`
+(`usd-city/` to `out/usd_full/`, the whole city, entry `scene_full.usda`). Anonymous download works. A token is optional (it
+only raises rate limits): it is read from `HF_TOKEN` or the cached `hf auth login` only; there is deliberately no token
+argument. The download is resumable (re-run the same command after an interruption). Verification compares the folder with
+the folder's `MANIFEST.json`: the entry stage present, every listed file present with its size (`--deep` also checks
+sha256), and the file count and total bytes. `--only city,far,vehicles` fetches and checks the top-level files and the
+named folders. `--check` also verifies the zip from the Google Drive folder after
+`unzip valdrada-nyc-usd-public.zip -d out/`: same files, same manifest.
 
 `--district NAME[,NAME]` (full set) fetches only what those district stages need: the stage, its tile stages, the tile and
 far layers they reference, the shared texture/model folders, the licences and the district index. `--night` takes the
-night stage instead. `--check --district NAME` verifies that subset offline.
+night stage instead. `--check --district NAME` verifies that subset offline. `--list-districts` prints the 149 districts.
 
 Uses `huggingface_hub`; falls back to the `hf` command if the module is not importable.
 """
@@ -27,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -37,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import usd_manifest as um  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-INSTALL_HINT = ("install the client: `uv run --with huggingface_hub python export/fetch_usd.py ...` "
+INSTALL_HINT = ("install the client: run `./fetch ...` (it uses `uv run --with huggingface_hub`) "
                 "or `pip install huggingface_hub` (which also provides the `hf` command)")
 AUTH_HINT = "check the repo id, --revision and your network; the repo is public and needs no login (a token is optional)"
 HF_BATCH = 200          # files per `hf download` call in the fallback path
@@ -60,47 +59,44 @@ def _hf_cli() -> str:
     return hf
 
 
-def hub_download(repo: str, revision: str | None, dest: Path, include: list[str] | None) -> None:
-    """Fetch `include` patterns (everything when None) into `dest`, resuming a partial download."""
-    dest.mkdir(parents=True, exist_ok=True)
-    try:
-        from huggingface_hub import snapshot_download
-    except ImportError:
-        cmd = [_hf_cli(), "download", repo, "--repo-type", "dataset", "--local-dir", str(dest)]
-        if revision:
-            cmd += ["--revision", revision]
-        for pat in include or []:
-            cmd += ["--include", pat]
-        if subprocess.run(cmd).returncode != 0:
-            raise SystemExit(f"error: `hf download` failed; {AUTH_HINT}")
-        return
-    try:
-        snapshot_download(repo_id=repo, repo_type="dataset", revision=revision, local_dir=str(dest),
-                          allow_patterns=include)
-    except Exception as e:      # not-found and HTTP errors are shown with the hint; anything else is shown as is
-        _fail(e)
+def hub_download_files(repo: str, revision: str | None, dest: Path, paths: list[str], sizes: dict[str, int],
+                       prefix: str = "") -> None:
+    """Fetch the files `paths` of the repo folder `prefix` into `dest`, at the same relative paths; files already there with
+    the manifest size are skipped.
 
-
-def hub_download_files(repo: str, revision: str | None, dest: Path, paths: list[str], sizes: dict[str, int]) -> None:
-    """Fetch exactly the repo files `paths` into `dest`; files already there with the manifest size are skipped."""
+    The Hub client keeps the repo path under its local dir (`<local>/<prefix>/<path>`) and its resume state in
+    `<local>/.cache`. `<local>` is `dest/.cache/hub-dl`, so a part-downloaded file resumes on the next run, and a finished
+    one is moved (same file system, atomic) to `dest/<path>`."""
     todo = [p for p in paths if not ((dest / p).is_file() and (dest / p).stat().st_size == sizes.get(p, -1))]
     if not todo:
         return
-    dest.mkdir(parents=True, exist_ok=True)
+    local = dest / ".cache" / "hub-dl"
+    local.mkdir(parents=True, exist_ok=True)
+    remote = lambda p: f"{prefix}/{p}" if prefix else p           # noqa: E731
+
+    def place(p: str) -> None:
+        target = dest / p
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(local / remote(p), target)
+
     try:
         from huggingface_hub import hf_hub_download
     except ImportError:
         hf = _hf_cli()
         for i in range(0, len(todo), HF_BATCH):
-            cmd = [hf, "download", repo, *todo[i:i + HF_BATCH], "--repo-type", "dataset", "--local-dir", str(dest)]
+            batch = todo[i:i + HF_BATCH]
+            cmd = [hf, "download", repo, *map(remote, batch), "--repo-type", "dataset", "--local-dir", str(local)]
             if revision:
                 cmd += ["--revision", revision]
             if subprocess.run(cmd).returncode != 0:
                 raise SystemExit(f"error: `hf download` failed; {AUTH_HINT}")
+            for p in batch:
+                place(p)
         return
 
     def one(p: str) -> None:
-        hf_hub_download(repo_id=repo, filename=p, repo_type="dataset", revision=revision, local_dir=str(dest))
+        hf_hub_download(repo_id=repo, filename=remote(p), repo_type="dataset", revision=revision, local_dir=str(local))
+        place(p)
 
     try:
         with ThreadPoolExecutor(HF_THREADS) as pool:
@@ -140,9 +136,9 @@ def verify_entries(dest: Path, entries: list[dict], deep: bool, spec: um.ExportS
     return 0 if ok else 1
 
 
-def load_manifest_or_report(dest: Path) -> dict | None:
+def load_manifest_or_report(dest: Path, kind: str | None = None) -> dict | None:
     try:
-        return um.load_manifest(dest)
+        return um.load_manifest(dest, kind)
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return None
@@ -162,7 +158,7 @@ def list_districts(doc: dict) -> None:
 
 
 def verify_folder(dest: Path, only: list[str], deep: bool, spec: um.ExportSet) -> int:
-    manifest = load_manifest_or_report(dest)
+    manifest = load_manifest_or_report(dest, spec.prefix)
     if manifest is None:
         return 2
     unknown = sorted(set(only) - set(um.folders(manifest)))
@@ -177,8 +173,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--set", dest="set_name", choices=sorted(um.SETS), default=um.DEFAULT_SET,
-                    help="export set: block (out/usd, default) or full (out/usd_full, the whole city)")
-    ap.add_argument("--repo", help="dataset repo id (default: the set's repo)")
+                    help="export set: block (usd-block/ to out/usd, default) or full (usd-city/ to out/usd_full, the whole city)")
+    ap.add_argument("--repo", default=um.REPO, help=f"dataset repo id (default {um.REPO})")
     ap.add_argument("--revision", help="branch, tag or commit to fetch (default main)")
     ap.add_argument("--dest", type=Path, help="target folder (default: the set's folder under the repository)")
     ap.add_argument("--only", help="comma-separated top-level folders to fetch, e.g. city,far,vehicles "
@@ -191,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--deep", action="store_true", help="also verify sha256 of every file (reads all bytes)")
     args = ap.parse_args(argv)
     spec = um.SETS[args.set_name]
-    repo = args.repo or spec.repo
+    repo = args.repo
     dest = (args.dest or REPO_ROOT / spec.folder).resolve()
     only = [s.strip().rstrip("/") for s in (args.only or "").split(",") if s.strip()]
     names = [s.strip() for s in (args.district or "").split(",") if s.strip()]
@@ -211,7 +207,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         if not names:
             return verify_folder(dest, only, args.deep, spec)
-        manifest = load_manifest_or_report(dest)
+        manifest = load_manifest_or_report(dest, spec.prefix)
         if manifest is None:
             return 2
         try:
@@ -221,19 +217,21 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         return verify_entries(dest, entries, args.deep, spec, None, subset=True)
 
-    print(f"fetching MANIFEST.json from {repo}" + (f"@{args.revision}" if args.revision else ""), flush=True)
-    hub_download(repo, args.revision, dest, [um.MANIFEST_NAME])
-    manifest = load_manifest_or_report(dest)
-    if manifest is None:
-        return 2
-    sizes = {e["path"]: e["size"] for e in manifest["files"]}
+    sizes: dict[str, int] = {}
 
     def fetch(paths: list[str]) -> None:
-        hub_download_files(repo, args.revision, dest, paths, sizes)
+        hub_download_files(repo, args.revision, dest, paths, sizes, spec.prefix)
+
+    print(f"fetching {spec.prefix}/MANIFEST.json from {repo}" + (f"@{args.revision}" if args.revision else ""), flush=True)
+    fetch([um.MANIFEST_NAME])
+    manifest = load_manifest_or_report(dest, spec.prefix)
+    if manifest is None:
+        return 2
+    sizes.update({e["path"]: e["size"] for e in manifest["files"]})
 
     if names or args.list_districts:
         if "districts.json" not in sizes:
-            print(f"error: {repo} has no districts.json; it is not the full set", file=sys.stderr)
+            print(f"error: {repo}/{spec.prefix} has no districts.json; it is not the whole-city set", file=sys.stderr)
             return 2
         fetch(["districts.json"])
         doc = load_districts(dest)
@@ -256,12 +254,9 @@ def main(argv: list[str] | None = None) -> int:
               file=sys.stderr)
         return 2
     entries = um.select(manifest, only)
-    include = None
-    if only:
-        include = [e["path"] for e in entries if "/" not in e["path"]] + [f"{d}/*" for d in only]
     total = sum(e["size"] for e in entries)
     print(f"downloading {len(entries)} files, {um.human(total)} into {dest} (resumable) ...", flush=True)
-    hub_download(repo, args.revision, dest, include)
+    fetch([e["path"] for e in entries])
     return verify_entries(dest, entries, args.deep, spec, spec.entry)
 
 

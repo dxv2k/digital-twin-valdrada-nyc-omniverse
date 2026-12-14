@@ -615,7 +615,7 @@ class World:
         if r.get("missing"):
             warnings.warn(f"building metadata is not installed for {len(r['missing'])} tile(s) ({', '.join(r['missing'][:5])}"
                           f"{'...' if len(r['missing']) > 5 else ''}), so they were not searched: fetch it with "
-                          "metadata/fetch_building_meta.py", stacklevel=3)
+                          "./fetch buildings", stacklevel=3)
         return r
 
     def get_building(self, building_id: str) -> Optional[Building]:

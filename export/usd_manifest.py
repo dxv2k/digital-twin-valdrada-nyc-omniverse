@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""MANIFEST.json for the USD export: build it (push_usd.py) and verify a folder against it (fetch_usd.py).
+"""MANIFEST.json of one folder of the dataset: build it (push_dataset.py) and verify a folder against it (the fetch tools).
 
-Standard library only, so both tools and the host test run without huggingface_hub or usd-core.
+Standard library only, so the tools and the host tests run without huggingface_hub or usd-core.
 
-There are two named export sets (`SETS`): `block` (`out/usd`, the 24-tile Harlem block) and `full` (`out/usd_full`, the
+The public dataset `REPO` has four folders and each carries its own `MANIFEST.json` (paths relative to that folder):
+`usd-block/` (the Harlem block scene, `out/usd/`), `usd-city/` (the whole city, `out/usd_full/`), `building-meta/` (the
+packed building records) and `core-data/` (the core's tiles, models and textures, `data/`). `kind` in the manifest names
+the folder. Downloading a folder puts its files at the same relative paths in the local folder and the manifest beside them.
+
+There are two named USD export sets (`SETS`): `block` (`out/usd`, the 24-tile Harlem block) and `full` (`out/usd_full`, the
 whole city). The manifest of a set lists every file of the published export: everything under the export folder except
 the top-level `.cache/` (the Hugging Face client keeps its resume state there), `MANIFEST.json` itself, the set's own
 junk patterns (`ExportSet.exclude`: logs, progress files, lock files) and the CARLA pedestrian bank
@@ -25,6 +30,7 @@ import os
 import platform
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 import posixpath
@@ -32,26 +38,31 @@ import re
 from dataclasses import dataclass
 from typing import Callable, Iterable
 
+REPO = "visionq-anon-2026/valdrada-nyc"       # the one public Hugging Face dataset
+META_PREFIX = "building-meta"                  # its folders (the USD ones are ExportSet.prefix)
+CORE_PREFIX = "core-data"
+CORE_FOLDERS = ("tiles", "models", "textures")  # what core-data holds, under the code repository's data/
 MANIFEST_NAME = "MANIFEST.json"
 FORMAT = 1
 EXCLUDED_TOP = (".cache",)        # top-level folders that are never part of the export
 # Present in a locally built export, never published (Hugging Face, the zip): the CARLA walkers and their clips/textures.
 NOT_REDISTRIBUTED = ("models/peds/BP_*", "models/peds/anim/BP_*", "models/peds/textures/peds24/*")
 CHUNK = 1 << 20
+HASH_THREADS = 8        # hashlib releases the GIL: the files of a manifest are hashed in parallel
 
 
 @dataclass(frozen=True)
 class ExportSet:
     name: str
     folder: str                    # default source/destination, relative to the code repository
-    repo: str                      # Hugging Face dataset repo
+    prefix: str                    # its folder in the dataset repo
     entry: str                     # the stage that must exist in a complete export
     exclude: tuple[str, ...] = ()  # fnmatch patterns on the relative path, never published
 
 
 SETS: dict[str, ExportSet] = {
-    "block": ExportSet("block", "out/usd", "visionq-anon-2026/valdrada-nyc-usd", "scene.usda"),
-    "full": ExportSet("full", "out/usd_full", "visionq-anon-2026/valdrada-nyc-usd-full", "scene_full.usda",
+    "block": ExportSet("block", "out/usd", "usd-block", "scene.usda"),
+    "full": ExportSet("full", "out/usd_full", "usd-city", "scene_full.usda",
                       ("*.log", "*.tmp", "*.lock", "progress*.jsonl", "export.pid")),
 }
 DEFAULT_SET = "block"
@@ -111,15 +122,20 @@ def tool_versions() -> dict[str, str]:
     return v
 
 
-def build_manifest(root: Path, repo: Path | None = None, *, progress=None, exclude: Iterable[str] = ()) -> dict:
-    """Hash every file of the export under `root` and return the manifest dict."""
+def build_manifest(root: Path, repo: Path | None = None, *, progress=None, exclude: Iterable[str] = (),
+                   kind: str | None = None) -> dict:
+    """Hash every file of the folder `root` and return the manifest dict (`kind`: which dataset folder it describes)."""
+    listing = list_files(root, exclude)
     files = []
-    for i, (rel, size) in enumerate(list_files(root, exclude), 1):
-        files.append({"path": rel, "size": size, "sha256": sha256_file(root / rel)})
-        if progress:
-            progress(i, rel)
+    with ThreadPoolExecutor(HASH_THREADS) as pool:
+        digests = pool.map(lambda item: sha256_file(root / item[0]), listing)
+        for i, ((rel, size), digest) in enumerate(zip(listing, digests), 1):
+            files.append({"path": rel, "size": size, "sha256": digest})
+            if progress:
+                progress(i, rel)
     manifest: dict = {
         "format": FORMAT,
+        **({"kind": kind} if kind else {}),
         "created": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "file_count": len(files),
         "total_bytes": sum(f["size"] for f in files),
@@ -141,13 +157,16 @@ def write_manifest(root: Path, manifest: dict) -> Path:
     return path
 
 
-def load_manifest(root: Path) -> dict:
+def load_manifest(root: Path, kind: str | None = None) -> dict:
+    """The manifest of folder `root`; with `kind`, it must describe that dataset folder."""
     path = root / MANIFEST_NAME
     if not path.is_file():
         raise FileNotFoundError(f"{path} does not exist")
     m = json.loads(path.read_text(encoding="utf-8"))
     if m.get("format") != FORMAT or not isinstance(m.get("files"), list):
         raise ValueError(f"{path} is not a format-{FORMAT} manifest")
+    if kind and m.get("kind") not in (None, kind):
+        raise ValueError(f"{path} describes {m.get('kind')!r}, not {kind!r}")
     return m
 
 
@@ -253,4 +272,4 @@ def human(n: int) -> str:
 
 
 if __name__ == "__main__":
-    sys.exit("library module: run push_usd.py or fetch_usd.py")
+    sys.exit("library module: run push_dataset.py or fetch_usd.py")

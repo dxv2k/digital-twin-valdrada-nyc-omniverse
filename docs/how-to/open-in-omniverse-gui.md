@@ -21,7 +21,7 @@ flowchart LR
 
 ## Prerequisites
 
-- `out/usd/scene.usda` exists. Download it with `uv run --with huggingface_hub python export/fetch_usd.py` or build it
+- `out/usd/scene.usda` exists. Download it with `./fetch scene` or build it
   with [Export the city to USD](/how-to/export-usd).
 - A desktop session on the machine that has the GPU (the window opens on its X display), and one of:
 
@@ -158,7 +158,7 @@ started in the background needs `docker stop <container>` (find it with `docker 
 |---|---|---|
 | `entrypoint: DISPLAY is not set` | the container has no X display | run `run.sh` from the desktop session, or `DISPLAY=:0 bash ...run.sh` |
 | `run.sh: ... must be a file inside` | the scene argument is outside the repository | copy the stage under the repository |
-| `entrypoint: scene not found` | `out/usd/scene.usda` is missing | `fetch_usd.py` or the export guide |
+| `entrypoint: scene not found` | `out/usd/scene.usda` is missing | `./fetch scene` or the export guide |
 | `launch.sh: .../isaacsim missing` | the host install was not done | `bash renderer/install.sh` |
 | no window | `DISPLAY` or X access | set `DISPLAY` to the session's display; `run.sh` needs `xhost` |
 | black viewport, sky missing | `VALDRADA_SKY` file missing | `uv run --with "opencv-python-headless<5" --with numpy python export/hdr_to_exr.py` |

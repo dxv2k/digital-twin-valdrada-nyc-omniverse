@@ -5,11 +5,11 @@ kind: how-to
 
 # How to get the whole-city USD export
 
-Goal: the OpenUSD export of all 3,532 near tiles and 261 far tiles in `out/usd_full/`, or only one district of it, checked against its manifest. `export/fetch_usd.py --set full` downloads it from the public Hugging Face dataset `visionq-anon-2026/valdrada-nyc-usd-full` (10.1 GB, 31,068 files, 10,136,199,201 bytes). The Google Drive folder holds the 24-tile block zip, not this set. For the block, see [Get the prebuilt USD assets](/how-to/get-the-usd-assets).
+Goal: the OpenUSD export of all 3,532 near tiles and 261 far tiles in `out/usd_full/`, or only one district of it, checked against its manifest. `./fetch city` downloads it from the folder `usd-city/` of the public Hugging Face dataset `visionq-anon-2026/valdrada-nyc` (10.1 GB, 31,068 files, 10,136,197,165 bytes). The Google Drive folder holds the 24-tile block zip, not this set. For the block, see [Get the prebuilt USD assets](/how-to/get-the-usd-assets).
 
 ```mermaid
 flowchart LR
-  HF["Hugging Face dataset<br/>visionq-anon-2026/valdrada-nyc-usd-full"] -->|"fetch_usd.py --set full"| D["out/usd_full/"]
+  HF["Hugging Face dataset<br/>visionq-anon-2026/valdrada-nyc, folder usd-city/"] -->|"./fetch city"| D["out/usd_full/"]
   D -->|"--district NAME"| G["Isaac Sim GUI:<br/>districts/NAME.usda"]
   D -->|"whole set"| R["run_omniverse.py --stream:<br/>scene_full.usda"]
   M["MANIFEST.json<br/>path, size, sha256 per file"] -->|"--check"| D
@@ -60,7 +60,7 @@ Sizes from `MANIFEST.json` (MB = 10^6 bytes):
 List the districts. This downloads `MANIFEST.json` and `districts.json` (4.6 MB) and nothing else:
 
 ```bash
-uv run --with huggingface_hub python export/fetch_usd.py --set full --list-districts
+./fetch city --list-districts
 ```
 
 ```text
@@ -75,13 +75,13 @@ manhattan_010         20      2930  Midtown / Times Square
 Fetch one (comma-separate several):
 
 ```bash
-uv run --with huggingface_hub python export/fetch_usd.py --set full --district manhattan_010
+./fetch city --district manhattan_010
 ```
 
 The tool reads the district stage's `@path@` references layer by layer and downloads only those files into `out/usd_full/`: the stage, the tile stages it names, their `city/`, `trees/` and `furn/` layers, the far tiles it names, the shared texture and model folders, `LICENSES/` and the two index files. A district that includes the recorded traffic (`/Sim`, for example `manhattan_005`) also pulls `sim/` and the models it references. `--night` takes the `_night` stage and its night layers. Rerun the same command to resume. It ends with the check of step 3:
 
 ```text
-/path/to/valdrada/out/usd_full: 973/973 files, 234,989,445/234,989,445 bytes (sizes checked): OK
+/path/to/valdrada/out/usd_full: 973/973 files, 234,987,409/234,987,409 bytes (sizes checked): OK
 ```
 
 Checked with `--check --district` on the local `out/usd_full/` copy:
@@ -98,8 +98,8 @@ A second district reuses the shared files and fetches only its own tiles.
 ## 2. Fetch everything
 
 ```bash
-uv run --with huggingface_hub python export/fetch_usd.py --set full                       # 10.1 GB, resumable
-uv run --with huggingface_hub python export/fetch_usd.py --set full --only districts,tiles # stages only, 11.5 MB
+./fetch city                                # 10.1 GB, resumable
+./fetch city --only districts,tiles         # stages only, 11.5 MB
 ```
 
 `--revision TAG` pins a revision; `--dest DIR` picks another folder.
@@ -109,15 +109,15 @@ uv run --with huggingface_hub python export/fetch_usd.py --set full --only distr
 The fetch runs this check itself. To repeat it offline:
 
 ```bash
-python3 export/fetch_usd.py --set full --check                          # whole set: sizes and counts
-python3 export/fetch_usd.py --set full --check --deep                   # also sha256; reads all 10.1 GB
-python3 export/fetch_usd.py --set full --check --district manhattan_010 # one district's files
+./fetch city --check                          # whole set: sizes and counts
+./fetch city --check --deep                   # also sha256; reads all 10.1 GB
+./fetch city --check --district manhattan_010 # one district's files
 ```
 
 A good run of the first ends with exit code 0 and this line:
 
 ```text
-/path/to/valdrada/out/usd_full: 31068/31068 files, 10,136,199,201/10,136,199,201 bytes (sizes checked): OK
+/path/to/valdrada/out/usd_full: 31068/31068 files, 10,136,197,165/10,136,197,165 bytes (sizes checked): OK
 ```
 
 It fails and lists the paths if `scene_full.usda` is missing, or a listed file is missing, has another size, or (with `--deep`) another hash. It skips what the manifest leaves out: logs, progress files, lock files, `.cache/` and the CARLA walkers ([licence note](#licence-note)). `--check --district` resolves the district's files from the stage on disk, so the stage and its tile stages must be there.
@@ -146,9 +146,9 @@ Loading every tile at once exhausts memory; that is why districts exist and why 
 
 `run_omniverse.py --stream` opens `out/usd_full/scene_full.usda` with no tile loaded. It asks the core for the camera positions and loads and unloads 512 m tile payloads round them, so a camera can start anywhere in the city. Requirements:
 
-- the complete `out/usd_full/` (any tile can be needed), checked with `--set full --check`;
+- the complete `out/usd_full/` (any tile can be needed), checked with `./fetch city --check`;
 - the core's compiled tiles, models and textures, as for the block;
-- the city-wide building metadata for building queries outside the block: `uv run --with huggingface_hub python metadata/fetch_building_meta.py` installs the 3,532 shards of the dataset `visionq-anon-2026/valdrada-nyc-building-meta` into `data/data/buildings_meta/` ([What we know about each building](/data/building-metadata));
+- the city-wide building metadata for building queries outside the block: `./fetch buildings` installs the 3,532 shards of the dataset folder `building-meta/` into `data/data/buildings_meta/` ([What we know about each building](/data/building-metadata));
 - the renderer image of [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer).
 
 ```bash
@@ -169,15 +169,19 @@ The flags, the stream-mode differences in the script (timeouts, pedestrians, mem
 
 ## Publish a new revision
 
-For maintainers, after rerunning `city_full_to_usd.py`. The full set goes to Hugging Face only; `push_usd.py --set full --zip` is refused.
+For maintainers, after rerunning `city_full_to_usd.py`. One tool publishes the four folders of the dataset, `export/push_dataset.py`
+([Publish a new revision](/how-to/get-the-usd-assets#publish-a-new-revision)); this folder is `usd-city/`:
 
 ```bash
-python3 export/push_usd.py --set full --dry-run      # hashes out/usd_full, writes out/usd_full/MANIFEST.json, lists what would go; no network
+python3 export/push_dataset.py --dry-run          # stages out/hf_staging/valdrada-nyc/ with hard links, writes the manifests, lists files and bytes per folder; no network
 export HF_TOKEN=...   # or hf auth login; a write token
-uv run --with "huggingface_hub>=1,<2" python export/push_usd.py --set full --tag v1
+uv run --with "huggingface_hub>=1,<2" python export/push_dataset.py --only usd-city --tag v1
 ```
 
-The manifest leaves out `*.log`, `*.tmp`, `*.lock`, `progress*.jsonl`, `export.pid`, `.cache/` and the CARLA walkers. `out/usd_full/README.md` is the dataset card and `out/usd_full/LICENSES/` a copy of `out/usd/LICENSES/`; both are uploaded. The upload is resumable, creates the repository if needed and deletes repository files the manifest does not list, as for the block ([Publish a new revision](/how-to/get-the-usd-assets#publish-a-new-revision)).
+The manifest of `usd-city/` leaves out `*.log`, `*.tmp`, `*.lock`, `progress*.jsonl`, `export.pid`, `.cache/` and the CARLA walkers. Its
+`README.md` is the short folder card of `export/dataset_card/usd-city.md`, replacing the one of `out/usd_full/`; the root card and
+`LICENSES/` (a copy of `out/usd/LICENSES/`) are uploaded with it. The upload is resumable, creates the repository if needed and
+deletes repository files the manifests do not list.
 
 ## Licence note
 

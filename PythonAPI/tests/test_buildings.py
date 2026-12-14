@@ -314,7 +314,7 @@ class BuildingMetadataTest(unittest.TestCase):
         except SpatialTwinError as e:
             if e.code != "no_building_metadata":
                 raise
-            self.skipTest("only the block's shards are installed: metadata/fetch_building_meta.py gets the city")
+            self.skipTest("only the block's shards are installed: ./fetch buildings gets the city")
         m = self.world.get_map()
         esb = self.world.get_building_at(m.geolocation_to_location(40.7484, -73.9857))      # Empire State Building
         self.assertIsNotNone(esb)

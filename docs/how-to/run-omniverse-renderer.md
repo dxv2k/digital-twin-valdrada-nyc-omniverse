@@ -42,7 +42,7 @@ export REPO="$PWD"
 ```
 
 **a. Get the USD export.** Download the finished export with
-`uv run --with huggingface_hub python export/fetch_usd.py` (no account; it downloads and verifies `out/usd/`), or use
+`./fetch scene` (no account; it downloads and verifies `out/usd/`), or use
 the Google Drive zip of the same files ([Get the prebuilt USD assets](/how-to/get-the-usd-assets)). To build it
 yourself, run the steps below: about 15 minutes and 1 to 2 GB under `out/usd/`, from the compiled tiles of
 [Build the city from source](/how-to/build-from-source), no GPU. Each line is one step of
@@ -80,8 +80,8 @@ When they are done, these three files exist (they are the ones the launcher chec
 ls out/usd/scene.usda out/usd/vehicles/vehicles.json out/usd/walkers/manifest.json
 ```
 
-**b. Get the compiled city for the core** (`data/tiles`, `data/models`, `data/textures`, about 4.8 GB): README step 2
-(`hf download mehmetkeremturkcan/valdrada ...`).
+**b. Get the compiled city for the core** (`data/tiles`, `data/models`, `data/textures`, about 4.8 GB): `./fetch core`
+(README step 2; no account, it downloads and verifies them).
 
 **c. Build the renderer image** (once; `docker compose up -d` does it too when the image is missing). About 13 minutes; it
 produces `valdrada-omniverse:4.5.0` (17.8 GB):

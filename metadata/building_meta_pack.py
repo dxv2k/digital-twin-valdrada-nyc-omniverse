@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""The building-metadata distribution format shared by push_building_meta.py and fetch_building_meta.py.
+"""The building-metadata distribution format shared by export/push_dataset.py and fetch_building_meta.py.
 
 The sidecar (data/data/buildings_meta/: index.json and one `<tile>.json` shard per tile) is 3,532 small files,
 about 300 MB, so it is published as one `cells/<cx>_<cz>.tar.gz` per 2,048 m cell group (4 x 4 tiles: the join unit of
-metadata/build_building_meta.py; about 270 archives) plus `index.json` and a `MANIFEST.json`. Archives are
+metadata/build_building_meta.py; about 270 archives) plus `index.json` and a `MANIFEST.json`: the dataset folder
+`building-meta/` of `usd_manifest.REPO`. Archives are
 deterministic (sorted members, no timestamps or owners), so packing the same shards twice gives the same bytes and hashes.
 
 The manifest is export/usd_manifest.py's (format, created, tools, code commit, `files` with path/size/sha256 of what is
@@ -25,7 +26,6 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "export"))
 import usd_manifest as um  # noqa: E402
 
-DEFAULT_REPO = "visionq-anon-2026/valdrada-nyc-building-meta"
 DEFAULT_DIR = REPO_ROOT / "data" / "data" / "buildings_meta"
 CELL_TILES = 4
 INDEX = "index.json"
@@ -82,8 +82,7 @@ def pack(src: Path, stage: Path) -> dict:
     index = (src / INDEX).read_bytes()
     (stage / INDEX).write_bytes(index)
     shards.append({"path": INDEX, "size": len(index), "sha256": hashlib.sha256(index).hexdigest()})
-    manifest = um.build_manifest(stage, REPO_ROOT)
-    manifest["kind"] = "building-meta"
+    manifest = um.build_manifest(stage, REPO_ROOT, kind=um.META_PREFIX)
     manifest["shards"] = shards
     um.write_manifest(stage, manifest)
     return manifest
@@ -118,4 +117,4 @@ def unpack(stage: Path, archives: list[str], dest: Path) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit("library module: run push_building_meta.py or fetch_building_meta.py")
+    sys.exit("library module: run export/push_dataset.py or fetch_building_meta.py")

@@ -427,7 +427,7 @@ rather than an empty result.
 `map.get_buildings` fails with `no_building_metadata` when `data/data/buildings_meta/index.json` or the shard of a tile
 the query names is missing. Any other tile without a shard is skipped and `get_buildings` emits a `UserWarning` that
 lists it. A fresh clone has the 24 Harlem block shards; the rest of the city (300 MB, not in git) comes from
-`uv run --with huggingface_hub python metadata/fetch_building_meta.py`, or from a build with
+`./fetch buildings`, or from a build with
 `metadata/build_building_meta.py` (see [Get the whole city](/data/building-metadata#get-the-whole-city) and
 [Rebuild the sidecar](/data/building-metadata#rebuild-the-sidecar)).
 :::

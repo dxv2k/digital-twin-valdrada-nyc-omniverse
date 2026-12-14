@@ -10,15 +10,15 @@ Public records go in on the left; the tiles, the sidecar, the overlays and a USD
 ```mermaid
 flowchart LR
   P["public records<br/>NYC Open Data, NYS, OSM, USGS"]
-  F["tools/pipeline/fetch.mjs"]
+  F["build/pipeline/fetch.mjs"]
   R["raw/"]
-  C["tools/pipeline/compile.mjs"]
+  C["build/pipeline/compile.mjs"]
   T["data/tiles/ binary tiles"]
-  B["tools/metadata/build_building_meta.py"]
+  B["metadata/build_building_meta.py"]
   M["data/data/buildings_meta/"]
   W["gf38_bake.py, extract_docks.py,<br/>tree_forestry.mjs"]
   D["data/data/ other overlays"]
-  K["core: tools/core/serve.mjs"]
+  K["core: core/serve.mjs"]
   U["out/usd/ OpenUSD"]
   O["Omniverse renderer"]
   P --> F
@@ -41,11 +41,11 @@ flowchart LR
 ```
 
 The city is compiled from public records into three products: binary tiles in `data/tiles/`, the per-building sidecar in
-`data/data/buildings_meta/`, and runtime overlays in `data/data/`. `tools/pipeline/fetch.mjs` caches the source files in
-`raw/`; `tools/pipeline/compile.mjs` writes the tiles (and `data/data/columbia_campus.json`); the other overlays come
-from their own tools: `tools/ar34/ground/gf38_bake.py` (ground fill), `tools/pipeline/marinas/extract_docks.py`
-(marinas) and `tools/pipeline/tree_forestry.mjs` (forestry trees). `tools/usd/tile_to_usd.py` exports OpenUSD for the
-Omniverse renderer. The core (`tools/core/serve.mjs`) serves the tiles and the sidecar without drawing anything; the
+`data/data/buildings_meta/`, and runtime overlays in `data/data/`. `build/pipeline/fetch.mjs` caches the source files in
+`raw/`; `build/pipeline/compile.mjs` writes the tiles (and `data/data/columbia_campus.json`); the other overlays come
+from their own tools: `build/ar34/ground/gf38_bake.py` (ground fill), `build/pipeline/marinas/extract_docks.py`
+(marinas) and `build/pipeline/tree_forestry.mjs` (forestry trees). `export/tile_to_usd.py` exports OpenUSD for the
+Omniverse renderer. The core (`core/serve.mjs`) serves the tiles and the sidecar without drawing anything; the
 Python API and the renderer read the world from it.
 
 <div class="vd-stats">
@@ -55,6 +55,22 @@ Python API and the renderer read the world from it.
 <div class="vd-stat"><b>92</b><span>of those 5,845 carry a name</span></div>
 <div class="vd-stat"><b>2,274</b><span>named buildings citywide (0.21 %)</span></div>
 </div>
+
+## Where to download it
+
+```mermaid
+flowchart LR
+  HF[("Hugging Face dataset<br/>visionq-anon-2026/valdrada-nyc")]
+  HF -->|"./fetch core"| C["data/tiles, data/models, data/textures<br/>4,980 files, 4.84 GB"]
+  HF -->|"./fetch buildings"| B["data/data/buildings_meta/<br/>3,532 shards, 86 MB download"]
+  HF -->|"./fetch scene"| S["out/usd/<br/>1,732 files, 1.49 GB"]
+  HF -->|"./fetch city"| F["out/usd_full/<br/>31,068 files, 10.1 GB"]
+  U["upstream Valdrada dataset<br/>mehmetkeremturkcan/valdrada v0.7.1"] -.->|"core-data/ is a byte-for-byte mirror"| HF
+```
+
+One public dataset, four folders (`core-data/`, `building-meta/`, `usd-block/`, `usd-city/`), each with its own `MANIFEST.json`
+that `./fetch` verifies. Its card lists the sources, the licences and how to cite; it is derived from
+[Valdrada](https://github.com/mkturkcan/valdrada) by Mehmet Kerem Turkcan, who is credited first in [Citation](/data/citation).
 
 ## The pages
 

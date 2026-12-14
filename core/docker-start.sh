@@ -9,7 +9,8 @@ missing=""
 [ -d data/data/buildings_meta ] || missing="$missing data/data/buildings_meta"
 if [ -n "$missing" ]; then
     echo "core: missing:$missing" >&2
-    echo "core: the compiled city is not in this checkout. Download it (README, step 2: hf download mehmetkeremturkcan/valdrada ... into data/)," >&2
+    echo "core: the compiled city is not in this checkout. Download it into data/ (README, quick start): ./fetch core for the tiles," >&2
+    echo "core: ./fetch buildings for the building records," >&2
     echo "core: then run: docker compose up -d" >&2
     exit 2
 fi

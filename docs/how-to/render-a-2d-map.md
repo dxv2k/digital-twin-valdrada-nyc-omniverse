@@ -34,7 +34,7 @@ The window is a square of `2 x radius` metres round `center`, `size` pixels on a
   ```
 
 - Roads and junctions come only from the tiles the core has loaded: a 1,000 m ring round the spectator (`NEAR_R` in `core/world/streamer.mjs`). On this start that is the neighbourhood of W 120th St and Amsterdam Ave. To map another place, move the spectator there and call `world.wait_until_loaded()` first.
-- Buildings come from the per-tile building records in `data/data/buildings_meta/` (3,532 shards for the whole city, [What we know about each building](/data/building-metadata)). A query may reach at most 64 tiles; a bigger window raises `bad_request`. A tile without a shard raises `no_building_metadata`; install the shards with `metadata/fetch_building_meta.py`.
+- Buildings come from the per-tile building records in `data/data/buildings_meta/` (3,532 shards for the whole city, [What we know about each building](/data/building-metadata)). A query may reach at most 64 tiles; a bigger window raises `bad_request`. A tile without a shard raises `no_building_metadata`; install the shards with `./fetch buildings`.
 
 The outputs below were pasted from a run on this checkout (port 2490 in that run).
 
@@ -200,7 +200,7 @@ W 120th & Amsterdam is pixel (512, 512); pixel (0, 0) is Location(x=724.125, y=3
 | Symptom | Cause | Fix |
 |---|---|---|
 | No streets in part of the picture | roads and junctions exist only inside the loaded 1,000 m ring round the spectator | move the spectator there and call `world.wait_until_loaded()` |
-| No buildings where you expect them | buildings come from the installed shards, looked up by `near=center`; a building without a footprint is skipped | install the shards (`metadata/fetch_building_meta.py`) |
+| No buildings where you expect them | buildings come from the installed shards, looked up by `near=center`; a building without a footprint is skipped | install the shards (`./fetch buildings`) |
 | `bad_request` from `render_2d` | the window reaches more than 64 tiles | lower `radius` |
 | `no_building_metadata` | a tile in the window has no shard | install the shards |
 | `ValueError` before any request | `size` outside 16 to 8192, `radius` outside 1 to 50,000 m, a `center` with a non-finite coordinate, or an unknown `color_by` | fix the argument |

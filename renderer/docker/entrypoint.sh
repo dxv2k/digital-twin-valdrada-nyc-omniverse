@@ -51,10 +51,10 @@ if [[ "${1:-}" == "renderer" ]]; then
             exit 2
         elif [[ ${#stream[@]} -gt 0 ]]; then
             echo "renderer: STREAM=1 opens the whole-city master stage: fetch it with" >&2
-            echo "renderer:   uv run --with huggingface_hub python export/fetch_usd.py --set full" >&2
+            echo "renderer:   ./fetch city" >&2
         else
             echo "renderer: get the Harlem block (out/usd/, 1.49 GB) with" >&2
-            echo "renderer:   uv run --with huggingface_hub python export/fetch_usd.py" >&2
+            echo "renderer:   ./fetch scene" >&2
         fi
         echo "renderer: or build it (docs/how-to/export-usd.md), then run: docker compose up -d" >&2
         exit 2

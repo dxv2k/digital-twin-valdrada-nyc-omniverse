@@ -34,8 +34,8 @@ the renderer reads `out/usd/`.
 | Need | Why |
 |---|---|
 | Linux x86-64, an NVIDIA GPU with at least 8 GiB free, Docker with the compose plugin and the NVIDIA runtime | the renderer runs Isaac Sim 4.5 in a container; the core runs in one too |
-| `data/tiles`, `data/models`, `data/textures` | the core's compiled city, about 4.8 GB: downloaded, not committed ([README step 2](https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse#quick-start-the-core-and-the-omniverse-renderer), [Build the city from source](/how-to/build-from-source)) |
-| `out/usd/` | the Harlem block the renderer opens: `uv run --with huggingface_hub python export/fetch_usd.py` ([Get the prebuilt USD assets](/how-to/get-the-usd-assets)) |
+| `data/tiles`, `data/models`, `data/textures` | the core's compiled city, 4.84 GB: `./fetch core` downloads and verifies it, not committed ([README step 2](https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse#quick-start-the-core-and-the-omniverse-renderer), [Build the city from source](/how-to/build-from-source)) |
+| `out/usd/` | the Harlem block the renderer opens: `./fetch scene` ([Get the prebuilt USD assets](/how-to/get-the-usd-assets)) |
 | Python 3.8 or newer | the `spatialtwin` package; `numpy` for `to_numpy()`, `instance_ids()`, `mask()`, the depth PNG and the drawing helpers |
 
 Node.js and `npm install` are not needed for `docker compose`: the core's image carries Node 22 and its three packages
