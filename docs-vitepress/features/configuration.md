@@ -110,20 +110,20 @@ The full list (stream limits, culling, glass, aerial fog, night lights, dev sess
 Renderer environment variables: `VALDADA_SCENE`, `VALDADA_REPO`, `VALDADA_RENDERER_GROUND_LABELS`,
 `VALDADA_INSTANCE_LABEL_BUDGET` (`full`, `instancers`, `static`), `VALDADA_DEBUG_STALE_DEPTH`, and
 `VALDRADA_EXPOSURE_API=1` (per-camera exposure attributes instead of the global tone mapping).
-`docker-compose.yml`'s renderer service also reads `VALDADA_CORE_HOST` and `VALDADA_CORE_PORT`.
+The root `docker-compose.yml`'s renderer service sets `VALDADA_CORE_HOST` and `VALDADA_CORE_PORT` (from `PORT`), and its entrypoint reads `STREAM` and `RENDERER_ARGS`.
 
 ## Docker scripts
 
-`run.sh` opens the viewing mode (a Kit window on your X display); `docker compose up renderer` starts the headless
+`run.sh` opens the viewing mode (a Kit window on your X display); `docker compose up -d` starts the core and the headless
 renderer service. Their variables use the two prefixes in different services:
 
 | Service | Variables |
 |---|---|
 | viewing (`run.sh`, `entrypoint.sh`) | `VALDRADA_SCENE`, `VALDRADA_SKY`, `VALDRADA_CMD`, `VALDRADA_KIT_DIR`, `DISPLAY` |
-| headless renderer (`docker compose up renderer`) | `VALDADA_SCENE`, `VALDADA_REPO` (set to `/workspace/valdrada`), `VALDADA_CORE_HOST`, `VALDADA_CORE_PORT` |
+| headless renderer (`docker compose up -d`) | `PORT`, `STREAM`, `RENDERER_ARGS`, `CLEAN_SHM` (set in the shell or `.env`); inside the container `VALDADA_SCENE`, `VALDADA_REPO` (`/workspace/valdrada`), `VALDADA_CORE_HOST`, `VALDADA_CORE_PORT` |
 
 `run.sh <scene>` accepts only a file inside the repository (`must be a file inside <repo>`) and exports `VALDRADA_SCENE`.
-To point the headless service at another stage, set `VALDADA_SCENE`. Details: [Command lines and
+To point the headless service at another stage, pass `RENDERER_ARGS="--scene out/usd/other.usda"`. Details: [Command lines and
 environment](/reference/cli-and-env#docker-helper-scripts).
 
 ## Changing settings while running

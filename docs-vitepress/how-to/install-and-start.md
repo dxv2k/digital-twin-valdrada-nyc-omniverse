@@ -11,32 +11,88 @@ to it, and a Python client (`spatialtwin`) that can query both. For a first imag
 
 ```mermaid
 flowchart LR
-  S["your script<br/>import spatialtwin"] -->|"API, 127.0.0.1:2000"| C["core (node)<br/>tools/core/serve.mjs<br/>simulates, draws nothing"]
-  K["renderer (Docker)<br/>Isaac Sim 4.5 / Kit"] -->|"render protocol, same port"| C
-  L["run_omniverse.py"] -->|"starts, then waits for render.hello"| C
-  L -->|"docker run"| K
+  S["your script on the host<br/>import spatialtwin"] -->|"API, 127.0.0.1:2000"| C
+  subgraph DC["docker compose up -d (both containers on the host network)"]
+    C["core<br/>node:22-slim<br/>tools/core/serve.mjs<br/>simulates, draws nothing"]
+    K["renderer<br/>valdrada-omniverse:4.5.0<br/>Isaac Sim 4.5 / Kit"]
+    P["preflight<br/>runs once: stale /dev/shm semaphore"]
+  end
+  K -->|"render protocol, same port"| C
+  P -.->|"before the renderer starts"| K
+  D[("data/<br/>tiles, models, textures")] -->|"read-only"| C
+  U[("out/usd/<br/>scene.usda")] -->|"read-only"| K
 ```
 
 The core serves the API. The renderer connects to the core's port as a second client and attaches last, after Kit has opened
 the stage. A script sees the difference only through `client.get_renderer_info()`, which reports `none` until a renderer has
 attached. Without one the core answers the map, actors, traffic, signals, takes and building records; sensor calls fail with
-`needs_renderer`.
+`needs_renderer`. The repository is mounted read-only at `/workspace/valdrada` in both containers: the core reads `data/`,
+the renderer reads `out/usd/`.
 
 ## Before you start
 
 | Need | Why |
 |---|---|
-| Linux x86-64, an NVIDIA GPU with at least 8 GiB free, Docker with the NVIDIA runtime | the renderer runs Isaac Sim 4.5 in a container |
-| Node.js 20 or newer | the core is a Node process |
+| Linux x86-64, an NVIDIA GPU with at least 8 GiB free, Docker with the compose plugin and the NVIDIA runtime | the renderer runs Isaac Sim 4.5 in a container; the core runs in one too |
+| `data/tiles`, `data/models`, `data/textures` | the core's compiled city, about 4.8 GB: downloaded, not committed ([README step 2](https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse#quick-start-the-core-and-the-omniverse-renderer), [Build the city from source](/how-to/build-from-source)) |
+| `out/usd/` | the Harlem block the renderer opens: `uv run --with huggingface_hub python tools/usd/fetch_usd.py` ([Get the prebuilt USD assets](/how-to/get-the-usd-assets)) |
 | Python 3.8 or newer | the `spatialtwin` package; `numpy` for `to_numpy()`, `instance_ids()`, `mask()`, the depth PNG and the drawing helpers |
-| `out/usd/` and the image `valdrada-omniverse:4.5.0` | built once: [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer#_0-one-time-setup) (the USD export can be downloaded: [Get the prebuilt USD assets](/how-to/get-the-usd-assets)) |
+
+Node.js and `npm install` are not needed for `docker compose`: the core's image carries Node 22 and its three packages
+(`three`, `earcut`, `pngjs`), installed from `package-lock.json` when the image is built. They are needed only for the
+launcher and for running the core by hand (below).
 
 ## 1. Start the core and the renderer
 
+From the root of the checkout, after the data and the USD scene are in place:
+
 ```bash
-git clone https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse.git && cd digital-twin-valdrada-nyc-omniverse
+git clone https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse.git valdrada && cd valdrada
+docker compose up -d
+docker compose logs -f renderer          # optional; Ctrl-C leaves it running
+```
+
+The first `up` builds two images, then starts the services in order:
+
+1. `core`: `node tools/core/serve.mjs --port 2000 --start-lat 40.80955 --start-lon -73.95905 --seed 1 --idle-fps 0`, with the
+   repository mounted read-only. It refuses at once, with the fix, when `data/tiles` is missing. Its healthcheck passes when
+   it answers `server.status` with `ready` (about 8 s).
+2. `preflight`: a one-shot container that removes a stale `/dev/shm/sem.carbonite-sharedmemory` (Kit hangs on one left by a
+   Kit that was killed) when no process on the host holds it, and fails when one does. It is the only container that runs with
+   `pid: host`, `SYS_PTRACE` and AppArmor unconfined, for the few milliseconds it reads the process table.
+   `CLEAN_SHM=1 docker compose up -d` deletes the semaphore when the scan cannot be completed and you know no Kit runs.
+3. `renderer`: starts when the core is healthy and `preflight` succeeded. It refuses at once, with the fix, when
+   `out/usd/scene.usda` is missing (Kit would take minutes to say so), then runs `kit_host.py`.
+
+The images: the core's takes a few seconds; the Omniverse one installs Isaac Sim 4.5 from `pypi.nvidia.com` (no NGC login),
+about 13 minutes and 17.8 GB, once. Kit then needs 9 to 13 minutes to open the stage; the log is silent for most of that.
+`docker compose up -d` returns as soon as the renderer container has started, so wait for the renderer in Python (step 3):
+`wait_for_renderer` returns when Kit has attached.
+
+| Command | What it does |
+|---|---|
+| `docker compose up -d` | start both |
+| `docker compose logs -f renderer` (or `core`) | follow a service's log |
+| `docker compose ps` | state; the core shows `healthy` |
+| `docker compose down` | stop and remove both containers (the shader cache volume stays) |
+| `PORT=2012 docker compose up -d` | another port, for both programs |
+| `STREAM=1 docker compose up -d` | the whole city: `kit_host.py --stream`, `out/usd_full/scene_full.usda` ([whole-city USD](/how-to/get-the-whole-city-usd)) |
+| `RENDERER_ARGS="--subframes 1" docker compose up -d` | more `kit_host.py` flags |
+| `docker compose up -d core` | the core alone: map, actors, traffic and building queries, no GPU |
+
+`START_LAT`, `START_LON` and `SEED` set the core's start position and random seed; put any of these settings in a `.env`
+file next to `docker-compose.yml` to keep them.
+
+### The launcher, when the core should run on the host
+
+`./start` (or `npm start`) runs `tools/usd/omniverse/run_omniverse.py`: the core as a Node process on the host, the renderer
+in Docker, and it exits 0 once the renderer is attached. It needs Node.js 20 or newer and `npm install`.
+
+```bash
 npm install
-tools/usd/omniverse/run_omniverse.py            # prints the address your script uses
+./start                  # prints the address your script uses; also: npm start
+./start --status         # or: npm run status   (exit 0 when a renderer is attached)
+./start --stop           # or: npm run stop
 ```
 
 It ends with (the time varies):
@@ -46,21 +102,21 @@ READY in 12:45. Use this address in your script (the only one):
     client = spatialtwin.Client("127.0.0.1", 2000)
 ```
 
-`run_omniverse.py` starts the core (`node tools/core/serve.mjs --port 2000 --host 127.0.0.1 --start-lat 40.80955
---start-lon -73.95905 --seed 1 --idle-fps 0`), starts the renderer container, and exits 0 when the renderer has said hello to
-the core. Both keep running in the background. The first start takes 9 to 13 minutes, nearly all of it Kit opening the
-24-tile stage. The ordered steps, the log it prints, the exit-code-2 refusals, every flag and the whole-city mode
-(`--stream`) are in [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer#_1-start-the-core-and-the-renderer).
-Check with `tools/usd/omniverse/run_omniverse.py --status` (exit 0 when a renderer is attached); stop with
-`tools/usd/omniverse/run_omniverse.py --stop`.
+It starts the core, starts the container `valdrada-omni-renderer`, and keeps both running in the background. What the launcher
+checks that `docker compose` does not: another Kit or Isaac Sim process is running, the GPU has under 8 GiB free, the port is
+taken, `--scene` is outside the repository, and the three export files are missing; it also waits and prints the renderer's
+progress, takes `--start-lat/--start-lon/--stream` as flags and reports the container's last log lines when Kit dies. The
+ordered steps, the log, the exit-code-2 refusals, every flag and the whole-city mode are in
+[Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer#_1-start-the-core-and-the-renderer). Run either
+way, not both: only one Kit runs at a time, and the two share the port.
 
 ### Core only
 
 Map queries, actor logic and CI need no GPU and no renderer:
 
 ```bash
-npm install
-node tools/core/serve.mjs --port 2000 --seed 1 --idle-fps 0
+docker compose up -d core                                          # in a container
+npm install && node tools/core/serve.mjs --port 2000 --seed 1 --idle-fps 0      # or on the host
 ```
 
 The log prints `world ready in <n> s` after about 10 s. `node tools/core/serve.mjs` flags: `--port`, `--host`,
@@ -93,7 +149,7 @@ Since version 0.3.0 the package is `spatialtwin`. `import valdrada` still works 
 ```python
 import spatialtwin
 
-client = spatialtwin.Client("127.0.0.1", 2000)        # the address run_omniverse.py printed
+client = spatialtwin.Client("127.0.0.1", 2000)        # the address `docker compose` serves (PORT, default 2000)
 print(client.wait_for_renderer(timeout=900))          # blocks until a renderer has attached
 print(client.get_server_info()["gpu"])
 ```

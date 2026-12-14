@@ -6,18 +6,22 @@ kind: how-to
 # Connect Python to the Omniverse renderer
 
 Goal: a Python script that imports `spatialtwin` and receives RGB, depth and semantic frames drawn by Isaac Sim (Omniverse
-Kit) from the live vehicles and walkers. `tools/usd/omniverse/run_omniverse.py` starts the core and the renderer; the
-script connects with `spatialtwin.Client("127.0.0.1", 2000)`.
+Kit) from the live vehicles and walkers. `docker compose up -d` starts the core and the renderer; the script connects with
+`spatialtwin.Client("127.0.0.1", 2000)`. `tools/usd/omniverse/run_omniverse.py` (`./start`) is the alternative that runs the
+core on the host.
 
 ```mermaid
 flowchart LR
-  S["your script<br/>import spatialtwin"]
-  C["core: node tools/core/serve.mjs<br/>simulates, draws nothing"]
-  K["renderer: Docker container<br/>kit_host.py in Isaac Sim 4.5"]
-  U["out/usd/scene.usda<br/>(OpenUSD export)"]
-  S -- "API calls, 127.0.0.1:2000" --> C
-  K -- "render.hello, then render.state and render.capture, same port" --> C
-  K -- "reads at start" --> U
+  S["your script on the host<br/>import spatialtwin"] -->|"API, 127.0.0.1:2000"| C
+  subgraph DC["docker compose up -d (both containers on the host network)"]
+    C["core<br/>node:22-slim<br/>tools/core/serve.mjs<br/>simulates, draws nothing"]
+    K["renderer<br/>valdrada-omniverse:4.5.0<br/>kit_host.py in Isaac Sim 4.5"]
+    P["preflight<br/>runs once: stale /dev/shm semaphore"]
+  end
+  K -->|"render.hello, then render.state and render.capture, same port"| C
+  P -.->|"before the renderer starts"| K
+  D[("data/<br/>tiles, models, textures")] -->|"read-only"| C
+  U[("out/usd/scene.usda<br/>(OpenUSD export)")] -->|"read-only, read at start"| K
 ```
 
 The core listens on the port. Your script and the renderer are both clients of it: the script asks for a camera, the core
@@ -27,8 +31,8 @@ captures, which fail with `needs_renderer`.
 
 ## 0. One-time setup
 
-Needs: Linux x86-64, an NVIDIA GPU (measured on a 24 GB RTX 3090), Docker with the NVIDIA runtime, `node` 20 or newer,
-`uv` (or `pip`) and enough RAM for Kit (its resident memory was 18.1 to 18.7 GB on the 24-tile stage,
+Needs: Linux x86-64, an NVIDIA GPU (measured on a 24 GB RTX 3090), Docker with the compose plugin and the NVIDIA runtime,
+`uv` (or `pip`; `node` 20 or newer only for the launcher or a core run by hand) and enough RAM for Kit (its resident memory was 18.1 to 18.7 GB on the 24-tile stage,
 [measured](/how-to/iterate-with-the-dev-kit-session#measured)). Run everything from the root of
 the checkout:
 
@@ -76,22 +80,69 @@ When they are done, these three files exist (they are the ones the launcher chec
 ls out/usd/scene.usda out/usd/vehicles/vehicles.json out/usd/walkers/manifest.json
 ```
 
-**b. Build the renderer image** (once). About 13 minutes; it produces `valdrada-omniverse:4.5.0` (17.8 GB):
+**b. Get the compiled city for the core** (`data/tiles`, `data/models`, `data/textures`, about 4.8 GB): README step 2
+(`hf download mehmetkeremturkcan/valdrada ...`).
+
+**c. Build the renderer image** (once; `docker compose up -d` does it too when the image is missing). About 13 minutes; it
+produces `valdrada-omniverse:4.5.0` (17.8 GB):
 
 ```bash
-docker compose -f tools/usd/omniverse/docker/docker-compose.yml build
+docker compose build renderer
 ```
 
-**c. Install the Python package.** Nothing to install if you run scripts with `uv run --with-editable` as in step 3. For
+**d. Install the Python package.** Nothing to install if you run scripts with `uv run --with-editable` as in step 3. For
 plain `python`, install it once: `pip install -e "$REPO/PythonAPI" numpy`. `numpy` is needed only for the depth PNG.
 
 ## 1. Start the core and the renderer
 
 ```bash
-tools/usd/omniverse/run_omniverse.py
+docker compose up -d
+docker compose logs -f renderer          # optional: follow Kit; Ctrl-C leaves it running
 ```
 
-The launcher does these things in order:
+Compose starts three services, in this order (`docker-compose.yml` in the repository root):
+
+1. `core` (image `valdrada-core:node22`, built from `tools/core/Dockerfile`): `node tools/core/serve.mjs --port 2000 --host
+   127.0.0.1 --start-lat 40.80955 --start-lon -73.95905 --seed 1 --idle-fps 0`, repository mounted read-only at
+   `/workspace/valdrada`, host network. The image holds Node 22 and the three npm packages, installed from
+   `package-lock.json` at build time, so the host needs no Node and no `npm install`; a `node_modules` folder in the checkout,
+   if there is one, is used first. The core exits with the fix when `data/tiles` is missing. Its healthcheck passes when it
+   answers `server.status` with `ready`.
+2. `preflight` (the Omniverse image, one-shot): removes a stale `/dev/shm/sem.carbonite-sharedmemory` when no process on the
+   host holds it, and fails, so that the renderer does not start, when one does (a Kit is running). When the scan cannot
+   be completed, `CLEAN_SHM=1 docker compose up -d` says "no Kit is running, delete it".
+3. `renderer` (image `valdrada-omniverse:4.5.0`, host network, `--runtime nvidia`, `--ipc host`, `--shm-size 8g`, the
+   repository read-only and the volume `valdrada-omniverse_omni-cache` at `/opt/ov`, the same as the launcher's `docker run`):
+   starts when the core is healthy and `preflight` succeeded, refuses at once with the fix when `out/usd/scene.usda` is
+   missing, and runs `kit_host.py`.
+
+`docker compose up -d` returns after about 10 s. The renderer attaches 9 to 13 minutes later, after Kit has opened the stage;
+the log is silent for most of that and a restart does not help. Wait for it from your script (step 2), or until
+`docker compose logs renderer` prints `renderer   : ready, attaching to`. Settings are environment variables or a `.env` file
+next to `docker-compose.yml`:
+
+| Variable | Default | Effect |
+|---|---|---|
+| `PORT` | `2000` | the one port both programs use on `127.0.0.1` |
+| `START_LAT`, `START_LON` | `40.80955`, `-73.95905` | the core's start position |
+| `SEED` | `1` | the core's random seed |
+| `STREAM` | `0` | `1`: `kit_host.py --stream` and `out/usd_full/scene_full.usda` ([the whole city run](#the-whole-city-run)) |
+| `RENDERER_ARGS` | empty | more `kit_host.py` flags, split on spaces: `RENDERER_ARGS="--subframes 1 --no-actors"` |
+| `CLEAN_SHM` | `0` | `1`: delete the semaphore even when the process scan could not be completed |
+
+`docker compose up -d core` starts the core alone. What the launcher does that compose does not: it refuses when another Kit
+is running (compose: `preflight` fails on a held semaphore only), when the GPU has under 8 GiB free, or when the port is taken
+(compose: the core exits with `cannot listen`; see `docker compose logs core`); it prints Kit's progress and the container's
+last log lines when it dies; and it takes `--start-lat`, `--start-lon`, `--scene` and `--stream` as flags. Run one or the
+other, not both: only one Kit runs at a time and both use the port.
+
+### The launcher (the core runs on the host)
+
+```bash
+./start                      # or: npm start, or: tools/usd/omniverse/run_omniverse.py
+```
+
+Needs `node` 20 or newer and `npm install`. The launcher does these things in order:
 
 1. Checks that Docker and the image exist, the three export files exist, no other Kit or Isaac Sim is running, the GPU
    has at least 8 GiB free and the port is free. A failed check exits with code 2 and prints the fix.
@@ -180,7 +231,8 @@ traffic lights with the RGB.*
 ## 4. Stop everything
 
 ```bash
-tools/usd/omniverse/run_omniverse.py --stop
+docker compose down                   # started with docker compose
+./start --stop                        # started with the launcher (npm run stop)
 ```
 
 ```text
@@ -289,7 +341,8 @@ whole-city export (`--set full`, checked with `--set full --check`) and, for bui
 city-wide building metadata ([Get the whole-city USD export](/how-to/get-the-whole-city-usd)):
 
 ```bash
-python3 tools/usd/omniverse/run_omniverse.py --stream --start-lat 40.758 --start-lon -73.9855   # core at Times Square
+STREAM=1 START_LAT=40.758 START_LON=-73.9855 docker compose up -d         # core at Times Square
+./start --stream --start-lat 40.758 --start-lon -73.9855                   # the same with the launcher
 ```
 
 `--start-lat` and `--start-lon` are refused when the core is already running (it cannot be moved), and a running

@@ -59,7 +59,7 @@ that way, with the same port for both. For a container you start by hand:
 
 | Setup | What to set |
 |---|---|
-| Compose | the `renderer` service in `tools/usd/omniverse/docker/docker-compose.yml` has `network_mode: host`; set `VALDADA_CORE_HOST` and `VALDADA_CORE_PORT` (defaults `127.0.0.1` and `2000`) if the core is elsewhere. The variable names are spelled with one R in the compose file and the entrypoint; use them as written |
+| Compose | the `core` and `renderer` services in the root `docker-compose.yml` have `network_mode: host`; set `PORT` (default `2000`) to move both programs. The renderer reaches the core at `127.0.0.1`; for a core on another machine use `docker run` with `VALDADA_CORE_HOST` (spelled with one R in the entrypoint; use it as written) |
 | `docker run` | pass `--network host`; a bridge network cannot reach `127.0.0.1` on the host |
 | Direct `kit_host.py` | `--host` and `--port`, defaults `127.0.0.1` and `2000` |
 

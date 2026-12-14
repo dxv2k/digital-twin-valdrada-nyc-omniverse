@@ -319,7 +319,7 @@ The spikes are self-contained scripts that start their own Kit container. The me
 | `VALDADA_INSTANCE_LABEL_BUDGET` | `scene.py`, `kit_host.py` | `full`, `instancers` or `static`: how many static class labels the stage keeps; `--instance-label-budget` wins |
 | `VALDRADA_CELLCACHE` | core, `replay.mjs` | cell/chunk cache root; default `/data0/projectnyc_aux/cellcache` |
 | `VALDRADA_TILES`, `VALDRADA_TILE_CACHE`, `VALDRADA_SKY` | core and tools | compiled tile set, cached laid tiles, sky EXR for `load_scene.py` |
-| `VALDADA_CORE_HOST`, `VALDADA_CORE_PORT` | compose `renderer` service | core address |
+| `VALDADA_CORE_HOST`, `VALDADA_CORE_PORT` | compose `renderer` service (the port comes from `PORT`) | core address |
 | `OMNI_KIT_ACCEPT_EULA`, `OMNI_KIT_ALLOW_ROOT` | container | Kit startup |
 
 The complete variable list is in [CLI and environment](/reference/cli-and-env).
