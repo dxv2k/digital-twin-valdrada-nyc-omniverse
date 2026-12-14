@@ -5,210 +5,144 @@ kind: explanation
 
 # The simulation core
 
-::: info Unreal and browser comparisons are historical
-The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
-an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
-alternatives](/explanation/rendering-clients) explains why they were removed.
-:::
+The core is the program that simulates the city. It is a Node.js process, started with `tools/core/serve.mjs`, and it
+is the thing your Python script connects to. It moves the cars, the pedestrians, the signals and the trains, and it
+answers every `spatialtwin` call. It draws nothing and needs no GPU.
 
-The simulation core is a headless Node process that owns the city's moving state and answers the Python API. It is not
-a rendering server with the graphics turned off, and it is not a thin wrapper around a game engine. It runs the same
-traffic, pedestrian, signal and train models the browser client used to run, without a page, a mesh or a GPU. Understanding why
-that separation exists is the key to understanding the rest of the system.
+The Omniverse renderer is a second program. It connects to the core, receives the position of every actor and camera
+each tick, draws the frame, and sends the pixels back. If you stop the core, the renderer has nothing to draw from and
+your script has nothing to talk to.
 
-## The split
+## What runs where
 
-Valdrada has two kinds of process. The core simulates. A renderer draws. The contract between them is the
-`valdrada.render/0` protocol.
+| Program | Language | Started by | Its job |
+|---|---|---|---|
+| Your script | Python (`spatialtwin`) | you | asks: spawn, tick, read a camera, query the map |
+| The core | JavaScript on Node.js | `tools/core/serve.mjs`, or `run_omniverse.py` for you | simulates the city and answers the API |
+| The renderer | Python inside Isaac Sim (Kit) | `run_omniverse.py` | draws RGB, depth, segmentation and labels |
 
-The core decides what exists, where it is, how it is classed and when it moves. It also decides which parts of the
-city are resident and which cameras are asking for a capture. A renderer holds the city's content, draws the state at
-a tick and answers capture requests with pixels, depth and labels. A renderer may choose its materials, culling, level
-of detail and temporal filtering. It may not create an actor, move one, resize one or change its class.
+All three use one TCP port (2000 by default). The core listens on it. Your script and the renderer are both clients of
+that port. Your script never talks to the renderer directly.
 
-That division is the reason the same actor id survives a renderer swap. It is also the reason a dataset recorded
-through the removed Unreal client could be checked against the same take rendered in Omniverse: the state and the labels
-should agree even where the beauty frames do not.
+## What the core is responsible for
 
-## What the core actually is
+| Job | What it means | Where |
+|---|---|---|
+| Serve the API | accept connections, decode requests, send replies and sensor data | `core/api/server.mjs`, `core/api/session.mjs`, `sim/api/bridge.js` |
+| Step time | advance everything by one fixed step on `world.tick()` | `core/sim/world.mjs` |
+| Traffic | each vehicle follows its lane, keeps distance from the one ahead, turns at junctions and stops at red | `sim/sim/traffic.js`, `core/sim/fleet.mjs` |
+| Signals | each signalised junction's colour, computed from the simulation time | `sim/sim/signals.js` |
+| Pedestrians | each walker's route on the sidewalk graph, crossings and gait | `sim/sim/peds.js`, `core/sim/rig.mjs` |
+| Trains | timetable runs of the 1 train and Metro-North | `sim/sim/trains.js` |
+| Actors you spawn | vehicles, walkers, cameras and sensors created through the API, and their attachment to each other | `sim/api/bridge.js` |
+| The map | waypoints, junctions, spawn points, the road graph and street names | `sim/api/bridge.js`, `core/api/roadmap.mjs` |
+| Building records | name, use, class, BIN and BBL of a building | `core/api/buildings.mjs` |
+| Loading the city for the simulation | read the tiles around the spectator so traffic has lanes and walkers have sidewalks | `core/world/streamer.mjs`, `core/world/simTile.mjs` |
+| Telling the renderer what to load and draw | which parts of the city each camera needs, and every actor's pose and class each tick | `core/streaming/stream.mjs`, `core/api/render.mjs` |
+| Weather and time of day | the values your script sets, passed on to the renderer | `sim/api/bridge.js` |
+| Recording a take | every actor's pose per frame, written to a file | `core/tracks/` |
 
-`tools/core/serve.mjs` starts a Node process that imports the simulation modules in `sim/` directly. Traffic,
-pedestrians, signals and trains are those modules. The browser globals they still touch are supplied by
-`core/env/shim.mjs`: `fetch` reads files from `data/`, a canvas is an inert object, and `Math.random` is a
-seeded generator. No mesh is loaded. Fleet kinds are read from each GLB's JSON chunk for size, hubs, wheelbase,
-turntable pivot and plan box; a walker's "mesh" is an instance-matrix store with gait state, not a skin.
-
-On top of that world, `core/api/session.mjs` runs the simulation's API module, `sim/api/bridge.js`, unchanged.
-The TCP half is `core/api/server.mjs`; the renderer half is `core/api/render.mjs`.
-
-The core is therefore not a reimplementation. It is the original simulation with a headless host. That is a deliberate
-trade: the models do not have to be written twice, and a world-query flag that changes the simulation changes it in
-one place. The cost is that the headless host has to emulate enough of the browser environment for the modules to
-run; the shim can drift if a module starts depending on something it does not provide. The parity tools exist because of
-that risk.
-
-## What the core owns
-
-The core owns the clock and the simulation time. It owns the traffic vehicles, their pools and parked records, and the
-signalised junctions. A junction's red, amber or green is a function of `traffic.time`, not a stored per-signal object.
-It owns the pedestrians and their gait. It owns the trains, which are closed-form timetable runs on the simulation
-clock. It owns API actors, sensors, cameras, blueprints and map queries. It owns the streaming decisions for the
-simulation ring and the load set sent to renderers. It owns the time of day and rain values that are visible to the
-simulation. It owns the recorded take.
-
-It does not own the look. LOD selection, temporal history, materials and post-processing belong to the renderer. The
-core says what is resident and which camera to draw from; the renderer decides how to draw it. The core also does not
-serve sensor pixels. When no renderer is attached, `sensor.listen` fails with `needs_renderer`; the sensor can still
-be spawned, attached and moved, and its pose is the core's.
-
-This ownership list is the answer to a common confusion: the core is not "the server" in the sense of a web service
-that happens to have a simulation inside. It is the authoritative state, and the API and the render protocol are two
-views of that state.
-
-![Module map of core and the data each module owns](/diagrams/exA-core-modules.svg)
-
-*The core's files grouped by what they own. `api/server.mjs` owns the TCP framing and per-connection order;
-`api/session.mjs` runs the simulation's `bridge.js` and owns API actors, sensors and cameras; `sim/world.mjs` owns `dt`,
-`W.frame` and simulation time; the fleet, rig and pathcam modules own vehicle motion state, gait phase and the take
-camera. On the right, `world/streamer.mjs` and `world/simTile.mjs` own tile residency and the lane graph,
-`streaming/stream.mjs` owns the load set, and `api/render.mjs` and the track modules own the two outward views. Notice
-that no box on the right owns a pixel.*
-
-## Why headless
-
-A headless core can run on a machine with no GPU. That matters for dataset generation, where the expensive part is
-often a batch of takes rather than an interactive session, and for testing, where a deterministic state is more useful
-than a frame. It also means the simulation can run while a renderer is restarting, and a renderer can attach or detach
-without stopping the city.
-
-More importantly, headless makes the state the product. If the simulation lived inside the renderer, the renderer's
-frame rate, culling and content pipeline would become part of the simulation's semantics. A dataset would depend on
-which engine recorded it. The split keeps those concerns apart: the state is whatever the core computed, and a
-renderer is a projection of it.
-
-The split is not free. A live session pays a transport hop for every state and every capture, and the core has to
-serialize enough state for a renderer to draw without running the simulation. The measured cost is visible in the M1
-run: core, transport and state together took 109 ms at p50 and 173 ms at p95 for 634 vehicles and 520 walkers, next to
-a 100.5 ms capture. That is not a core-only benchmark, and it is not a promise for every machine, but it shows the
-separation is practical at the scale the project targets. The numbers are collected in
-[Measurements](/reference/measurements).
-
-## Why Node and the simulation's own modules
-
-The browser client is where the city and the models were authored, and those modules are what `sim/` now holds. Rewriting
-the traffic and pedestrian models in C++ for a standalone server would give more headroom, but it would also create a
-second implementation of every rule: car following, signal phasing, walker gait, spawning, routing. The two would
-drift, and the old host and the core would have disagreed about what a tick means.
-
-Using Node and importing the same modules keeps one implementation. It also keeps the world query as the simulation's
-configuration language: a flag such as `?crowd=0` or `?pedtarget=N` changes the simulation because the modules read
-that query. The core builds it with the start position in tile metres, the spectator height, the time of day and the
-population targets.
-
-The trade-off is real. JavaScript is slower than a native simulation for the same work, and the core carries three.js
-for scene storage even though it never renders. The project accepts that because the simulation is kinematic and the
-scale is bounded: hundreds of vehicles and walkers, not a whole city's population. A native core would be the right
-answer only if the models were being rewritten anyway, which would defeat the sharing argument.
-
-## One step
-
-A step follows the client's original frame order rather than an ad-hoc order invented for the server. The shared clock advances
-first, because the shader and the closed-form effects read it. The API's pre-step hook runs, then the camera controller,
-then the spawn and view guards. The streamer loads the near ring synchronously inside the step, so the simulation never
-sees a half-loaded neighbourhood. Traffic advances, then pedestrians, then the API's post-step hook, which includes the
-renderer hub. The world's frame counter and simulation time advance last.
-
-Two consequences matter for a renderer. The streamer is synchronous inside a step, so a step is atomic with respect to
-tile residency. And the hub sends its state from the post-step hook, after the cameras have followed their parents and
-after the sims have moved, which is why the state's poses match the tick even though its frame label is one behind. The
-frame arithmetic is explained in [Ticks and time](/explanation/tick-and-time).
-
-## Determinism
-
-The core is built to reproduce a take. The same tiles, the same code, the same seed and the same step count produce a
-byte-identical `tracks.atrk`. That is the contract the actor-tracks specification states, and the implementation
-arranges it deliberately.
-
-The random stream is a seeded sfc32 generator, seeded through splitmix32. The boot order is fixed: the world awaits the
-data the models need before a tile can be read, so arrival timing cannot reorder the simulation. Tile loading is
-ordered nearest first, then by key, and synchronous inside a step. The simulation stream is reseeded after
-construction, because three.js consumes `Math.random` for object UUIDs and the number of meshes built during boot would
-otherwise shift the models' draws. It is reseeded again once the start ring is loaded. The step is fixed: same `dt`,
-same step count, same tiles, same seed.
-
-The limits are as important as the guarantee. Determinism is per build and per platform, not across code changes or
-across operating systems. Asynchronous mode is wall-time driven and is not expected to match a synchronous run. Your
-call sequence is part of the state: spawning consumes randomness for colours and walker skins, so two scripts that
-spawn in a different order are different runs. Renderer pixels are only partly reproducible; labels and depth are
-expected to be stable for the same script in Omniverse, while RGB is not, because sampling and denoisers are
-stochastic.
-
-::: warning
-"Deterministic" here means reproducible for the same build, platform, seed and call sequence. It does not mean that a
-take recorded on one machine replays byte-for-byte on another, and it does not cover asynchronous mode or renderer
-beauty frames.
-:::
-
-## The API and the renderer hub
-
-The core exposes one TCP port with a length-prefixed framing: a 32-bit big-endian length, a one-byte kind and a
-payload. JSON messages carry requests and events; binary blobs carry ATRK frame blocks and capture planes. The Python
-client speaks that protocol. A renderer speaks the same framing, with `render.hello`, `render.load`, `render.state` and
-`render.capture` on top.
-
-The hub is per core, not per renderer. It holds the load set, the per-tick state and the capture dispatch. Each capture
-goes to the renderer that serves the most of that sensor group's outputs. Several renderers may be attached at once,
-but one capture is answered by one of them. A renderer that cannot serve an output returns `unsupported_output`; the
-core maps that to `needs_renderer` rather than inventing a plane.
-
-The class table is owned by the core. It is defined once in `sim/perception/segRender.js`, sent in
-`render.hello`, served as `map.get_semantic_classes()` and exported to the Omniverse client's checks. That is why the
-package, the sensor plane and the API agree on class ids by construction.
-
-## One host
-
-`tools/core/serve.mjs` runs the simulation without a page: it is the only host. It uses queued frames, a synchronous
-streamer and the `--idle-fps` pump. The browser host and its `requestAnimationFrame` loop were removed with the
-browser client, which closed the old risk of two hosts scheduling a frame and receiving a tile in different orders.
-What remains is the shim: the modules still expect a browser environment, so a new dependency on a browser global
-that `core/env/shim.mjs` does not provide is still a failure mode. The integration checks exist because of that risk.
-
-## Alternatives and what they would cost
-
-Running the simulation inside the renderer would remove the transport hop and make captures cheaper. It would also tie
-the state to one engine's tick, make headless batches impossible without a GPU, and make a dataset depend on the
-renderer that produced it. The page used to run the simulation in-process for interactive work; that use case is gone with it.
-
-Writing a native core would give more CPU headroom and a smaller memory footprint. It would also duplicate every model
-and every page-query branch, and the duplication would be hard to keep honest. The Node core is the cheaper way to
-keep one simulation.
-
-Precomputing takes and replaying them would make rendering cheap and perfectly repeatable. It would also remove
-closed-loop interaction: no spawning, no controls, no sensor feedback. The take format exists for offline rendering,
-not as the only way to run the city.
+![The core's modules and the data each one holds](/diagrams/exA-core-modules.svg)
 
 ## What the core does not do
 
-It does not draw. There is no WebGL context, no scene-graph traversal and no material; `engine.getContext()` returns a
-stub that says so. The three.js objects the models write into are instance storage.
+- **It does not draw.** A camera or sensor can be spawned and moved with no renderer attached, but `listen()` fails
+  with `needs_renderer` until one is.
+- **It does not decide how the frame looks.** Materials, anti-aliasing, level of detail and exposure are the
+  renderer's.
+- **It does not run vehicle physics.** Vehicles and walkers move along paths; there are no tyre forces and no
+  collisions solved by a physics engine.
+- **It does not load the 3D models.** It reads only each vehicle model's dimensions (length, wheelbase, wheel
+  positions).
 
-It does not load meshes. Fleet kinds come from the GLB JSON chunk; tiles become simulation records; the walker rig has
-no skin.
+## What one tick does
 
-It does not serve sensor pixels. It groups and times captures and converts a renderer's labels into the API's form,
-but the pixels come from a renderer.
+On `world.tick()` in synchronous mode, the core runs these steps in this order:
 
-It does not run vehicle physics. Traffic and walkers are kinematic. There is no PhysX, no tyre model and no force API.
-The `hero`/`arcade` body in play mode is a limited dynamic exception, not a physics engine.
+1. Advance the clock by the fixed step.
+2. Apply what your script asked for since the last tick (controls, new transforms).
+3. Load any tiles the spectator now needs. This finishes inside the step, so traffic never runs on a half-loaded
+   area.
+4. Move the traffic.
+5. Move the pedestrians.
+6. Move attached cameras and sensors with their parents.
+7. Send every actor's pose, and each camera that wants a picture, to the renderer.
+8. Collect the renderer's images and labels and deliver them to your script's callbacks.
 
-It does not decide the look. LOD, materials, temporal history and post-processing belong to the renderer.
+The frame numbering that results is explained in [Ticks and time](/explanation/tick-and-time).
 
-Those exclusions keep the core small enough to run headless and make the state simple enough to reproduce. They also
-define what a renderer must supply, which is the subject of
-[Rendering clients and the alternatives](/explanation/rendering-clients).
+## What works without a renderer
 
-## Where to go next
+Start only the core (`node tools/core/serve.mjs --port 2000`) and you can still use everything that needs no pixels:
+the map and road graph, `render_2d`, building queries, spawning and driving actors, traffic and pedestrians, and
+recording a take. No GPU is involved. Add the renderer only when you want images.
 
-If you want the runtime detail behind the step order, read [Ticks and time](/explanation/tick-and-time). If you want
-the data the core reads, read [The world model](/explanation/world-model). If you want the contract a renderer
-implements, read [The render protocol](/reference/render-protocol).
+## Why it is JavaScript on Node
+
+This is history, not a design preference. The project started as a browser application written in JavaScript that both
+simulated and drew the city. When the Omniverse renderer was added, it replaced the drawing. The simulation was kept
+as it was and run in Node without a screen, because that gave the same traffic and pedestrians behind the same API
+with nothing rewritten. This branch then removed the browser application; the simulation's sources are what is left in
+`sim/`.
+
+Three consequences follow from that history:
+
+- **The simulation still expects a browser.** `core/env/shim.mjs` supplies the few browser features the code touches:
+  reading files from `data/` where the browser would have fetched them, and a seeded random generator. If simulation
+  code starts using a browser feature the shim does not provide, the core fails at start.
+- **The `three` package is still a dependency.** The simulation builds parts of the city in memory with three.js
+  geometry classes, to know where the ground and the obstacles are. Nothing is rendered with it.
+- **Node must be installed** (version 20 or newer) alongside Python.
+
+The cost of the two-process design is one network hop per tick. In the M1 measurement, the core, the transport and the
+renderer's state update together took 109 ms at the median and 173 ms at the 95th percentile for 634 vehicles and 520
+walkers, next to a 100.5 ms capture ([Measurements](/reference/measurements)).
+
+## Reproducing a run
+
+The same tiles, the same code, the same `--seed` and the same sequence of API calls give the same actor positions on
+every run on the same machine, and a recorded take is byte-identical. This holds because the random generator is
+seeded and tiles load in a fixed order inside the step.
+
+It does not hold in these cases:
+
+- across different code versions or operating systems;
+- in asynchronous mode, where the core steps on wall-clock time;
+- when two scripts make their calls in a different order, since spawning draws random numbers for colours and outfits;
+- for RGB pixels, because the renderer's sampling and denoising are random. Depth and labels are stable.
+
+## The port and the two protocols
+
+Every message on the port is a 4-byte length, a 1-byte kind and a payload. JSON carries requests, replies and events;
+binary carries images and actor poses.
+
+- Your script uses the API protocol: [Wire protocol](/reference/wire-protocol).
+- The renderer uses the render protocol on the same port: [Render protocol](/reference/render-protocol). It announces
+  itself with `render.hello`, then receives `render.load` (what to load), `render.state` (poses each tick) and
+  `render.capture` (which cameras to draw).
+
+The list of semantic classes is defined once, in `tools/usd/omniverse/semantic_classes.json`. The core reads it and
+sends it to the renderer and to your script (`world.get_semantic_classes()`), so class ids agree everywhere.
+
+More than one renderer can attach to one core. Each capture is answered by one of them.
+
+## Could the core be something else?
+
+Omniverse has no built-in city traffic, signal or map logic to switch on, so the simulation has to live somewhere.
+Three alternatives to the Node core have been considered. None is built.
+
+| Alternative | What it would give | What it would cost |
+|---|---|---|
+| Port the simulation to Python and run it inside the Kit process | one language, one process, no network hop | porting roughly 30,000 lines (API, traffic, pedestrians, signals, tile reading) and re-validating behaviour; the estimate assumes the in-memory city geometry in `sim/city` is not needed once Omniverse holds the scene, which is unmeasured |
+| Replace the traffic model with SUMO, driven from Python | an established traffic simulator instead of our own code | traffic behaviour changes; the NYC lane graph must be converted to SUMO's network format; untested |
+| Record takes and only replay them | cheap, repeatable rendering | no interaction: no spawning, no control, no sensors in the loop |
+
+For comparison, NVIDIA's own Smart City AI Blueprint also uses a separate simulator for outdoor traffic (CARLA) and
+uses the NVIDIA stack for rendering and data generation.
+
+## Related
+
+- [Ticks and time](/explanation/tick-and-time): frame numbers and synchronous mode.
+- [The world model](/explanation/world-model): the data the core reads.
+- [Omniverse architecture](/explanation/omniverse-architecture): the renderer's side.
+- [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer): starting both programs.
