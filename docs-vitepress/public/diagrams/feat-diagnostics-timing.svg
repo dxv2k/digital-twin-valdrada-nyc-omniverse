@@ -54,26 +54,24 @@
   <text x="40" y="416" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">p95: M0 221 ms · M1 vehicles 334 ms (owner-accepted, over the 250 ms bar) · M1 walkers 185.8 ms.</text>
 
   <text x="40" y="446" font-family="Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#1f2328">3 · What the instance and label outputs add (M2)</text>
-  <text x="40" y="466" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">Same view and settings, p50 capture without and with instance + label sensors.</text>
+  <text x="40" y="466" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#57606a">Same view and settings, p95 capture without and with instance + label sensors (final run, README_M2.md).</text>
 
   <text x="40" y="492" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">rgb + depth + semantic</text>
-  <rect x="340" y="474" width="259.8" height="26" fill="#8c959f"/>
-  <text x="606" y="492" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1f2328">92.2 ms</text>
+  <rect x="340" y="474" width="348.3" height="26" fill="#8c959f"/>
+  <text x="696" y="492" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1f2328">123.6 ms</text>
 
   <text x="40" y="526" font-family="Helvetica, Arial, sans-serif" font-size="14" fill="#1f2328">plus instance + labels</text>
-  <rect x="340" y="508" width="444.7" height="26" fill="#0969da"/>
-  <rect x="784.7" y="508" width="92.2" height="26" fill="#8250df"/>
-  <rect x="876.9" y="508" width="13.2" height="26" fill="#bf8700"/>
-  <rect x="890.1" y="508" width="36.9" height="26" fill="#8c959f"/>
-  <text x="562" y="526" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#ffffff">step 157.8</text>
-  <text x="830" y="526" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#ffffff">decode 32.7</text>
-  <text x="933" y="526" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1f2328">208.3 ms</text>
+  <rect x="340" y="508" width="348.3" height="26" fill="#0969da"/>
+  <rect x="688.3" y="508" width="289.4" height="26" fill="#8250df"/>
+  <text x="514" y="526" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#ffffff">baseline 123.6</text>
+  <text x="833" y="526" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#ffffff">added 102.7</text>
+  <text x="985" y="526" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#1f2328">226.3 ms</text>
 
   <g font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#1f2328">
-    <text x="40" y="562">Delta p50 +116.2 ms: the instance AOV pass adds +77.8 ms to the step, plane decode and label rows +32.7 ms,</text>
-    <text x="40" y="582">the fast instance readout +0.8 ms (it replaced a 364.7 ms get_data path), the rest +4.9 ms.</text>
-    <text x="40" y="606" fill="#57606a">Read_ms p50 after the fast path: instance 0.8, rgb 1.0, depth 1.1, semantic 1.8 ms. The step segment is that run's p95;</text>
-    <text x="40" y="626" fill="#57606a">its capture p50 and p95 were 208.3 / 208.4 ms, so the stack describes the stable cost.</text>
+    <text x="40" y="562">Delta p95 +102.7 ms; the +30 ms target is not met. Earlier in M2 the renderer step alone rose +69.0 ms p95 and the plane</text>
+    <text x="40" y="582">decode plus label rows took about 33 to 41 ms; the fast instance readout is 0.8 ms (it replaced a 364.7 ms get_data path).</text>
+    <text x="40" y="606" fill="#57606a">Read_ms p50 after the fast path: instance 0.8, rgb 1.0, depth 1.1, semantic 1.8 ms. The percentiles in the first M2 runs were</text>
+    <text x="40" y="626" fill="#57606a">computed wrongly (README_M2.md, correction of 2026-12-08), so those +116 / +78 ms figures are not used.</text>
   </g>
 
   <line x1="40" y1="654" x2="1120" y2="654" stroke="#d0d7de"/>

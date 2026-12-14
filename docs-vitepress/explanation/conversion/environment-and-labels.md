@@ -5,137 +5,124 @@ kind: explanation
 
 # Environment, materials and labels
 
-::: info Unreal and browser comparisons are historical
-The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
-an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
-alternatives](/explanation/rendering-clients) explains why they were removed.
-:::
+The core sends the renderer a four-value environment object with every `render.state`, and the renderer turns it into a
+sun, a sky dome, an exposure and night lighting on the open USD stage. Every drawable prim of the stage also carries a
+class name written by `tools/usd/label_semantics.py`, and the renderer turns those names into the class plane of a
+semantic capture. This page covers both.
 
-Two conversions in this pipeline are global rather than per-object, and both are easy to mistake for details. The
-**environment** is a handful of numbers — time of day, night factor, rain, clock — that the original client turns into a
-sky, a sun, an exposure and a set of night materials. The **labels** are a class name attached to every drawable prim, so
-that a semantic capture can turn pixels back into the 37-class table. The Omniverse path exports a base stage, a per-preset sky set and an overlay night layer, and its live client applies
-the environment it receives since M3 (presets, exposure, night emission); rain is still not drawn. The label side stays
-authored once. This page explains how that split works, and exactly what survives.
+## Environment
 
-## The original environment
+```mermaid
+flowchart LR
+  S["script<br/>world.set_weather(time_of_day, rain)"] --> C["core<br/>sky.apply() sets mode and night"]
+  C -- "render.state env:<br/>time_of_day, night, rain, clock" --> E["env.py EnvApplier"]
+  E --> L["/Sun, /Moon, /Env dome<br/>session layer"]
+  E --> N["night.py<br/>window emission, 64 lamps, 12 beams"]
+  E --> X["ExposureController<br/>per capture"]
+```
 
-The browser's environment is a table of four presets plus weather. The current day row, after the lighting rounds, is
-`elev 42°, azim 128°, expo 0.62, night 0, env 0.14, sun 2.5`; golden is `15°, 205°, 0.76, 0.05, 0.20, 4.0`; dusk is
-`−3°, 262°, 0.74, 0.55, 0.16, 1.0`; night is `−14°, 280°, 0.95, 1, 0.08, 1.0`
-(`sim/world/sky.js:84-129`). A row also carries the fog colour and density (`fog`, `fogD`), the urban bounce
-(`bnc`), `skyGain`, and the night ambient terms; `env` is `scene.environmentIntensity`, the sky-only image-based light,
-and `night` is the factor that lights windows, street lamps and headlamps. The browser's sun direction is the same
-spherical construction as Unreal's, with the key described above. Fog colour and density, cloud cover,
-wind, rain and snow are separate fields in the same table and the weather module. Rain is 46,000 camera-wrapped streak
-quads and snow 30,000 flakes (`sim/world/weather.js:31,168-260`).
+`world.set_weather(time_of_day=..., rain=...)` accepts `day`, `golden`, `dusk` or `night` and rain from 0 to 1
+(`sim/api/bridge.js`). The core keeps `{ time_of_day, night, rain, clock }`: the night factor is fixed per preset
+(`NIGHT_OF` in `core/sim/world.mjs`: 0, 0.05, 0.55, 1) and `clock` is the simulation time in seconds. It sends no sun
+vector, sky image, exposure or fog value.
 
-The Unreal launcher exposes `--time day|golden|dusk|night` as the initial preset (`docs/ue-client.md:99`). The API
-exposes only two of these knobs: `world.set_weather(time_of_day=..., rain=...)`, with the four preset names and
-rain clamped to 0–1 (`sim/api/bridge.js:1188-1193`). The core keeps a small env object —
-`{ time_of_day, night, rain, clock }` — and sends it in the hello and in every `render.state`
-(`core/api/render.mjs:349-351`). It never sends a sun vector, a sky texture, an exposure or a fog setting. Everything
-else is the renderer's interpretation, which is why the same API call can produce a different image on each client.
+`EnvApplier.apply()` (`tools/usd/omniverse/valdrada_omni/env.py`) runs on the hello and on every state, before the actors
+are drawn. It compares the new preset with the old one and writes only what changed. Per preset it writes:
 
-## How the Unreal client handled it (removed; reference)
+| Preset | Night factor | Sun elevation / azimuth | Sun intensity (lux) | Dome texture | Dome intensity | Base EV | Meter key | EV range |
+|---|---:|---|---:|---|---:|---:|---:|---|
+| day | 0 | 42° / 128° | 945.6 | `partly_cloudy_clamped.exr` | 1500 | 0 | 0.15 | −2 to 3 |
+| golden | 0.05 | 15° / 205° | 941.0 | `golden_clamped.exr` | 375 | 0.31 | 0.13 | −2 to 2.5 |
+| dusk | 0.55 | −3° / 262° | sun off, moon on | `dusk_clamped.exr` | 270 | 0.49 | 0.09 | −1.5 to 2 |
+| night | 1 | −14° / 280° | sun off, moon 5.44 | `night_glow.exr` | 1500 | 0.63 | 0.06 | −1 to 1.5 |
 
-The Unreal client is not part of this branch; its plugin source went with it. It was the first client to apply the
-whole env block, and the Omniverse mapping was derived from it. Its `ValdradaClient.cpp` carried its own four-row table with the same elevations and azimuths and the
-same sun-key multipliers, but its own exposure values (`1.0`, `1.2414`, `1.4`, `1.5523`), because its film curve is not
-the browser's (`ValdradaClient.cpp:42-55`). `ApplyEnv` computes the sun direction as
-`(cos el · sin az, sin el, −cos el · cos az)`, points the light the other way, and swaps to a moon below −1°; it scales
-the intensity by `3.4 · √sin(el) · SunK`, warms the colour at golden, sets the film MID's `Expo`, recaptures the sky
-light and writes the night factor into `MPC_r1c.Night`, where the city materials read lit windows and lamps
-(`ValdradaClient.cpp:391-433`).
+Sun intensity is `136 × 3.4 × sqrt(sin(elevation)) × sunk` with `sunk` 2.5, 4, 1, 1; the sun is active only above −1°
+elevation, and below it the moon takes over at 45° elevation opposite the sun's azimuth. The four domes are
+equirectangular EXR files in `out/usd/sky/`, built by `tools/usd/sky_presets.py`. The day dome comes from
+`kloofendal_48d_partly_cloudy_puresky.hdr` resized to 2048 × 1024 by `tools/usd/hdr_to_exr.py`, with every value clamped
+to 20 because the sun disc reaches about 75,000 and the stage has its own sun. A missing texture falls back to a plain
+dome of intensity 2.0 and a log line.
 
-The static rig is built once in `SetupEnvironment`: a directional sun with atmosphere-lighting, a shadowless moon, a
-`SkyAtmosphere`, a volumetric cloud actor with a simple cloud material, a real-time captured `SkyLight`, and a post
-process volume with manual exposure, no motion blur/grain/vignette/flares, Lumen quality overrides and the
-`M_bx_film` grade (`ValdradaClient.cpp:303-380`). A replayed take can add `sun`, `film`, `fog`, `atmosphere`,
-`aerial` and `skylight_realtime` blocks, which `ApplyEnvLook` applies over the preset
-(`ValdradaClient.cpp:448-547`). Rain is not drawn; the plugin never reads the field
-(`docs-vitepress/specs/omniverse-ue5-parity.md:154`, pre-M2 document).
+Changing preset costs about 133 ms at the median (149 ms maximum), because Kit re-syncs the 4,498 shader prims behind
+the night overlay (`README_M3.md`). An unchanged state writes nothing.
 
-## What the Omniverse export carries
+![The four presets, one avenue view, rendered at runtime from the core's env](/img/m3/m3-presets-2x2.jpg)
 
-The exported stage has one sun and one `/Sky` dome prim. `compose_scene.py` defines `/Sun` as a `DistantLight` at intensity 3,
-exposure 8.3, angle 1.2°, rotated `(−50, 30, 0)`, and `/Sky` as a `DomeLight` at intensity 600 that Kit's RTX renderer
-ignores (`tools/usd/compose_scene.py:54-56`). The sky image is produced separately: `hdr_to_exr.py` reads the client's
-Poly Haven `kloofendal_48d_partly_cloudy_puresky.hdr`, resizes it to 2048 × 1024, applies a hard
-`np.minimum(image, 20)` — the sun disc reaches about 75,000, and the scene has a separate sun — and writes a 6.7 MB
-EXR (`tools/usd/hdr_to_exr.py:21-29`). This is a clamp over every HDR value, not a masked sun-disc edit; it is why the
-dome carries sky colour but no sun energy.
+*`check_m3.py` acceptance run of 2026-12-07 (1280 × 720): day, golden, dusk, night.*
 
-For M0–M2, the live client's `setup_look` is the only place the look is authored, and it runs once before the first state:
+### Night
 
-- it deactivates `/Sky`;
-- it creates `/Env` as a `DomeLight` of intensity 1500, colour `(1.0, 0.93, 0.82)`, with the EXR as a latlong texture;
-- it overwrites the sun's intensity to 3, exposure 8.3, angle 1.2° and colour `(1.0, 0.92, 0.80)` — the rotation stays
-  the one `compose_scene.py` authored;
-- it sets ACES tonemapping, ambient occlusion at a 150 m ray length, fog off, DLSS off, and disables the viewport's render product. Anti-aliasing is
-  set separately by `--aa`, whose default is now FXAA; the milestone measurements (M0 to M2) were taken with it off.
+`night.py` reads `env.night` (N) and writes three things into an overlay layer that is added to the session layer:
 
-All of that is the M0–M2 path in `scene.py`. M3 changes the contract: with env enabled, `setup_look(..., env=)` stops
-hard-coding the sun's rotation/intensity/colour and the dome colour, and `env.py` owns them from the core's state. The
-stage now carries four clamped EXRs (`partly_cloudy_clamped.exr`, `golden_clamped.exr`, `dusk_clamped.exr`,
-`night_glow.exr`, built by `tools/usd/sky_presets.py`) and a prebuilt night overlay. `EnvApplier.apply` runs on the
-hello and every state, before the actor draw, and writes only changed values. A missing preset texture falls back to a
-plain dome at intensity 2.0 with the preset colour and logs the fallback.
+| Part | Count | What N does |
+|---|---:|---|
+| facade and storefront window emission | 4,498 material slots in `out/usd/night/block_night.usda` | scales the emissive texture scale by `0.4 × N` |
+| street lamps | 64 `SphereLight`, picked by distance to the capture camera | intensity = candela × 500 × N, off below N = 0.06 |
+| vehicle headlamp beams | 12 `DiskLight` cones on the nearest moving vehicles | intensity = 3600 cd × 2000 × N, off below N = 0.35 |
 
-Materials are the other half of the look, and the export's material set is deliberately static. The 24-tile stage has
-17,124 `Material` prims and 55,601 `Shader` prims, almost all `UsdPreviewSurface` graphs with baked sRGB textures; the
-glTF clearcoat, sheen, transmission and anisotropy channels are dropped, as are the client's dirt and snow layers
-(`tools/usd/omniverse/usd_census.md:25-35`; [Asset translation](/explanation/conversion/assets)). The whole stage is
-99,008 prims and 16,461,032 triangles, with 1,400 image files (445.9 MB) under `out/usd`
-(`usd_census.md:6-35`). The night look of the
-browser is not a texture but material parameters driven by `ENV.night`/`MPC_r1c.Night`; the exported base graphs have
-no parameter for it. M3 therefore does not rewrite those graphs: its night overlay feeds the emissive channel of 4,498
-facade/storefront material slots through a separate sublayer. The actor paint and lamp `displayColor` remain a per-actor
-write, not an environment parameter.
+The lights are created once at zero intensity; later captures only write intensity and transform. The gains 500 and 2000
+are calibrations to Kit's radiance units (`README_M3.md`, section 2). A vehicle's own lamp lenses follow its `lamps` byte
+(see [Actors](/explanation/conversion/actors)). The overlay is build output: `tools/usd/night_windows.py` regenerates
+it. The whole-city stage has no window overlay; its lamps are baked into the export.
 
-The env object is parsed into `EnvState` and applied. `EnvApplier` resolves the preset row, quantises `night` to
-Unreal's `1e-4`, applies preset → night → replay look, and writes the sun, moon, dome, base exposure and night factor.
-`night.py` drives three mechanisms from `env.night`: the overlay layer's 4,498 window emissive material slots, 64
-`SphereLight` street lamps and 12 `DiskLight` vehicle beams. `ExposureController` writes the per-capture exposure and
-meters the previous RGB readback. Rain is parsed (non-finite values become 0), recorded in the report and **not drawn**.
-The env clock is stored and ignored.
+### Exposure
 
-The static export still supplies the base materials, and that has a consequence worth stating: the browser's night look
-is material parameters driven by `ENV.night`/`MPC_r1c.Night`, so the exported base graphs alone have no night parameter.
-M3 adds a separate overlay sublayer (`out/usd/night/block_night.usda`) that feeds the emissive channel per facade and
-storefront material; the base stage is not rewritten. The overlay is gitignored build output and is rebuilt with
-`night_windows.py`. The vehicle's own lens emissive still follows the ATRK `displayColor` path and keeps the first-draw
-limitation; the separate beam lights do refresh.
+`ExposureController` meters each capture group separately. Kit 106.5 has no per-camera exposure schema, so the controller
+writes the global `/rtx/post/tonemap/exposureTime` immediately before each capture's render step; captures are
+serialised through one camera, so the value acts per camera.
 
-![Six browser environments of the same corner](/img/conv/live-browser-weather.jpg)
+1. Before the step: camera EV = preset base EV + the group's metered EV + the request's `exposure.compensation`.
+2. After the step: take the median luma of the RGB just read; step = `log2(key / median)`, clamped to ±2 EV and
+   ignored below ±0.1; new EV = old EV + step, clamped to the preset's range.
+3. After a camera cut (a move over 3 m or a turn over 10°), up to 4 extra render and meter passes run first.
 
-*`docs-vitepress/assets/guide/weather.jpg`, the browser client's six weather/time-of-day panels of one intersection: clear day,
-golden hour, dusk, overcast wet dusk, daytime rain and night rain. Notice the changing sky colour, shadow length,
-lit windows, wet road and umbrellas. These are six different images from one scene because the browser applies the
-preset and the weather; the Omniverse M3 client applies the four dry presets but still draws no rain.*
+`exposure.mode = "manual"` skips step 2.
 
-![The four Omniverse M3 presets](/img/m3/m3-presets-2x2.jpg)
+### What is not drawn
 
-*Produced by `check_m3.py` on the 2026-12-07 acceptance run (`m3fin2`, 1280 × 720, one fixed avenue view, before the dome refit to 0.25 and 0.18): day, golden,
-dusk and night. The four presets are applied at runtime from the core's `env`; the dome, sun and night overlay change,
-and the meter lifts or drops the exposure.*
+| Input | Handling |
+|---|---|
+| `rain` | parsed, recorded in the report, not drawn: no wet road, no particles |
+| `clock` | stored, not used |
+| `view` block of a replay | ignored; there is no window camera |
+| clouds, atmosphere model, lens flare | none; the four presets are fixed points, not a continuous time of day |
 
-![The exposure loop that sets the preset's base exposure](/diagrams/m3-exposure-loop.svg)
+A replayed take can add `sun`, `film`, `fog`, `aerial`, `atmosphere` and `skylight_realtime` blocks to `env`. The film
+grade, vignette, grain and distance fog are applied; fog in-scatter, volumetric fog, `atmosphere.mie_g`,
+`multi_scattering`, `ground_albedo` and `skylight_realtime` are reported as unsupported in the env report
+(`README_M3.md`, section 8). `dome_k` for golden (0.25) and dusk (0.18) was fitted on four views.
 
-*How the one env message becomes an image: the preset row supplies the base EV, key and clamps, and the capture loop
-meters the previous frame toward the key. The full numeric table, the night A/B frames and the unguarded edges are on
-[Weather and time of day](/features/weather-and-time-of-day#omniverse-m3-environment-what-is-applied).*
+## Materials
 
-## The label source
+The stage's materials are fixed at export time. The 24-tile stage has 17,124 `Material` prims and 55,601 `Shader` prims,
+almost all `UsdPreviewSurface` networks with baked sRGB textures (`tools/usd/omniverse/usd_census.md`). Glossy
+clear-coat, sheen, transmission and anisotropy channels of the source glTF files are not exported. The night look is not
+a material parameter of the base graphs, which is why the window emission is a separate overlay. Vehicle paint is
+per actor, not per environment ([Actors](/explanation/conversion/actors)).
 
-The project's class table is 37 rows in the browser's semantic renderer,
-`sim/perception/segRender.js:56-94`: `unlabeled` 0 through `rail_track` 36, each with a name, an RGB and an
-`isthing` flag. The same table is served to renderers in the protocol's hello. `label_semantics.py` parses those rows
-from the JavaScript, validates that the ids are exactly 0..36 with no duplicate names, and writes them verbatim to
-`tools/usd/omniverse/semantic_classes.json` (`tools/usd/label_semantics.py:120-160`). The JSON is the table the live
-client reads for actor classes and for the class id of a label pixel; the stage's own labels are authored as strings.
+## Labels
 
-The authoring mechanism is the Omniverse `SemanticsAPI` instance `Semantics`:
+```mermaid
+flowchart LR
+  J["semantic_classes.json<br/>37 classes"] --> A["label_semantics.py<br/>writes SemanticsAPI on prims"]
+  A --> U["out/usd layers<br/>18,796 labelled prims"]
+  U --> B["scene.py fit_semantic_budget()<br/>session layer: releases labels"]
+  B --> K["Replicator annotators<br/>semantic + instance"]
+  K --> Q["class_u8 plane + labels block"]
+  Q --> G["core ground fill<br/>pixels still class 0"]
+```
+
+### The class table
+
+`tools/usd/omniverse/semantic_classes.json` is the only definition of the classes: 37 rows `id, name, rgb, isthing`,
+`unlabeled` (0) to `rail_track` (36). The core serves it to renderers in `render.hello` and to scripts as
+`world.get_semantic_classes()`; `label_semantics.py` and the renderer read the same file.
+
+### Authoring
+
+`label_semantics.py` runs over every layer under `out/usd/{city,trees,furn,far}` and writes the Omniverse
+`SemanticsAPI` instance `Semantics` on each mapped prim. usd-core does not ship the schema, so the API list and the two
+attributes are written directly:
 
 ```text
 prepend apiSchemas = ["SemanticsAPI:Semantics"]
@@ -143,46 +130,44 @@ custom string semantic:Semantics:params:semanticType = "class"
 custom string semantic:Semantics:params:semanticData = "<class name>"
 ```
 
-usd-core does not ship the schema, so the API list op and the two attributes are authored directly
-(`label_semantics.py:163-215`). Rooftop prims also get a second instance named `Roof` with type `roof` and data
-`rooftop` or `rooftop_equipment`, which keeps the existing rooftop-highlight tooling alive. The pass is idempotent: it
-only authors differing values, removes stale instances from prims that no longer map, and does not save an unchanged
+Rooftop prims get a second instance `Roof` (type `roof`, data `rooftop` or `rooftop_equipment`) for
+`highlight_roofs.py`. The script writes only values that differ, removes stale instances, and does not save an unchanged
 layer.
 
-## The mapping rules
+| Prims | Class |
+|---|---|
+| `/Tile/Buildings/B####`, `B####_Store`, `Roof_*` | `building` |
+| `/Tile/Roads/R####`, `/Tile/Ground/Asphalt` | `road` |
+| `Ground/Sidewalk`, `Curb` | `sidewalk`, `curb` |
+| `Ground/PaintWhite`, `PaintYellow` | `road_marking`, `lane_marking_yellow` |
+| `Ground/Grass`, `Terrain` | `grass`, `terrain` |
+| `/Tile/RoofClutter/I_*` and the prototypes they draw, `/Tile/_Prototypes/*` | `roof_structure` |
+| every tree instancer and prototype | `vegetation` |
+| `/Far/Walls/*`, `/Far/Roofs/*` | `building` |
+| `/Far/Terrain/*`, `/Far/Water/*` | `terrain`, `water` |
 
-The mapping is a pure function of the prim path, the prim's kind name and its zone. It is deliberately a port of the
-browser's own rules (`segRender.js` `MATID_CLASS` and `POOL_EXACT`), not an interpretation of what a prim looks like.
+Furniture takes its class from the kind name before the first underscore:
 
-**City layer.** `/Tile/Buildings/B####` and `B####_Store` → `building`; `Roof_*` → `building` plus the `Roof`
-instance `rooftop`; `/Tile/Roads/R####` → `road`; `/Tile/Ground/Asphalt` → `road`, `Sidewalk` → `sidewalk`, `Curb` →
-`curb`, `PaintWhite` → `road_marking`, `PaintYellow` → `lane_marking_yellow`, `Grass` → `grass`, `Terrain` → `terrain`;
-`/Tile/RoofClutter/I_*` and every prototype it draws → `roof_structure` plus `rooftop_equipment`; `/Tile/_Prototypes/*`
-→ `roof_structure` (`label_semantics.py:246-285`). Unmatched children are reported, not guessed.
+| Furniture kind | Class |
+|---|---|
+| `signalmast` | `traffic_signal` |
+| `signalped` | `pedestrian_signal` |
+| `lampcobra` | `street_light` |
+| `hydrant` | `hydrant` |
+| `streetsign`, `signpole` | `street_sign` |
+| `busshelter`, `foodcart` | `bus_shelter` |
+| `subwayentrance` | `subway_entrance` |
+| `scaffold`, `viaductpier` | `scaffold` |
+| `awning`, `stoop`, `fireescape`, `standpipe` | `building_appurtenance` |
+| `bench`, `bikerack`, `cone2`, `dumpster`, `linknyc`, `litter`, `mailbox`, `newsbox` and any other | `street_furniture` |
 
-**Trees and furniture.** Every tree instancer and prototype → `vegetation`. Furniture is classed by the part of its name
-before the first underscore (`label_semantics.py:303-321`):
+Prims that match no rule are reported, not guessed. The script also counts every drawable prim as labelled itself,
+covered by a labelled ancestor, or a gap, and prints the gaps.
 
-| furniture kind | class | furniture kind | class |
-|---|---|---|---|
-| `signalmast` | `traffic_signal` | `signalped` | `pedestrian_signal` |
-| `lampcobra` | `street_light` | `hydrant` | `hydrant` |
-| `streetsign`, `signpole` | `street_sign` | `busshelter`, `foodcart` | `bus_shelter` |
-| `subwayentrance` | `subway_entrance` | `scaffold`, `viaductpier` | `scaffold` |
-| `awning`, `stoop`, `fireescape`, `standpipe` | `building_appurtenance` | bench, bikerack, cone, dumpster, linknyc, litter, mailbox, newsbox | `street_furniture` |
+Result on the 24-tile stage (`usd_census.md`): 18,796 labelled prims, 118,978 `PointInstancer` instances, 21 of the 37
+classes present.
 
-**Far ring.** `/Far/Walls/*` and `/Far/Roofs/*` → `building`; `/Far/Terrain/*` → `terrain`; `/Far/Water/*` →
-`water` (`label_semantics.py:323-330`).
-
-**Coverage.** Every drawable prim (a Gprim or a PointInstancer) is classified as labelled on itself, covered by a
-labelled ancestor, or a gap; the pass prints the gaps by path pattern and the ancestors that cover the rest
-(`label_semantics.py:349-390`). Labelling a PointInstancer labels every instance it draws, which is exactly what the
-uid table charges for.
-
-The measured result on the 24-tile stage is 18,796 labelled prims, 118,978 PointInstancer instances and 21 of the 37
-classes present. The largest carriers are:
-
-| class | labelled prims | instances | uids |
+| Class | Labelled prims | Instances | uids |
 |---|---:|---:|---:|
 | `roof_structure` | 314 | 90,092 | 90,406 |
 | `building` | 14,728 | 0 | 14,728 |
@@ -196,132 +181,90 @@ classes present. The largest carriers are:
 | `road` | 1,452 | 0 | 1,452 |
 | `pedestrian_signal` | 40 | 70 | 110 |
 
-The full histogram, and the classes that never occur, are in `tools/usd/omniverse/usd_census.md:140-205`. The eight
-rows that never appear in this scene include `crosswalk`, `bike_lane`, `detectable_warning`, `bicycle`, `bridge` and
-`rail_track`; `bus_lane`, `gutter`, `plaza` and `footpath` can only come from the core's ground fill, and the four actor
-classes (`car`, `bus`, `truck`, `pedestrian`) from the live pools.
+Classes that do not occur in this stage: `crosswalk`, `bike_lane`, `detectable_warning`, `bicycle`, `bridge`, `rail_track`.
+`bus_lane`, `gutter`, `plaza` and `footpath` come only from the core's ground fill; `car`, `bus`, `truck` and
+`pedestrian` come only from the actor pools. The complete histogram is in `usd_census.md`.
 
-## The uid budget
+### The uid budget
 
-Kit's `SdStageSemanticInstanceMapping` allocates a semantic uid per labelled prim **and per instance of a labelled
-PointInstancer**, in a uint16 space up to `0xFFFD` = 65,533. The exported stage needs 137,774 uids — 18,796 prims plus
-118,978 instances — so an unfitted stage produces no label map at all and the product's annotator writes nothing. The
-live host therefore releases labels, largest class first, until the stage fits
-(`tools/usd/omniverse/valdrada_omni/scene.py:189-215,440-497`):
+Kit's `SdStageSemanticInstanceMapping` gives every labelled prim, and every instance of a labelled `PointInstancer`, a
+`uint16` uid, and stops at `0xFFFD` = 65,533. When the stage needs more, Kit produces no label map and the product's
+annotators write nothing, so RGB, depth and semantic frames come back empty. The 24-tile stage needs 137,774 uids
+(18,796 prims + 118,978 instances).
 
-| state | uids | fits? |
+`scene.fit_semantic_budget()` (`valdrada_omni/scene.py`) runs at stage open and releases labels in the session layer,
+largest class first, until the total is at most 65,533 − 4,096 = 61,437 (the 4,096 are reserved for actors and
+probes). A label is released with `RemoveAPI`; a prim that resists is deactivated. The exported layers are not changed.
+
+| State | uids | Fits 65,533 |
 |---|---:|---|
 | as exported | 137,774 | no |
-| `roof_structure` released | 47,368 | yes |
-| tile ground labels also released | 45,845 | yes |
-| actor pools added (800 vehicle + 200 walker roots) | 46,845 | yes |
+| `roof_structure` released (314 prims) | 47,368 | yes |
+| tile ground labels also released (1,523 prims) | 45,845 | yes |
+| plus 800 vehicle and 200 walker pool roots | 46,845 | yes |
 
-The roof release drops 314 prims and 90,406 uids; a prim that resists `RemoveAPI` is deactivated so the table really
-shrinks. The measured pass took 11.6 s for the whole stage (`README_M0.md:200-203`). The reserve is 4,096 uids below
-the 65,533 limit, and the budget the host aims at is 61,437 (`scene.py:189-190`).
+The release of `roof_structure` took 11.6 s on the whole stage (`README_M0.md`); rooftop AC and vent instances keep
+their geometry and render as class 0.
 
-The ground release is a different decision, not an overflow fix. The export labels `/Tile/Ground/Asphalt`, `Sidewalk`,
-`Grass`, `Terrain` and `/Tile/Roads/R*` with the renderer's own classes; the live host removes exactly those labels in
-the session layer, 1,523 prims and 1,523 uids, so that the core can fill the ground from the simulation's surface query
-(`scene.py:275-368`). `Curb`, `PaintWhite` and `PaintYellow` keep their labels because the core has no class for them.
-The core's fill maps its finer surface kinds — asphalt, sidewalk, bus lane, gutter, brick, plaza, path, gravel, grass,
-terrain — to ids 3, 4, 10, 11, 13, 14, 16 and 15 at a 0.3 m tolerance, using the semantic capture's depth plane. The
-core's default for `renderer: "omniverse"` is to fill, so a hello that omits the field gets the fill; the opt-out flag
-rewrites the hello with `ground_classes: "renderer"` and the core then fills nothing
-(`core/api/render.mjs:45-65,97-245`; `scene.py:327-368`).
+Whole-city stages (`--stream`) use a different rule: `city_full_to_usd.py --label-policy class` (the default) writes one
+class-only carrier per class per tile, and the renderer recreates the render product, which empties the table, when
+it reaches 44,000 entries (`stream.py`, `TABLE_RECYCLE`). See [How the whole city loads in
+Omniverse](/explanation/omniverse-streaming).
 
-![The mapping rules and the uid budget](/diagrams/conv-env-labels.svg)
+### Ground classes
 
-*Notice that the mapping is a small tree of path rules, while the budget is a bar chart dominated by one class. Releasing
-`roof_structure` is what makes the stage usable; releasing the ground is what lets the simulation own the finer surface
-classes. The actor pools add a thousand roots on top and still fit.*
+The export labels `Ground/{Asphalt,Sidewalk,Grass,Terrain}` and `Roads/R*` with coarse classes. The renderer removes
+exactly those labels in the session layer (1,523 prims: road 1,452, terrain 24, grass 24, sidewalk 23), so the core can
+fill those pixels from the simulation's surface (`core/api/render.mjs`):
 
-## Actor labels and instance codes
+1. The renderer's hello does not set `ground_classes`, so the core's default for `omniverse` applies: fill. The core
+   then asks for the depth plane with every semantic capture.
+2. After the capture, each pixel still at class 0 is unprojected with the depth plane to a ground point.
+3. The streamer's surface query returns the surface kind there. A pixel more than 0.3 m from that surface keeps class 0.
+4. The kind is mapped to a class: asphalt 3 (`road`), sidewalk 4, busred 10 (`bus_lane`), gutter 11, brick and plaza 13
+   (`plaza`), path and gravel 14 (`footpath`), grass 16, measured terrain 15.
 
-The live pools label their own prims. A vehicle root gets `SemanticsAPI:Semantics` with the class name from the
-kind-name rule — `bus` only for the literal `bus`/`minibus` kinds, `truck` for names containing the truck words, `car`
-otherwise (`pools.py:52-72,485-513`) — plus `valdrada:key` and a second instance `ValdradaKey` whose data is
-`veh:<kind>:api<id>` for an API actor or `veh:<kind>:<id>` for the core's own. A walker root gets `pedestrian` and
-`ped:api<id>` / `ped:<id>` (`walker_pool.py:477-511`). The second instance costs no extra annotator or render pass, and it
-gives every actor root a stable key for instance segmentation.
+`Curb`, `PaintWhite` and `PaintYellow` keep their labels because the surface query has no class for them.
+`--renderer-ground-labels` (or `VALDADA_RENDERER_GROUND_LABELS=1`; the spelling `VALDADA`, not `VALDRADA`, is what `scene.py` reads) keeps the export's labels and sends
+`ground_classes: "renderer"`; the core then fills nothing.
 
-`labels.py` is the consumer of that identity, not a converter. It maps a Replicator instance uid to the prim path's
-owning actor root (so a wheel or a jacket carries the vehicle's or walker's code), leaves static scenery as 0, allocates
-label ids sequentially in first-seen order per session, and encodes the instance plane with
-`code = id * 3,635,641 mod 2^24` (`tools/usd/omniverse/valdrada_omni/labels.py:1-30,364-418`). The labels block it
-builds has the shape Unreal returns, including the camera, classes and counts. It **has been served since M2**: the live
-client advertises all five outputs (`capture.py:30`; `kit_host.py:48,526`) and the instance plane and label rows are
-produced from the same cached render product as RGB, depth and semantic (`README_M2.md`). Amodal is off by default —
-no amodal fields are emitted — and is enabled only when the host runs `kit_host.py --amodal-cuboid`.
+### Actor labels and instance codes
 
-![The semantic pass from the M2 labels spike](/img/conv/live-om-semantic.jpg)
+The pools label their own prims. A vehicle root gets class `bus` for the kinds named `bus` and `minibus`, `truck` for
+names containing `sprinter`, `ambulance`, `van`, `truck`, `firetruck`, `carlacola` or `cybertruck`, and `car` for
+everything else; a walker root gets `pedestrian`. A second instance `ValdradaKey` and the attribute `valdrada:key` hold
+`veh:<kind>:api<id>` for an API vehicle, `veh:<kind>:<id>` for an ambient one, and `ped:api<id>` or `ped:<id>` for
+walkers.
 
-*`out/spikes/m2_labels/segmentation/semantic.png`, the M2 labels spike's semantic plane: flat class colours over the
-avenue, with purple road, magenta sidewalk, grey buildings, olive vegetation, navy cars and orange signal poles. The
-values come from the export's `Semantics` labels for the static scene and from the pools for the actors. No legend is
-drawn; the class ids are the 37-row table.*
+`labels.py` builds the instance plane from the `instance_id_segmentation_fast` annotator on the same render product as
+RGB, depth and semantic:
 
-## What is lost, approximated or ignored
+1. The annotator returns one Kit instance uid per pixel and a uid → prim path map.
+2. Each uid is resolved to the nearest ancestor that is an actor root, so a wheel or a jacket carries the vehicle's or
+   walker's label. Static scenery and sky become 0.
+3. Label ids are allocated one per actor in first-seen order, kept for the session by key.
+4. The plane stores `code = id × 3,635,641 mod 2^24` as RGB; a reader recovers `id = code × 5,029,001 mod 2^24`.
+5. The labels block has one row per visible actor: `id`, `code`, `class_id`, `class`, `key`, box, area, truncation.
 
-**Environment.**
+Static scenery has class only and no per-object id. Amodal fields are off unless the host runs with `--amodal-cuboid`.
 
-- Rain and the env clock are stored and still not applied: no wet road, no particles, no water animation. Rain is an
-  owner decision, not M3 work. A replay's `sun`, `film` grade, vignette and grain and its `fog`/`aerial`/`atmosphere` extinction are applied
-  (README_M3 §8); fog in-scatter, volumetric fog, `atmosphere.mie_g`, `multi_scattering`, `ground_albedo` and
-  `skylight_realtime` are reported unsupported with a reason, so a replay's full look is not reproducible.
-- The night factor now lights 4,498 window material slots, 64 street lamps and 12 vehicle beams. The window overlay and
-  the beams are real; a vehicle's own lens follows its lamp bit on the next capture, by day and by night (one merged lens mesh per vehicle, FXAA; measured on 3 cars in the dev session).
-- The four presets, the moon, ACES and per-camera auto/manual exposure are applied. There are no dynamic clouds, no
-  atmosphere model, no cloud shadows and no lens flare; the presets are four discrete points, not a time continuum.
-- `dome_k` (golden 0.25, dusk 0.18; first 0.7 and 0.55 on the one checked view, where dusk sat on its EV floor) was
-  fitted on four views, not on a held-out one. The look is credible, not a proven reproduction of Unreal's sky-light/aerial response.
-- The `view` block is ignored by design: there is no window camera to move.
-- The stage now has four skies, generated by `sky_presets.py` from the client HDRIs plus a synthetic night glow; the
-  browser's HDRI library and analytic sky are still not converted as a live sky model.
+![The class plane of a semantic capture over the avenue](/img/conv/live-om-semantic.jpg)
 
-**Labels.**
+*`out/spikes/m2_labels/segmentation/semantic.png`: flat class colours for the static scene from the stage's labels and
+for actors from the pools.*
 
-- `roof_structure` is released at run time: 314 prims and 90,406 uids, including all rooftop AC and vent instances,
-  render as class 0. The geometry stays; the label does not.
-- The ground's renderer labels are released and re-filled by the core. That recovers gutter, bus lane, plaza and
-  footpath, but not `crosswalk`, `bike_lane` or `detectable_warning`, which the core's surface kinds do not define.
-  The tile paint soup is one white marking, not separate crosswalk bars.
-- 21 of 37 classes occur in this stage. The rest are either actor classes (from the pools), ground classes (from the
-  fill), or absent from the scene.
-- The labels are per prim or per PointInstancer instance, so a labelled instancer's whole instance list consumes uids.
-  That is the reason for the budget, and the reason a merged class-only export is proposed but not implemented
-  (`tools/usd/omniverse/uid_census.md:1-60`).
-- `labels.py`'s instance plane and label rows are served since M2; only pool actor roots receive codes, so static
-  scenery is class 0. Amodal fields stay off unless the host runs `--amodal-cuboid`.
-- The export's labels are authored as strings and class names, not ids; the id mapping is the JSON table. A consumer
-  that uses a different table will disagree with the core.
+## What is lost
 
-::: warning Unverified
-No separate Kit run was made for the label statements on this page; the environment statements are backed by
-`check_m3.py` and `README_M3.md` (47 passed / 0 failed / 3 skipped on the final code, a dev-session run; cold-start runs date from 2026-12-10). The uid counts and the 11.6 s release time are the repository's host and M0
-measurements (`usd_census.md`, `uid_census.md`, `README_M0.md`), not a fresh measurement. Whether Kit allocates exactly
-one uid per PointInstancer instance in a given build is the documented behaviour the budget relies on; the M0 overflow
-is the evidence that it does. The visual statement "rooftop equipment renders as class 0 after the release" follows
-from the release removing the label; it was not verified pixel-by-pixel here.
+| Item | Effect |
+|---|---|
+| `roof_structure` released at run time | 90,406 uids of rooftop equipment render as class 0 |
+| crosswalk, bike lane, detectable warning | not produced; the tile paint is one white marking and the core's surface kinds have no such class |
+| per-object ids for scenery | none; labelled instancers would use up the uid table |
+| labels are class names in USD, ids in JSON | a consumer with a different table disagrees with the core |
+| rain, clouds, continuous sun path | not drawn |
+
+::: warning Where the statements come from
+The label statements on this page come from the repository's host measurements (`usd_census.md`, `uid_census.md`,
+`README_M0.md`), not from a new Kit run. The environment statements come from `check_m3.py` and `README_M3.md`
+(47 passed, 0 failed, 3 skipped on the final code).
 :::
-
-## Why the base look is baked and the environment is a layer
-
-The environment is a property of the **whole stage**, and the protocol carries it as four scalars plus optional replay
-looks. The base materials and geometry are baked because a static USD stage cannot invent a weather system; the
-variable part is a thin runtime layer. M3 makes that explicit: `env.py` writes the sun, moon, per-preset dome and
-exposure; `night.py` writes an overlay of emissive window scales and 76 real lights. Nothing rebuilds the stage, and an
-unchanged state writes nothing. The trade is a small fixed set of looks (four presets, no continuous time) that are
-cheap to switch (~133 ms) and reproducible, against Unreal's continuous atmosphere and sky light.
-
-Labels are the opposite. They are per prim, they are authored once, and the hard constraint is not authoring effort but
-Kit's uid table. The converter therefore authors the full mapping and the live host releases what does not fit. That is
-why a stage can be semantically correct in its layers and still lose classes in an image: the budget is a runtime
-property, not an export property.
-
-The two decisions meet in the dataset. A semantic capture from Omniverse today can be day, golden, dusk or night, with
-per-camera exposure and night emission; it carries the actor classes and the core's ground classes, a released roof
-class, and — since M2 — an instance plane and label rows for the pool's road users, with static scenery as class 0 and
-no amodal fields unless `--amodal-cuboid` is on. That is enough for a class-only dataset, a road-user instance dataset
-and a four-look time-of-day tier, with the M3 caveats above. It is still not enough for rain, dynamic clouds, a
-continuous sun path or per-instance scenery identity.

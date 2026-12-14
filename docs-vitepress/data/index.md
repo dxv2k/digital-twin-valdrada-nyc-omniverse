@@ -5,23 +5,55 @@ kind: data
 
 # Data
 
-Valdrada is compiled from public records. Every dataset is fetched once into `data/raw`, compiled into binary tiles, a
-cell package or a runtime data module, and read by the renderers; nothing about the city is drawn from an unrecorded
-source. These pages state what each dataset contributes, which field it becomes, what licence it carries and what a
-consumer can still recover at the end.
+Public records go in on the left; the tiles, the sidecar, the overlays and a USD scene come out on the right.
 
-![Public records, the compiled city, the real-time render and its ground truth for one block of Harlem](/img/data/pipeline.jpg)
+```mermaid
+flowchart LR
+  P["public records<br/>NYC Open Data, NYS, OSM, USGS"]
+  F["tools/pipeline/fetch.mjs"]
+  R["raw/"]
+  C["tools/pipeline/compile.mjs"]
+  T["data/tiles/ binary tiles"]
+  B["tools/metadata/build_building_meta.py"]
+  M["data/data/buildings_meta/"]
+  W["gf38_bake.py, extract_docks.py,<br/>tree_forestry.mjs"]
+  D["data/data/ other overlays"]
+  K["core: tools/core/serve.mjs"]
+  U["out/usd/ OpenUSD"]
+  O["Omniverse renderer"]
+  P --> F
+  F --> R
+  R --> C
+  C --> T
+  C -- "columbia_campus.json" --> D
+  P --> W
+  W --> D
+  T --> B
+  P --> B
+  B --> M
+  T --> K
+  M --> K
+  D --> K
+  T --> U
+  M --> U
+  U --> O
+  K --> O
+```
 
-*The original project's pipeline figure (`docs-vitepress/assets/figures/pipeline.jpg`): public records, the compiled city, the
-real-time render and its ground truth, for one block of Harlem. Look at the middle step: the compiler is where a
-footprint becomes a building record, and where most of the record's context is dropped.*
+The city is compiled from public records into three products: binary tiles in `data/tiles/`, the per-building sidecar in
+`data/data/buildings_meta/`, and runtime overlays in `data/data/`. `tools/pipeline/fetch.mjs` caches the source files in
+`raw/`; `tools/pipeline/compile.mjs` writes the tiles (and `data/data/columbia_campus.json`); the other overlays come
+from their own tools: `tools/ar34/ground/gf38_bake.py` (ground fill), `tools/pipeline/marinas/extract_docks.py`
+(marinas) and `tools/pipeline/tree_forestry.mjs` (forestry trees). `tools/usd/tile_to_usd.py` exports OpenUSD for the
+Omniverse renderer. The core (`tools/core/serve.mjs`) serves the tiles and the sidecar without drawing anything; the
+Python API and the renderer read the world from it.
 
 <div class="vd-stats">
 <div class="vd-stat"><b>1,085,937</b><span>building records in 3,532 near tiles</span></div>
-<div class="vd-stat"><b>19</b><span>NYC and NYS dataset rows in Data sources (one row bundles 7 planimetric layers)</span></div>
+<div class="vd-stat"><b>1,081,184</b><span>of them matched to a city footprint (99.56 %)</span></div>
 <div class="vd-stat"><b>5,845</b><span>buildings in the 24-tile research block</span></div>
-<div class="vd-stat"><b>13</b><span>of them carry a landmark name</span></div>
-<div class="vd-stat"><b>84</b><span>raw footprint NAME fields in the block (1.4 %)</span></div>
+<div class="vd-stat"><b>92</b><span>of those 5,845 carry a name</span></div>
+<div class="vd-stat"><b>2,274</b><span>named buildings citywide (0.21 %)</span></div>
 </div>
 
 ## The pages
@@ -34,33 +66,31 @@ footprint becomes a building record, and where most of the record's context is d
 <a class="vd-card" href="/data/citation"><span class="vd-card__kicker">Credit</span><span class="vd-card__title">Citation</span><span class="vd-card__text">The BibTeX entry, the CFF record, and what imagery rendered from the city must carry.</span></a>
 </div>
 
-The five pages answer, in order: where a dataset lands, whether a building has a name or a use, which licence
-covers it, whom to credit, and how to cite the project.
-
-## The trail in one picture
-
-![The data trail: public records, the raw cache, the compiled banks, and the consumers](/diagrams/data-overview.svg)
-
-*Four stages and two worked records. The keys change at every stage: a public record is addressed by BIN or BBL, a tile
-record by `(tile, index)`, a USD prim by `buildingId` inside a tile layer. Look at the red line in the last column:
-names, addresses and use classes stop at the raw cache.*
-
 ## What the compiler writes
 
-The compiled city is not a copy of the raw data. A building becomes a fixed 44-byte record and a ring of `float32`
-vertices; a road becomes a 24-byte record and a ribbon; furniture becomes a 20-byte record (kind, three parameters and a
-pose). The tile header keeps a string table for road names and the road graph for the simulation. There is no
-building-name table, no address table and no tax-lot table in a tile.
+The compiled city is not a copy of the raw data. A building becomes a fixed 44-byte record plus a ring of `float32`
+pairs in `bldgXZ`; a road becomes a 24-byte record plus a ribbon; furniture becomes a 20-byte record and a pose. The
+tile header keeps a string table for road names and the lane graph the simulation runs on. There is no building-name
+table, no address table and no tax-lot table in a tile.
 
-![A building record's fields and what each consumer receives](/diagrams/data-building-record.svg)
+| Record | Bytes | Fields |
+|---|---:|---|
+| Building (`bldg`) | 44 | `start`, `len`, `landmarkId`, `baseY`, `height`, `floors`, `style`, `r`/`g`/`b`, `roofKind`, `flags`, `lit`, `floorH`, `winW`, `storeH`, `blind`, `area`, `colorVar`, `frontIdx` |
+| Road (`roads`) | 24 | `start`, `len`, `rclass`, `oneway`, `width`, `lanes`, `park`, `level`, `speed`, `nameIdx`, `mouthA`, `mouthB`, `segId` |
+| Furniture (`furn`) | 20 | kind `k`, parameters `p0`–`p2`, position `x`/`y`/`z`, rotation |
 
-*The 44 bytes of a building record and the four consumers. Look at the field list against the outputs: the tile, the
-USD prim and the Python API all carry `floors`, `style`, height and `landmarkId`; none carries a name, an address, a
-BIN, a BBL or a PLUTO building class.*
+The building's name, address, BIN, BBL, PLUTO class and year are kept beside the tile, in the sidecar, keyed by
+`(tile, index)`; [What we know about each building](/data/building-metadata) gives the fields, the join and the coverage.
+The tile is the key the sidecar and the USD export share: the sidecar row `(tile, index)` and the USD prim describe the
+same building. For example, building id `1_-5:39` is record 39 of tile `1_-5` and the prim `/Tile/Buildings/B0039`.
+
+![The compiled city drawn by the Omniverse renderer](/img/conv/overview-omni-aerial.jpg)
+
+*The compiled blocks and park, drawn by the Omniverse renderer (Isaac Sim) from the tiles and the USD export.*
 
 ## Related
 
-- [Explanation: the world model](/explanation/world-model) — why records are compiled into tiles and cells.
+- [Explanation: the world model](/explanation/world-model) — how records are compiled into tiles and cells.
 - [Explanation: conversion, tile translation](/explanation/conversion/tiles) — the CTL1 container and the converter.
 - [Reference: licensing and data](/reference/licensing-and-data) — the per-asset reference view.
 - [How-to: build the city from source](/how-to/build-from-source) — the fetch and compile commands behind these tables.

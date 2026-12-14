@@ -5,44 +5,44 @@ kind: how-to
 
 # Connect Python to the Omniverse renderer
 
-Goal: a Python script that imports `spatialtwin` and gets RGB, depth and semantic frames drawn by Isaac Sim (Omniverse
-Kit) from the live vehicles and walkers. One command starts everything; the script uses one address,
-`spatialtwin.Client("127.0.0.1", 2000)`.
-
-## What runs where
+Goal: a Python script that imports `spatialtwin` and receives RGB, depth and semantic frames drawn by Isaac Sim (Omniverse
+Kit) from the live vehicles and walkers. `tools/usd/omniverse/run_omniverse.py` starts the core and the renderer; the
+script connects with `spatialtwin.Client("127.0.0.1", 2000)`.
 
 ```mermaid
 flowchart LR
-  S["<b>your script</b><br/>import spatialtwin"]
-  C["<b>core</b> (node)<br/>simulates the city<br/>draws nothing"]
-  K["<b>renderer</b> (Docker: Isaac Sim 4.5 / Kit)<br/>draws the frames"]
-  S -- "Valdrada API · 127.0.0.1:2000" --> C
-  K -- "valdrada.render/0 · the same port" --> C
+  S["your script<br/>import spatialtwin"]
+  C["core: node tools/core/serve.mjs<br/>simulates, draws nothing"]
+  K["renderer: Docker container<br/>kit_host.py in Isaac Sim 4.5"]
+  U["out/usd/scene.usda<br/>(OpenUSD export)"]
+  S -- "API calls, 127.0.0.1:2000" --> C
+  K -- "render.hello, then render.state and render.capture, same port" --> C
+  K -- "reads at start" --> U
 ```
 
-Three processes, one TCP port (default 2000). The core listens on it. Your script and the renderer are both clients of
-that port: the script asks for a camera, the core hands the renderer the camera pose and the live actors, the renderer
-sends the pixels back. **Your script never talks to Omniverse, and the renderer needs no port of its own.** The renderer
-attaches last, because Kit opens the whole stage first (the 24-tile block, or nothing with `--stream`); until then the core is up and a camera has nobody to
-answer it.
+The core listens on the port. Your script and the renderer are both clients of it: the script asks for a camera, the core
+sends the renderer the camera pose and every actor's pose each tick, and the renderer sends the pixels back. The renderer
+attaches last, because Kit opens the whole stage first; until it attaches, the core answers everything except sensor
+captures, which fail with `needs_renderer`.
 
 ## 0. One-time setup
 
-You need Linux x86-64, an NVIDIA GPU (the measured one is a 24 GB RTX 3090), Docker with the NVIDIA runtime, `node` 20 or
-newer, `uv` (or `pip`) and about 32 GB of RAM (Kit held about 24 GB in the measured session). Run everything from the
-root of the checkout:
+Needs: Linux x86-64, an NVIDIA GPU (measured on a 24 GB RTX 3090), Docker with the NVIDIA runtime, `node` 20 or newer,
+`uv` (or `pip`) and enough RAM for Kit (its resident memory was 18.1 to 18.7 GB on the 24-tile stage,
+[measured](/how-to/iterate-with-the-dev-kit-session#measured)). Run everything from the root of
+the checkout:
 
 ```bash
 cd /path/to/valdrada
 export REPO="$PWD"
 ```
 
-**a. Get the USD export.** The finished export is public: skip the rest of this step and run
-`uv run --with huggingface_hub python tools/usd/fetch_usd.py` instead (no account); it downloads and verifies
-`out/usd/`. A Google Drive zip of the same files works too ([Get the prebuilt USD assets](/how-to/get-the-usd-assets)).
-Otherwise **export the city to USD** (OpenUSD, the file format Kit opens) yourself. About 15 minutes and 1 to 2 GB under `out/usd/`; it
-needs the compiled tiles from [Build the city from source](/how-to/build-from-source) and no GPU. Each line is one
-step of [Export the city to USD](/how-to/export-usd), which explains them:
+**a. Get the USD export.** Download the finished export with
+`uv run --with huggingface_hub python tools/usd/fetch_usd.py` (no account; it downloads and verifies `out/usd/`), or use
+the Google Drive zip of the same files ([Get the prebuilt USD assets](/how-to/get-the-usd-assets)). To build it
+yourself, run the steps below: about 15 minutes and 1 to 2 GB under `out/usd/`, from the compiled tiles of
+[Build the city from source](/how-to/build-from-source), no GPU. Each line is one step of
+[Export the city to USD](/how-to/export-usd):
 
 ```bash
 uv run --with "opencv-python-headless<5" --with numpy python tools/usd/hdr_to_exr.py
@@ -70,7 +70,7 @@ uv run --with usd-core --with numpy --with pillow --with meshoptimizer python to
 uv run --with usd-core python tools/usd/compose_scene.py
 ```
 
-When they are done, these three files exist:
+When they are done, these three files exist (they are the ones the launcher checks for):
 
 ```bash
 ls out/usd/scene.usda out/usd/vehicles/vehicles.json out/usd/walkers/manifest.json
@@ -82,7 +82,7 @@ ls out/usd/scene.usda out/usd/vehicles/vehicles.json out/usd/walkers/manifest.js
 docker compose -f tools/usd/omniverse/docker/docker-compose.yml build
 ```
 
-**c. Install the Python package.** Nothing to install if you run scripts with `uv run --with-editable` as below. For
+**c. Install the Python package.** Nothing to install if you run scripts with `uv run --with-editable` as in step 3. For
 plain `python`, install it once: `pip install -e "$REPO/PythonAPI" numpy`. `numpy` is needed only for the depth PNG.
 
 ## 1. Start the core and the renderer
@@ -91,9 +91,19 @@ plain `python`, install it once: `pip install -e "$REPO/PythonAPI" numpy`. `nump
 tools/usd/omniverse/run_omniverse.py
 ```
 
-It starts the core, starts the container, prints Kit's progress and exits 0 when the core lists the renderer. The first
-run takes 9 to 13 minutes, nearly all of it Kit opening the stage; the silent stretch in the middle is normal, so do not
-restart it. Output, trimmed:
+The launcher does these things in order:
+
+1. Checks that Docker and the image exist, the three export files exist, no other Kit or Isaac Sim is running, the GPU
+   has at least 8 GiB free and the port is free. A failed check exits with code 2 and prints the fix.
+2. Starts `node tools/core/serve.mjs --port 2000 --host 127.0.0.1 --start-lat 40.80955 --start-lon -73.95905 --seed 1 --idle-fps 0`
+   and waits until the core reports ready.
+3. Starts the container `valdrada-omni-renderer` (image `valdrada-omniverse:4.5.0`, host network, repository mounted
+   read-only at `/workspace/valdrada`) running `kit_host.py`.
+4. Follows the container's log until `kit_host.py` prints `renderer   : ready, attaching to` (the line it prints as it
+   connects to the core and sends `render.hello`), then waits until the core lists the renderer, and exits 0.
+
+The first run takes 9 to 13 minutes, nearly all of it Kit opening the stage; the silent stretch in the middle is normal,
+so do not restart it. Output, trimmed:
 
 ```text
 core: starting on 127.0.0.1:2000 (the world takes about 10 s)
@@ -110,12 +120,10 @@ READY in 12:45. Use this address in your script (the only one):
     client = spatialtwin.Client("127.0.0.1", 2000)
 ```
 
-Both processes keep running in the background after the command returns. Run it again any time: while they run it only
-prints the address. `max image 3840x2160` is the size the renderer declares; a capture can ask for up to 8192 per axis.
+Both processes keep running in the background after the command returns. Running it again while they run only prints the
+address. `max image 3840x2160` is the size the renderer declares; a capture can ask for up to 8192 per axis.
 
 ## 2. Connect from your script
-
-The first lines of every script that uses the renderer:
 
 ```python
 import spatialtwin
@@ -135,10 +143,15 @@ line at once and every 15 s while it waits. `client.get_renderer_info()` never w
 
 ## 3. Run the example
 
-[`PythonAPI/examples/omniverse_quickstart.py`](https://github.com/mkturkcan/valdrada/blob/main/PythonAPI/examples/omniverse_quickstart.py)
-is 79 commented lines. It connects, waits for the renderer, spawns an RGB, a semantic and a depth camera at one pose over
-W 120th St & Amsterdam Ave, ticks the world up to ten times until all three frames arrive, waits for the city tiles round
-the camera, ticks once more and saves the frames:
+`PythonAPI/examples/omniverse_quickstart.py`
+is 79 lines. It does these things:
+
+1. Connects and waits for the renderer.
+2. Sets synchronous mode with a 0.05 s step.
+3. Puts the spectator 18 m above and 42 m south-west of the junction at W 120th St & Amsterdam Ave.
+4. Spawns an RGB, a semantic and a depth camera at that pose.
+5. Calls `world.tick()` up to ten times until all three frames arrive (Kit's first capture compiles its materials).
+6. Calls `world.wait_until_loaded(timeout=60)`, ticks once more and saves the frames.
 
 ```bash
 uv run --with-editable "$REPO/PythonAPI" --with numpy python "$REPO/PythonAPI/examples/omniverse_quickstart.py" --port 2000
@@ -149,20 +162,20 @@ The same line runs a script of your own. With the editable pip install, plain `p
 ```text
 omniverse valdrada_omni 0.1.0 on NVIDIA GeForce RTX 3090 at 127.0.0.1:2000: serves rgb, semantic, instance, depth, labels, up to 3840x2160
 rendering the first frame (the slowest one)...
-loaded: True
+loaded: {'loaded': True, 'seconds': …, 'tiles': …, 'macro': …}
 wrote rgb.png, depth.png, semantic.png (1280x720) to /path/to/valdrada/_out/omniverse
 ```
 
-The first frame takes about 1 to 3 minutes (47 s to 3 min 6 s measured): Kit compiles its materials on its first
-capture. Later frames take about 0.2 s. `rgb.png`, `depth.png` (16-bit millimetres) and `semantic.png` (class colours)
-are written to `_out/omniverse/` under the directory you ran it from. For another camera, swap the blueprint for another
-`sensor.camera.*`; see [Capture RGB, semantic and depth](/how-to/capture-rgb-semantic-depth).
+The first frame takes 47 s to 3 min 6 s (three measured runs). Later frames take about 0.2 s. `rgb.png`, `depth.png`
+(16-bit millimetres) and `semantic.png` (class colours) are written to `_out/omniverse/` under the directory you ran
+it from. For another camera, swap the blueprint for another `sensor.camera.*`; see
+[Capture RGB, semantic and depth](/how-to/capture-rgb-semantic-depth).
 
 ![The same intersection as an RGB render above and its semantic segmentation below, with a colour legend](/img/howto/hb-render-rgb-semantic.jpg)
 
 *One pose, two of the saved planes. The semantic image is one class colour per pixel: building grey, road purple,
-sidewalk magenta, vegetation olive, sky blue, road markings white. The geometry lines up with the RGB; compare the
-crosswalk, the `ONLY` arrow and the traffic lights.*
+sidewalk magenta, vegetation olive, sky blue, road markings white. Compare the crosswalk, the `ONLY` arrow and the
+traffic lights with the RGB.*
 
 ## 4. Stop everything
 
@@ -195,13 +208,13 @@ It stops the container and the core it started; a core you started yourself is l
 | Stage parsed | 17 to 20 s |
 | Stage open (the silent phase) | 9 to 12 min (536, 539, 579 and 723 s in four runs) |
 | Warm-up render, then `renderer: ready` | 10 to 15 s |
-| **Command to renderer attached** | **9 to 13 min** (`READY in 9:31`, `9:36` and `12:45` in three runs) |
-| First frame after that | once, about 1 to 3 min (47 s, 59 s and 3 min 6 s in three runs); then about 0.2 s per frame |
+| Command to renderer attached | 9 to 13 min (`READY in 9:31`, `9:36` and `12:45` in three runs) |
+| First frame after that | once, 47 s, 59 s and 3 min 6 s in three runs; then about 0.2 s per frame |
 | `--stop` | up to 20 s, plus the log copy |
 
 The stage open dominates and shrinks little with a warm shader cache; a new cache volume adds shader compilation on top
-([Fix Kit hangs or crashes](/how-to/fix-kit-hangs-or-crashes)). The launcher gives up after 30 minutes (`--timeout`);
-`wait_for_renderer(timeout=900)` after 15. Raise either on a slower machine.
+([Fix Kit hangs or crashes](/how-to/fix-kit-hangs-or-crashes)). The launcher gives up after 30 minutes (`--timeout 1800`);
+`wait_for_renderer(timeout=900)` gives up after 15. Raise either on a slower machine.
 
 ![Startup sequence in three lanes: Node core, Isaac Sim container and Python API, ending in render.hello and the first capture](/diagrams/howto-hb-renderer-startup.svg)
 
@@ -225,7 +238,7 @@ The stage open dominates and shrinks little with a warm shader cache; a new cach
 | `needs_renderer` and `serves … but not …` | the renderer does not draw that plane | `client.get_renderer_info().outputs` |
 | `wait_for_renderer` times out | Kit is still opening the stage, or the container died | `docker logs -f valdrada-omni-renderer` |
 | the first `world.tick()` takes minutes | Kit builds its materials on the first capture | normal, once; `client.set_timeout(900)` (the default 120 s can run out) |
-| `wait_until_loaded()` returns `loaded: False` | file loads are still in flight | wait and call again; the renderer log line `load : pending N` says how many |
+| `wait_until_loaded()` returns a dict whose `['loaded']` is `False` | file loads are still in flight | wait and call again; the renderer log line `load : pending N` says how many |
 | Ctrl-C on the launcher | it stops following, nothing is stopped | `--status`, then `--stop` |
 
 Logs: the core's is `core-<port>-<time>.log` and a stopped container's is `renderer-<time>.log`, both in
@@ -243,7 +256,7 @@ Flags of `run_omniverse.py`:
 | `--no-actors` | no vehicles or walkers; needs only the scene export |
 | `--attach` | start only the renderer, against a core already running on the port |
 | `--seed N` | the core's random seed (default 1) |
-| `--stream` | whole city, opt-in and newer than the block scene, which stays the default and the parity reference: open `out/usd_full/scene_full.usda` with no tile loaded; the renderer loads and unloads tiles round the cameras. Needs the complete whole-city export ([Get the whole-city USD export](/how-to/get-the-whole-city-usd)); see [the whole-city run](#the-whole-city-run) |
+| `--stream` | whole city: open `out/usd_full/scene_full.usda` with no tile loaded; the renderer loads and unloads 512 m tile payloads round the cameras. Needs the whole-city export ([Get the whole-city USD export](/how-to/get-the-whole-city-usd)); see [the whole-city run](#the-whole-city-run) |
 | `--start-lat`, `--start-lon` | where the core starts (default W 120th St & Amsterdam Ave); with `--stream` anywhere in the city |
 | `--timeout S` | seconds to wait for the renderer (default 1800); the processes keep running |
 | `--force` | skip the GPU-memory check |
@@ -252,21 +265,18 @@ Flags of `run_omniverse.py`:
 
 Everything after `--` goes to the renderer (`kit_host.py`); for example `run_omniverse.py -- --quality low`:
 
-- `--quality low|medium|high|cinematic` (default `high`): the renderer's effects and sampling table; the launcher output
-  shows it as `tier`.
-- `--subframes N`: extra render passes per capture so the lighting settles. The default follows the quality (1 for `low`,
-  2 for `medium` and `high`, 4 for `cinematic`); `1` makes captures cheaper.
-- `--no-walkers`: draw the vehicles but not the walkers.
-- `--cull-distance D`: also drop vehicles farther than `D` metres from the camera; use it only when the camera cannot
-  resolve them.
-- `--writer usd`: write actor poses through USD instead of the default path (Fabric, Kit's fast scene-data layer); try
-  it if actors look wrong.
-- `--aa off|taa|fxaa|dlss|dlaa` picks the anti-aliasing and defaults to `fxaa` (spatial, no history, so a moving actor leaves no temporal ghost). `--dlss 0|1|2` sets the DLSS mode and defaults to `0` (off); modes 1 and 2 cost about +28 and +60 ms per step.
-- Ground classes from the core or the renderer: [Choose where ground classes come from](/how-to/choose-ground-class-source).
+| `kit_host.py` flag | Effect |
+| --- | --- |
+| `--quality low\|medium\|high\|cinematic` | ambient occlusion, global illumination, reflection and texture settings (default `high`); the launcher output shows it as `tier` |
+| `--subframes N` | extra render passes per capture so the lighting settles; default 1 for `low`, 2 for `medium` and `high`, 4 for `cinematic` |
+| `--no-walkers` | draw the vehicles but not the walkers |
+| `--cull-distance D` | also drop vehicles farther than `D` metres from the camera (default 0, off); use it only when the camera cannot resolve them |
+| `--writer fabric\|usd` | how actor poses are written into the stage; default `fabric` (Kit's fast scene-data layer); try `usd` if actors look wrong |
+| `--aa off\|taa\|fxaa\|dlss\|dlaa` | anti-aliasing, default `fxaa` (spatial, no history, so a moving actor leaves no temporal ghost) |
+| `--dlss 0\|1\|2` | DLSS mode, default 0 (off); modes 1 and 2 cost about 28 and 60 ms more per step |
 
-The Unreal renderer attaches to the same port, and the same script runs unchanged
-([Rendering clients](/explanation/rendering-clients)). What each milestone adds is in
-[Omniverse status and risks](/explanation/omniverse-status-and-risks).
+Where the ground classes come from: [Choose where ground classes come from](/how-to/choose-ground-class-source). What each
+milestone of the renderer added: [Omniverse status and risks](/explanation/omniverse-status-and-risks).
 
 Starting the container accepts NVIDIA's Omniverse licence agreement for you (`OMNI_KIT_ACCEPT_EULA=YES`). The launcher
 refuses to start when the GPU has under 8 GiB free; a capture needs more: on the 24 GiB RTX 3090 the render product alone
@@ -274,9 +284,9 @@ used 10.3 GiB at 1920×1080 and 12.4 GiB at 3840×2160, and a 6144×6144 one ran
 
 ## The whole city run
 
-The default run opens the 24-tile Harlem block. To cover the rest of the city, start the stack in stream mode, with the
-complete whole-city export (`--set full`, checked with `--set full --check`) and, for building lookups outside the block,
-the city-wide building metadata ([Get the whole-city USD export](/how-to/get-the-whole-city-usd)):
+The default run opens the 24-tile Harlem block. `--stream` opens the whole city instead. It needs the complete
+whole-city export (`--set full`, checked with `--set full --check`) and, for building lookups outside the block, the
+city-wide building metadata ([Get the whole-city USD export](/how-to/get-the-whole-city-usd)):
 
 ```bash
 python3 tools/usd/omniverse/run_omniverse.py --stream --start-lat 40.758 --start-lon -73.9855   # core at Times Square
@@ -286,19 +296,16 @@ python3 tools/usd/omniverse/run_omniverse.py --stream --start-lat 40.758 --start
 renderer container started with the other `--stream` setting is refused as well; `--stop` first. In stream mode the
 script is the one of step 2, with these differences:
 
-- The stage opens in seconds because nothing is loaded, and the cold start to `renderer: ready` is about 8 minutes
-  (the owner's measurement on Kit; the block scene's 9 to 13 minutes in the table above is a different stage).
-- Move the spectator and call `world.wait_until_loaded(timeout=300.0)`: a fresh teleport took 17 to 45 s to load and 38 to 62 s more to the first capture with actors drawn
-  (67 to 97 s in all; 124 to 214 s plus 35 to 85 s before `--park`) and 65 to 75 s to load without actors in the measured runs, and a nearby move about 30 s; `-- --stream-ready-block` returns once the 3 × 3 tiles round
-  each camera are in. A capture also waits, up to 60 s (`--stream-gate-s`), for the 3 × 3 tiles
-  round its camera.
-- Pedestrians are on, through a fixed pool of 240 slots (`--stream-walker-slots`; 0 is unbounded, which filled the GPU
-  after about six teleports). At the cap a new walker takes a free slot or waits until one frees up or it is clearly nearer the
-  view than the farthest drawn one; an API-spawned walker is always drawn. `-- --no-walkers` turns them off.
-- Static scenery has class labels only; ask `get_building_at` or `get_buildings` for a building's identity.
-- Renderer RAM is 14 to 15 GiB and the GPU 10 to 15.5 GiB over 14 teleports at 1280 × 720, with pedestrians on.
+| Aspect | In stream mode |
+| --- | --- |
+| Stage open | opens in seconds because nothing is loaded; cold start to `renderer: ready` is about 8 minutes (the owner's measurement; the 9 to 13 minutes above is the block scene) |
+| Moving the spectator | call `world.wait_until_loaded(timeout=300.0)`. Measured over 14 teleports between seven places (log `e2e_fix2.log`, `--park` on, the default): the first place took 137.6 s; after that `wait_until_loaded` returned in 17 to 45 s and the first capture took 38 to 62 s more |
+| Captures | a capture waits up to 60 s (`-- --stream-gate-s`) for the 3 × 3 tiles round its camera; `-- --stream-ready-block` makes `wait_until_loaded` return once those 3 × 3 tiles are in |
+| Pedestrians | on, through a fixed pool of 240 slots (`-- --stream-walker-slots`; 0 is unbounded, which filled the GPU after about six teleports). A walker spawned through the API is always drawn; `-- --no-walkers` turns them off |
+| Scenery | static scenery has class labels only; ask `get_building_at` or `get_buildings` for a building's identity |
+| Memory | renderer RAM 14 to 15 GiB and GPU 10 to 15.5 GiB over 14 teleports at 1280 × 720, with pedestrians on |
 
-What it does and how it was measured: [How the whole city loads in Omniverse](/explanation/omniverse-streaming).
+How the tiles are chosen and loaded, and how this was measured: [How the whole city loads in Omniverse](/explanation/omniverse-streaming).
 
 ## Without the launcher
 
@@ -336,5 +343,5 @@ docker run -d --name valdrada-omni-renderer --network host --runtime nvidia --ip
 ```
 
 On the core side the attach appears as `renderer #<id>: omniverse … (rgb, semantic, instance, depth, labels; tier high)`.
-Stop with `docker stop valdrada-omni-renderer` (the renderer answers waiting captures with `renderer_exiting`, gives Kit
-15 s and then exits; `docker rm -f` if it survives) and Ctrl-C in the core's terminal.
+Stop with `docker stop valdrada-omni-renderer` (`docker rm -f valdrada-omni-renderer` if it does not exit) and Ctrl-C in
+the core's terminal.

@@ -5,25 +5,38 @@ kind: how-to
 
 # How to render a 2D map of the streets and buildings
 
-Goal: write a PNG map of the streets and buildings round a point, with building footprints coloured by use and the street
-names on it, then go between world coordinates and pixels and look streets up by name.
+Goal: write a PNG map of the streets and buildings round a point, with building footprints coloured by use and street names on it, then convert between world coordinates and pixels and look streets up by name.
 
-This needs **no renderer, no GPU and no third-party package**. The map is rasterised in pure Python from what the core
-answers: the road graph (`map.get_road_segments`), the junctions and the building footprints. A bare `node tools/core/serve.mjs`
-is enough. It is beyond what the Unreal client offers, which has no top-down map render; here the picture comes from the
-core's data, so it looks the same with any renderer attached or none. Output below is pasted from a run on this checkout.
+`Map.render_2d()` in `PythonAPI/spatialtwin/map2d.py` draws the map in pure Python (no GPU, no renderer, no third-party package) from three core queries, so a bare `node tools/core/serve.mjs` is enough:
 
-## Before you start
-
-Start a core and keep it running:
-
-```bash
-node tools/core/serve.mjs --port 2000 --host 127.0.0.1 --start-lat 40.80955 --start-lon -73.95905 --seed 1 --idle-fps 0
+```mermaid
+flowchart LR
+  A["m.render_2d(center, radius, size)"] --> B["map.get_road_segments<br/>polylines, widths, names"]
+  A --> C["map.get_junctions<br/>junction centres, signalized flag"]
+  A --> D["map.get_buildings with footprint=True<br/>outlines, courtyards, use"]
+  B --> E["canvas size x size<br/>casing, road, junction discs"]
+  C --> E
+  D --> F["footprints, largest first"]
+  E --> F
+  F --> G["street names"]
+  G --> H["Map2D: pixels, legend, world_to_pixel"]
+  H --> I["save_to_disk: PNG"]
 ```
 
-The roads are those of the tiles streamed in around the spectator (1000 m), which on this start is the neighbourhood of
-W 120th St & Amsterdam Ave; the buildings are the 24 compiled tiles of the Harlem block. The pasted run used `--port 2490`; the
-listings show `2000`.
+The window is a square of `2 x radius` metres round `center`, `size` pixels on a side, north up.
+
+## Prerequisites
+
+- A core, started and left running:
+
+  ```bash
+  node tools/core/serve.mjs --port 2000 --host 127.0.0.1 --start-lat 40.80955 --start-lon -73.95905 --seed 1 --idle-fps 0
+  ```
+
+- Roads and junctions come only from the tiles the core has loaded: a 1,000 m ring round the spectator (`NEAR_R` in `core/world/streamer.mjs`). On this start that is the neighbourhood of W 120th St and Amsterdam Ave. To map another place, move the spectator there and call `world.wait_until_loaded()` first.
+- Buildings come from the per-tile building records in `data/data/buildings_meta/` (3,532 shards for the whole city, [What we know about each building](/data/building-metadata)). A query may reach at most 64 tiles; a bigger window raises `bad_request`. A tile without a shard raises `no_building_metadata`; install the shards with `tools/metadata/fetch_building_meta.py`.
+
+The outputs below were pasted from a run on this checkout (port 2490 in that run).
 
 ## 1. Read the road graph
 
@@ -53,9 +66,7 @@ for s in m.get_road_segments(here, 60.0):                          # the segment
 ```
 
 A `RoadSegment` also has `polyline` (a `List[Location]`), `junction_a` / `junction_b` and `speed_limit`; the full list is in the
-[reference](/reference/python-api/map#road-graph). On a one-way segment (`oneway`) cars always drive from the first polyline point to the
-last: the core turns round the ones its traffic model runs the other way (`reversed`), so a route over the graph needs no second guess. Its `id` is the `road_id` of the waypoints on it, so the street a car is on is a
-lookup away, and the waypoint, the junction and the arm carry the name too:
+[reference](/reference/python-api/map#road-graph). On a one-way segment (`oneway`) cars drive from the first polyline point to the last; the core turns round the segments its traffic model runs the other way and sets `reversed`. A segment's `id` is the `road_id` of the waypoints on it, and the waypoint, the junction and the arm carry the street name too:
 
 ```python
 j = m.get_junctions(here, 60.0)[0]
@@ -71,8 +82,7 @@ AMSTERDAM AVE 104
 ['W 120 ST', 'W 121 ST', 'W 122 ST', 'W 123 ST', 'W 124 ST', 'W 125 ST', 'W 126 ST', 'W 127 ST', 'W 128 ST', 'W 129 ST']
 ```
 
-CARLA's own `get_topology()` is there too, as `(entry, exit)` waypoint pairs, one per lane direction of every segment (a two-way
-segment gives two):
+`get_topology()` returns `(entry, exit)` waypoint pairs, one per lane direction of every segment (a two-way segment gives two). It makes two requests per pair, so the whole graph takes a few seconds:
 
 ```python
 pairs = m.get_topology()
@@ -84,11 +94,9 @@ print(len(pairs), entry.road_name, round(entry.s, 2), round(exit_.s, 2))
 1050 W 120 ST 119.99 0
 ```
 
-(road 1 is one-way and runs against its own `s`, so the pair enters at the road's far end.)
+Road 1 is one-way and runs against its own `s`, so the pair enters at the road's far end.
 
-Names are the city's centreline names, upper case and abbreviated (`AMSTERDAM AVE`, `W 120 ST`, `RIVERSIDE DR`), so a pattern
-has to match that spelling. `get_street` takes the building filters' pattern: a case-insensitive substring, or a whole-string
-wildcard with `*` (any run) and `?` (one character); `W 12? ST` is W 120 to W 129 ST.
+Names are the city's centreline names, upper case and abbreviated (`AMSTERDAM AVE`, `W 120 ST`, `RIVERSIDE DR`), so a pattern has to match that spelling. `get_street` takes a case-insensitive substring, or a whole-string wildcard with `*` (any run of characters) and `?` (one character); `W 12? ST` is W 120 to W 129 ST. An unknown street gives an empty list; an empty pattern or one over 128 characters raises `bad_request`.
 
 ## 2. Render the map
 
@@ -106,12 +114,18 @@ map.png
 ![A 2D map of the 600 m round W 120th St & Amsterdam Ave: white streets with their names, Columbia's buildings in orange west of Amsterdam Avenue, apartment buildings in tans, yellow dots at the signalized junctions](/img/howto/render-2d-map.png)
 
 *`map.png`: 600 m x 600 m, north up, 0.586 m per pixel. Amsterdam Avenue runs up the middle; Columbia's campus
-(`college or university`, orange) is on its west side; the tans and oranges are walk-up and elevator apartment buildings and
-two-family houses; the yellow discs are the signalized junctions; Morningside Park is the empty ground at the right.*
+(`college or university`, orange) is west of it; the tans and oranges are walk-up and elevator apartment buildings and
+two-family houses; the yellow discs are signalized junctions; Morningside Park is the empty ground at the right.*
 
-The image covers a square of `2 x radius` metres, `size` pixels a side. The default window (`radius=300`, `size=1024`) took 0.15 to 0.25 s,
-0.23 s with labels, on this machine, from the call to the returned image (the first call of a process is the slow one). Writing the PNG takes 0.02 s. Layers can be switched off
-with `buildings=False`, `roads=False`, `junctions=False`; `color_by` is `"use"` (default), `"landuse"` or `"height"`.
+The default window (`radius=300`, `size=1024`) took 0.15 to 0.25 s, 0.23 s with labels, on this machine, from the call to the returned image; the first call of a process is the slow one. Writing the PNG took 0.02 s. Options:
+
+| Argument | Values | Effect |
+|---|---|---|
+| `buildings`, `roads`, `junctions`, `labels` | bool; `labels` default `False` | switch a layer on or off |
+| `color_by` | `"use"` (default), `"landuse"`, `"height"` | what the building colour encodes; `"height"` uses five bands, under 10 m up to 80 m and over |
+| `north_up` | `True` (default) | `False` mirrors the image so that row = world y |
+
+Layers are drawn in this order: road casings, roads, junction discs, building fills (largest footprint first, so a building inside another stays visible) with a darker outline, then street names.
 
 ## 3. Read the legend
 
@@ -129,20 +143,12 @@ for name, (r, g, b) in img.legend.items():
   #e8a014  college or university
   #e8be8c  walk-up apartment building
   #c47e64  co-op apartment building
-  #be8c3c  theological seminary
-  #ce8c78  condominium unit
-  #f6c828  public school
-  #f8ead0  one-family house
-  #bea0dc  rectory
-  #f0d0a0  three-family walk-up
-  #f4deb8  two-family house
-  #8c5abe  church, synagogue or chapel
-  #5ab496  community center
-  #deb85a  dormitory
-  #3c9696  government installation
+  ...
   #96c882  park
   #b0b0be  parking garage
 ```
+
+Expected output: one line per legend entry, 17 in this window, most numerous use first (the lines above are the first four and the last two).
 
 The other colours are attributes: `img.background`, `img.road`, `img.road_casing`, `img.signal`, `img.label`.
 
@@ -170,8 +176,7 @@ Location(x=805.590, y=2429.010, z=3.520)
 
 ## The whole thing as a script
 
-`PythonAPI/examples/render_map.py` does steps 1 to 4 in about 40 lines: it prints the counts and the nearest junction, renders and
-writes the map, and prints the legend.
+`PythonAPI/examples/render_map.py` does steps 1 to 4: it prints the counts and the nearest junction, renders and writes the map, and prints the legend.
 
 ```bash
 python PythonAPI/examples/render_map.py --port 2000 --out map.png [--radius 300] [--size 1024] [--color-by use]
@@ -190,16 +195,17 @@ W 120th & Amsterdam is pixel (512, 512); pixel (0, 0) is Location(x=724.125, y=3
 
 (The legend lines are those listed in step 3.)
 
-## Limits
+## When it fails
 
-- The roads are the streamed tiles' (1000 m round the spectator); a window that reaches past them has no streets there. The
-  buildings are the 24 compiled tiles, wherever the spectator is.
-- A footprint is drawn as the compiled outline, with its courtyards open; a building the sidecar lacks is not drawn. Nothing is
-  drawn for trees, parks as such, water or the terrain: the empty ground is the background colour.
-- Street names are placed along the longest segments that fit the text, at most twice per street, horizontally or turned to the
-  street's direction, never upside down; a name that would overlap another is left out.
-- The call raises `ValueError` before sending anything for a `size` outside 16 to 8192, a `radius` outside 1 to 50,000 m, a `center`
-  with a non-finite coordinate, or an unknown `color_by`.
+| Symptom | Cause | Fix |
+|---|---|---|
+| No streets in part of the picture | roads and junctions exist only inside the loaded 1,000 m ring round the spectator | move the spectator there and call `world.wait_until_loaded()` |
+| No buildings where you expect them | buildings come from the installed shards, looked up by `near=center`; a building without a footprint is skipped | install the shards (`tools/metadata/fetch_building_meta.py`) |
+| `bad_request` from `render_2d` | the window reaches more than 64 tiles | lower `radius` |
+| `no_building_metadata` | a tile in the window has no shard | install the shards |
+| `ValueError` before any request | `size` outside 16 to 8192, `radius` outside 1 to 50,000 m, a `center` with a non-finite coordinate, or an unknown `color_by` | fix the argument |
+| A street name is missing | a name whose box would overlap another label or cross the image edge is left out; the font has capital letters, digits and `. - ' & /`, other characters are dropped | none; names go along the longest segments that fit, at most twice per street, at least 0.3 of the image size apart |
+| Trees, parks, water, terrain are absent | not drawn; empty ground is the background colour, and a footprint is drawn as the compiled outline with its courtyards open | none |
 
 See also: [Python API: Map](/reference/python-api/map#_2d-map), [How to find buildings](/how-to/query-buildings),
 [Wire protocol](/reference/wire-protocol#map-and-geo).

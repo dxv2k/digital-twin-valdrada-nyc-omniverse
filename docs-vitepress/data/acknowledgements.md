@@ -6,8 +6,8 @@ kind: data
 # Acknowledgements and attributions
 
 Valdrada is compiled almost entirely from public records and openly licensed assets. This page lists every external
-source contained in the repository, the compiled city or the release builds, with the attribution each licence
-requires. [Licensing](/data/licensing) gives the licence of each part of the project, and
+source contained in the repository, the compiled city or any release build, with the attribution its licence requires.
+[Licensing](/data/licensing) gives the licence of each part of the project, and
 [Data sources and provenance](/data/sources) records, field by field, what each dataset contributes.
 
 ## City data
@@ -37,8 +37,9 @@ requires. [Licensing](/data/licensing) gives the licence of each part of the pro
 - NYSERDA Statewide Distributed Solar Projects (locations, module counts)
 
 **OpenStreetMap contributors.** The project uses `building:colour` tags, gap-fill building footprints, the Columbia
-University campus micro-map and elevated-rail alignments. Attribution: **© OpenStreetMap contributors, ODbL 1.0**,
-linked to <https://www.openstreetmap.org/copyright>. Data derived from OpenStreetMap is contained in the compiled tiles
+University campus micro-map and elevated-rail alignments. © OpenStreetMap contributors, available under the Open
+Database Licence (ODbL 1.0), <https://www.openstreetmap.org/copyright>; the short form **© OpenStreetMap contributors,
+ODbL 1.0** is the credit line used on these pages. Data derived from OpenStreetMap is contained in the compiled tiles
 and in `data/data/`, and is available under the ODbL 1.0. The attribution must accompany any distribution of the
 compiled city or imagery rendered from it.
 
@@ -62,8 +63,8 @@ Traffic Control Devices (Series C) glyph outlines, extracted from the official P
 ## 3D models and animation
 
 - **CARLA Simulator** (<https://carla.org>), assets under **CC BY 4.0**.
-  - `data/models/carla/`: vehicles and about 180 street, construction and trash props, converted from
-    CARLA 0.9.15.
+  - `data/models/carla/`: vehicles and about 180 street, construction and trash props (183 in `manifest.json`),
+    converted from CARLA 0.9.15.
   - `data/models/fleet24/`: 16 vehicle models, converted from CARLA 0.10.0.
   - `data/models/peds24/`: 25 pedestrian bodies in 37 outfit variants, converted from CARLA 0.10.0.
 
@@ -72,7 +73,7 @@ Traffic Control Devices (Series C) glyph outlines, extracted from the official P
 
   The pedestrian bank contains components created with Epic Games' MetaHuman. Those components are subject to Epic's
   MetaHuman licence in addition to CC BY 4.0, which does not allow using them to build or enhance a database or to train
-  or test AI models. See the MetaHuman notice in [Licensing](/data/licensing) and the server option
+  or test AI models. See the MetaHuman notice in [Licensing](/data/licensing) and the core option
   `--pedestrians procedural`.
 - **Microsoft Rocketbox Avatar Library** (<https://github.com/microsoft/Microsoft-Rocketbox>), **MIT licence**, Copyright
   (c) 2020 Microsoft. M. Gonzalez-Franco et al., *The Rocketbox Library and the Utility of Freely Available Rigged
@@ -86,11 +87,11 @@ Traffic Control Devices (Series C) glyph outlines, extracted from the official P
   (<https://creativecommons.org/licenses/by/4.0/>) and modified for this project:
   - **"Dhl delivery van"** (Nissan NV200) by **memoov**,
     <https://sketchfab.com/3d-models/6f952a34d1f44905af42c803cba2805f>: re-proportioned, re-wheeled, glazed and fitted
-    with a cab interior, roof equipment and a TLC livery into `data/models/fleet24/taxinv200.glb`
-    (built by the repository's asset tools, not part of this branch).
+    with a cab interior, roof equipment and a TLC livery into `data/models/fleet24/taxinv200.glb`, built by
+    `tools/assets/build_vehicle.mjs`.
   - **"Isuzu FFR"** by **mekanismo**, <https://sketchfab.com/3d-models/29931659dfe84909a226a625cf5a8f75>: the cab and
     chassis, re-materialised and lengthened to a 6.10 m wheelbase, with a 26 ft box built here, in
-    `data/models/fleet24/boxtruck26_vh36.glb` (built by the repository's asset tools, not part of this branch).
+    `data/models/fleet24/boxtruck26_vh36.glb`, built by `tools/assets/livery_boxtruck.mjs`.
 - **Bethesda Fountain figures** by noe-3d.at (Sketchfab, obtained via Objaverse 1.0), cut and simplified into
   `data/models/cp33/bethesda/`: **"Engel"** (`angel.glb`), **CC BY 4.0**,
   <https://sketchfab.com/3d-models/15edd1e0e422482586dd4dd4aebe8d55>; **"Putto auf Fisch"** (`cherub.glb`), CC0 1.0,
@@ -104,8 +105,9 @@ Traffic Control Devices (Series C) glyph outlines, extracted from the official P
   retextured and decimated by `tools/assets/liberty_bake.py` and `tools/assets/liberty_statue.mjs`; the changes are
   listed in `NOTICE_liberty.md` beside the models.
 - **100STYLE** locomotion dataset: I. Mason, S. Starke and T. Komura, *Real-Time Style Modelling of Human Locomotion via
-  Feature-Wise Transformations and Local Motion Phases*, 2022, Zenodo record 8127870. **CC BY 4.0.** Sixteen styles
-  (walk and idle) and four further walks are retargeted onto the pedestrian skeleton (`peds24/clips_gen2.bin`).
+  Feature-Wise Transformations and Local Motion Phases*, 2022, Zenodo record 8127870. **CC BY 4.0.** Eighteen styles
+  (walk and idle) and two further walks (neutral fast and slow) are retargeted onto the pedestrian skeleton
+  (`data/models/peds24/clips_gen2.bin`).
 - **Bag and backpack models** (Sketchfab, obtained via Objaverse 1.0), each **CC BY 4.0**:
   - "Retreat Herschel bag" by alban
   - "Kanken backpack" by Modelified (recoloured)
@@ -120,7 +122,7 @@ Traffic Control Devices (Series C) glyph outlines, extracted from the official P
     `brown_brick_02`, `white_bricks`, `sandstone_blocks_04`, `plastered_wall_05`, `stone_wall_03`,
     `sandstone_blocks_08`, `concrete_floor_worn_001` (the Columbia campus stone), `asphalt_pit_lane`,
     `aerial_asphalt_01`, `gravel_floor_02` (the ground's asphalt and crushed stone)
-  - eight 4K sky HDRIs
+  - eight 4K sky HDRIs in `data/textures/hdri/` (4096 × 2048)
 - **ambientCG** (<https://ambientcg.com>), **CC0 1.0**: Asphalt025C, Asphalt031, Concrete031, Concrete037, Concrete048,
   Grass004, PavingStones128, Bricks090.
 - **Inter** by Rasmus Andersson, **SIL Open Font License 1.1** (`data/fonts/OFL.txt`).
@@ -133,12 +135,28 @@ Traffic Control Devices (Series C) glyph outlines, extracted from the official P
 
 | Component | Licence | Use |
 |---|---|---|
-| three.js 0.185 | MIT | simulation geometry and colliders (bundled) |
-| earcut 3.2 | ISC | polygon triangulation (bundled) |
-| meshoptimizer decoder | MIT | mesh decompression (bundled) |
-| Basis Universal transcoder | Apache-2.0 | KTX2 texture transcoding (bundled) |
+| three.js 0.185 | MIT | the simulation's geometry and colliders |
+| earcut 3.2 | ISC | polygon triangulation |
+| pngjs 7 | MIT | PNG reading and writing in the tools |
+| meshoptimizer | MIT | mesh compression and decompression in `tools/assets` |
+| @gltf-transform | MIT | glTF reading, transforms and writing in `tools/assets` |
+| sharp | Apache-2.0 | image encoding in `tools/assets` |
+| Basis Universal transcoder | Apache-2.0 | KTX2 texture transcoding |
+| Turbo colour map, polynomial fit (Anton Mikhailov, Google) | Apache-2.0 | depth visualisation in `tools/usd/omniverse/valdrada_omni/` |
+
+Listed in `ACKNOWLEDGEMENTS.md`, not present on this branch (no Electron or browser client, no release builds); the
+credits stay in force for any release or checkout that contains these components:
+
+| Component | Licence | Use in `ACKNOWLEDGEMENTS.md` |
+|---|---|---|
+| postprocessing 6.39 | Zlib | post-processing passes (bundled) |
+| n8ao 2.0 | ISC | ambient occlusion (bundled) |
+| ez-tree 1.1 (Dan Greenheck) | MIT | parametric trees (bundled) |
+| Electron 44 (Chromium, Node.js) | MIT; Chromium licences in `LICENSES.chromium.html` | simulation server runtime (release builds) |
+| Vite 8 | MIT | build and tooling |
+| @electron/packager | BSD-2-Clause | release packaging |
+| Playwright, puppeteer-core | Apache-2.0 | headless render harnesses (tooling only) |
 | ffmpeg-static | GPL-3.0-or-later | video tooling only; not bundled or distributed |
-| Turbo colour map, polynomial fit (Anton Mikhailov, Google) | Apache-2.0 | depth visualisation in `tools/figures/` |
 
 Design references, both MIT-licensed: BuildingGeneratorThreeJS by achrefelouafi for the precipitation and wet-surface
 model and the window air-conditioner kit, and Threejs-Awesome-Graphics-Agent-Skills for the precipitation-surface

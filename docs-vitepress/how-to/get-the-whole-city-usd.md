@@ -5,49 +5,59 @@ kind: how-to
 
 # How to get the whole-city USD export
 
-Goal: the OpenUSD export of all 3,532 near tiles and 261 far tiles on your machine, or just one district of it, verified
-against a manifest, and a first look at it in Isaac Sim. The set is **public**, **10.1 GB** (31,068 files, 10,136,199,201
-bytes) and lives on Hugging Face only, as `visionq-anon-2026/valdrada-nyc-usd-full`; the Google Drive folder holds the
-24-tile block zip, not this set. For the block (1.49 GB, the default and the verified scene of the renderer) see [Get the
-prebuilt USD assets](/how-to/get-the-usd-assets).
+Goal: the OpenUSD export of all 3,532 near tiles and 261 far tiles in `out/usd_full/`, or only one district of it, checked against its manifest. `tools/usd/fetch_usd.py --set full` downloads it from the public Hugging Face dataset `visionq-anon-2026/valdrada-nyc-usd-full` (10.1 GB, 31,068 files, 10,136,199,201 bytes). The Google Drive folder holds the 24-tile block zip, not this set. For the block, see [Get the prebuilt USD assets](/how-to/get-the-usd-assets).
 
-## Who needs this
+```mermaid
+flowchart LR
+  HF["Hugging Face dataset<br/>visionq-anon-2026/valdrada-nyc-usd-full"] -->|"fetch_usd.py --set full"| D["out/usd_full/"]
+  D -->|"--district NAME"| G["Isaac Sim GUI:<br/>districts/NAME.usda"]
+  D -->|"whole set"| R["run_omniverse.py --stream:<br/>scene_full.usda"]
+  M["MANIFEST.json<br/>path, size, sha256 per file"] -->|"--check"| D
+```
 
-- You want to look at, or render, a part of the city outside the Harlem block: pick the district that holds it and fetch
-  only that (about 0.2 to 0.6 GB).
-- You want the whole city on disk, for the master stage or for the [streaming renderer](#streaming-renderer).
-- You do **not** need it for the browser client, the core or the Python API on their own, nor for the default Omniverse
-  renderer run, which opens the block.
+You need it to look at or render a part of the city outside the Harlem block, or to run the streaming renderer. The default renderer run opens the block and does not need it, and neither do the core or the Python API.
 
-## What is in it
+## How the files are organised
 
-Sizes are from `MANIFEST.json` (MB = 10^6 bytes).
+```mermaid
+flowchart TD
+  S["scene_full.usda<br/>master stage, one payload per tile"] --> T["tiles/KEY.usda<br/>composes the three layers below"]
+  T --> C["city/KEY.usdc<br/>buildings, roads, ground"]
+  T --> TR["trees/KEY.usdc"]
+  T --> F["furn/KEY.usdc"]
+  S --> FA["far/KEY.usdc<br/>261 far tiles of 2,048 m"]
+  DJ["districts/NAME.usda<br/>10 to 36 tiles, opens with all payloads loaded"] --> T
+  TN["tiles/KEY_night.usda"] --> N["night/KEY.usdc<br/>emissive windows, lamps"]
+```
+
+A tile prim in `scene_full.usda` is named `T` plus its key with `-` written `n` (`-1_1` is `Tn1_1`). `districts.json` lists each district's tiles, bounds in metres and lat/lon, building count and stage paths. `far_cells.json` maps each of the 4,176 far cells (512 m pieces of the far tiles) to its far tile, so a far cell can be hidden while its near tile is loaded. Borough and area names come from each district's centre to the nearest anchor and are approximate. The exporter and the label limits are in [Export the city to USD](/how-to/export-usd#_9-export-the-whole-city-optional).
+
+Sizes from `MANIFEST.json` (MB = 10^6 bytes):
 
 | Folder | Files | Size | Contents |
 |---|---:|---:|---|
-| top level | 5 | 3.6 MB | `scene_full.usda` and `scene_full_night.usda` (the master stages), `districts.json`, `far_cells.json`, `README.md` (the dataset card) |
-| `LICENSES/` | 3 | 31.8 KB | the attributions and licence texts that travel with the files |
-| `districts/` | 298 | 4.9 MB | 149 district stages of 10 to 36 tiles, each in a day and a `_night` version |
-| `tiles/` | 7,064 | 2.9 MB | one small stage per near tile (day and `_night`) that composes its layers |
+| top level | 5 | 3.6 MB | `scene_full.usda`, `scene_full_night.usda`, `districts.json`, `far_cells.json`, `README.md` |
+| `LICENSES/` | 3 | 31.8 KB | attributions and licence texts |
+| `districts/` | 298 | 5.0 MB | 149 district stages, each day and `_night` |
+| `tiles/` | 7,064 | 2.9 MB | one stage per near tile, day and `_night` |
 | `city/` | 3,532 | 8.3 GB | per tile: buildings, roads, ground |
-| `trees/` | 3,573 | 111.5 MB | per tile: tree instancers; the shared tree models and textures |
-| `furn/` | 3,565 | 68.4 MB | per tile: street-furniture instancers |
-| `far/` | 262 | 551.3 MB | the 261 far skyline tiles of 2,048 m |
-| `night/` | 7,236 | 78.1 MB | the night overlay: emissive windows, lamps, textures |
-| `meta/` | 3,793 | 5.3 MB | per-tile building metadata |
-| `textures/`, `sky/` | 808 | 141.5 MB | shared tile textures and the sky EXRs |
+| `trees/` | 3,573 | 111.5 MB | per tile: tree instancers; shared tree models and textures |
+| `furn/` | 3,565 | 67.8 MB | per tile: street-furniture instancers |
+| `far/` | 262 | 551.3 MB | the 261 far skyline tiles |
+| `night/` | 7,236 | 78.1 MB | the night overlay |
+| `meta/` | 3,793 | 5.4 MB | per-tile statistics and the semantic-uid count (the exporter's resume marker) |
+| `textures/`, `sky/` | 808 | 141.5 MB | shared tile textures and sky EXRs |
 | `models/`, `vehicles/`, `walkers/`, `sim/` | 929 | 867.7 MB | vehicle and pedestrian layers and the recorded traffic take, shared by all tiles |
 
-Every near tile is one payload at its world origin (city, trees and furniture, plus a `_night` variant), and every far
-tile is one payload; `far_cells.json` maps each of the 4,176 cells of 512 m that the far tiles are split into to its
-far tile, so a far cell can be hidden while its near tile is loaded. The layout, the label limits (class-only labels, 65,533 uids per
-stage) and the exporter are in [Export the city to USD](/how-to/export-usd#_9-export-the-whole-city-optional).
-`districts.json` lists each district's tiles, bounds in metres and lat/lon, building count and stage paths. Borough and
-area names are assigned from each district's centre to the nearest anchor, so they are approximate.
+## Prerequisites
 
-## Fetch one district
+- `uv` (the commands below use `uv run --with huggingface_hub`), or `huggingface_hub` installed in Python 3, or the `hf` command on `PATH`.
+- Free disk: 10.1 GB for everything, 0.2 to 0.6 GB for one district.
+- No account. A Hugging Face token (`HF_TOKEN` or `hf auth login`) only raises rate limits; the tool has no token argument.
 
-List the districts (it downloads `MANIFEST.json` and `districts.json`, 4.6 MB, and nothing else):
+## 1. Fetch one district
+
+List the districts. This downloads `MANIFEST.json` and `districts.json` (4.6 MB) and nothing else:
 
 ```bash
 uv run --with huggingface_hub python tools/usd/fetch_usd.py --set full --list-districts
@@ -55,29 +65,26 @@ uv run --with huggingface_hub python tools/usd/fetch_usd.py --set full --list-di
 
 ```text
 district           tiles buildings  area
-bronx_001             35      3735  bronx
+bronx_001             36      3738  bronx
 ...
 manhattan_005         17      4793  Harlem
 manhattan_010         20      2930  Midtown / Times Square
 ...
 ```
 
-Then fetch one (names may be comma-separated):
+Fetch one (comma-separate several):
 
 ```bash
 uv run --with huggingface_hub python tools/usd/fetch_usd.py --set full --district manhattan_010
 ```
 
-This downloads into `out/usd_full/` exactly what that stage needs: the stage `districts/manhattan_010.usda`, the tile
-stages it names, the `city/`, `trees/`, `furn/` layers of those tiles, the far tiles it names, the shared texture and
-tree/furniture model folders, `LICENSES/` and the two index files. It does that by reading the stage's `@path@` references
-layer by layer, so a district that includes the recorded traffic (`/Sim`, for example `manhattan_005`) also pulls `sim/` and
-the models it references. `--night` takes the `_night` stage and its night layers instead. The download is resumable (run
-the same command again), and ends with the check of the next section:
+The tool reads the district stage's `@path@` references layer by layer and downloads only those files into `out/usd_full/`: the stage, the tile stages it names, their `city/`, `trees/` and `furn/` layers, the far tiles it names, the shared texture and model folders, `LICENSES/` and the two index files. A district that includes the recorded traffic (`/Sim`, for example `manhattan_005`) also pulls `sim/` and the models it references. `--night` takes the `_night` stage and its night layers. Rerun the same command to resume. It ends with the check of step 3:
 
 ```text
-/path/to/valdrada/out/usd_full: 973/973 files, 234,993,889/234,993,889 bytes (sizes checked): OK
+/path/to/valdrada/out/usd_full: 973/973 files, 234,989,445/234,989,445 bytes (sizes checked): OK
 ```
+
+Checked with `--check --district` on the local `out/usd_full/` copy:
 
 | District | Files | Size |
 |---|---:|---:|
@@ -86,54 +93,46 @@ the same command again), and ends with the check of the next section:
 | `manhattan_005` (Harlem, 17 tiles, with `/Sim`) | 1,332 | 582.4 MB |
 | `staten_island_028` (19 tiles) | 966 | 220.5 MB |
 
-A second district reuses the shared files, so only its own tiles are fetched.
+A second district reuses the shared files and fetches only its own tiles.
 
-## Fetch everything
-
-```bash
-uv run --with huggingface_hub python tools/usd/fetch_usd.py --set full          # 10.1 GB, resumable
-uv run --with huggingface_hub python tools/usd/fetch_usd.py --set full --only districts,tiles   # stages only, 11.5 MB
-```
-
-An anonymous download needs no account. A Hugging Face token (`HF_TOKEN` or `hf auth login`) is optional; the tool has no
-token argument. `--revision TAG` pins a revision, `--dest DIR` picks another folder. Without the `huggingface_hub` module
-the tool uses the `hf` command if it is on your `PATH`.
-
-## Verify
-
-The fetch ends with a check. To repeat it later, offline:
+## 2. Fetch everything
 
 ```bash
-python3 tools/usd/fetch_usd.py --set full --check                          # whole set, sizes and counts
-python3 tools/usd/fetch_usd.py --set full --check --deep                   # also sha256, reads all 10.1 GB
-python3 tools/usd/fetch_usd.py --set full --check --district manhattan_010 # one district's files, offline
+uv run --with huggingface_hub python tools/usd/fetch_usd.py --set full                       # 10.1 GB, resumable
+uv run --with huggingface_hub python tools/usd/fetch_usd.py --set full --only districts,tiles # stages only, 11.5 MB
 ```
 
-A good run of the first ends with this line and exit code 0:
+`--revision TAG` pins a revision; `--dest DIR` picks another folder.
+
+## 3. Verify
+
+The fetch runs this check itself. To repeat it offline:
+
+```bash
+python3 tools/usd/fetch_usd.py --set full --check                          # whole set: sizes and counts
+python3 tools/usd/fetch_usd.py --set full --check --deep                   # also sha256; reads all 10.1 GB
+python3 tools/usd/fetch_usd.py --set full --check --district manhattan_010 # one district's files
+```
+
+A good run of the first ends with exit code 0 and this line:
 
 ```text
 /path/to/valdrada/out/usd_full: 31068/31068 files, 10,136,199,201/10,136,199,201 bytes (sizes checked): OK
 ```
 
-It fails, listing the paths, if `scene_full.usda` (the entry stage) is missing or a listed file is missing, has another
-size or (with `--deep`) another hash. The check skips what the manifest leaves out: logs, progress files, lock files and
-the CARLA walkers (see the [licence note](#licence-note)). `--check --district` resolves the district's files from the
-stage on disk, so it needs the stage and the tile stages to be there.
+It fails and lists the paths if `scene_full.usda` is missing, or a listed file is missing, has another size, or (with `--deep`) another hash. It skips what the manifest leaves out: logs, progress files, lock files, `.cache/` and the CARLA walkers ([licence note](#licence-note)). `--check --district` resolves the district's files from the stage on disk, so the stage and its tile stages must be there.
 
-## Open a district in Isaac Sim
+## 4. Open a district in Isaac Sim
 
-A district stage is small enough for Kit's 65,533-label limit by design, so it opens normally with every payload loaded.
-With the container of [Open the city in the Omniverse GUI](/how-to/open-in-omniverse-gui) built:
+A district stage stays under Kit's limit of 65,533 semantic labels, so it opens with every payload loaded. With the container of [Open the city in the Omniverse GUI](/how-to/open-in-omniverse-gui) built:
 
 ```bash
 bash tools/usd/omniverse/docker/run.sh out/usd_full/districts/manhattan_010.usda
 ```
 
-The first frame takes the cold-cache minutes that page describes. The night stage is
-`districts/manhattan_010_night.usda`. This page has not measured how long a district takes to open or how it runs; the
-GUI page's timings are for the 24-tile block.
+The night stage is `districts/manhattan_010_night.usda`. The first frame takes the cold-cache minutes that page describes. No time to open a district has been logged; the logged streaming timings are in step 5.
 
-To open the master `scene_full.usda` (all 3,532 tiles) the payloads must stay unloaded, then you load the tiles you want:
+To open the master `scene_full.usda` (all 3,532 tiles), keep the payloads unloaded and load only the tiles you want:
 
 ```python
 import omni.usd
@@ -141,39 +140,36 @@ omni.usd.get_context().open_stage("out/usd_full/scene_full.usda", omni.usd.UsdCo
 # plain pxr: Usd.Stage.Open(path, Usd.Stage.LoadNone), then stage.Load("/World/Tiles/Tn1_1")
 ```
 
-Loading everything at once is not meant to work: that is why the districts exist and why the streaming renderer keeps a
-ring. A tile prim is named `T` plus its key
-with `-` written `n` (`-1_1` is `Tn1_1`); `districts.json` has the keys of each district.
+Loading every tile at once exhausts memory; that is why districts exist and why the streaming renderer keeps a ring of tiles.
 
-## Streaming renderer
+## 5. Run the streaming renderer
 
-`run_omniverse.py --stream` opens `out/usd_full/scene_full.usda` with no tile loaded and loads and unloads tile payloads
-round the cameras, so a camera can start anywhere in the city. It is opt-in and newer than the block scene, which stays
-the default and the reference for the parity gates. On Kit (Isaac Sim 4.5, RTX 3090, 1280 × 720, 2026-12-13) it was
-driven twice around seven places in all five boroughs, 14 consecutive teleports with every capture drawn; a fresh
-teleport took 124 to 214 s with actors drawn (65 to 75 s without) and the renderer used 13.9 to 15.2 GiB of RAM and 10.2 to 15.5 GiB of GPU
-memory, with pedestrians drawn at every place. Static scenery has class labels only. The measured numbers, the evidence files and the known
-limits are in [How the whole city loads in Omniverse](/explanation/omniverse-streaming). What it needs:
+`run_omniverse.py --stream` opens `out/usd_full/scene_full.usda` with no tile loaded. It asks the core for the camera positions and loads and unloads 512 m tile payloads round them, so a camera can start anywhere in the city. Requirements:
 
-- the **complete** `out/usd_full/` (it can load any tile, so a district subset is not enough), checked with
-  `--set full --check`;
+- the complete `out/usd_full/` (any tile can be needed), checked with `--set full --check`;
 - the core's compiled tiles, models and textures, as for the block;
-- the city-wide building metadata for building queries outside the block: `uv run --with huggingface_hub python
-  tools/metadata/fetch_building_meta.py` installs the 3,532 shards from the public dataset
-  `visionq-anon-2026/valdrada-nyc-building-meta` into `data/data/buildings_meta/` ([What we know about each
-  building](/data/building-metadata));
+- the city-wide building metadata for building queries outside the block: `uv run --with huggingface_hub python tools/metadata/fetch_building_meta.py` installs the 3,532 shards of the dataset `visionq-anon-2026/valdrada-nyc-building-meta` into `data/data/buildings_meta/` ([What we know about each building](/data/building-metadata));
 - the renderer image of [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer).
 
 ```bash
 python3 tools/usd/omniverse/run_omniverse.py --stream --start-lat 40.758 --start-lon -73.9855
 ```
 
-The caps and radii are in the flag table of the [CLI and environment reference](/reference/cli-and-env) (`--stream-*`).
+The flags, the stream-mode differences in the script (timeouts, pedestrians, memory) and the timings of a fresh teleport (17 to 45 s for `wait_until_loaded`, then 38 to 62 s for the first capture; 14 teleports in all five boroughs, log `e2e_fix2.log`) are in [the whole-city run](/how-to/run-omniverse-renderer#the-whole-city-run); the caps and radii are the `--stream-*` flags of the [CLI and environment reference](/reference/cli-and-env), and the measurements are in [How the whole city loads in Omniverse](/explanation/omniverse-streaming). Set a timeout of several minutes for `wait_until_loaded` after a teleport.
+
+## If it fails
+
+| Symptom | Fix |
+|---|---|
+| `error: neither the huggingface_hub module nor the hf command is available` | Run through `uv run --with huggingface_hub`, or `pip install huggingface_hub`. |
+| `RepositoryNotFoundError` or an HTTP error | Check the network and `--revision`; the repository is public and needs no login. |
+| `--check` lists missing or wrong-size files | Rerun the fetch command (it resumes), then the check again. |
+| `--check --district` reports the stage is missing | Fetch the district first; the check needs the stage on disk. |
+| `run_omniverse.py` refuses `scene_full.usda` without `--stream` | Add `--stream`; without it Kit would load all 3,532 tiles. |
 
 ## Publish a new revision
 
-For maintainers, after re-running `city_full_to_usd.py`. The full set is pushed to Hugging Face only; there is no Drive zip
-for it (`push_usd.py --set full --zip` is refused):
+For maintainers, after rerunning `city_full_to_usd.py`. The full set goes to Hugging Face only; `push_usd.py --set full --zip` is refused.
 
 ```bash
 python3 tools/usd/push_usd.py --set full --dry-run      # hashes out/usd_full, writes out/usd_full/MANIFEST.json, lists what would go; no network
@@ -181,31 +177,18 @@ export HF_TOKEN=...   # or hf auth login; a write token
 uv run --with "huggingface_hub>=1,<2" python tools/usd/push_usd.py --set full --tag v1
 ```
 
-The manifest of the full set leaves out `*.log`, `*.tmp`, `*.lock`, `progress*.jsonl`, `export.pid`, `.cache/` and the
-CARLA walkers. `out/usd_full/README.md` is the dataset card and `out/usd_full/LICENSES/` is a copy of `out/usd/LICENSES/`;
-both are part of the upload. The upload is resumable, creates the repo if it does not exist and deletes repo files the
-manifest does not list, as for the block ([Publish a new revision](/how-to/get-the-usd-assets#publish-a-new-revision)).
+The manifest leaves out `*.log`, `*.tmp`, `*.lock`, `progress*.jsonl`, `export.pid`, `.cache/` and the CARLA walkers. `out/usd_full/README.md` is the dataset card and `out/usd_full/LICENSES/` a copy of `out/usd/LICENSES/`; both are uploaded. The upload is resumable, creates the repository if needed and deletes repository files the manifest does not list, as for the block ([Publish a new revision](/how-to/get-the-usd-assets#publish-a-new-revision)).
 
 ## Licence note
 
-::: warning The data is public; the attributions travel with it, and the CARLA walkers are left out
-The USD files are derived data and carry the terms of their sources: OpenStreetMap-derived geometry is ODbL 1.0, vehicle
-and prop models are CC BY 4.0 (CARLA Simulator and individual authors), Rocketbox walkers are MIT, textures and skies are
-CC0. CC BY and ODbL require attribution, so the set includes `LICENSES/`; keep that folder with the files when you
-redistribute them ([Acknowledgements](/data/acknowledgements), [Licensing](/data/licensing)).
+The USD files are derived data and carry the terms of their sources: OpenStreetMap-derived geometry is ODbL 1.0, vehicle and prop models are CC BY 4.0 (CARLA Simulator and individual authors), Rocketbox walkers are MIT, textures and skies are CC0. CC BY and ODbL require attribution, so the set includes `LICENSES/`; keep that folder with the files when you redistribute them ([Acknowledgements](/data/acknowledgements), [Licensing](/data/licensing)).
 
-The CARLA pedestrian bank (`models/peds/BP_Walker_*`, `models/peds/anim/BP_*`, `models/peds/textures/peds24/*`) is **not
-published**: the CARLA photoreal walkers also fall under Epic Games' MetaHuman terms, which forbid building a database or
-training or testing a model with them ([MetaHuman notice](/data/licensing#metahuman-notice)). `sim/sim.usda` still names
-some of those walkers and those prims load empty; the tiles and the Rocketbox pedestrians are not affected.
-:::
+The CARLA pedestrian bank (`models/peds/BP_Walker_*`, `models/peds/anim/BP_*`, `models/peds/textures/peds24/*`) is not published: the CARLA photoreal walkers also fall under Epic Games' MetaHuman terms, which forbid building a database or training or testing a model with them ([MetaHuman notice](/data/licensing#metahuman-notice)). `sim/sim.usda` still names some of those walkers and those prims load empty; the tiles and the Rocketbox pedestrians are not affected.
 
 ## Related
 
-- [Get the prebuilt USD assets](/how-to/get-the-usd-assets) — the 24-tile block, the default scene, on Hugging Face and Drive.
-- [Export the city to USD](/how-to/export-usd) — the exporters, including the whole-city one.
-- [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer) — the renderer that opens the block, or streams
-  the city with `--stream`.
-- [How the whole city loads in Omniverse](/explanation/omniverse-streaming) — how the tile payloads are loaded and what was
-  measured.
-- [USD scene layout](/reference/usd-scene-layout) — what each file contains.
+- [Get the prebuilt USD assets](/how-to/get-the-usd-assets): the 24-tile block on Hugging Face and Drive.
+- [Export the city to USD](/how-to/export-usd): the exporters, including the whole-city one.
+- [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer): opens the block, or streams the city with `--stream`.
+- [How the whole city loads in Omniverse](/explanation/omniverse-streaming): how tile payloads are loaded and what was measured.
+- [USD scene layout](/reference/usd-scene-layout): what each file contains.

@@ -5,26 +5,45 @@ kind: tutorial
 
 # See labels and depth in Omniverse
 
-With the simulator from [Your first Omniverse frame](/tutorials/first-frame) still running, you will put three cameras at one
-pose and take one capture that carries three planes: the beauty frame, a semantic class for every pixel, and metric
-depth. You will save four PNGs and count the road and building pixels yourself.
+`tutorial_labels_depth.py` spawns an rgb, a semantic and a depth camera at one pose, takes one capture that carries all
+three planes, saves four PNGs and counts the `road` and `building` pixels from the class ids.
 
-Nothing new is started in this tutorial. If the core and the renderer are not running (`tools/usd/omniverse/run_omniverse.py
---status` says), go back and do step 2 of the first tutorial: `tools/usd/omniverse/run_omniverse.py`.
+```mermaid
+flowchart LR
+  S["tutorial_labels_depth.py"]
+  C["core"]
+  K["Kit renderer"]
+  S -- "spawn 3 cameras, same pose, fov 75" --> C
+  S -- "world.tick()" --> C
+  C -- "render.capture: one group, 3 outputs" --> K
+  K -- "rgb, class ids, float32 depth" --> C
+  C -- "3 images, same frame number" --> S
+```
+
+## Prerequisites
+
+The core and the renderer from [Your first Omniverse frame](/tutorials/first-frame) are running.
+`tools/usd/omniverse/run_omniverse.py --status` says so; if not, run `tools/usd/omniverse/run_omniverse.py` and wait for
+`READY`. In a new terminal, `export REPO=/path/to/valdrada` first.
 
 ## 1. Run the script
-
-In the same terminal, at the checkout root (`$REPO` is set in the first tutorial; in a new terminal run `export
-REPO=/path/to/valdrada` first):
 
 ```bash
 uv run --with-editable "$REPO/PythonAPI" --with numpy python \
     "$REPO/tools/usd/omniverse/valdrada_omni/tutorial_labels_depth.py"
 ```
 
-It spawns `sensor.camera.rgb`, `sensor.camera.semantic_segmentation` and `sensor.camera.depth` at the same pose and
-field of view, so the core asks the renderer for one capture with three planes. It ticks until the core stamps all
-three with one frame, writes the files, and counts two classes:
+The script:
+
+1. calls `client.wait_for_renderer()` (up to 900 s, printing a status line every 15 s), places the spectator over
+   W 120th St & Amsterdam Ave (same pose as the first tutorial: 18 m up, pitch -20°, yaw 45°) and calls
+   `world.wait_until_loaded(timeout=15)`;
+2. spawns `sensor.camera.rgb`, `sensor.camera.semantic_segmentation` and `sensor.camera.depth` at that pose with
+   `fov` 75, each with a `listen` callback;
+3. ticks up to 10 times until the three images all carry the frame number `world.tick()` returned;
+4. saves `rgb.png`, `semantic.png`, `depth.png` and `depth_colour.png` in `out/tutorial-labels-depth/`;
+5. looks up the ids of `road` and `building` in `sem.classes` (the server's class table) and counts the pixels of
+   `sem.to_numpy()` that equal each id.
 
 ```text
 frame      : 6; rgb, semantic and depth all on frame 6
@@ -36,58 +55,63 @@ wrote      : /path/to/valdrada/out/tutorial-labels-depth/rgb.png, semantic.png, 
 done       : in 7.5 s
 ```
 
-The numbers are pixel counts over the 1280 × 720 frame: `road` covers a fifth of the view, `building` almost half.
-The frame is the same junction and pose as the first tutorial, with a 75° lens instead of the rgb camera's default 90°
-and the camera fixed at 18 m up.
+The frame number, the counts and the percentiles depend on the checkout. The counts are over 1280 × 720 = 921,600
+pixels, so any image tool can reproduce them from `semantic.png`'s colours.
 
-## 2. Look at `semantic.png`
+## 2. The files
 
-`semantic.png` uses the server's class palette: one colour per class, no textures. In this frame:
+| File | Contents |
+|---|---|
+| `rgb.png` | the beauty frame, 8-bit RGB |
+| `semantic.png` | one palette colour per class id, from the server's class table |
+| `depth.png` | 16-bit grey, millimetres, clipped at 65.535 m (farther pixels, including sky, are white) |
+| `depth_colour.png` | the float32 depth, log-scaled between 2 m and `depth_max` (1000 m), turbo colour map, near red, far blue; pixels at `depth_max` (sky) dark navy |
 
-- Dark grey `building` fills the left and right thirds and the whole upper background.
-- Muted purple `road` runs from the bottom edge through the intersection and up the avenue.
-- Magenta `sidewalk` wraps all four corners; olive `vegetation` marks the street trees.
-- White `road_marking` draws the crosswalks, lane lines, the left-turn arrow and the word `ONLY`.
-- Crimson pedestrians stand on the near sidewalks; navy blobs are vehicles past the junction.
-- `sky` is only a small blue patch at the top centre (0.3 % of the frame).
+![One capture split into rgb, semantic palette and depth, all on one frame number](/img/howto/capture-planes.png)
 
-There are no large black, unlabelled regions. The ground classes the renderer does not label itself are filled by the
-core from the simulation's surface ([Ground truth](/explanation/ground-truth)); the full table is in
-[Semantic classes](/reference/semantic-classes).
+*A showcase capture at another pose, not this script's output: three planes from one sensor group. In the depth panel
+bright is near.*
 
-## 3. Look at the depth
+In `semantic.png`:
 
-Two depth files come out of the same capture:
+| Colour | Class |
+|---|---|
+| dark grey | `building` |
+| muted purple | `road` |
+| magenta | `sidewalk` |
+| olive | `vegetation` |
+| white | `road_marking`: crosswalks, lane lines, the turn arrow, `ONLY` |
+| crimson | `pedestrian` |
+| navy | vehicles |
 
-- `depth.png` is a 16-bit PNG in millimetres. It is exact up to 65.535 m and clips beyond, so distant buildings
-  saturate to white.
-- `depth_colour.png` is a colour map of the full float32 depth: near is red, far is blue, and pixels with no geometry
-  (sky) are dark navy.
+The full table is [Semantic classes](/reference/semantic-classes). The ground classes the renderer does not label
+itself come from the core ([Ground truth](/explanation/ground-truth)), so the image has no large black unlabelled
+areas.
 
-All three planes carry the same frame stamp. The Omniverse depth annotator has been measured to return the previous
-capture's depth, but this rig is static, so the image is the one the camera asked for; a moving rig reads depth one
-step later ([Ground truth](/explanation/ground-truth)).
+## 3. Depth values
 
-In `depth_colour.png` the façades along both edges and the street in the lower half are orange, the avenue recedes
-through yellow and green, and the only dark navy patch is the sky at the top centre. The percentiles in the output
-say the same in numbers: half the image is closer than 33.5 m, and 5 % is farther than 101.3 m. The colour map uses
-the full range up to the camera's `depth_max`, which is why the far end of the avenue still has a colour.
+Depth is the distance along the camera's view axis in metres, not the straight-line distance to the camera
+(`DepthImage` in `PythonAPI/spatialtwin/sensor_data.py`). Pixels with no geometry hold `depth_max`, 1000 m. The
+percentiles in the output skip those pixels (`sky`). The camera frame is x forward, y left, z up
+([Sensors](/reference/python-api/sensors)). `PythonAPI/examples/tutorials/depth.py` turns the same plane into a point
+cloud.
 
-Depth is the distance along the camera's view axis, not the straight-line distance from the camera, and the camera
-frame is the API's: x forward, y left, z up ([Sensors](/reference/python-api/sensors)). The script does not back-project the plane; the
-depth example in `PythonAPI/examples/tutorials/depth.py` turns the same plane into a coloured point cloud.
+## 4. Class ids as numbers
 
-## 4. Check the counts
+`sem.to_numpy()` returns a 720 × 1280 `uint8` array of class ids. The script does not hard-code ids; it reads them from
+`sem.classes`, a list of `{id, name, rgb, isthing}` for every class. `sem.save_to_disk(path, colorize=False)` writes
+the ids as an 8-bit grey PNG instead of the palette.
 
-The script reads `sem.to_numpy()` — the raw class id per pixel — and looks the ids of `road` and `building` up in
-`world.get_semantic_classes()`, so the counts do not depend on a hard-coded table. It prints absolute pixel counts,
-which you can reproduce with any image tool. The class ids are the server's table, not an image convention; the
-semantic PNG keeps the palette, and `sem.save_to_disk(path, colorize=False)` writes the ids as a grey PNG instead.
+## If it fails
 
-## What you did
+| Symptom | Cause | Fix |
+|---|---|---|
+| `no complete rgb+semantic+depth capture arrived` | a renderer is attached, but the three images never shared a frame in 10 ticks | `run_omniverse.py --status`; run the script again |
+| `needs_renderer` | no renderer attached within the 900 s of `wait_for_renderer`, or it detached later | wait for the launcher to print `READY`, then run again |
+| script cannot connect to `127.0.0.1:2000` | the core was stopped, or runs on another port | start it again, or pass `--port N` to the script |
+| `ModuleNotFoundError: numpy` | the script ran without `--with numpy` | use the command above |
 
-One pose, one capture, three planes: you now have a colour image, a class map and a depth map of the same instant, and
-you know how to turn the class map into counts.
+## Next
 
-Next: [Drive a taxi and record data in Omniverse](/tutorials/drive-and-record) uses the same session to move a vehicle
-and write a short rgb + semantic sequence.
+[Drive a taxi and record data in Omniverse](/tutorials/drive-and-record) uses the same session to move a vehicle and
+write a short rgb and semantic sequence.

@@ -5,148 +5,107 @@ kind: feature
 
 # Cameras and sensors
 
-::: info Unreal and browser comparisons are historical
-The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
-an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
-alternatives](/explanation/rendering-clients) explains why they were removed.
-:::
+A camera is an actor spawned from one of five `sensor.camera.*` blueprints, with a pose (free, or attached to a vehicle or walker) and attributes such as `fov` and `sensor_tick`. After `listen(callback)`, the core groups the due cameras, sends the renderer one `render.capture` per group each tick, and calls the callback with one `SensorData` object per camera; the renderer draws.
 
-Cameras are ordinary actors you spawn from the blueprint library: `sensor.camera.rgb`,
-`sensor.camera.semantic_segmentation`, `sensor.camera.instance_segmentation`, `sensor.camera.depth` and
-`sensor.camera.bounding_boxes`. Each one is placed at a world transform or attached to a parent actor, and each one
-delivers one `SensorData` event per captured frame through `listen()`. The pixels are produced by whichever renderer
-client is attached; the core owns the clock, the grouping, the pose and the delivery. This page is the catalogue of the
-camera surface — the attributes that change the image, how sensors are grouped into captures, and what each backend
-serves.
+```mermaid
+flowchart LR
+    A["spawn_actor(blueprint, pose)<br/>Python"] --> B["sensor.listen"]
+    B --> C["world.tick: sensors due at this time"]
+    C --> D["group by parent, relative transform, fov, image size"]
+    D --> E["one render.capture per group, primary group first"]
+    E --> F["renderer draws the planes"]
+    F --> G["render.result"]
+    G --> H["one sensor event per camera of the group"]
+    H --> I["listen callback in your script"]
+```
 
 ![Four views of one camera pose: rgb, semantic, depth and a class overlay](/img/feat/cameras-and-sensors-planes.jpg)
 
-*One capture from the 2026-12-05 showcase run (`valdrada_omni/showcase.py`, view 3, "25 m oblique", frame 30, 1280 ×
-720, port 2012, Omniverse Kit). The RGB, semantic and depth cameras shared one pose, so they shared one render; the
-fourth panel is the debug class overlay, not a sensor output. Look at the same objects in all panels: the box truck at
-the top, the crosswalks and the pedestrians on the lower-right sidewalk. The depth panel uses white for near and black
-for far or sky.*
+*One capture from the 2026-12-05 showcase run (`valdrada_omni/showcase.py`, view 3, frame 30, 1280 × 720, Omniverse Kit). The RGB, semantic and depth cameras share one pose, so they share one render. The fourth panel is a debug class overlay, not a sensor output. Depth: white is near, black is far or sky.*
 
-## General features
+## The five blueprints
 
-### The five camera blueprints
+Each blueprint declares the outputs it needs; a group's capture asks for the union of its sensors' outputs.
 
-Each blueprint declares the outputs its sensor needs. A group's capture asks for the union of those outputs.
-
-| Blueprint | `outputs` | Python data class | What it returns |
+| Blueprint | `outputs` | Python class | Data |
 |---|---|---|---|
-| `sensor.camera.rgb` | `rgb` | `Image` | 8-bit RGBA, row-major, top to bottom |
-| `sensor.camera.semantic_segmentation` | `semantic` | `SemanticSegmentationImage` | One class id (0–36) per pixel |
-| `sensor.camera.instance_segmentation` | `instance`, `labels` | `InstanceSegmentationImage` | Instance-code plane plus every object's label row |
-| `sensor.camera.depth` | `depth` | `DepthImage` | float32 metres along the view axis, sky at `depth_max` |
-| `sensor.camera.bounding_boxes` | `labels` | `BoundingBoxes` | Label rows only, no image |
+| `sensor.camera.rgb` | `rgb` | `Image` | 8-bit RGBA, rows top to bottom |
+| `sensor.camera.semantic_segmentation` | `semantic` | `SemanticSegmentationImage` | one class id per pixel |
+| `sensor.camera.instance_segmentation` | `instance`, `labels` | `InstanceSegmentationImage` | instance-code plane plus the label rows |
+| `sensor.camera.depth` | `depth` | `DepthImage` | float32 metres along the view axis; sky is `depth_max` (1000) |
+| `sensor.camera.bounding_boxes` | `labels` | `BoundingBoxes` | label rows, no image |
 
-`instance_segmentation` inherits `BoundingBoxes`, so a script that wants masks and boxes can use one camera instead of
-two. `bounding_boxes` exists for the case where only labels are needed and no image should be rendered.
+`InstanceSegmentationImage` is a `BoundingBoxes`, so one instance camera gives masks and boxes.
 
-### Camera attributes
+## Camera attributes
 
-Every camera blueprint carries the attributes below. The values are per actor; two cameras with the same pose but
-different attributes are still separate actors, but only `fov` and the image size split a capture group.
+Set with `ActorBlueprint.set_attribute` before `spawn_actor`; the values are copied into `camera.attributes`. Defaults are in `sim/api/bridge.js` (`spawnSensor`).
 
-| Attribute | Type | Default | Meaning and constraints |
-|---|---|---|---|
-| **`fov`** | float | `90` | Horizontal field of view in degrees. The server derives the vertical FOV from the image aspect. Changing `fov` changes the capture-group key, so two otherwise identical cameras with different `fov` render separately. |
-| **`image_size_x`** | int | server `--res` width | Width of the label images (semantic, instance, depth, labels). RGB cameras ignore it: the RGB plane always comes from the server's `--res` window. Changing it changes the group key. |
-| **`image_size_y`** | int | server `--res` height | Height of the label images. Same RGB exception and grouping effect as `image_size_x`. |
-| **`sensor_tick`** | float | `0.0` | Seconds of simulated time between captures. `0` captures every tick. A value larger than the tick period skips ticks. In asynchronous mode, a failed sensor retries after `max(sensor_tick, 1)` seconds. |
-| **`amodal`** | int | `0` | How many of the largest eligible objects also get `amodal_bbox` and `occlusion`. `0` disables the amodal pass. The group uses the maximum value across its sensors. Each measured object costs about 5 ms on the browser build; the eligible classes are limited (see [Bounding boxes](/features/bounding-boxes)). |
-| **`min_pixels`** | int | `30` | Smallest visible area, in pixels, that receives a label. Rows below the threshold are omitted from the capture, not deleted from the world. The group uses the minimum value across its sensors. |
-| **`exposure_mode`** | string | `"auto"` | RGB only. `"auto"` meters each frame; `"manual"` drops the metered term and keeps the time of day's base exposure plus compensation. The browser page keeps its own fixed exposure and does not apply it; Unreal and Omniverse (M3) apply it. |
-| **`exposure_compensation`** | float | `0.0` | RGB only. Exposure compensation in EV, added in both modes. Same backend application as `exposure_mode`; Omniverse reports the result as `exposure_camera_ev`. |
-| **`render_mode`** | string | `"raster"` | RGB only. `"raster"` or `"pathtrace"`; the spawned sensor keeps it and the capture sends `mode: "pathtrace"` for the group's RGB camera. UE5 and Omniverse render that RGB plane with their RTX path tracer; the browser has no path tracer and draws its usual frame. Every other plane of the same capture still comes from a raster pass at the same pose. |
-| **`samples_per_pixel`** | int | `64` | RGB only, 1–4096, the path tracer's samples when `render_mode="pathtrace"`. Omniverse renders at most 32 samples per Kit frame and spreads `spp` evenly over `ceil(spp / 32)` frames, so it reports the samples it rendered (`spp_rendered`) in the capture's timing block: 33 renders 2 × 17 = 34, 64 renders 2 × 32. |
+| Attribute | Default | Meaning |
+|---|---|---|
+| `fov` | `90` | horizontal field of view in degrees; the vertical one follows from the image aspect |
+| `image_size_x`, `image_size_y` | the core's `--res` (1280 × 720) | size of the semantic, instance, depth and label output. An RGB camera ignores them: its size is always `--res` |
+| `sensor_tick` | `0.0` | simulated seconds between captures; `0` captures every tick |
+| `amodal` | `0` | how many of the largest objects get `amodal_bbox` and `occlusion`; see [Bounding boxes](/features/bounding-boxes) |
+| `min_pixels` | `30` | labels with fewer visible pixels are left out |
+| `exposure_mode` | `"auto"` | RGB only. `"auto"` meters each frame; `"manual"` drops the metered term and keeps the preset's base exposure plus `exposure_compensation` |
+| `exposure_compensation` | `0.0` | RGB only, EV added in both modes |
+| `render_mode` | `"raster"` | RGB only; `"pathtrace"` makes the renderer draw this RGB plane with its path tracer |
+| `samples_per_pixel` | `64` | RGB only, clamped to 1–4096; used when `render_mode` is `"pathtrace"` |
 
-A blueprint also carries `tags` and, for RGB, the exposure keys; `spawn_actor` copies the attributes into the actor's
-`attributes` dict. Reading `camera.attributes` is the reliable way to see what a spawned sensor will use.
+## Pose, parent and attachment
 
-### Pose, parent and attachment
+A camera spawned without `attach_to` keeps the transform given to `spawn_actor`; `set_transform` moves it. With `attach_to=actor` the given transform is relative to the parent (x forward, y left, z up) and the core recomputes the world pose from the parent every tick (`sensorWorld` in `sim/api/bridge.js`).
 
-A camera spawned without `attach_to` keeps the world transform passed to `spawn_actor`; `set_transform` moves it.
-`spawn_actor(..., attach_to=actor)` composes the given relative transform onto the parent every tick, so a camera
-mounted on a taxi follows it. The capture group key includes the parent id and the relative transform, not the resolved
-world pose: a camera attached to a moving actor and a free camera that happens to be at the same world point are
-different groups.
+The spectator is an actor, not a sensor. The core loads the tiles its simulation needs around the spectator (`world.get_spectator().set_transform(...)` moves it). With `--stream`, it also tells the renderer to load the tiles round each listening camera in `render.load`; the default 24-tile block is loaded once.
 
-The spectator is not a sensor. It is what the server window shows when no camera is listening; `world.get_spectator()`
-moves that view, and the primary-camera rule below decides when a camera replaces it.
+## Grouping: one capture per pose
 
-### Grouping: one capture per pose
-
-Sensors are grouped by
+The core groups the due, listening sensors by this key:
 
 ```text
 (parent, relative transform, fov, image_size_x, image_size_y)
 ```
 
-All due sensors in one group share **one** renderer capture per tick; a sensor whose `sensor_tick` is not due is
-simply not part of that tick's group. The group's outputs are the union of its sensors' outputs, `amodal` is the
-maximum over the group and `min_pixels` is the minimum. A group is served by exactly one renderer: the attached
-renderer that announces the most of its outputs. The hub never splits one group across two renderers.
+Each group becomes one `render.capture`. The capture asks for the union of the group's outputs, `amodal` is the largest value in the group, and `min_pixels` the smallest. One renderer serves a group: the attached renderer that announces the most of the group's outputs. Outputs that renderer does not announce come back as `needs_renderer` rows; the core does not split a group across renderers (`serving()` in `core/api/render.mjs`).
 
-The **primary camera** is the first listening RGB camera, else the first listening camera of any kind, else the first
-RGB camera, else the spectator. The primary group goes first and its RGB is the tick's own frame; every other pose is a
-camera switch, rendered serially. A label-only group runs its label passes without drawing a beauty frame.
+The primary camera is the first listening RGB camera, else the first listening camera of any kind, else the first RGB camera. Its group is captured first and flagged `primary: true`; every other group has `switch: true` in the timing row and is captured after it, one at a time.
 
-This is why the normal capture rig — RGB, semantic and depth cameras spawned at one pose with the same `fov` and image
-size — costs one capture, not three. It is also why changing `image_size_x` on only one of them splits the rig into two
-captures and doubles the render work.
-
-![The primary RGB camera at street level](/img/feat/cameras-and-sensors-street.jpg)
-
-*The RGB output at street level from the same showcase run: view 1, frame 6, 2.2 m above Amsterdam's centre line,
-looking north. This is what the primary camera's group contributes to a tick — the beauty frame, at the server's
-`--res`, with shadows, TAA and grading already applied. Look at the lane paint and the queued traffic: the label planes
-in the previous figure come from different cameras at a different pose, not from this frame.*
+An RGB, a semantic and a depth camera at one pose with the same `fov` and size cost one capture. Changing `image_size_x` on one of them makes two groups and two captures.
 
 ![Sensor actors, the group key and one capture per group](/diagrams/feat-cameras-and-sensors.svg)
 
-*The grouping rule drawn: sensor actors carry attributes, the group key decides one capture, and the capture returns
-the union of the group's planes. The primary camera's group is the tick's own frame; every other pose is a serial
-camera switch. Use this when a rig costs more than expected: the bill is the number of distinct keys, not the number of
-sensors.*
+*Sensor actors carry attributes; the group key decides how many captures a tick needs.*
 
-### What a capture costs
+![The primary RGB camera at street level](/img/feat/cameras-and-sensors-street.jpg)
 
-There is no per-sensor price; there is a per-group price. The measured numbers below are 1280 × 720, one camera group,
-from the Omniverse acceptance runs.
+*The RGB output of the same showcase run: view 1, frame 6, 2.2 m above Amsterdam Avenue's centre line, looking north.*
+
+## What a capture costs
+
+The price is per group. All rows are 1280 × 720, one camera group, from the Omniverse acceptance runs.
 
 | Configuration | Cost | Source |
 |---|---:|---|
-| M1 vehicle capture, RGB + depth + semantic | 100.5 ms p50 total; Replicator step 79.4 ms, cull 1.5 ms, annotator read 4.2 ms, conversion 9.1 ms | `README_M1.md` |
-| Whole M1 tick, including core, transport and state | 216 ms p50 / 334 ms p95 | `README_M1.md` |
-| S1 capture, RGB + depth + semantic, AA off, `rt_subframes 2` | 123.9 ms p50 total, 131.1 ms p95; step 69.8 ms | `s1_report.md` |
-| Extra subframe | about 18 ms per step | `s1_report.md` |
-| Two render products in one `step()` | 516.7 / 643.2 ms p50 total (two runs); step 443.2 / 562.7 ms | `s1_report.md` |
-| First capture on a new product | 1.260 s; product creation 6.4 ms | `s1_report.md` |
+| M1 vehicle capture, RGB + depth + semantic | 100.5 ms p50: Replicator step 79.4, cull 1.5, read 4.2, convert 9.1 | `README_M1.md` |
+| Whole M1 tick (core, transport, state, capture) | 216 ms p50, 334 ms p95 | `README_M1.md` |
+| S1 capture, anti-aliasing off, `rt_subframes 2` | 123.9 ms p50, 131.1 ms p95 | `tools/usd/omniverse/spikes/s1_report.md` |
+| Each extra subframe | about 18 ms per step | `s1_report.md` |
+| Two render products in one `step()` | 516.7 / 643.2 ms p50 (two runs) | `s1_report.md` |
+| First capture on a new product | 1.26 s | `s1_report.md` |
 | GPU memory of a second product | +284 MiB | `s1_report.md` |
 
-The second pose in a tick is a switch, not a second sensor in the same capture. On the browser the primary frame is the
-tick's own frame; another RGB pose swaps in its own TAA history and draws its own frame. A label-only pose runs the
-label passes without drawing. Both are serial, so a four-camera rig at four poses is four captures, not one.
+A rig with four cameras at four poses is four serial captures.
 
-### Delivery and frame stamps
+## Delivery and frame numbers
 
-`listen(callback)` registers a callback on the client transport's reader thread. The callback runs once per delivered
-frame, before the `tick()` that produced it returns. `stop()` removes the listener and asks the server to stop; after
-that the sensor no longer fails a tick. `destroy()` removes the listener and destroys the actor. A camera stays in the
-world after the client disconnects, so destroy cameras in a `finally` block.
+`listen(callback)` registers the callback on the client's reader thread and sends `sensor.listen`. The callback runs once per delivered frame, before the `world.tick()` that produced it returns. In synchronous mode every listening sensor that is due is served before `tick()` returns. In asynchronous mode the core steps on wall-clock time and sensors fire on their own clock.
 
-In synchronous mode, `world.tick()` advances only on the call and every listening sensor due at that simulated time is
-served before the call returns. In asynchronous mode the core free-runs and sensors fire on their own clock. The frame
-number and timestamp on every event of a group are the capture's, so sensors at one pose agree even when the client
-reads their callbacks at different moments.
+`stop()` sends `sensor.stop` and removes the callback; a stopped sensor no longer fails ticks. `destroy()` removes the callback and the actor. When a client disconnects, its sensors stop listening but stay in the world, so destroy cameras in a `finally` block.
 
-## Notable options
+Every event of a group carries the capture's `frame` and `timestamp`, so planes captured together have equal frame numbers.
 
-### One capture, several planes
-
-The following rig is the cheapest way to get colour, classes and metric depth from the same instant:
+## One capture, several planes
 
 ```python
 import spatialtwin
@@ -167,7 +126,7 @@ for kind in ("rgb", "semantic_segmentation", "depth"):
     cam.listen(lambda data, kind=kind: latest.__setitem__(kind, data))
     cameras.append(cam)
 
-world.get_spectator().set_transform(pose)   # stream the tiles round the rig
+world.get_spectator().set_transform(pose)   # tiles load round the rig
 world.wait_until_loaded()
 for _ in range(20):
     world.tick()
@@ -175,165 +134,99 @@ rgb, sem, depth = (latest[k] for k in ("rgb", "semantic_segmentation", "depth"))
 assert rgb.frame == sem.frame == depth.frame
 ```
 
-All three share a parent (none), the same transform, `fov` and image size, so they are one group. RGB still renders at
-the server's `--res`; the other two use the requested size.
+## `amodal` counts objects
 
-### `amodal` is a budget, not a flag
+`amodal` is a number of objects, not a switch. The renderer computes `amodal_bbox` and `occlusion` for the `amodal` largest label rows. The Omniverse renderer ignores the attribute unless it was started with `kit_host.py --amodal-cuboid` (`python tools/usd/omniverse/run_omniverse.py -- --amodal-cuboid`); its `render.hello` then announces `amodal: true`. See [Bounding boxes](/features/bounding-boxes).
 
-`amodal` is the number of objects the renderer will measure, not a boolean. The browser build walks rows largest first,
-skips classes it cannot measure alone, and spends about 5 ms per measured object. Buildings and trees can consume the
-budget before road users do, and the browser capture caps buildings at two on the API path. Set the value to the number
-of road users you actually need; a large value inflates the capture without labelling small objects.
+## `sensor_tick`
 
-On Omniverse, `amodal` is off by default regardless of the attribute (the hello announces `amodal: false`). The
-projected-cuboid experiment is behind `kit_host.py --amodal-cuboid`; see [Bounding boxes](/features/bounding-boxes).
+`bp.set_attribute("sensor_tick", 1.0)` makes a camera capture once per simulated second while the world keeps stepping at `fixed_delta_seconds`. The camera is simply not due on the other ticks. After a failed capture in asynchronous mode, the same attribute sets the retry delay: `max(sensor_tick, 1)` seconds.
 
-### `sensor_tick` decouples capture from simulation
+## Exposure
 
-A camera can capture once per simulated second while traffic keeps stepping at 0.05 s:
+`exposure_mode` and `exposure_compensation` go into every `render.capture` of the group as `exposure: {mode, compensation}`. The Omniverse renderer writes one global tonemap exposure per capture, so the value acts per camera. Its meter uses gain 1.0 and a ±0.1 EV dead-band, and after a camera cut it runs up to 4 warm passes (`env.py`). `exposure_ev` and `exposure_camera_ev` in the timing block report what was applied.
 
-```python
-bp.set_attribute("sensor_tick", 1.0)
-```
+## Path tracing, warm frames and burst
 
-The world still advances every `world.tick()`; the sensor is simply not due on the skipped ticks. The same attribute
-controls the asynchronous retry interval after a failed capture, which is why a slow renderer does not spin on a sensor
-that cannot be served.
-
-### Exposure on the backends that apply it
-
-`exposure_mode="manual"` plus `exposure_compensation` is meaningful on Unreal and Omniverse, where the camera meters
-toward the time of day's key or keeps the preset base, and adds the EV offset. The browser page's RGB frame keeps its
-fixed exposure. Omniverse (M3) writes the global tonemap exposure per capture and serialises groups, so the value is
-per-camera in effect; its meter uses gain 1.0 and a ±0.1 EV dead-band rather than Unreal's 1.65, and a cut warms four
-passes rather than sixteen. Do not use exposure as a cross-backend pixel calibration knob.
-
-### Path tracing, warm frames and burst
-
-Two attributes select a path-traced RGB frame; three more fields exist only in the render protocol, so a Python sensor
-cannot set them.
-
-| Field | Where it comes from | Default | What it does |
+| Field in `render.capture` | Source | Default | Effect |
 |---|---|---|---|
-| `mode` | `render_mode="pathtrace"` on the group's RGB camera | `"raster"` | Render this capture's RGB plane with the renderer's path tracer instead of the raster frame |
-| `spp` | `samples_per_pixel` | `64` | Path-tracer samples per pixel, clamped to 1–4096 by the core and again by the renderer |
-| `denoise` | `render.capture` only | `true` | Unreal's OIDN / Omniverse's OptiX denoiser on the last sample |
-| `warm` | `render.capture` only | none: 16 frames after a cut, else 1 | Raster frames rendered before the one that is read |
-| `burst` | `render.capture` only | `false` | Whether those warm frames are rendered inside one tick. Unreal can spread them; Omniverse always renders them inside the capture call, so it echoes the flag without changing the work |
+| `mode` | `render_mode="pathtrace"` on the group's RGB camera | `"raster"` | the renderer draws the RGB plane with its path tracer; every other plane of the capture still comes from a raster pass at the same pose |
+| `spp` | `samples_per_pixel` | `64` | samples per pixel, 1–4096 |
+| `denoise` | not set by the core | `true` | OptiX denoiser on the last sample |
+| `warm` | not set by the core | 16 frames after a cut, else 1 | raster frames rendered before the one that is read |
+| `burst` | not set by the core | `false` | the renderer always renders warm frames inside the capture call, so the flag changes nothing |
 
-A *cut* is a camera never captured before, moved more than 3 m or turned more than 10°. Omniverse renders the warm
-frames as throw-away Replicator steps: a step renders `rt_subframes` frames and the read step is one, so `warm` 5 at 2
-subframes costs 2 extra steps and reports `warm_frames: 5, warm_steps: 2, renders: 6` in the timing block; `warm` 0
-reports `renders: 2`. `renders` counts every frame the capture drew, warm and read, and a path-traced capture replaces
-the warm frames with its own `spp` frames.
+A cut is a camera never captured before, moved more than 3 m, or turned more than 10° (`CUT_DISTANCE_M`, `CUT_ANGLE_DEG` in `capture.py`). A Python script can set only `render_mode` and `samples_per_pixel`.
 
-The sampled result on Omniverse (RTX 3090, 24-tile stage, 640 × 360, AA off, RTX path tracer at 3 bounces; cold start on
-a quiet GPU, section F of `check_outputs_parity.py`, 2026-12-10) is a monotone error ladder against a 512-spp denoised
-reference:
+Omniverse renders at most 32 samples per Kit frame and spreads `spp` over `ceil(spp / 32)` frames, so it reports the samples it rendered as `spp_rendered`: 33 renders 2 × 17 = 34, and 64 renders 2 × 32.
+
+Measured on an RTX 3090 (24-tile stage, 640 × 360, anti-aliasing off, 3 bounces, denoiser off for the first four columns; `check_outputs_parity.py` on 2026-12-10, `out/kitgate/P3_outputs_parity.log`):
 
 | `spp` | 1 | 4 | 16 | 64 | 512 (reference, denoised) |
 |---|---:|---:|---:|---:|---:|
-| RMS against the reference (0–255) | 67.70 | 56.20 | 48.00 | 20.97 | — |
+| RMS error against the reference (0–255) | 67.70 | 56.20 | 48.00 | 20.97 | |
 | `pt_step_ms` | 109.0 | 99.4 | 184.6 | 491.4 | 3,719.9 |
 
-At `spp` 4 the denoiser is the difference between usable and not: RMS 17.37 with `denoise` on against 56.20 with it
-off. A path-traced frame differs from the raster frame at the same pose by mean absolute 12.42 at 640 × 360 and 8.22
-through the API at 1280 × 720 (luma correlation 0.974 and 0.976), so it is a different image, not a re-rendered copy. A
-path-traced API capture at 8 spp took 324.6 ms in total against 170.9 ms for the raster rgb + depth + semantic capture of
-the same view. The measurements are in `out/kitgate/P3_outputs_parity.log` and `out/spikes/outputs_parity/results.json`.
-A 512-spp reference takes seconds, which is why `spp` above a few dozen is an offline setting, not a tick budget.
+At `spp` 4, RMS is 17.37 with the denoiser on and 56.20 off. A path-traced frame differs from the raster frame at the same pose by a mean absolute difference of 12.42 at 640 × 360 and 8.22 through the API at 1280 × 720. A path-traced API capture at 8 spp took 324.6 ms against 170.9 ms for the raster RGB + depth + semantic capture of the same view (a different run, in [Omniverse status and open risks](/explanation/omniverse-status-and-risks)).
 
 ## Other ways to reach the same feature
 
-- **Python API:** `world.get_blueprint_library().find("sensor.camera.rgb")`, `ActorBlueprint.set_attribute`,
-  `world.spawn_actor(bp, transform, attach_to=...)`, `Sensor.listen/stop/destroy`. The full table is
-  [Python API: Sensors](/reference/python-api/sensors).
-- **Render protocol:** each group becomes one `render.capture` with `width`, `height`, `fov`, the group's pose, the
-  union of `outputs`, `amodal`, `min_pixels` and `exposure`. The renderer answers `render.result` with planes in the
-  requested formats. `render.hello` declares `outputs`, `max_size`, `tier` and `amodal`. See
-  [Render protocol](/reference/render-protocol).
-- **Command line:** the server's `--res WxH` sets the RGB size and the default label size; a renderer's declared
-  `max_size` bounds non-RGB captures. There is no environment variable for `fov`, `sensor_tick`, `amodal` or
-  `min_pixels`; they are per-actor attributes. See [CLI and environment](/reference/cli-and-env).
+- Python: `world.get_blueprint_library().find("sensor.camera.rgb")`, `ActorBlueprint.set_attribute`, `world.spawn_actor(bp, transform, attach_to=...)`, `Sensor.listen`, `stop`, `destroy`; see [Python API: Sensors](/reference/python-api/sensors).
+- Render protocol: each group is one `render.capture` with `width`, `height`, `fov`, the group's pose, `outputs`, `amodal`, `min_pixels` and `exposure`; the renderer answers `render.result`. `render.hello` declares `outputs`, `max_size`, `tier` and `amodal`. See [Render protocol](/reference/render-protocol).
+- Command line: the core's `--res WxH` sets the RGB size and the default size of the other outputs ([CLI and environment](/reference/cli-and-env)). `fov`, `sensor_tick`, `amodal` and `min_pixels` are per-actor attributes with no flag or environment variable.
 
 ## Debugging
 
-Start with `World.last_tick["timing"]["sensors"]`. A served group records `sensors`, `switch` (page path), `render_ms`
-and the renderer's own timing; a failed group records `sensors`, `type_id`, `error`, `outputs`, `renderer`, `available`
-and a message. `World.tick()` raises `SpatialTwinError` for a deterministic failure such as `needs_renderer`; transient
-failures stay in the timing block and produce one throttled core-log warning per failure per 5 s.
+Start with `World.last_tick["timing"]["sensors"]` ([Diagnostics and timing](/features/diagnostics-and-timing)).
 
-| Symptom | What to read | Likely cause |
+| Symptom | Read | Likely cause |
 |---|---|---|
-| `needs_renderer` on one sensor | `error`, `outputs`, `available` in the timing entry | The chosen renderer does not announce one of that sensor's outputs. A mixed group still delivers the planes it serves. |
-| No event at all | `is_listening`, `sensor_tick`, the core log's client list | No `listen()`, not due yet, or the client disconnected. |
-| Frames of one rig disagree | `frame` and `timestamp` on each event | They are not in one group (different pose, `fov` or size), or the renderer returned a stale plane. |
-| RGB is the wrong shape | the event's `width` and `height` | RGB ignores `image_size_x/y`; it is the server's `--res`. |
-| `renderer_timeout` | core log, renderer log | The renderer did not answer within 180 s (plus `spp` seconds for a path-traced request). |
-| Exposure changes nothing | Browser keeps fixed exposure; on Unreal and Omniverse check that the preset carried the change and that a manual camera is not simply at a large negative compensation. |
+| `needs_renderer` on one sensor | `error`, `outputs`, `available` in its row | the chosen renderer does not announce that sensor's output; a mixed group still delivers the planes the renderer serves |
+| no event at all | `is_listening`, `sensor_tick`, the core log's client list | no `listen()`, not due yet, or the client disconnected |
+| planes of one rig disagree in `frame` | `frame` and `timestamp` of each event | they are in different groups (pose, `fov` or size differ), or the renderer returned a stale plane |
+| RGB has the wrong size | the event's `width` and `height` | RGB ignores `image_size_x/y` and uses `--res` |
+| `renderer_timeout` | core log, renderer log | no `render.result` within 180 s (plus `spp` seconds when path-traced) |
+| exposure changes nothing | the timing block's `exposure_camera_ev` | a manual camera whose compensation offsets the preset; compare against `exposure_mode="auto"` |
 
-The core log line `renderer #N: <kind> <version> (<outputs>; tier <tier>)` is the first thing to check when a sensor
-fails: it lists the outputs the core will route captures against. See
-[Diagnostics and timing](/features/diagnostics-and-timing) and [Errors](/reference/errors).
+The core log line `renderer #N: <name> <version> (<outputs>; tier <tier>)` lists the outputs the core routes captures against; read it first when a sensor fails. Error codes: [Errors](/reference/errors).
 
 ## Limits and availability
 
-| Capability | Omniverse Kit |
+| Capability | Omniverse renderer |
 |---|---|
-| `rgb`, `depth` | yes |
-| `semantic` | yes |
-| `instance`, `labels` | yes, since M2 (`README_M2.md`) |
+| `rgb`, `depth`, `semantic` | yes |
+| `instance`, `labels` | yes (`README_M2.md`) |
 | Label scope | actor-pool roots; static scenery and trains are not instances |
-| Declared `max_size` | `3840 × 2160` declared, accepts up to `8192 × 8192`; non-RGB sides above 4096 are tiled |
-| `amodal` | off by default; `--amodal-cuboid` opt-in, geometric and approximate |
-| `render_mode="pathtrace"`, `samples_per_pixel` | path-traced RGB, 1–4096 spp, OptiX denoiser |
-| `exposure_mode`, `exposure_compensation` | applied per camera (M3); gain 1.0, ±0.1 EV dead-band, 4 warm passes on a cut |
+| Capture size | declared `max_size` 3840 × 2160; accepts 1–8192 per side; non-RGB planes above 4096 are tiled |
+| `amodal` | off unless `--amodal-cuboid`; projected 3D cuboid |
+| `render_mode="pathtrace"`, `samples_per_pixel` | yes, 1–4096 spp, OptiX denoiser |
+| `exposure_mode`, `exposure_compensation` | applied per camera |
 
-::: warning The parity matrix is the reference for differences
-`docs-vitepress/specs/omniverse-ue5-parity.md` compares the two clients row by row, with the evidence for each row. The Omniverse
-run serves `rgb, semantic, instance, depth, labels` from one product, applies the four presets, night emission and
-per-camera exposure, and draws vehicles, trains and walkers. Where the matrix and a run disagree, the run and the page's
-own `available` fields govern.
-:::
+The `denoise`, `warm` and `burst` fields exist only in `render.capture`; `blueprints()` carries `render_mode` and `samples_per_pixel`.
 
-::: warning `denoise`, `warm` and `burst` are not camera attributes
-`blueprints()` carries only `render_mode` and `samples_per_pixel`. The other three exist in `render.capture` and a
-Python script cannot set them: Omniverse denoises by default, and renders every warm frame inside the capture call, so
-`burst` changes nothing there. See [Path tracing, warm frames and burst](#path-tracing-warm-frames-and-burst).
-:::
-
-::: warning A group is served by one renderer, not by the best renderer per output
-If the chosen renderer serves `rgb` but not `labels`, a mixed group still delivers the RGB frame and records
-`needs_renderer` for the label camera. Stop or destroy the unsupported sensor to continue ticking without it. Another
-attached renderer that could produce the missing output is not used for that group.
-:::
+If the chosen renderer serves `rgb` but not `labels`, a mixed group delivers the RGB frame and records `needs_renderer` for the label camera. Destroy or stop the unsupported sensor to tick without the error; another attached renderer that could serve the output is not used for that group.
 
 ### Default conditions
 
 | Setting | Default | Notes |
 |---|---|---|
-| `fov` | `90` | Horizontal degrees; vertical derived from aspect |
-| `image_size_x`, `image_size_y` | server `--res` | RGB ignores both and always uses `--res` |
-| `sensor_tick` | `0.0` | Every tick; async retry after `max(sensor_tick, 1)` s |
-| `amodal` | `0` | Off; group maximum |
-| `min_pixels` | `30` | Group minimum; applied by the renderer |
-| `exposure_mode` | `"auto"` | RGB only; applied by Unreal and Omniverse |
+| `fov` | `90` | horizontal degrees |
+| `image_size_x`, `image_size_y` | `--res` | RGB always uses `--res` |
+| `sensor_tick` | `0.0` | every tick; asynchronous retry after `max(sensor_tick, 1)` s |
+| `amodal` | `0` | group maximum |
+| `min_pixels` | `30` | group minimum |
+| `exposure_mode` | `"auto"` | RGB only |
 | `exposure_compensation` | `0.0` | RGB only, EV |
-| `render_mode` | `"raster"` | RGB only; `"pathtrace"` on UE5 and Omniverse |
-| `samples_per_pixel` | `64` | RGB only, clamped to 1–4096 |
-| capture timeout | `180 s` | Core-side, plus `spp` seconds for a path-traced request |
-| primary camera | first listening RGB, else first listening, else first RGB, else spectator | Its group is the tick's own frame |
+| `render_mode` | `"raster"` | RGB only |
+| `samples_per_pixel` | `64` | RGB only, 1–4096 |
+| capture timeout | 180 s | core side; plus `spp` seconds when path-traced |
+| primary camera | first listening RGB, else first listening, else first RGB | its group is captured first |
 
 ## Related
 
-- [How to capture RGB, semantic and depth](/how-to/capture-rgb-semantic-depth) — the three-camera rig end to end.
-- [How to move a camera or attach it to an actor](/how-to/move-camera-and-attach) — world poses and parents.
-- [Python API: Sensors](/reference/python-api/sensors) — every method and data class.
-- [Render protocol](/reference/render-protocol) — `render.capture` and `render.result`.
-- [Depth](/features/depth), [Semantic segmentation](/features/semantic-segmentation),
-  [Instance segmentation and object labels](/features/instance-segmentation-and-labels),
-  [Bounding boxes](/features/bounding-boxes) — what each plane means.
-- [Renderer backends](/features/renderer-backends) and [The Omniverse renderer](/features/omniverse-renderer) — the
-  clients that produce the pixels.
-- [Explanation: rendering clients](/explanation/rendering-clients) — why a missing output fails instead of returning a
-  black frame.
+- [How to capture RGB, semantic and depth](/how-to/capture-rgb-semantic-depth)
+- [How to move a camera or attach it to an actor](/how-to/move-camera-and-attach)
+- [Python API: Sensors](/reference/python-api/sensors)
+- [Render protocol](/reference/render-protocol)
+- [Depth](/features/depth), [Semantic segmentation](/features/semantic-segmentation), [Instance segmentation and object labels](/features/instance-segmentation-and-labels), [Bounding boxes](/features/bounding-boxes)
+- [Renderer backends](/features/renderer-backends) and [The Omniverse renderer](/features/omniverse-renderer)

@@ -5,289 +5,163 @@ kind: feature
 
 # Recording takes and datasets
 
-Valdrada has two recording surfaces. A **take** freezes one vehicle or walker and the camera around it, tick by tick,
-as a small JSON file that the core's replay tool and the offline export read. A **dataset**
-freezes synchronized sensor planes — RGB, depth, semantic, instance, labels — one file per plane per frame, joined by
-the frame number. `World.start_take()` / `World.stop_take()` own the first; the `listen()` loop and the examples in
-`PythonAPI/examples/data_collection/` own the second. Both rely on the core's synchronous tick, so every frame in a
-file belongs to exactly one step.
+There are two ways to record. A take is the camera pose and one vehicle's or walker's pose for every tick, kept by the core and returned as a JSON object by `World.stop_take()`. A dataset is the sensor planes (RGB, depth, semantic, instance, labels) that your script receives through `listen()` and writes to files, one set per tick; `world.tick()` returns only after every due sensor frame of that step has been delivered.
 
-![Frame 000003 from a real 20-frame drive recording](/img/feat/recording-frame-rgb.jpg)
+```mermaid
+flowchart LR
+    subgraph Take
+        T1["start_take(actor)"] --> T2["core samples camera and actor each tick with dt above 0"]
+        T2 --> T3["stop_take(path)"]
+        T3 --> T4["core resamples to 30 fps, returns JSON"]
+        T4 --> T5["Python writes the JSON file when path is given"]
+    end
+    subgraph Dataset
+        D1["spawn cameras, listen(callback)"] --> D2["world.tick()"]
+        D2 --> D3["core captures every due group, sends sensor events"]
+        D3 --> D4["callbacks run before tick() returns"]
+        D4 --> D5["your script saves one file per plane, named by frame"]
+        D5 --> D2
+    end
+```
 
-*Produced by `tools/usd/omniverse/valdrada_omni/tutorial_drive_record.py`: a `vehicle.taxi2` on autopilot at W 120th
-St and Amsterdam Ave, an RGB camera 6.5 m behind and 3 m above it, `sensor_tick = 0.5`, 20 frames over 191 ticks,
-written to `out/tutorial-drive-record/rgb/`. This is frame `000003`, the first recorded frame. Look at the parked cars
-and the sidewalk: the frame is the tick's RGB plane, not an editor screenshot, and the semantic plane below is the
-same frame index.*
+![Frame 000003 from a 20-frame drive recording](/img/feat/recording-frame-rgb.jpg)
+
+*`tools/usd/omniverse/valdrada_omni/tutorial_drive_record.py`: a `vehicle.taxi2` on autopilot at W 120th St and Amsterdam Ave, an RGB camera 6.5 m behind and 3 m above it, `sensor_tick = 0.5`, 20 frames over 191 ticks, written to `out/tutorial-drive-record/rgb/`. This is frame `000003`, the first recorded frame.*
 
 ![The semantic plane for the same frame](/img/feat/recording-frame-semantic.png)
 
-*`out/tutorial-drive-record/semantic/000003.png`, the same tick as the RGB frame above, saved with the renderer's
-class palette. The two files share the frame number because the cameras were in one group and the tick waited for
-both. This is the join that a dataset depends on; a file named by an independent counter would be a different frame.*
+*`out/tutorial-drive-record/semantic/000003.png`, the same tick, saved in the class palette. The semantic camera shares the RGB camera's group, so both files come from one capture and carry the same frame number.*
 
-## General features
+## Takes
 
-**`World.start_take(actor, name="api_take")`**
-Starts recording one actor. `actor` must be a vehicle or a walker; a spectator, sensor or controller raises
-`wrong_actor_type`. Returns `{recording: <actor id>}`. Nothing is written yet. The recorder samples the current
-camera and the actor's body on every step with `dt > 0`, including steps driven by `world.tick()`.
+`World.start_take(actor, name="api_take")` sends `world.start_take`. The core accepts a vehicle or a walker (any other actor raises `wrong_actor_type`) and creates a `TakeRecorder` (`sim/game/control.js`). It returns `{recording: <actor id>}`. Starting a second take replaces the first.
 
-**`World.stop_take(path=None)`**
-Stops the recorder and returns the take as a Python `dict`. It resamples the samples to 30 fps and computes
-`frames` and `duration`. If `path` is given, the Python wrapper writes the dict as JSON to that path; without it the
-take exists only in memory. Fewer than two samples returns `{frames: 0}` rather than a partial take.
+After each step with `dt > 0`, the core appends one sample: the simulation time, the position, rotation and vertical field of view of the core's view camera (`engine.camera`), and the actor's body pose `[x, y, z, heading, speed, flags]`. With no camera actor in the world the view camera is the spectator's, so a take records a moving shot only if the spectator moves (`Spectator.follow(actor)` makes it chase or ride the actor). While any camera actor exists, the view camera is the primary camera's pose (`viewPose()` in `sim/api/bridge.js`), and the take records that pose instead; the spectator's movement is then not recorded.
 
-**Take JSON fields**
+`World.stop_take(path=None)` sends `world.stop_take`. Without a running take it raises `no_take`. The core resamples the samples to 30 fps and returns the take. The Python wrapper writes it as JSON to `path` when one is given; without `path` the take exists only in memory. Fewer than two samples return `{frames: 0}`.
+
+Resampling: frame count `n = floor(duration × 30) + 1`; camera positions and the body's position and speed are interpolated linearly, the camera rotation by slerp, the heading along the shorter angle; `flags` come from the nearer sample. A run of 60 ticks at 0.05 s gave 89 frames and 2.933 s.
 
 | Key | Type | Meaning |
 |---|---|---|
 | `version` | int | `1` |
 | `fps` | int | `30` |
-| `frames` | int | resampled frame count |
+| `frames` | int | number of resampled frames |
 | `duration` | float | `(frames - 1) / fps` seconds |
-| `aspect` | float | camera aspect at recording time |
+| `aspect` | float | camera aspect when `stop_take` ran |
 | `name` | str | the `start_take` name |
-| `mode` | str | `"drive"` or `"walk"`, from the actor kind |
-| `kind` | str | vehicle kind for a drive take |
-| `time` | str | time of day when recording started |
+| `mode` | str | `"drive"` for a vehicle, `"walk"` for a walker |
+| `kind` | str | vehicle kind, drive takes only |
+| `time` | str | time-of-day mode of the world |
 | `source` | str | `"api"` |
 | `cam` | list | per frame `[x, y, z, qx, qy, qz, qw, fov_y]` |
 | `body` | list | per frame `[x, y, z, heading, speed, flags]` |
 
-Positions are the client's internal frame (**x east, y up, z south**), the camera quaternion is its rotation and
-`heading` is radians. `fov_y` is the vertical field of view. `flags` is the take format's per-frame bit field; the
-body's `speed` is m/s.
+Positions are in the simulation's internal frame: x east, y up, z south (API `z` up, API `y` north). `heading` is the model yaw in radians, `fov_y` the vertical field of view in degrees, `speed` m/s. `flags` is 0 for an API actor.
 
-**What is sampled**
-Every `dt > 0` frame: the camera's position, quaternion and vertical FOV, and the actor's body pose, heading, speed
-and flags. A hero actor with the play-mode body contributes that body's pose; an ordinary API actor contributes its
-simulation pose. The recorder runs after the step, so the samples are the step's post-step state.
+![The body path and speed of a real take](/img/feat/recording-take-plot.png)
 
-**Resampling**
-The simulation may step at any rate; the take is always written at 30 fps. `duration` is `(frames - 1) / 30` and
-the camera quaternion is slerped, the heading interpolated the short way round. The example in this page recorded 60
-ticks at 0.05 s and produced 89 frames / 2.933 s; the frame count is not the tick count.
+*A take from a probe against `tools/core/serve.mjs`: 89 frames, 2.933 s, 10,480 bytes, a taxi on autopilot. Left: body path in plan view (x east, y north) with time markers at 0.00, 0.97, 1.97 and 2.93 s. Right: speed rising from 2.94 to 7.24 m/s. The camera stayed at the spectator's pre-take pose.*
 
-**`sensor_tick` and the dataset cadence**
-For a dataset, the cameras' `sensor_tick` is simulated seconds between captures; 0 means every tick. Putting every
-camera on the same value and the same pose keeps a rig's planes registered, and a step where the rig is not due
-delivers nothing. The record loop skips those steps; it never shifts a frame.
+No program in this repository reads a take JSON. The readers named in older comments (`tools/ad/record.mjs`, `tools/ad/takes.mjs`) are not on this branch. `core/sim/world.mjs` `setPath({takeData})` can replay a take body through `createReplay` in `sim/game/control.js`, but no command or API call passes it a take.
 
-**`listen()` and file writing**
-A camera's `listen(callback)` delivers its data on the tick's frame before `world.tick()` returns. `save_to_disk()`
-is the client's own write: RGB as 8-bit PNG, semantic as a palette PNG (or class ids with `colorize=False`), depth as
-`.npy` (exact) or `.pfm` without numpy, and labels as JSON. The frame number is the server's, not a local `0..N-1`
-counter.
+### Actor tracks
 
-**`record_sequence.py`**
-The complete dataset example: four cameras (RGB, depth, semantic, instance) at one pose on an autopilot car, one
-capture per tick at 20 Hz, 100 frames. It writes `rgb/`, `depth/`, `semantic/`, `instance/`, `labels/`,
-`poses.jsonl`, `tracks.json` and `coco.json`; it drops a frame if any plane is missing, and it excludes the carrying
-car from the labels' tracks. On an RTX 6000 Ada at 1280 × 720 it took 118 s for 100 frames.
+The core's renderer link (`core/api/render.mjs`) records every vehicle, walker and train near the cameras on every tick with `TrackRecorder` (`core/tracks/recorder.mjs`) and sends the result to the renderer in `render.state` as an ATRK frame block (`core/tracks/format.mjs`). `tools/core/replay.mjs` replays an existing `tracks.atrk` plus its camera file through an attached renderer and writes JPEGs. No command on this branch writes a `tracks.atrk` file (`tools/core/take.mjs` is not present). Format: [Actor track format](/reference/actor-tracks).
 
-**The other data-collection examples**
-`first_frame.py` (one RGB frame and its boxes), `camera_path.py` (a still and a 60-frame path), `sensor_suite.py`
-(four camera types and class masks), `boxes_coco_kitti.py` (2D/3D boxes in COCO and KITTI), `actors_control.py`
-(spawning, driving and walking, chase frames), `weather_time.py` (six lighting/rain conditions) and
-`record_sequence.py` (the synchronized sequence). All of them take `--host` and `--port`; all but `first_frame.py` also take `--out`
-(`first_frame.py` writes `_out/`, and its defaults are `127.0.0.1` and port `2000`, so point it at a core on another port with `--port`).
+## Datasets
 
-**Replay consumers**
-A take JSON feeds the offline export and `tools/core/replay.mjs`, which replays harvested cameras and `tracks.atrk`
-frame blocks through a renderer. The Python API has no take replayer. Omniverse live replay is not implemented; the
-project's plan puts it in M5.
+A dataset is several sensors recording the same frames. `sensor_tick` is in simulated seconds (`0` means every tick), so the loop runs at any wall-clock speed. A camera that is not due on a step delivers nothing; the loop skips that step.
 
-**Full-scene takes**
-`tools/core/take.mjs --shot <name>` records every vehicle and walker near a shot's lens path into `tracks.atrk`
-(ATRK v1) plus `stats.json`. That is the full-scene format used by renderer replay; `start_take` is the small,
-one-actor camera/body take. They are different files with different consumers.
+Cameras at one pose with the same `fov` and image size form one group and one capture, so their planes are registered pixel for pixel and carry the same `frame` and `timestamp`. The `frame` is the join key between planes, labels and poses.
 
-![The two recording paths and their consumers](/diagrams/feat-recording-take-flow.svg)
+What each plane is on disk:
 
-*Top: the one-actor take and the consumers that read its JSON. Bottom: the synchronized dataset and the files it
-writes. The two paths share the tick but not the format; the diagram also marks the one live consumer that does not
-exist yet, the Omniverse take replay. Read the availability table at the end before choosing a path for a dataset.*
-
-## A take, a dataset, and what lands on disk
-
-### A real take
-
-`World.start_take(actor, name)` begins a one-actor take; `World.stop_take(path)` resamples it to 30 fps and writes JSON.
-The header carries `fps`, `frames`, `duration`, `mode`, `kind`, `time` and `source`; the rows are `cam`
-(`[x, y, z, qx, qy, qz, qw, fov_y]`) and `body` (`[x, y, z, heading, speed, flags]`). The signature and field table
-are in [Client and World](/reference/python-api/client-and-world#take-format).
-
-![The body path and speed of the real take](/img/feat/recording-take-plot.png)
-
-*A real take from a probe against `tools/core/serve.mjs`: 89 frames, 2.933 s and 10,480 bytes for a taxi on
-autopilot. Left: the body path in plan view (x east, y north), with time markers at 0.00, 0.97, 1.97 and 2.93 s.
-Right: the body speed rising from 2.94 to 7.24 m/s. In this headless run the camera stayed at the pre-take spectator
-pose; with a renderer attached it is wherever the core's spectator or follow camera is.*
-
-### A synchronized dataset
-
-A dataset is several sensors recording the same frames. `sensor_tick` is simulation seconds — `0` means every tick —
-and a listener receives each due frame before the tick returns. Because the cadence is simulated time, the loop may run
-at any wall-clock speed. The frame number is the join key: every plane and every metadata row is named by the server's
-frame, not `0..N-1`.
-
-The file-per-plane layout (`rgb/`, `depth/`, `semantic/`, `instance/`, `labels/`, plus `poses.jsonl`, `tracks.json` and
-`coco.json`), the complete writer loop, the manifest and the cleanup steps are in
-[How to record a dataset](/how-to/record-a-dataset). The Python signatures are in
-[Sensors](/reference/python-api/sensors); the protocol methods are in
-[the wire protocol](/reference/wire-protocol#sensors).
-
-### What is stored, and what is not
-
-- **RGB** is the tick's beauty frame at the server resolution.
-- **Semantic** is the class plane; `colorize=False` writes ids; the class table is data and belongs in the manifest.
-- **Depth** is metres; `.npy` keeps the full float plane, `.pfm` works without numpy, and a 16-bit PNG clips at
-  65.535 m.
-- **Instance ids** are stable while an object exists, so they double as track ids; `actor_id` is the API identity.
-  Static scenery is class-only (instance code 0). Amodal box and occlusion are present only when the renderer
-  produces them; on Omniverse that is the `--amodal-cuboid` opt-in.
-- **Poses** include the camera transform, intrinsics and the carrying vehicle's transform, so 3D boxes can be moved
-  into the camera or vehicle frame.
-- **Not stored automatically:** the renderer name, the class table, the ground-fill source, the seed, the weather or
-  the settings. Put them in a manifest next to the frames; they are renderer facts and run facts, not scene facts.
-
-## Other ways to reach it
-
-### Python API
-
-| Method | Purpose |
-|---|---|
-| `World.start_take(actor, name)` | begin a one-actor camera/body take |
-| `World.stop_take(path=None)` | finish, resample to 30 fps, optionally write JSON |
-| `Sensor.listen(callback)` | receive each due frame before the tick returns |
-| `SensorData.save_to_disk(path, ...)` | write RGB, semantic, depth or labels |
-
-### Wire protocol
-
-| Method | Params | Returns |
+| Plane | Saved by | File |
 |---|---|---|
-| `world.start_take` | `id`, `name?` | `{recording: <actor id>}` |
-| `world.stop_take` | none | the take JSON |
-| `sensor.listen` | `id` | `{listening: true}` |
-| `sensor.stop` | `id` | `{listening: false}` |
+| RGB | `Image.save_to_disk(path)` | 8-bit PNG (`alpha=True` for RGBA) |
+| Semantic | `SemanticSegmentationImage.save_to_disk(path, colorize=True)` | palette PNG, or class ids as 8-bit gray with `colorize=False` |
+| Depth | `DepthImage.save_to_disk(path)` | `.npy` or `.pfm` (exact floats); `.png` is 16-bit millimetres and clips at 65.535 m |
+| Instance | `InstanceSegmentationImage.save_to_disk(path, labels=True)` | PNG of the 24-bit instance codes, plus a `.json` of the labels |
+| Labels | `BoundingBoxes.save_to_disk(path)` | JSON |
 
-The take is a core-side recording; the file write is the Python client's. A non-Python client receives the same
-JSON and writes it itself. See [the wire protocol](/reference/wire-protocol).
+`path` may contain `%d` or `%06d`, which becomes the frame number. Instance ids are stable while an object exists, so they work as track ids; `actor_id` is the API id (0 for the city's own objects). Static scenery is class-only (instance id 0). The renderer's name, the class table, the seed, the weather and the world settings are not saved by any of these calls; write them to a manifest yourself.
 
-### Command line and environment
+### The example scripts
 
-| Entry point | Flag / variable | Effect |
+All are in `PythonAPI/examples/` and take `--host` and `--port` (defaults `127.0.0.1`, 2000).
+
+| Script | What it records | Output |
 |---|---|---|
-| Server / core | `--pedestrians procedural` | the licence-clean walker set for datasets; default is photoreal |
-| Server / core | `--res WxH` | capture resolution; RGB renders at this size |
-| `tools/core/take.mjs` | `--shot`, `--frames`, `--seed`, `--out` | full-scene `tracks.atrk` take, not the API take |
-| `tools/core/replay.mjs` | `--shot`, `--frames`, `--out` | replay a harvested take through an attached renderer |
-| `kit_host.py` | `--amodal-cuboid` | opt-in amodal/occlusion fields on Omniverse; off by default |
-| Core tools | `VALDRADA_CELLCACHE` | cell cache used by the render hub and replay |
+| `data_collection/record_sequence.py` | four cameras (RGB, depth, semantic, instance) on an autopilot SUV, one capture per tick at 20 Hz, `--frames 100` | `rgb/`, `depth/`, `semantic/`, `instance/`, `labels/`, `poses.jsonl`, `tracks.json`, `coco.json` under `--out` |
+| `tutorials/record_dataset.py` | a pole-mounted rig over ambient traffic, `--frames 24 --every 20` | `rgb/`, `semantic/`, `instance/`, `depth/`, `annotations_coco.json`, `contact_sheet.png` |
+| `data_collection/first_frame.py` | one RGB frame and its boxes | `_out/` |
+| `data_collection/camera_path.py` | a still and a 60-step camera path | `_out/camera_path` |
+| `data_collection/sensor_suite.py` | the four camera types and class masks | `_out/sensor_suite` |
+| `data_collection/boxes_coco_kitti.py` | 2D and 3D boxes in COCO and KITTI | `_out/boxes` |
+| `data_collection/actors_control.py` | spawning, driving, walking, chase frames | `_out/actors` |
+| `data_collection/weather_time.py` | six lighting and rain conditions | `_out/weather` |
+
+`record_sequence.py` names its files with a counter `000000`, `000001`, … of written frames, not with the server frame. It stores the server `frame` in `poses.jsonl` and in `coco.json`, and skips (and counts) a tick where a plane is missing. `record_dataset.py` and `tutorial_drive_record.py` name their files with the server frame. Whichever scheme a script uses, keep the server `frame` somewhere next to the files.
+
+The full writer loop, manifest and COCO export are in [How to record a dataset](/how-to/record-a-dataset).
+
+## Python and wire calls
+
+| Python | Wire method | Params | Returns |
+|---|---|---|---|
+| `World.start_take(actor, name)` | `world.start_take` | `id`, `name?` | `{recording: <actor id>}` |
+| `World.stop_take(path=None)` | `world.stop_take` | none | the take JSON, or `{frames: 0}` |
+| `Sensor.listen(callback)` | `sensor.listen` | `id` | `{listening: true}` |
+| `Sensor.stop()` | `sensor.stop` | `id` | `{listening: false}` |
+
+The core records the take; the file write is the Python client's. A client in another language receives the same JSON and writes it itself ([Wire protocol](/reference/wire-protocol)). Related flags: `--pedestrians procedural` and `--res WxH` on `tools/core/serve.mjs`; `kit_host.py --amodal-cuboid` for amodal boxes; `VALDRADA_CELLCACHE` for the cell cache that `core/api/render.mjs` reads.
 
 ## Debugging
 
-**`stop_take` returns `{frames: 0}`.** The recorder saw fewer than two `dt > 0` samples. Start the take, tick at
-least twice, then stop. A take started and stopped around `wait_until_loaded()` has only idle (`dt = 0`) frames.
-
-**`wrong_actor_type`.** The actor is a spectator, sensor or controller. A take records a vehicle or a walker.
-
-**The JSON file is missing.** `stop_take(path)` writes on the Python client; the server returns the dict. Check the
-path is writable, and remember that a take without `path` is memory-only.
-
-**The camera does not move in the take.** The take records the current camera, not the actor's body. On a page-backed
-server this is the spectator or its follow camera; in a headless core it is the core's spectator. Inspect
-`take["cam"]` before relying on a moving shot.
-
-**The dataset has skipped frames.** The rig's `sensor_tick` was not due on that step, or a plane missed the tick.
-Compare `data.frame` with the tick's frame and skip the step; never renumber the files.
-
-**`needs_renderer` while recording.** The core has no renderer, or the chosen renderer does not serve one output. A
-take still records without pixels; sensor planes do not. On Omniverse, all five API cameras are served since M2; a
-direct request for an output outside the five (albedo or normal) still fails, and amodal/occlusion fields are absent
-unless the host runs with `--amodal-cuboid`.
-
-**The frames are timestamped differently from the filenames.** The filename is the server's frame number; the
-timestamp is simulated seconds. Use the frame number as the join key and the timestamp as data.
-
-**The run leaves actors behind.** Actors persist after the client disconnects, as do ambient counts and settings.
-Destroy what you spawned and restore `world.apply_settings(original)` and the weather in a `finally` block.
-
-**A dataset cannot be built from the default walkers.** The default photoreal crowd is MetaHuman-derived and its
-licence forbids dataset and training use. Start the server with `--pedestrians procedural` and record the manifest
-with that fact.
+| Symptom | Cause |
+|---|---|
+| `stop_take` returns `{frames: 0}` | fewer than two steps with `dt > 0` since `start_take`. Tick at least twice. Steps that only wait for loading have `dt = 0`. |
+| `wrong_actor_type` | the actor is a spectator, sensor or controller |
+| `no_take` | `stop_take` without a running `start_take` |
+| no JSON file | `stop_take` writes only when `path` is given, and the Python process writes it; check the path |
+| the camera does not move in the take | the take records the view camera, not the actor. With no camera actor that is the spectator: call `Spectator.follow(actor)` or move it. With a camera actor it is the primary camera's pose: move or attach that camera |
+| a dataset has gaps | the rig's `sensor_tick` was not due on that step, or a plane was missing; skip the step and keep the server frame numbers |
+| `needs_renderer` | no renderer is attached, or it does not serve one of the outputs. A take still records without a renderer; sensor planes do not |
+| actors left in the world | actors stay after the client disconnects; destroy them and restore `world.apply_settings(original)` in a `finally` block |
 
 ## Limits and availability
 
-### What is served
-
-| Capability | Omniverse | Headless core |
+| Capability | Core + Omniverse renderer | Core alone |
 |---|---|---|
-| `start_take` / `stop_take` | yes | yes (no pixels) |
-| RGB / depth / semantic sensors | yes | no (needs a renderer) |
-| Instance segmentation / visible boxes | yes (M2) | no |
-| Amodal box / occlusion | host `--amodal-cuboid` + camera `amodal` | no |
-| Static scenery instance ids | class-only (instance 0) | no |
-| Dataset scripts | all five camera planes (M2) | no |
-| Live take replay | **no (M5)** | no |
-| Offline export | no | yes (export tools) |
-
-The take is core-owned, so recording works on every backend. The dataset's available planes are the renderer's
-outputs: all five API cameras are served on Omniverse since M2. A group that asks for an output outside the five
-(for example albedo or normal through a direct `render.capture`) still raises `needs_renderer` rather than writing an
-empty file.
+| `start_take` / `stop_take` | yes | yes |
+| RGB, depth, semantic cameras | yes | no (`needs_renderer`) |
+| Instance and label rows | yes (`README_M2.md`) | no |
+| Amodal box and occlusion | only with `kit_host.py --amodal-cuboid` | no |
+| Instance ids of static scenery | class-only (0) | no |
 
 ### Default conditions
 
-| Setting | Default | Notes |
-|---|---|---|
-| Take frame rate | 30 fps | resampled from the tick samples |
-| Take name | `"api_take"` | `start_take` default |
-| Take mode | inferred | `"drive"` or `"walk"` from the actor |
-| Take written on stop | only with `path` | otherwise memory-only |
-| `< 2` samples | `{frames: 0}` | no partial take |
-| `sensor_tick` | `0.0` s | every tick |
-| Synchronous mode | `True` | the recording loop's expectation |
-| `fixed_delta_seconds` | `0.05` s | 20 ticks per simulated second |
-| Server resolution | `1280x720` | RGB renders at this size |
-| `record_sequence.py` frames | 100 | four sensors, one capture per tick |
-| Walker default | photoreal | use `--pedestrians procedural` for datasets |
-| Depth extension | `.npy` with numpy, `.pfm` without | `.png` is clipped at 65.535 m |
+| Setting | Default |
+|---|---|
+| take frame rate | 30 fps |
+| take name | `"api_take"` |
+| take written on stop | only with `path` |
+| `sensor_tick` | `0.0` s (every tick) |
+| `fixed_delta_seconds` | `0.05` s (20 ticks per simulated second), set by your script |
+| image size | `--res`, `1280x720` |
+| walker set | `photoreal`; `--pedestrians procedural` for datasets |
 
-### Warnings
-
-::: warning A take is one actor, not a scene
-`start_take` records a vehicle or walker and the camera; it does not record the traffic around it. For a full-scene
-replay use `tools/core/take.mjs` and `tracks.atrk`, and keep the two formats distinct.
+::: warning Walkers and dataset use
+The default photoreal pedestrian bank is flagged as MetaHuman-derived; Epic's terms forbid building a dataset or training or testing a model with it. Start the core with `--pedestrians procedural` for datasets and record that in your manifest. Details: [Licensing and data](/reference/licensing-and-data).
 :::
 
-::: warning Photoreal walkers are not dataset-legal
-The default peds24 crowd carries MetaHuman-derived terms that forbid datasets and model training or testing. Use
-`--pedestrians procedural` and record that choice in the manifest. See
-[licensing and data](/reference/licensing-and-data).
-:::
+## Related
 
-::: warning Omniverse replay and amodal are gaps
-The Omniverse client serves all five API cameras since M2: RGB, depth, semantic, instance and visible-box labels.
-Amodal box/occlusion is off by default and needs `kit_host.py --amodal-cuboid`; static scenery is class-only (instance
-0). Live take replay is still M5. A dataset tier that needs amodal/occlusion or take replay is not available on that
-backend yet.
-:::
-
-::: warning Frame numbers, not loop counters
-A dataset's join key is the server frame number. Renumbering files to `0..N-1` breaks the join with labels, poses
-and any renderer timing recorded for the same step.
-:::
-
-## Where to go next
-
-- [How to record a dataset](/how-to/record-a-dataset) for the complete writer, manifest and COCO loop.
-- [How to capture RGB, semantic and depth](/how-to/capture-rgb-semantic-depth) for the camera setup this page builds
-  on.
-- [Python API: client and world](/reference/python-api/client-and-world) for the take fields and method signatures.
-- [Actor track format](/reference/actor-tracks) for the full-scene `tracks.atrk` format.
-- [Tutorial: drive and record](/tutorials/drive-and-record) for the run that produced the sample frames.
-- [Ground truth](/explanation/ground-truth) for identity, provenance and the ground-fill distinction.
-- [Licensing and data](/reference/licensing-and-data) for the walker-body terms.
-- [Omniverse status and risks](/explanation/omniverse-status-and-risks) for the M2/M3/M5 status.
+- [How to record a dataset](/how-to/record-a-dataset)
+- [How to capture RGB, semantic and depth](/how-to/capture-rgb-semantic-depth)
+- [Python API: client and world](/reference/python-api/client-and-world)
+- [Actor track format](/reference/actor-tracks)
+- [Tutorial: drive and record](/tutorials/drive-and-record)
+- [Ground truth](/explanation/ground-truth)
+- [Omniverse status and risks](/explanation/omniverse-status-and-risks)

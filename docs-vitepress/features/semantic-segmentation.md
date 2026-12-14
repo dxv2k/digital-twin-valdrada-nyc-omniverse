@@ -5,112 +5,132 @@ kind: feature
 
 # Semantic segmentation
 
-::: info Unreal and browser comparisons are historical
-The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
-an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
-alternatives](/explanation/rendering-clients) explains why they were removed.
-:::
+`sensor.camera.semantic_segmentation` returns one class id per pixel as a uint8 array. The Omniverse renderer writes the
+ids from the labels on the USD scene, the core then fills in the ground pixels the renderer left at 0, and
+`SemanticSegmentationImage` in `spatialtwin` gives your script the array and the class table.
 
-`sensor.camera.semantic_segmentation` returns one class id per pixel: a uint8 plane in which 0 means unlabelled, 1
-means sky, and 2–36 name the 37-class table shared by the renderers, the core and the Omniverse export. The pixels come
-from the attached renderer's own labelling pass; the core can then fill unlabelled ground pixels from the simulation's
-surface, and the Python client can colour the ids with the table it receives from
-`world.get_semantic_classes()`. This page describes the plane, the class set, who assigns each class, and where the
-backend sets diverge.
+```mermaid
+flowchart LR
+  USD["out/usd/*.usda<br/>class label on each prim<br/>(tools/usd/label_semantics.py)"] --> ANN["Kit semantic annotator<br/>valdrada_omni/capture.py"]
+  POOL["actor pool roots<br/>veh:kind:id, ped:id<br/>(pools.py, walker_pool.py)"] --> ANN
+  ANN -->|"class_u8 + depth_f32<br/>sky: class 0 and depth >= 0.999 x depth_max"| RES["render.result"]
+  RES --> FILL["core/api/render.mjs<br/>groundClasses()<br/>fills class-0 ground pixels"]
+  FILL --> BR["sim/api/bridge.js"]
+  BR -->|"semantic event"| PY["SemanticSegmentationImage<br/>to_numpy(), colorize()"]
+```
 
 ![A semantic capture of the intersection from the 25 m oblique camera](/img/feat/semantic-segmentation-planes.jpg)
 
-*A real semantic capture from the 2026-12-05 showcase run (`valdrada_omni/showcase.py`, view 3 "25 m oblique", frame
-30, Omniverse Kit). The palette is the class table's: road purple, sidewalk magenta, crosswalk white, building grey,
-vegetation olive, sky blue, vehicles dark navy, pedestrians red. Look at the four crosswalks and the white lane paint:
-the paint is its own class (`road_marking`, 6) here because the Omniverse export keeps `PaintWhite` labelled; the export
-does not split the crosswalk bars into class 7. The image is flat colour by design — it is an id plane, not a shaded
-render.*
+*A semantic capture from the 2026-12-05 showcase run (`valdrada_omni/showcase.py`, view 3 "25 m oblique", frame 30,
+Omniverse Kit), coloured with the class table's RGB values: road purple, sidewalk magenta, building grey, vegetation
+olive, sky blue, vehicles dark navy, pedestrians red. The white lane paint and crosswalk bars are all `road_marking`
+(6), because the export labels `PaintWhite` as one class.*
 
-## General features
-
-### The plane
+## The plane
 
 | Property | Value |
 |---|---|
-| Format | `class_u8`: one uint8 per pixel |
-| Values | `0` unlabelled, `1` sky, `2–36` the table's classes |
-| Layout | Row-major, top to bottom; the capture's `width × height` |
-| Python type | `SemanticSegmentationImage`; `to_numpy()` returns `(H, W) uint8` |
-| Colour | A palette applied for people; ids are the identity |
-| Table | 37 rows, 18 of them `isthing`, Cityscapes-compatible where a class is shared |
-| Event fields | `frame`, `timestamp`, `transform`, `width`, `height`, `fov`; `classes` is filled on the first `listen()` |
+| Format | `class_u8`: one uint8 per pixel, row-major, top row first, `width × height` of the capture |
+| Values | `0` unlabelled, `1` sky, `2`–`36` the other classes of the table |
+| Python type | `SemanticSegmentationImage`; `to_numpy()` returns an `(H, W)` uint8 array |
+| Event fields | `frame`, `timestamp`, `transform`, `width`, `height`, `fov`, `classes` |
+| `classes` | the table `world.get_semantic_classes()` returns; the first `listen()` of a semantic camera fills it in |
+| `colorize(classes=None)` | RGB bytes: each id replaced by its `rgb` from the table |
+| `save_to_disk(path, colorize=True)` | an RGB PNG; with `colorize=False` an 8-bit grey PNG of the raw ids |
 
-`SemanticSegmentationImage.classes` is populated from `World.get_semantic_classes()` on the first `listen()` of a
-semantic camera if the class attribute is still empty. `colorize(classes=None)` maps each id to its RGB with a
-256-entry lookup per channel; `save_to_disk(path, colorize=False)` writes the raw ids as an 8-bit grey PNG.
-
-### The 37 classes
-
-Ids and names, grouped by the table's own `isthing` flag. The colour swatches are in the legend below; the canonical
-RGB values and each class's owner are in [Semantic classes](/reference/semantic-classes).
+The table has 37 rows and is stored in `tools/usd/omniverse/semantic_classes.json`. The core reads that file and returns it
+in its reply to the renderer's `render.hello` and to your script through `map.get_semantic_classes`, so all three use the
+same ids. Each row is `{id, name, rgb, isthing}`; 18 rows have `isthing` true. Only a class with `isthing` true can get instance ids
+([Instance segmentation](/features/instance-segmentation-and-labels)). The RGB values are in
+[Semantic classes](/reference/semantic-classes).
 
 | Group | Ids and names |
 |---|---|
 | Unlabelled and sky | `0 unlabeled`, `1 sky` |
-| Ground and surface stuff | `3 road`, `4 sidewalk`, `5 curb`, `6 road_marking`, `7 crosswalk`, `8 lane_marking_yellow`, `9 bike_lane`, `10 bus_lane`, `11 gutter`, `12 detectable_warning`, `13 plaza`, `14 footpath`, `15 terrain`, `16 grass`, `18 water`, `35 bridge`, `36 rail_track` |
-| Things | `2 building`, `17 vegetation`, `19 car`, `20 bus`, `21 truck`, `22 bicycle`, `23 pedestrian`, `24 traffic_signal`, `25 pedestrian_signal`, `26 street_sign`, `27 street_light`, `28 hydrant`, `29 street_furniture`, `30 bus_shelter`, `31 subway_entrance`, `32 scaffold`, `33 building_appurtenance`, `34 roof_structure` |
+| Ground and surface (`isthing` false) | `3 road`, `4 sidewalk`, `5 curb`, `6 road_marking`, `7 crosswalk`, `8 lane_marking_yellow`, `9 bike_lane`, `10 bus_lane`, `11 gutter`, `12 detectable_warning`, `13 plaza`, `14 footpath`, `15 terrain`, `16 grass`, `18 water`, `35 bridge`, `36 rail_track` |
+| Things (`isthing` true) | `2 building`, `17 vegetation`, `19 car`, `20 bus`, `21 truck`, `22 bicycle`, `23 pedestrian`, `24 traffic_signal`, `25 pedestrian_signal`, `26 street_sign`, `27 street_light`, `28 hydrant`, `29 street_furniture`, `30 bus_shelter`, `31 subway_entrance`, `32 scaffold`, `33 building_appurtenance`, `34 roof_structure` |
 
-`isthing` is the table's flag, not a judgement about the scene: `building` and `vegetation` are things in this table, so
-the reference instance pass gives them ids and label rows; `road`, `sidewalk`, `terrain` and the other stuff classes do
-not. A renderer may still serve fewer things than the flag allows — Omniverse serves instance ids only for its actor
-pools. A thing's pixels carry a class on the semantic plane and, where the renderer assigns one, a code on the instance
-plane; a stuff class has no instance code.
+## Where each class comes from
 
-![The 37-class colour legend](/img/feat/semantic-segmentation-legend.png)
+A pixel's class is written by one of three steps, in this order. A later step never overwrites a non-zero class.
 
-*The legend generated from `sim/perception/segRender.js` `CLASS_ROWS`, the single source of truth the core
-parses for `map.get_semantic_classes` and the Omniverse export reads from `semantic_classes.json`. Read the id and name,
-not the swatch alone: 19 car, 20 bus and 21 truck are three very dark navies, and 13 plaza and 32 scaffold are close
-tans. The `thing` / `stuff` line under each name is the `isthing` flag that decides whether the class can own an
-instance id.*
+```mermaid
+flowchart LR
+  A["1. Kit semantic annotator<br/>reads the labels on the stage<br/>and on the actor pools"] --> B["2. sky rule<br/>class_plane() in capture.py"]
+  B --> C["3. core ground fill<br/>groundClasses() in render.mjs"]
+```
 
-![Renderer labels, the core ground fill and the client](/diagrams/feat-semantic-segmentation.svg)
+1. **Labels on the scene.** `tools/usd/label_semantics.py` writes a class name onto the prims of every tile layer in
+   `out/usd` (Omniverse `SemanticsAPI`, `semanticType = "class"`). The vehicle and walker prims the renderer creates
+   for the core's actors get the class of their kind (`car`, `bus`, `truck`, `pedestrian`) when the pool is built
+   (`pools.py`, `walker_pool.py`). Kit's semantic annotator reads both in one pass and `class_plane()` in `capture.py`
+   turns each label name into the table's id.
+2. **The sky rule.** `class_plane()` sets a class-0 pixel to `1` when its depth is at least `0.999 × depth_max`
+   (`depth_max` is `min(far, 1000 m)`).
+3. **The core's ground fill.** For class-0 pixels that are not sky, `groundClasses()` in `core/api/render.mjs` looks up
+   the surface under the pixel in the simulation's tiles.
 
-*The three writers of a semantic pixel: the renderer labels what it drew, the core fills only class-0 pixels that lie
-on the simulation's ground, and the client reads ids or applies the palette. The fill never overwrites a renderer's
-label, which is why an Omniverse capture can contain curb and paint classes the Unreal fill cannot produce.*
+What the export labels (from `tools/usd/label_semantics.py`):
 
-### Who assigns a class
+| Prim in the tile layer | Class |
+|---|---|
+| `Buildings/B####`, `B####_Store`, `Roof_*` | `building` |
+| `Roads/R####`, `Ground/Asphalt` | `road` |
+| `Ground/Sidewalk`, `Ground/Curb` | `sidewalk`, `curb` |
+| `Ground/PaintWhite`, `Ground/PaintYellow` | `road_marking`, `lane_marking_yellow` |
+| `Ground/Grass`, `Ground/Terrain` | `grass`, `terrain` |
+| `RoofClutter/I_*` | `roof_structure` |
+| `Trees/*` | `vegetation` |
+| `Furniture/<kind>` | by kind: signal mast `traffic_signal`, pedestrian signal head `pedestrian_signal`, street sign and sign pole `street_sign`, lamp `street_light`, hydrant `hydrant`, bus shelter and food cart `bus_shelter`, subway entrance `subway_entrance`, scaffold and viaduct pier `scaffold`, awning, stoop, fire escape and standpipe `building_appurtenance`, everything else `street_furniture` |
+| `Far/Walls`, `Far/Roofs`, `Far/Terrain`, `Far/Water` | `building`, `building`, `terrain`, `water` |
 
-Three passes can write the plane, in this order:
+No labeller writes `crosswalk`, `bike_lane`, `detectable_warning`, `bridge`, `rail_track` or `bicycle` on this branch,
+so those ids do not occur in a capture. Trains are drawn without a class, so they read 0.
 
-1. **The renderer's labelling pass.** The browser page, Unreal and Omniverse each write a class for the geometry they
-   labelled. What they label differs: the browser labels every drawn thing and its own ground; Unreal labels components
-   through a stencil and leaves whole ground meshes unlabelled; Omniverse labels semantic prims and releases some of
-   them at load.
-2. **The core's ground fill.** When a renderer opts in (`ground_classes: "core"` or the default for `unreal` and
-   `omniverse`), the core reads pixels whose class is still 0, unprojects each through the frame's depth, asks the
-   streamer for the surface at that point, and writes the surface's class if the point is within 0.3 m of the surface.
-   It never overwrites a renderer's non-zero class. The browser page is not a renderer client and labels its own ground
-   in-process, so this pass does not run for it.
-3. **Nothing else.** A pixel that neither pass labels stays 0. The client receives 0; it is not an error code and it is
-   not "background" in a single sense.
+## The ground fill
 
-The ground fill's surface mapping is `asphalt → 3 road`, `sidewalk → 4`, `busred → 10 bus_lane`, `gutter → 11`,
-`brick`/`plaza → 13`, `path`/`gravel → 14 footpath`, `grass`/`grassU → 16`, measured terrain → `15`. Sky is not ground:
-the fill skips a pixel at or beyond `0.999 × depth_max`, which is why the depth plane must be present and current for a
-semantic capture that uses the fill.
+By default the renderer removes its own labels from `Asphalt`, `Sidewalk`, `Grass`, `Terrain` and the `Roads/R*` prims
+when the stage opens (`release_ground_labels()` in `valdrada_omni/scene.py`, written to the session layer; the files
+on disk are unchanged). Those pixels arrive as 0, and the core classifies them:
 
-### What 0 and 1 mean
+1. When a semantic camera is captured, the core adds `depth` to the request if it is not already there, and drops it
+   from the reply afterwards.
+2. For each pixel with class 0 and `0 < depth < 0.999 × depth_max`, the core builds the pixel's ray from the camera
+   pose, field of view and aspect, and multiplies it by the depth to get a point in the world.
+3. It asks the streamer for the ground surface at that point's `x, z`: a surface kind and a height.
+4. If the point is within 0.3 m of the surface height, the pixel gets the class of the kind. The core also compares four
+   neighbours 0.5 m away so that a kerb step takes the kind whose surface the point lies on, and it asks the tile on the
+   other side when the point is within 8 m of a tile edge and its own tile has no answer.
+5. Where no surface matches, a point within 0.3 m of the measured terrain height gets `terrain` (15).
+6. The core stores the answers on a 5 cm grid (at most 262,144 cells, cleared when tiles load or unload) and reuses a
+   cell only where its own and its neighbours' kinds agree. Pixels near a kind boundary are looked up exactly.
 
-| Value | Meaning | How it arises |
-|---|---|---|
-| `0 unlabeled` | The pixel has no class from any pass | The renderer did not label it and the ground fill had no answer; or the renderer deliberately released the label; or the geometry is a roof, ledge or prop that is not on the simulation's ground |
-| `1 sky` | Browser: the sky/background is labelled; Unreal and Omniverse: class 0 **and** depth at least `0.999 × depth_max` |
+| Surface kind in the tile | Class |
+|---|---|
+| `asphalt` | `3 road` |
+| `sidewalk` | `4 sidewalk` |
+| `busred` | `10 bus_lane` |
+| `gutter` | `11 gutter` |
+| `brick`, `plaza` | `13 plaza` |
+| `path`, `gravel` | `14 footpath` |
+| `grass`, `grassU` | `16 grass` |
+| measured terrain | `15 terrain` |
 
-Class 0 is therefore ambiguous. A roof pixel, a released `roof_structure` instance, a tree canopy above the ground and a
-genuinely unlabelled wall all read 0. Do not treat 0 as a single semantic class in a dataset without checking the
-backend and the capture's history.
+A pixel farther than 0.3 m from the surface (a roof, a ledge, a prop) keeps class 0. The reply's `timing` carries
+`ground_ms` and `ground_px`, the time and the number of pixels written. `curb`, the paint classes and everything above
+the ground keep the renderer's labels, because the fill only touches class 0.
 
-## Notable options
+## What 0 and 1 mean
 
-### Read a class histogram
+| Value | Cause |
+|---|---|
+| `0` | No label on the prim, or the label was released to fit the uid table (`roof_structure`), or the pixel is a roof, ledge or prop that is not on the simulation's ground, or a train |
+| `1` | Class 0 and depth at least `0.999 × depth_max` |
+
+Rooftop AC and vent clutter (`roof_structure`, released at load), unlabelled props and trains all read 0, so 0 is not one
+class. Count it separately in a dataset.
+
+## Read a class histogram
 
 ```python
 import numpy as np
@@ -124,135 +144,65 @@ for row in sem.classes:
         print(row["id"], row["name"], f"{100.0 * n / ids.size:.2f}%")
 ```
 
-The showcase run records the same histogram for each view. In view 3 it reports road 29.85 %, building 24.16 %,
-sidewalk 18.51 %, road_marking 11.12 %, vegetation 6.92 %, gutter 3.48 %, footpath 3.03 %, then vehicles and furniture
-in fractions of a percent. Those shares are a property of the pose and the renderer's class set, not a fixed scene
-budget.
+For showcase view 3 (`out/showcase/manifest.json`, 2026-12-05) the run recorded road 29.85 %, building 24.16 %,
+sidewalk 18.51 %, road_marking 11.12 %, vegetation 6.92 %, gutter 3.48 %, footpath 3.03 %, and vehicles and furniture
+below 1 % each. The shares depend on the camera pose.
 
-### Choose who labels the ground
+## Choose who labels the ground
 
-Omniverse releases `Asphalt`, `Sidewalk`, `Grass`, `Terrain` and `Roads/R*` in the session layer by default and lets the
-core fill them. To keep the renderer's own ground labels instead:
+By default the renderer releases the ground labels and the core fills them; two switches turn that off. The switches,
+their environment variables and the `render.hello` values are in [Ground classes](/features/ground-classes#choosing-the-source).
 
-```bash
-kit_host.py --renderer-ground-labels        # or VALDADA_RENDERER_GROUND_LABELS=1
-```
+## Check the labels visually
 
-The hello then sends `ground_classes: "renderer"` and the core adds no depth and runs no fill. To disable the core fill
-globally, set `VALDRADA_GROUND_CLASSES=0`; renderers that fill themselves are unaffected. The trade-off is the feature of
-[Ground classes](/features/ground-classes): the fill produces finer surface kinds (gutter, bus lane, plaza, footpath)
-but infers them from the simulation surface, while the renderer's own labels know the material it drew.
-
-### Use the debug overlay
-
-The browser perception pass can bake an RGB + class tint overlay (`overlay_*.png` in the showcase). It is a reading aid,
-not a sensor output: the tinted image has lost the ids. Keep the semantic plane when the ids matter.
+`showcase.py` writes `overlay_N.png`, a 50 % blend of the RGB frame and the coloured class plane. It shows whether a
+label sits on the right geometry. The blend has lost the ids, so keep the semantic plane for data.
 
 ![The class overlay of the same capture](/img/feat/semantic-segmentation-overlay.jpg)
 
-*The showcase run's debug overlay for view 3, frame 30. The RGB texture is visible under the class tint: look at the
-crosswalk stripes and the tree canopies to see how the tint follows the geometry. This is the fastest way to spot a
-misaligned or missing label; it is not a substitute for the id plane.*
-
-## Other ways to reach the same feature
-
-- **Python API:** `sensor.camera.semantic_segmentation`; `SemanticSegmentationImage.to_numpy()`,
-  `colorize()`, `save_to_disk(colorize=False)`, `World.get_semantic_classes()`. The full table is
-  [Python API: Sensors](/reference/python-api/sensors).
-- **Render protocol:** request `semantic`; the result plane is `class_u8`. A renderer declares its ground ownership
-  with `ground_classes` in `render.hello` (`"core"`, `"renderer"`, `true` or `false`). The core's fill reads the
-  capture's `depth` and `depth_max` and reports `ground_ms` and `ground_px` in the timing. See
-  [Render protocol](/reference/render-protocol).
-- **Command line / environment:** `--renderer-ground-labels` or `VALDADA_RENDERER_GROUND_LABELS=1` keeps the
-  renderer's ground labels; `VALDRADA_GROUND_CLASSES=0` disables the core fill. There is no flag to select a class set:
-  the 37 rows are the contract. See [CLI and environment](/reference/cli-and-env).
+*`overlay_3.png` of the same run (view 3, frame 30). The tint follows the crosswalk stripes and the tree canopies.*
 
 ## Debugging
 
-| Symptom | What to read | Likely cause |
+| Symptom | Where to look | Cause |
 |---|---|---|
-| The plane is all 0 | the renderer's log, the hello's `outputs`, `ground_ms`/`ground_px` | The renderer did not label; the semantic uid table overflowed; or the fill had no depth / no ground answer |
-| The capture is empty, not just unlabelled | renderer log for the semantic uid error | The stage exceeded the 65,533-uid table and the annotator produced no data at all; see [Fix empty semantic captures](/how-to/fix-empty-semantic-captures) |
-| Large black patches | the backend's class set | `roof_structure` released on Omniverse; unlabelled ground on Unreal; a prop off the ground |
-| Ground classes are missing or coarse | `ground_ms`/`ground_px`, the streamer's load state | Fill disabled, depth missing, or the camera is far from the loaded tiles; see [Ground classes](/features/ground-classes) |
-| Sky share differs from another backend | `depth_max` and the sky rule | Both live renderers use class 0 + depth ≥ 0.999 × `depth_max`; the values differ when a camera's `far` is below 1000 m |
-| A class id is outside the table | `classes` on the sensor, `map.get_semantic_classes()` | A stale or foreign class table; the client did not receive the hello's table |
+| The plane is all 0 | renderer log; `ground_ms` / `ground_px` in the timing | the renderer wrote no labels, or the uid table overflowed |
+| The capture is empty, not just unlabelled | renderer log: `number of semantics is greater than the maximum number of uids` | the stage needs more than 65,533 semantic uids and Kit returns no annotator data; see [Fix empty semantic captures](/how-to/fix-empty-semantic-captures) |
+| Black patches on roofs | renderer log: `semantic: releasing roof_structure labels` | `roof_structure` was released at load |
+| No `gutter`, `bus_lane`, `plaza` or `footpath` | `ground_px`; whether `--renderer-ground-labels` or `VALDRADA_GROUND_CLASSES=0` is set | the fill did not run, had no depth, or the camera is beyond the loaded tiles |
+| A class id outside the table | `classes` on the image | the table was not received; call `world.get_semantic_classes()` |
 
-The core log's `semantic: releasing <class> labels (...)` line is the direct evidence for a released class. The
-`ground: released ...` line names the ground prims the core will fill. Both are per run, not per tick.
+The renderer log line `semantic: releasing <class> labels (...)` appears once per run for each class released to fit the
+uid table.
 
-## Limits and availability
+## Limits
 
-- **37 classes, 18 things.** No user-defined classes, no per-run remapping. The table is the contract.
-- **One class per pixel.** No probability, no top-k, no logits. Compose your own uncertainty from depth and instance
-  geometry if you need it.
-- **Semantic ids are uint8.** A renderer that writes an id outside 0–255 is outside the protocol.
-- **Omniverse's uid budget.** The 24-tile stage exceeds the 65,533-uid semantic table; `roof_structure` is released and
-  its pixels are 0. A larger stage can lose more classes, or lose the annotator entirely.
-- **Omniverse coverage is the static block by default.** Classes outside the 24 tiles are not in the default stage; a camera
-  that leaves the block sees no near geometry. With the opt-in `--stream` the whole city is covered, with class labels only
-  on static scenery (no per-building instance ids; building identity comes through the metadata API).
-- **Omniverse capture size.** A semantic camera may ask for up to 8192 per axis. A side above 4096 is rendered as tiles
-  of at most 4096 and stitched, with the labels rebuilt from the stitched instance plane, so a vehicle crossing a tile
-  border is one row. This is host-tested and was run on Kit: 8192 × 8192 semantic agrees with a direct 2048² capture of the same view on 99.993 % of pixels (cold start, quiet GPU, `check_outputs_parity.py` 97/97, `--aa off`).
+- The table is fixed at 37 classes, 18 of them things. There is no per-run remapping and no per-pixel probability.
+- The semantic annotator allocates uids in a uint16 space, 65,533 ids (`SEMANTIC_UID_LIMIT = 0xFFFD`), and the renderer
+  keeps 4,096 in reserve for actors. The default 24-tile stage does not fit, so `fit_semantic_budget()` removes the
+  labels of the class with the most instances first: on this stage `roof_structure` (90,406 uids: 90,092 instances in 314
+  prims, of the stage's 137,774; `uid_census.md`), which then reads 0. A larger stage releases more classes, or loses the annotator.
+- A semantic camera may ask for up to 8192 pixels per side. The renderer draws a side above 4096 as tiles of at most
+  4096 and stitches them. In the recorded run, 8192 × 8192 semantic agreed with a direct 2048² capture of the same view
+  on 99.993 % of pixels (`check_outputs_parity.py`, 97 of 97 checks, `--aa off`).
+- The default stage is the 24-tile block. A camera that leaves it sees no near geometry. With `--stream` the renderer
+  loads tiles around each camera; static scenery has class labels only ([World and coverage](/features/world-and-coverage)).
 
-### The per-backend class sets
-
-| Class or group | Omniverse Kit |
-|---|---|
-| `road`, `sidewalk`, `terrain`, `grass` | core fill (released at load) |
-| `gutter`, `bus_lane`, `plaza`, `footpath` | core fill from surface kind |
-| `curb` (5) | yes (`Curb` kept) |
-| `road_marking` (6) | yes (`PaintWhite` kept) |
-| `lane_marking_yellow` (8) | yes (`PaintYellow` kept) |
-| `crosswalk` (7) | no (`PaintWhite` maps to `road_marking`) |
-| `roof_structure` (34) | released: pixels arrive as 0 |
-| Sky (1) | class 0 + depth ≥ 0.999 × `depth_max` |
-| Other things (vehicles, pedestrians, furniture) | actor-pool roots only; trains are not instances |
-
-The sets are not identical, so a histogram is comparable only within one backend and one class-ownership setting.
-Omniverse is the one that can hand ground labelling back with `--renderer-ground-labels`; Unreal always takes the core
-fill; the browser always labels its own ground.
-
-::: warning Do not compare histograms across backends
-The same pose on Unreal and Omniverse can differ by several percent in `road` or `sidewalk` share because one fill is
-inferred from the surface and the other keeps the export's labels; the sky rules use different `depth_max`. A model
-trained on one backend's histograms needs the same backend at inference.
-:::
-
-::: warning Class 0 is not "background"
-It can mean unlabelled geometry, a released class, a roof or a prop off the simulation's ground. Count it, inspect the
-backend, and do not map it to a background class without a rule.
-:::
-
-::: warning A released class is silent
-Omniverse releases `roof_structure` to fit the uid table; there is no per-pixel error. The only evidence is the
-renderer log line and the class histogram. If a rooftop dataset matters, check the log before trusting class 34.
-:::
-
-### Default conditions
-
-| Setting | Default | Notes |
+| Setting | Default | Where |
 |---|---|---|
-| Plane format | `class_u8` | one uint8 per pixel |
-| Class table | 37 rows, 18 things | `sim/perception/segRender.js` `CLASS_ROWS` |
-| `0` | unlabelled | no pass wrote a class |
-| `1` | sky | backend-specific rule |
-| Ground fill | on for `unreal` and `omniverse` | a renderer can opt out with `ground_classes`; the browser labels its own ground |
-| Ground tolerance | 0.3 m | a pixel farther from the surface keeps class 0 |
-| Fill input | the capture's `depth` and `depth_max` | the core adds depth to a semantic capture and drops it again |
-| Fill cache | 5 cm lattice | `GROUND_CACHE_MAX = 262,144` entries |
-| `VALDRADA_GROUND_CLASSES` | on | `0` disables the core fill |
-| Omniverse semantic uid table | 65,533 | `roof_structure` released on the 24-tile stage |
-| Omniverse ground labels | released | `--renderer-ground-labels` opts out |
+| Plane format | `class_u8` | `render.result` |
+| Sky rule | class 0 and depth ≥ 0.999 × `depth_max` | `capture.py` `SKY_FRACTION` |
+| `depth_max` | `min(far, 1000 m)` | `capture.py` `DEPTH_MAX_M` |
+| Semantic uid table | 65,533, reserve 4,096 | `scene.py` |
+
+Ground fill defaults (on, 0.3 m tolerance, 5 cm cache): [Ground classes](/features/ground-classes).
 
 ## Related
 
-- [How to decode segmentation planes](/how-to/decode-segmentation) — colour and raw-id output.
-- [How to fix empty semantic captures](/how-to/fix-empty-semantic-captures) — the uid overflow.
-- [How to choose where ground classes come from](/how-to/choose-ground-class-source) — the ownership choice.
-- [Semantic classes](/reference/semantic-classes) — the full RGB/isthing table and each class's owner.
-- [Ground classes](/features/ground-classes) — the fill and its limits.
-- [Instance segmentation and object labels](/features/instance-segmentation-and-labels) — the other plane.
-- [Explanation: ground truth](/explanation/ground-truth) — why labels are simulation state.
-- [Explanation: OpenUSD and labels](/explanation/openusd-and-labels) — how the export carries classes.
+- [How to decode segmentation planes](/how-to/decode-segmentation): colour and raw-id output.
+- [How to fix empty semantic captures](/how-to/fix-empty-semantic-captures): the uid overflow.
+- [How to choose where ground classes come from](/how-to/choose-ground-class-source): the ground-label setting.
+- [Semantic classes](/reference/semantic-classes): the full table with RGB values.
+- [Ground classes](/features/ground-classes): the fill and its limits.
+- [Instance segmentation and object labels](/features/instance-segmentation-and-labels): the instance plane.
+- [Explanation: OpenUSD and labels](/explanation/openusd-and-labels): how the export carries classes.

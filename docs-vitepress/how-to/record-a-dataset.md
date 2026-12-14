@@ -5,76 +5,78 @@ kind: how-to
 
 # How to record a dataset
 
-Goal: a folder of synchronized frames — RGB, semantic, depth and boxes — with one file per plane per frame and an
-index that joins them, recorded at a fixed cadence while the traffic keeps moving.
+Goal: a folder with one RGB, one semantic, one depth and one label file per recorded frame, all named by the same frame number, plus an index. The ready-made script is `PythonAPI/examples/tutorials/record_dataset.py`; this page runs it, then shows the loop it is built on.
 
-![A 5 by 4 contact sheet of 20 recorded chase-camera frames, each labelled with its server frame number](/img/howto/record-contact-sheet.jpg)
-
-*`tutorial_drive_record.py` wrote these 20 RGB frames to `out/tutorial-drive-record/rgb`, one capture every 0.5 s of
-simulation. This is an Omniverse run with a chase camera 6.5 m behind and 3 m above the taxi. Look at the frame
-numbers: they run 3, 13, 23 … 193, not 0–19. That number is the join key, and the same number names the semantic file in
-the next folder. The recipe's own default cadence is 1.0 s, so a run of your own will step differently.*
-
-## 1. Start the server for data collection
-
-Use the procedural pedestrian body. The photoreal walkers contain MetaHuman-derived components whose licence forbids
-datasets and model training or testing.
-
-```bash
-node tools/core/serve.mjs --port 2000 --res 1280x720 --pedestrians procedural
-tools/usd/omniverse/run_omniverse.py --attach --port 2000    # attach the renderer to that core
+```mermaid
+sequenceDiagram
+  participant S as your script
+  participant C as core
+  participant R as renderer
+  S->>C: world.tick()
+  C->>C: advance 0.05 s, find the cameras due this step
+  C->>R: render.capture, one per camera group
+  R-->>C: rgb, semantic, instance, depth planes and labels
+  C-->>S: one sensor event per camera, then the tick reply with the frame number
+  S->>S: write every file as frame number .png
 ```
 
-## 2. Fix the rig and the cadence
+Cameras with the same parent, the same offset, the same `fov` and the same image size form one group and share one `render.capture` (`runSensors` in `sim/api/bridge.js`). A camera with its own pose costs an extra capture per tick. A camera whose `sensor_tick` is not yet elapsed is not in the step, so its queue stays empty.
 
-Put every camera at one pose with one field of view and one image size. They then share one capture per tick, and
-the planes register pixel for pixel. Record once per simulated second while the world still steps at 0.05 s:
+![Four planes of one recorded frame, RGB, semantic palette, instance codes and depth, all named 000114](/img/howto/record-frame-planes.jpg)
 
-- `EVERY = 20` steps between recorded frames;
-- `sensor_tick = EVERY * 0.05 = 1.0` s on every camera;
-- a step where the rig is not due delivers nothing, so skip it without consuming a frame.
+*One frame as four files with the same name `000114`, from a `record_dataset.py` run. The white box truck is white in RGB, navy in the semantic plane, one flat colour in the instance plane and a grey silhouette in depth. If the truck is in a different place in two planes, the files were taken from different frames. The frame numbers of one run do not start at 0 and step by `--every` ticks; the recorded frame number is what ties the files of one frame together.*
 
-The clock and the delivery rule are in [Ticks and time](/explanation/tick-and-time).
+## Prerequisites
 
-## 3. Run the complete example first
+- Core and renderer running on one port, as in [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer). For a dataset, start the core with `--pedestrians procedural`, and the renderer with `--amodal-cuboid` (flags after `--` go to `kit_host.py`):
+
+  ```bash
+  node tools/core/serve.mjs --port 2000 --res 1280x720 --pedestrians procedural
+  python3 tools/usd/omniverse/run_omniverse.py --attach --port 2000 -- --amodal-cuboid
+  ```
+
+  Without `--amodal-cuboid` the renderer announces `amodal: false`, and the label JSON has no `amodal_bbox` and no `occlusion`.
+- `--res` is the image size every camera gets unless it sets `image_size_x` and `image_size_y`.
+- `--pedestrians procedural` sends no CARLA walker table: the library has one walker blueprint, `walker.pedestrian.procedural`, and the renderer draws one of the 49 Rocketbox bodies (MIT licence) per walker (`tools/usd/omniverse/valdrada_omni/walker_pool.py`). The default `photoreal` sends one blueprint id per CARLA variant (`walker.pedestrian.0000`, ...) and the renderer substitutes a Rocketbox body for each; `procedural` keeps the CARLA variant names out of your labels. The licence position of the CARLA pedestrian assets is in [Licensing](/data/licensing#metahuman-notice).
+- `numpy` for depth `.png` and `.npy` files and for the contact sheet.
+
+## 1. Run the example
 
 ```bash
 python PythonAPI/examples/tutorials/record_dataset.py --frames 24 --every 20
 ```
 
-It spawns autopilot vehicles and walking pedestrians around W 120th St and Amsterdam Ave, warms up for 6 s, records
-the rig once per second, writes a COCO file for the road users and builds a contact sheet. It needs `numpy` and a
-renderer that serves labels.
+Options: `--host`, `--port 2000`, `--frames 24`, `--every 20` (simulation steps between recorded frames), `--vehicles 20`, `--walkers 40`, `--warmup 6.0` (seconds), `--seed 3`, `--out _out/record_dataset`.
 
-```text
-_out/record_dataset/
-  rgb/<frame>.png            8-bit RGB
-  semantic/<frame>.png       class palette
-  instance/<frame>.png       24-bit instance codes
-  instance/<frame>.json      that frame's labels: boxes, occlusion, 3D poses, actor ids
-  depth/<frame>.png          16-bit millimetres
-  annotations_coco.json      one COCO detection file
-  contact_sheet.png          quarter-size frames with their boxes
-```
+The script does this, in order:
 
-Every file is named by the server's frame number, not by `0..N-1`; that number is the join key.
+1. Sets synchronous mode with `fixed_delta_seconds=0.05`.
+2. Moves the spectator to W 120th St and Amsterdam Ave and calls `world.wait_until_loaded()`.
+3. Spawns up to 20 autopilot vehicles on spawn points within 120 m of the junction, and 40 walkers with AI controllers that walk between the junction's corners.
+4. Ticks for the warm-up (6 s, 120 ticks) so the traffic spreads out.
+5. Spawns four cameras at one pose, 24 m south-west of the junction centre and 8 m up, pitched down 12 degrees, `fov` 70, `sensor_tick = every * 0.05`: `rgb`, `semantic_segmentation`, `instance_segmentation` (with `amodal=8`) and `depth`.
+6. Ticks until it has the requested number of frames. On a step where no image arrived it continues; on a step where all four arrived it writes the files, one COCO entry, and a thumbnail.
+7. Writes `annotations_coco.json` and `contact_sheet.png`, destroys its actors and restores the original world settings.
 
-![The dataset tree on the left and the cadence rule on the right: every plane under one frame number, every twentieth 0.05 s step recorded](/diagrams/howto-record-tree.svg)
+Output, with `<frame>` the six-digit server frame number:
 
-*The folder is the dataset. The cadence is the other half of the contract: `EVERY = 20`, `sensor_tick = 1.0`, and a
-step where the rig is not due writes nothing. A run of your own also writes `frames.jsonl` and `manifest.json`.*
+| Path | Content |
+|---|---|
+| `rgb/<frame>.png` | 8-bit RGB |
+| `semantic/<frame>.png` | class ids drawn in the class palette |
+| `instance/<frame>.png` | 24-bit instance codes in the RGB channels |
+| `instance/<frame>.json` | that frame's labels: box, class, `actor_id`, world pose, and with `--amodal-cuboid` the amodal box and occlusion |
+| `depth/<frame>.png` | 16-bit PNG, millimetres, clipped at 65.535 m |
+| `annotations_coco.json` | one COCO detection file of the cars, buses, trucks, bicycles and pedestrians with at least 100 visible pixels |
+| `contact_sheet.png` | quarter-size frames with their boxes drawn |
 
-![Four synchronized planes of one recorded M2 frame: RGB, semantic palette, instance codes and depth, all named 000114](/img/howto/record-frame-planes.jpg)
+Each recorded frame prints `frame <n>: <k> road users, <j> of them spawned here`, and the last line gives the frame, box and per-class counts.
 
-*A real recorded frame from the M2 `record_dataset` run. The four panels are the same frame number and the same camera;
-what changes is the plane. Look at the white box truck: it is a white shape in RGB, a navy truck in the semantic plane,
-a cyan blob in the instance plane and a mid-grey silhouette in depth. That is how you check that the four files belong
-together before training on them.*
+Each `contact_sheet.png` tile is a quarter-size RGB frame with the road-user boxes drawn on it, 4 tiles per row.
 
-## 4. Write your own loop
+## 2. Write your own loop
 
-Start from the setup in [How to capture RGB, semantic and depth](/how-to/capture-rgb-semantic-depth): a `world`, a
-`lib`, and a `pose`. Add the fourth camera and one queue per output.
+Cameras with the same pose and `fov` share one capture, and `sensor_tick = EVERY * DT` makes them fire once per `EVERY` steps. The setup (`world`, `lib`, `pose`) is the one in [Capture RGB, semantic and depth](/how-to/capture-rgb-semantic-depth).
 
 ```python
 import json
@@ -92,14 +94,14 @@ for kind in KINDS:
     bp.set_attribute("fov", 70)
     bp.set_attribute("sensor_tick", EVERY * DT)
     if kind == "bounding_boxes":
-        bp.set_attribute("amodal", 8)
-        bp.set_attribute("min_pixels", 40)
+        bp.set_attribute("amodal", 8)       # amodal box for the 8 largest rows; needs --amodal-cuboid on the renderer
+        bp.set_attribute("min_pixels", 40)  # drop objects smaller than 40 visible pixels
     cam = world.spawn_actor(bp, pose)
     cam.listen(lambda data, k=kind: queues[k].put(data))
     cameras.append(cam)
 ```
 
-Then tick and write only when the rig is due:
+Tick, and write only on steps where the cameras fired:
 
 ```python
 os.makedirs(OUT, exist_ok=True)
@@ -108,11 +110,11 @@ with open(os.path.join(OUT, "frames.jsonl"), "w", encoding="utf-8") as index:
     while written < FRAMES and step < FRAMES * EVERY * 4:
         frame = world.tick()
         step += 1
-        if queues["rgb"].empty():                  # the rig is not due on this step
+        if queues["rgb"].empty():                  # the cameras did not fire on this step
             continue
         data = {k: queues[k].get(timeout=5.0) for k in KINDS}
         if any(d.frame != frame for d in data.values()):
-            continue                               # never mix two frames
+            continue                               # skip a step whose files carry different frame numbers
         rgb, sem, depth, boxes = (data[k] for k in KINDS)
         name = f"{frame:06d}"
         rgb.save_to_disk(os.path.join(OUT, "rgb", name + ".png"))
@@ -130,9 +132,17 @@ with open(os.path.join(OUT, "frames.jsonl"), "w", encoding="utf-8") as index:
         written += 1
 ```
 
-`.npy` is the exact depth; use `.pfm` without `numpy`, or `.png` for 16-bit millimetres clipped at 65.535 m.
+`save_to_disk` creates the folders. Its formats:
 
-## 5. Write a manifest once
+| Call | File |
+|---|---|
+| `Image.save_to_disk(path)` | 8-bit RGB PNG (`alpha=True` for RGBA) |
+| `SemanticSegmentationImage.save_to_disk(path)` | class-palette PNG; `colorize=False` writes the class ids as an 8-bit grey PNG |
+| `DepthImage.save_to_disk(path)` | `.npy` (float32 metres, needs numpy), `.pfm` (float32, no numpy) or `.png` (16-bit millimetres, clipped at 65.535 m, needs numpy) |
+| `BoundingBoxes.save_to_disk(path)` | JSON with the camera, the frame and one entry per object |
+| `InstanceSegmentationImage.save_to_disk(path)` | RGB PNG of instance codes, plus a `.json` next to it unless `labels=False` |
+
+## 3. Write a manifest once
 
 ```python
 manifest = {
@@ -147,46 +157,41 @@ with open(os.path.join(OUT, "manifest.json"), "w", encoding="utf-8") as f:
     json.dump(manifest, f, indent=1)
 ```
 
-Use the frame's actual `width`, `height` and `fov` if you changed the server resolution. The class table belongs in
-the manifest: ids are data from the core and can change between releases.
+Take `width`, `height` and `fov` from the last frame, not from constants, if you changed the core's `--res`. The class table goes in the manifest because it is read from `tools/usd/omniverse/semantic_classes.json` by the core and can change between versions.
 
-## 6. Stop cleanly
+## 4. Stop
 
 ```python
 for cam in cameras:
     cam.destroy()
-world.apply_settings(original)
+world.apply_settings(original)    # original = world.get_settings() taken before apply_settings
 client.close()
 ```
 
-Put this in a `finally`. In a script that spawns actors, also restore the ambient traffic counts you changed and
-destroy your actors; both outlive the client otherwise.
+Put this in a `finally`. Destroy every actor you spawned, and restore any ambient traffic counts you changed; they stay in the core after your script exits.
 
-## Record the provenance beside the frames
+## Fields to store with the frames
 
-Three rules keep a dataset readable across renderers; the reasoning is in [Ground truth](/explanation/ground-truth).
+- Join an object across frames and cameras on `label.actor_id`. The instance id in the code image is stable only within one session.
+- The core fills ground pixels with the finer classes `gutter`, `bus_lane`, `plaza` and `footpath` from its surface query by default; the renderer's own labels lack them. Store which mode you used ([Choose where ground classes come from](/how-to/choose-ground-class-source)).
+- Store the renderer and the `--res`, `--pedestrians` and seed values you started with. [Ground truth](/explanation/ground-truth) says what each plane holds.
 
-- Join identity on `label.actor_id`, never on the renderer's session-local instance id.
-- Mark classes that came from the core's ground fill as surface inferences, and keep the renderer's own class where
-  the distinction matters.
-- Record the renderer that produced the frame and the outputs it served: ground source, instance coverage, walker set
-  and depth timing are renderer facts, not scene facts.
+## Variations
 
-## Adapt it
+| Goal | Change |
+|---|---|
+| Fewer outputs | Drop `bounding_boxes`; the three image planes stay in one group. |
+| Every step | `EVERY = 1`: one frame per 0.05 s of simulation. The label passes cost more than the image planes. |
+| A moving rig | Spawn the cameras with `attach_to=vehicle` and the same offset each, so they stay one group. See [Move a camera or attach it to an actor](/how-to/move-camera-and-attach). |
+| Another place | Move the spectator, call `world.wait_until_loaded()`, then take the pose from a junction or from `m.get_surface(here)["height"]`. |
 
-- **Fewer outputs.** Drop `bounding_boxes` and record the three image planes. On the Omniverse client that is the
-  supported set today; `instance` and boxes wait for M2.
-- **More frames per second.** Set `EVERY = 1` to record every 0.05 s step; the cost is dominated by the label passes.
-- **A moving rig.** Attach the cameras to a vehicle with one offset each and keep the offsets identical, so they stay
-  in one capture group. See [How to move a camera or attach it to an actor](/how-to/move-camera-and-attach).
-- **A different scene.** Move the spectator, call `world.wait_until_loaded()`, then choose the pose from a junction or
-  `m.get_surface(here)["height"]`.
-- **A budget.** A measured 100-frame sequence with four sensors at every step wrote 528 MB
-  (`docs/data-collection.md`); depth is a large plane. Recording every twentieth step cuts the output by roughly 20×.
+`bounding_boxes` and `instance_segmentation` run a label pass even though `bounding_boxes` has no image. `amodal` is computed from each actor's pose and its kind's dimensions, not from a second render ([How to get bounding boxes](/how-to/get-bounding-boxes#_3-read-the-amodal-box-and-occlusion)). In the S1 spike, adding the instance pass raised the readback from 4.4 to 19.5 ms ([Measurements](/reference/measurements)); that is a spike number, not a measurement of this script. Depth is the largest plane: a 1280 x 720 `.npy` is 3.7 MB (1280 x 720 x 4 bytes).
 
-::: warning Labels are not free, and not everywhere
-`bounding_boxes` and `instance_segmentation` run the label pass even though one has no image; `amodal` adds about
-5 ms per measured object. The three.js/browser server serves all five cameras; Omniverse serves `rgb`, `depth` and
-`semantic` only until M2. Check [Rendering clients and the alternatives](/explanation/rendering-clients) before
-committing to a rig.
-:::
+## If it fails
+
+| Symptom | Cause and fix |
+|---|---|
+| `needs_renderer` raised by `world.tick()` | No renderer is attached to the core, or the attached one cannot serve a camera's output. Run `python3 tools/usd/omniverse/run_omniverse.py --attach --port 2000` and wait for it to report attached. |
+| The loop ends with fewer than `FRAMES` files | `step` reached `FRAMES * EVERY * 4` without enough fired steps, for example because a mismatched `frame` skipped several. Check that all four cameras share pose, `fov` and size. |
+| `queue.Empty` after `queues["rgb"].empty()` was false | One of the other cameras did not deliver in 5 s. Look at the renderer log (`docker logs valdrada-omni-renderer`) for a failed capture. |
+| Labels are empty or missing instances | See [Fix empty semantic captures](/how-to/fix-empty-semantic-captures). |

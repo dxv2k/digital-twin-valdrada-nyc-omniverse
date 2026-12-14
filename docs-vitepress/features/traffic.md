@@ -5,81 +5,95 @@ kind: feature
 
 # Traffic
 
-::: info Unreal and browser comparisons are historical
-The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
-an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
-alternatives](/explanation/rendering-clients) explains why they were removed.
-:::
+Traffic is the cars, vans, trucks and buses that the core drives through the lane graph (`sim/sim/traffic.js`), plus the
+parked cars stored in each loaded tile. The core spawns and removes the moving ones around the spectator to keep a target
+count (default 620), you add your own with `world.spawn_actor("vehicle.*")`, and the renderer draws every vehicle from a
+52-byte row in `render.state`.
 
-Traffic is the city's ambient vehicle population: hundreds of cars, taxis, vans, trucks and buses that the core spawns
-around the spectator, drives through the lane graph, stops at signals and retires behind the camera, plus the parked
-cars that come with each loaded tile. It lives in the core's traffic model (`sim/sim/traffic.js`, imported by the
-headless core so every renderer sees the same vehicles), is configured through `world.set_ambient_traffic` and the
-vehicle blueprint library, and is drawn by each backend from the same 52-byte vehicle rows.
+```mermaid
+flowchart LR
+  S["your script<br/>set_ambient_traffic()<br/>spawn_actor(), set_autopilot()"] --> T["sim/sim/traffic.js<br/>Traffic.update(dt)"]
+  T --> R["core/tracks/recorder.mjs<br/>wheel spin, steer, brake, lamps<br/>from each car's motion"]
+  R -->|"render.state<br/>52-byte vehicle rows"| K["Omniverse renderer<br/>vehicle pools"]
+  K --> P["RGB, depth, labels"]
+  T -->|"get_ambient_traffic()<br/>get_obstacle_ahead()"| S
+```
 
 ![A spawned taxi on autopilot](/img/feat/traffic-taxi-autopilot.jpg)
 
-*`out/showcase/rgb_5.png`, the Omniverse showcase run of 2026-12-05 (60 ambient vehicles and 120 walkers, view 5,
-frame 94). The camera is 9 m behind a spawned `vehicle.taxi2` that has been driving on autopilot. Look at the taxi's lane
-position, the parked car at the left kerb and the sparse oncoming traffic: this run deliberately set 60 vehicles, not the
-620-vehicle default.*
+*`out/showcase/rgb_5.png`, Omniverse showcase run of 2026-12-05 (60 ambient vehicles and 120 walkers, view 5, frame
+94). The camera is 9 m behind a spawned `vehicle.taxi2` on autopilot, with a parked car at the left kerb. This run set
+60 vehicles instead of the default 620.*
 
-## General features
+## One step of the traffic model
 
-**Vehicle blueprints.** Every kind in the loaded fleet is a blueprint `vehicle.<kind>` with tags `vehicle` and a class
-(`car`, `truck` or `bus`) and attributes `class`, `width`, `height`, `length`, `color`, `role_name` and `capacity`.
-There are 23 kinds in the default fleet:
+On each tick `Traffic.update(dt)` runs these steps:
 
-| Group | Blueprints |
+1. If fewer ambient cars exist than the target, try up to 8 spawns (each picks up to 14 random edges).
+2. For each car, find the leader on its lane, compute the speed from the IDM following model, stop at a red signal's
+   stop bar, and yield to walkers whose path crosses the car's swept path.
+3. Move the car along its edge. At the end of the edge pick the next one: the planned turn from `route`, or a random turn
+   weighted by the road's turn weights.
+4. Remove ambient cars farther than 950 m from the spectator, and stranded (`dead`) ones farther than 260 m.
+
+After `update`, a separate module, `core/tracks/recorder.mjs`, turns each car's motion into a row: position, quaternion,
+speed, wheel spin, steer, lamp mask, kind index.
+
+API-spawned cars are not counted against the target and are never removed by it.
+
+## Spawn and despawn rules
+
+```mermaid
+flowchart LR
+  A["spectator"] --> B["240 m<br/>ambient spawns begin"]
+  B --> C["260 m<br/>stranded cars removed"]
+  C --> D["720 m<br/>ambient spawns end"]
+  D --> E["950 m<br/>every ambient car removed"]
+  F["each capture camera"] --> G["300 m<br/>vehicles sent to the renderer<br/>parked cars to 350 m"]
+```
+
+| Rule | Value | Where |
+|---|---|---|
+| Target count | 620 vehicles, 520 walkers | `CAR_TARGET`, `PED_TARGET` |
+| Spawn annulus | 240 to 720 m from the spectator | `SPAWN_R0`, `SPAWN_R1` |
+| Initial fill | first 20 s of simulated time, while under 75 % of the target: from 25 m, biased toward the camera | `traffic.js` |
+| Refill after a jump | a spectator move over 150 m opens 20 s with the target × 1.3 and spawns from 40 m | `TP34` |
+| Despawn | ambient cars at 950 m, stranded cars at 260 m | `DESPAWN_R`, `DEAD_DESPAWN` |
+| 125th Street | 30 % of spawn attempts choose a 125th Street edge | `C125_SPAWN` |
+| Moving storage slots | 1,012 across the 23 kinds (8 to 150 per kind) | `cap` in `sim/sim/fleet24.js` |
+| Actors sent to the renderer | within 300 m of each capture camera (parked cars 50 m farther) | `VALDRADA_RENDER_RADIUS` |
+
+`world.set_ambient_traffic(vehicles=..., walkers=...)` sets the targets. `None` keeps a count, `0` empties the streets.
+Lowering the target removes the surplus ambient cars at once. Raising it past the free storage slots adds no cars.
+`world.get_ambient_traffic()` returns `{vehicles, walkers, vehicles_now, walkers_now}`; `vehicles_now` counts ambient
+cars only.
+
+Parked cars are records in each loaded tile (kerb slots and lots), 320 storage slots per kind. They are chosen from a
+weighted bag by kind, never move and are not part of the 620; a tile that has not loaded has none. A stopped moving car
+differs from a parked one: it has a lane, a speed and an autopilot, and it moves on when the light changes or the road clears.
+
+## Vehicle blueprints
+
+Each kind in the loaded fleet is a blueprint `vehicle.<kind>` with tags `vehicle` and a class, and the attributes
+`class`, `width`, `height`, `length`, `color`, `role_name` and `capacity` (that kind's storage slots). The class comes
+from the kind's name (`vehClass` in `sim/api/bridge.js`): `bus` for `bus` and `minibus`, `truck` for names containing
+`van`, `truck`, `ambulance` or `sprinter`, and `car` for every other kind, including the MTA buses.
+
+| Group | Kinds |
 |---|---|
-| Cabs and cars | `taxi2` (the common yellow cab), `taxi` (the retired Crown Victoria, API-only), `lincoln`, `suv`, `charger`, `mercedes`, `mini`, `taxinv200` |
+| Cabs and cars | `taxi2` (the current yellow cab), `taxi` (older Crown Victoria, only when you spawn it), `lincoln`, `suv`, `charger`, `mercedes`, `mini`, `taxinv200` |
 | Vans and trucks | `van`, `boxtruck`, `stepvan`, `cargovan`, `boxtruck26`, `minibus` |
-| Emergency and service | `police`, `nypd`, `ambulance`, `firetruck` |
+| Emergency | `police`, `nypd`, `ambulance`, `firetruck` |
 | MTA buses | `mtaxd60`, `mtalfsa`, `mtalfsal`, `mtaxd40`, `mtalfs` |
 
-`taxi2` is the Camry-sized cab with the TLC livery and roof light. `taxi` is retained as a blueprint but has zero weight
-in the moving and parked bags, so it appears only when a script spawns it. The MTA buses have zero moving weight too:
-they are spawned by the 125th Street route rule (M60 SBS on the articulated XD60 or LFS, M101/M125/M100 locals on the XD40 and LFS), not by the general traffic bag.
+The 10 other kinds in `KIND24` in `sim/sim/fleet24.js` (`impala`, `model3`, `auditt`, `mustang`, `uspsllv`, `uspsngdv`,
+`dsny`, `schoolbus`, `foodtruck`, `icecream`) are left out of the loaded fleet (`VH36_OUT`): no blueprint, no spawns.
 
-**Autopilot.** `Vehicle.set_autopilot(True)` hands a vehicle to the simulation. It snaps to the nearest lane within
-12 m; farther away it raises `off_road`. `set_autopilot(False)` returns it to manual control at its current pose.
-A vehicle spawned but not put on autopilot stays manual and stationary until `apply_control` drives it.
+`taxi` and the MTA buses have weight 0 in the ambient spawn bag. Buses are spawned by the route rule instead: `M60` on
+`mtalfsa` or `mtaxd60`, `M101` on `mtalfsal`, `mtaxd40` or `mtalfs`, `M125` on `mtalfsal`, `mtaxd60` or `mtalfs`, and
+`M100` on `mtaxd40` or `mtalfs` (`BUS_ROUTES` in `traffic.js`). A route bus stays straight on 125th Street.
 
-**Route plans.** `set_autopilot(True, route=["straight", "left", "right"])` makes the car take each named turn at the
-next junction that offers it. A turn that is not offered is skipped with a straight-on, and the plan waits for a
-junction that has it; when the plan is exhausted the car chooses by the road's own turn weights.
-
-**Manual control.** `Vehicle.apply_control(VehicleControl(throttle, steer, brake, hand_brake, reverse))` sets throttle
-and brake in [0, 1] and steering in [−1, 1], positive to the right, up to 35° at the wheels. A vehicle with
-`role_name="hero"` (or `physics="arcade"`) uses the play mode's dynamics: steering lock falls with speed, tyre grip caps
-the yaw rate, and kerbs, buildings, street furniture, parked and moving cars and pedestrians stop it.
-
-**Ambient population.** `world.set_ambient_traffic(vehicles=..., walkers=...)` sets the target counts around the
-spectator. The defaults are 620 vehicles and 520 walkers. `None` leaves a count unchanged; `0` empties the streets for a
-controlled scenario. API-spawned actors are never counted in the target and are never removed by it.
-`get_ambient_traffic()` returns `{vehicles, walkers, vehicles_now, walkers_now}`.
-
-**Spawn and despawn ring.** Ambient cars spawn between 240 m and 720 m from the spectator, out of frame when a recording
-guard is on. For the first 20 s, while the population is under 75 % of target, cars may start as close as 25 m and the
-population may run up to 30 % over target while the leftovers drive out. A car is retired at 950 m; a dead car at 260 m.
-On 125th Street, 30 % of spawns pick a 125th Street edge, which is why the corridor fills faster than a side street.
-
-**Parked cars.** Parked vehicles are records in each loaded tile: kerbside slots and parking lots. They are drawn from a
-weighted parked bag, have 320 storage slots per kind, never move and are not part of the 620. A tile that has not
-streamed in has no parked cars, so a spawn-point or map query at the edge of the ring can look emptier than the same
-street in a settled view.
-
-**Car following and yielding.** Moving cars use an IDM following model (1.9 m/s² comfortable acceleration, 2.6 m/s²
-braking, 1.15 s headway, 2.2 m minimum gap), stop at the signal stop bar, yield to walkers on a crossing, pull out
-around a double-parked vehicle, and let route buses keep the kerb lane on 125th Street. `get_obstacle_ahead(max_distance,
-width)` returns the nearest road user in a corridor ahead of the bumper, API or ambient.
-
-**Lamps, wheels and steering.** Every vehicle row carries a lamp mask: head and tail lamps at night (when the sky's night
-factor is over 0.35), brake lamps when decelerating hard or nearly stopped, left/right blinkers when steering beyond
-0.12 rad, and a siren bit for police, NYPD, ambulance and firetruck kinds. Wheels spin with distance travelled and the
-front pair steers; an articulated bus's rear body is towed about its turntable in the simulation.
-
-### Autopilot and routes
+## Control from Python
 
 ```python
 import spatialtwin
@@ -98,122 +112,75 @@ for _ in range(200):
 print(taxi.get_transform(), taxi.get_speed())
 ```
 
+| Call | What it does |
+|---|---|
+| `set_autopilot(True)` | places the car on the nearest lane within 12 m (else the error `off_road`) and lets the traffic model drive it |
+| `set_autopilot(True, route=[...])` | at each junction takes the next named turn (`straight`, `left`, `right`) if the junction offers it; otherwise goes straight on and keeps the turn for the next junction; when the list is empty it picks by turn weights |
+| `set_autopilot(False)` | the car stops being driven and stays at its pose as a manual actor |
+| `apply_control(VehicleControl(throttle, steer, brake, hand_brake, reverse))` | throttle and brake in [0, 1], steer in [−1, 1] (full steer is 35° at the wheels) |
+| `role_name="hero"` or `physics="arcade"` at spawn | the car uses arcade dynamics and collides with kerbs, buildings, street furniture and cars |
+| `get_obstacle_ahead(max_distance, width)` | the nearest vehicle or walker in a corridor `width` wide ahead of the bumper, ambient or API: `{distance, kind, actor_id, speed}` or `None` |
+
+A vehicle you spawn stays still until you call `set_autopilot(True)` or `apply_control`.
+
 ![Traffic across the intersection](/img/feat/traffic-intersection.jpg)
 
-*`out/showcase/rgb_4.png`, showcase run 2026-12-05, view 4 ("Across the intersection", frame 42). Look at the white box
-truck, the yellow cabs and the dark SUV on the far approaches, and the empty crossing in the foreground: ambient traffic
-is sparse in this 60-vehicle run, and the signal phase happens to be holding the near approach.*
+*`out/showcase/rgb_4.png`, view 4, frame 42 of the same run: a white box truck, yellow cabs and a dark SUV on the far
+approaches. With 60 ambient vehicles the traffic is sparse, and the signal holds the near approach.*
 
-### Density and the spawn ring
+## Following, yielding, lamps
 
-The target is a population, not a per-street density. The traffic model maintains it by spawning into the annulus and
-retiring behind the camera, so a long drive keeps roughly the same number of cars around the lens while individual
-streets empty and refill. Measured on the headless core at W 120th St and Amsterdam Ave after 42 s of 0.1 s ticks:
-621 ambient vehicles and 522 walkers against the 620/520 targets. Raising the target past the sum of the per-kind pools does
-not create more cars (the 23 loaded kinds hold 1,012 moving slots); lowering it removes non-API cars immediately.
+| Behaviour | Rule |
+|---|---|
+| Following | IDM: comfortable acceleration 1.9 m/s², braking 2.6 m/s², time headway 1.15 s, minimum gap 2.2 m (`IDM` in `traffic.js`) |
+| Signals | a car stops at the stop bar of a signal that is not green ([Traffic signals](/features/traffic-signals)) |
+| Walkers | a car yields to a walker in or about to enter the corridor its body sweeps along its path |
+| Double-parked vehicles | at spawn, `van`, `cargovan`, `stepvan` and `boxtruck26` (`DPK` in `traffic.js`) go into the kerb lane with probability 0.06; on 125th Street (`DP125`) `van`, `boxtruck`, `cargovan`, `stepvan` and `boxtruck26` do so with probability 0.2 to 0.35 by kind; a third of that where the kerb lane is a red bus lane. The spawn point is at least 18 m from either end of the edge, and the vehicle stands 25 to 60 s. A car behind it changes lane from 60 m back when the next lane has room |
+| Lamp mask in each row | head and tail lamps when the night factor is above 0.35; brake lamp when the car decelerates faster than 1.4 m/s² or is nearly stopped; blinker for 1.2 s after the front wheels pass 0.12 rad of steer; siren on 18 % of `police`, `nypd`, `ambulance` and `firetruck` cars |
+| Wheels | spin follows distance travelled; the front pair steers |
+| Articulated bus | the simulation tows the rear body about its pivot; the row carries a `bend` value |
 
-![The ambient spawn and despawn rings](/diagrams/feat-traffic-ambient.svg)
+`core/tracks/recorder.mjs` derives spin, steer, brake and lamps from the car's frame-to-frame motion (`vstate`), the same
+way for ambient and API cars.
 
-*The traffic model's spatial rules. The blue disc is the 300 m render radius; ambient cars are born in the green annulus
-(240–720 m) and retired at the red dashed ring (950 m). Parked cars are tile records, not spawns. The first 20 s after a
-start or a teleport may fill from 25 m.*
-
-### Parked versus moving
-
-A parked car and a stopped moving car look alike but behave differently. Parked records are static: they have no lane
-position, no speed, no autopilot and no despawn. A moving car can be stopped at a red light, behind a double-parked van
-or at a bus stop and will move again. `Vehicle.set_autopilot(False)` turns a moving car into a stationary manual one at
-its current pose, but it is still an actor: it remains until destroyed, and it is not part of the parked population.
-
-The two also differ by backend. The browser paints per actor from its own palette, Omniverse takes the add record's colour, and
-Unreal draws each kind's baked paint, so two `suv` vehicles of the same kind look the same there. All three animate
-lamps from the lamp mask. In Omniverse a lamp change reaches the image on the next capture, by day and by night (0 ticks of lag on 3 police cars; no static lens in 36 day/night car-cycles, dev session).
-
-![The browser client's traffic at W 120th and Amsterdam](/img/feat/traffic-browser-120th.jpg)
-
-*`docs-vitepress/assets/guide/first_frame.jpg`, the original browser client's first frame at W 120th St and Amsterdam Ave. Look at
-the mixed traffic — a bronze SUV, a white van, a yellow cab and a red car — and the parked cars at the kerb. This is the
-three.js reference against which the two GPU backends' vehicle appearance is compared.*
-
-### Per-backend visual differences
+## What the Omniverse renderer draws
 
 | | Omniverse |
 |---|---|
-| Bodies | USD prototypes; a kind without a prototype is a box of the hello's size |
-| Paint | per-actor `displayColor`; livery kinds painted white |
-| Glass | opaque dark glossy; the glass over lamp lenses is cut out so the lamps show |
-| Wheels / steering | yes (Fabric/USD wheel transforms) |
-| Lamps after spawn | live, day and night (one merged lens mesh per vehicle, FXAA) |
+| Bodies | the USD prototype of the kind; a kind without a prototype is a box of the size in `render.hello` |
+| Paint | the colour in the add record becomes the body's `displayColor`; livery kinds are painted white |
+| Glass | opaque, dark and glossy; the glass over a lamp lens is cut out so the lamp shows |
+| Wheels and steering | yes, written each tick |
+| Lamps | follow the lamp mask; a change shows on the next capture, by day and by night (0 ticks of lag on 3 police cars, no static lens in 36 day and night car cycles, development session) |
 | Articulated bend | not drawn |
-| Trains | drawn as boxes (no model is exported), class 0, no label row |
+| Trains | boxes 15.5 × 2.6 × 3.6 m (no model exported), class 0, no label row |
+| Vehicle class in labels | from the kind name, see Vehicle blueprints |
 
-## Other ways to reach traffic
-
-The Python API above is the normal path. The same population is also the world query the core builds for itself
-(`pedtarget=520`, no vehicle count: the script sets it through `set_ambient_traffic`), and the vehicle rows are the
-`render.state` block every renderer receives. There is no CLI flag for ambient vehicle count. The blueprint's
-`capacity` attribute reports the storage slots for that kind (8–150; 1,012 across the 23 loaded kinds), which is the
-hard ceiling for a single kind even if the target is higher.
-
-The direct obstacle query is useful for driving scripts that do not want to run a sensor:
-
-```python
-hit = taxi.get_obstacle_ahead(max_distance=25.0, width=2.2)
-if hit:
-    print(hit["kind"], hit["distance"], hit["actor_id"], hit["speed"])
-```
+The headless core serves the traffic model and every API call above with no pixels.
 
 ## Debugging
 
-- `set_autopilot(True)` raising `off_road` means the vehicle is more than 12 m from a lane it can drive, or its heading
-  is against a one-way edge. Move it onto a spawn point and try again.
-- A car that does not move after spawning is manual by default. Call `set_autopilot(True)` or `apply_control`.
-- `pool_full` means that kind's storage slots are exhausted; the fleet's caps are 8–150 per kind. Choose another kind
-  or lower the ambient target.
-- `no_traffic` means the traffic simulation is not running in that session.
-- `get_ambient_traffic().vehicles_now` includes only ambient cars (`cars.length − apiCount`), so it can be lower than
-  the target while the ring fills, and can exceed it during the first 20 s over-fill.
-- Cars that vanish in a recording usually crossed the 950 m despawn ring or were dead beyond 260 m; use
-  `?spawnnear` only for debugging, because it lets cars spawn close to the lens.
-- In Omniverse, a car whose lamps change late or never by day usually means the renderer runs Kit's own DLSS-family
-  anti-aliasing (`--aa dlss`), which smears a lamp change over many frames; the default `--aa fxaa` and `--aa off` show it
-  on the next capture, by day and by night. An earlier sighting of a lens that stayed static on one car at night came from a dev session whose raster renderer had gone black after two reloads (fixed); on a healthy renderer none stayed static.
+| Symptom | Cause |
+|---|---|
+| `set_autopilot(True)` raises `off_road` | no drivable lane within 12 m, or the heading opposes a one-way edge: move the car to a spawn point |
+| A spawned car does not move | it is manual until `set_autopilot(True)` or `apply_control` |
+| `pool_full` | the storage slots of that kind (8 to 150) are used: choose another kind or lower the target |
+| `no_traffic` | the traffic simulation is not running in this session |
+| `vehicles_now` below the target | the ring is still filling; after a spectator jump over 150 m it takes up to 20 s |
+| Cars vanish in a recording | they crossed 950 m (or 260 m if stranded), or left the 300 m render radius |
+| Lamps change late or never by day on Omniverse | the renderer runs DLSS-family anti-aliasing (`--aa dlss`), which smears a lamp change over many frames; the default `--aa fxaa` and `--aa off` show it on the next capture |
 
-## Limits and availability
+## Defaults
 
-| Backend | What it serves | What it does not |
-|---|---|---|
-| Browser (three.js) | all fleet kinds, per-actor paint, live lamps, wheel spin/steer, trains | articulated bend |
-| Unreal 5 | all fleet kinds, wheel spin/steer, live lamps, box fallback for unknown kinds, train cars (no class or label row) | per-actor paint; articulated bend |
-| Omniverse (live) | 23 kinds whose prototypes exist plus a box for any other kind, per-actor paint, wheel spin/steer, lamps day and night, train boxes (no class or label row) | train models; articulated bend |
-| Headless core | the full traffic model and API, no pixels | any rendering |
+The defaults are in the tables above: 620 ambient vehicles and 520 walkers, spawn 240 to 720 m, despawn 950 m (stranded 260 m), 1,012 moving storage slots over 23 kinds, render radius 300 m, head and tail lamps when the night factor is above 0.35.
 
-::: warning Shared gaps
-Articulated buses bend in neither renderer, even though the simulation tows the rear body. Unreal's missing per-actor
-paint means a dataset recorded there shows each kind's baked livery, not the colour the add record carried.
-:::
-
-### Default conditions
-
-| Setting | Default | Notes |
-|---|---|---|
-| ambient vehicles | `620` | `set_ambient_traffic(vehicles=...)` |
-| ambient walkers | `520` | shared with pedestrians |
-| vehicle target, showcase | `60` | `showcase.py --vehicles` |
-| spawn ring | `240–720` m | first 20 s may start at 25 m |
-| despawn ring | `950` m | dead car at 260 m |
-| parked slots per kind | `320` | weighted parked bag |
-| moving storage slots | `1,012` | sum of the 23 loaded kinds' capacities |
-| render radius | `300` m | `VALDRADA_RENDER_RADIUS` |
-| follow model | IDM `a=1.9`, `b=2.6`, `T=1.15`, `s0=2.2` | metres and seconds |
-| night lamp threshold | `night > 0.35` | head and tail lamps on |
+No command-line flag sets the ambient count. `tools/core/serve.mjs` passes `pedtarget=520` to the walker model, the
+vehicle default is `CAR_TARGET` in `traffic.js`, and a script changes either through `set_ambient_traffic`.
 
 ## Related
 
-- [Spawn and drive a vehicle](/how-to/spawn-and-drive-vehicle) for the first autopilot script.
-- [Record a dataset](/how-to/record-a-dataset) for keeping traffic in a take.
-- [Actors](/reference/python-api/actors) for the `Vehicle` and blueprint signatures, and
-  [Actor tracks](/reference/actor-tracks) for the 52-byte row.
-- [Actors](/explanation/actors) and [Tick and time](/explanation/tick-and-time) for the model's place in the frame.
-- [Traffic signals](/features/traffic-signals) for what the cars are stopping for, and
-  [Pedestrians](/features/pedestrians) for the walkers they yield to.
+- [Spawn and drive a vehicle](/how-to/spawn-and-drive-vehicle): the first autopilot script.
+- [Record a dataset](/how-to/record-a-dataset): keeping traffic in a take.
+- [Actors](/reference/python-api/actors): `Vehicle` and blueprint signatures; [Actor tracks](/reference/actor-tracks): the 52-byte row.
+- [Actors](/explanation/actors) and [Tick and time](/explanation/tick-and-time).
+- [Traffic signals](/features/traffic-signals) and [Pedestrians](/features/pedestrians).

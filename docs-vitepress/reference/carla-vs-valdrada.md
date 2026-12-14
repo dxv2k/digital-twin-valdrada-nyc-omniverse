@@ -5,16 +5,11 @@ kind: reference
 
 # CARLA and Valdrada API compared
 
-::: info Unreal and browser comparisons are historical
-The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
-an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
-alternatives](/explanation/rendering-clients) explains why they were removed.
-:::
-
-Class-by-class, method-by-method and attribute-by-attribute comparison of CARLA's Python API with the `spatialtwin`
-package (`PythonAPI/spatialtwin`, version 0.3.0). The Valdrada package is modelled on CARLA — same object model and verbs
-where the NYC simulator has them — but it is not a drop-in replacement: the map, the renderer, the sensor set and the
-coordinate frame differ.
+The `spatialtwin` package (`PythonAPI/spatialtwin`, version 0.3.0) is modelled on CARLA's Python API and uses the same
+object names and verbs where the New York simulation has them. This page lists the CARLA classes and says what the
+Valdrada package does with each one: the same name and signature, a renamed call, a different signature or return, or
+nothing. The map, the renderer, the sensor set and the coordinate frame differ, so a CARLA script does not run
+unchanged.
 
 - CARLA names, signatures and defaults are taken from the 0.9.x Python API reference and the sensor reference:
   [`carla.Client`](https://carla.readthedocs.io/en/latest/python_api/#carlaclient),
@@ -24,7 +19,7 @@ coordinate frame differ.
   [sensors](https://carla.readthedocs.io/en/latest/ref_sensors/),
   [blueprint library](https://carla.readthedocs.io/en/latest/bp_library/) and
   [coordinates](https://carla.readthedocs.io/en/latest/coordinates/). Class anchors are cited per section.
-- Valdrada behaviour is checked against the package source and the generated reference pages
+- Valdrada behaviour is checked against the package source and the reference pages
   [Client and World](/reference/python-api/client-and-world), [Actors](/reference/python-api/actors),
   [Sensors](/reference/python-api/sensors), [Map](/reference/python-api/map), [Utilities](/reference/python-api/utilities),
   [Errors](/reference/errors) and [Semantic classes](/reference/semantic-classes).
@@ -33,32 +28,35 @@ Status vocabulary used in every table:
 
 | Status | Meaning |
 |---|---|
-| **SAME** | The name, signature and observable meaning carry over; units and frame follow the table below. |
+| **SAME** | The name, signature and meaning carry over; units and frame follow the table below. |
 | **RENAMED** | The object or verb exists under another name in Valdrada. |
-| **DIFFERENT** | The name exists but the signature, semantics, units, frame, defaults or error behaviour differs; the note gives the exact difference. |
+| **DIFFERENT** | The name exists but the signature, units, frame, defaults or error behaviour differs; the note gives the exact difference. |
 | **ABSENT** | No counterpart. The note gives the Valdrada alternative when one exists. |
-| **ADDED** | A Valdrada-only surface with no CARLA item, listed next to the CARLA item it replaces or complements. |
+| **ADDED** | A Valdrada-only call with no CARLA item, listed next to the CARLA item it replaces or complements. |
 
 ::: warning Version scope
-The CARLA side is the published 0.9.15/0.9.16-era API. CARLA adds surfaces between minor releases (V2X, Ackermann
+The CARLA side is the published 0.9.15/0.9.16-era API. CARLA adds calls between minor releases (V2X, Ackermann
 control, large-map settings, light manager). This page does not claim a per-minor-version diff; check a method against
 the `carla` package actually installed when a row matters. The Valdrada side is fixed at package 0.3.0.
 :::
 
-![CARLA and Valdrada frames compared](/diagrams/api-carla-vs-valdrada-frames.svg)
-
-*The two coordinate conventions. CARLA is left-handed with x forward, y right, z up; Valdrada is ENU with x east,
-y north, z up and a body frame of x forward, y left, z up. A body-relative sensor offset therefore mirrors y and
-negates yaw and roll.*
+```mermaid
+flowchart LR
+  C["CARLA body frame<br/>left-handed, x forward, y right, z up<br/>yaw 0 = +X, +yaw turns right"]
+  V["Valdrada body frame<br/>right-handed, x forward, y left, z up"]
+  W["Valdrada world, ENU<br/>x east, y north, z up<br/>yaw 0 = east, +yaw turns left"]
+  C -->|"offset (x, y, z) to (x, -y, z)<br/>rotation (pitch, yaw, roll) to (pitch, -yaw, -roll)"| V
+  V -->|"Rotation.matrix() = Rz(yaw) Ry(-pitch) Rx(roll)"| W
+```
 
 ## Frames, units and encodings
 
 | Property | CARLA | Valdrada | Status |
 |---|---|---|---|
 | World axes | x forward, y right, z up | x east, y north, z up | **DIFFERENT** |
-| Handedness | Left-handed (Unreal Engine 4.26) | Right-handed | **DIFFERENT** |
+| Handedness | Left-handed | Right-handed | **DIFFERENT** |
 | World origin | Map/OpenDRIVE origin | 40.7831 N, 73.9712 W, altitude 0 | **DIFFERENT** |
-| Distances | Metres in the API; UE is centimetre-native internally | Metres | **SAME** |
+| Distances | Metres | Metres | **SAME** |
 | Angles | Degrees in the API; radians only where a field says so (radar, IMU, compass) | Degrees in `Rotation` and `steer`; the take JSON stores `heading` in radians and rotation as quaternions | **DIFFERENT** (scope of radians) |
 | Rotation constructor | `Rotation(pitch, yaw, roll)`, intrinsic order yaw, pitch, roll | `Rotation(pitch, yaw, roll)`, body-to-world `Rz(yaw) · Ry(-pitch) · Rx(roll)` | **DIFFERENT** (frame and signs) |
 | Yaw zero | +X of the world | East | **DIFFERENT** |
@@ -71,12 +69,11 @@ negates yaw and roll.*
 | Instance ids | Red = semantic tag, green = low byte, blue = high byte of a 16-bit id | 24-bit code in RGB; `id = code × 5029001 mod 2^24` | **DIFFERENT** |
 | Tick timestamps | `SensorData.timestamp` float seconds; `WorldSnapshot.timestamp` a `Timestamp` object | `SensorData.timestamp` float seconds; `WorldSnapshot.timestamp` float seconds | **DIFFERENT** (snapshot type) |
 
-The body-frame rule follows from the mirror: a CARLA-relative offset `(x, y, z)` becomes `(x, −y, z)`, and a
-CARLA-relative rotation `(pitch, yaw, roll)` becomes `(pitch, −yaw, −roll)`. Absolute world poses are not a fixed
-rotation away from Valdrada's: the maps and geographic origins differ, so a port re-derives spawn poses from the
-Valdrada map instead of transforming CARLA coordinates. If a CARLA trajectory on a map whose +X is north is being
-reused deliberately, pick an ENU anchor and use `east = y_c − y0`, `north = x_c − x0`, `z = z_c − z0`,
-`yaw = 90° − yaw_c`; that assumption is not part of CARLA's API contract.
+A body-relative offset `(x, y, z)` in CARLA becomes `(x, −y, z)` and a body-relative rotation
+`(pitch, yaw, roll)` becomes `(pitch, −yaw, −roll)`: `Rotation.matrix()` in `PythonAPI/spatialtwin/geometry.py` builds
+the body-to-world matrix as `Rz(yaw) · Ry(−pitch) · Rx(roll)`, and `util.project_point` projects with image right = −y.
+World poses are not a fixed rotation apart, because the maps and origins differ: a port spawns from the Valdrada map
+instead of transforming CARLA coordinates.
 
 ## `carla.Client`
 
@@ -91,11 +88,13 @@ CARLA: [`carla.Client`](https://carla.readthedocs.io/en/latest/python_api/#carla
 | `get_server_version()` | getter | **DIFFERENT** | Returns the host's own version string, not the API version. Compare `get_server_info()["api_version"]`. |
 | `get_world()` | getter | **DIFFERENT** | Waits up to `max(client timeout, 300)` s until the world is ready, then caches one `World`; CARLA returns the current world immediately. |
 | `get_server_info()` | getter | **ADDED** | Valdrada-only metadata call (CARLA has no equivalent): `api_version`, `engine`, `map`, `resolution`, `gpu`, `fps`, `frame`, `timestamp`, `synchronous_mode`, `fixed_delta_seconds`, `geo_origin`, `vehicles`, `walker_variants`, and on the headless core `renderer`, `sensors`. |
+| `get_renderer_info(name=None, timeout=None)` | getter | **ADDED** | Valdrada-only: the attached renderer as a `RendererInfo` (`name`, `attached`, `version`, `gpu`, `outputs`, `max_size`, `tier`, `pending`, `address`). Never waits. |
+| `wait_for_renderer(timeout=900.0, name=None, progress=None)` | getter | **ADDED** | Valdrada-only: polls `server.info` every 0.5 s until a renderer (of that name, if given) is attached; raises `needs_renderer` on timeout. |
 | `wait_until_ready(timeout=300.0)` | getter | **ADDED** | Valdrada-only readiness poll; `get_world()` performs it implicitly. |
 | `apply_batch(commands, do_tick=False)` | method | **ABSENT** | No command queue. Each `spawn_actor`, `apply_control`, `set_transform`, `destroy` is a synchronous call. |
-| `apply_batch_sync(commands, do_tick=False)` | method | **ABSENT** | Same; no `command.Response`. |
+| `apply_batch_sync(commands, do_tick=False)` | method | **ABSENT** | No command queue, so no `command.Response` either; see `apply_batch`. |
 | `load_world(map_name, reset_settings=True, map_layers=MapLayer.All)` | method | **ABSENT** | One city (NYC); no map switch. |
-| `load_world_if_different(...)` | method | **ABSENT** | Same. |
+| `load_world_if_different(...)` | method | **ABSENT** | One city and no map switch, so there is no map name to compare. |
 | `reload_world(reset_settings=True)` | method | **ABSENT** | No episode reload; reconnect to the server. |
 | `generate_opendrive_world(...)` | method | **ABSENT** | No OpenDRIVE import. |
 | `replay_file(...)` | method | **ABSENT** | No CARLA recorder replay. `World.start_take`/`stop_take` record a run but cannot replay it through the Python API. |
@@ -104,15 +103,15 @@ CARLA: [`carla.Client`](https://carla.readthedocs.io/en/latest/python_api/#carla
 | `stop_replayer(keep_actors)` | method | **ABSENT** | No replayer. |
 | `request_file(name)` | method | **ABSENT** | No server file transfer. |
 | `get_required_files(folder, download=True)` | getter | **ABSENT** | No map file cache. |
-| `set_files_base_folder(path)` | setter | **ABSENT** | Same. |
+| `set_files_base_folder(path)` | setter | **ABSENT** | No server file transfer (`request_file`, `get_required_files`), so there is no download folder. |
 | `get_available_maps()` | getter | **ABSENT** | One map. `Map.name` is `"NYC"`. |
 | `get_trafficmanager(client_connection=8000)` | getter | **ABSENT** | No Traffic Manager object; see [Traffic control](#traffic-control-and-command-batches). |
 | `show_recorder_actors_blocked(...)` | method | **ABSENT** | No recorder analysis. |
-| `show_recorder_collisions(...)` | method | **ABSENT** | Same. |
-| `show_recorder_file_info(...)` | method | **ABSENT** | Same. |
-| `set_replayer_ignore_hero(bool)` | setter | **ABSENT** | Same. |
-| `set_replayer_ignore_spectator(bool)` | setter | **ABSENT** | Same. |
-| `set_replayer_time_factor(float)` | setter | **ABSENT** | Same. |
+| `show_recorder_collisions(...)` | method | **ABSENT** | No recorder log to analyse (see `show_recorder_actors_blocked`). |
+| `show_recorder_file_info(...)` | method | **ABSENT** | No recorder log to read; a take is JSON from `World.stop_take`. |
+| `set_replayer_ignore_hero(bool)` | setter | **ABSENT** | No replayer (see `stop_replayer`). |
+| `set_replayer_ignore_spectator(bool)` | setter | **ABSENT** | No replayer. |
+| `set_replayer_time_factor(float)` | setter | **ABSENT** | No replayer. |
 | `close()` | method | **ADDED** | Valdrada-only; also a context manager (`with spatialtwin.Client(...) as client:`). CARLA has no documented `close` or context-manager protocol. |
 
 ## `carla.World`
@@ -144,26 +143,26 @@ CARLA: [`carla.World`](https://carla.readthedocs.io/en/latest/python_api/#carlaw
 | `start_take(actor, name="api_take")` / `stop_take(path=None)` | method | **ADDED** | Valdrada-only take recording (30 fps, camera and body rows); replaces the CARLA recorder for one actor. |
 | `get_random_location_from_navigation()` | getter | **ABSENT** | No random sidewalk destination. Construct one from `Map.get_junctions` corners plus `Map.plan_walk_route`, as `generate_traffic.py` does. |
 | `cast_ray(initial_location, final_location)` | method | **ABSENT** | No ray cast or `LabelledPoint`; `Map.get_surface(location)` gives ground height and surface kind at one point. |
-| `project_point(location, direction, search_distance)` | method | **ABSENT** | Same; no ray cast. |
+| `project_point(location, direction, search_distance)` | method | **ABSENT** | No ray cast against the scene (see `cast_ray`). |
 | `ground_projection(location, search_distance)` | method | **ABSENT** | `Map.get_surface(location)["height"]` is the ground-height query. |
 | `get_level_bbs(actor_type=CityObjectLabel.Any)` | getter | **ABSENT** | No level bounding boxes; labels carry per-object 3D poses instead. |
 | `get_environment_objects(object_type=CityObjectLabel.Any)` | getter | **ABSENT** | No environment-object inventory. |
-| `enable_environment_objects(env_objects_ids, enable)` | method | **ABSENT** | Same. |
+| `enable_environment_objects(env_objects_ids, enable)` | method | **ABSENT** | No environment-object inventory to switch (see `get_environment_objects`). |
 | `freeze_all_traffic_lights(frozen)` | method | **ABSENT** | The cycle is fixed and global. |
-| `reset_all_traffic_lights()` | method | **ABSENT** | Same. |
+| `reset_all_traffic_lights()` | method | **ABSENT** | The cycle is fixed and global, so there is nothing to reset (see `freeze_all_traffic_lights`). |
 | `get_traffic_light(landmark)` | getter | **ABSENT** | No landmarks or traffic-light actors. |
-| `get_traffic_light_from_opendrive_id(traffic_light_id)` | getter | **ABSENT** | Same. |
-| `get_traffic_lights_from_waypoint(waypoint, distance)` | getter | **ABSENT** | Same. |
-| `get_traffic_lights_in_junction(junction_id)` | getter | **ABSENT** | Same. |
+| `get_traffic_light_from_opendrive_id(traffic_light_id)` | getter | **ABSENT** | No traffic-light actors and no OpenDRIVE ids; `World.get_traffic_light_state(heading)` is the only query. |
+| `get_traffic_lights_from_waypoint(waypoint, distance)` | getter | **ABSENT** | No traffic-light actors to look up from a waypoint; use `World.get_traffic_light_state(heading)`. |
+| `get_traffic_lights_in_junction(junction_id)` | getter | **ABSENT** | No traffic-light actors to list per junction; one global cycle serves every junction. |
 | `get_traffic_sign(landmark)` | getter | **ABSENT** | No traffic-sign actors. |
 | `get_vehicles_light_states()` | getter | **ABSENT** | No vehicle light state. |
 | `get_lightmanager()` | getter | **ABSENT** | No scene light manager. |
 | `load_map_layer(map_layers)` / `unload_map_layer(map_layers)` | method | **ABSENT** | No map layers. |
 | `apply_color_texture_to_object`, `apply_color_texture_to_objects`, `apply_float_color_texture_to_object`, `apply_float_color_texture_to_objects`, `apply_textures_to_object`, `apply_textures_to_objects` | method | **ABSENT** | No scene texture authoring. |
-| `get_names_of_all_objects()` | getter | **ABSENT** | Same. |
+| `get_names_of_all_objects()` | getter | **ABSENT** | No scene-object inventory, so no object names (see `get_environment_objects`). |
 | `set_annotations_traverse_translucency(enable)` | setter | **ABSENT** | No annotation traversal switch. |
 | `set_pedestrians_cross_factor(percentage)` | setter | **ABSENT** | Pedestrian crossing is simulation behaviour, not a knob. |
-| `set_pedestrians_seed(seed)` | setter | **ABSENT** | Same. |
+| `set_pedestrians_seed(seed)` | setter | **ABSENT** | The API exposes no pedestrian seed (see `set_pedestrians_cross_factor`). |
 
 ### `carla.WorldSettings`
 
@@ -176,7 +175,7 @@ deterministic_ragdolls=False, tile_stream_distance=3000, actor_active_distance=2
 | `fixed_delta_seconds` | **SAME** | Valdrada default is `0.05`; CARLA's is `0.0` (variable). |
 | `no_rendering_mode` | **ABSENT** | Not exposed; the headless core is a server choice. |
 | `substepping`, `max_substep_delta_time`, `max_substeps` | **ABSENT** | Kinematic simulation. |
-| `max_culling_distance` | **ABSENT** | Streaming is tile-based and renderer-side. |
+| `max_culling_distance` | **ABSENT** | Streaming is tile-based and not configurable through the API. |
 | `deterministic_ragdolls` | **ABSENT** | No ragdolls. |
 | `tile_stream_distance`, `actor_active_distance`, `spectator_as_ego` | **ABSENT** | The core streams around the spectator; not configurable through the API. |
 
@@ -211,7 +210,7 @@ CARLA: [`carla.BlueprintLibrary`](https://carla.readthedocs.io/en/latest/python_
 | CARLA item | Valdrada status | Note |
 |---|---|---|
 | `find(id)` | **DIFFERENT** | Returns the library's own object, so `set_attribute` on it persists for later `find` of the same id on that library (call `world.get_blueprint_library()` again for a clean one). Exact id; Valdrada raises a local `KeyError`, not a server error. |
-| `filter(wildcard_pattern)` | **SAME** | `fnmatch` against the id **or** an exact tag. |
+| `filter(wildcard_pattern)` | **SAME** | `fnmatch` on the id, or a tag equal to the pattern. |
 | `filter_by_attribute(name, value)` | **ABSENT** | The library can be filtered in Python. |
 | `__getitem__`, `__iter__`, `__len__`, `__str__` | **DIFFERENT** | Indexing, iteration and length exist; no `__str__`. |
 
@@ -278,11 +277,11 @@ CARLA: [`carla.Actor`](https://carla.readthedocs.io/en/latest/python_api/#carlaa
 | `set_target_velocity(velocity)` | setter | **DIFFERENT** | World frame in both. On a Valdrada vehicle with autopilot on it raises `autopilot`; CARLA warns about TM conflicts. |
 | `set_target_angular_velocity(angular_velocity)` | setter | **ABSENT** | No angular target. |
 | `add_force(force)`, `add_force_at_location(force, location)` | method | **ABSENT** | Kinematic actors; no physics forces. |
-| `add_impulse(impulse)`, `add_impulse_at_location(impulse, impulse)` | method | **ABSENT** | Same. |
-| `add_torque(torque)`, `add_angular_impulse(angular_impulse)` | method | **ABSENT** | Same. |
+| `add_impulse(impulse)`, `add_impulse_at_location(impulse, location)` | method | **ABSENT** | Kinematic actors: no impulses (see `add_force`). |
+| `add_torque(torque)`, `add_angular_impulse(angular_impulse)` | method | **ABSENT** | Kinematic actors: no torque or angular impulse (see `add_force`). |
 | `enable_constant_velocity(velocity)`, `disable_constant_velocity()` | method | **ABSENT** | `set_target_velocity` or autopilot is the alternative. |
 | `set_simulate_physics(enabled=True)` | setter | **ABSENT** | No per-actor physics toggle; `role_name="hero"`/`physics="arcade"` selects the play-mode body at spawn. |
-| `set_enable_gravity(enabled)` | setter | **ABSENT** | Same. |
+| `set_enable_gravity(enabled)` | setter | **ABSENT** | Kinematic actors have no gravity switch (see `set_simulate_physics`). |
 | `destroy()` | method | **SAME** | Destroys attached sensors and controllers first; in Valdrada a second call returns `False`. |
 | `enable_for_ros()`, `disable_for_ros()`, `is_enabled_for_ros()` | method | **ABSENT** | No ROS 2 publishing. |
 
@@ -299,14 +298,14 @@ CARLA: [`carla.Vehicle`](https://carla.readthedocs.io/en/latest/python_api/#carl
 | `get_obstacle_ahead(max_distance=30.0, width=2.2)` | **ADDED** | Valdrada-only query replacing `sensor.other.obstacle`: nearest vehicle or walker in a corridor ahead of the bumper, or `None`. |
 | `get_speed_limit()` | **ABSENT** | Lane speed limits are on `Waypoint.speed_limit` (km/h), not vehicle state. |
 | `get_traffic_light()` | **ABSENT** | No traffic-light actors. `World.get_traffic_light_state(vehicle_yaw)` gives the approach phase, not the trigger-box occupancy. |
-| `get_traffic_light_state()` | **ABSENT** | Same. |
+| `get_traffic_light_state()` | **ABSENT** | No traffic-light actors, so no per-vehicle light state; see `get_traffic_light`. |
 | `is_at_traffic_light()` | **ABSENT** | No per-vehicle trigger test. |
 | `get_light_state()` / `set_light_state(light_state)` | **ABSENT** | No vehicle light state; the renderer draws lamps from its own state. |
 | `get_failure_state()` | **ABSENT** | No failure states. |
 | `get_wheel_steer_angle(wheel_location)` | **ABSENT** | No wheel telemetry. |
 | `set_wheel_steer_direction(wheel_location, angle_in_deg)` | **ABSENT** | No visual wheel override. |
 | `apply_ackermann_control(control)` | **ABSENT** | No Ackermann control. |
-| `apply_ackermann_controller_settings(settings)` / `get_ackermann_controller_settings()` | **ABSENT** | Same. |
+| `apply_ackermann_controller_settings(settings)` / `get_ackermann_controller_settings()` | **ABSENT** | No Ackermann control, so no controller settings (see `apply_ackermann_control`). |
 | `apply_physics_control(physics_control)` / `get_physics_control()` | **ABSENT** | No `VehiclePhysicsControl`, wheels or gears. |
 | `open_door(door_idx)` / `close_door(door_idx)` | **ABSENT** | Doors are not simulated. |
 | `enable_carsim(simfile_path)`, `use_carsim_road(enabled)`, `enable_chrono_physics(...)` | **ABSENT** | No external physics solvers. |
@@ -335,7 +334,7 @@ CARLA: [`carla.Walker`](https://carla.readthedocs.io/en/latest/python_api/#carla
 | `get_control()` | **ABSENT** | No walker control read-back. |
 | `blend_pose(blend_value)`, `show_pose()`, `hide_pose()` | **ABSENT** | No custom pose blending. |
 | `get_bones()` / `set_bones(bones)` | **ABSENT** | No `WalkerBoneControlIn`/`Out`. |
-| `get_pose_from_animation()` | **ABSENT** | Same. |
+| `get_pose_from_animation()` | **ABSENT** | No pose or bone API (see `get_bones`). |
 
 ### `carla.WalkerControl`
 
@@ -360,7 +359,7 @@ CARLA: [`carla.Walker`](https://carla.readthedocs.io/en/latest/python_api/#carla
 
 | CARLA item | Valdrada status | Note |
 |---|---|---|
-| `listen(callback)` | **SAME** | One `SensorData` subclass per delivery; the callback runs on the client network thread before `tick()` returns in synchronous mode. On the headless core with no renderer, `listen` raises `needs_renderer`. |
+| `listen(callback)` | **SAME** | One `SensorData` subclass per delivery; the callback runs on the client network thread before `tick()` returns in synchronous mode. With no renderer attached `listen()` itself raises `needs_renderer` (`core/api/session.mjs`). With a renderer attached that lacks the sensor's output, `listen()` succeeds and the next `world.tick()` raises `needs_renderer`, keeping the failure in `World.last_tick["timing"]["sensors"]`. |
 | `stop()` | **SAME** | Stops delivery. |
 | `is_listening()` | **DIFFERENT** | A **property** `is_listening`, not a method. |
 | `listen_to_gbuffer(gbuffer_id, callback)`, `is_listening_gbuffer(gbuffer_id)`, `stop_gbuffer(gbuffer_id)` | **ABSENT** | No GBuffer textures. |
@@ -382,12 +381,27 @@ CARLA has no `Spectator` class: `World.get_spectator()` returns an `Actor` (docu
 CARLA: [sensors reference](https://carla.readthedocs.io/en/latest/ref_sensors/) and
 [blueprint library](https://carla.readthedocs.io/en/latest/bp_library/).
 
+A listening sensor is a group in the core, one capture in the renderer, and one `SensorData` subclass in your script:
+
+```mermaid
+flowchart LR
+  B["blueprint attributes<br/>fov, sensor_tick, amodal, render_mode"]
+  L["Sensor.listen<br/>PythonAPI/spatialtwin/actors.py"]
+  G["group by parent, pose and attributes<br/>sim/api/bridge.js runSensors"]
+  C["render.capture<br/>mode, spp, exposure, outputs"]
+  R["valdrada_omni/capture.py<br/>Replicator step + annotators"]
+  P["planes<br/>rgba8, class_u8, instance_rgba8, depth_f32, labels"]
+  D["sensor_data.from_event"]
+  B --> L --> G
+  G -- "core/api/render.mjs capture()" --> C --> R --> P --> D
+```
+
 ### Sensor blueprints
 
 | CARLA blueprint | Output | Valdrada status | Note |
 |---|---|---|---|
 | `sensor.camera.rgb` | `Image` | **SAME** | Output is RGBA 8-bit, not BGRA; rendered at the server resolution. |
-| `sensor.camera.depth` | `Image` | **DIFFERENT** | `DepthImage`: `float32` metres along the view axis, no `ColorConverter`. `depth_max` marks sky: 1000 m on the page and UE, `far` (20000 m by default) on Omniverse. |
+| `sensor.camera.depth` | `Image` | **DIFFERENT** | `DepthImage`: `float32` metres along the view axis, no `ColorConverter`. Sky and every no-hit pixel read `depth_max` = `min(far, 1000)` m, which is 1000 m with the core's 20 km far plane. |
 | `sensor.camera.semantic_segmentation` | `Image` | **DIFFERENT** | `SemanticSegmentationImage`: one class id 0–255 per pixel from the 37-class table, not CARLA's red-channel tags. `colorize()` uses Valdrada's palette. |
 | `sensor.camera.instance_segmentation` | `Image` | **DIFFERENT** | `InstanceSegmentationImage`: 24-bit instance code in RGB plus `labels`/`camera`/`classes`; not CARLA's 16-bit id in G/B. |
 | `sensor.camera.normals` | `Image` | **ABSENT** | No GBuffer normals camera. |
@@ -420,8 +434,8 @@ plus lens-distortion and post-process attributes on RGB/DVS.
 | `bloom_intensity`, `fstop`, `iso`, `gamma`, `lens_flare_intensity`, `shutter_speed`, `enable_postprocess_effects` and the other RGB post-process attributes | **ABSENT** | Fixed renderer look; `--quality` is a server option. |
 | `amodal` | **ADDED** | Valdrada-only: how many of the largest objects also get an amodal box and occlusion value (default 0, about 5 ms each). |
 | `min_pixels` | **ADDED** | Valdrada-only: smallest visible area that receives a label (default 30). |
-| `exposure_mode`, `exposure_compensation` | **DIFFERENT** | RGB exposure mode (`"auto"`/`"manual"`) and EV. Served by the UE and Omniverse clients; the browser page stores the attributes but keeps its own fixed exposure (`bridge.js:357-360`), so it is **NOT SERVED** there — see [API behaviour per backend](/reference/api-per-backend). CARLA exposes additional exposure attributes (`exposure_min_bright`, `exposure_speed_up`, …) that Valdrada does not. |
-| `render_mode`, `samples_per_pixel` | **ADDED** | Valdrada-only: `"raster"`/`"pathtrace"` and the path-tracer sample count (default 64). Advertised by the blueprint library but **NOT SERVED** through the Python API: `spawnSensor()` copies neither attribute, so no backend receives `mode`/`spp` and all of them rasterise (`bridge.js:102-103,339-363`). The Unreal render protocol handler honours `mode: "pathtrace"` if a protocol-level client sends it; the Python API cannot. See [API behaviour per backend](/reference/api-per-backend) and [Python API: Sensors](/reference/python-api/sensors). |
+| `exposure_mode`, `exposure_compensation` | **DIFFERENT** | RGB exposure mode (`"auto"`, metered per frame, or `"manual"`, the time of day's fixed exposure) and compensation in EV. `spawnSensor()` stores them and the core sends them in `render.capture` as `exposure`; `valdrada_omni/env.py` applies them per camera. CARLA exposes additional exposure attributes (`exposure_min_bright`, `exposure_speed_up`, …) that Valdrada does not. |
+| `render_mode`, `samples_per_pixel` | **ADDED** | Valdrada-only: `"raster"` or `"pathtrace"` and the sample count (1–4096, default 64) of the RGB camera. Stored by `spawnSensor()`, sent as `mode`/`spp` in `render.capture`; `valdrada_omni/capture.py` renders that RGB plane with Kit's RTX path tracer and leaves the capture's other planes rasterised. The capture timeout gains `spp × 1000` ms. |
 | `role_name` | **SAME** | Stored; unused by sensors. |
 
 ### Sensor data classes
@@ -432,9 +446,9 @@ plus lens-distortion and post-process attributes on RGB/DVS.
 | `Image` | **DIFFERENT** | `Image` for RGB: RGBA 8-bit, `to_numpy()` (H×W×4), `save_to_disk(path, alpha=False)`. No `convert()`, indexing or `ColorConverter`; the image is not the carrier for depth/semantic. |
 | `ColorConverter` (`Raw`, `Depth`, `LogarithmicDepth`, `CityScapesPalette`) | **ABSENT** | Replaced by typed data classes and save flags: `SemanticSegmentationImage.save_to_disk(path, colorize=True)`, `DepthImage.save_to_disk(path)` by extension, `Image.save_to_disk(path, alpha=...)`. |
 | `LidarMeasurement` (`channels`, `horizontal_angle`, `raw_data`, `save_to_disk`, `get_point_count`, iteration) | **ABSENT** | No point-cloud sensor. |
-| `LidarDetection` (`point`, `intensity`) | **ABSENT** | Same. |
-| `SemanticLidarMeasurement`, `SemanticLidarDetection` | **ABSENT** | Same. |
-| `RadarMeasurement` (`raw_data`, `get_detection_count`, iteration), `RadarDetection` (`altitude`, `azimuth`, `depth`, `velocity`) | **ABSENT** | Same. |
+| `LidarDetection` (`point`, `intensity`) | **ABSENT** | No point-cloud sensor, so no detection class (see `LidarMeasurement`). |
+| `SemanticLidarMeasurement`, `SemanticLidarDetection` | **ABSENT** | No semantic lidar sensor. |
+| `RadarMeasurement` (`raw_data`, `get_detection_count`, iteration), `RadarDetection` (`altitude`, `azimuth`, `depth`, `velocity`) | **ABSENT** | No radar sensor. |
 | `GnssMeasurement` (`latitude`, `longitude`, `altitude`) | **RENAMED** | `GeoLocation(latitude, longitude, altitude)` returned by `Map.transform_to_geolocation(location)`. |
 | `IMUMeasurement` (`accelerometer`, `gyroscope`, `compass`) | **ABSENT** | No IMU. |
 | `CollisionEvent` (`actor`, `other_actor`, `normal_impulse`) | **ABSENT** | No collision events. |
@@ -473,11 +487,11 @@ CARLA: [`carla.Map`](https://carla.readthedocs.io/en/latest/python_api/#carlamap
 | `get_georeference()` | **ABSENT** | `Map.geo_origin` gives the origin only. |
 | `get_geoprojection()` | **ABSENT** | No GeoProjection classes. |
 | `get_all_landmarks()` | **ABSENT** | No landmarks. |
-| `get_all_landmarks_from_id(opendrive_id)` | **ABSENT** | Same. |
-| `get_all_landmarks_of_type(type)` | **ABSENT** | Same. |
-| `get_landmark_group(landmark)` | **ABSENT** | Same. |
+| `get_all_landmarks_from_id(opendrive_id)` | **ABSENT** | No landmarks and no OpenDRIVE ids (see `get_all_landmarks`). |
+| `get_all_landmarks_of_type(type)` | **ABSENT** | No landmarks (see `get_all_landmarks`). |
+| `get_landmark_group(landmark)` | **ABSENT** | No landmarks, so no landmark groups. |
 | `get_crosswalks()` | **ABSENT** | Crosswalks are inside the walk graph used by `plan_walk_route`; no polygon query. |
-| `get_topology()` | **SAME** (new) | Returns `List[Tuple[Waypoint, Waypoint]]` as CARLA's does: (entry, exit) per lane direction of every road segment, built from `get_road_segments()`. Entry and exit are on the right-most lane of that direction, within 1 cm of the segment's ends; it is core-only (`unknown_method` on the browser backend) and costs two requests per pair (0.5 s for 1,050 pairs). `Waypoint.lane_id`, `s` and `road_id` follow Valdrada's lane ids, not OpenDRIVE's. |
+| `get_topology()` | **SAME** (new) | Returns `List[Tuple[Waypoint, Waypoint]]` as CARLA's does: (entry, exit) per lane direction of every road segment, built from `get_road_segments()`. Entry and exit are on the right-most lane of that direction, within 1 cm of the segment's ends. Two requests per pair; a few seconds for the whole graph. `Waypoint.lane_id`, `s` and `road_id` follow Valdrada's lane ids, not OpenDRIVE's. |
 | `get_road_segments(center=None, radius=None)`, `get_street(name)`, `get_street_names()`, `render_2d(...)` | **ADDED** | Not in CARLA: the road graph as polylines with widths, one-way flags and street names, street lookup by name, and a 2D map render. See [Map](/reference/python-api/map#road-graph). |
 | `generate_waypoints(distance)` | **ABSENT** | No full-lane sampling; `Waypoint.next(distance)` steps from one point. |
 | `get_waypoint_xodr(road_id, lane_id, s)` | **ABSENT** | No OpenDRIVE s/lane lookup. |
@@ -505,12 +519,13 @@ CARLA: [`carla.Map`](https://carla.readthedocs.io/en/latest/python_api/#carlamap
 | `road_class` | **ADDED** | Lane-graph road class. |
 | `oneway` | **ADDED** | One-way flag. |
 | `speed_limit` | **ADDED** | km/h; default 40. |
+| `road_name` | **ADDED** | The street's name (e.g. `AMSTERDAM AVE`), `None` when the road is unnamed. |
 | `next(distance)` | **SAME** | One waypoint per onward road; may be empty at the loaded graph edge. |
 | `previous(distance)` | **ABSENT** | `next` walks forward only. |
 | `next_until_lane_end(distance)`, `previous_until_lane_start(distance)` | **ABSENT** | Step `next` in a loop. |
 | `get_junction()` | **ABSENT** | `is_junction` and `World.get_map().get_junctions()` only. |
 | `get_landmarks(distance, stop_at_junction=False)` | **ABSENT** | No landmarks. |
-| `get_landmarks_of_type(distance, type, stop_at_junction=False)` | **ABSENT** | Same. |
+| `get_landmarks_of_type(distance, type, stop_at_junction=False)` | **ABSENT** | No landmarks (see `get_landmarks`). |
 | `get_left_lane()` / `get_right_lane()` | **ABSENT** | No adjacent-lane query. |
 
 ### `carla.Junction`
@@ -519,10 +534,11 @@ CARLA: [`carla.Map`](https://carla.readthedocs.io/en/latest/python_api/#carlamap
 |---|---|---|
 | `id` | **DIFFERENT** | A string id, not the OpenDRIVE int. |
 | `bounding_box` | **ABSENT** | No junction box. |
-| `get_waypoints(lane_type)` | **ABSENT** | Replaced by `location`, `signalized` and `arms`. |
+| `get_waypoints(lane_type)` | **ABSENT** | Replaced by `location`, `signalized`, `names` and `arms`. |
 | `location` | **ADDED** | Centre on the ground. |
 | `signalized` | **ADDED** | Any node in the junction has a signal. |
-| `arms` | **ADDED** | `JunctionArm(road_id, heading, lanes, oneway, road_class)`: outgoing arms, not lane pairs. |
+| `names` | **ADDED** | The streets that meet here, sorted (`'AMSTERDAM AVE'`, `'W 120 ST'`). |
+| `arms` | **ADDED** | `JunctionArm(road_id, heading, lanes, oneway, road_class, road_name)`: outgoing arms, not lane pairs. |
 
 ### `carla.Landmark`, `carla.LaneMarking`, `carla.LaneType`, `carla.LaneChange`
 
@@ -545,9 +561,9 @@ lane graph queried through `Waypoint` and `Junction`; traffic regulation is the 
 | `TrafficSign` actor (`trigger_volume`) | **ABSENT** | Signs are renderer geometry, not API actors. |
 | `TrafficLight` actor (`state`) | **ABSENT** | No traffic-light actors. |
 | `TrafficLight.get_state()` / `set_state(state)` | **ABSENT** | The cycle cannot be changed. |
-| `TrafficLight.freeze(freeze)` / `is_frozen()` | **ABSENT** | Same. |
-| `TrafficLight.reset_group()` | **ABSENT** | Same. |
-| `TrafficLight.get_affected_lane_waypoints()` / `get_stop_waypoints()` | **ABSENT** | Same. |
+| `TrafficLight.freeze(freeze)` / `is_frozen()` | **ABSENT** | The cycle is fixed and global, so there is nothing to freeze. |
+| `TrafficLight.reset_group()` | **ABSENT** | No light groups: one cycle serves every junction. |
+| `TrafficLight.get_affected_lane_waypoints()` / `get_stop_waypoints()` | **ABSENT** | No traffic-light actors, so no stop or affected-lane waypoints. |
 | `TrafficLight.get_elapsed_time()`, `get_green_time()`, `get_yellow_time()`, `get_red_time()`, `set_green_time()`, `set_yellow_time()`, `set_red_time()` | **ABSENT** | One fixed 40 s cycle: north–south green 0–15 s, yellow to 18, all red to 20; east–west green 20–35, yellow to 38. |
 | `TrafficLight.get_group_traffic_lights()`, `get_pole_index()` | **ABSENT** | No groups or poles. |
 | `TrafficLight.get_light_boxes()` | **ABSENT** | No light boxes. |
@@ -569,7 +585,7 @@ CARLA: [`carla.Location`](https://carla.readthedocs.io/en/latest/python_api/#car
 | `length()`, `squared_length()`, `distance()`, `distance_2d()`, `dot()`, `cross()`, `make_unit_vector()` | **SAME** | Same names. |
 | `distance_squared()`, `distance_squared_2d()`, `dot_2d()`, `get_vector_angle()` | **ABSENT** | No helper; the components are available. |
 | `__add__`, `__sub__`, `__eq__`, `__ne__` | **SAME** | Component-wise addition/subtraction and comparison. |
-| `__mul__`, `__truediv__`, unary `__neg__` | **DIFFERENT** | Valdrada multiplies/divides by a scalar and negates; CARLA's documented operators are component-wise. |
+| `__mul__`, `__truediv__`, unary `__neg__` | **DIFFERENT** | Valdrada multiplies and divides by a scalar and negates; there is no component-wise operator. |
 | `__abs__` | **ABSENT** | No absolute-value operator. |
 | `Location.distance(location)` | **SAME** | Inherited from `Vector3D`. |
 | `to_dict()`, `from_dict()` | **ADDED** | Valdrada-only serialization helpers. |
@@ -647,7 +663,7 @@ CARLA: [`carla.WeatherParameters`](https://carla.readthedocs.io/en/latest/python
 
 CARLA: [`carla.TrafficManager`](https://carla.readthedocs.io/en/latest/python_api/#carlatrafficmanager). Valdrada has
 no Traffic Manager. `Vehicle.set_autopilot(True, route=None)`, `World.set_ambient_traffic()` and
-`World.get_traffic_light_state()` are the whole traffic surface.
+`World.get_traffic_light_state()` are the only traffic control.
 
 | CARLA method | Valdrada status | Nearest alternative or note |
 |---|---|---|
@@ -661,22 +677,22 @@ no Traffic Manager. `Vehicle.set_autopilot(True, route=None)`, `World.set_ambien
 | `ignore_signs_percentage(actor, perc)` | **ABSENT** | No signs. |
 | `ignore_vehicles_percentage(actor, perc)` | **ABSENT** | No ignore knob. |
 | `ignore_walkers_percentage(actor, perc)` | **ABSENT** | No ignore knob. |
-| `keep_slow_lane_rule_percentage(actor, perc)` | **ABSENT** | Same. |
-| `random_left_lanechange_percentage(actor, percentage)`, `random_right_lanechange_percentage(actor, percentage)` | **ABSENT** | Same. |
+| `keep_slow_lane_rule_percentage(actor, perc)` | **ABSENT** | No per-vehicle lane rule (see `ignore_vehicles_percentage`). |
+| `random_left_lanechange_percentage(actor, percentage)`, `random_right_lanechange_percentage(actor, percentage)` | **ABSENT** | No per-vehicle lane-change percentage. |
 | `shut_down()` | **ABSENT** | No TM process. |
 | `update_vehicle_lights(actor, do_update)` | **ABSENT** | No vehicle lights. |
-| `vehicle_lane_offset(actor, offset)` | **ABSENT** | Same. |
-| `vehicle_percentage_speed_difference(actor, percentage)` | **ABSENT** | Same. |
+| `vehicle_lane_offset(actor, offset)` | **ABSENT** | No per-vehicle lane offset. |
+| `vehicle_percentage_speed_difference(actor, percentage)` | **ABSENT** | No per-vehicle speed bias (see `global_percentage_speed_difference`). |
 | `get_all_actions(actor)` / `get_next_action(actor)` | **ABSENT** | No route introspection; `set_autopilot(route=...)` only sends turns. |
 | `get_port()` | **ABSENT** | No TM port. |
 | `set_boundaries_respawn_dormant_vehicles(lower_bound, upper_bound)` | **ABSENT** | No dormant actors. |
 | `set_desired_speed(actor, speed)` | **ABSENT** | `Vehicle.set_target_velocity()` or control. |
-| `set_global_distance_to_leading_vehicle(distance)` | **ABSENT** | Internal. |
+| `set_global_distance_to_leading_vehicle(distance)` | **ABSENT** | The API has no following-distance parameter. |
 | `set_hybrid_physics_mode(enabled=False)`, `set_hybrid_physics_radius(r=50.0)` | **ABSENT** | Kinematic simulation. |
 | `set_osm_mode(mode_switch=True)` | **ABSENT** | No OSM maps. |
 | `set_path(actor, path)`, `set_route(actor, path)` | **ABSENT** | `set_autopilot(route=["left", "straight", "right"])` plans turns; no point path. |
 | `set_random_device_seed(value)` | **ABSENT** | No exposed traffic seed. |
-| `set_respawn_dormant_vehicles(mode_switch=False)` | **ABSENT** | Same. |
+| `set_respawn_dormant_vehicles(mode_switch=False)` | **ABSENT** | No dormant vehicles, so no respawn switch (see `set_boundaries_respawn_dormant_vehicles`). |
 | `set_synchronous_mode(mode_switch=True)` | **ABSENT** | Traffic follows `WorldSettings.synchronous_mode`. |
 
 ### `carla.command` and `Client.apply_batch`
@@ -700,14 +716,14 @@ no Traffic Manager. `Vehicle.set_autopilot(True, route=None)`, `World.set_ambien
 
 ## Valdrada-only API
 
-These are additions, not CARLA surfaces. They are the reason a port may end up simpler than the original script.
+Additions with no CARLA item.
 
-| Surface | What it adds |
+| Call | What it adds |
 |---|---|
-| `Client.get_server_info()`, `Client.wait_until_ready()` | Renderer, resolution, GPU, frame, settings and geo origin; explicit readiness poll. |
+| `Client.get_server_info()`, `Client.get_renderer_info()`, `Client.wait_for_renderer()`, `Client.wait_until_ready()` | Renderer, resolution, GPU, frame, settings and geo origin; the renderer's outputs and size; a blocking wait for it; an explicit readiness poll. |
 | `World.wait_until_loaded()` | Blocks until streaming and dressing are quiet around the spectator. |
 | `World.last_tick` | The whole tick answer, including `timing` per sensor group and per-sensor failure rows. |
-| `World.start_take()` / `stop_take()` | Records a vehicle or walker and the view at 30 fps as a JSON take; positions are in the client's internal x-east, y-up, z-south frame, not ENU. |
+| `World.start_take()` / `stop_take()` | Records a vehicle or walker and the view at 30 fps as a JSON take; positions are in the simulation's three.js frame (x east, y up, z south), not ENU. |
 | `World.set_ambient_traffic()` / `get_ambient_traffic()` | Controls the background population (default 620 vehicles / 520 walkers) without touching API actors. |
 | `World.get_traffic_light_state(heading)` | One query for the 40 s signal cycle's phase for an approach. |
 | `World.get_semantic_classes()` | The 37-row class table with `{id, name, rgb, isthing}`. |
@@ -726,13 +742,12 @@ These are additions, not CARLA surfaces. They are the reason a port may end up s
 | `spatialtwin.util` | `camera_intrinsics`, `project_point`, `project_bbox`, `CocoWriter`, `draw_boxes_rgb`, KITTI helpers. |
 | `GeoLocation` + `Map.geolocation_to_location()` | WGS84/ENU conversion on the fixed NYC origin. |
 
-## Surfaces not covered on any backend (proposal Annex A.3)
+## Not in the Valdrada API at all
 
-This is the canonical "not in the Valdrada API" list from
-`docs-vitepress/specs/omniverse-renderer-proposal.md`, Annex A.3. It applies to every renderer, not
-only Omniverse.
+These CARLA calls have no Valdrada counterpart, for any renderer; the list is the one kept in
+`docs-vitepress/specs/omniverse-renderer-proposal.md`, Annex A.3.
 
-| CARLA surface | Valdrada status |
+| CARLA call | Valdrada status |
 |---|---|
 | Lidar (`sensor.lidar.ray_cast`, semantic lidar), radar, IMU, GNSS, collision, lane-invasion, DVS, optical-flow and normals cameras | **ABSENT**. The sensors are the five cameras; the obstacle query replaces `sensor.other.obstacle`. |
 | Vehicle physics: `VehiclePhysicsControl`, wheel and gear parameters, tyre friction, PhysX dynamics, `set_simulate_physics`, forces and torques | **ABSENT**. Traffic and walkers are kinematic; `role_name="hero"`/`physics="arcade"` is simplified play-mode dynamics inside the core. |
@@ -769,17 +784,24 @@ Everything below is **ABSENT**; the list closes the class inventory so nothing i
 | `TrafficManager` | Client-side traffic controller. |
 | `command.*` (all 21 entries: commands, `FutureActor`, `Response`) | Batch command objects. |
 
-## Per-backend differences
+## Which outputs the renderer serves
 
-The API above is the Python surface; the renderer decides which outputs are served and announces them in
-`render.hello`. The current Unreal client always serves `rgb` and `depth`, and `semantic` plus `instance`/`labels` when
-its materials load; the current Omniverse client announces all five, attaching its instance/labels annotator lazily. An
-output a renderer does not serve is reported as `needs_renderer`, never a hang. Path tracing is reachable through the
-Python API on both live renderers: a camera with `render_mode="pathtrace"` and `samples_per_pixel` sends `mode` and `spp`
-for the group's RGB camera, and Unreal and Omniverse path-trace that plane while the capture's other planes stay raster.
-The browser has no path tracer and draws its usual frame. Both live renderers also serve the unannounced `albedo` and
-`normal` guides. See [API behaviour per backend](/reference/api-per-backend) and
-[Omniverse status and risks](/explanation/omniverse-status-and-risks).
+A renderer announces its outputs in `render.hello`. The core serves each sensor group from the one attached renderer
+that announces the most of that group's outputs; outputs that renderer does not announce come back as
+`needs_renderer`, never a hang.
+
+| Output | Plane format | Valdrada class | What it carries |
+|---|---|---|---|
+| `rgb` | `rgba8` | `Image` | 8-bit RGBA at the server's `--res` |
+| `semantic` | `class_u8` | `SemanticSegmentationImage` | one class id, 0–255, per pixel |
+| `instance` | `instance_rgba8` | `InstanceSegmentationImage` | 24-bit instance code per pixel, plus the label rows |
+| `depth` | `depth_f32` | `DepthImage` | little-endian `float32` metres along the view axis |
+| `labels` | `labels` | `BoundingBoxes` | label rows only, no image |
+
+The Omniverse renderer (`valdrada_omni/kit_host.py`, `capture.SERVED`) announces all five. It attaches the instance and
+labels annotator on the first capture that asks for `instance` or `labels`, so an RGB-only run never pays for it. A
+capture that asks for `albedo` or `normal` also gets those two denoiser guides; the hello never announces them and no
+sensor blueprint maps to them. See [Render protocol](/reference/render-protocol).
 
 ## Related
 
@@ -788,4 +810,4 @@ The browser has no path tracer and draws its usual frame. Both live renderers al
 - [Python API: Client and World](/reference/python-api/client-and-world), [Actors](/reference/python-api/actors),
   [Sensors](/reference/python-api/sensors), [Map](/reference/python-api/map), [Utilities](/reference/python-api/utilities).
 - [Semantic classes](/reference/semantic-classes) and [Instance codes](/reference/instance-codes) for the id planes.
-- [The Python API: design and call flows](/explanation/api-design) for why the client is shaped this way.
+- [The Python API: design and call flows](/explanation/api-design) for the request sequences behind these calls.

@@ -5,46 +5,48 @@ kind: how-to
 
 # How to fix port and uv errors
 
-Three environment failures account for most lost time on this workstation: a port already held by an earlier run,
-`uv` refusing to start inside the repository, and the docs build failing on the same filesystem. Each has a short fix.
+Fixes for five errors that stop a run before any simulation code executes: a TCP port already held, a renderer that
+never reaches the core, `uv` aborting on an unreadable parent directory, `uv` aborting on an unreadable global config,
+and the docs build failing on the same parent directory. Match the error text to a section below.
+
+```mermaid
+flowchart LR
+  S["your script<br/>spatialtwin.Client"] -- "TCP 127.0.0.1:PORT" --> C["core<br/>node tools/core/serve.mjs --port PORT"]
+  K["renderer container<br/>kit_host.py --host H --port PORT"] -- "TCP H:PORT, host network" --> C
+  U["uv run ..."] -. "walks up from the working directory" .-> V["unreadable .venv in a parent directory<br/>I/O error"]
+```
 
 ![Decision flow for five environment errors, each mapped from the exact text to its cause and fix](/diagrams/howto-hb-port-uv-decision.svg)
 
-*Match the error text, not the tool name. The first two rows are runtime/network; rows 3 and 5 are the broken
-`/media/ubuntu_data/.venv` ancestor (`uv` and esbuild both walk into it before any project code runs); row 4 is a
-separate unreadable global `uv.toml`.*
+*Match the error text, not the tool name. Rows 3 and 5 come from an unreadable `.venv` in a parent directory, which both
+`uv` and esbuild walk into; row 4 is an unreadable global `uv.toml`.*
 
 ## A port is already in use
 
-If you started the renderer with `tools/usd/omniverse/run_omniverse.py`, it checks the port first and exits 2 with
-`port N is taken by …`; pick another with `--port N` (the script uses the same one), or `run_omniverse.py --status` to see
-whether the holder is its own core. `run_omniverse.py --stop` stops the core and the container it started.
+Three programs print this, each in its own words:
 
-The checks refuse to share a core:
+| Program | Text | Exit |
+|---|---|---|
+| `tools/usd/omniverse/run_omniverse.py` | `run_omniverse: port N is taken by …, and it does not speak the Valdrada protocol. Pick another: --port N` | 2 |
+| `check_m0.py`, `check_m1.py`, `check_against_core.py` (in `tools/usd/omniverse/valdrada_omni/`) | `FATAL: something already listens on 127.0.0.1:2012; refusing to start a second core` | 2 |
+| `node tools/core/serve.mjs` | `[core-api] ERROR cannot listen on 127.0.0.1:2000: listen EADDRINUSE: address already in use 127.0.0.1:2000` | 2 |
 
-```text
-FATAL: something already listens on 127.0.0.1:2012; refusing to start a second core
-```
+1. Find the owner:
 
-and a directly started core exits with:
+   ```bash
+   ss -ltnp | grep -E ':2000|:201[0-9]'
+   pgrep -af "tools/core/serve.mjs"
+   ```
 
-```text
-[core-api] ERROR cannot listen on 127.0.0.1:2000: listen EADDRINUSE: address already in use 127.0.0.1:2000
-```
+2. Stop it (`kill <pid>`), or use another port: `--port N` on `run_omniverse.py`, `serve.mjs` or the check.
+   `run_omniverse.py --status` tells you whether the holder is a core it started, and `run_omniverse.py --stop`
+   stops the core and the container it started.
 
-Find the owner and stop it:
+Default ports: 2000 for `serve.mjs`, `run_omniverse.py` and `kit_host.py`; 2012 for `check_m0.py`, `check_m1.py` and
+`check_against_core.py`; 2013 `check_m1_walkers.py`; 2014 `check_pools_host.py`; 2015 `check_ground_classes.py`; 2016
+`check_walkers_pool_host.py`; 2011 for the core that `tools/usd/sim_to_usd.py` records from.
 
-```bash
-ss -ltnp | grep -E ':2000|:201[0-9]'
-pgrep -af "tools/core/serve.mjs"
-```
-
-`kill <pid>`, or start elsewhere: pass `--port` to `serve.mjs` or to the check. Default ports are 2012 for M0, M1 and
-the against-core check, 2013 for walkers, 2014 for the vehicle pool, 2015 for ground classes, 2016 for the walker pool,
-and 2011 for the core that `sim_to_usd.py` records from. The renderer is not given a port of its own; it connects to
-the core's.
-
-An interrupted check can leave its container as well as its core. Remove both:
+An interrupted check can leave a container as well as a core:
 
 ```bash
 docker rm -f m0host m1host m1walkers
@@ -52,46 +54,48 @@ docker rm -f m0host m1host m1walkers
 
 ## The renderer starts but the core never sees it
 
-The renderer must reach the core's loopback address, so the container needs the host network. `run_omniverse.py` always
-starts it that way and uses one port for both; the notes below are for a hand-started container:
+The container reaches the core at `127.0.0.1:PORT`, so it must share the host's network. `run_omniverse.py` starts it
+that way, with the same port for both. For a container you start by hand:
 
-- Compose: the `renderer` service already uses `network_mode: host`.
-- Direct `docker run`: pass `--network host`. A default bridge network cannot route to `127.0.0.1` on the host.
-- Different core host or port: `VALDADA_CORE_HOST` / `VALDADA_CORE_PORT` with compose, or `--host` / `--port` to
-  `kit_host.py`. They must match the core. A mismatch looks like a healthy container with no `render.hello`.
+| Setup | What to set |
+|---|---|
+| Compose | the `renderer` service in `tools/usd/omniverse/docker/docker-compose.yml` has `network_mode: host`; set `VALDADA_CORE_HOST` and `VALDADA_CORE_PORT` (defaults `127.0.0.1` and `2000`) if the core is elsewhere. The variable names are spelled with one R in the compose file and the entrypoint; use them as written |
+| `docker run` | pass `--network host`; a bridge network cannot reach `127.0.0.1` on the host |
+| Direct `kit_host.py` | `--host` and `--port`, defaults `127.0.0.1` and `2000` |
 
-`get_server_info()["renderer"]` stays empty until the hello arrives; that is the quick confirmation.
+The host and port must equal the core's. A mismatch gives a running container that never sends `render.hello`. To
+check: `spatialtwin.Client("127.0.0.1", 2000).get_server_info()["renderer"]` is `None` until the hello arrives and a
+list of renderers afterwards.
 
 ## uv fails inside the repository
 
-On this workstation every `uv run` whose working directory is under `/media/ubuntu_data` aborts before Python starts:
+When a parent directory of the working directory holds an unreadable `.venv` (on the machine this page was written on,
+`/media/ubuntu_data/.venv`), every `uv run` started below that directory aborts before Python starts:
 
 ```text
 error: failed to query metadata of symlink `/media/ubuntu_data/.venv`: Input/output error (os error 5)
 ```
 
-The ancestor entry `/media/ubuntu_data/.venv` is unreadable. Nothing in the repository causes it and nothing in the
-repository fixes it; `uv` only has to start outside the tree.
+`uv` looks for a virtual environment in every parent directory, and that entry cannot be read. The repository does not
+cause it and cannot fix it. Start `uv` from `/tmp` and pass absolute paths:
 
 ```bash
+export REPO=/path/to/valdrada       # your checkout
 cd /tmp
 uv run --no-config --no-project --with numpy python \
-  /media/ubuntu_data/self-project/valdrada/tools/usd/omniverse/valdrada_omni/check_m0.py
+  "$REPO/tools/usd/omniverse/valdrada_omni/check_m0.py"
 ```
 
-Pass the script's absolute path; the checks and most tools resolve the repository themselves. The city, tree and far
-exporters instead resolve `data/...` from the working directory. Do not `cd` into the tree: start `uv` in
-`/tmp` and use the launcher in
-[Export the city to USD](/how-to/export-usd#start-the-exporters-outside-the-repository-tree), which changes directory
-after `uv` has started.
-
-There is no `uv` flag that skips the check (`--isolated`, `--no-sync` and `--frozen` were tested and do not help). If
-you can remove the broken symlink, doing so fixes every command at once; otherwise keep using `/tmp`.
+The checks find the repository from their own file path. The city, tree and far exporters read `data/...` relative to
+the working directory, so they cannot run from `/tmp` as they are; use the launcher in
+[Export the city to USD](/how-to/export-usd#start-the-exporters-outside-the-repository-tree), which starts `uv` in
+`/tmp` and then changes directory. The flags `--isolated`, `--no-sync` and `--frozen` were tried and do not skip the
+check. Removing the unreadable entry fixes every command at once.
 
 ## uv aborts on a global config
 
-A global `uv.toml` that `uv` cannot read produces an I/O error before Python runs. Every command in this site passes
-`--no-config`; `install.sh` instead exports `UV_NO_CONFIG=1`. Use one of the two:
+An unreadable global `uv.toml` also fails before Python runs. Pass `--no-config`, or set `UV_NO_CONFIG=1` (which
+`tools/usd/omniverse/install.sh` exports):
 
 ```bash
 uv run --no-config --no-project …
@@ -100,27 +104,25 @@ UV_NO_CONFIG=1 uv run --no-project …
 
 ## The docs site fails to build
 
-`vitepress build` runs esbuild, which walks up from the site directory on the same filesystem and hits the same broken
-entry:
+`vitepress build` runs esbuild, which walks up from the site directory into the same unreadable entry:
 
 ```text
 error: Cannot read directory "../../..": input/output error
 error: Could not resolve ".../docs-vitepress/.vitepress/config.mjs"
 ```
 
-Build from a copy outside the tree:
+Build from a copy outside the tree. The copy includes `node_modules`, so nothing is installed:
 
 ```bash
-cp -a /media/ubuntu_data/self-project/valdrada/docs-vitepress /tmp/vitepress
+cp -a "$REPO/docs-vitepress" /tmp/vitepress
 cd /tmp/vitepress
 npm run build
 ```
 
-The copy keeps `node_modules`, so no install is needed. The built output is in `/tmp/vitepress/.vitepress/dist`. On a
-checkout without the broken ancestor symlink, build in place.
+The output is `/tmp/vitepress/.vitepress/dist`. On a machine without the unreadable `.venv`, build in place.
 
-Node itself is unaffected: `node tools/core/serve.mjs` runs fine from the repository, which is why only the Python
-tooling and esbuild show this error.
+Node is not affected: `node tools/core/serve.mjs` runs from the repository, because only `uv` and esbuild search the
+parent directories.
 
-For the checks that print these errors, see [Run the Omniverse checks](/how-to/run-omniverse-checks); the exact
-command lines are in [Command lines and environment](/reference/cli-and-env).
+Related: [Run the Omniverse checks](/how-to/run-omniverse-checks), [Command lines and
+environment](/reference/cli-and-env).

@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 960" width="1100" height="960" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 858" width="1100" height="858" role="img" aria-labelledby="t d">
   <title id="t">Kit and renderer failures: symptom, cause, fix</title>
-  <desc id="d">Eight observed failure modes of the Omniverse path, each mapped from the symptom an operator sees to its cause and the command or setting that fixes it. Most are not client bugs: cold shader compilation, a missing export, or a second Kit process.</desc>
+  <desc id="d">Seven observed failure modes of the Omniverse path, each mapped from the symptom an operator sees to its cause and the command or setting that fixes it. Most are not client bugs: cold shader compilation, a missing export, or a second Kit process.</desc>
   <defs>
     <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#2d3748"/>
@@ -126,21 +126,7 @@
   <line x1="360" y1="728" x2="390" y2="728" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
   <line x1="686" y1="728" x2="716" y2="728" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
 
-  <!-- row 8 -->
-  <rect class="sym" x="30" y="778" width="330" height="84" rx="6"/>
-  <text class="h3" x="42" y="800">Requests fail with</text>
-  <text class="mono" x="42" y="819">ERR_NETWORK_CHANGED</text>
-  <rect class="cause" x="396" y="778" width="290" height="84" rx="6"/>
-  <text class="s" x="408" y="800">A crash-looping container recreates</text>
-  <text class="s" x="408" y="820">network interfaces</text>
-  <rect class="fix" x="722" y="778" width="348" height="84" rx="6"/>
-  <text class="s" x="734" y="800">docker ps -a; stop the loop. Documented</text>
-  <text class="s" x="734" y="820">for the web client; not reproduced on</text>
-  <text class="s" x="734" y="839">this path.</text>
-  <line x1="360" y1="820" x2="390" y2="820" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
-  <line x1="686" y1="820" x2="716" y2="820" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
-
-  <rect x="30" y="880" width="1040" height="58" fill="#edf2f7" stroke="#a0c0d8" stroke-width="1.2" rx="6"/>
-  <text class="h2" x="44" y="902">Keep the evidence</text>
-  <text class="s" x="44" y="922">The renderer log records the stage open, the semantic budget, the ground release and the failing capture; copy it before stopping the container.</text>
+  <rect x="30" y="778" width="1040" height="58" fill="#edf2f7" stroke="#a0c0d8" stroke-width="1.2" rx="6"/>
+  <text class="h2" x="44" y="800">Keep the evidence</text>
+  <text class="s" x="44" y="820">The renderer log records the stage open, the semantic budget, the ground release and the failing capture; copy it before stopping the container.</text>
 </svg>

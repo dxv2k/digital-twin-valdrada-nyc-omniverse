@@ -5,106 +5,125 @@ kind: how-to
 
 # How to fix Kit hangs or crashes
 
-Start with `tools/usd/omniverse/run_omniverse.py --status` (what runs, whether the renderer is attached) and its exit code: 2
-means it refused to start and printed the fix, 1 means the container died and it printed the cause and the last log lines
-([Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer#if-it-does-not-work) has the table). `--stop`
-keeps the container's log as `renderer-<time>.log` in `$TMPDIR/valdrada-omniverse-<uid>/` (`/tmp/valdrada-omniverse-1000/`
-for user 1000). The sections below are for what it cannot name.
+Fixes for an Omniverse renderer (the Isaac Sim / Kit container running `kit_host.py`) that shows no progress, exits
+before it attaches to the core, or will not stop. Start with the launcher's own report, then find your log line below.
 
-Most of these are not bugs in the client: Kit compiles for minutes on a cold cache, two Kit processes make the machine
-unusable, and a bad stage path or a missing export kills the process before it ever connects. Work through the
-symptom you have.
+```mermaid
+flowchart LR
+  R["run_omniverse.py"] --> D["docker container<br/>host network, repository mounted"]
+  D --> K["kit_host.py<br/>SimulationApp 12 s, stage parse 17.5 s"]
+  K --> O["stage open: 9 to 12 min, silent"]
+  O --> W["warm-up render 13 s"]
+  W --> H["render.hello to the core"]
+```
 
-![Eight failure modes mapped from the symptom to its cause and the command or setting that fixes it](/diagrams/howto-hb-kit-decision.svg)
+## 1. Ask the launcher
 
-*The decision table this page expands. The two most common rows are the cold-cache compile — black viewport, high CPU,
-idle GPU — and a container that exits before `render.hello`: read `docker logs` and match the line below.*
+```bash
+tools/usd/omniverse/run_omniverse.py --status
+```
 
-## The viewport stays black at 0 FPS
+| Exit | Meaning |
+|---|---|
+| 0 | a renderer is attached to the core |
+| 1 | none is attached; the printed lines say why |
+| 2 | refused |
 
-Kit is compiling shaders into the cache volume. On a cold cache the first frame takes **5 to 10 minutes**, and the
-process shows high CPU with the GPU idle; that is compilation, not a hang. Later starts reuse the `omni-cache` volume
-(container) or `$OMNI_DIR/.ov/cache` (host install). Let it finish once and do not restart it.
+When you started the stack with `run_omniverse.py`, its own exit codes are 0 ready, 1 the container died (it prints the
+cause and the last log lines), 2 it refused to start and printed the fix; the table in [Connect Python to the Omniverse
+renderer](/how-to/run-omniverse-renderer#if-it-does-not-work) lists the causes. `--stop` saves the container's log as
+`renderer-<time>.log` in `$TMPDIR/valdrada-omniverse-<uid>/` (`/tmp/valdrada-omniverse-1000/` for user 1000). The
+sections below cover what the launcher cannot name.
+
+![Seven failure modes mapped from the symptom to its cause and the command or setting that fixes it](/diagrams/howto-hb-kit-decision.svg)
+
+*Symptom, cause and fix in one table; the sections below expand each row.*
+
+## The renderer is silent for minutes
+
+The stage open takes 9 to 12 minutes in the measured runs (536, 539, 579 and 723 s), and the log prints nothing new
+during it. A start that has not sent `render.hello` after a few minutes is usually still opening the stage. Wait; do
+not restart. Follow the log to see where it is:
+
+```bash
+docker logs -f valdrada-omni-renderer
+```
+
+```text
+[m0] stage      : opening /workspace/valdrada/out/usd/scene.usda (… MB)
+                                   (no new line for minutes: normal)
+[m0] stage      : open after … s (loader waited at least 5 s, …)
+```
 
 ![Timeline from container start to the ready line: 12 s app, 30 s parse, stage open at 9:51, warm-up 13.4 s, ready at 10:05](/diagrams/howto-hb-kit-timeline.svg)
 
-*The measured cold start from `out/spikes/m0/renderer.log`: `SimulationApp` 12.0 s, parse 17.5 s, `stage open after
-579.0 s` while assets load, a 13,423 ms warm-up render, then `renderer : ready`. The log lines are the ones to watch;
-if they stop advancing, wait, and do not restart the container.*
+*One measured cold start (`out/spikes/m0/renderer.log`): `SimulationApp ready in 12.0 s`, `stage : parsed in 17.5 s`,
+stage open 579.0 s, `warm-up step 13423 ms`, then `renderer   : ready`.*
 
-If it never leaves 0 FPS and the log shows `Failed to initialize rtx::psodb::Context`, Kit's cache path is unwritable:
+If the log shows `Failed to initialize rtx::psodb::Context`, Kit's cache path is not writable:
 
-- Container: `entrypoint.sh` writes `/opt/ov/config/omniverse.toml` and exports `OMNI_CONFIG_PATH`; make sure the
-  `omni-cache` volume is mounted at `/opt/ov`.
-- Host install: `install.sh` wrote `$OMNI_DIR/omniverse-config/omniverse.toml` and `launch.sh` points
-  `OMNI_CONFIG_PATH` at it. Rerun `install.sh` if that directory was deleted.
+| Setup | Fix |
+|---|---|
+| Container | `docker/entrypoint.sh` writes `/opt/ov/config/omniverse.toml` and exports `OMNI_CONFIG_PATH=/opt/ov/config`; mount the volume `valdrada-omniverse_omni-cache` at `/opt/ov` |
+| Host install | `install.sh` wrote `$OMNI_DIR/omniverse-config/omniverse.toml` and `launch.sh` points `OMNI_CONFIG_PATH` at it; rerun `install.sh` if that directory is gone |
 
 ## The renderer container exits instead of connecting
 
-The check reports `FATAL: renderer container is 'exited'; log tail: …`. Read `docker logs <name>`; these are the
-documented causes:
+`check_m0.py` reports `FATAL: renderer container is 'exited'; log tail: …`. Run `docker logs <name>` (`m0host`,
+`m1host`, `m1walkers`, or `valdrada-omni-renderer` from the launcher) and match the line:
 
-- `(MISSING; run tools/usd/compose_scene.py first)` from the stage line, then a traceback: `out/usd/scene.usda` does
-  not exist (or the `--scene` path is wrong inside the mount). Build the exports: [Export the city to
-  USD](/how-to/export-usd).
-- `FileNotFoundError` for `out/usd/vehicles/vehicles.json` or `out/usd/walkers/manifest.json`: the live prototypes
-  were never exported. Run `vehicles_to_usd.py` and `walkers_to_usd.py`, or start with `--no-actors` to skip both pools
-  (`--no-walkers` skips only the walkers).
-- `Omniverse Kit cannot be run as the root user`: the container needs `OMNI_KIT_ALLOW_ROOT=1`. The compose service
-  sets it; a hand-written `docker run` must pass it.
-- `ImportError: libgomp.so.1` or another missing library: the image is incomplete. Rebuild it:
-  `docker compose -f tools/usd/omniverse/docker/docker-compose.yml build`.
-- On the viewing path, `entrypoint: scene not found: …` means the same missing stage, caught one step earlier.
+| Log line | Cause | Fix |
+|---|---|---|
+| `(MISSING; run tools/usd/compose_scene.py first)`, then a traceback | `out/usd/scene.usda`, or the `--scene` path, does not exist | build the exports: [Export the city to USD](/how-to/export-usd) |
+| `entrypoint: scene not found: …` | the same missing stage, caught by `docker/entrypoint.sh` | same |
+| `FileNotFoundError` for `out/usd/vehicles/vehicles.json` or `out/usd/walkers/manifest.json` | the live vehicle and walker prototypes were not exported | run `vehicles_to_usd.py` and `walkers_to_usd.py`, or start with `--no-actors` (both pools) or `--no-walkers` (walkers only) |
+| `Omniverse Kit cannot be run as the root user` | the container lacks `OMNI_KIT_ALLOW_ROOT=1` | compose sets it; add `-e OMNI_KIT_ALLOW_ROOT=1` to a hand-written `docker run` |
+| `ImportError: libgomp.so.1` or another missing library | the image is incomplete | `docker compose -f tools/usd/omniverse/docker/docker-compose.yml build` |
 
-A container that is still `running` but has not sent `render.hello` after several minutes is the cold-cache case
-above, not a crash. The check waits up to `--renderer-timeout` (3,600 s by default).
+A container that is `running` but has not sent `render.hello` is the case above, not a crash. `check_m0.py` waits up to
+`--renderer-timeout` (3,600 s by default).
 
-## The whole machine becomes unusably slow
+## The whole machine is slow, or a check waits
 
-More than one Kit/Isaac process is running. Stop the extra one (`docker ps`, then `docker stop <name>`); the checks
-serialise themselves and log `waiting: Kit container(s) running: …`, for up to 2,400 s. Run one Kit process at a
-time.
+Two Kit processes on one GPU make the machine unusable, so the checks run one at a time: `check_m0.py` logs `waiting:
+Kit container(s) running: …` and polls every 60 s for up to 2,400 s. List and stop the other one:
+
+```bash
+docker ps
+docker stop <name>
+```
 
 ## A check never gets a renderer
 
-- Confirm the image exists: `docker images valdrada-omniverse:4.5.0`. The check stops with
-  `FATAL: docker image valdrada-omniverse:4.5.0 not found (build tools/usd/omniverse/docker)`.
-- Confirm a free port. The check stops with
-  `FATAL: something already listens on 127.0.0.1:<port>; refusing to start a second core`; pass `--port` or stop the
-  other process. See [Fix port and uv errors](/how-to/fix-port-and-uv-errors).
-- A cold cache can approach the 3,600 s renderer timeout on the full stage: pre-warm Kit once (start it, let the first
-  frame render, stop it) or raise `--renderer-timeout`.
+| Check message | Fix |
+|---|---|
+| `FATAL: docker image valdrada-omniverse:4.5.0 not found (build tools/usd/omniverse/docker)` | `docker images valdrada-omniverse:4.5.0`; build the image |
+| `FATAL: something already listens on 127.0.0.1:<port>; refusing to start a second core` | pass `--port` or stop the other process: [Fix port and uv errors](/how-to/fix-port-and-uv-errors) |
+| no message, container `running`, `--renderer-timeout` runs out | on the full stage the cold start can approach 3,600 s; raise `--renderer-timeout` |
 
 ## Ctrl-C does not end the process
 
-`kit_host.py` handles SIGINT/SIGTERM, answers waiting captures with `renderer_exiting`, gives Kit's native teardown
-15 s and then calls `os._exit(0)`, because Kit's shutdown can deadlock. If the container is still there:
+`kit_host.py` handles SIGINT and SIGTERM. It answers queued captures with `renderer_exiting`, gives Kit's native
+shutdown 15 s, then calls `os._exit(0)`, because Kit's shutdown can deadlock. If the container is still there:
 
 ```bash
 docker stop <name>          # SIGTERM, then Docker's grace period
 docker rm -f <name>         # last resort
 ```
 
-A check killed mid-run leaves its container and core behind; clean up with the names it used (`m0host`, `m1host`,
-`m1walkers`) and `pgrep -af "tools/core/serve.mjs"`.
+A check killed mid-run leaves its container and core behind. Remove them with the container names above and
+`pgrep -af "tools/core/serve.mjs"`.
 
 ## The image build fails
 
-`Unable to connect to archive.ubuntu.com` means the default Ubuntu mirrors are unreachable from your network. The
-build already falls back to `mirrors.edge.kernel.org`; choose another mirror explicitly:
+`Unable to connect to archive.ubuntu.com` means the Ubuntu mirrors are unreachable. The build already uses
+`mirrors.edge.kernel.org`; choose another with the `APT_MIRROR` build argument:
 
 ```bash
 APT_MIRROR=https://<mirror>/ubuntu \
   docker compose -f tools/usd/omniverse/docker/docker-compose.yml build
 ```
 
-## Requests fail with ERR_NETWORK_CHANGED
-
-A crash-looping Docker container is creating and deleting network interfaces. Find it (`docker ps -a`) and stop it.
-This was documented for the web client and is not reproduced in the Omniverse path; treat it as the usual cause when
-it appears.
-
-If none of this matches, the renderer log is the evidence to keep: it records the stage, the semantic budget, the
-ground release and the failing capture. What the limits are is [Omniverse status and
-risks](/explanation/omniverse-status-and-risks); the process's own behaviour is [Omniverse
-design](/explanation/omniverse-design).
+If nothing here matches, keep the renderer log: it records the stage, the semantic budget, the ground release and the
+failing capture. Limits are in [Omniverse status and risks](/explanation/omniverse-status-and-risks); the process
+itself is in [Omniverse design](/explanation/omniverse-design).

@@ -5,114 +5,109 @@ kind: explanation
 
 # Tile translation
 
-::: info Unreal and browser comparisons are historical
-The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
-an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
-alternatives](/explanation/rendering-clients) explains why they were removed.
-:::
+A tile is a 512 m square file, `data/tiles/t_<tx>_<tz>.bin` (key `<tx>_<tz>`), compiled earlier by `tools/pipeline`. It already holds the decisions: building footprints, heights, floor counts, styles, roof kinds, ground triangles, road polylines and furniture placements. `tools/usd/tile_to_usd.py` reads one tile and writes one OpenUSD layer from those records; `tools/usd/city_to_usd.py` runs it for every tile and writes a master stage that payloads the layers.
 
-A tile is the unit the browser streams and the cell bake packages: 512 m square, keyed `<tx>_<tz>`, containing 4 x 4
-cells of 128 m. The browser assembles one from its binary at stream-in; Unreal's city build bakes the cells once into
-kit instances; our exporter
-(`tools/usd/tile_to_usd.py`) turns one binary into one OpenUSD layer. This page follows that last translation record by
-record, and says where it deliberately stops.
-
-The tile is a rendering product already. It is not an OSM extract with a renderer attached: the compiler has decided
-building footprints, floor counts, styles, roof kinds, ground triangles, road ribbons and furniture placements. The
-converter's job is to re-express those decisions in USD prims and UsdPreviewSurface materials, not to re-derive them.
-
-## The container
-
-![CTL1 layout, the 44-byte building record, other records and the section table](/diagrams/conv-tiles-source.svg)
-
-*What to notice: the header is JSON, but every section is a raw typed array with a fixed stride. The 44-byte building
-record indexes a separate vertex array; it never stores geometry inline. The section table is tile 2_-6's actual
-header: 21 sections, 1,551,624 bytes, and eight of them are absent, empty or outside the converter's six ground
-soups.*
-
-The file starts with the four bytes `1LTC` — the little-endian encoding of the u32 `0x43544C31` — then a `u32` header
-length, the UTF-8
-JSON header, zero padding to a 4-byte boundary, then the sections. Each section's metadata records `name`, `type`
-(one of `Float32Array`, `Uint8Array`, `Uint32Array`, `Int16Array`, `Uint16Array`), `offset`, `length` and `bytes`.
-The reader computes
-
-```
-base = 8 + headerLen + ((4 - ((8 + headerLen) % 4)) % 4)
+```mermaid
+flowchart LR
+  B["data/tiles/t_2_-6.bin<br/>CTL1 file"]
+  P["parse_tile()<br/>typed numpy sections"]
+  BL["Builder.building()<br/>walls, roofs, clutter"]
+  RD["Builder.road()"]
+  GR["add_terrain_mesh()<br/>add_soup_mesh()"]
+  L["out/usd/city/2_-6.usda<br/>defaultPrim /Tile"]
+  M["out/usd/city/city.usda<br/>/World/Tiles/T2_n6"]
+  S["label_semantics.py<br/>writes SemanticsAPI"]
+  B --> P
+  P --> BL --> L
+  P --> RD --> L
+  P --> GR --> L
+  L -- "payload" --> M
+  S -- "edits layers" --> L
 ```
 
-and views the buffer at `base + offset` with the matching numpy dtype (`tile_to_usd.parse_tile`, line 197). No section
-is compressed and no endianness flag exists: the format is little-endian by construction.
+## The tile file
 
-The header carries `v: 1`, `tx`, `tz`, `origin: [x0, z0]`, `names[]`, `nodes` and `res` (the terrain grid resolution),
-plus optional `railCuts`. `names` becomes the road prims' `roadName`; `nodes` is the road graph for the simulation and
-is not converted to USD. The origin is the tile's minimum corner: tile `2_-6` is `(1024, -3072)`, covering x
-1024..1536 and z -3072..-2560.
+The file starts with the bytes `1LTC` (the little-endian u32 `0x43544C31`), a `u32` header length `h`, the UTF-8 JSON header, zero padding to a 4-byte boundary, then the sections. Everything is little-endian and nothing is compressed. `parse_tile` computes
 
-## The two consumers
+```
+base = 8 + h + ((4 - ((8 + h) % 4)) % 4)
+```
 
-Unreal does **not** parse the `.bin` at run time. `tools/ue/city_build.py` enumerates the 4 x 4 cells of every tile in
-the manifest (`city_build.py:42-55`), bakes each cell through the simulation's assembly into the shared cell cache, imports
-the kit meshes and materials once, and writes a `.vcel` table for each cell's kit instances. At run time `AValdradaCell::Build` reads that
-table and calls `AddInstances` with a matrix per instance (`ValdradaCell.cpp:14-16, 57-111`); the twelve floats are the
-three scaled basis rows and the location, in Unreal axes and centimetres. `ValdradaStreaming.cpp:2-9` describes the cut:
-block levels for the near city, far levels beyond. The cells are the same 128 m squares the tile holds; the tile's own
-record layout is consumed offline, by the bake.
+and reads each section as a numpy array of its declared type at `base + offset`. The header holds `v`, `tx`, `tz`, `origin` (the tile's minimum corner: `[1024, -3072]` for tile `2_-6`, covering x 1024 to 1536 and z -3072 to -2560), `names[]` (road names, copied to the road prims as `roadName`), `nodes` (the road graph for the simulation, not converted), `res` (the terrain grid resolution), `sections[]` (`name`, `type`, `offset`, `length`, `bytes`) and, in 553 of the 3,532 tiles, `railCuts` (not read by the converter).
 
-Our path consumes the tile directly. `city_to_usd.py` loops the radius, calls `tile_to_usd.build` per tile, and writes
-one text layer per tile plus a master that payloads each layer. The tile layer's default prim is `/Tile` with **no**
-transform; the master's `/World/Tiles/T<tx>_<tz>` prim carries exactly one `xformOp:translate` (the origin) and the payload.
-That is the one rule that keeps the origin from composing twice (`city_to_usd.py:57-105`; `tile_to_usd.py:1848-1860`).
+Sections of tile `2_-6` (21 sections, 1,551,624 bytes):
+
+| Section | Type, count | Record | Becomes |
+|---|---|---|---|
+| `bldg` | 254 records | 44 bytes: table below | `Buildings/B####` walls, roofs, clutter |
+| `bldgXZ` | float32, 4,958 | `(x, z)` pairs, tile-local metres | footprint rings, indexed by `start`/`len` |
+| `bholes` | 15 records | 12 bytes: `b` u32, `start` u32, `len` u16, `flags` u8, `area4` u8 | courtyard rings of building `b` |
+| `roads` | 61 records | 24 bytes: `start`, `len`, `rclass`, `oneway`, `width`, `lanes`, `park`, `level`, `speed`, `nameIdx`, `mouthA`, `mouthB`, `segId` | `Roads/R####` |
+| `roadVerts` | float32, 810 | `(x, y, z)` triples | road polylines |
+| `furn` | 1,510 records | 20 bytes: kind u8, 3 parameter bytes, `x, y, z, rot` f32 | `Furniture` instancers (off in the checked-in export) |
+| `terrain` | float32, 16,641 | `(res+1)²` heights | `Ground/Terrain` |
+| `asphalt`, `sidewalk`, `curb`, `paintW`, `paintY`, `grass` | float32 | 9 floats per triangle | `Ground/<name>` meshes |
+| `paintG`, `grassU`, `busred` | empty here | | skipped |
+| `gutter`, `path`, `brick`, `warn`, `warnIron` | float32 soups | 9 floats per triangle | skipped, listed in `skippedSections` |
+
+(`bholes` count: 180 bytes / 12 = 15.) The 44-byte building record:
+
+| Offset | Field | Type | Offset | Field | Type |
+|---|---|---|---|---|---|
+| 0 | `start` | u32 | 21 | `roofKind` | u8 |
+| 4 | `len` | u16 | 22 | `flags` | u8 |
+| 6 | `landmarkId` | i16 | 23 | `lit` | u8 |
+| 8 | `baseY` | f32 | 24 | `floorH` | f32 |
+| 12 | `height` | f32 | 28 | `winW` | f32 |
+| 16 | `floors` | u8 | 32 | `storeH` | f32 |
+| 17 | `style` | u8 | 36 | `blind` | u32 |
+| 18, 19, 20 | `r`, `g`, `b` | u8 | 40 | `area` | u16 |
+| | | | 42, 43 | `colorVar`, `frontIdx` | u8 |
+
+The `res` value is 128 in 12 of the 24 tiles of the block and 32 in the other 12; across all 3,532 near tiles it is 128 in 58 and 32 in 3,474.
+
+## From tiles to the master stage
+
+`city_to_usd.py` loops over the tiles in the radius, calls `tile_to_usd.build` for each, and writes `city.usda`. Each tile layer has the default prim `/Tile` with no transform. The master has one prim per tile, `/World/Tiles/T<tx>_<tz>`, carrying exactly one `xformOp:translate` (the tile origin) and a payload of the layer. A negative component is written with an `n` prefix, because USD identifiers cannot contain `-`: tile `2_-6` is `/World/Tiles/T2_n6`. Because the origin is applied only by the master, it cannot be applied twice. After writing, the script reopens the master with `LoadNone`, loads every payload and checks the origins, the bounding box, the shared edges of neighbouring tiles, and that every `UsdUVTexture` input resolves to a file (`verify_textures`).
+
+```mermaid
+flowchart TD
+  W["/World/Tiles/T2_n6<br/>translate (1024, 0, -3072), payload ./2_-6.usda"]
+  T["/Tile (identity)"]
+  W --> T
+  T --> B["Buildings: B####, B####_Store, Roof_membrane"]
+  T --> R["Roads: R####"]
+  T --> G["Ground: Asphalt, Sidewalk, Curb, PaintWhite, PaintYellow, Grass, Terrain"]
+  T --> C["RoofClutter: I_class (PointInstancer)"]
+  T --> PR["_Prototypes: P_class"]
+  T --> LK["Looks: materials"]
+  T --> F["Furniture (empty in this export)"]
+```
 
 ![The source records and the prim tree they become](/diagrams/conv-tiles-prims.svg)
 
-*What to notice: the left column counts what the converter walks; the right column is the tree it writes. Buildings are
-one mesh each, roofs merge by membrane, and the 4,060 rooftop items become seven PointInstancers, not 4,060 prims. The
-overlay `Trees` and `Furniture` groups are references added by `compose_scene.py`, not by the tile converter.*
-
-![UE5 render under the Riverside Drive viaduct](/img/conv/tiles-ue5-viaduct.jpg)
-
-*What UE5 makes of the same compiled city, source `docs-vitepress/assets/guide/unreal_frame.jpg` — a Movie Render Queue take of
-`t7ArchSoffit` (described in [Rendering clients and the alternatives](/explanation/rendering-clients)). It is a
-different place from the junction, so compare construction rather than view: repeated structural bays, a brick wall on
-the left with a glass curtain wall on the right, and the fleet drawn from the same GLBs. Notice how much of the image
-is built from a few shared kit parts and instanced repetitions.*
+*Tile `2_-6`: what the converter walks on the left, the tree it writes on the right. The 4,060 rooftop items become seven PointInstancers, not 4,060 prims. The `Trees` and `Furniture` overlays are added by `trees_to_usd.py`, `furniture_to_usd.py` and `compose_scene.py`, not by the tile converter.*
 
 ![Kit roof-level capture over the block](/img/conv/tiles-omni-roof.jpg)
 
-*The Omniverse result from roof height, source `/media/ubuntu_data/self-project/omniverse/new_CamRoof.png` (a Kit GUI
-capture). Notice the flat roofs with parapet and coping, the regular window grid and the road paint visible between the
-buildings. In this capture the roofs read empty of plant; the current tile layers do carry the rooftop PointInstancers
-listed above, so treat this as a capture-age difference, not as evidence that the exporter omits them.*
+*A Kit GUI capture from roof height (older export): flat roofs with parapet and coping, the window grid and the road paint. The roofs look empty of plant in this capture; the current tile layers carry the rooftop PointInstancers described below.*
 
 ## Buildings
 
 ### Footprint to triangles
 
-Each building record gives a `start` and `len` into `bldgXZ`, a flat array of tile-local `(x, z)` pairs. The converter
-reads the outer ring, then appends every courtyard ring whose `bholes` record names this building. Rings are cleaned
-first: consecutive duplicates are dropped, a closing duplicate is removed, fewer than three points or near-zero area is
-rejected, and the ring is reversed if its signed area has the wrong sign (`clean_ring`, line 225).
+A building record gives `start` and `len` into `bldgXZ`. The converter reads the outer ring and appends every courtyard ring of `bholes` whose `b` is this building. `clean_ring` drops consecutive duplicates and a closing duplicate, rejects rings with fewer than 3 points or near-zero area, and reverses a ring with the wrong sign.
 
-A footprint without courtyards is ear-clipped (`earclip`, line 282). A footprint with courtyards is triangulated by a
-vertical-slab decomposition (`scanline_triangulate`, line 347): the x coordinates of every edge become slab boundaries,
-the active edges are sorted at each slab side, and even-odd parity pairs them into trapezoids. The comment explains why:
-a bridge slit for an ear-clipper is fragile on two-hole footprints, while the slab method is exact in area and always
-watertight. Both paths drop triangles below `1e-7 m²`; unbuildable records are counted and reported, and in the 24-tile
-set there are none.
+| Footprint | Method | Function |
+|---|---|---|
+| no courtyard | ear clipping | `earclip` |
+| with courtyards | vertical slabs: the x of every edge is a slab boundary, the active edges are sorted at each slab side and paired by even-odd parity into trapezoids; exact in area and watertight | `scanline_triangulate` |
 
-The triangulation is in `(x, z)` with a positive ring. As the coordinate page explains, that order gives a **-Y**
-normal, so the roof deck is emitted as `(a, c, b)` and the base slab as `(a, b, c)`. Wall faces are separate quads, so
-the triangulation's winding only matters for floors and ceilings.
+Triangles below `1e-7 m²` are dropped. Unbuildable records are counted in `unbuildable`; the 24 tiles have none. In `(x, z)` with a positive ring the triangle normal points to -Y, so the roof deck is emitted as `(a, c, b)` and the base slab as `(a, b, c)`.
 
-### Walls, storefronts and the parapet
+### Walls
 
-The wall mesh is one prim per building, `B####`. Its vertical extent is `baseY` to `wall_top`; a flat roof with a
-parapet lifts the wall to `top + parapetH`, so the parapet is the facade continued upward rather than a second skin.
-Each ring edge becomes one quad per vertical zone. A storefront band, when the record has `BF.STOREFRONT` and a
-`storeH > 1 m`, is a second prim `B####_Store` from `baseY` to `min(wall_top, baseY + storeH)`. The storefront is
-separate because it needs a different atlas (`tile_to_usd.py:1384-1410`).
-
-The vertical zones are the core of the facade system:
+One mesh per building, `B####`, from `baseY` to `wall_top`. A flat roof with a parapet lifts `wall_top` to `top + parapetH`. When the record has the storefront flag (`flags & 8`) and `storeH > 1 m`, the ground band is a second mesh `B####_Store` from `baseY` to `min(wall_top, baseY + storeH)`, because it uses a different atlas. Each ring edge becomes one quad per vertical zone:
 
 ```
 hf    = min(top, wall_top) - (baseY + storeH)
@@ -120,204 +115,121 @@ nfl   = max(1, round(hf / floorH))
 f     = hf / nfl
 ground zone: min(2, nfl-1) floors at v 0 .. g*floor_v
 mid zone:    the shaft in 2-floor chunks, starting at the building's floor phase
-top zone:    the last floor at v_top .. v_top+floor_v
+top zone:    the last floor at v_top .. v_top + floor_v
 parapet:     v from max(v_par, 1 - height/Hm) to 1
 ```
 
-The atlas is `K` bays wide and six rows tall: two ground floors, two mid floors (a repeating chunk), one top floor and
-a 1.8 m parapet band (`usd_tex.facade_layout`, line 565). `K = clamp(round(12 / bay_w), 3, 7)`. The wall's floor count
-is `round(hf / floorH)` and every floor is stretched to fit, so a building whose record says 3 floors over 9 m maps
-three equal bands even if the texture floor is 3.6 m. This is a deliberate equalisation: the client draws one floor per
-`floorH`, but the record's height is the authority, and stretching avoids a gap at the roofline.
+The facade atlas (`usd_tex.facade_layout`) is `K` bays wide and 6 rows tall: 2 ground floors, 2 mid floors (a repeating chunk), 1 top floor and a 1.8 m parapet band, with `K = clamp(round(12 / bay_w), 3, 7)`. The wall's floor count is `round(hf / floorH)` and every floor is stretched to fit, so a record of 3 floors over 9 m gets three equal bands even if the texture floor is 3.6 m.
 
-Faces are split per ring edge. The bay count is `max(1, round(perimeter / winW))` and the actual bay width is
-`perimeter / bays`, so **one atlas bay is one real bay** and no window is cut by a corner (`tile_to_usd.py:1482-1500`).
-The u coordinate is
+Per ring edge: the bay count is `max(1, round(perimeter / winW))` and the bay width is `perimeter / bays`, so one atlas bay is one real bay and no window is cut by a corner. The u coordinate is
 
 ```
 u = -(s / bay_w + phase_u) / K
 ```
 
-where `s` is metres along the ring and `phase_u` is a per-building integer offset. The minus sign is the tangent-frame
-fix from the coordinate page. The `v` span of a face comes from the zone list, not from its height, so a wall is one
-quad per zone per edge and the texture clamps in v. The blind bitmask marks party-wall edges; those sample the atlas's
-plain strip at a constant `u = 0.03 / K`, with masonry and weathering but no windows, and cost no extra mesh or
-material. Storefronts use a six-bay atlas, their own phase, and two colour variants.
+with `s` the metres along the ring and `phase_u` a per-building integer. The minus sign keeps the tangent frame from mirroring the normal map. `v` comes from the zone list, so the texture clamps in v. Party-wall edges (bits of `blind`) sample the atlas's plain strip at constant `u = 0.03 / K`: masonry and weathering without windows, on the same mesh and material. Storefronts use a 6-bay atlas, their own phase and two colour variants.
 
-Each building also gets a facade variant from a hash of the tile CRC and building index: three atlas variants weighted
-0.5/0.3/0.2 like the client's sash split, plus a bay phase and a mid-floor phase. A curtain wall (styles 3 and 11) does
-not use the tint at all; it picks one of the client's four reflectivity families from `colorVar`
-(`tile_to_usd.py:1213`; `usd_tex.GLASS_FAMILIES`).
-
-### Roofs
-
-The roof decision is the most branchy part of the converter, and it follows the client's roof engine rather than the
-record's `roofKind` alone:
-
-- **Flat roofs** take the client's membrane system. `roofKind` bit 7 (128) means a planted roof (`sedum`). Otherwise
-  `fac8Membrane` re-rolls the membrane from `colorVar` and the style, and id 0 ("hash mix") reaches the shader's own
-  lottery: 34 % silver, 28 % tar, 23 % gravel, 15 % grey EPDM. The result is one of `silver`, `tar`, `gravel`, `pavers`,
-  `epdm`, `sedum`.
-- **Pitched roofs** are `roofKind` shape 1, 2 or 3 on a footprint without courtyards whose area fills more than 78 %
-  of its minimum-area oriented bounding box. Shape 2 is copper, shapes 1 and 3 are slate, and the rise is
-  `min(9 or 6 m, max(1.8, min(w, d) * 0.3 or 0.5))` over an OBB shrunk to 90 %. A ridge runs along the long axis with
-  two quads and two triangular hips.
-- **Mansards** are the one non-flat pre-war mid-block roof: styles 1/4/5/8, height 14–46 m, shape 0, rectangularity
-  above 0.62, and only on convex rings. The chance is 10 % for style 5 and 19 % otherwise. The deck is inset to 80 %
-  of the centroid, the walls stop 2.3 m below the top, and one sloped quad per ring edge closes the gap.
+A hash of the tile seed (`crc32(key) % 100003`) and the building index picks the facade variant (weights 0.5, 0.3, 0.2), the bay phase and the mid-floor phase. Curtain walls (styles 3 and 11) ignore the tint and pick one of `usd_tex.GLASS_FAMILIES` from `colorVar`.
 
 ![How wall zones, ground UVs and the street grid are laid out](/diagrams/conv-tiles-uv.svg)
 
-*What to notice: the wall's v axis is divided into semantic zones, not floors of a repeating tile, so the ground grime
-always lands on the bottom two floors and the parapet band always lands at the coping. The ground's uv is a planar
-slice of world metres, with v negated; the sidewalk rotates that map onto the Manhattan grid.*
+*Walls use zones, not repeating floors, so the ground grime always lands on the bottom two floors and the parapet band at the coping. Ground and roof UVs are a planar map of world metres with v negated; the sidewalk map is rotated onto the Manhattan street grid. "Rules carried from the client" in the picture means the removed browser facade shader; the rules themselves are `usd_tex.py` and `tile_to_usd.py`.*
 
-A flat roof (not pitched and not mansard) gets a parapet when the building is taller than 3.2 m and larger than
-26 m². The height is the
-client's `fac8Parapet` recipe: tall walk-ups 0.95–1.67 m, others 0.62–1.14 m, big-box 1.15–1.75 m; thickness is
-0.26–0.42 m. The coping is a 0.09 m band standing 45 mm proud, with an outer face and an up-facing top, sharing the roof
-membrane material so it costs no extra material. Buildings with the cornice flag (value 2, i.e. bit 1) or styles 1/4/8/9 and height
-above 6 m also get a projecting cornice band just under the roof: 0.46 m tall and 0.26 m proud for masonry, 0.62 m and
-0.36 m for stone/deco. It is merged into the wall mesh; its face samples the top of the parapet band.
+### Roofs
 
-Every building's roof and base slab are appended to a **per-tile, per-membrane accumulator**, then flushed as one mesh
-per membrane (`_add_roof`, `flush_roofs`, lines 964-1000). Roof UVs are planar world metres at `ROOF["tile"] = 4.55 m`:
-`u = (x + ox) / 4.55`, `v = -(z + oz) / 4.55`, with the face normals authored. Because the map is world-anchored, the
-merged mesh of 254 buildings keeps one continuous texture across roofs that touch. In tile `2_-6` six membranes are
-present, so 254 buildings become six roof meshes. This is where the prim budget goes: one material per membrane per tile instead of one per
-building, leaving the budget for the facade materials' normal and roughness nodes.
+| Roof | Condition | Geometry |
+|---|---|---|
+| Flat | the default | roof deck; membrane from `roofKind & 128` = `sedum`, otherwise `fac8_membrane` from `colorVar` and style; id 0 draws from 34 % silver, 28 % tar, 23 % gravel, 15 % grey EPDM; result is one of `silver`, `tar`, `gravel`, `pavers`, `epdm`, `sedum` |
+| Pitched | `roofKind` shape 1, 2 or 3, no courtyard, footprint fills more than 78 % of its oriented bounding box | oriented box shrunk to 90 %, ridge on the long axis, two quads and two triangular hips; shape 2 copper, shapes 1 and 3 slate; rise `min(9 or 6 m, max(1.8, min(w, d) * 0.3 or 0.5))` |
+| Mansard | styles 1, 4, 5, 8; height 14 to 46 m; shape 0; rectangularity above 0.62; convex ring; chance 10 % for style 5, 19 % otherwise | deck inset to 80 % of the centroid, walls stop 2.3 m below the top, one sloped quad per ring edge |
+
+A flat roof taller than 3.2 m and larger than 26 m² gets a parapet. Its height comes from `parapet_height`: 0.95 to 1.67 m for a tall walk-up (height over 11 m, styles 0, 1, 4, 5, 6), 0.62 to 1.14 m otherwise, 1.15 to 1.75 m for style 13; thickness is 0.26 to 0.42 m. The coping is a 0.09 m band, 45 mm proud of the wall, with an outer face and an up-facing top, using the roof membrane material. A building with the cornice flag (`flags & 2`) or styles 1, 4, 8, 9, taller than 6 m, and not pitched or mansard, also gets a cornice just under the roof on its non-party edges: 0.46 m tall and 0.26 m proud (0.62 and 0.36 for styles 4, 8, 9), merged into the wall mesh.
+
+Roofs and base slabs of all buildings go into one accumulator per membrane (`_add_roof`, `flush_roofs`) and are written as one mesh per membrane, `Buildings/Roof_<membrane>`, with a per-face primvar `valdrada:buildingId` that points a roof hit back to `/Tile/Buildings/B<idx>`. Roof UVs are planar world metres at 4.55 m: `u = (x + ox) / 4.55`, `v = -(z + oz) / 4.55`, so the texture continues across touching roofs. Tile `2_-6` has 6 membranes, so its 254 buildings give 6 roof meshes and 6 roof materials.
 
 ### Rooftop clutter
 
-Flat roofs without courtyards and above 4 m get a deterministic rooftop programme from
-`sim/city/roofEngine.js` densities (`_roof_clutter`, line 1635):
+A building that is not pitched or mansard, has no courtyard and is taller than 4 m gets a rooftop programme from `_roof_clutter` (densities from `sim/city/roofEngine.js`):
 
-| Class | Count rule (per building) | Placed at |
+| Class | Count per building | Edge margin |
 |---|---|---|
-| Bulkhead | one if area > 40 m² | margin 1.15 s + 0.35 m |
-| Tank | record bit 5 or the pre-war plumbing rule; area > 120 m² and OBB min > 6 m | margin 2.7 s |
-| AC (packaged) | commercial: `served/760`, 1–9; else one on post-1972 roofs > 320 m² | margin 2.3 m |
-| AC (split) | `served/380 × era × 0.34` on commercial, max 46, max 5 on small roofs | margin 1.15 m |
-| Vent | `area × min(floors,8)/260 × 1.4`, 2–26 | margin 0.8 m |
-| Chimney | pre-1946 and area > 80 m², one plus 35 % | margin 0.85 m |
-| Skylight | industrial/big-box or 8 % hash | 2–3 |
-| Solar | `roofKind` bit 6, an OBB grid up to 3 x 3 | inside 1 m |
+| Bulkhead | 1 if area > 40 m² | 1.15 s + 0.35 m (`s` is a random scale 0.90 to 1.14) |
+| Tank | 1 if `roofKind` bit 5 (`(roofKind >> 5) & 1`) or the pre-war plumbing rule, area > 120 m² and oriented-box minimum > 6 m | 2.7 s |
+| AC, packaged | commercial styles: `served/760`, 1 to 9; otherwise 1 on roofs from 1972 with area > 320 m² | 2.3 m |
+| AC, split | `served/380 × era × 0.34` (commercial) or `× 1`, at most 46, at most 5 when area < 185 m² | 1.15 m |
+| Vent | `area × min(floors, 8) / 260 × 1.4`, 2 to 26 | 0.8 m |
+| Chimney | pre-1946 and area > 80 m²: 1, plus a second with 35 % | 0.85 m |
+| Skylight | styles 7 and 13: 2 or 3; otherwise 1 with an 8 % hash | 1.1 m |
+| Solar | `(roofKind >> 6) & 1`: a grid of up to 3 × 3 panels on the oriented box | 1.0 m |
 
-Placement is rejection sampling inside the ring with an edge margin and an occupancy list, seeded by
-`(building index, colorVar, roofKind)`, so it is deterministic and classes do not interpenetrate. Each class becomes
-one PointInstancer per tile under `/Tile/RoofClutter/I_<class>`, with shared prototypes under
-`/Tile/_Prototypes/P_<class>`. The prototypes are `def`, not `class`: RTX did not draw instances of an abstract
-prototype, a spike finding now encoded at line 1086. Tile `2_-6` has 1,885 AC, 1,616 vent, 234 bulkhead, 240 chimney,
-33 tank, 33 solar and 19 skylight instances.
+(`served = area × min(floors, 14)`.) Positions come from rejection sampling inside the ring, with the edge margin and an occupancy list so classes do not overlap, seeded by `(building index, colorVar, roofKind)`: the same tile always gives the same roof. Each class is one PointInstancer, `/Tile/RoofClutter/I_<class>`, over one shared prototype `/Tile/_Prototypes/P_<class>`. The prototypes are `def`, not `class`, because RTX does not draw instances of an abstract prototype (spike S2). Tile `2_-6` has 1,885 AC, 1,616 vent, 234 bulkhead, 240 chimney, 33 tank, 33 solar and 19 skylight instances.
 
 ## Ground
 
-The `terrain` section is a `(res+1)²` height grid. `res` is 128 for most tiles and 32 for steep or pier tiles, which is
-why the layer metadata says `terrain-grid 129x129` or `33x33`. The converter meshes it as a regular grid:
-point `(i,j)` is at `(x_i, g[j,i], x_j)`, triangles are `(a,d,c)` and `(a,c,b)`, and no normals are authored
-(`add_terrain_mesh`, line 803). If the array is not exactly `(res+1)²`, it falls back to a flat quad two centimetres
-below the minimum height — a path that does not occur in the checked-in 24 tiles, all of which are grids.
+The `terrain` section is a `(res+1)²` height grid. `add_terrain_mesh` puts point `(i, j)` at `(x_i, g[j,i], x_j)` and triangulates each cell as `(a, d, c)`, `(a, c, b)` with no authored normals. A grid of the wrong size falls back to a flat quad 2 cm below the lowest height (`groundMode = "flat-quad fallback ..."`); all 24 checked-in tiles are grids (12 × `129x129`, 12 × `33x33`).
 
-Six ground soups follow, each a flat array of nine floats per triangle, all in tile-local metres and absolute y:
+Six triangle soups follow (9 floats per triangle, tile-local metres, absolute y):
 
 | Section | Prim | Texture | Metres per repeat |
 |---|---|---|---|
-| `asphalt` | `Ground/Asphalt` | asphalt colour, normal, roughness | 6.25 (1/0.16) |
-| `sidewalk` | `Ground/Sidewalk` | generated 4 x 4 five-foot flags | 6.096 |
-| `curb` | `Ground/Curb` | granite colour, normal, roughness | 2.941 (1/0.34) |
+| `asphalt` | `Ground/Asphalt` | colour, normal, roughness | 6.25 |
+| `sidewalk` | `Ground/Sidewalk` | generated 4 × 4 five-foot flags | 6.096 |
+| `curb` | `Ground/Curb` | granite colour, normal, roughness | 2.941 |
 | `paintW` | `Ground/PaintWhite` | flat colour | none |
 | `paintY` | `Ground/PaintYellow` | flat colour | none |
-| `grass` | `Ground/Grass` | grass colour, normal | 4.545 (1/0.22) |
+| `grass` | `Ground/Grass` | colour, normal | 4.545 |
 
-Soups are welded on rounded four-decimal positions (0.1 mm) before being written, with the stored winding kept and no
-authored normals. UVs are generated per triangle (`faceVarying`) from the planar world-metre map; the curb switches to
-an along-face/height projection on near-vertical triangles so its texels do not smear into stripes; the sidewalk
-rotates the map onto the Manhattan grid (`MG_A`, `MG_B`) so flags and joints run with the streets
-(`add_soup_mesh`, line 841; `usd_tex.GROUND`, line 96).
+`add_soup_mesh` welds the points at 4 decimals (0.1 mm), keeps the stored winding, authors no normals, and writes per-triangle `faceVarying` UVs from the planar world-metre map. The curb switches to an along-face/height projection on near-vertical triangles so its texels do not smear; the sidewalk rotates the map onto the Manhattan grid (`MG_A`, `MG_B`) so flags and joints follow the streets.
 
-Roads are not the asphalt soup: each road record keeps its own ribbon mesh `Roads/R####`. The converter walks the
-record's polyline, offsets it by half the record width on each side, lifts it 2 cm, and emits quads with a +Y normal
-and planar asphalt UVs (`road`, line 1706). The prim carries `rclass`, `oneway`, `lanes`, `width`, `segId`, `roadName`
-and `level`. A `level` of 255 means "in a cut, below grade"; the ribbon stays where the vertices put it. The record is
-24 bytes; `mouthA` and `mouthB` are read by `ROAD_DTYPE` but are not carried onto the prim, because the ribbon geometry
-does not use them.
+Roads are not part of the asphalt soup. Each road record is its own ribbon `Roads/R####`: the polyline is offset by half the width on each side, lifted 2 cm, and meshed as quads with a +Y normal and planar asphalt UVs (`Builder.road`). The prim carries `rclass`, `oneway`, `lanes`, `width`, `segId`, `roadName` and `level`. `mouthA` and `mouthB` are read but not written to the prim.
 
-## Furniture and overlays
+## Furniture, trees and overlays
 
-The `furn` section is 20 bytes per placement: kind, three parameter bytes, and `x, y, z, rot`. The converter groups by
-kind, builds one shared prototype per kind (`cube`, `cylinder` or `cone` with the dimensions in `FURN_PROTO`), and
-writes one PointInstancer per kind under `/Tile/Furniture/K##_<Name>` with positions and a yaw quaternion; no per-instance scale is authored. The
-prototypes are `class` prims, because a PointInstancer prototype does not draw itself. This is a coarse representation:
-a hydrant is a cylinder, a scaffold a box, a tree a 4 x 6 m cylinder.
+`Builder.furniture` groups the `furn` records by kind, builds one primitive prototype per kind (`cube`, `cylinder` or `cone` sized by `FURN_PROTO`, as `class` prims) and writes one PointInstancer per kind, `Furniture/K##_<Name>`, with positions and a yaw quaternion. A hydrant is a cylinder, a scaffold a box, a tree a 4 × 6 m cylinder. The checked-in export was built with `--no-furniture` (`furniture = 0` in every tile layer; tile `2_-6` omits its 1,510 records), and `furniture_to_usd.py` and `trees_to_usd.py` write real models that `compose_scene.py` references under the same tile prim. A tile layer is therefore the static shell: buildings, ground, roads and roof clutter.
 
-In the checked-in export this path is **off**: the batch used `--no-furniture`, and a separate exporter
-(`furniture_to_usd.py`) supplies real models, referenced by `compose_scene.py` as an overlay on the same tile prim.
-Every tile layer reports `furniture = 0` in this run; the 10,347 prims the census counts under the tiles' `Furniture`
-groups are the overlay.
+## Materials, attributes and labels
 
-The same overlay pattern is used for trees: the tile has a `Tree` kind in its furniture records, but the tree exporter
-writes the real crowns and trunks. A tile layer is therefore the *static shell* — buildings, ground, roads, roof
-clutter — not the whole scene.
-
-## Looks, attributes and merging
-
-Materials live under the tile's `Looks` scope. Their names encode the bucket they serve:
+Materials live under the tile's `Looks` scope; the name encodes the bucket:
 
 ```
-W_<family>_<win_b x10>_<floor_b x10>_v<variant>_y<luma>[pm]<cb>[pm]<cr>
-W_glass_<win_b>_<floor_b>_<family>
-S_<family>_<win_b>_<store_b>_v<variant>_<tint bucket>
-R_<membrane>     G_<ground label>     C_<hex>     PaintWhite / PaintYellow
+W_<family>_<win_b x10>_<floor_b x10>_v<variant>_y<luma>[pm]<cb>[pm]<cr>   wall
+W_glass_<win_b x10>_<floor_b x10>_<glass family>                          curtain wall
+S_<family>_<win_b x10>_<store_b x10>_v<variant>_y<luma>[pm]<cb>[pm]<cr>   storefront
+R_<membrane>   G_<ground label>   C_<hex>   PaintWhite   PaintYellow
 ```
 
-The tint bucket is a luma/chroma quantisation (steps of 24 and 10 sRGB units), not independent RGB steps: independent
-quantisation moved pale tan walls to olive or mauve. A wall material is a `UsdPreviewSurface` with a
-`UsdPrimvarReader_float2` reading `st`, a `UsdUVTexture` albedo whose `scale` is `tint / WALL_LIN`, a raw normal map
-with `scale 2 / bias -1`, and a raw roughness/metallic map whose `r` drives roughness and `g` metallic. Walls repeat in
-u and clamp in v. Curtain walls switch to the specular workflow with the family's F0 and tint. Ground and roofs use the
-same pattern with their own mean-preserving scales (`usd_tex.facade_material`, line 1498; `textured_material`, line
-1433).
+The tint bucket quantises luma in steps of 24 and Cb and Cr in steps of 10 sRGB units; quantising R, G and B independently moved pale tan walls to olive or mauve. A wall material (`usd_tex.facade_material`) is a `UsdPreviewSurface` with a `UsdPrimvarReader_float2` reading `st`, a `UsdUVTexture` albedo whose scale is the tint divided by the atlas's mean colour, a raw normal map (scale 2, bias -1) and a raw map whose `r` is roughness and `g` metallic. Walls repeat in u and clamp in v. Curtain walls use the specular workflow with the glass family's F0. Ground and roof materials follow the same pattern.
 
-All textures are referenced by relative asset path `../textures/<file>.jpg` from the tile layer, so one shared folder
-serves all 24 tiles. The source JPEGs are downscaled to at most 1024 px and re-encoded at quality 88 (sRGB) or 90
-(raw); Kit 106.5 reads JPEG/PNG but not KTX2, which is why the GLB path also converts its textures. The checked-in set
-is 19 shared maps (15 source JPEGs plus four generated ground/roof maps) and 457 generated facade maps: 476 files,
-77.4 MB. After the batch the exporter resolves every `UsdUVTexture` input against the layer that authored it and raises if
-one is missing (`city_to_usd.verify_textures`).
+Textures are referenced as `../textures/<file>.jpg`, one folder for all tiles. Source JPEGs are downscaled to at most 1024 px and re-encoded at quality 88 (sRGB) or 90 (raw); Kit 106.5 reads JPEG and PNG but not KTX2. `out/usd/textures` holds 477 files, 79 MB. 
 
-Each wall or storefront prim carries the record's facts as custom attributes: `buildingId`, `floors`, `style`,
-`roofKind`, `roofMembrane`, `flags`, `landmarkId`, `frontIdx`, `area`, `baseY`, `height`, `courtyards`, `wallFamily`,
-`floorH`, `winW`, `storeH`, `parapetH`, `facadeVariant`, `atlasPhase`. Road prims carry their road fields; instancers
-carry `clutterClass`/`instanceCount` or `furnitureKind`/`instanceCount`. The class labels are not in the tile writer:
-`label_semantics.py` runs afterwards and writes `SemanticsAPI:Semantics` on buildings, roads, ground, roofs, clutter
-and their prototypes, plus the second `Roof` instance for rooftop tooling (`label_semantics.py:246-285`).
+| Written by | On | Attributes |
+|---|---|---|
+| `tile_to_usd.py` | each wall or storefront prim | `buildingId`, `floors`, `style`, `roofKind`, `roofMembrane`, `flags`, `landmarkId`, `frontIdx`, `area`, `baseY`, `height`, `courtyards`, `wallFamily`, `floorH`, `winW`, `storeH`, `parapetH`, `facadeVariant`, `atlasPhase` |
+| `tile_to_usd.py`, from the building sidecar `data/data/buildings_meta/` | the same prims | `valdrada:name`, `valdrada:bldgclass`, `valdrada:use`, `valdrada:bin`, `valdrada:bbl` |
+| `tile_to_usd.py` | instancers | `clutterClass` or `furnitureKind`, and `instanceCount` |
+| `label_semantics.py`, run afterwards | buildings, roads, ground, roofs, clutter and their prototypes | `SemanticsAPI:Semantics`, plus a second `Roof` instance on roofs |
 
-There are **no GeomSubsets** in the tile layers and **no native instances**: not one prim is `instanceable`. Repeating
-geometry is carried by PointInstancer prototypes (clutter, furniture) and by layer references (trees, furniture). The
-only meshes are one per building wall, one per storefront, one per roof membrane, one per road record, and one per
-ground section. That is why a tile with 254 buildings and 61 roads is only 364 counted meshes; the prim count is
-dominated by materials and shaders, not geometry.
+The tile layers contain no GeomSubsets and no native instances: no prim is `instanceable`. Repeated geometry is carried by PointInstancer prototypes, and by layer references for trees and furniture. The meshes are one per building wall, one per storefront, one per roof membrane, one per road record and one per ground section, so a tile with 254 buildings and 61 roads has 364 meshes and the prim count is mostly materials and shaders.
 
 ## Counts
 
-| Measure, tile `2_-6` | Value |
+Tile `2_-6` (from the layer's `customLayerData`):
+
+| Measure | Value |
 |---|---:|
 | buildings / storefront bands | 254 / 37 |
 | roads | 61 |
-| furniture records | 1,510 (omitted in this run) |
 | building triangles | 47,858 |
 | road triangles | 418 |
 | ground soup triangles | 34,532 |
 | terrain triangles | 32,768 |
 | total triangles | 115,576 |
-| roof meshes (membranes present) | 6 |
+| roof meshes | 6 |
 | rooftop instances | 4,060 in 7 classes |
 | materials | 222 |
-| counted meshes / with `st` | 364 / 362 |
-| layer bytes | 12.85 MB |
+| meshes / with `st` | 364 / 362 |
+| layer size | 12.85 MB |
 | prims in the composed stage | 2,485 |
-
-Per layer on `2_-6`:
 
 | Layer | Prims | Triangles |
 |---|---:|---:|
@@ -329,70 +241,31 @@ Per layer on `2_-6`:
 | `Ground/Grass` | 1 | 17,846 |
 | `Ground/Terrain` | 1 | 32,768 |
 | `Roads/R####` | 61 | 418 |
-| `Buildings/B####` + `_Store` | 291 | 47,858 |
-| `Buildings/Roof_<m>` | 6 | included above |
-| `RoofClutter/I_<class>` | 7 instancers | 4,060 instances, prototype geometry |
-| `Looks` | 222 materials | — |
+| `Buildings/B####` and `_Store` | 291 | 47,858 (roofs included) |
+| `RoofClutter/I_<class>` | 7 instancers | 4,060 instances |
+| `Looks` | 222 materials | |
 
-Across the 24 tiles: 5,845 buildings, 1,428 roads, 2,234,242 tile triangles, 270.9 MB of tile layers, 4,808 materials
-(they are per tile and not deduplicated across tiles). The composed scene's totals are in the
-[overview](/explanation/conversion/overview).
+The 24 tiles together: 5,845 buildings, 1,428 roads, 2,234,242 triangles, 270.9 MB of layers, 4,808 materials (per tile, not shared). `city_to_usd.py` prints a warning when a tile layer alone holds 4,000 prims or more (`PRIM_BUDGET`); it counts only the tile layer's own prims. The composed census counts more per tile because it adds trees and furniture (`4_-8`: 4,196 descendants), so the two numbers are not comparable. The totals of the composed scene are in the [overview](/explanation/conversion/overview).
 
-The prim budget in the batch report is 4,000 per tile. The largest tile, `4_-8`, has 4,196 prims and is reported over
-budget; `2_-6` is 2,485. The budget is not enforced — it is a warning that the tile's facade material count is growing.
+### The whole-city export
 
-The same translation runs for every tile of the city in the whole-city export (`tools/usd/city_full_to_usd.py`, into
-`out/usd_full/`): all 3,532 near tiles and 261 far tiles. The differences from the 24-tile export are in the packaging,
-not in the translation of a tile: one payload per near tile that composes the city layer, the trees and the street
-furniture (with a `_night` composite that adds the night emission), static scenery labelled by class only, and each
-2,048 m far tile written whole, with nothing cut out under the near tiles, and split into 512 m cells (4,176 cells,
-listed in `far_cells.json`) so that a far cell can be hidden exactly while its near tile is loaded. The 149 district stages of 10 to 36 tiles are listed in `districts.json`. The
-tile counts above are for the 24-tile block; the whole-city counts and sizes are in
-[Get the whole-city USD export](/how-to/get-the-whole-city-usd), and the way the tiles are loaded is in
-[How the whole city loads in Omniverse](/explanation/omniverse-streaming).
+`tools/usd/city_full_to_usd.py` runs the same translation for every tile into `out/usd_full/`: 3,532 near tiles and 261 far tiles. Packaging differs: layers are binary `.usdc`, each near tile has one payload that composes the city layer, trees and street furniture (plus a `_night` composite with night emission), static scenery is labelled by class only, and each 2,048 m far tile is written whole and split into 512 m cells (4,176, listed in `far_cells.json`) so a far cell can be hidden exactly while its near tile is loaded. The 149 district stages of 10 to 36 tiles are in `districts.json`. See [Get the whole-city USD export](/how-to/get-the-whole-city-usd) and [How the whole city loads in Omniverse](/explanation/omniverse-streaming).
 
-## What is lost
+## What the translation leaves out
 
-The honest list, measured where possible:
-
-- **Eight source sections never reach USD.** `gutter` (3,498 triangles in `2_-6`), `path` (464), `brick` (600), `warn`
-  (152) and `warnIron` (102) are plain soups outside the requested six; `paintG`, `grassU` and `busred` are empty in
-  this tile. The bus-lane tint, the gutter grime strip, park paths, brick plazas and detectable-warning pads are
-  therefore absent. The exporter lists them in `skippedSections` instead of silently dropping them.
-- **Crosswalks are not their own class.** White paint is one soup and one material; the client's per-marking classes
-  (crosswalk, stop bar, lane line) are not split, so white paint is labelled `road_marking` and yellow paint `lane_marking_yellow`, with no crosswalk class.
-- **Windows are baked.** A window is a normal-mapped reveal in the atlas, not an opening; there is no parallax
-  interior, no lit-window emission, no per-window dressing geometry. The three atlas variants and the seeded dressing
-  states approximate what the client draws per window.
-- **Weathering is compressed.** The client's 14 m street-grime gradient is squeezed onto the bottom two floors; the
-  distance-shaped grime and the per-building roof stains are baked at atlas strength.
-- **Floors are equalised.** `round(height / floorH)` floors are stretched to the wall; a record whose height and floor
-  count disagree loses the disagreement.
-- **Parapets are the facade lifted.** There is no inner skin; the coping shares the roof membrane material. Courtyards
-  are cut through roof and floor and get no rooftop plant.
-- **Pitched and mansard roofs are approximations.** A hip is fitted to an OBB at 90 % and a rise clamp; a mansard is
-  only drawn on convex rings and is inset to 80 % of the centroid. A real roof with dormers, multiple ridges or a
-  non-convex plan is not reproduced.
-- **Roof clutter is instanced primitives.** Each class is one low-poly prototype per tile; a water tank is one leg cylinder,
-  a brace box, a body and a cap, not the client's full furniture kit. The counts and placements follow the client's
-  densities, but individual silhouettes are approximations.
-- **Furniture is off in this export.** The tile's furniture is a primitive per kind, and the checked-in run delegates
-  it to `furniture_to_usd.py`. The tile layer's own furniture path is only a fallback.
-- **No LOD.** Every tile is one resolution; the only level-of-detail machinery is in the separate far-ring exporter
-  and in Unreal's cells/chunks. A tile's terrain grid is 128 or 32 intervals depending on how the compiler sampled it, not on
-  the camera.
-- **No water, rail cuts, aprons or structural steel.** Sections such as `rsteel`, `rtop`, `rwall`, `apron` and
-  `railCuts` are read as unknown and skipped if present; the far-ring exporter owns water, and the rail cuts are not
-  cut into the terrain mesh here.
-
-The Unreal client does not lose the same things because it does not use this translation: its cell bake runs the
-browser's own assembly with the dresser, keeps the kit's facade parts as instanced meshes, and therefore draws more
-detail on the same tile — at the cost of a 15.46 GB table set and a 32.2 GB content install. That is a different
-trade, not a better conversion of the same prims.
+| Left out | Detail |
+|---|---|
+| Source sections | `gutter` (3,498 triangles in `2_-6`), `path` (464), `brick` (600), `warn` (152), `warnIron` (102) are plain soups outside the six converted; `paintG`, `grassU`, `busred` are empty there; `apron`, `rsteel`, `rbal`, `rtop`, `rtopA`, `rwall` occur in 922 to 1,146 tiles. The bus-lane tint, gutter strip, park paths, brick plazas and warning pads are therefore absent; the exporter lists them in `skippedSections` |
+| Marking classes | white paint is one mesh labelled `road_marking`, yellow paint `lane_marking_yellow`; there is no crosswalk, stop-bar or lane-line class |
+| Window geometry | a window is a normal-mapped reveal in the atlas, with no interior and no opening; the tile layer has no emission. `night_windows.py` adds a separate emissive-window overlay |
+| Weathering | the street-grime gradient is squeezed onto the bottom two floors; roof stains are baked at atlas strength |
+| Floor count | `round(height / floorH)` floors are stretched to the wall; a record whose height and floor count disagree loses the disagreement |
+| Parapets | the facade is lifted; there is no inner skin; courtyards are cut through roof and floor and get no rooftop plant |
+| Roof shapes | the pitched hip is fitted to an oriented box at 90 % with a rise clamp; mansards only on convex rings; dormers, multiple ridges and non-convex plans are not drawn |
+| Clutter shapes | one low-poly prototype per class per tile (a water tank is a leg cylinder, a brace box, a body and a cap) |
+| Level of detail | one resolution per tile; the terrain grid is 128 or 32 intervals depending on the tile, not on the camera. Far geometry is the separate far-tile exporter |
+| Water, rail cuts, steel | no water in tile layers (the far exporter writes it), `railCuts` is not cut into the terrain, and the `rsteel`/`rtop`/`rwall`/`apron` sections are skipped |
 
 ::: warning What this page could not verify
-The rooftop instance counts are read from the checked-in tile layer's `instanceCount` attributes; they are not
-re-counted after a fresh export. The claim that no tile uses the flat-quad terrain fallback is checked across the 24
-layers (`groundMode`), not proved for every tile ever compiled. The client's exact per-window dressing probabilities
-are reported as the exporter implements them; they were not re-derived from a browser session.
+The rooftop instance counts are read from the checked-in layer's `instanceCount` attributes, not re-counted after a fresh export. The statement that no checked-in tile uses the flat-quad terrain fallback is checked on the 24 layers (`groundMode`), not on every tile. The checked-in layers were exported before the building-sidecar attributes were added; a fresh export carries them. The per-window dressing probabilities are those of `tile_to_usd.py` and `usd_tex.py`; they were not re-derived independently.
 :::

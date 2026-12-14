@@ -5,75 +5,83 @@ kind: reference
 
 # Conversion tables
 
-::: info Unreal and browser comparisons are historical
-The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
-an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
-alternatives](/explanation/rendering-clients) explains why they were removed.
-:::
+This page maps each source a USD exporter reads — the near and far tile binaries in `data/tiles`, the models in `data/models`, the tree correction files in `data/data`, a recorded core take — to the file and prim the exporter writes, and lists the constants that decide the result. It covers the 24-tile block in `out/usd` that the renderer opens by default, the full city in `out/usd_full` (opened with `--stream`), the prototype layers the live pools draw from, and the ATRK record fields the pools write each tick. Values were read from the code and the files under `out/usd` and `out/usd_full` on 2026-12-14; a value the code does not state is marked **UNKNOWN**.
 
-Exhaustive mapping from the sources the Valdrada core and browser compile (`data/tiles/*.bin`,
-`data/models/*`, the core's ATRK state) to the OpenUSD under `out/usd`, plus the constants, prim names and
-omissions that define the conversion. Verified against the code and the files in `out/usd` on 2026-12-06; a value the
-code does not state is marked **UNKNOWN**.
+```mermaid
+flowchart LR
+  tiles["data/tiles/*.bin<br/>3,532 near + 261 far (24 near in the block)"] --> city["city_to_usd.py"]
+  tiles --> trees["trees_to_usd.py"]
+  tiles --> furn["furniture_to_usd.py"]
+  tiles --> far["far_to_usd.py"]
+  rec["recorded take<br/>sim_recording.npz"] --> sim["sim_to_usd.py"]
+  fleet["data/models"] --> veh["vehicles_to_usd.py"]
+  fleet --> walk["walkers_to_usd.py"]
+  city --> compose["compose_scene.py"]
+  trees --> compose
+  furn --> compose
+  far --> compose
+  sim --> compose
+  compose --> scene["out/usd/scene.usda"]
+```
 
-The shipped consumer of the compiled sources is the exporter in `tools/usd/`, which writes `out/usd`. The removed UE5
-client did **not** read `out/usd`: it baked 128 m cells from the same client data into glTF cell packages
-(`docs-vitepress/specs/cell-package.md:1-20`) and cooked those, plus fleet and crowd content, into Unreal packages. That
-path is history; the cell package spec stays as reference.
+The static exporters write text `.usda` layers; `city_full_to_usd.py` writes binary `.usdc` under `out/usd_full`. `compose_scene.py` references the five static groups and adds `/Cam`, `/Sun` and `/Sky`; the renderer opens the result with `run_omniverse.py --scene out/usd/scene.usda`.
 
 Related pages: [USD scene layout](/reference/usd-scene-layout), [Actor track format](/reference/actor-tracks),
 [Semantic classes](/reference/semantic-classes), [Export the city to USD](/how-to/export-usd), and the
 [conversion overview](/explanation/conversion/overview).
 
-![Build graph: sources, exporters, out/usd outputs and consumers](/diagrams/conv-tables-pipeline.svg)
-
-The diagram's point: `out/usd` is a fork, not a stage of the UE pipeline. Tiles feed both the cell bake and
-`city_to_usd.py`; the fleet GLBs feed Unreal's cooked meshes and `vehicles_to_usd.py`; only the USD side writes
-`out/usd`.
-
 ## 1. Script catalogue
 
-Static exporters write the GUI stage (`scene.usda`); prototype exporters write the layers the live renderer binds per
-actor; the `omniverse/` scripts consume both. All Python runs on `usd-core`; none of these needs Kit.
+Static exporters write the stage the renderer opens (`scene.usda`); prototype exporters write the layers the live pools bind per actor; the `omniverse/` scripts consume both. All Python runs on `usd-core`; none of these needs Kit.
 
 | Script | Purpose | Inputs | Outputs (measured) | CLI (defaults) | Extra deps | Build order | Consumed by |
 |---|---|---|---|---|---|---|---|
-| `tools/usd/hdr_to_exr.py` | Clamp and convert the client sky HDR to EXR | `data/textures/hdri/kloofendal_48d_partly_cloudy_puresky.hdr` | `out/usd/sky/partly_cloudy_clamped.exr`, 2048x1024, 6.7 MB | `--src <repo>/data/textures/hdri/kloofendal_48d_partly_cloudy_puresky.hdr`; `--out out/usd/sky/partly_cloudy_clamped.exr`; `--clamp 20.0` | `opencv-python-headless<5`, numpy | 1 (independent) | `load_scene.py`, `scene.setup_look` |
+| `tools/usd/hdr_to_exr.py` | Resize one sky HDR to 2048x1024 and clamp it to EXR | `data/textures/hdri/kloofendal_48d_partly_cloudy_puresky.hdr` | `out/usd/sky/partly_cloudy_clamped.exr`, 2048x1024, 6.4 MB | `--src <repo>/data/textures/hdri/kloofendal_48d_partly_cloudy_puresky.hdr`; `--out out/usd/sky/partly_cloudy_clamped.exr`; `--clamp 20.0` | `opencv-python-headless<5`, numpy | 1 (independent) | `sky_presets.py`, `load_scene.py`, `scene.setup_look` |
+| `tools/usd/sky_presets.py` | Build the four sky-dome EXRs and their azimuth sidecars | `data/textures/hdri`, `sim/world/night11.js` glow values | `out/usd/sky/{partly_cloudy,golden,dusk}_clamped.exr` + `night_glow.exr` + four `.json` sidecars, 8 files, 17.4 MB | `--force` off; `--only` preset | `opencv-python-headless<5`, numpy | 1 (independent) | `scene.setup_look`, `env.dome_file` |
 | `tools/usd/ktx2_to_rgba.mjs` | Transcode one KTX2/Basis image to raw RGBA for the GLB readers | `data/models/fleet24` and peds KTX2 | raw `w*h*4` bytes plus a JSON size line, consumed by `glb_to_usd.py`/`peds_to_usd.py` | `--in`, `--out`, `--layer 0` | Node, three's Basis transcoder | inside the GLB exporters | `glb_to_usd.py`, `peds_to_usd.py` |
 | `tools/usd/usd_tex.py` | Shared texture converter/material library, imported, not run | `data/textures/*.jpg`, generated facade/ground maps | `out/usd/textures/` 477 files, 81.1 MB, `manifest.json` | none (`configure(tex_dir, src_dir)`) | pillow, numpy | inside city/tile | `tile_to_usd.py` |
-| `tools/usd/tile_to_usd.py` | One tile bin to one tile layer | `data/tiles/t_<tx>_<tz>.bin`, textures | `<out>/<tx>_<tz>.usda` (~10.8 MB mean over 24) | `--tile` required; `--out out/usd`; `--textures None`; `--tiles data/tiles`; `--texture-src data/textures`; `--no-furniture` off | usd-core, numpy, pillow | 2, per tile | `city_to_usd.py`, `compose_scene.py` |
-| `tools/usd/city_to_usd.py` | Batch tiles plus the payloading master | tile bins, `data/tiles/manifest.json` | `out/usd/city/city.usda` + 24 tile layers, 25 files, 270.9 MB | `--center-lat 40.80955`; `--center-lon -73.95905`; `--radius-tiles 2`; `--out out/usd/city`; `--textures None`; `--texture-src data/textures`; `--tiles data/tiles`; `--manifest None`; `--no-furniture` off | usd-core, numpy, pillow | 2 | `compose_scene.py`, GUI |
-| `tools/usd/trees_to_usd.py` | Tree furniture records plus client fixes to 21 prototypes and tile instancers | `furn` kind 1, `tree_forestry.json`, `tree_overlay.json`, `tree_species_extra.json`, `bxtrees`, `trees25` | `out/usd/trees/` 45 layers, 66 files, 46.2 MB, 10,376 instances | `--center-lat 40.80955`; `--center-lon -73.95905`; `--radius-tiles 2`; `--out out/usd/trees`; `--tiles data/tiles` | usd-core, numpy, pillow | 3 | `compose_scene.py`, GUI |
-| `tools/usd/furniture_to_usd.py` | Street furniture records to procedural/CARLA prototypes and tile instancers | `furn`, `roads`/`roadVerts`, CARLA prop GLBs, fonts | `out/usd/furn/` 50 layers, 57 files, 4.9 MB, 18,510 instances | `--tiles data/tiles`; `--out out/usd/furn`; `--tx 0..4`; `--tz -8..-4`; `--models-only`; `--tiles-only` | usd-core, numpy, pillow | 3 | `compose_scene.py`, GUI |
-| `tools/usd/far_to_usd.py` | Far macro soup to walls/roofs/terrain/water | `data/tiles/far_<fx>_<fz>.bin`, `far_windows_fw14.png` | `out/usd/far/` 45 layers + `far.json`, 47 files, 189.5 MB, 1,844,968 tris | `--tiles data/tiles`; `--out out/usd/far`; `--radius-m 8000`; `--center-x 1024.1`; `--center-z -2939.4`; `--margin-m 64`; `--near-lower-m 1.0`; `--max-tris 8e6`; `--max-layer-mb 40`; `--only None` | usd-core, numpy, pillow | 3 | `compose_scene.py`, GUI |
-| `tools/usd/label_semantics.py` | Add/refresh SemanticsAPI labels in place; export the class table | `out/usd/{city,trees,furn,far}/*.usda`, `sim/perception/segRender.js` | edits layers; writes `tools/usd/omniverse/semantic_classes.json` (37 rows) | `--city out/usd/city`; `--trees out/usd/trees`; `--furn out/usd/furn`; `--far out/usd/far`; `--classes-json tools/usd/omniverse/semantic_classes.json`; `--zones city,trees,furn,far`; `--limit 0`; `--dry-run` off | usd-core | 4 (after every city/trees/furn/far run) | GUI, live renderer, checks |
+| `tools/usd/tile_to_usd.py` | One tile bin to one tile layer | `data/tiles/t_<tx>_<tz>.bin`, textures, `data/data/buildings_meta/<key>.json` | `<out>/<tx>_<tz>.usda` (~10.8 MB mean over 24) | `--tile` required; `--out out/usd`; `--textures None`; `--tiles data/tiles`; `--texture-src data/textures`; `--building-meta` default `data/data/buildings_meta` (empty string for none); `--no-furniture` off | usd-core, numpy, pillow | 2, per tile | `city_to_usd.py`, `compose_scene.py` |
+| `tools/usd/city_to_usd.py` | Batch tiles plus the payloading master | tile bins, `data/tiles/manifest.json` | `out/usd/city/city.usda` + 24 tile layers, 25 files, 270.9 MB | `--center-lat 40.80955`; `--center-lon -73.95905`; `--radius-tiles 2`; `--out out/usd/city`; `--textures None`; `--texture-src data/textures`; `--tiles data/tiles`; `--manifest None`; `--no-furniture` off | usd-core, numpy, pillow | 2 | `compose_scene.py` |
+| `tools/usd/city_full_to_usd.py` | Every manifest tile and every far tile to `out/usd_full`, in a process pool; resumable | `data/tiles/manifest.json`, tiles, far tiles, `out/usd` shared assets | `out/usd_full/` 3,532 near tiles + 261 far tiles + 149 district stages, `scene_full.usda`, `scene_full_night.usda`, 10.2 GB | `--out out/usd_full`; `--workers 8`; `--only` tiles; `--bbox S,W,N,E`; `--limit N`; `--pilot N` (N tiles spread over the five boroughs); `--no-far`; `--far-only`; `--stages-only`; `--no-stages`; `--only-layer furn` (rewrite the furniture layer of finished tiles only); `--label-policy class`; `--building-meta-dir None` (default `data/data/buildings_meta`); `--meta-only` (write the `valdrada:*` building metadata onto existing layers); `--uid-budget 60000`; `--shared-from out/usd`; `--link-shared` (symlink the shared folders, for tests); `--force` off | usd-core, numpy, pillow | 2, whole city | Kit `--stream`, district stages |
+| `tools/usd/trees_to_usd.py` | Tree furniture records plus the corrections in `data/data` to 21 prototypes and tile instancers | `furn` kind 1, `data/data/tree_forestry.json`, `tree_overlay.json`, `tree_species_extra.json`, `bxtrees`, `trees25` | `out/usd/trees/` 45 layers, 66 files, 46.2 MB, 10,376 instances | `--center-lat 40.80955`; `--center-lon -73.95905`; `--radius-tiles 2`; `--out out/usd/trees`; `--tiles data/tiles` | usd-core, numpy, pillow | 3 | `compose_scene.py` |
+| `tools/usd/furniture_to_usd.py` | Street furniture records to procedural/CARLA prototypes and tile instancers | `furn`, `roads`/`roadVerts`, CARLA prop GLBs, fonts | `out/usd/furn/` 50 layers, 57 files, 4.9 MB, 18,510 instances | `--tiles data/tiles`; `--out out/usd/furn`; `--tx 0..4`; `--tz -8..-4`; `--models-only`; `--tiles-only` | usd-core, numpy, pillow | 3 | `compose_scene.py` |
+| `tools/usd/far_to_usd.py` | Far macro soup to walls/roofs/terrain/water | `data/tiles/far_<fx>_<fz>.bin`, `far_windows_fw14.png` | `out/usd/far/` 45 layers + `far.json`, 47 files, 189.5 MB, 1,844,968 tris | `--tiles data/tiles`; `--out out/usd/far`; `--radius-m 8000`; `--center-x 1024.1`; `--center-z -2939.4`; `--margin-m 64`; `--near-lower-m 1.0`; `--max-tris 8e6`; `--max-layer-mb 40`; `--only None` | usd-core, numpy, pillow | 3 | `compose_scene.py` |
+| `tools/usd/night_windows.py` | Bake emissive window atlases for one tile, a block or the live session layer; add one SphereLight per street lamp | city tile layer, furniture layer with its lamp instances | `out/usd/night/` 110 files, 6.4 MB: `block_night.usda`, `block/block.usda`, `lamps.json`, `tex/` | subcommands `build` (`--tile 2_-6`; `--src`; `--furn`; `--out`; `--preset night`; `--cap`), `block`, `masks`, `session` (`--stage`; `--night 1.0`), `verify` | usd-core, numpy, pillow | 3 | `city_full_to_usd.py`, live `--stream` night stages |
+| `tools/usd/label_semantics.py` | Write SemanticsAPI labels onto the four zone layers in place | `out/usd/{city,trees,furn,far}/*.usda`, `tools/usd/omniverse/semantic_classes.json` | edits the layers, no new file | `--city out/usd/city`; `--trees out/usd/trees`; `--furn out/usd/furn`; `--far out/usd/far`; `--classes-json tools/usd/omniverse/semantic_classes.json`; `--zones city,trees,furn,far`; `--limit 0`; `--dry-run` off | usd-core | 4 (after every city/trees/furn/far run) | renderer, `usd_census.py`, `uid_census.py` |
 | `tools/usd/glb_to_usd.py` | Recorded fleet GLBs to static prototype layers | `sim_recording.npz`, `data/models/fleet24/*.glb`, KTX2 | `out/usd/models/` 17 layers + textures, 144 USD layers total | `--npz out/usd/sim/sim_recording.npz`; `--kinds ""`; `--out out/usd/models`; `--max-tris 150000` | usd-core, numpy, pillow, meshoptimizer, Node (KTX2) | 5 | `sim_to_usd.py` |
 | `tools/usd/peds_to_usd.py` | Recorded walkers to UsdSkel prototypes and gait clips | `sim_recording.npz`, `data/models/peds24` (bodies, KTX2 atlases, clips) | `out/usd/models/peds/` 42 layers + 84 clip layers + manifest + textures, 238 MB | `--npz out/usd/sim/sim_recording.npz`; `--out out/usd/models/peds`; `--force` off; `--preview ""` | usd-core, numpy, pillow, meshoptimizer, Node | 5, inside `sim_to_usd.py` | `sim_to_usd.py` |
-| `tools/usd/sim_to_usd.py` | A recorded core run to a time-sampled `/Sim` stage | live core on `127.0.0.1:2011` or `sim_recording.npz`, `models.json` | `out/usd/sim/sim.usda` + `sim_recording.npz`, 20.7 MB | `--host 127.0.0.1`; `--port 2011`; `--lat 40.80955`; `--lon -73.95905`; `--radius 400`; `--vehicles 100`; `--walkers 60`; `--warmup 100`; `--ticks 1200`; `--dt 0.05`; `--seed 7`; `--out out/usd/sim`; `--tiles data/tiles`; `--keep-ambient` off; `--recycle-after 21.0`; `--from-npz ""`; `--models out/usd/models/models.json` | usd-core, numpy, pillow, meshoptimizer | 6 | `compose_scene.py`, GUI |
+| `tools/usd/sim_to_usd.py` | A recorded core run to a time-sampled `/Sim` stage | live core on `127.0.0.1:2011` or `sim_recording.npz`, `models.json` | `out/usd/sim/sim.usda` + `sim_recording.npz`, 20.7 MB | `--host 127.0.0.1`; `--port 2011`; `--lat 40.80955`; `--lon -73.95905`; `--radius 400`; `--vehicles 100`; `--walkers 60`; `--warmup 100`; `--ticks 1200`; `--dt 0.05`; `--seed 7`; `--out out/usd/sim`; `--tiles data/tiles`; `--keep-ambient` off; `--recycle-after 21.0`; `--from-npz ""`; `--models out/usd/models/models.json` | usd-core, numpy, pillow, meshoptimizer | 6 | `compose_scene.py` |
 | `tools/usd/vehicles_to_usd.py` | Every fleet kind to a live prototype with split wheels and lamps | `data/models/fleet24`, `glb_to_usd` tables | `out/usd/vehicles/` 33 layers, 182 files, 237.3 MB, 1,587,891 tris, 147 PNGs, build 121 s | `--out out/usd/vehicles`; `--fleet <repo>/data/models/fleet24`; `--max-tris 150000`; `--only ""` | usd-core, numpy, pillow, meshoptimizer, Node | 6 | live `VehiclePool` |
 | `tools/usd/walkers_to_usd.py` | Rocketbox bodies to UsdSkel prototypes and a CPU clip bank | `peds24/rb27`, gen2 skeleton, 100STYLE clips | `out/usd/walkers/` 49 layers, 378 files, 303.2 MB, 1,468,059 tris, 38 clips / 5,010 frames | `--out out/usd/walkers`; `--force` off | usd-core, numpy, pillow, meshoptimizer, Node | 6 | live `WalkerPool` |
-| `tools/usd/compose_scene.py` | Compose the GUI stage and add camera and lights | city, trees, furn, far, sim | `out/usd/scene.usda`, 18,401 bytes | none | usd-core | 7 | Kit GUI, censuses, live renderer's static stage |
-| `tools/usd/drone_to_usd.py` | Procedural drone with a 60 s flight loop | none (mirrors `sim/game/drone.js`) | `out/usd/drone/drone.usda` | `--out`; `--scale 1.4`; `--radius 120.0`; `--altitude 110.0`; `--center-x 1024.125`; `--center-z -2939.441` | usd-core, numpy | independent | manual inspection only (not referenced by `scene.usda`) |
+| `tools/usd/compose_scene.py` | Compose the scene stage and add camera and lights | city, trees, furn, far, sim | `out/usd/scene.usda`, 18,401 bytes | none | usd-core | 7 | Kit, censuses, the live renderer's static stage |
+| `tools/usd/drone_to_usd.py` | Procedural drone with a 60 s flight loop | none (built from code) | `out/usd/drone/drone.usda` | `--out`; `--scale 1.4`; `--radius 120.0`; `--altitude 110.0`; `--center-x 1024.125`; `--center-z -2939.441` | usd-core, numpy | independent | manual inspection only (not referenced by `scene.usda`) |
+| `tools/usd/fetch_usd.py` | Download a prebuilt export from its public Hugging Face dataset repo and verify it against `MANIFEST.json` | the dataset repo of the set | `out/usd/` (set `block`, entry `scene.usda`) or `out/usd_full/` (set `full`, entry `scene_full.usda`) | `--set block`; `--repo`; `--revision`; `--dest`; `--only` folders; `--district`; `--night`; `--list-districts`; `--check` (no download); `--deep` (sha256) | huggingface_hub (or the `hf` command) | instead of steps 1 to 7 | Kit, the renderer |
+| `tools/usd/push_usd.py` | Publish an export to its Hugging Face dataset repo, or write the block as a zip | `out/usd` or `out/usd_full` | `MANIFEST.json` (path, size, sha256 of every file), the upload, optionally the zip | `--set block`; `--repo`; `--src`; `--tag`; `--dry-run` (no network); `--zip PATH` (block only) | huggingface_hub | after step 7 | `fetch_usd.py` |
+| `tools/usd/usd_manifest.py` | Build and verify `MANIFEST.json` and resolve which files one district stage needs; imported, not run | an export folder | the manifest dict, verification results | none | standard library only | inside `push_usd.py` and `fetch_usd.py` | `push_usd.py`, `fetch_usd.py` |
 
 Live-side modules (not export scripts but part of the conversion at run time):
 
 | Module | Purpose | Inputs | Outputs / effects | Entry point |
 |---|---|---|---|---|
 | `tools/usd/omniverse/valdrada_omni/actors.py` | Decode ATRK frame blocks and merge actor records | `render.state` blobs, hello tables | `FrameBlock`, `ActorTable.latest`, `ActorDiff` | imported by `kit_host` |
-| `.../pools.py` | Vehicles: add/remove, names, semantics, paint, lamps, cull | `ActorTable` + `vehicles.json` | prims under `/Sim/Vehicles`, session-layer opinions | `VehiclePool.update` |
+| `.../pools.py` | Vehicles: add/remove, names, class labels, paint, lamps, cull | `ActorTable` + `vehicles.json` | prims under `/Sim/Vehicles`, session-layer overrides | `VehiclePool.update` |
 | `.../writers.py` | Pose/attribute writes for vehicles | pool batches | `xformOp:translate`/`orient`, wheel angles, `displayColor` | `UsdWriter`, `FabricWriter` |
-| `.../walker_pool.py` | Walkers: body selection, gait clock, scale, semantics | `ActorTable` + `walkers/manifest.json`, `clips.npz` | prims under `/Sim/Walkers`, 66-joint poses | `WalkerPool.update` |
+| `.../trains.py` | Train cars: the 72-byte records drawn as rigid cars, no class and no instance id | `ActorTable` + the hello's `train_kinds` | prims under `/Sim/Trains` (the kind's model, or a 15.5 x 2.6 x 3.6 m box) | `TrainPool.update` |
+| `.../rigid.py` | Plain-USD boxes, cylinders and referenced models at a pose, shared by trains, box vehicles and capsule walkers | pool batches | one Xform root per drawn thing, pose ops written once and on change | `RigidDrawer` |
+| `.../walker_pool.py` | Walkers: body selection, gait clock, scale, class label | `ActorTable` + `walkers/manifest.json`, `clips.npz` | prims under `/Sim/Walkers`, 66-joint poses | `WalkerPool.update` |
 | `.../walker_writers.py` | Root pose, scale and UsdSkel attribute writes | pool batches | root ops, `/Walker/Anim` overrides | `UsdSkelWriter`, `FabricSkelWriter` |
 | `.../scene.py` | Open the static stage; looks; label and uid release | `scene.usda`, sky EXR | Kit dome, RTX settings, session-layer label removals | `kit_host.py` |
 | `.../capture.py` | Camera and image planes | capture request | USD camera focal/aperture, rgb/depth/semantic/instance planes | `Capturer.__call__` |
 | `.../labels.py` | Instance uids to protocol label rows | pools + `ActorTable.latest` | label block, instance plane | `kit_host.on_state` |
-| `.../kit_host.py` | Kit host and CLI | core on 2000 | runs everything above | `python -m valdrada_omni` |
+| `.../kit_host.py` | Kit host and CLI | core on 2000 | runs everything above inside Kit | `entrypoint.sh renderer` runs it in the container (`python -m valdrada_omni` is the Kit-free stub renderer) |
 
 Supporting read-only tools: `omniverse/usd_census.py` writes `usd_census.md`; `omniverse/uid_census.py` counts semantic
-uids; `check_pools_host.py`, `check_walkers_host.py`, `check_m1.py`, `check_m2.py`, `check_against_core.py`,
-`conformance_api.py` and `spike_instance_cost.py` check the pool and capture contracts. They change no exported layer.
+uids; `valdrada_omni/check_pools_host.py`, `check_walkers_host.py`, `check_m1.py`, `check_m2.py`,
+`check_against_core.py`, `conformance_api.py` and `spike_instance_cost.py` run checks against the live pools and
+capture. They change no exported layer.
 
-`tools/usd/omniverse/` also holds the Kit-facing scripts and launchers, which consume the export rather than write it:
+`tools/usd/omniverse/` and `tools/usd/omniverse/valdrada_omni/` also hold the Kit-facing scripts and launchers, which
+consume the export rather than write it:
 
 | Script | Purpose | Inputs | Outputs / effects | CLI or env |
 |---|---|---|---|---|
@@ -82,9 +90,9 @@ uids; `check_pools_host.py`, `check_walkers_host.py`, `check_m1.py`, `check_m2.p
 | `highlight_roofs.py` | Toggle emissive roof-class highlight | `semantic:Roof:params:semanticData` | session-layer materials under `/Highlight` | run twice to toggle |
 | `uid_census.py` | Count semantic uids and the streamer ring budget | `scene.usda`, tile manifest | optional JSON, stdout | `--scene out/usd/scene.usda`; `--json None`; `--tile-m 512`; `--near-r 1000`; `--unload-r 1320`; `--margin-tiles 0.7`; `--target-cap 60000`; `--actor-reserve 5000` |
 | `usd_census.py` | Read-only stage census | `scene.usda` | `tools/usd/omniverse/usd_census.md`, optional JSON | `--repo`; `--scene`; `--out`; `--json` |
-| `showcase.py` | Build and run the showcase capture set | core, container/Kit, stage | `out/showcase/` | `--port 2012`; `--container showcase`; `--out out/showcase`; `--width 1280`; `--height 720`; `--fov 70`; `--vehicles 60`; `--walkers 120`; `--warmup 4`; `--between 10`; `--taxi-ticks 40`; `--core-timeout 900`; `--renderer-timeout 3600`; `--load-timeout 300`; `--client-timeout 1800`; `--scene`; `--build-only` |
-| `check_*.py` (`check_m0/m1/m1_walkers/m2/step0/...`) | Acceptance checks against the real core and/or Kit | core, stage, manifests | PASS/FAIL logs, optional JSON under `out/spikes/` | `--port 2012`; `--ticks`; `--container`; timeouts |
-| `spikes/s1..s4_*.py` | Measurement harnesses for capture, instancing, pose throughput and skinning | Kit, stage | reports `spikes/s1_report.md`..`s4_report.md` | none |
+| `valdrada_omni/showcase.py` | Build and run the showcase capture set | core, container/Kit, stage | `out/showcase/` | `--port 2012`; `--container showcase`; `--out out/showcase`; `--width 1280`; `--height 720`; `--fov 70`; `--vehicles 60`; `--walkers 120`; `--warmup 4`; `--between 10`; `--taxi-ticks 40`; `--core-timeout 900`; `--renderer-timeout 3600`; `--load-timeout 300`; `--client-timeout 1800`; `--scene`; `--build-only` |
+| `valdrada_omni/check_*.py` (`check_m0/m1/m1_walkers/m2/step0/...`) | Acceptance checks against the real core and/or Kit | core, stage, manifests | PASS/FAIL logs, optional JSON under `out/spikes/` | `--port 2012`; `--ticks`; `--container`; timeouts |
+| `omniverse/spikes/s1..s4_*.py` | Measurement harnesses for capture, instancing, pose throughput and skinning | Kit, stage | reports `s1_report.md`..`s4_report.md` in the same folder | none |
 | `install.sh` | Install Isaac Sim 4.5 / Kit 106.5 locally | wheel index | `~/omniverse` | `OMNI_DIR`, `OMNI_PYTHON`, `ISAACSIM_VERSION` |
 | `launch.sh` | Open a stage on the host's X display | stage path or `out/usd/scene.usda` | Kit process | `OMNI_DIR`, `DISPLAY`, `VALDRADA_SKY`, `VALDRADA_CMD` |
 | `docker/run.sh`, `entrypoint.sh`, `Dockerfile`, `docker-compose.yml` | Containerised Kit | stage path | container | `--build`, `--shell`, stage path |
@@ -93,25 +101,26 @@ uids; `check_pools_host.py`, `check_walkers_host.py`, `check_m1.py`, `check_m2.p
 
 | Step | Command | Reads | Writes | Why this order |
 |---:|---|---|---|---|
-| 1 | `hdr_to_exr.py` | HDR | sky EXR | Independent; `setup_look` needs it at Kit start |
+| 1 | `hdr_to_exr.py`, `sky_presets.py` | HDRIs | four sky EXRs + sidecars | Independent; `setup_look` needs them at Kit start |
 | 2 | `city_to_usd.py --no-furniture` | tiles, textures | city layers + master | `tile_to_usd` populates the shared texture folder first |
 | 3 | `trees_to_usd.py`, `furniture_to_usd.py`, `far_to_usd.py` | tiles, models, data | trees, furn, far | Trees/furn layers are referenced onto the master's tile prims; far is referenced by each far prim |
-| 4 | `label_semantics.py` | the four zones | labels in place + class JSON | Labels are overwritten by any rerun of step 2-3 |
+| 4 | `label_semantics.py` | the four zones | labels in place | A rerun of steps 2-3 rewrites the layers and drops the labels |
 | 5 | `sim_to_usd.py` (live) then `glb_to_usd.py`, then `sim_to_usd.py --from-npz` | core, npz, fleet GLBs | npz, models, sim.usda | The recording names the kinds; the models must exist before `/Sim/Prototypes` references resolve |
-| 6 | `vehicles_to_usd.py`, `walkers_to_usd.py` | fleet, peds24 | live prototype layers | Only the live renderer reads them |
+| 6 | `vehicles_to_usd.py`, `walkers_to_usd.py` | fleet, peds24 | live prototype layers | Only the live pools read them |
 | 7 | `compose_scene.py` | steps 2-6 | `scene.usda` | References every static layer; adds `/Cam`, `/Sun`, `/Sky` |
+| 8 | `city_full_to_usd.py` | every manifest tile, every far tile | `out/usd_full` stages and district stages | Independent of steps 1-7; it copies the shared assets from `out/usd` and needs `--stream` at the renderer |
 
-The exported how-to budgets about 12 minutes for the near block and 270 MB of texture (`docs-vitepress/how-to/export-usd.md:60`)
-and roughly 15 minutes for the whole export (`:15`); the vehicle exporter's own manifest records a 121 s build
+The exported how-to budgets about 12 minutes for the near block and 270 MB of texture, and roughly 15 minutes for the
+whole export (`docs-vitepress/how-to/export-usd.md`); the vehicle exporter's manifest records a 121 s build
 (`out/usd/vehicles/vehicles.json` `buildSeconds`). Per-step times for trees, furniture, far and walkers are **UNKNOWN**
 (not recorded in their manifests).
 
 ## 3. Coordinates, units and constants
 
-Every USD stage sets `metersPerUnit = 1` and `upAxis = "Y"`; the shared world frame is metres, x east, y up, z south
-(north is −z), the same frame the tiles and the browser use (`sim/shared/geo.js` `project`; ATRK spec
-`docs-vitepress/specs/actor-tracks.md:11-16`). No exporter applies an axis swap to the static city. Conversions only exist where a
-source uses another frame: the Python API's ENU (z up, y north) and Unreal's centimetres (see §8 and §10).
+Every USD stage sets `metersPerUnit = 1` and `upAxis = "Y"`. The shared world frame is metres, x east, y up, z south
+(north is −z); the tiles, the ATRK records and the USD layers all use it (`sim/shared/geo.js` `project`;
+`docs-vitepress/specs/actor-tracks.md`). No exporter applies an axis swap to the static city. The Python API uses x
+east, y north, z up; `actors.api_to_tile` converts `(x, y, z)` to `(x, z, -y)` and `tile_to_api` converts back.
 
 | Constant | Value | Where | Meaning |
 |---|---:|---|---|
@@ -122,18 +131,18 @@ source uses another frame: the Python API's ENU (z up, y north) and Unreal's cen
 | `LAT0`, `LON0` | 40.7831, −73.9712 | `tile_to_usd.py:105-106` | project origin; tile origin to lon/lat in layer data |
 | `M_PER_DEG_LAT` | 111132.0 | `tile_to_usd.py:107` | origin latitude conversion |
 | `M_PER_DEG_LON` | 111320·cos(LAT0) | `tile_to_usd.py:108` | origin longitude conversion |
-| time codes/s | 20 | `city_to_usd.py:61`, `compose_scene.py:21` | one tick = one time code |
+| time codes/s | 20 | `city_to_usd.py:61`, `compose_scene.py:20` | one tick = one time code |
 | static stage range | 0..1199 | `compose_scene.py:21` | 60 s recorded take |
 | master range | 0..0 | `city_to_usd.py:62-63` | static city has no animation |
-| walker layer tcps | 30 | `walkers_to_usd.py:51` | only walker layers and clips use 30 |
+| walker layer tcps | 30 | `walkers_to_usd.py:54,370-371` | only walker layers and clips use 30 |
 | `Y_BLDG` | −0.6 m | `far_to_usd.py:68` | far walls and roofs lowered |
 | `Y_TERR` | −0.5 m | `far_to_usd.py:69` | far terrain lowered |
 | `WATER_Y` | 0.0 | `far_to_usd.py:70` | far water plane |
-| road lift | +0.02 m | `tile_to_usd.py:1720` | road ribbon over the ground soup |
+| road lift | +0.02 m | `tile_to_usd.py:1732` | road ribbon over the ground soup |
 | pavement datum | +0.28 m | `trees_to_usd.py:80` | tree y when missing/edited |
-| flat ground fallback | min(terrain) − 0.02 | `tile_to_usd.py:1889` | if terrain is not a grid |
+| flat ground fallback | min(terrain) − 0.02 | `tile_to_usd.py:1930-1935` | if terrain is not a grid; `groundMode` records it |
 | `EPS` | 1e-9 | `tile_to_usd.py:213` | ring/triangle predicates |
-| weld precision | 1e-4 m | `tile_to_usd.py:844` | soup/mesh point key |
+| weld precision | 1e-4 m | `tile_to_usd.py:842-895` | soup/mesh point key |
 | origin tolerance | 1e-5 m | `city_to_usd.py:149` | master verification |
 | tint quantisation | Y 24, C 10 (sRGB units) | `tile_to_usd.py:83-84` | shared wall tint buckets |
 | wall width ladder | 1.8, 2.4, 3.0, 3.6, 4.2, 4.8 m | `tile_to_usd.py:85` | `winW` snapped |
@@ -149,32 +158,32 @@ source uses another frame: the Python API's ENU (z up, y north) and Unreal's cen
 | blind/plain u | 0.03 / 0.07 bay | `usd_tex.py:206-207` | party-wall strip |
 | sidewalk flag | 1.524 m; 4x4 panel = 6.096 m | `usd_tex.py:85-86` | generated flags |
 | Manhattan grid | A (0.8744,0.4853), B (−0.4853,0.8744) | `usd_tex.py:89-90` | sidewalk uv rotation |
-| asphalt tile | 6.25 m (1/0.16) | `usd_tex.py:99` | client uv scale |
-| grass/terrain tile | 4.545 m (1/0.22) | `usd_tex.py:109-112` | client uv scale |
-| granite kerb tile | 2.941 m (1/0.34) | `usd_tex.py:106` | client uv scale |
+| asphalt tile | 6.25 m (1/0.16) | `usd_tex.py:99` | texture repeat |
+| grass/terrain tile | 4.545 m (1/0.22) | `usd_tex.py:109-112` | texture repeat |
+| granite kerb tile | 2.941 m (1/0.34) | `usd_tex.py:106` | texture repeat |
 | roof tile | 4.55 m | `usd_tex.py:126` | weathering uv |
 | far wall texture | 12.0 x 15.2 m | `far_to_usd.py:65` | 4 bays x 4 floors |
 | far terrain cell | 64 m | `far_to_usd.py:363` | 2048/32 |
 | vehicle LOD budget | 150,000 tris | `vehicles_to_usd.py:921`, `glb_to_usd.py:712` | LOD0 else LOD1 |
-| walker LOD budget | 40,000 tris | `walkers_to_usd.py:52`, `peds_to_usd.py:59` | meshoptimizer decimation |
+| walker LOD budget | 40,000 tris | `walkers_to_usd.py:55`, `peds_to_usd.py:59` | meshoptimizer decimation |
 | far budget | 8e6 tris, 40 MB/layer | `far_to_usd.py:528-529` | drop-low fallback |
 | far drop rule | < 6 m high and > 4 km from centre | `far_to_usd.py:330` | only under budget |
-| semantic uid limit | 65,533 (0xFFFD) | `scene.py:189` | SyntheticData uint16 table |
-| uid reserve | 4,096 | `scene.py:190` | headroom for actors |
-| actor pool budget | 800 vehicles + 200 walkers | `showcase.py` docs, `usd_census.md` | uid accounting, not a hard cap |
-| pose epsilon | 1 mm; 0.01° | `pools.py:85-86` | skip unchanged live poses |
-| lamp off scale | 0.04 | `writers.py:68` | unlit lamp emissive fraction |
-| blinker/siren | 1.5 Hz / 2.3 Hz | `pools.py:707-721` | pool flash clock |
-| walker hips ref | 1.05008 m | `walker_pool.py:78` | gait scale |
-| walk amp threshold | 0.5 | `walker_pool.py:79` | walk vs idle |
-| clip rate clamp | 0.5..2.3 | `walker_pool.py:651` | speed-matched play rate |
-| walker scale clamp | 0.2..3.0 | `walker_pool.py:514-521` | record sxz/sy |
-| live dt clamp | 0..0.1 s | `walker_pool.py:652` | gait clock step |
-| camera aperture | 20.955 mm | `capture.py:34` | horizontal aperture |
-| capture defaults | 1280x720, near 0.1, far 20,000 | `capture.py:35-37` | protocol camera |
+| semantic uid limit | 65,533 (0xFFFD) | `scene.py:217` | SyntheticData uint16 table |
+| uid reserve | 4,096 | `scene.py:220` | headroom for actors |
+| actor pool budget | 800 vehicles + 200 walkers | `usd_census.md:223` | uid accounting, not a hard cap |
+| pose epsilon | 1 mm; 0.01° | `pools.py:98-99` | skip unchanged live poses |
+| lamp off scale | 0.04 | `writers.py:67` | unlit lamp emissive fraction |
+| blinker/siren | 1.5 Hz / 2.3 Hz | `pools.py:860-873` | pool flash clock |
+| walker hips ref | 1.05008 m | `walker_pool.py:84` | gait scale |
+| walk amp threshold | 0.5 | `walker_pool.py:85` | walk vs idle |
+| clip rate clamp | 0.5..2.3 | `walker_pool.py:874` | speed-matched play rate |
+| body scale clamp | 0.7..1.1 | `walker_pool.py:94,720` | uniform K from body height; only the capsule stand-in uses the record's `sxz`/`sy` |
+| live dt clamp | 0..0.1 s | `walker_pool.py:266,875` | gait clock step |
+| camera aperture | 20.955 mm | `capture.py:48` | horizontal aperture |
+| capture defaults | 1280x720, near 0.1, far 20,000 | `capture.py:49-51` | protocol camera |
 | conformance dims | 0.55 x 1.75 x 0.4 m walker; 1.9 x 1.5 x 4.6 m vehicle fallback | `labels.py:44-45` | label cuboids |
 | PSU xform order | translate, orient, scale | `walker_writers.py:164` | T·R·S |
-| vehicle wheel order | W_FL, W_FR, W_RL, W_RR, W_RL2, W_RR2 | `writers.py:41-42` | axle 1..3 |
+| vehicle wheel order | W_FL, W_FR, W_RL, W_RR, W_RL2, W_RR2 | `writers.py:45-46` | axle 1..3 |
 
 ## 4. Source containers
 
@@ -202,8 +211,8 @@ res=128, names[15], nodes[]` and 21 sections.
 | `paintG`, `grassU`, `path`, `brick`, `gutter`, `busred`, `warn`, `warnIron` | Float32 | other triangle soups | **not converted** (§11) |
 
 `bldg`, `bldgXZ`, `roads`, `roadVerts`, `furn` and `terrain` are required; a missing one aborts
-(`tile_to_usd.py:1826-1828`). `bholes` and all ground soups are optional. Sections absent or empty are listed in
-`customLayerData.skippedSections` (`tile_to_usd.py:1902-1914,1976-1996`).
+(`tile_to_usd.py:1878-1880`). `bholes` and all ground soups are optional. Sections absent or empty, and triangle soups
+outside the converted set, are listed in `customLayerData.skippedSections` (`tile_to_usd.py:1966-1982,2041`).
 
 ### 4.2 Far macro tile (`far_<fx>_<fz>.bin`)
 
@@ -213,7 +222,7 @@ Same magic/header layout; header `v=1, mx, mz, origin=[fx*2048, fz*2048], scale=
 | Section | Type | Layout | Conversion |
 |---|---|---|---|
 | `pos` | Int16 | 3 per vertex, 1/8 m, tile-local x,y,z | re-segmented into buildings |
-| `col` | Uint8 | 4 per vertex, RGB + lit alpha | roof colour = byte*2 back to building colour; lit ignored |
+| `col` | Uint8 | 4 per vertex, RGB + lit alpha | roof colour = `min(255, 2·byte+1)` back to the building colour; lit ignored |
 | `terr` | Float32 | 33x33, 64 m cells, `< 0` = water | `/Far/Terrain/Terrain` + `/Far/Water/Water` |
 
 No building records: the soup is parsed by geometry. Per building the file holds n wall quads (6 vertices, order
@@ -224,20 +233,20 @@ test (`far_to_usd.py:94-146`). There are no roads, no courtyards, no per-buildin
 
 `docs-vitepress/specs/actor-tracks.md:30-72`; decoded with numpy dtypes in `actors.py:30-66`. One blob per `render.state`:
 `u16 V,P,S,C`, then V×52-byte vehicle records, P×44-byte walkers, S signal bytes padded to 4, C×72-byte train cars.
-The static recording uses the same record definitions (`sim_to_usd.py:570-590` reads the npz arrays).
+`sim_to_usd.py` records the same fields into npz arrays with `np.savez_compressed` (`sim_to_usd.py:790`) and reads them
+back for `--from-npz` (`sim_to_usd.py:551-552`).
 
 ## 5. Near tile → USD
 
 ![Record layout to prim mapping: tile sections at the top, ATRK records at the bottom](/diagrams/conv-tables-record-map.svg)
 
-The diagram links the byte layout to the prim names. Notice that the tile layer is identity and the origin exists only
-on the master, while the live ATRK records are written as transforms on prims the pools create; no field of a near tile
-record survives as raw bytes in USD.
+The tile layer sits at the origin and the master supplies each tile's translate; the live ATRK records become
+transforms on prims the pools create.
 
 ### 5.1 Building record (44 bytes)
 
-Fields in declaration order; dtype `tile_to_usd.py:118-125`. The mapping is one wall `Mesh` per building under `/Tile/Buildings/B####`, an optional storefront
-`Mesh` at `B####_Store`, plus merged roof meshes per membrane.
+Fields in declaration order; dtype `tile_to_usd.py:113-121`. Each building becomes one wall `Mesh` under
+`/Tile/Buildings/B####`, an optional storefront `Mesh` at `B####_Store`, and its part of the merged roof meshes.
 
 | Field | Type | Meaning | USD destination / rule |
 |---|---|---|---|
@@ -247,9 +256,9 @@ Fields in declaration order; dtype `tile_to_usd.py:118-125`. The mapping is one 
 | `height` | f32 | height (m) | top = baseY + height; `height` attribute |
 | `floors` | u8 | storey count | `floors`; clutter density |
 | `style` | u8 | style 0..15 | wall family; roof/mansard/cornice rules; `style` |
-| `r`,`g`,`b` | u8 | facade colour | `fac8Palette` → cvar → `pow 1.22 * 0.88` → `wall_tint`; quantised material tint |
-| `roofKind` | u8 | shape bits 0-2, compiler membrane bits 3-4 (not read: FAC8 re-rolls), tank 5, solar 6, sedum 7 | roof shape/membrane/clutter; `roofKind`, `roofMembrane` |
-| `flags` | u8 | `WATERTOWER=1, CORNICE=2, FIRE_ESCAPE=4, STOREFRONT=8, SETBACKS=16, LANDMARK=32, STOOP=64, GABLE=128` (`sim/shared/geo.js:98-101`) | storefront needs 8; cornice uses 2; others mostly unread (§11) |
+| `r`,`g`,`b` | u8 | facade colour | `palette_rgb` → cvar → `pow 1.22 * 0.88` → `wall_tint`; quantised material tint |
+| `roofKind` | u8 | shape bits 0-2, membrane bits 3-4 (not read; the membrane is re-rolled from `colorVar`), tank 5, solar 6, sedum 7 | roof shape/membrane/clutter; `roofKind`, `roofMembrane` |
+| `flags` | u8 | `WATERTOWER=1, CORNICE=2, FIRE_ESCAPE=4, STOREFRONT=8, SETBACKS=16, LANDMARK=32, STOOP=64, GABLE=128` (`sim/shared/geo.js:99-100`) | storefront needs 8; cornice uses 2; others mostly unread (§11) |
 | `lit` | u8 | lit-window flag | **not used** in USD |
 | `floorH` | f32 | floor height (m) | min 0.6; atlas floor zone; `floorH` |
 | `winW` | f32 | bay width (m) | min 0.6; snapped to `WF_LADDER`; whole bays per face |
@@ -263,14 +272,22 @@ The mesh carries 19 custom attributes: `buildingId, floors, style, roofKind, roo
 frontIdx, area, baseY, height, courtyards, wallFamily, floorH, winW, storeH, parapetH, facadeVariant, atlasPhase`
 (`tile_to_usd.py:1605-1626`).
 
+Each building prim also gets the identity row for its record index from the tile's shard
+`data/data/buildings_meta/<key>.json`: `valdrada:name`, `valdrada:bldgclass`, `valdrada:use`, `valdrada:bin` and
+`valdrada:bbl` strings, empty where the shard has no value (`tile_to_usd.py:1634-1641,1842-1860`). A tile without a
+shard gets no `valdrada:*` attributes.
+
 ### 5.2 Colour chain
 
-`palette_rgb` reproduces `assemble.js:643-716 fac8Palette` on the record bytes: glass styles 3/11 clamp S to 0.16 and
-multiply L by 0.55; clad 14/15 clamp S to 0.22 and L 0.94; other styles outside hue 8..46° go to a cool grey
-(h=214 or 18, S≤0.05); in-family saturation falls from 0.30 to 0.08 as L rises (`tile_to_usd.py:515-540`). Then
-`building_tint` applies `(0.92+0.16·cvar)` and `pow(x,1.22)·0.88` (`tile_to_usd.py:541-555`). `wall_tint` clamps a
-blue/green cast back to red (`tile_to_usd.py:556-572`). The material tint is quantised on the Y/Cb/Cr grid to share
-materials (`tile_to_usd.py:421-451`).
+`palette_rgb` computes the wall colour from the record's `r,g,b` (`tile_to_usd.py:515-540`). Glass styles 3/11 clamp
+saturation to 0.16 and multiply lightness by 0.55. Clad styles 14/15 clamp saturation to 0.22, multiply lightness by
+0.94 and compress anything above 0.52 to 60 % of the excess. Any other style with hue outside 8..46° gets saturation
+≤ 0.05 and a cool hue: 214° for hues between 46 and 330, otherwise 18°. An in-family hue keeps saturation up to
+0.30 − 0.22·(L−0.30)/0.45, with the same ×0.94 and highlight compression. `building_tint` multiplies by
+(0.92 + 0.16·colorVar/255), applies pow(·, 1.22)·0.88 and returns a linear albedo (`tile_to_usd.py:541-555`).
+`wall_tint` caps blue and green at red so a cool grey does not turn blue under the dome (`tile_to_usd.py:556-566`). The
+material tint is quantised on the Y/Cb/Cr grid (24 luma, 10 chroma) so neighbouring buildings share materials
+(`tile_to_usd.py:421-451`).
 
 The wall texture is a neutral detail map with plain wall at linear `WALL_LIN = 0.40`; the material's albedo scale is
 `tint / WALL_LIN` (or the glass family albedo / `GLASS_PANE_LIN`), so the photo grain cannot amplify a channel
@@ -284,7 +301,7 @@ per ring, `v` zone by zone (2 ground floors, 2-floor mid chunks, last floor top,
 | Condition | Result | Code |
 |---|---|---|
 | `roofKind & 128` | sedum membrane `sedum` | `tile_to_usd.py:619-628` |
-| otherwise FAC8 membrane from `colorVar` | silver / hash mix / gravel / tar / pavers; hash mix re-rolls silver .34, tar .28, gravel .23, epdm .15 | `tile_to_usd.py:590-630` |
+| otherwise membrane from `colorVar` | silver / hash mix / gravel / tar / pavers; the hash mix picks silver .34, tar .28, gravel .23, epdm .15 | `tile_to_usd.py:590-630` |
 | shape 1/2/3, no holes, OBB fill > 0.78 | pitched hip: slate (1/3) or copper (2), rise factor 0.3 (0.5 for 3), capped at 1.8..6 m (1.8..9 m for shape 3) | `tile_to_usd.py:1231-1234,1330-1355` |
 | shape 0, styles 1/4/5/8, height 14..46 m, fill > 0.62, convex, hash < 0.10/0.19 | mansard, depth 2.3, inset crown at 0.8 | `tile_to_usd.py:1237-1248` |
 | not pitched/mansard, height > 3.2, area > 26 | parapet, height 0.62..1.75 m, thickness 0.26..0.42, 45 mm coping | `tile_to_usd.py:1253-1254,1360-1385` |
@@ -334,9 +351,10 @@ planar world-metre uv (`tile_to_usd.py:1707-1780`). One `Mesh /Tile/Roads/R####`
 
 ### 5.5 Furniture record (20 bytes)
 
-`k` (kind 1..77), `p0,p1,p2` (kind-specific), `x,y,z` (x/z tile-local, y absolute), `rot` (radians about +Y, the
-client's yaw). Placement copies the record into a PointInstancer instance; the model faces +Z and USD `rotateY` matches
-three.js `rotateY`, so no fixed turn is applied (`furniture_to_usd.py:1-30,1460-1536`). `y` is copied unchanged.
+`k` (kind 1..77), `p0,p1,p2` (kind-specific), `x,y,z` (x/z tile-local, y absolute), `rot` (radians about +Y).
+Placement copies the record into a PointInstancer instance; the model faces +Z, and USD `rotateY(t)` maps local +Z to
+`(sin t, cos t)` like the source rotation, so `rot` is copied unchanged (`furniture_to_usd.py:1-40,1460-1536`). `y` is
+copied unchanged.
 
 | Kind | Name | USD prototype (stem / variants) | Placement rule |
 |---:|---|---|---|
@@ -405,7 +423,7 @@ scaled to the target height and grounded (`furniture_to_usd.py:494-521,606-679`)
 
 Soups are welded at 1e-4 m; the stored winding is kept because the emitter is +Y up (`tile_to_usd.py:841-895`). A
 terrain that is not exactly `(res+1)²` falls back to a flat quad at `min(terrain) − 0.02` and `groundMode` records it
-(`tile_to_usd.py:1880-1898`).
+(`tile_to_usd.py:1930-1939`).
 
 ## 6. Far ring → USD
 
@@ -469,7 +487,8 @@ Curtain walls use the specular workflow with the family's F0 and tint (`usd_tex.
 
 Source: `furn` kind 1 records, 20 bytes; `p0` census class, `p1` DBH inches, `p2` flags (bit 0 census street tree, bit
 1 rear yard, bit 2 planted median). x/z are tile-local, y is the absolute pavement height
-(`trees_to_usd.py:1-50,718-750`). Client fixes are reproduced:
+(`trees_to_usd.py:1-50,718-750`). Three files in `data/data` and one geometry guard correct the compiled records before
+export:
 
 | Fix | Source | Rule |
 |---|---|---|
@@ -478,7 +497,7 @@ Source: `furn` kind 1 records, 20 bytes; `p0` census class, `p1` DBH inches, `p2
 | species extra | `tree_species_extra.json` | class-0 census tree takes the class within 0.35 m |
 | place guard | building solids | a tree inside a solid footprint (outer ring minus courtyards) is dropped |
 
-Allometry (`assemble.js TC13/FD14`, `trees_to_usd.py:369-414`): form from `TREE_FORM_MIX` at the world xz; young form for
+Allometry (`trees_to_usd.py:369-414`): form from `TREE_FORM_MIX` at the world xz; young form for
 a census sapling with DBH ≤4 in; height/spread from DBH (+4 in growth), `TREE_ARCH` A 12.6/10.8, B 10.6/9.2, C 8.0/6.0,
 planted-median caps 7.2/4.6 m, rear-yard caps 1.12/1.15; jitter 0.9..1.1; instance scale `(sW, sH·jitter, sW)`.
 Prototypes: 21 (bxtrees `w1` LOD; ginkgo from trees25 pool G with atlas cell 7), leaf cards doubleSided with
@@ -494,7 +513,7 @@ customData (`trees_to_usd.py:659-707`). Tallies: 10,376 instances, 254,812 proto
 | bodies | 49 rb27 Rocketbox bodies, `walker.pedestrian.0037..0085` | 42 variants used by the recording (CARLA peds24 and Rocketbox) |
 | layer root | `/Walker` SkelRoot, `xformOp:scale = (k,k,k)` | `/Ped` SkelRoot, same |
 | skeleton | `/Walker/Skeleton`, 66 gen2 joints, bind + rest | `/Ped/Skel` |
-| animation | `/Walker/Anim` rest pose only; client overwrites every tick | `/Ped/Skel/Anim` one walk loop, time-sampled at 30 fps |
+| animation | `/Walker/Anim` rest pose only; the live pool overwrites it every tick | `/Ped/Skel/Anim` one walk loop, time-sampled at 30 fps |
 | meshes | `/Walker/Body`, `/Walker/Hair` with 4 influences | `/Ped/Body`, `/Ped/Hair`, same |
 | textures | atlas slices → PNG ≤1024, per set | same |
 | clips | `clips.npz`: 38 walk/idle clips, 5,010 frames at 30 fps, rotations `[F,66,4]`, translations `[F,66,3]`, valid mask, per-body ground offset | per-actor `anim/<variant>__<clip>.usda` + value clips |
@@ -506,6 +525,23 @@ CARLA variant indices 0000..0036 are substituted at run time by gender/height bu
 CARLA bodies (`peds_to_usd.py:1-60`).
 
 ## 8. Actor records → prims
+
+The core sends the actors already in world metres; the pools turn each record into USD transforms on prims they create
+under the scene's `/Sim` root.
+
+```mermaid
+sequenceDiagram
+  participant Core as core Node process
+  participant Host as kit_host.py
+  participant Pool as VehiclePool and WalkerPool
+  participant Stage as USD stage
+  Core->>Host: render.state with the ATRK block, adds and removes
+  Host->>Pool: actors.py decodes, ActorDiff
+  Pool->>Stage: translate, orient, wheels, lamps, class label
+  Core->>Host: render.capture with camera and outputs
+  Host->>Stage: camera and output planes
+  Host->>Core: render.result with rgb, depth, semantic, instance, labels
+```
 
 ### 8.1 Vehicle record (52 bytes)
 
@@ -524,7 +560,7 @@ CARLA bodies (`peds_to_usd.py:1-60`).
 | add `col` | `Body` constant `primvars:displayColor` (linear) | per-actor paint material; taxi yellow / livery white / recorded |
 | add `metal,grime,rough` | `valdrada:metal/grime/rough` floats, **not applied** | not converted |
 | add `type` | `vehicle` or `parked`; parked takes pose from the add record | not present |
-| add `id` | semantics class from kind: `car`/`bus`/`truck` | `blueprint`, `kind` |
+| add `id` | class label from kind: `car`/`bus`/`truck` | `blueprint`, `kind` |
 
 Wheel naming is measured, not the `_WHEEL` id: front axle `W_FL`/`W_FR`, second `W_RL`/`W_RR`, third `W_RL2`/`W_RR2`;
 side from the x sign (`vehicles_to_usd.py:568-612`). Xform op order is translate → rotateY (steer) → rotateX (spin), so
@@ -537,13 +573,13 @@ reads `displayColor` as emissive (`writers.py:45-84,368-380`).
 
 | Field | Live pool | Static `/Sim` |
 |---|---|---|
-| `id` | `/Sim/Walkers/W<id>[_N]`; `valdrada:key = ped:api<id>` or `ped:<id>`; pedestrian semantics | `/Sim/Pedestrians/P<id>`; `actorId` |
+| `id` | `/Sim/Walkers/W<id>[_N]`; `valdrada:key = ped:api<id>` or `ped:<id>`; pedestrian class label | `/Sim/Pedestrians/P<id>`; `actorId` |
 | `x,y,z` | root translate (feet) | `xformOp:translate` samples |
 | `yaw` | root orient `R_y(yaw − 90°)` | `xformOp:rotateY` = yaw |
 | `v` | clip rate `clamp(v/(clip.speed·gait),0.5,2.3)` | walk/idle state hysteresis (0.30/0.15 m/s, 2 ticks) |
 | `phase` | seeds the clip clock: `(phase·13.7 % 1)·frames` | clip phase and start |
 | `hz` | not used | not used |
-| `sxz`,`sy` | root scale `(sxz,sy,sxz)`, clamped 0.2..3.0 | not present |
+| `sxz`,`sy` | capsule stand-in scale only; a Rocketbox body gets a uniform `K` from its height, clamped 0.7..1.1 | not present |
 | `amp` | walk if >0.5; blend weight to idle; 0..1 from byte/255 | speed from `v` |
 | `pose` | not used (no seated pose) | not used |
 | `pace` | walk clock × `pace/10000` | playback rate integration |
@@ -556,9 +592,10 @@ Static walkers keep `Body`, a reference to `/Sim/Prototypes`-style `../models/pe
 
 ### 8.3 Signal state
 
-One byte per junction in `hello.signals.list` order. Bits 0-1 are the north-south axis, bits 2-3 east-west; 0 red,
-1 amber, 2 green (`actors.py:69-77`). The static exporter adds one sphere per axis; the live renderer decodes the byte
-but draws no signal state (§11).
+One byte per signalised junction, in the order of the `signals` list the core last sent in `render.state`
+(`StateEvent.signals`). Bits 0-1 are the north-south axis, bits 2-3 east-west; 0 red, 1 amber, 2 green
+(`actors.py:69-77`). The static exporter adds one sphere per axis; the live renderer decodes the byte but draws no
+signal state (§11).
 
 | Code | Name | Live decode | Static USD colour | Static token |
 |---:|---|---|---|---|
@@ -575,29 +612,12 @@ Static placement: junction API xy → shared `(x, z, −y)`; axis 0 (north-south
 
 | Event | Live effect |
 |---|---|
-| `actors.add` vehicle/parked | create or reuse a `(kind, paint)` freelist slot; bind prototype; author class semantics before first composition; paint |
+| `actors.add` vehicle/parked | create or reuse a `(kind, paint)` freelist slot; bind prototype; author the class label before first composition; paint |
 | `actors.add` walker | body/variant pick; create or reuse a body freelist slot; author identity |
 | `actors.remove` | `UsdGeom.Imageable.MakeInvisible` (not deactivate) and return the path to the freelist |
 | pose moved < 1 mm / 0.01° | pose write skipped; parked/cued vehicles cost nothing |
 | path taken | `V<id>_2`, `V<id>_3` / `W<id>_2`, … |
 | prim reuse | `create_vehicle` clears the per-prim writer cache; old paint fields are removed or overwritten |
-
-### 8.5 How the UE5 client handles the same records
-
-The UE client does not read any of the USD files above. It receives the same core state and turns the same compiled
-sources into Unreal assets at build time, so its per-subject handling is:
-
-| Subject | UE5 handling | Evidence |
-|---|---|---|
-| frame | metres → centimetres: `(x, z, y) * 100`; quaternion `(−qx, −qz, −qy, qw)`; camera looks down +X with +Z up | `ValdradaFrames.h:11-14` |
-| tiles / city | no tile or USD read: 128 m cells are baked from the client into `cell.glb` packages, merged per 1 km block, cooked to `/Game/CCB`, and streamed by block when `render.load` names cells or chunks | `docs-vitepress/specs/cell-package.md:1-20`; `docs/ue-client-build.md:13-16`; `ValdradaStreaming.cpp:1-10,231-288` |
-| far ring | the far chunks are cooked levels `/Game/CF`, streamed by chunk key, not generated from `out/usd/far` | `ValdradaStreaming.cpp:1-10,231-243` |
-| buildings, trees, furniture | part of the cell bake; no separate converter at run time; block meshes carry a class from `Data/classes.json` | `ValdradaStreaming.cpp:80-87,348-451` |
-| vehicles | one instanced static mesh per fleet kind, placed from each 52-byte ATRK record; wheels are separate instanced meshes at the GLB hub with spin/steer; lamps are a material slot driven by the record's lamp byte; missing fleet assets fall back to a box of the kind's size | `ValdradaActors.cpp:310-415` |
-| walkers | skeletal crowd bodies from `Data/crowd.json`; the add record's skin seed picks the variant; idle/walk/run clips play at the crowd's rate; a body that leaves is hidden and reused | `ValdradaCrowd.cpp:1-5,29-140`; `ValdradaActors.cpp:419-430` |
-| traffic signals | the signal byte is part of the frame block but the UE code read here applies no lens state; the yellow signal heads are static city content | `ValdradaActors.cpp:1-6` |
-| environment | `time_of_day` selects a sun/azimuth/intensity/exposure preset; `night` drives `MPC_r1c.Night`; `rain` is not applied in the code read; optional `sun`/`film`/`aerial`/`fog` objects override the preset | `ValdradaClient.cpp:44-53,391-489` |
-| labels | class ids from `Data/classes.json`; vehicles and walkers get their class from `VehicleClass` / the pedestrian constant, not from USD semantics | `ValdradaStreaming.cpp:80-87`; `ValdradaActors.cpp:28-34,228,276` |
 
 ## 9. Stage, layers and names
 
@@ -615,7 +635,7 @@ sources into Unreal assets at build time, so its per-subject handling is:
 | `/Sim/Prototypes/Vehicle_<kind>` | Xform | invisible prototype reference |
 | `/Sim/Materials/Paint_<hash>` | Material | per-colour paint |
 | `/Cam`, `/Sun`, `/Sky` | Camera, DistantLight, DomeLight | 18 mm, clip 0.5..20,000; sun 3.0/8.3/1.2, rotate (−50,30,0); dome 600 |
-| `/Env` | DomeLight | created by Kit with the EXR, intensity 1500 |
+| `/Env` | DomeLight | created by `scene.py` at start-up with the sky EXR, intensity 1500 |
 
 | Naming pattern | Example | Source of the name |
 |---|---|---|
@@ -649,33 +669,37 @@ sources into Unreal assets at build time, so its per-subject handling is:
 | `/Cam` | 18 mm focal, clip 0.5..20,000 m, look-at (960,140,−2780)→(1100,5,−2950) | `compose_scene.py:51-53` |
 | `/Sun` | DistantLight, intensity 3.0, exposure 8.3, angle 1.2°, rotateXYZ(−50,30,0) | `compose_scene.py:54-55` |
 | `/Sky` | DomeLight intensity 600; Kit's RTX renderer ignores this prim | `compose_scene.py:56` |
-| sky EXR | 2048x1024, HDR values clamped to 20; M3 adds four preset EXRs (`partly_cloudy`, `golden`, `dusk`, `night_glow`) with azimuth sidecars | `hdr_to_exr.py:1-30`; `sky_presets.py` |
-| Kit `/Env` | DomeLight intensity 1500, color (1.0,0.93,0.82), texture latlong | `scene.py:513-526` |
-| Kit sun | same values as `/Sun`, color (1.0,0.92,0.80) | `scene.py:527-534` |
-| RTX | ACES tonemap (`/rtx/post/tonemap/op=6`), AO on 150 m, fog off, AA off, DLSS off | `scene.py:536-547` |
+| sky EXR | 2048x1024, values clamped to 20; four files: `partly_cloudy`, `golden`, `dusk`, `night_glow`, each with an azimuth sidecar | `hdr_to_exr.py:1-30`; `sky_presets.py:1-20` |
+| Kit `/Env` | DomeLight intensity 1500, color (1.0,0.93,0.82), texture latlong | `scene.py:550-575` |
+| Kit sun | same values as `/Sun`, color (1.0,0.92,0.80) | `scene.py:574-583` |
+| RTX | ACES tonemap (`/rtx/post/tonemap/op=6`), AO on 150 m, fog off | `scene.py:584-592` |
+| AA / DLSS | `/rtx/post/aa/op` = 2 (fxaa) and `/rtx/post/dlss/execMode` = 0 by default | `kit_host.py:164-171,866-870` |
 
-These are the static export's and the M0–M2 client's values. With env enabled, M3 overrides `/Sun`, `/Env`, the base EV and the per-camera exposure at runtime; only a `--no-env` host keeps the table below verbatim.
+`scene.py` creates `/Env` and the sun when the host starts. `env.py` applies `time_of_day`, `night` and a take's
+`sun`/`film` from each `render.state` when they change, so the `/Sun` and `/Sky` values in `scene.usda` are overridden
+by the first state that changes them; a run started with `--no-env` keeps them for the whole run.
 
 ### 10.2 Environment fields
 
-| Field | Source | Live Omniverse | Static export | UE5 |
-|---|---|---|---|---|
-| `time_of_day` | `render.state.env` | applied: `env.PRESETS` repositions the sun, swaps one of four clamped EXRs and sets the base EV (`env.py`; M3) | fixed sun, no time change | preset table: day 42/128 sunK 2.5 expo 1.0; golden 15/205/4.0/1.2414; dusk −3/262/1.0/1.4; night −14/280/1.0/1.5523 (`ValdradaClient.cpp:44-53`) |
-| `night` | `env.night` 0..1 | applied: window emissive scales, 64 street lamps and 12 beams (`night.py`; M3) | overlay layer `out/usd/night/block_night.usda`, not in the base tiles | `MPC_r1c.Night` scalar (`ValdradaClient.cpp:421-429`) |
-| `rain` | `env.rain` | parsed, recorded, **not drawn** | not converted | not applied in the code read |
-| `clock` | `env.clock` | not read | not converted | not read |
-| `sun` object | recorded take env | applied: direction/intensity (×136 to Kit lux)/colour; direction kept when omitted (M3) | not converted (fixed `/Sun`) | applies direction/intensity/color when present (`ValdradaClient.cpp:448-489`) |
-| `film`/`aerial`/`fog`/`atmosphere` | take env | `film.Expo` applied as the base EV; the other film keys, `fog`, `aerial`, `atmosphere` and `skylight_realtime` are logged once and ignored (M3) | not converted | applied when present (`ValdradaClient.cpp:448-489`) |
-| `exposure` | capture request | applied per group by `ExposureController`: auto/manual, compensation, global tonemap write (M3) | n/a | manual exposure via film MPC (`ValdradaClient.cpp:356-365`) |
-| `view` camera | state env | not read; captures use their own camera | `/Cam` only | applied to the view camera (`ValdradaClient.cpp:435-441`) |
+| Field | Source | Live renderer | Static export |
+|---|---|---|---|
+| `time_of_day` | `render.state.env` | `env.PRESETS` repositions the sun, swaps one of four clamped EXRs and sets the base EV (`env.py`) | fixed sun, no time change |
+| `night` | `env.night` 0..1 | window emissive scale, up to 64 street-lamp `SphereLight`s and 12 vehicle-beam `DiskLight`s (`night.py`) | overlay layer `out/usd/night/block_night.usda`, not part of the base tiles |
+| `rain` | `env.rain` | parsed and recorded, not drawn | not converted |
+| `clock` | `env.clock` | stored, ignored | not converted |
+| `sun` object | recorded take env | direction, intensity (×136 to Kit lux) and colour; the direction is kept when omitted (`env.py` `SUN_SCALE`) | not converted (fixed `/Sun`) |
+| `film`/`aerial`/`fog`/`atmosphere` | take env | `film.Expo` sets the base EV; the other film keys drive `/rtx/post/colorcorr`, vignette and grain; `fog`/`aerial`/`atmosphere` drive `/rtx/fog`; `skylight_realtime` is equivalent or unsupported (`env.py`) | not converted |
+| `exposure` | capture request | per group by `ExposureController`: auto or manual, compensation, global tonemap write (`env.py:906`) | n/a |
+| `view` camera | hello `view` block | logged on hello, not applied; captures use their own camera (`kit_host.py:304,334`) | `/Cam` only |
 
 ### 10.3 Semantic labels
 
-`label_semantics.py` parses the 37 `CLASS_ROWS` from `sim/perception/segRender.js`, exports them verbatim to
-`tools/usd/omniverse/semantic_classes.json`, and writes one `SemanticsAPI:Semantics` instance with
-`semanticType="class"` and `semanticData="<name>"` (`label_semantics.py:1-60,120-240`). Roofs also get
-`SemanticsAPI:Roof` with `semanticType="roof"` and data `rooftop`/`rooftop_equipment` (`label_semantics.py:228-240`).
-usd-core has no Semantics schema, so the `apiSchemas` list op is authored directly.
+`label_semantics.py` reads the 37-row class table in `tools/usd/omniverse/semantic_classes.json` (id, name, rgb,
+isthing) — the same file `core/api/session.mjs` reads for `map.get_semantic_classes` and the `render.hello` class
+list. It writes one `SemanticsAPI:Semantics` instance with `semanticType="class"` and `semanticData="<name>"` on each
+prim of the four zone layers (`label_semantics.py:1-30`). Roofs also get `SemanticsAPI:Roof` with
+`semanticType="roof"` and data `rooftop`/`rooftop_equipment` (`label_semantics.py:195-208`). usd-core has no Semantics
+schema, so the `apiSchemas` list op is authored directly.
 
 | Zone | Prim | Class |
 |---|---|---|
@@ -690,8 +714,8 @@ usd-core has no Semantics schema, so the `apiSchemas` list op is authored direct
 | far | `Walls/*`, `Roofs/*` / `Terrain/*` / `Water/*` | `building` / `terrain` / `water` |
 
 Carrier counts in the composed 24-tile stage (current files): 18,796 labelled prims and 118,978 PointInstancer
-instances, 137,774 uid demands; `roof_structure` alone is 90,406, so the live host releases it (→47,368), then the
-ground classes (→45,845) in the session layer (`usd_census.md` §3-6; `scene.py:275-497`). The exported files keep their
+instances, 137,774 uid demands; `roof_structure` alone is 90,406, so the renderer releases it (→47,368), then the
+ground classes (→45,845) in the session layer (`usd_census.md` §3-6; `scene.py:407-497`). The exported files keep their
 labels. The actor pools add one `SemanticsAPI:Semantics` per root plus a second `SemanticsAPI:ValdradaKey` carrying the
 stable key (`pools.py:495-513`; `walker_pool.py:490-510`).
 
@@ -699,7 +723,7 @@ stable key (`pools.py:495-513`; `walker_pool.py:490-510`).
 
 | Source | Status | Reason / effect |
 |---|---|---|
-| tile sections `paintG`, `grassU`, `path`, `brick`, `gutter`, `busred`, `warn`, `warnIron` | **not converted** | outside the requested soup set; reported in `skippedSections` (`tile_to_usd.py:1916-1925`) |
+| tile sections `paintG`, `grassU`, `path`, `brick`, `gutter`, `busred`, `warn`, `warnIron` | **not converted** | not among the ground sections the exporter converts; reported in `skippedSections` (`tile_to_usd.py:1966-1982`) |
 | building `lit` byte | dropped | no lit-window emission in UsdPreviewSurface |
 | flags `WATERTOWER=1` | dropped | tank comes from `roofKind` bit 5 / the pre-war plumbing rule, not this bit |
 | flags `FIRE_ESCAPE=4` | dropped | fire escapes come from furniture kind 21 records |
@@ -710,7 +734,6 @@ stable key (`pools.py:495-513`; `walker_pool.py:490-510`).
 | windows | baked | normal-mapped reveal only; no parallax interior, no lit emission; 14 m grime compressed to 2 floors |
 | furniture kinds 18, 19, 27-32, 35 | **not placed** | prototype or record exists but `place()` has no branch; 35 has a prototype |
 | furniture kinds 22-25 and 40-77 | ignored by `furniture_to_usd.py` | `tile_to_usd.py`'s fallback would draw a generic prototype; the detailed furniture export and the committed city do not. Clutter comes from building records |
-| far crown pass, LF39 lotfix39 boxes, `xz*0.996` seam pull, HA_P1 relief | **not converted** | derived/opt-in browser passes; no USD equivalent |
 | far roads, water polygons | absent | the far file holds walls, roofs, terrain height and water cells only |
 | far per-building attributes | absent | the far format keeps triangles only |
 | trees conifer form, wind, `?bxtrees=0` LODs | not converted | only the 21 prototype set, `w1` LOD, static |
@@ -718,12 +741,11 @@ stable key (`pools.py:495-513`; `walker_pool.py:490-510`).
 | static walker seated poses | not used | `pose` byte ignored |
 | live vehicle `bend` | not drawn | articulated bus stays merged; turntable pivot is only in the manifest |
 | live vehicle `metal`/`grime`/`rough` | stored, not applied | one constant `displayColor` cannot express them; `valdrada:*` floats wait for a per-slot material |
-| live livery kinds | paint white, livery material bound when present | the prototype keeps the baked livery texture as an unbound material; `_bind_paint_material` binds it when the add colour is white (`pools.py:515-537`) |
-| live trains | **not drawn** | 72-byte records decode, no train pool |
+| live livery kinds | paint white, livery material bound when present | the prototype keeps the baked livery material unbound as `paint.liveryMaterial`; `_bind_paint_material` binds it when the add colour is white (`pools.py:642-660`) |
+| live trains | **drawn, rigid** | `TrainPool` (`trains.py`) draws each 72-byte record as the kind's model or a 15.5 x 2.6 x 3.6 m box under `/Sim/Trains`; no doors, bogies or signs, and no class or instance id (class 0 in the semantic plane, as Unreal leaves them) |
 | live signal state | **not drawn** | bytes decode; no signal prims |
-| live environment | **applied since M3** | four presets, sun/moon, domes, exposure and night emission; rain and the env clock are not applied |
+| live environment | **applied** | four presets, sun/moon, domes, exposure and night emission; rain and the env clock are not applied |
 | native USD instancing | none | `instanceable=False` on pooled prims; PointInstancer prototypes only |
-| UE fleet import tooling | **UNKNOWN** in this repo | UE loads `/Game/Client/Fleet/SM_<kind>`; the importer that creates those assets is not under `tools/` |
 
 ## 12. Measured output (current files)
 
@@ -736,9 +758,10 @@ stable key (`pools.py:495-513`; `walker_pool.py:490-510`).
 | `sim/` | 2 | 1 | 20,727,165 | recorded take, 0..1199 | — |
 | `models/` | 567 | 144 | 404,117,030 | 17 fleet + 42 peds + 84 clips + 1 manifest | 798,507 fleet |
 | `vehicles/` | 182 | 33 | 237,309,080 | 33 kinds, 147 PNGs | 1,587,891 |
-| `walkers/` | 378 | 49 | 303,200,758 | 49 bodies, 38 clips | 1,468,059 |
-| `textures/` | 477 | 0 | 81,111,625 | shared images | — |
-| `sky/` | 1 | 0 | 6,705,378 | 2048x1024 EXR | — |
+| `walkers/` | 378 | 49 | 303,216,821 | 49 bodies, 38 clips | 1,468,059 |
+| `textures/` | 477 | 0 | 81,111,589 | shared images | — |
+| `sky/` | 8 | 0 | 17,430,296 | 4 EXRs + 4 azimuth sidecars | — |
+| `night/` | 110 | 2 | 6,426,568 | `block_night.usda`, block wrapper, emissive atlases | — |
 | `preview/` | 4 | 0 | 2,868,924 | previews | — |
 | `scene.usda` | 1 | 1 | 18,401 | 99,008 prims when loaded | 16,461,032 |
 
@@ -748,19 +771,12 @@ referencing tile; the `city/` row excludes the empty `city.usda` master. `scene.
 The composed stage census (`usd_census.md`) gives 99,008 prims, 20,875 meshes, 16.46M triangles, 1,006
 PointInstancers and 118,978 instances. The direct directory counts above are per-layer sums: they exclude the master's
 own prims and the tree/furniture overlays that composition adds to tile prims, so they are lower than the composed
-numbers. The composed stage is the authority for the GUI.
+numbers. The composed stage is the one the renderer opens.
 
-![Browser client first frame at W 120th St and Amsterdam Ave](/img/conv/tables-browser-first-frame.jpg)
+![Omniverse capture of the avenue looking north](/img/conv/tables-omni-street.jpg)
 
-*The browser client's first frame, `docs-vitepress/assets/guide/first_frame.jpg` (960x540): brick walk-ups, the scaffolding on
-the right, a zebra crossing and the bronze SUV at the intersection. Notice the facade colour, the window rhythm and the
-street furniture the exporters have to reproduce.*
-
-![Omniverse street capture in the same neighbourhood](/img/conv/tables-omni-street.jpg)
-
-*An Omniverse capture from the same neighbourhood, `/media/ubuntu_data/self-project/omniverse/f_CamGround.png` resized
-to 1000 px (the producing run is not recorded): the avenue looking north with the same class of facades, tree line, taxi and signal masts. Notice the flatter,
-darker foreground and the different camera position; this is a material and layout comparison, not a pixel match.*
+*An Omniverse capture of the avenue looking north: brick facades, tree line, a taxi and signal masts, drawn from the
+layers in the table above (1000 px; the producing run is not recorded).*
 
 ## 13. Where the facts come from
 
@@ -784,18 +800,14 @@ darker foreground and the different camera position; this is a material and layo
 | static walkers | `peds_to_usd.py:578-783,804-862` |
 | live walkers | `walkers_to_usd.py:247-360,456-674`; `walker_pool.py:398-860` |
 | ATRK decode | `actors.py:30-281` |
-| labels | `label_semantics.py:56-380`; `scene.py:189-497` |
+| labels | `label_semantics.py:56-350`; `scene.py:217-497` |
 | capture | `capture.py:30-280`; `labels.py:302-360` |
-| UE frames/actors | `ValdradaFrames.h:1-30`; `ValdradaActors.cpp:28-470` |
-| UE env | `ValdradaClient.cpp:44-53,391-489` |
+| full city | `city_full_to_usd.py:1-60,1040-1075`; `out/usd_full/districts.json` |
+| night emission | `night_windows.py:1-45,676-712`; `night.py:27-28` |
 
 ::: warning Unverified or unknown
-- The UE fleet/crowd asset import step is not in this repository; the UE client expects cooked `/Game/Client/Fleet` and
-  crowd content, so how those GLBs are imported is **UNKNOWN** here.
 - Per-exporter wall times for trees, furniture and walkers are not recorded; only the near-block ~12 min and the
   vehicle exporter's 121 s are documented.
 - The current composed stage may lag a later rerun of `vehicles/` or `walkers/`; counts in §12 that differ from
   `usd_census.md` are direct file counts, not a Kit measurement.
-- The live renderer's `env` handling is only a log line; whether a future host maps `time_of_day`/`night` to lights is
-  not implemented in this code.
 :::

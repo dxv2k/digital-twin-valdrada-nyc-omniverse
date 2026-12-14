@@ -5,87 +5,70 @@ kind: feature
 
 # Features
 
-This is the capability catalogue for the Valdrada simulator: one page per feature, each written as a description of
-what the product does rather than as a tutorial. Every page states what the capability is and where it lives in the
-product, shows a real frame of the feature in action, lists the controls and options a user sees, gives the Python,
-protocol or command-line route to the same thing, says what to inspect when it misbehaves, and closes with limits,
-defaults and honest warnings. Use it to answer “can Valdrada do this, which process serves it, and with what caveat?”;
-the [tutorials](/tutorials/) and [how-to guides](/how-to/) carry the step-by-step work, the [reference](/reference/)
-carries exact tables, and [explanation](/explanation/) carries the reasoning.
+Which program serves each capability: your script talks to the core over one port, and the renderer attaches to the same port.
 
-![A real Omniverse frame of the W 120th St and Amsterdam Ave intersection](/img/feat/index-showcase.jpg)
+```mermaid
+flowchart LR
+  S["your Python script<br/>(spatialtwin)"] -- "JSON requests, one port" --> C
+  subgraph core ["core (Node.js): works with no renderer attached"]
+    C["world, map, traffic, pedestrians,<br/>signals, weather values, clock,<br/>spectator, takes, building records"]
+  end
+  subgraph renderer ["Omniverse renderer: attaches to the core"]
+    R["RGB, depth, semantic, instance,<br/>labels from camera captures"]
+  end
+  C -- "render.state, render.capture" --> R
+  R -- "render.result" --> C
+  C -- "sensor events" --> S
+```
 
-*A real capture from the 2026-12-05 showcase run (`valdrada_omni/showcase.py`, view 3, “25 m oblique”, 1280 × 720).
-The camera is 28 m above Amsterdam's centre line, looking down the avenue onto the intersection; a box truck, parked
-cars and pedestrians are visible, and the buildings are the exported tile content. This is the Omniverse renderer in its
-default scene, a static 24-tile block; its opt-in whole-city mode loads the same kind of view anywhere in the five
-boroughs.*
+The five camera outputs come from the renderer. With no renderer attached, `cam.listen()` itself raises `needs_renderer`; everything else in the tables below runs on the core alone.
 
-## Served by the core or by the renderer
+![An Omniverse frame of the W 120th St and Amsterdam Ave intersection](/img/feat/index-showcase.jpg)
 
-Almost everything is the core's: the world, the map, actors, the clock, the traffic and pedestrian simulation, weather
-state, takes and the building records work with no renderer attached. The five camera products — RGB, depth, semantic,
-instance and labels — are the renderer's, and fail with `needs_renderer` when no client announces them.
+*A capture from the 2026-12-05 showcase run (`valdrada_omni/showcase.py`, view 3, "25 m oblique", 1280 × 720, fov 70°): the camera is 25 m above and 35 m diagonally off the junction (API z = 28.2 m), looking down onto the intersection. The buildings are exported tile content from the default 24-tile block; the box truck, parked cars and pedestrians are the core's actors.*
 
-| Feature | What it does | Served by |
+## The world and the simulation
+
+| Feature | What you get | Served by |
 |---|---|---|
-| [World and coverage](/features/world-and-coverage) | The compiled New York city around W 120th St: tiles, ground, buildings, streaming and where the world ends; the Omniverse block by default, the whole city with the opt-in `--stream` | core + Omniverse |
+| [World and coverage](/features/world-and-coverage) | The compiled city: tiles, ground, buildings, where the world ends; a 24-tile block in Omniverse by default, the whole city with `--stream` | core, renderer |
 | [Map and routing](/features/map-and-routing) | Waypoints, lane poses, walk routes, the road graph and a 2D map image | core |
-| [Traffic](/features/traffic) | Background vehicles, ambient counts, autopilot and car-following on the loaded lanes | core |
-| [Pedestrians](/features/pedestrians) | Walker banks and the pedestrian simulation: ambient crowds, API walkers, routes and manual control | core |
-| [Traffic signals](/features/traffic-signals) | The 40-second signal cycle API and the signal state the renderer draws as heads | core + Omniverse |
-| [Weather and time of day](/features/weather-and-time-of-day) | Day, golden, dusk and night presets plus rain state, applied by the renderer where it supports them | core + Omniverse |
-| [Cameras and sensors](/features/cameras-and-sensors) | RGB, depth, semantic, instance and bounding-box cameras mounted on actors or in the world | Omniverse |
-| [Depth](/features/depth) | Metric depth per pixel as float32 metres, with a declared maximum | Omniverse |
-| [Semantic segmentation](/features/semantic-segmentation) | One class id per pixel from the shared class table, plus the class legend | Omniverse |
-| [Instance segmentation and object labels](/features/instance-segmentation-and-labels) | Per-object instance codes and label rows with boxes, area, truncation and pose | Omniverse |
-| [Bounding boxes](/features/bounding-boxes) | 2D and 3D boxes for road users, visible and amodal, with occlusion and COCO/KITTI export | Omniverse |
-| [Ground classes](/features/ground-classes) | Who labels the ground: the renderer's own meshes or the core's depth-driven fill | core (fill) + Omniverse |
-| [Synchronous mode and ticks](/features/synchronous-mode-and-ticks) | Fixed steps, server-side time, and the difference between synchronous and asynchronous worlds | core |
-| [Spectator and camera control](/features/spectator-and-camera-control) | The spectator actor, free cameras and cameras attached to moving actors | core; pixels from Omniverse |
-| [Recording takes and datasets](/features/recording) | Record an actor and its camera into a take, resample it and write a dataset | core; pixels from Omniverse |
-| [Renderers](/features/renderer-backends) | The core alone and the Omniverse client, what each costs, and how one protocol keeps scripts portable | both |
-| [The Omniverse renderer](/features/omniverse-renderer) | The Kit client: stage, Rocketbox walkers, capture loop and what it does not do yet | Omniverse |
-| [Diagnostics and timing](/features/diagnostics-and-timing) | Where a tick's milliseconds went, which log to read, and the checks that prove health | both |
-| [Configuration: flags and environment](/features/configuration) | Precedence, environment fallback, boolean rules, the prefixes, and where each component reads its settings | both |
+| [Traffic](/features/traffic) | Background vehicles, ambient counts, autopilot and car following on the loaded lanes | core |
+| [Pedestrians](/features/pedestrians) | Ambient crowds, API-spawned walkers, routes and manual control | core, renderer draws them |
+| [Traffic signals](/features/traffic-signals) | The 40-second signal cycle and its API; the renderer draws the signal heads | core, renderer |
+| [Weather and time of day](/features/weather-and-time-of-day) | The presets `day`, `golden`, `dusk`, `night` and a `rain` value; the renderer applies the presets and does not draw rain | core, renderer |
+| [Synchronous mode and ticks](/features/synchronous-mode-and-ticks) | Fixed steps on `world.tick()`; synchronous against asynchronous worlds | core |
+| [Spectator and camera control](/features/spectator-and-camera-control) | The spectator actor, free cameras and cameras attached to moving actors | core, renderer draws |
+| [Recording takes and datasets](/features/recording) | A take of an actor and its camera; resampling it; writing a dataset | core, renderer for pixels |
+| Building records (see [Building metadata](/data/building-metadata)) | Name, use, class, BIN and BBL of a building from `data/data/buildings_meta/` | core |
 
-Plus the [building records](/data/building-metadata) the core serves from `data/buildings_meta/`, which no renderer is
-involved in.
+## Camera outputs
 
-The per-row evidence for the Omniverse column is [Omniverse status and open risks](/explanation/omniverse-status-and-risks),
-the parity spec (`docs-vitepress/specs/omniverse-ue5-parity.md`) and the measured `README_M0`–`README_M3` runs. Where the parity table
-predates the M2 or M3 work (instance, labels and the four environment presets are now served), the code and
-`README_M2.md`/`README_M3.md` govern.
+| Feature | What you get | Served by |
+|---|---|---|
+| [Cameras and sensors](/features/cameras-and-sensors) | The five camera blueprints, mounted on an actor or free in the world | renderer |
+| [Depth](/features/depth) | `float32` metres per pixel with a stated maximum | renderer |
+| [Semantic segmentation](/features/semantic-segmentation) | One class id per pixel from the shared class table, and the legend | renderer |
+| [Instance segmentation and object labels](/features/instance-segmentation-and-labels) | An instance code per pixel and one label row per object: box, area, truncation, pose | renderer, rows completed by the core |
+| [Bounding boxes](/features/bounding-boxes) | 2D and 3D boxes for road users, visible and amodal, with occlusion; COCO and KITTI export | renderer, rows completed by the core |
+| [Ground classes](/features/ground-classes) | Class ids for road, sidewalk, grass and other ground pixels: filled by the core from depth (default) or labelled by the renderer | core, renderer |
 
-## What every feature page contains
+## Programs and settings
 
-1. **What it is.** One paragraph: the capability, where it lives, and which process owns it.
-2. **A real frame.** A screenshot or measured figure of the feature in action, immediately after the introduction,
-   with a caption naming the run that produced it and what to look at. Where the frame came from a client this branch
-   no longer ships, the caption says so.
-3. **General features.** Every control, option and observable the user meets, each as a short bold-named entry: name,
-   meaning, constraints, default — written as a description, not as steps.
-4. **Notable options.** The few options that change behaviour materially, with an example.
-5. **The other routes.** Python API, wire protocol, command-line flag or environment variable, with a short snippet.
-6. **Debugging.** What to read when it misbehaves: logs, timings, error codes.
-7. **Limits and availability.** What serves it, what is not served, a default-conditions table and warnings.
-8. **Links.** The how-to, reference and explanation pages that carry the depth.
+| Feature | What you get | Served by |
+|---|---|---|
+| [Renderers](/features/renderer-backends) | The two setups: the core alone (no pixels) and the core with the Omniverse renderer attached; what each provides and costs | core, renderer |
+| [The Omniverse renderer](/features/omniverse-renderer) | The Kit process: stage, Rocketbox walkers, capture loop and what it does not serve | renderer |
+| [Diagnostics and timing](/features/diagnostics-and-timing) | The `timing` object of each tick, the logs to read, the checks that show health | core, renderer |
+| [Configuration: flags and environment](/features/configuration) | Flag and environment-variable precedence and where each program reads its settings | core, renderer |
 
-## One scope line that applies to every feature
+## Absent features
 
-The API is the invariant, the renderer is the replaceable half. A capability that lives in the core — the map, the
-traffic cycle, the clock, spawn and control, weather decisions, takes, the building records — works with no renderer at
-all. A capability that needs pixels — RGB, depth, semantic, instance, labels — works only where the attached renderer
-serves that output, and fails with `needs_renderer` instead of returning a black frame. Omniverse is the client this
-branch ships; the browser and Unreal clients it used to ship are described in [Rendering clients and the
-alternatives](/explanation/rendering-clients). Several CARLA surfaces are absent on every route: lidar, radar, IMU,
-GNSS, collision and lane-invasion sensors, vehicle physics, the Traffic Manager, traffic lights as actors, other maps
-and OpenDRIVE, batch commands and the CARLA recorder. Those absences are scope decisions, not renderer gaps.
+The `spatialtwin` API has no lidar, radar, IMU, GNSS, collision or lane-invasion sensors, no vehicle physics, no Traffic Manager, no traffic lights as actors, no other maps or OpenDRIVE, no batch commands and no CARLA recorder, whichever renderer is attached.
 
-## Related
+## Where to go next
 
-- [Your first frame](/tutorials/first-frame) if you have not run the simulator yet.
-- [How to install and start the simulator](/how-to/install-and-start) for the supported startup paths.
-- [Renderers](/features/renderer-backends) for the cost and coverage profile of each route.
-- [Measurements](/reference/measurements) for the numbers behind the figures.
-- [What and why](/explanation/what-and-why) for why the product is split this way.
+- [Your first Omniverse frame](/tutorials/first-frame): run the core and the renderer and capture an image.
+- [Install and start the simulator](/how-to/install-and-start): the startup paths.
+- [Measurements](/reference/measurements): the timings behind the figures on these pages.
+- [The simulation core](/explanation/simulation-core): what the core does each tick.

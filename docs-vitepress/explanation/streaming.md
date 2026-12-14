@@ -5,183 +5,93 @@ kind: explanation
 
 # Streaming and regions
 
-"Streaming" in Valdrada covers three different questions that happen to share a word. The simulation streams 512 m
-tiles so the traffic and pedestrian models have ground, lanes and obstacles. A renderer streams 128 m baked cells, LOD
-chunks and landmarks so it can draw the city. A third, much smaller region decides which moving actors cross the
-socket. The three regions are independent on purpose, and keeping them apart is the key to predicting what a camera
-will see.
-
-## Three regions
+Three separate regions decide what exists in a run: the tiles the core simulates on (1,000 m ring, `core/world/streamer.mjs`), the actors the core sends to the renderer (300 m, `core/api/render.mjs`), and the city the renderer holds on its USD stage (the 24-tile block, or tile payloads chosen by `stream.py` with `--stream`). Each has its own radius and its own centre, so a street can be drawn and have no cars on it.
 
 ```mermaid
 flowchart LR
-  CAM["Camera / spectator"] --> SIM["Simulation ring<br/>512 m tiles, 1,000 m"]
-  CAM --> DRAW["Draw set<br/>128 m cells + LOD + landmarks"]
-  CAM --> ACT["Actor region<br/>300 m"]
-  SIM --> S["traffic, walkers,<br/>map queries"]
-  DRAW --> R["renderer packages"]
-  ACT --> T["render.state and ATRK"]
+  CAM["spectator, view camera,<br/>listening cameras"] --> RING["core/world/streamer.mjs<br/>load 512 m tiles"]
+  CAM --> ACT["core/api/render.mjs<br/>actors within 300 m"]
+  CAM --> LOAD["core/streaming/stream.mjs<br/>render.load"]
+  RING --> SIM["traffic, walkers, map queries"]
+  ACT -->|"render.state"| R["Omniverse renderer"]
+  LOAD -->|"render.load: cameras x, z"| R
+  R --> STAGE["USD stage: static block<br/>or tile payloads (--stream)"]
 ```
 
-![The simulation ring, the draw set and the actor region to scale](/diagrams/exA-streaming-regions.svg)
+| | Simulation ring | Actor region | Renderer's tile set |
+|---|---|---|---|
+| Decided by | `HeadlessStreamer` in `core/world/streamer.mjs` | `createRenderHub` in `core/api/render.mjs` | `TileStream` in `valdrada_omni/stream.py` (`--stream`); fixed without it |
+| Unit | 512 m tile read from `data/tiles/t_<tx>_<tz>.bin` | one actor record in `render.state` | 512 m near-tile payload, 2,048 m far tile |
+| Centre | the spectator | the view camera, the spectator if more than 50 m from it, every listening camera | every camera in `render.load.cameras` |
+| Radius | load 1,000 m, unload 1,320 m (both plus 0.7 tile) | 300 m | load 1,000 m, keep 1,320 m (both plus 0.7 tile), far tiles to 8,000 m |
+| What it affects | traffic, walkers, map queries, ground-class fill | which vehicles, walkers, trains, parked cars and signals the renderer draws | which buildings, trees and roads exist on the stage |
 
-*The three regions around one camera position. The simulation ring loads 512 m tiles to 1,000 m and unloads past
-1,320 m; the draw set is a per-camera grid of 128 m cells (5 × 5 at Low through 11 × 11 at Cinematic) under the
-persistent L6 chunks and landmarks; the actor region is 300 m, with +50 m for parked vehicles and signals and +300 m
-for trains. Notice that the radii are different because the costs are different: tiles for the lane graph, cells for
-geometry, actors for per-tick transforms.*
+## Simulation ring
 
-The simulation ring follows the spectator. The draw set follows the cameras. The actor region follows the view, the
-spectator when it is far from the view, and every listening camera. A renderer can hold a chunk 900 m away and receive
-no actors there. The simulation can know about a road whose cell has not been baked, and the load set reports it as
-`cells_missing`. Turning the camera changes the draw set and the actor list, but it does not move the simulation ring.
+`HeadlessStreamer.update(x, z)` runs inside every step, before `traffic.update`:
 
-This independence is not an implementation accident. It lets each region be sized for its own cost: tiles for the lane
-graph, cells for geometry, actors for per-tick transforms. A single radius would either load too much city for the
-simulation or send too few actors for the renderer.
+1. `wanted(x, z)` lists the tiles whose index lies in the box `x ± 1,000 m`, `z ± 1,000 m`, whose centre is within 1,000 m + 0.7 × 512 m = 1,358.4 m of the spectator, and that appear in `data/tiles/manifest.json`.
+2. They are sorted nearest first, ties by tile key.
+3. Each missing tile is read and built to completion (`_load` in `core/world/streamer.mjs`, `core/world/simTile.mjs`) before the step goes on. A step never sees a half-loaded ring.
+4. A tile in state `ready` whose centre is more than 1,320 m + 358.4 m = 1,678.4 m away is unloaded. The gap between 1,358.4 m and 1,678.4 m keeps a spectator on a tile edge from loading and unloading the same tile each step.
 
-## The simulation ring
+Map queries (`map.*`, surface and road lookups) only see loaded tiles. To query or drive somewhere else, move the spectator there and call `world.wait_until_loaded()`. A camera far from the spectator can look at a street with no traffic on it, because the traffic lives only on loaded tiles. `VALDRADA_TILES` points the core at another compiled tile set.
 
-The simulation ring is a ring of 512 m tiles. The streamer keeps tiles whose centre is within 1,000 m of the centre
-point, with a 0.7-tile margin, and unloads a ready tile once it is beyond 1,320 m plus the same margin. The load order is
-nearest first, then by tile key, and the load happens synchronously inside a step. A step therefore never sees a
-half-loaded ring.
+The radii are constants in the code (`NEAR_R = 1000`, `UNLOAD_R = NEAR_R + 320`); the repository records no derivation for them.
 
-The 512 m size is a compiler and simulation unit. It is large enough that a ring covers a neighbourhood and small
-enough that loading one is bounded work. The 1,000 m radius is deliberately larger than the 300 m actor region: an
-actor at the edge of the send region still needs road and lane context ahead of it, and map queries are expected to
-answer around the spectator, not only where a camera looks. The unload radius is higher than the load radius so a
-camera near a boundary does not thrash tiles in and out.
+## Actor region
 
-The consequences are practical. Map queries only see loaded tiles; to work somewhere else, the spectator has to move
-there and the area has to load. Traffic and walkers only exist where tiles are loaded, so a camera far from the
-spectator can capture an empty street even though the renderer is working. The page loads concurrently and assembles
-one tile per frame, which changes when a tile arrives, not what it contains; the core's ordered synchronous load is
-what makes a take reproducible.
+After every step `hub.afterStep` selects the actors for `render.state`:
 
-::: warning
-The repository states the ring radii as constants and measured behaviour; it does not record a derivation for 1,000 m
-or 1,320 m. They are operating points, not laws. The code records the margin and the load order, and those are
-the parts that affect correctness.
-:::
+1. The centres are the view camera, the spectator when it is more than 50 m from the view camera, and every listening camera.
+2. A vehicle, walker or train car is sent when its horizontal distance (x, z only) to any centre is at most 300 m. The test ignores which way the camera points, so turning a camera never adds or removes actors.
+3. Parked vehicles and signalised junctions use 300 m + 50 m, so they are in place before they come into view. They are re-selected when a centre enters a different 25 m grid cell or every 30 steps.
+4. Train cars use 300 m + 300 m, because a train is long.
+5. Each renderer gets the ids that entered or left since its last message (`actors.add`, `actors.remove`) and one ATRK frame block with the poses (see [Actor tracks](/reference/actor-tracks)).
 
-![Omniverse aerial frame with its semantic overlay](/img/exA/omni-aerial-overlay-6.jpg)
+`VALDRADA_RENDER_RADIUS` changes the 300 m. Cost grows with the actor count, because the renderer writes one pose for each vehicle body and wheel and for each walker joint. M1 ran 634 vehicles and 520 walkers (p95 tick 334 ms, including capture; [Measurements](/reference/measurements)). If an actor is missing at 400 m, the radius is the first thing to check.
 
-*Our Omniverse client, showcase run 2026-12-05, view 6: 55 m above a corner, frame 106 at 5.3 s, beauty frame blended
-with the semantic plane. Road is purple, sidewalk magenta, cars navy and lane paint white; the blend leaves much of the
-building and tree colour visible. Notice the four-way junction: it sits inside the static 24-tile stage (the default Omniverse scene), while the
-1,000 m simulation ring described here is the core's tile residency, larger than the four blocks in this frame and not
-the same as the renderer's draw set. The opt-in `--stream` mode of the Omniverse client applies the same ring radii to its own tile payloads (see [How the whole city loads in Omniverse](/explanation/omniverse-streaming)).*
+## What the renderer holds
 
-## The draw set
+The core also computes a load set per renderer in `core/streaming/stream.mjs` (`StreamManager`) and sends it as `render.load` whenever it changes, before that step's `render.state`. The set was designed around a 128 m cell grid with LOD chunks and landmarks, read from the folder in `VALDRADA_CELLCACHE`. That folder is not part of this branch, so every grid cell is reported in `cells_missing` and `chunks` is empty. The Omniverse renderer ignores the cells, chunks and fades. It uses one field, `cameras` (`[x, z]` of every camera, re-sent when a camera crosses a 64 m cell), and only with `--stream`, because only then does its hello set `load_cameras: true` (`kit_host.py`). Without `--stream` the renderer answers `render.loaded` with `pending` taken from Kit's own file and streaming counters. All `render.load` fields are in the [render protocol](/reference/render-protocol#render-load).
 
-The draw set is the renderer's city. Its fine unit is a 128 m cell, four by four inside a 512 m tile. A cell is a glTF
-package with merged meshes and instanced prototypes, plus a sidecar for simulation-facing facts. Cells are baked from
-the running page's generated detail and stored by content hash, so a renderer can load the same package without
-running the simulation's facade generators.
+How the renderer turns the cameras into stage content:
 
-Around each camera, the streaming manager loads a tier's grid of cells: 5 x 5 at Low, 7 x 7 at Medium, 9 x 9 at High
-and 11 x 11 at Cinematic. A cell stays until it is two cells outside the grid, which gives a keep ring and avoids
-loading and unloading the same cell at every step.
+| Mode | Started by | Content | Changes at run time |
+|---|---|---|---|
+| Static block (default) | `run_omniverse.py` | `out/usd/scene.usda`: 24 near tiles, far ring to 8 km | none |
+| Whole city | `run_omniverse.py --stream` | `out/usd_full/scene_full.usda`, opened with nothing loaded; 3,532 near tiles and 261 far tiles as payloads | `stream.py` loads and unloads payloads |
 
-Above the cells sits the persistent city. Every L6 chunk and every landmark is always resident. A chunk is refined into
-its four children only when all four children are resident and the chunk's screen-space error exceeds the tier's
-threshold. The error is measured in pixels of the viewport height, so a taller image refines earlier. A refined chunk
-returns only below 0.8 times the threshold, once its children have settled. This hysteresis is what stops a chunk from
-flickering between a parent and its children when the camera hovers at the threshold.
+With `--stream`, `TileStream.observe(cameras)` applies the same radii as the core's ring to every camera and toggles payloads with a throttle:
 
-Fades cover the transition. A chunk entering or leaving the drawn set fades over 0.45 s. The incoming side keeps pixels
-whose screen threshold is under its alpha; the outgoing side keeps pixels at or over one minus its alpha. The two sides
-therefore cover complementary pixels, so a parent and its children can overlap without doubling the city. A chunk that
-nothing else covers appears at once rather than fading from empty.
+| Rule | Value |
+|---|---|
+| Ask for a near tile | centre within 1,358.4 m of a camera and inside the ±1,000 m box |
+| Keep a near tile | centre within 1,678.4 m of the nearest camera |
+| Order | nearest first to load, farthest first to unload |
+| Caps | 49 near tiles, 64 far tiles, 8,000 buildings, 36,000 semantic uids (the tiles within one tile of a camera are exempt from the building and uid caps) |
+| Per `app.update()` | at most 2 near payloads in and 4 out in one `Usd.Stage.LoadAndUnload`; far tiles up to 8 |
+| Near over far | a far cell is hidden exactly while its near tile is loaded |
+| Night | `env.night` above 0.6 swaps each near tile to its `_night` variant; below 0.4 swaps back |
 
-Budgets bound the resident set beyond the persistent tier. Chunks over the tier's byte or node budget are evicted only
-when they are invisible, have not been wanted for four seconds, and are least recently wanted first. The persistent
-tier is never evicted. Masks hide chunks and landmarks where a drawn L0 cell already covers the same ground; without
-them, the city doubles.
+The reasons and measurements are in [How the whole city loads in Omniverse](/explanation/omniverse-streaming).
 
-The result is a load set: the cells drawn, the cells missing, the chunks at full alpha, the chunks fading, and the
-landmarks. The load set is what a renderer must hold. It is not a request to fetch one object at a time; the core
-treats residency as immediate and sends the whole drawn set, and the renderer reports its own `pending` count. That is
-why `world.wait_until_loaded()` waits for the renderer's answer as well as the near ring.
+![Omniverse frame from 55 m above a junction with the semantic plane blended over RGB](/img/exA/omni-aerial-overlay-6.jpg)
 
-## The actor region
+*Omniverse frame, view 6 of `valdrada_omni/showcase.py`: 55 m above a corner of the static 24-tile stage, RGB blended with the semantic plane (road purple, sidewalk magenta, cars navy, lane paint white). The 1,000 m simulation ring around this view is larger than the four blocks visible here.*
 
-The actor region is the part of the world whose moving actors are sent to a renderer. It is a 300 m radius around a
-list of points: the view camera, the spectator when it is more than 50 m from the view, and every listening camera.
-The distance is measured in the horizontal plane to the camera positions, not to the view frustum. That is deliberate:
-turning the camera must not make actors appear and disappear.
+## Waiting for a load
 
-A few actors get a margin. Parked vehicles and signal heads are sent within the radius plus 50 m, so they are in place
-before they are seen. Train cars are sent within the radius plus 300 m, because a train is long and visible from far.
-Everything else uses the bare radius.
+`world.wait_until_loaded()` returns after ten consecutive idle frames in which the tile under the spectator is loaded, the loaded-tile count has stopped changing, and every attached renderer has answered the latest `render.load` with `pending: 0`. With `--stream` a teleport takes the time Kit needs to compose the new payloads; `pending` stays above 0 until they are in. The wait advances no simulation time ([Ticks and time](/explanation/tick-and-time#idle-frames-and-waiting)).
 
-The 300 m value is an operating point, not a physical constant. The cost grows with the number of actors in range and
-with the prim writes each one needs: a body, four wheels, a rear body, a walker's joints. The project's plan budgets
-roughly 2,000 transforms a tick at this radius. The M1 Omniverse run measured a p95 tick of 334 ms at 634 vehicles and
-520 walkers, which the owner accepted; that number includes the renderer, not just the actor write. Enlarging the
-radius enlarges that cost, which is why it is an environment setting rather than a hard-coded law.
+## Settings
 
-A renderer may draw static city beyond the radius, because drawing distant geometry is cheap compared with animating
-every actor there; it does not receive moving actors there. If an actor is missing at 400 m, the actor region is the
-first thing to check, not the renderer's culling.
+| Setting | Default | Effect |
+|---|---|---|
+| `VALDRADA_TILES` | `data/tiles` | compiled tile set the core simulates on |
+| `VALDRADA_RENDER_RADIUS` | 300 | actor region, metres |
+| `VALDRADA_CELLCACHE` | `/data0/projectnyc_aux/cellcache` (a development-machine path that does not exist here, so no cell cache is read) | cell and LOD indexes for `render.load` |
+| `VALDRADA_CAPTURE_TIMEOUT_MS` | 180000 | wait for one `render.result` |
+| `VALDRADA_GROUND_CLASSES` | on | `0` disables the core's ground-class fill |
 
-## Residency and waiting
-
-A renderer must keep four things resident: every persistent L6 chunk and landmark; the cells and chunks selected for
-each camera; both sides of a fade until the outgoing alpha reaches zero; and the masks that hide chunks under drawn
-cells. The union over all cameras is what has to be in memory. The manager scores a chunk by its distance to the
-nearest camera, so two cameras looking in different directions can share a chunk but not a cell grid.
-
-`world.wait_until_loaded()` returns when ten consecutive frames are quiet. In a headless core the dresser queue is
-always zero, so the meaningful conditions are the tile ring, the near-ring key, `readyUnder()` and every attached
-renderer's `pending: 0` for the latest load set. The wait does not advance simulation time; it runs `dt = 0` frames.
-That is why it can be called before a tick without changing the world.
-
-## Where the implementation is narrower than the specification
-
-Two details are worth knowing because they affect a renderer that tries to follow the specification literally. The
-current `render.load` carries cells, missing cells, chunks, fading entries and landmarks; it does not carry the `tiles`
-array that the protocol describes. A renderer that still draws tiles has to derive them. And `render.load` is sent when
-the membership key changes, not on every frame of a fade, so a renderer that wants a smooth 0.45 s fade has to animate
-it from the fading entries it received. The reference pages state the messages; this page states the consequence.
-
-::: warning
-The render protocol document and `core/api/render.mjs` do not agree on the `tiles` field of `render.load`, and alpha
-values are not re-sent per frame. A renderer that requires either behaviour will not work.
-:::
-
-## Data locations
-
-The simulation reads its tiles from `data/tiles` by default; `VALDRADA_TILES` points it at another compiled
-set. The draw set reads the LOD and cell indexes from `VALDRADA_CELLCACHE`, whose default is a development-machine path
-under `/data0/`. On a machine without that cache, the manager has no cells and no chunks, the grid appears as
-`cells_missing`, and there is nothing drawable. The actor radius is `VALDRADA_RENDER_RADIUS`, default 300 m.
-`VALDRADA_GROUND_CLASSES=0` disables the core's ground-class fill. `VALDRADA_CAPTURE_TIMEOUT_MS` changes the base
-capture timeout.
-
-These are operational settings, not part of the world model. The exact names and defaults are in
-[CLI and environment](/reference/cli-and-env).
-
-## Trade-offs
-
-A larger simulation ring gives more road context and fewer empty streets at the edge of a camera, at the cost of more
-tile parsing and memory. A larger draw set gives more visible city, at the cost of packages, fades and GPU memory. A
-larger actor region gives more actors and more per-tick transforms. The three radii are tuned separately because those
-costs are paid in different places.
-
-The independence also has a failure mode that looks like a bug: a camera can see a beautifully drawn street with no
-traffic, because the street is in the draw set but the actor region is centred on a different point. That is the design
-working as intended. Changing the view or the spectator, or enlarging the actor radius, makes the actors follow.
-
-The alternative, one region for everything, would be simpler to explain and worse to run. It would either stream too
-much city for the simulation or send too few actors for the renderer, and it would couple a renderer's LOD decisions to
-the traffic model's lane graph. The three-region split is the cheaper design, once the vocabulary is clear.
-
-## Where to go next
-
-The runtime messages are in [The render protocol](/reference/render-protocol); the measured effects of radius and tick
-cost are in [Measurements](/reference/measurements). How the Omniverse client resolves the same load decision to USD tile payloads, so that it can cover the whole city, is in
-[How the whole city loads in Omniverse](/explanation/omniverse-streaming). For a task, read
-[How to move a camera or attach it to an actor](/how-to/move-camera-and-attach) or
-[How to fix empty semantic captures](/how-to/fix-empty-semantic-captures).
+All names are in [CLI and environment](/reference/cli-and-env). The message fields are in [The render protocol](/reference/render-protocol). Tasks: [move a camera or attach it to an actor](/how-to/move-camera-and-attach), [fix empty semantic captures](/how-to/fix-empty-semantic-captures).

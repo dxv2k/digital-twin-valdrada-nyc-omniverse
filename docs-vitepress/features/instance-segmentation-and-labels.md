@@ -5,114 +5,87 @@ kind: feature
 
 # Instance segmentation and object labels
 
-`sensor.camera.instance_segmentation` answers two questions about the same pixels: **which object** is here, and **what
-are that object's fields**. The image plane is an `instance_rgba8` encoding: the low 24 bits of `(r, g, b)` are an
-instance code, and a code of 0 means background or a stuff class. Beside the plane, the capture carries a `labels`
-block: one row per labelled object with its id, class, `actor_id`, visible box, area, truncation flag and, when known,
-3D pose. The plane and the rows are two views of the same object set; the id to join them is the row's `id`.
+`sensor.camera.instance_segmentation` returns an RGBA image in which each vehicle and pedestrian has its own colour code,
+plus a list of label rows (one per visible object: id, class, box, pixel count and pose). The Omniverse renderer
+builds both from one capture; `sim/api/bridge.js` adds the `actor_id` of API-spawned actors; `InstanceSegmentationImage`
+in `spatialtwin` decodes the codes and builds the masks.
 
-::: tip Fixed: empty instance/labels after a camera pose change (Omniverse)
-Until 2026-12-10 a capture at a camera pose different from the previous one could return 0 label rows and an all-zero
-instance plane with no error (`intersection_120_amsterdam.py`: 11 of 15 frames empty). The client's uid-to-prim table went
-stale between poses. It now rebuilds the table once when the plane has unmapped pixels, and re-steps if every pixel is
-still unmapped, so a frame is never delivered empty by this path. After the fix the same example has objects in all 15
-frames, and a three-pose check delivers all actor rows in 60 of 60 captures. Still worth checking `len(image.labels)` on a
-scene you expect to be non-empty.
-:::
+```mermaid
+flowchart LR
+  ANN["Replicator annotator<br/>instance_id_segmentation_fast<br/>one uid per pixel"] --> MAP["valdrada_omni/labels.py<br/>uid to label id, by the actor<br/>root prim's valdrada:key"]
+  MAP --> ENC["plane: code = id x 3,635,641 mod 2^24<br/>instance_rgba8"]
+  MAP --> ROWS["rows: id, class, key, bbox,<br/>area, truncated, pose"]
+  ENC --> RES["render.result"]
+  ROWS --> RES
+  RES --> BR["sim/api/bridge.js labelsOut()<br/>key api + id to actor_id<br/>pose to location, yaw, extent"]
+  BR --> PY["InstanceSegmentationImage<br/>instance_ids(), mask(), labels"]
+```
 
 ![The rgb frame and its decoded instance plane from the M2 tutorial dataset run](/img/feat/instance-segmentation-pair.jpg)
 
-*Two real outputs of `PythonAPI/examples/tutorials/record_dataset.py`, run unmodified by `check_m2.py` against the
-Omniverse M2 stage (frame 124, 1280 × 720). Left: the RGB capture. Right: the same frame's instance plane decoded and
-coloured per id; black is background and every stuff class. Look at the truck at the top, the three cars around the
-intersection and the pedestrians: each object has one colour, and the plane's silhouettes sit exactly on the RGB
-objects. The colours are arbitrary labels, not a class palette.*
+*`PythonAPI/examples/tutorials/record_dataset.py`, run unmodified by `check_m2.py` against the Omniverse M2 stage
+(frame 124, 1280 × 720). Left: the RGB capture. Right: the instance plane decoded and coloured per id; black is code 0
+(scenery and everything that has no instance id). The truck at the top, the three cars and the pedestrians each have one
+colour. The colours are arbitrary.*
 
-## General features
-
-### The instance plane
+## The instance plane
 
 | Property | Value |
 |---|---|
-| Format | `instance_rgba8`: `code = r + g·256 + b·65536`, alpha 255 |
-| Code | `code = id × 3,635,641 mod 2^24` |
-| Id | `id = code × 5,029,001 mod 2^24` |
-| Zero | background or a stuff class; no object is assigned id 0 |
-| Layout | Row-major, top to bottom; the capture's `width × height` |
-| Python type | `InstanceSegmentationImage`; inherits `BoundingBoxes` |
-| Methods | `instance_ids()` → `(H, W) uint32`; `mask(label_or_id)` → `(H, W) bool`; `save_to_disk(path, labels=True)` |
+| Format | `instance_rgba8`: `code = r + g·256 + b·65536`, alpha 255; row-major, top row first |
+| Encode (renderer) | `code = id × 3,635,641 mod 2^24` |
+| Decode (Python) | `id = code × 5,029,001 mod 2^24` |
+| Zero | no instance: sky, static scenery, trains |
+| Python type | `InstanceSegmentationImage`, a subclass of `BoundingBoxes` |
+| Methods | `instance_ids()` returns `(H, W)` uint32; `mask(label_or_id)` returns `(H, W)` bool; `save_to_disk(path, labels=True)` writes the code image as PNG and the labels as JSON |
 
-The two multipliers are inverses modulo 2²⁴ (`3,635,641 × 5,029,001 ≡ 1`), so every id below 16,777,216 round-trips.
-Both multipliers are odd, and the scramble prevents neighbouring ids from differing in one channel only. The algebra
-and the pixel packing are in [Instance codes](/reference/instance-codes).
+The two multipliers are inverses modulo 2²⁴ (`3,635,641 × 5,029,001 ≡ 1`), so every id below 16,777,216 round-trips. The
+multiplication scatters consecutive ids across the colour channels. The constants are in
+`PythonAPI/spatialtwin/sensor_data.py` (`ID_MUL`, `ID_INV`); the arithmetic is in [Instance codes](/reference/instance-codes).
+The product of a 24-bit code and the 24-bit inverse does not fit in uint32, so `instance_ids()` multiplies in uint64.
 
-`instance_ids()` decodes in uint64 because the product of a 24-bit code and a 24-bit inverse exceeds uint32 even
-though it fits a JavaScript double. In a fixed-width language, decode in 64 bits.
-
-![The instance code, its pixel packing, and the label join](/diagrams/feat-instance-segmentation.svg)
-
-*The encode/decode pair and the two id spaces. The plane carries a scrambled label id; the label row carries that id
-plus the API `actor_id` parsed from the key. Decode in 64 bits: the multiply overflows a uint32 even though it fits a
-JavaScript double.*
-
-### The label rows
+## Label rows
 
 | Field | Type | Meaning |
 |---|---|---|
-| **`id`** | int | The instance id whose code the plane carries. Session-sequential, starting at 1 |
-| **`class_id`** | int | Semantic class id (0–36) |
-| **`class_name`** | string | Semantic class name |
-| **`actor_id`** | int | The API actor id, or 0 for the city's own actor. Parsed from the key's `api<id>` suffix |
-| **`bbox`** | `[x, y, w, h]` | Visible-pixel box, top-left origin |
-| **`area`** | int | Number of visible pixels in the box's object |
-| **`truncated`** | bool | The visible box touches an image border |
-| **`amodal_bbox`** | `[x, y, w, h]` or `None` | Whole-object box when the capture measured it |
-| **`occlusion`** | float or `None` | `1 − visible_area / amodal_area` when measured |
-| **`location`** | `Location` or `None` | Ground point under the object's centre |
-| **`yaw`** | float or `None` | Heading, degrees counter-clockwise from east |
-| **`extent`** | `Vector3D` or `None` | Half sizes; x along the heading, y across, z up |
+| `id` | int | the instance id; the plane holds its code. Allocated 1, 2, 3, … in first-seen order for the renderer session |
+| `class_id`, `class_name` | int, str | semantic class (`car`, `bus`, `truck`, `pedestrian`, …) |
+| `actor_id` | int | the actor id you got from `spawn_actor`; 0 for the core's own traffic and walkers |
+| `bbox` | `[x, y, w, h]` | box around the visible pixels, top-left origin |
+| `area` | int | number of visible pixels of the object |
+| `truncated` | bool | the box touches an image border |
+| `amodal_bbox`, `occlusion` | `[x, y, w, h]`, float, or `None` | only when the renderer was started with `--amodal-cuboid` |
+| `location` | `Location` or `None` | the actor's position, in API coordinates |
+| `yaw` | float or `None` | heading in degrees, same convention as `Rotation.yaw` |
+| `extent` | `Vector3D` or `None` | half sizes: x along the heading, y across, z up |
 
-Rows are sorted largest first by the renderer and filtered by the capture's `min_pixels` (default 30). The filter is a
-threshold, not a deletion: the object still exists in the world and may appear in another frame. `BoundingBoxes.filter()`
-adds a client-side `classes` set, `min_area` and `actors_only`; it matches class names, not ids.
+The renderer sorts rows by `area`, largest first, and drops objects under the capture's `min_pixels` (default 30).
+`BoundingBoxes.filter(classes, min_area, actors_only)` filters on the client; `classes` matches names, not ids.
 
-### Session label ids and keys
+## Ids, keys and actors
 
-Label ids are allocated sequentially in first-seen order and kept for the renderer session, keyed by a stable string.
-A key that reappears keeps its id; a new key gets the next id.
+The renderer gives each actor root prim a key and allocates label ids by key for the whole session, so a key that
+reappears keeps its id.
 
-| Actor | Key | Plane code |
+| Actor | Key | `actor_id` in the row |
 |---|---|---|
-| API vehicle (id &lt; 1,000,000) | `veh:<kind>:api<id>` | `label × 3,635,641 mod 2^24` |
-| Core vehicle | `veh:<kind>:<id>` | same |
-| API walker | `ped:api<id>` | same |
-| Core walker | `ped:<id>` | same |
+| Vehicle you spawned (id below 1,000,000) | `veh:<kind>:api<id>` | the id you got |
+| Vehicle the core spawned | `veh:<kind>:<id>` | 0 |
+| Walker you spawned | `ped:api<id>` | the id you got |
+| Walker the core spawned | `ped:<id>` | 0 |
 
-The API id is preserved in the key so a label can name the actor you spawned; `actor_id` is not the plane's id. A
-label row for a city vehicle has `actor_id = 0` even though its `id` is a positive instance id. Do not index the plane
-with `actor_id`.
+`bridge.js` takes `actor_id` from the `api<id>` suffix and only if that actor still exists. Do not index the plane with
+`actor_id`: the plane holds `id`.
 
-The id space is 24 bits: at most 16,777,215 objects per renderer session. The browser's perception pass only assigns ids
-to objects within its 600 m id radius; objects farther out are drawn but carry code 0. A dataset that needs an object
-beyond that radius needs a closer camera, not a higher id.
+## What has an instance id
 
-### What is an instance
+On Omniverse an instance is an actor root: `/Sim/Vehicles/*` and `/Sim/Walkers/*`. A pixel on a wheel or any other
+child prim carries its vehicle's id. `labels.py` writes code 0 for every other pixel: buildings, roads, trees,
+furniture, sky and trains. Those have a class on the semantic plane
+([Semantic segmentation](/features/semantic-segmentation)) and no row here. A parked car that belongs to the static
+export is drawn and has class labels but code 0 and no row. A missing row is therefore not necessarily a missed detection.
 
-An instance is a thing the renderer labels, not every pixel of geometry:
-
-| Backend | Instance scope |
-|---|---|
-| Browser three.js | every drawn thing within the 600 m radius: vehicles, walkers, furniture, signals, trees, buildings, rooftop clutter |
-| Unreal 5 | road users (vehicles, buses, trucks, bicycles, pedestrians) that the id material draws; label rows carry the vehicle's or walker's key |
-| Omniverse Kit | actor-pool roots: `/Sim/Vehicles/*` and `/Sim/Walkers/*`. Static scenery (roads, buildings, terrain, furniture) is class-only and arrives as code 0; trains are not drawn |
-
-A `building` row and a `car` row are both possible on the browser because `building` is a thing in the class table; on
-Omniverse, only the actor pools get instance ids. That difference is the main reason an instance dataset is not
-portable between backends without checking the scope.
-
-## Notable options
-
-### Mask one object
+## Mask one object
 
 ```python
 latest = {}
@@ -128,18 +101,15 @@ for label in sorted(users, key=lambda l: -l.area)[:3]:
     print(label.id, label.class_name, label.actor_id, int(mask.sum()), label.truncated)
 ```
 
-`mask(label)` decodes the plane and compares it with the row's `id`. A pixel that belongs to another object in front of
-this one is not in the mask, which is the point of a visible-pixel segmentation.
+`mask(label)` compares the decoded plane with the row's `id`. Pixels of another object in front are not in the mask.
 
 ![A 4× crop of the rgb frame and the decoded ids](/img/feat/instance-segmentation-zoom.jpg)
 
-*The same frame 124, cropped around the truck and the cars and enlarged 4×. The right panel is the decoded plane with
-the ids printed at each object's centroid: 212 is the truck, 1/2/3 are the three cars, and 399/400/401 are pedestrians.
-The masks sit on the RGB objects, and the thin dark gaps inside the car masks are pixels another object occludes, not
-decode errors. Use this to check the mapping before trusting a mask count; small pedestrian masks are only a few pixels
-wide even at 4×.*
+*Frame 124 cropped around the truck and the cars, enlarged 4×. The right panel prints each id at the object's centroid:
+212 is the truck, 1, 2 and 3 are the cars, 399, 400 and 401 are pedestrians. The thin dark gaps in the car masks are
+pixels that another object covers.*
 
-### Decode the plane yourself
+## Decode the plane yourself
 
 ```python
 import numpy as np
@@ -150,10 +120,10 @@ ids = (code * 5029001) % (1 << 24)
 print(ids.max(), np.unique(ids)[:10])
 ```
 
-The shifts and the multiply must happen in 64 bits; uint32 wraps and produces plausible-looking wrong ids. The plane's
-code is not the id and the raw PNG is not a segmentation image until it is decoded.
+Do the shifts and the multiply in 64 bits: in uint32 the product wraps and gives plausible but wrong ids. A raw PNG of
+the plane looks nearly black because the codes of small ids are small; it is not empty.
 
-### Join labels to actors
+## Join labels to actors
 
 ```python
 by_actor = {l.actor_id: l for l in inst.labels if l.actor_id}
@@ -163,94 +133,66 @@ for actor in world.get_actors().filter("vehicle.*"):
         print("saw my actor", actor.id, "as label", label.id, "area", label.area)
 ```
 
-A vehicle spawned after the capture is not in the capture; a vehicle destroyed before it is not either. The labels block
-is a snapshot of the capture's frame, not a live query.
+The rows describe the captured frame: an actor spawned after it or destroyed before it has no row.
 
-### Instance camera versus bounding-box camera
+## Instance camera or bounding-box camera
 
-`sensor.camera.instance_segmentation` returns the plane plus labels and costs one capture at the pose. If you only need
-the rows, `sensor.camera.bounding_boxes` returns the labels without a plane and without the instance readback. Both use
-the same label rows, the same `min_pixels` and the same `amodal` semantics; the difference is the plane and the cost.
-See [Bounding boxes](/features/bounding-boxes).
+`sensor.camera.instance_segmentation` returns the plane and the rows. `sensor.camera.bounding_boxes` returns the same
+rows without the plane, so it skips the plane's conversion and transfer. Both use `min_pixels` and the same amodal
+setting. See [Bounding boxes](/features/bounding-boxes).
 
-## Other ways to reach the same feature
+## Other ways to reach the feature
 
-- **Python API:** `sensor.camera.instance_segmentation`; `InstanceSegmentationImage.instance_ids()`, `mask()`,
-  `labels`, `filter()`, `save_to_disk(path, labels=...)`; `ObjectLabel` fields. See
-  [Python API: Sensors](/reference/python-api/sensors).
-- **Render protocol:** request `instance` and/or `labels`. The result carries the `instance_rgba8` blob and a `labels`
-  object with `instances`, `camera`, `classes`, `instance_encoding` and `counts` (`instances`, `unlabeled_id_px`). See
-  [Render protocol](/reference/render-protocol).
-- **Command line / environment:** there is no flag that changes the encoding. Omniverse's label source is a renderer
-  option (`--label-source`, `--instance-readout`, `--instance-label-budget`), not an API attribute; see
-  [Omniverse client](/reference/omniverse-client).
+- **Python API:** `sensor.camera.instance_segmentation`; `InstanceSegmentationImage` and `ObjectLabel`
+  ([Python API: Sensors](/reference/python-api/sensors)).
+- **Render protocol:** request `instance` and/or `labels`. The `render.result` carries the `instance_rgba8` blob and a
+  `labels` object with `instances`, `camera`, `classes`, `instance_encoding` and `counts` (`instances`,
+  `unlabeled_id_px`) ([Render protocol](/reference/render-protocol)).
+- **Renderer options** (`kit_host.py`): `--label-source` (`instance` default, `semantic` experimental),
+  `--instance-readout` (`fast` default, `legacy`), `--instance-label-budget` (`full` default, `instancers`, `static`),
+  `--amodal-cuboid`. The encoding has no option ([Omniverse client](/reference/omniverse-client)).
 
 ## Debugging
 
-| Symptom | What to read | Likely cause |
+| Symptom | Where to look | Cause |
 |---|---|---|
-| The plane is all 0 | the hello's `outputs`, the renderer log, `counts.unlabeled_id_px` | The renderer serves no instance plane, or the scene has no labelled actors in view |
-| The plane decodes to nonsense ids | the raw bytes, the decode width | A 32-bit multiply overflowed, or the plane is RGBA with alpha included |
-| A label's `bbox` has pixels outside its mask | `area`, `bbox`, `mask(label).sum()` | The box bounds visible pixels; the object's own pixels may be split by an occluder, and the box includes the gap |
-| `actor_id` is 0 for a car you can see | the key in the renderer labels | It is the city's own vehicle, not an API actor |
-| A spawned actor has no row | `min_pixels`, the capture frame, the actor's lifetime | The object is below the threshold, outside the view, or not in the pool the renderer labels |
-| Instance readback is slow | timing `instance_ms`, `read_ms_by.instance` | Omniverse's `instance_id_segmentation_fast` readout; `--instance-readout legacy` is slower |
-| `needs_renderer` | `outputs` and `available` in the timing | The chosen renderer does not announce `instance`/`labels` |
+| The plane is all 0 | `outputs` in the hello; renderer log; `counts.unlabeled_id_px` | no actor in view, or the renderer does not announce `instance` |
+| The plane decodes to nonsense ids | the decode width | 32-bit multiply, or alpha included in the code |
+| `actor_id` is 0 for a car you can see | the row's key | the car belongs to the core's own traffic |
+| A spawned actor has no row | `min_pixels`, the capture frame, the actor's lifetime | fewer than `min_pixels` visible pixels, out of view, or not yet in the renderer's pool |
+| The box includes pixels outside the mask | `area`, `bbox`, `mask(label).sum()` | the box covers the extent of the visible pixels; an occluder in the middle leaves a gap |
+| Instance readback is slow | `instance_ms`, `read_ms_by.instance` in the timing | `--instance-readout legacy` rebuilds a stage-wide dictionary on every capture; the default `fast` does not |
+| `needs_renderer` | `outputs` and `available` in the timing | no attached renderer announces `instance` or `labels` |
 
-The Omniverse M2 log line `capture : instance_id_segmentation_fast attached to ...` confirms the label path. The
-`counts.unlabeled_id_px` field counts pixels whose Replicator uid had no mapping at all; static scenery is not counted
-there because this renderer writes code 0 for it.
+The renderer log line `capture : instance_id_segmentation_fast attached to ...` confirms the label path.
+`counts.unlabeled_id_px` counts pixels whose Replicator uid has no entry in the uid table. Static scenery is not
+counted: it is written as 0 on purpose. The renderer caches the uid table between captures. Kit assigns uids to prims as they come into view, so the cache can
+lack a uid that appears in the plane. The renderer then logs `stale uid table`, rebuilds the table (about 100 ms), and
+re-steps the frame if more than 1 % of the uid pixels are still unmapped, so this path does not deliver an empty frame.
 
-## Limits and availability
+## Limits
 
-| Capability | Omniverse Kit |
+| Capability | Omniverse |
 |---|---|
-| `instance` plane | yes, since M2 |
-| `labels` rows | yes, since M2 |
-| Scope | actor-pool roots; static scenery code 0; no trains |
-| Amodal / occlusion | off by default; projected-cuboid opt-in |
-| 3D pose in rows | actor-pool poses |
-| Encoding | same constants |
-| Max objects per session | 16,777,215 |
+| `instance` plane and `labels` rows | yes |
+| Scope | `/Sim/Vehicles/*` and `/Sim/Walkers/*`; no static scenery, no trains |
+| Amodal box and occlusion | off; with `--amodal-cuboid` the box is the union of the visible box and the projected 3D cuboid, a geometric estimate and not a second render |
+| Pose in rows | the actor's pose from the renderer's pool |
+| Ids per session | 16,777,215 (24 bits) |
 
-::: warning The code is not the id
-A raw PNG is nearly black because the codes are small; it is not an empty plane. Decode with the inverse before
-colouring or comparing with `id`. A 32-bit decode wraps.
-:::
-
-::: warning Label scope is not the image
-Omniverse's instance plane holds actor-pool objects only. A parked car that belongs to the static export is drawn but
-has code 0 and no row. Unreal's labels cover road users, not buildings or furniture. The browser is the only backend
-that labels every drawn thing. Check scope before treating a missing row as a detector miss.
-:::
-
-::: warning Amodal is not on by default on Omniverse
-The hello announces `amodal: false`; `amodal_bbox` and `occlusion` stay `None`. The projected-cuboid experiment behind
-`--amodal-cuboid` is geometric and approximate, not a second occluder-free render.
-:::
-
-### Default conditions
-
-| Setting | Default | Notes |
-|---|---|---|
-| Encoding | `id × 3,635,641 mod 2^24` | decode `× 5,029,001 mod 2^24` |
-| Pixel packing | `r + g·256 + b·65536` | alpha 255 |
-| `min_pixels` | `30` | renderer-side threshold |
-| First label id | `1` | session-sequential, first-seen |
-| Id scope | one renderer session | key-stable |
-| Id capacity | 16,777,215 | 24 bits |
-| `actor_id` | `0` for city actors | parsed from `api<id>` |
-| Browser id radius | 600 m | farther things have no id |
-| Omniverse amodal | `false` | `--amodal-cuboid` opts in |
-| Plane for stuff | code 0 | no row, no id |
+| Setting | Default |
+|---|---|
+| `min_pixels` | 30, applied in the renderer |
+| First label id | 1 |
+| `actor_id` for the core's own actors | 0 |
+| Amodal | off (`amodal: false` in the hello) |
 
 ## Related
 
-- [How to decode segmentation planes](/how-to/decode-segmentation) — the code and mask workflow.
-- [How to get bounding boxes](/how-to/get-bounding-boxes) — the label fields and exports.
-- [Instance codes](/reference/instance-codes) — the arithmetic, packing and per-environment APIs.
-- [Python API: Sensors](/reference/python-api/sensors) — `InstanceSegmentationImage` and `ObjectLabel`.
-- [Semantic segmentation](/features/semantic-segmentation) — the class plane that shares the capture.
-- [Bounding boxes](/features/bounding-boxes) — visible, amodal and 3D boxes in detail.
-- [Explanation: ground truth](/explanation/ground-truth) — why the label rows are simulation state.
-- [Measurements](/reference/measurements) — instance readback and M2 costs.
+- [How to decode segmentation planes](/how-to/decode-segmentation): the code and mask workflow.
+- [How to get bounding boxes](/how-to/get-bounding-boxes): the label fields and exports.
+- [Instance codes](/reference/instance-codes): the arithmetic and the pixel packing.
+- [Python API: Sensors](/reference/python-api/sensors): `InstanceSegmentationImage` and `ObjectLabel`.
+- [Semantic segmentation](/features/semantic-segmentation): the class plane of the same capture.
+- [Bounding boxes](/features/bounding-boxes): visible, amodal and 3D boxes.
+- [Measurements](/reference/measurements): instance readback and M2 costs.

@@ -5,112 +5,117 @@ kind: feature
 
 # Diagnostics and timing
 
-Every tick answers with a timing block, and every process writes a log. This feature is the set of surfaces that say
-where a tick's milliseconds went and why a capture did not arrive: `World.last_tick["timing"]` on the Python client,
-the core's `[core-api]` log, the renderer's own timing in `render.result.params.timing` (which the core copies into the
-tick), the Omniverse renderer log, and the `check_*.py` scripts that assert a live run's health. It is not an
-optional debug mode: the per-tick totals and the ordinary logs are always on. Extra detail is opt-in (`--verbose` on
-the core), and the checks keep their own log folders.
+Every `world.tick` reply carries a `timing` object: the milliseconds the core spent on the step and on each sensor capture, and the renderer's own timing for that capture. The Python client keeps it in `World.last_tick["timing"]`. The core and the renderer each write a log, and the `check_*.py` scripts in `tools/usd/omniverse/valdrada_omni/` assert a live run's health and print the same numbers.
+
+```mermaid
+sequenceDiagram
+    participant S as your script
+    participant C as core (bridge.js tick)
+    participant R as renderer (kit_host.py)
+    S->>C: world.tick
+    Note over C: t0, advance one fixed step
+    Note over C: timing.step_ms
+    loop each sensor group, primary camera first
+        C->>R: render.capture
+        R-->>C: render.result with params.timing
+        Note over C: row.render_ms (request to result), row.total_ms, row.renderer = renderer timing
+        C-->>S: sensor events for the group
+    end
+    Note over C: timing.total_ms
+    C-->>S: reply {frame, timestamp, timing}
+```
 
 ![Measured breakdowns of an Omniverse capture, a tick and the M2 instance cost](/diagrams/feat-diagnostics-timing.svg)
 
-*The three questions this feature answers, from the measured runs: where one capture's time goes, what a whole tick
-costs on each configuration, and what adding the instance and label outputs costs. The numbers are p50 milliseconds
-from `README_M1.md`, `README_M1_walkers.md` and `README_M2.md` on an RTX 3090 at 1280 × 720 with AA off. Look at the
-first bar: the Replicator step is four-fifths of a capture, and readback and conversion are small. That ordering is
-what tells you whether a regression is in the renderer or in the transport.*
+*Milliseconds from `README_M1.md`, `README_M1_walkers.md` and `README_M2.md` (RTX 3090, 1280 × 720, anti-aliasing off). Left (p50): where one capture goes (the Replicator step is four-fifths of it). Middle (p50): a whole tick on each configuration. Right (p95, final M2 run): the cost of adding the instance and label outputs, +102.7 ms.*
 
-## General features
+## The tick's timing block
 
-### The tick's timing block
+`World.tick()` stores the whole core reply in `World.last_tick`. The core builds `timing` in `tick()` in `sim/api/bridge.js`:
 
-`World.tick()` stores the whole server answer in `World.last_tick`. The timing part is:
+| Field | Meaning |
+|---|---|
+| `step_ms` | from the start of the tick until the fixed step has finished, before any sensor capture |
+| `sensors` | list of rows, one per captured sensor group, or one per sensor that failed |
+| `total_ms` | the whole tick on the core, sensor captures included |
 
-| Field | Meaning | Condition |
-|---|---|---|
-| `timing.step_ms` | Milliseconds from the tick's start through the step frame, before sensor captures | Every tick |
-| `timing.sensors` | One entry per sensor group that was captured, or one entry per sensor that failed | Every tick with listening sensors |
-| `timing.total_ms` | Milliseconds for the whole tick, sensor captures included | Every tick |
+`sensors` is empty when no sensor is listening. A row for a served group:
 
-A served group's entry:
+| Field | Meaning |
+|---|---|
+| `sensors` | ids of the sensors in the group |
+| `switch` | `true` when the group is not the primary camera's group |
+| `render_ms` | the core's wall clock from sending `render.capture` to receiving `render.result` (request, renderer work, reply, and the core's ground-class fill) |
+| `total_ms` | the core's wall clock for the group, including building the request and sending the sensor events |
+| `renderer` | the renderer's own timing object (`render.result.params.timing`) |
+| `unserved` | outputs the group asked for that the chosen renderer does not serve (only present when non-empty) |
 
-| Field | Backend | Meaning |
-|---|---|---|
-| `sensors` | all | The sensor ids in the group |
-| `switch` | page | `true` when the group is not the primary camera's group (page: when its pose differs from the view); `false` when it reused the primary frame |
-| `rgb_ms` | page | The beauty-frame grab or switch, milliseconds |
-| `labels_ms` | page | The in-process label/depth/semantic capture, milliseconds |
-| `encode_send_ms` | page | Plane conversion, blob packing and emitting the sensor events, milliseconds |
-| `total_ms` | renderer client | The core's wall clock for this group's capture, including the reply |
-| `render_ms` | renderer client | The core's wall clock around `render.capture` — request, renderer work and reply; not the renderer's self-report |
-| `renderer` | renderer client | The renderer's own timing object (`render.result.params.timing`), whose fields differ per backend |
-| `unserved` | renderer client | Outputs this capture asked for but the chosen renderer did not serve |
+A row for a failed sensor has a different shape: `{sensors: [id], type_id, error, outputs, renderer, available, message}`. `outputs` lists the missing outputs, `renderer` is the name of the renderer chosen for the group (`null` if none), `available` is what that renderer serves, `message` is the reason. With no renderer attached, `listen()` is rejected with `needs_renderer`, so no sensor is listening and no row appears. A row with `error: "needs_renderer"` appears when a renderer is attached but lacks an output, or after the renderer detached while a sensor was listening (then `renderer` is `null` and `available` is `[]`). Codes are in [Errors](/reference/errors).
 
-A failed sensor's entry is different: `{sensors: [id], type_id, error, outputs, renderer, available, message}`. It names
-the missing outputs, the renderer chosen for the group (or `null`), what that renderer does serve, and the
-human-readable reason. See [Errors](/reference/errors) for the codes.
+The three totals measure different intervals and do not add up: `render_ms` is the core's round trip, `renderer.total_ms` is the renderer's own capture loop, and `timing.total_ms` is the whole tick. A tick can be much longer than its capture. In the M1 vehicle run the tick p50 was 216 ms and the capture p50 100.5 ms; the core's simulation step, the state message and the transport took the other 109 ms at the median and 173 ms at p95 (`README_M1.md`).
 
-::: warning The tick is not the capture
-`total_ms` is wall clock at the client: the core's simulation step, state build, TCP transport, the renderer's capture,
-the client's decode and the sensor encode. `renderer.total_ms` is the renderer's own loop. A tick can be much larger
-than its capture — M1 vehicles: tick p50 216 ms, capture p50 100.5 ms, with the core, transport and state accounting for
-109 ms p50 / 173 ms p95. Subtract before blaming a renderer.
-:::
+## The renderer's timing block
 
-### The renderer's timing block
-
-The object in `row["renderer"]` is whatever the attached renderer sent. This branch has one renderer client, so this is
-its shape (`capture.py`); a custom client may send fewer fields, and a dashboard must not assume any of them beyond
-`total_ms`.
+`row["renderer"]` is the object the renderer sent. The Omniverse renderer builds it in `capture.py`; another renderer client may send fewer fields and only `total_ms` is guaranteed. A field appears only when the output that produces it was requested: an RGB-only capture has no `depth_ms`, and only a tiled capture has `tiled`/`tiles`/`tile_size`.
 
 | Group | Fields |
 |---|---|
-| Capture | `step_ms`, `read_ms`, `read_ms_by` (`rgb`, `depth`, `semantic`, `instance`), `convert_ms`, `total_ms` |
+| Capture | `step_ms`, `read_ms`, `read_ms_by` (per annotator: `rgb`, `depth`, `semantic`, `instance`), `convert_ms`, `total_ms` |
 | Frames | `subframes`, `first`, `renders`, `cut`, `warm_frames`, `warm_steps`, `burst`, `render_mode` |
 | Camera | `pose_ms`, `prepare_ms`, `warm_ms`, `fov_y_deg`, `aspect`, `focal_mm`, `near`, `far` |
-| Per plane | RGB `rgb_ms`, `render_ms`, `readback_ms`; `depth_ms`, `semantic_ms`, `albedo_ms`, `normal_ms` |
+| Per plane | `rgb_ms`, `render_ms`, `readback_ms`, `depth_ms`, `semantic_ms`, `albedo_ms`, `normal_ms` |
 | Instance | `instance_ms`, `labels_ms`, `instance_map_rebuilds`, `instance_px`, `instance_unknown_px`, `instance_map_stale` |
 | Path trace | `spp`, `spp_rendered`, `spp_per_frame`, `pt_frames`, `denoise`, `pt_ms`, `pt_step_ms`, `pt_read_ms` |
 | Tiled | `tiled`, `tiles`, `tile_size` |
 | Exposure | `exposure_ev`, `exposure_camera_ev`, `exposure_preset`, `exposure_mode`, `exposure_compensation`, `exposure_cut`, `exposure_warm_passes`, `exposure_apply_ms`, `exposure_path`, `exposure_median`, `exposure_meter_ms`, `exposure_samples`, `exposure_next_ev` |
 | Environment | `env_look_applied`, `env_look_unsupported`, `env_fog_opacity_600m`, `night_light_ms` |
-| Debug | `depth_stale` (`VALDADA_DEBUG_STALE_DEPTH=1`) |
-| Core fill | `ground_ms`, `ground_px` |
+| Debug | `depth_stale` (only with `VALDADA_DEBUG_STALE_DEPTH=1` in the renderer's environment) |
+| Added by the core | `ground_ms`, `ground_px` (the ground-class fill of the semantic plane, `core/api/render.mjs`) |
 
-The Omniverse list is complete for one capture: a field appears only when the output that produces it was asked for,
-so an RGB-only capture carries `render_ms`/`readback_ms`/`rgb_ms` but no `depth_ms` or `semantic_ms`, and only a tiled
-capture carries `tiled`/`tiles`/`tile_size`. A tiled capture has its own message: no `read_ms_by`, warm, cut, exposure or
-look fields, but it does carry `night_light_ms`. `total_ms` is always there. `renders` counts every frame the capture drew,
-warm frames and path-tracer frames included; `warm_ms` is the time spent on them. `read_ms_by` values are per-annotator
-reads for that capture (`rgb`, `depth`, `semantic`, and `instance` when the label path used the instance annotator). Since M3 the same block carries the exposure state: `exposure_ev` is
-the metered term plus compensation (excluding the preset base, the film model's semantics), `exposure_camera_ev` is the total
-applied EV, `exposure_median` and `exposure_samples` describe the meter, and `exposure_meter_ms` times the histogram
-and median separately. `exposure_cut` and `exposure_warm_passes` appear on a camera cut. `first: true` marks the first
-capture on a newly created render product; its cost is not steady state. The core adds `ground_ms` and `ground_px` to
-the renderer's object when it runs the ground-class fill, so a timing object can carry a field the renderer never sent.
+Reading the fields:
 
-![The M1 check's projected-box frame, with the taxi's projected centre marked](/img/feat/diagnostics-projected.jpg)
+- `renders` counts every frame the capture drew: warm frames, path-tracer frames and the frame that was read. `warm_ms` is the time spent on the warm ones.
+- `first: true` marks the first capture on a newly created render product; its cost is not steady state.
+- `exposure_ev` is the metered term plus the compensation; `exposure_camera_ev` is the EV actually applied (preset base included). `exposure_cut` and `exposure_warm_passes` appear on a camera cut.
+- A tiled capture (a side above 4096 px) reports `tiled`, `tiles`, `tile_size` and `night_light_ms`, but no `read_ms_by`, warm, cut, exposure or look fields.
 
-*A real debug frame written by `check_m1.py` (`out/spikes/m1/rgb_projected.png`). The camera is 25 m up and 25 m
-behind the taxi's spawn, pitched −45° and looking at it; the white cross marks the projected centre of the driven
-taxi's box, the point the depth-geometry check samples, and the red circle marks the blob centroid it is compared with.
-This is how the timing numbers are tied to pixels: the check projects the API box into the image and compares the depth
-plane there. Look at the crosshair, not at the whole frame — it is an assertion overlay, not a HUD.*
+## Reading one tick
 
-### The logs
+The M1 vehicle run (634 vehicles and 520 walkers live, 1280 × 720, `README_M1.md`):
 
-| Surface | Where it goes | Prefix and lines to look for |
+| Part | p50 ms |
+|---|---:|
+| `world.tick` (client) | 216 |
+| capture total | 100.5 |
+| of which Replicator step | 79.4 |
+| of which frustum cull | 1.5 |
+| of which annotator read | 4.2 |
+| of which plane conversion | 9.1 |
+| core step, state message, transport | 109 (p95 173) |
+
+What each dominant term points to:
+
+| Dominant term | Look at |
+|---|---|
+| `renderer.step_ms` | the renderer: resolution, `subframes`, number of drawn actors, anti-aliasing |
+| `read_ms` or `convert_ms` | readback and plane conversion; `read_ms_by` splits the read per annotator |
+| capture small, tick large | the core: simulation step, the `render.state` message size (`bytes=` in the renderer's `m1state` log line), number of live actors |
+| one group slower than the rest | a camera switch (`switch: true`) or a second render product; the renderer creates a new product when the capture size changes and warms it |
+
+To decide between renderer and core: compare `render_ms` with `renderer.total_ms`. If they agree, the time is inside the renderer. If `render_ms` is much larger, the time is in the core's request path or the socket.
+
+## The logs
+
+| Program | Where | Lines to look for |
 |---|---|---|
-| Python client | Your process, from exceptions | `SpatialTwinError.code`, `TimeoutError`, `ConnectionClosed`; `World.last_tick` |
-| Headless core | stdout; append to a file with `--log FILE` | `[core-api] listening on …`, `world ready in …`, `renderer #N: <kind> <version> (<outputs>; tier <tier>)`, `renderer #N (<kind>) detached`, `client #N connected/disconnected`; warnings `[api] sensor …: <code>: <message>` |
-| Omniverse renderer | The container's stdout; checks redirect it to `renderer.log` | `[m0]` prefix: `m1capture … total_ms= … step= … read= … convert= …`, `m1state … ms= … pose_write= …`, `m1sem …`, `capture : FIRST …`, `capture : … failed (…); re-stepping (n/3)`, `renderer : stopped …` |
-| Kit command channel | `<VALDRADA_CMD>.log` | `ok <mtime>` or a Python traceback |
-| Checks | stdout, plus `out/spikes/<run>/{core,renderer}.log` | `[PASS]` / `[FAIL]` per check, a summary block, `RESULT: all N checks passed` or `RESULT: k of N checks FAILED` |
+| Core | stdout; `--log FILE` appends the same lines with an ISO timestamp | `[core-api] listening on …`, `world: N tiles round (x, z) in S s; …`, `world ready in S s`, `client #N connected`, `renderer #N: <name> <version> (<outputs>; tier <tier>)`, `renderer #N (<name>) detached`; warnings `[api] sensor <ids> (<type>): <code>: <message>` |
+| Renderer | the container's stdout; the checks redirect it to `renderer.log` | prefix `[m0]`: `m1capture frame= … total_ms= … step= … read= … convert= …`, `m1state states= … ms= … pose_write= …`, `capture    : FIRST …`, `capture    : … failed (…); re-stepping (n/3)`, `renderer   : stopped …` |
+| Checks | stdout, plus `out/spikes/<run>/core.log` and `renderer.log` | `[PASS]` / `[FAIL]` per assertion, a summary block, `RESULT: all N checks passed` or `RESULT: k of N checks FAILED` |
+| Python client | your process | `SpatialTwinError.code`, `TimeoutError`, `ConnectionClosed`, `World.last_tick` |
 
-The `[m0]` prefix is the Omniverse host's fixed log prefix (`kit_host.py` `_log`), not the milestone name of the run.
-The `[core-api]` prefix is likewise fixed; the `--log` file adds an ISO timestamp in front of each line.
+`[core-api]` and `[m0]` are fixed prefixes (`tools/core/serve.mjs`, `kit_host.py` `_log`); `[m0]` is not the milestone of the run. `--verbose` on the core adds one line per API method.
 
-A real core log (`out/spikes/m1/core.log`, the M1 vehicle run):
+A core log from the M1 vehicle run (`out/spikes/m1/core.log`):
 
 ```text
 [core-api] listening on 127.0.0.1:2012
@@ -124,10 +129,9 @@ A real core log (`out/spikes/m1/core.log`, the M1 vehicle run):
 [core-api] stopping
 ```
 
-That run announced three outputs; the current M2 renderer announces `rgb, semantic, instance, depth, labels`. The
-renderer line is the first thing to read when a sensor fails: it is the set the core will route captures against.
+The `renderer #N` line lists the outputs the renderer announced in `render.hello`; the core routes captures against that list, so read it first when a sensor fails. That run announced three outputs; the current renderer announces `rgb, semantic, instance, depth, labels`.
 
-A real renderer log excerpt (`out/spikes/m1/renderer.log`):
+A renderer log from the same run (`out/spikes/m1/renderer.log`; `…` marks an omission):
 
 ```text
 [m0] m1capture frame=95 capture=95 total_ms=155.5 cull_ms=1.19 step=133.8 read=4.9 convert=10.6 ground_ms=None subframes=1 drawn=22 culled=447 changed=0 tris=1273629
@@ -137,101 +141,56 @@ A real renderer log excerpt (`out/spikes/m1/renderer.log`):
 [m0] renderer   : stopped, 0 waiting capture(s) answered renderer_exiting; hello 1  load 2  state 172  capture 98  result 98  error 0  exiting 0
 ```
 
-`…` marks an omission. The `m1capture` line is one capture's breakdown; `m1state` is the pose-write pass inside it;
-the `FIRST` line is the warm-up capture and must not be read as steady state. The final line is the shutdown tally: if
-`error` is non-zero, a capture failed.
+`m1capture` is one capture's breakdown, `m1state` the pose write for one `render.state` message, `FIRST` the warm-up capture (not steady state). In the last line, a non-zero `error` count means a capture failed.
 
-![The Isaac Sim GUI in viewing mode, with its viewport statistics overlay](/img/feat/diagnostics-kit-gui.jpg)
+![The M1 check's projected-box frame, with the taxi's projected centre marked](/img/feat/diagnostics-projected.jpg)
 
-*The host's Isaac Sim 4.5 GUI with the exported `scene.usda` and the Stage panel's tile hierarchy. The overlay reads
-FPS 54.26 and frame time 18.43 ms. That frame time is the editor's own loop, not the headless renderer's capture and
-not `world.tick`; use it to tell “Kit is sluggish” from “the API path is slow”, never as a substitute for the timing
-block. The screenshot is from the host, not from a client capture.*
+*`out/spikes/m1/rgb_projected.png`, written by `check_m1.py`. The camera is 25 m up and 25 m behind the taxi, pitched −45°. The white cross is the projected centre of the taxi's API box, the point where the check samples the depth plane; the red circle is the centroid of the taxi's blob in the depth plane.*
 
-### The checks as health probes
-
-The `check_*.py` scripts are the acceptance tests and the fastest way to answer “is this build healthy?”. Each starts
-its own core (and, for the Kit checks, its own container), refuses a busy port, drives the real Python API, and prints
-one `[PASS]`/`[FAIL]` line per assertion followed by a summary. Exit code 0 means every check passed.
-
-| Script | What it proves | Default port | Ticks | Logs |
-|---|---|---:|---:|---|
-| `check_m0.py` | Link, load, `world.wait_until_loaded`, and rgb + depth + semantic at 1280 × 720 | 2012 | 100 | `out/spikes/m0/` |
-| `check_m1.py` | Vehicles: frame contract, depth geometry, pool invariants, no stale paint, wheel read-back, tick and write budgets | 2012 | 200 + 20 warm-up | `out/spikes/m1/` |
-| `check_m1_walkers.py` | 150 ambient walkers + one API walker: projection, depth, leak, GPU and RSS | 2013 | 220 + 20 warm-up | `out/spikes/m1_walkers/` |
-| `check_m2.py` | Instance and label outputs: row area/bbox/pose, plane codes, IoU, determinism, the three tutorials, and the cost delta | 2080 | 8 measured + 6 warm-up, 8 baseline | `out/spikes/m2_labels/` |
-| `check_m3.py` | Environment: four presets, ordering and key, exposure convergence/±1 EV/manual/two cameras, rain undrawn, domes and preset switch, window/lamp/beam A/B, meter and switch cost, night readability | 2220 | 12 measured + 10 warm-up per preset | `out/spikes/m3/`, `out/spikes/m3_env/` |
-| `check_outputs_host.py` | Host-only (no Kit, no GPU): capture request fields, camera validation and `bad_request`, `depth_max`/sky rule, guide encodings, warm-frame arithmetic and the spp split, GPU headroom, tiled stitching, and `render_mode` forwarding through the real core | — | one scripted run | stdout |
-| `check_outputs_parity.py` | Kit: outputs and error codes, guides, depth/sky numbers, warm frames, the path-tracer spp ladder and denoise, the size ladder and 8192 tiling with seam checks; exits 0 only when every check passes | 2350 (proxy on 2351) | per section | `out/spikes/outputs_parity/` |
-| `check_ops_host.py` | Host-only: the four tier tables and their readback, `--quality`/`--gpu`/`--quality-flag`, `render.loaded` pending/resident/compiling, and two renderers' tier routing and `serving()` | — | one scripted run | stdout |
-| `check_env_host.py` | Host-only (usd-core + stub `carb`): film-unit sun, replay look precedence, `film.Expo`, no-op detection, moon and dome scalar, stable lamp slots, beam origin | — | 24 checks | stdout |
-| `check_step0.py` | First-capture and depth-lag behaviour, with a negative control that serves the previous depth | 2060 | 8 warm-up, 6 teleports | `out/spikes/step0/` |
-| `check_against_core.py` | Transport and state half against the real core with stub captures; no Kit | 2012 | one scripted run | temporary files |
-| `check_ground_classes.py` | The core's ground fill against the real core; no Kit, no GPU | 2012 | one scripted run | temporary files |
-| `check_unsupported_outputs.py` | `needs_renderer` for an output the renderer does not serve; no hang, no silent frame | 2012 | one scripted run | temporary files |
-| `check_pools_host.py`, `check_walkers_pool_host.py` | Vehicle and walker pools against the real core on a host `usd-core` stage | 2014 / 2016 | 200 / 100 | stdout |
-
-A check's summary is itself a diagnostic document. `check_m1.py` prints the tick p50/p95, the capture split (cull,
-step, read, convert), the core/transport residual, the state-block size, the pool-write p50/p95 against the 10 ms bar,
-the drawn/culled counts, the depth-check rate and the blob-centroid spread. When a milestone regresses, the failing
-line names the measurement and the bar it missed.
-
-### Error codes and where they surface
+## Errors and where they show up
 
 | Code | Raised by | Where you see it |
 |---|---|---|
-| `needs_renderer` | Core, when no attached renderer serves a group's outputs | `world.tick()` raises by default; the sensor's row in `last_tick["timing"]["sensors"]`; the async loop logs it |
-| `renderer_timeout` | Core, no `render.result` within the capture budget | Sensor row; one `[api] sensor …` warning per 5 s; not raised unless `raise_on_sensor_error=True` |
-| `renderer_exiting` | Renderer shutting down while a capture is pending | Sensor row; renderer's shutdown tally |
-| `renderer_gone` | Renderer disconnected with a capture pending, or between two sensor groups of one tick (the unsent groups report it too) | Sensor row; core's `renderer #N detached` line |
-| `unsupported_output` | Renderer, when asked for an output it cannot serve | Becomes `needs_renderer` in the Python API |
-| `bad_request` | Renderer, when the capture is malformed (no camera, a bad `pos`/`quat`/`fov`/near/far; Omniverse also for `rgb` on a tiled capture) | Sensor row with the message; not raised by `World.tick()` by default |
-| `internal` | Either side, an unexpected exception | Sensor row; the message is the exception text |
-| `TimeoutError` | Python client, no answer in the call's timeout | The exception, with `"<method>: no answer … within N s"` |
+| `needs_renderer` | core: `sensor.listen` with no renderer attached; or a capture where no attached renderer serves an output of the group | `listen()` raises it; `world.tick()` raises it and the sensor's row carries it |
+| `unsupported_output` | renderer, for an output it cannot produce | the core turns it into `needs_renderer` |
+| `renderer_timeout` | core, no `render.result` within the capture budget | sensor row; one `[api] sensor …` warning per 5 s; raised only with `raise_on_sensor_error=True` |
+| `renderer_exiting` | renderer shutting down with a capture pending | sensor row; the renderer's shutdown line |
+| `renderer_gone` | renderer disconnected with a capture pending, or between two groups of one tick | sensor row; the core's `renderer #N … detached` line |
+| `bad_request` | renderer, malformed capture (no camera, bad `pos`/`quat`/`fov`/near/far, `rgb` on a tiled capture) | sensor row with the message |
+| `internal` | either side, unexpected exception | sensor row with the exception text |
+| `TimeoutError` | Python client, no answer within the call's timeout | the exception |
 | `ConnectionClosed` | Python client, reader thread ended | `code == 'connection_closed'` |
 
-In synchronous mode, `needs_renderer` is deliberately left to the exception: the tick raises it because it is a
-deterministic capability gap, not a transient failure. In asynchronous mode there is no `tick()` to raise, so every
-failure — including `needs_renderer` — is logged by the core (one line per failure per 5 s) and the sensor retries after
-its `sensor_tick`, or after 1 s when that is 0.
+In synchronous mode `World.tick()` raises only `needs_renderer` (a missing capability that retrying cannot fix) and only for sensors this client listens to. In asynchronous mode there is no `tick()`, so every failed capture, `needs_renderer` included, is logged once per 5 s and the sensor retries after `max(sensor_tick, 1)` seconds.
 
-## Notable options
+## Capture budget
 
-### Reading one tick
+The core waits `VALDRADA_CAPTURE_TIMEOUT_MS` (default 180000) for a `render.result`; a path-traced capture adds `spp × 1000` ms. On expiry the row is `renderer_timeout`; the renderer process is not touched. For a hung Kit process read the tail of `renderer.log` and see [How to fix Kit hangs or crashes](/how-to/fix-kit-hangs-or-crashes).
 
-Take the M1 vehicle run. `world.tick` p50 is 216 ms and the capture p50 is 100.5 ms. The capture splits into step 79.4,
-cull 1.5, read 4.2, convert 9.1 and 6.3 ms of capture overhead not attributed to those four phases. The check's summary
-puts the core/transport/state residual at 109 ms p50 / 173 ms p95; the rest of the tick is the client's decode and
-sensor encode plus bookkeeping.
+## The check scripts
 
-What the split tells you:
+Each script starts its own core (the Kit checks also start the renderer container), refuses a busy port, drives the Python API and prints one `[PASS]`/`[FAIL]` line per assertion. Exit code 0 means every assertion passed. Scripts and ports are in `tools/usd/omniverse/valdrada_omni/`; [How to run the Omniverse checks](/how-to/run-omniverse-checks) explains running them.
 
-- **Step dominates (`step_ms`).** The renderer is the cost: resolution, subframes, anti-aliasing, DLSS, the number of
-  drawn actors. The capture row is where to look, not the core.
-- **Read or convert dominates.** The renderer drew quickly but the readback or plane conversion is the cost. Omniverse
-  `read_ms_by` separates rgb, depth, semantic and instance; `convert_ms` covers the class/depth/instance conversion.
-- **Capture is small but the tick is large.** The core, state build or transport is the cost. Check the state block
-  size in `m1state` (`bytes=`), the render radius, and the number of live actors.
-- **One sensor group is much slower than another.** A camera switch (`switch: true`) or a second render product costs
-  an extra frame; Omniverse recreates a product when the capture size changes, with a warm-up.
+| Script | Needs Kit and GPU | What it asserts |
+|---|---|---|
+| `check_m0.py` | yes | link, tile loading, `world.wait_until_loaded`, RGB + depth + semantic over 100 ticks |
+| `check_m1.py` | yes | vehicles: depth geometry at the projected box, pool invariants, no stale paint, tick and pose-write budgets |
+| `check_m1_walkers.py` | yes | 150 ambient walkers plus one API walker: projection, depth, GPU memory |
+| `check_m2.py` | yes | instance and label outputs: row area, box and pose, plane codes, determinism, cost against the baseline |
+| `check_m3.py` | yes | the four presets, exposure, rain, night emission |
+| `check_outputs_parity.py` | yes | outputs and error codes, depth and sky values, warm frames, path-tracer spp ladder, tiling at 8192 px |
+| `check_step0.py` | yes | first capture after spawn; depth is not one capture late (with a negative control) |
+| `check_pose_change.py` | yes | labels after a camera pose change |
+| `check_outputs_host.py`, `check_ops_host.py`, `check_env_host.py` | no | capture request fields and validation, flag tables and multi-renderer routing, environment application (stubbed `carb`) |
+| `check_against_core.py`, `check_ground_classes.py`, `check_unsupported_outputs.py` | no | transport and state against the real core with stub captures; the core's ground fill; `needs_renderer` for an unserved output |
+| `check_pools_host.py`, `check_walkers_pool_host.py` | no (needs `usd-core`) | vehicle and walker pools against the real core |
+| `tools/core/boot_check.mjs` | no | the core boots a world |
 
-### Telling a renderer problem from a core problem
+A check's summary is itself a diagnostic. `check_m1.py` prints the tick p50/p95, the capture split, the core/transport residual, the pose-write p50/p95 against its 10 ms bar and the depth-check rate; a failing line names the measurement and the bar it missed.
 
-1. Read the sensor row's `render_ms` and `renderer.total_ms`. If they agree, the time is inside the renderer.
-2. Read the renderer's own breakdown: `step_ms` vs `read_ms` vs `convert_ms`, then the per-plane `read_ms_by`.
-3. If `render_ms` is large but `renderer.total_ms` is small, the time is in the core's request path or the socket.
-4. If the row is a failure, read `error`, then `outputs` and `available`: the renderer announced a different set from
-   the one the sensor needs. The core's `renderer #N: … (outputs; tier)` line is the announced set.
+## Other ways to get the numbers
 
-### Timeouts and the capture budget
-
-The core waits `VALDRADA_CAPTURE_TIMEOUT_MS` (default 180,000 ms) for a `render.result`; a path-traced capture adds
-`spp × 1000` ms. On expiry the row is `renderer_timeout` and the renderer is not killed. A hung Kit process is a
-different diagnosis: read the tail of `renderer.log` and see [How to fix Kit hangs or crashes](/how-to/fix-kit-hangs-or-crashes).
-
-## Other ways to get the same numbers
-
-**Python API.** The timing block is part of the tick answer; no extra call, no flag.
+Python:
 
 ```python
 import spatialtwin
@@ -247,7 +206,7 @@ for row in timing["sensors"]:
     if "error" in row:
         print("failed", row["sensors"], row["error"], row["outputs"], row["available"])
     else:
-        print("group", row["sensors"], row.get("render_ms"), row.get("renderer"))
+        print("group", row["sensors"], row["render_ms"], row["renderer"])
 ```
 
 Raise on every capture failure, not only `needs_renderer`:
@@ -256,24 +215,15 @@ Raise on every capture failure, not only `needs_renderer`:
 world.tick(raise_on_sensor_error=True)
 ```
 
-**Wire protocol.** `world.tick` returns `{frame, timestamp, timing}`, so a raw client reads the same object without a
-second request. The shape is in [Wire protocol](/reference/wire-protocol).
+Wire protocol: `world.tick` returns `{frame, timestamp, timing}` ([Wire protocol](/reference/wire-protocol)).
 
-**Command line.** `--log` writes timestamped lines to a file; `--verbose` adds one line per API method. Both exist on
-the core.
+Core command line and environment:
 
 ```bash
-node tools/core/serve.mjs --port 2000 --seed 1 --idle-fps 0 --verbose --log /tmp/core.log
+VALDRADA_CAPTURE_TIMEOUT_MS=60000 node tools/core/serve.mjs --port 2000 --seed 1 --idle-fps 0 --verbose --log /tmp/core.log
 ```
 
-**Environment.** The core's capture budget is an environment variable, read when `core/api/render.mjs` is imported:
-
-```bash
-VALDRADA_CAPTURE_TIMEOUT_MS=60000 node tools/core/serve.mjs --port 2000
-```
-
-**Checks.** Run the acceptance check that matches the claim you are testing; each is a probe with a machine-checkable
-pass line:
+One check:
 
 ```bash
 python tools/usd/omniverse/valdrada_omni/check_m1.py --port 2012 --ticks 200 --warmup 20 --write-budget-ms 10
@@ -283,72 +233,53 @@ python tools/usd/omniverse/valdrada_omni/check_m1.py --port 2012 --ticks 200 --w
 
 | Symptom | First look | Likely cause |
 |---|---|---|
-| Tick is slow, capture is most of it | Capture row: step vs read vs convert | Renderer settings or drawn actor count |
-| Tick is slow, capture is small | `m1state` `bytes=`; live actor count; render radius | Core state build or transport |
-| A sensor row is missing | The sensor's `sensor_tick` and `listening` state | The sensor was not due, or was never started |
-| `needs_renderer` on an RGB camera | `renderer #N: … (outputs; tier)` | No renderer attached, or it does not announce `rgb` |
-| `needs_renderer` only for instance or labels | Same line, plus `--label-source` | An older renderer build that does not announce the outputs |
-| `renderer_timeout` | Tail of `renderer.log`; last `m1capture` line | Kit stalled, a cold shader/PSO compile, or a lost capture |
-| First tick is seconds long | `first: true` / `FIRST` line; warm-up ticks | First-sight prim creation, Fabric attach, PSO/MDL compile |
-| Semantic frame is empty | Kit log for a uid-budget overflow | The stage's semantic-instance cap; see [Fix empty semantic captures](/how-to/fix-empty-semantic-captures) |
-| Depth looks one capture late | `depth.frame` vs `sem.frame`; `check_step0.py --negative-control` | A known S4 observation; the negative control proves the checker can see a lag |
-| Instance capture doubled the time | `step_ms` vs `instance_ms` + `labels_ms`; M2 `+125 ms (true p95)` | The instance AOV pass (+78 ms step), not the readout |
-| `ERROR cannot listen` and exit 2 | Port in use | Choose another port; see [Fix port and uv errors](/how-to/fix-port-and-uv-errors) |
+| tick slow, capture is most of it | `renderer.step_ms`, `read_ms`, `convert_ms` | renderer settings or drawn actor count |
+| tick slow, capture small | `m1state` `bytes=`, live actor count | core step or `render.state` size |
+| a sensor row is missing | the sensor's `sensor_tick`, `is_listening` | the sensor was not due, or `listen()` was never called |
+| `needs_renderer` on an RGB camera | the `renderer #N: … (outputs; tier)` line | the renderer does not announce `rgb`, or it detached (with no renderer ever attached, `listen()` raised first) |
+| `needs_renderer` only for instance or labels | same line | a renderer build that does not announce those outputs |
+| `renderer_timeout` | tail of `renderer.log`, last `m1capture` line | Kit stalled, a cold shader compile, or a lost capture |
+| first tick takes seconds | `first: true`, the `FIRST` log line | first-time prim creation, Fabric attach, shader compile |
+| semantic frame empty | Kit log | the stage's semantic uid table overflowed; see [Fix empty semantic captures](/how-to/fix-empty-semantic-captures) |
+| depth looks one capture late | `check_step0.py --negative-control` | the check serves the previous depth on purpose to prove it can see a lag |
+| instance capture doubles the time | `step_ms` against `instance_ms` + `labels_ms` | the instance annotator pass (M2: capture p95 123.6 → 226.3 ms, +102.7 ms), not the readout |
+| `ERROR cannot listen` and exit 2 | port in use | choose another port; see [Fix port and uv errors](/how-to/fix-port-and-uv-errors) |
 
-The single most misleading reading is a p95 from one scene compared with a p50 from another. The M1 vehicle p95 of
-334 ms was accepted by the owner; the walker run's 185.8 ms p95 is a different scene, camera and actor mix. Quote the
-condition with the number, or do not compare.
+Quote the conditions with every number. The M1 vehicle p95 of 334 ms and the walker run's p95 of 185.8 ms come from different scenes, cameras and actor mixes and are not comparable.
 
 ## Limits and availability
 
-| Surface | Core, no renderer | Omniverse |
+| Item | Core alone | Core + Omniverse renderer |
 |---|---|---|
-| `last_tick.timing` | the step and no sensor rows | renderer rows from `capture.py` |
-| Renderer self-timing | none | `step_ms`, `read_ms`, `read_ms_by`, `convert_ms`, `subframes`, `first`, `renders`, `cut`, `warm_frames`, `warm_steps`, `burst`, `render_mode`, instance/label costs, the path-tracer fields (`spp`, `spp_rendered`, `pt_*`, `denoise`), `tiled`/`tiles`/`tile_size`, the exposure fields (`exposure_ev`, `exposure_camera_ev`, `exposure_median`, `exposure_meter_ms`, …) and the look fields (`env_look_applied`, `env_look_unsupported`, `env_fog_opacity_600m`, `night_light_ms`) |
-| Core log | `[core-api]` | `[core-api]` (the same core) |
-| Renderer log | — | Container stdout / `renderer.log` |
-| Kit command channel | — | Viewing mode only (`load_scene.py`); not the headless renderer |
-| Acceptance checks | `tools/core/boot_check.mjs` checks a world boot | `check_m0`–`check_m3`, `check_step0`, `check_outputs_host`, `check_outputs_parity`, `check_ops_host`, host checks |
-| Per-plane split | — | Yes (`read_ms_by`, per-plane `*_ms`), plus per-capture exposure, path-trace, tiling and look fields |
+| `last_tick.timing` | `step_ms` and `total_ms`; `sensors` stays empty, because `listen()` is rejected with `needs_renderer` | plus one row per capture group with `renderer` |
+| Core log | yes | yes |
+| Renderer log | none | container stdout / `renderer.log` |
+| Per-plane split | none | `read_ms_by` and the per-plane `*_ms` fields |
 
 ### Default conditions
 
 | Condition | Default | Notes |
 |---|---|---|
-| Renderer capture budget | 180 s (`VALDRADA_CAPTURE_TIMEOUT_MS`) | Path trace adds `spp × 1000` ms |
-| Sensor warning throttle | One line per failure per 5 s | `bridge.js` `warnSensorErrors` |
-| `world.tick` wait | Client timeout | Pass `seconds=` to bound it; `None` uses the client timeout |
-| `raise_on_sensor_error` | Off | Only `needs_renderer` raises by default |
-| Check tick window | 100 / 200 / 220 / 8 + baseline | `check_m0`, `check_m1`, `check_m1_walkers`, `check_m2` |
-| Check warm-up | 0 / 20 / 20 / 6 | `check_m2` has 6 warm-up ticks after adding the instance sensors |
-| Tick p95 bar (M1) | 250 ms | Failed at 334 ms; owner-accepted on 2026-12-04 |
-| Pool-write bar (M1) | 10 ms p50 | `--write-budget-ms` |
-| Quality tier | `high` | `--quality` on `kit_host.py`; announced in the hello |
-| Capture size | 1–8192 per axis | A side above 4096 is tiled; the hello declares 3840 × 2160 |
-| First capture on a new product | 1.26 s measured | Warm-up step; not steady state |
-| First tick, 150 walkers | 15.5 s measured | First-sight prim creation and Fabric attaches |
-| Cold PSO/MDL cache | ~13 min | `README_M0`; one-time shader compile |
-| Log file | stdout only | `--log FILE` appends timestamped lines |
-| Verbose | Off | One line per API method |
-
-### Warnings
-
-- **The numbers are not a league table.** Scenes, cameras and actor mixes differ between runs. A 184 ms walker tick and
-  a 216 ms vehicle tick are not evidence that walkers are faster in general.
-- **The three timing blocks have different meanings.** `render_ms` in a sensor row is the core's round trip;
-  `renderer.total_ms` is the renderer's loop; `total_ms` at the top is the client's tick. Do not add them as if they
-  partition the same interval.
-- **First captures lie.** A new render product, a camera cut or a cold cache can cost seconds. The `first` flag and the
-  `FIRST` log line mark them.
-- **Instance and labels are not free.** On Omniverse the M2 capture is 208.3 ms p50 against 92.2 ms without them
-  (+125 ms (true p95)), and the instance AOV pass is most of it.
+| Capture budget | 180 s (`VALDRADA_CAPTURE_TIMEOUT_MS`) | path trace adds `spp × 1000` ms |
+| Sensor warning throttle | one line per failure per 5 s | `warnSensorErrors` in `sim/api/bridge.js` |
+| `world.tick` wait | the client's timeout | `seconds=` bounds it |
+| `raise_on_sensor_error` | off | only `needs_renderer` raises |
+| Tick p95 bar of `check_m1.py` | 250 ms | M1 measured 334 ms; owner-accepted 2026-12-04 (`README_M1.md`) |
+| Pose-write bar of `check_m1.py` | 10 ms p50 | `--write-budget-ms` |
+| Quality tier | `high` | `--quality` on `kit_host.py`, announced in `render.hello` |
+| Capture size | up to 8192 px a side | a side above 4096 is tiled; the hello declares 3840 × 2160 |
+| First capture on a new product | 1.26 s measured | `README_M0.md` |
+| First tick with 150 walkers | 15.5 s measured | `README_M1_walkers.md` |
+| Cold shader cache | about 13 min once | `README_M0.md` |
+| Core log file | stdout only | `--log FILE` appends |
+| Core verbose | off | `--verbose`: one line per API method |
 
 ## Related
 
-- [Errors](/reference/errors) for the stable codes and which of them raise.
-- [Render protocol](/reference/render-protocol) for `render.result` and the timing field.
-- [Measurements](/reference/measurements) for the measured tables behind the figures.
-- [Wire protocol](/reference/wire-protocol) for the tick answer and sensor events.
-- [How to run the Omniverse checks](/how-to/run-omniverse-checks) for the scripts in context.
-- [Tick and time](/explanation/tick-and-time) for why a tick is the clock's unit.
-- [Configuration: flags and environment](/features/configuration) for how those flags and their environment fallbacks are read, with the reference tables in [Command lines and environment](/reference/cli-and-env).
+- [Errors](/reference/errors): the codes and which of them raise.
+- [Render protocol](/reference/render-protocol): `render.result` and its timing field.
+- [Measurements](/reference/measurements): the measured tables behind the figures.
+- [Wire protocol](/reference/wire-protocol): the tick reply and sensor events.
+- [How to run the Omniverse checks](/how-to/run-omniverse-checks).
+- [Tick and time](/explanation/tick-and-time): what one tick does.
+- [Configuration: flags and environment](/features/configuration) and [Command lines and environment](/reference/cli-and-env).

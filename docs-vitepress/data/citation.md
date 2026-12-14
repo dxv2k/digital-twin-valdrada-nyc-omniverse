@@ -6,7 +6,9 @@ kind: data
 # Citation
 
 Valdrada is developed and maintained by Mehmet Kerem Turkcan. If you use Valdrada, the compiled city or imagery rendered
-with it, please cite Valdrada itself:
+with it, please cite Valdrada itself, not only the datasets. The BibTeX entry and the repository's `CITATION.cff` (below)
+give the same title, author, version (0.7.1, the version in `package.json`) and repository. The Python client in
+`PythonAPI/` keeps its own package number (0.3.0 in `PythonAPI/pyproject.toml`); cite the repository version.
 
 ```bibtex
 @misc{turkcan2026valdrada,
@@ -18,8 +20,7 @@ with it, please cite Valdrada itself:
 }
 ```
 
-The repository carries a machine-readable [CITATION.cff](https://github.com/mkturkcan/valdrada/blob/main/CITATION.cff).
-Its record:
+`CITATION.cff` at the repository root:
 
 ```yaml
 cff-version: 1.2.0

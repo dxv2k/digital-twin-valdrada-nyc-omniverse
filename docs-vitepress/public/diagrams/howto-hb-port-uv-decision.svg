@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 860" width="1100" height="860" role="img" aria-labelledby="t d">
   <title id="t">Port, uv and docs-build errors: match the text, then fix it</title>
-  <desc id="d">Five environment failures that cost time on this workstation: a port held by an earlier run, a renderer that cannot reach the core, uv refusing to start under /media/ubuntu_data, an unreadable global uv config, and the VitePress build hitting the same filesystem entry.</desc>
+  <desc id="d">Five environment failures that stop a run: a port held by an earlier run, a renderer that cannot reach the core, uv refusing to start under a directory whose parent holds an unreadable .venv, an unreadable global uv config, and the VitePress build hitting the same filesystem entry.</desc>
   <defs>
     <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#2d3748"/>
@@ -21,7 +21,7 @@
 
   <rect x="0" y="0" width="1100" height="860" fill="#f6f8fa"/>
   <text class="h1" x="30" y="38">Port, uv and docs-build failures: match the text, then fix it</text>
-  <text class="p" x="30" y="64">These are environment failures on this workstation, not client bugs. The first column is the text you see; do not guess from the tool name.</text>
+  <text class="p" x="30" y="64">These are environment failures, not client bugs. The first column is the text you see; do not guess from the tool name.</text>
 
   <rect class="root" x="30" y="86" width="1040" height="46" rx="6"/>
   <text class="h2" x="44" y="108">Start: which command failed?</text>
@@ -53,7 +53,7 @@
   <rect class="trig" x="76" y="270" width="286" height="98" rx="6"/>
   <text class="h3" x="88" y="292">Renderer up, core never sees it</text>
   <text class="mono" x="88" y="312">get_server_info()</text>
-  <text class="mono" x="88" y="331">["renderer"] == []</text>
+  <text class="mono" x="88" y="331">["renderer"] is None</text>
   <text class="s" x="88" y="350">container healthy, no render.hello</text>
   <rect class="cause" x="392" y="270" width="272" height="98" rx="6"/>
   <text class="s" x="404" y="292">The container cannot reach the</text>
@@ -81,7 +81,7 @@
   <rect class="fix" x="694" y="390" width="376" height="98" rx="6"/>
   <text class="s" x="706" y="412">Start uv outside the tree, with an</text>
   <text class="s" x="706" y="431">absolute script path: cd /tmp first.</text>
-  <text class="s" x="706" y="450">client/public exporters use /tmp/valrun.py,</text>
+  <text class="s" x="706" y="450">exporters use /tmp/valrun.py,</text>
   <text class="s" x="706" y="469">which changes directory after uv starts.</text>
   <line x1="362" y1="439" x2="386" y2="439" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>
   <line x1="664" y1="439" x2="688" y2="439" stroke="#2d3748" stroke-width="1.5" marker-end="url(#ar)"/>

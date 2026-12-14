@@ -5,123 +5,135 @@ kind: how-to
 
 # How to open the city in the Omniverse GUI
 
-This opens `out/usd/scene.usda` in a local Isaac Sim 4.5 window for viewing: textured facades, trees, furniture and the
-recorded 60 s traffic take. It does **not** attach to the core; for API-driven frames use [Connect Python to the Omniverse
-renderer](/how-to/run-omniverse-renderer).
+Goal: open `out/usd/scene.usda` in a local Isaac Sim 4.5 window and fly around the textured 24-tile Harlem block while
+the recorded 60 s traffic take loops. This window does not connect to the core and takes no API calls; for frames that
+your Python script requests, use [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer).
 
-## Before you start
+```mermaid
+flowchart LR
+  A["run.sh (container)<br/>or launch.sh (host)"] --> B["isaacsim isaacsim.exp.full<br/>--exec load_scene.py"]
+  B --> C["opens VALDRADA_SCENE<br/>out/usd/scene.usda"]
+  B --> D["sets sky, sun, exposure,<br/>camera /Cam2; plays /Sim"]
+  B --> E["polls VALDRADA_CMD every 0.5 s"]
+  F["cp script.py cmd.py"] --> E
+  E --> G["runs async def run() in Kit"]
+```
 
-The stage must already exist and be labelled; [Export the city to USD](/how-to/export-usd) produces it. The sky EXR
-is optional: without it the dome light falls back to a flat fill. You need one of:
+## Prerequisites
 
-- **Container path (recommended):** Docker with the compose plugin, the NVIDIA Container Toolkit, about 18 GB for the
-  image, and a desktop session on the same machine. Check the GPU reaches a container with
-  `docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi`.
-- **Host path:** Ubuntu 22.04-class Linux, Python 3.10 and `uv`. `install.sh` installs Isaac Sim 4.5 into
-  `OMNI_DIR` (default `~/omniverse`); about 15 GB.
+- `out/usd/scene.usda` exists. Download it with `uv run --with huggingface_hub python tools/usd/fetch_usd.py` or build it
+  with [Export the city to USD](/how-to/export-usd).
+- A desktop session on the machine that has the GPU (the window opens on its X display), and one of:
 
-Both give Kit 106.5 / Isaac Sim 4.5. Running it accepts NVIDIA's licence: the container sets
-`OMNI_KIT_ACCEPT_EULA=YES`.
+| Path | Needs | Disk |
+|---|---|---|
+| Container (`run.sh`) | Docker with the compose plugin and the NVIDIA Container Toolkit; `docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi` must print the GPU | 17.8 GB image |
+| Host (`launch.sh`) | Ubuntu 22.04-class Linux, Python 3.10 at `/usr/bin/python3.10` (or `OMNI_PYTHON`), `uv` | about 15 GB in `OMNI_DIR` (default `~/omniverse`) |
 
-## 1. Build the image once (container path)
+Both run Kit 106.5 / Isaac Sim 4.5. Starting either accepts NVIDIA's licence: `OMNI_KIT_ACCEPT_EULA=YES` is set for you.
+The sky texture `out/usd/sky/partly_cloudy_clamped.exr` is optional: without it `load_scene.py` prints a message and
+lights the scene with a flat dome (intensity 2.0).
+
+## 1. Install or build once
+
+Container path (about 13 minutes, produces `valdrada-omniverse:4.5.0`):
 
 ```bash
 docker compose -f tools/usd/omniverse/docker/docker-compose.yml build
 ```
 
-Takes about 13 minutes and produces `valdrada-omniverse:4.5.0` (17.8 GB). If the build cannot reach
-`archive.ubuntu.com`, it already falls back to `mirrors.edge.kernel.org`; choose another mirror with
-`APT_MIRROR=https://<mirror>/ubuntu docker compose ... build`.
+The build downloads packages from `https://mirrors.edge.kernel.org/ubuntu`; set another mirror with
+`APT_MIRROR=https://<mirror>/ubuntu docker compose -f ... build`.
 
-The host path is a single command:
+Host path:
 
 ```bash
 OMNI_DIR=~/omniverse bash tools/usd/omniverse/install.sh
 ```
 
-## 2a. Open it in the container
+It installs `isaacsim[all,extscache]==4.5.0.0` into `$OMNI_DIR/.venv` and writes `omniverse-config/omniverse.toml` so
+that Kit's caches stay inside `OMNI_DIR`. Expected last line: `installed in <OMNI_DIR>; next: bash tools/usd/omniverse/launch.sh`.
 
-Run this from a terminal **inside the desktop session**:
+## 2. Open the scene
+
+From a terminal inside the desktop session, in the repository root.
+
+Container:
 
 ```bash
 bash tools/usd/omniverse/docker/run.sh
 ```
 
-`run.sh` grants the container X access, mounts the host X socket, the repository read-only at `/workspace/valdrada`,
-a shader-cache volume, and `/tmp/valdrada-kit`. `DISPLAY` defaults to `:0`; if no window appears, set it to the
-session's display. The container entrypoint exits when `DISPLAY` is unset.
+`run.sh` runs `xhost +local:docker`, then `docker compose run --rm omniverse`. The container mounts the X socket, the
+repository read-only at `/workspace/valdrada`, a Docker volume with the shader cache, and `/tmp/valdrada-kit`.
+`DISPLAY` defaults to `:0`; set it if your session uses another. Options:
 
-```bash
-bash tools/usd/omniverse/docker/run.sh --build              # rebuild the image first
-bash tools/usd/omniverse/docker/run.sh --shell              # a bash shell in the container instead of Isaac Sim
-bash tools/usd/omniverse/docker/run.sh out/usd/other.usda   # another stage inside the repository
-```
+| Command | Effect |
+|---|---|
+| `run.sh --build` | rebuild the image first |
+| `run.sh --shell` | a bash shell in the container instead of Isaac Sim |
+| `run.sh out/usd/other.usda` | open another stage; it must be a file inside the repository |
 
-The scene argument must be a file inside the repository; `run.sh` converts it to the container's mount path and
-rejects anything else.
-
-## 2b. Open it with a host install
+Host:
 
 ```bash
 bash tools/usd/omniverse/launch.sh                  # DISPLAY defaults to :1
-bash tools/usd/omniverse/launch.sh /abs/other.usda  # any stage; the look is still applied
+bash tools/usd/omniverse/launch.sh /abs/other.usda  # any stage; the sky, sun and cameras are still applied
 ```
 
-`OMNI_DIR` points at the install from step 1. `launch.sh` sets `OMNI_CONFIG_PATH` and `VALDRADA_SKY` itself.
+`launch.sh` reads `OMNI_DIR`, sets `OMNI_CONFIG_PATH`, `VALDRADA_SCENE`, `VALDRADA_SKY` and `VALDRADA_CMD` itself, and
+starts `$OMNI_DIR/.venv/bin/isaacsim isaacsim.exp.full --exec tools/usd/omniverse/load_scene.py`.
 
 ## 3. Wait for the first frame
 
-The window appears before the scene does. On a cold shader cache the first frame takes **5 to 10 minutes** (longer on
-a slow disk); later starts reuse the cache. `Isaac Sim Full App is loaded.` in the Kit output means the app is up;
-opening the full 24-tile stage takes a few more minutes. A viewport at 0 FPS with high CPU and an idle GPU is
-compilation, not a hang; see [Fix Kit hangs or crashes](/how-to/fix-kit-hangs-or-crashes).
+The window appears before the scene. With a cold shader cache the first frame takes 5 to 10 minutes; later starts reuse
+the cache. `Isaac Sim Full App is loaded.` in the terminal means the app is up; `load_scene.py` then opens the stage and
+waits 300 updates before it sets the look. A viewport at 0 FPS with high CPU and an idle GPU is shader compilation: wait
+([Fix Kit hangs or crashes](/how-to/fix-kit-hangs-or-crashes)).
 
 ![The Isaac Sim window with the city in the viewport, the Stage tree at right and the Content browser below](/img/howto/hb-gui-loaded.jpg)
 
-*What a successful warm start looks like: the whole composed block, textured, at 54 FPS in the viewport overlay. The
-Stage panel shows `/World/Tiles`; a populated tree and a textured viewport mean the stage opened. This is `full.png`
-from the GUI session — a cold start reaches the same frame but sits at 0 FPS while it compiles. The orange outlines are
-the selection highlight on seven prims left selected in the Stage panel, not part of the scene.*
+*A warm start: the composed block, textured, at 54 FPS in the viewport overlay, with `/World/Tiles` in the Stage panel.
+The orange outlines are seven prims left selected in the Stage panel.*
 
 ## 4. Move around
 
-Right-drag and `W A S D` flies, `F` frames the selected prim. The camera menu switches between `/Cam` (aerial) and
-`/Cam2` (street level along Amsterdam Ave). The timeline plays the recorded 60 s take in a loop; camera `/Cam` is
-written by `compose_scene.py`.
+| Input | Effect |
+|---|---|
+| right mouse button held, plus `W A S D` | fly |
+| `F` | frame the selected prim |
+| camera menu in the viewport | the viewport starts on `/Cam` (aerial, written by `tools/usd/compose_scene.py`); switch to `/Cam2` (street level along Amsterdam Ave, created by `load_scene.py`) |
+| timeline | `load_scene.py` starts it looping from frame 0; the stage plays the 1,200-frame (60 s at 20 Hz) `/Sim` take |
 
-![The same window with four numbered callouts on the viewport, the Cam camera menu, the Stage panel and the FPS overlay](/img/howto/hb-gui-annotated.jpg)
+![The same window with numbered callouts: the viewport, the Cam camera menu, the Stage panel and the FPS overlay](/img/howto/hb-gui-annotated.jpg)
 
-*Where to look: **1** the viewport, **2** the `Cam` camera menu, **3** the Stage panel and **4** the FPS/frame-time
-overlay. This is an annotated copy of `full.png` from the same GUI session. The timeline is not docked in this capture;
-when opened it plays the recorded 60 s `/Sim` take. A viewport at 0 FPS with high CPU is the cold-cache compile
-described above, not a crashed scene.*
+*1 viewport, 2 camera menu, 3 Stage panel, 4 FPS and frame-time overlay.*
 
-## 5. Run Python inside Kit without restarting it
+## 5. Run Python inside the open Kit
 
-Write a file to the live command channel. In the container it is `/tmp/valdrada-kit/cmd.py` on the host; a host
-install uses `/tmp/valdrada_kit_cmd.py`. Kit executes the file when it changes, awaits its `async def run()`, and
-writes errors and `ok <mtime>` to the same path with `.log` appended. Two examples ship with the repository:
+`load_scene.py` checks the modification time of one file every 0.5 s. When it changes, Kit executes the file, awaits its
+`async def run()`, and appends `ok <mtime>` or the traceback to the same path plus `.log`.
+
+| Where Kit runs | The file |
+|---|---|
+| container | `/tmp/valdrada-kit/cmd.py` on the host (the directory is mounted; set `VALDRADA_KIT_DIR` to move it) |
+| host install | `/tmp/valdrada_kit_cmd.py` (set `VALDRADA_CMD` to move it) |
+
+Two scripts are in the repository:
 
 ```bash
-cp tools/usd/omniverse/highlight_roofs.py /tmp/valdrada-kit/cmd.py   # orange roofs, cyan equipment; run again to toggle
-cp tools/usd/omniverse/semantic_mask.py   /tmp/valdrada-kit/cmd.py   # semantic mask of /Cam to /tmp/valdrada-kit/semantic_*.png
+cp tools/usd/omniverse/highlight_roofs.py /tmp/valdrada-kit/cmd.py   # roofs orange, rooftop equipment cyan; run again to switch off
+cp tools/usd/omniverse/semantic_mask.py   /tmp/valdrada-kit/cmd.py   # writes /tmp/valdrada-kit/semantic_rgb.png, _mask.png, _labels.txt for /Cam
+cat /tmp/valdrada-kit/cmd.py.log                                      # ok <mtime>, or the error
 ```
 
-![Aerial view of the block with every flat rooftop in bright orange-yellow and small cyan blocks for rooftop equipment, a drone over the street](/img/howto/hb-roof-highlight.jpg)
+![Aerial view of the block with every flat rooftop in orange-yellow and small cyan blocks for rooftop equipment](/img/howto/hb-roof-highlight.jpg)
 
-*The highlight toggle after `highlight_roofs.py` ran through the live command channel: `rooftop` prims take an orange
-emissive override (it reads yellow in sunlight) and `rooftop_equipment` takes cyan. Only the session layer changes, so
-nothing is saved; run the script again to switch it off. Viewport capture `out/gui-drone/1_drone_near_track.png`; the
-quadcopter over the street is the subject of the next image. If the roofs stay grey, the layers carry
-no labels — rerun `label_semantics.py` and restart Kit.*
+*After `highlight_roofs.py`: prims whose `semantic:Roof` value is `rooftop` get an orange emissive material and
+`rooftop_equipment` prims get cyan. The material is bound in the session layer, so nothing is saved.*
 
-![Chase view behind a dark quadcopter flying over highlighted rooftops, with the skyline behind](/img/howto/hb-drone-chase.jpg)
-
-*`out/gui-drone/3_chase.png` from the same highlight session: a chase-style view behind the drone. Use it to check that
-the whole block is drawn — facades keep their textures — and that only roofs and roof equipment are recoloured.*
-
-Both depend on the labels written by `label_semantics.py`; without them the highlight finds nothing and the mask is
-empty. A viewport capture is the other common one:
+Both scripts read the labels that `tools/usd/label_semantics.py` writes into the stage. If the roofs stay grey or the
+mask is empty, run `label_semantics.py` and restart Kit. To save the viewport:
 
 ```python
 from omni.kit.viewport.utility import get_active_viewport, capture_viewport_to_file
@@ -129,20 +141,34 @@ from omni.kit.viewport.utility import get_active_viewport, capture_viewport_to_f
 async def run():
     for _ in range(120):
         await app.next_update_async()
-    cap = capture_viewport_to_file(get_active_viewport(), "/tmp/shot.png")
+    cap = capture_viewport_to_file(get_active_viewport(), "/tmp/valdrada-kit/shot.png")
     await cap.wait_for_result()
 ```
 
+(`app` is provided by `load_scene.py`; in the container write to `/tmp/valdrada-kit/` so the file appears on the host.)
+
 ## 6. Stop it
 
-`Ctrl-C` in the terminal. `docker compose -f tools/usd/omniverse/docker/docker-compose.yml down` removes the container
-and network. A run started with `nohup ... &` needs `docker stop <container>` or `kill <pid>`.
+`Ctrl-C` in the terminal that runs `run.sh` or `launch.sh`; `docker compose run --rm` removes the container. A run
+started in the background needs `docker stop <container>` (find it with `docker ps`) or `kill <pid>`.
 
-::: warning The GUI plays the recording, not your API session
-The viewing path plays the recorded `/Sim` take, whose pedestrians are CARLA peds24 bodies. A live renderer releases
-that reference, but this path does not. Do not build, enhance or test datasets from frames taken here; see
+## When it fails
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `entrypoint: DISPLAY is not set` | the container has no X display | run `run.sh` from the desktop session, or `DISPLAY=:0 bash ...run.sh` |
+| `run.sh: ... must be a file inside` | the scene argument is outside the repository | copy the stage under the repository |
+| `entrypoint: scene not found` | `out/usd/scene.usda` is missing | `fetch_usd.py` or the export guide |
+| `launch.sh: .../isaacsim missing` | the host install was not done | `bash tools/usd/omniverse/install.sh` |
+| no window | `DISPLAY` or X access | set `DISPLAY` to the session's display; `run.sh` needs `xhost` |
+| black viewport, sky missing | `VALDRADA_SKY` file missing | `uv run --with "opencv-python-headless<5" --with numpy python tools/usd/hdr_to_exr.py` |
+| `run_omniverse.py` refuses to start | another Kit is running; only one fits | close this window first |
+
+::: warning The window plays the recording, not your API session
+The recorded `/Sim` take references the CARLA peds24 pedestrian bodies (`out/usd/models/peds`). The live renderer draws
+Rocketbox bodies only. Do not build, enhance or test datasets from frames taken in this window; see
 [Licensing and data](/reference/licensing-and-data).
 :::
 
-For what the client is and why it is built this way, see [Omniverse design](/explanation/omniverse-design). For the
-per-process behaviour and current limits, see [Omniverse status and risks](/explanation/omniverse-status-and-risks).
+For the design of the renderer see [Omniverse design](/explanation/omniverse-design); for its limits see
+[Omniverse status and risks](/explanation/omniverse-status-and-risks).

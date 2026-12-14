@@ -5,182 +5,147 @@ kind: feature
 
 # Ground classes
 
-::: info Unreal and browser comparisons are historical
-The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
-an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
-alternatives](/explanation/rendering-clients) explains why they were removed.
-:::
+Ground classes are the semantic ids of road, sidewalk, gutter, bus lane, plaza, footpath, grass and terrain pixels. By
+default the Omniverse renderer leaves those pixels at class 0, and the core fills them after the capture: it computes
+the 3D point under each pixel from the frame's depth and looks up which surface the simulation has there
+(`groundClasses()` in `core/api/render.mjs`). The result is the ordinary `class_u8` plane your script receives.
 
-Ground classes decide which semantic id a pixel of road, pavement, plaza, path or lawn receives. Valdrada can do this
-two ways: the renderer labels its own ground meshes, or the core fills the ground from the frame's depth and the
-simulation's surface query. The fill lives in `core/api/render.mjs` (`groundClasses` and `groundFill`); the decision is
-announced by the renderer in `render.hello`; the result is the ordinary `class_u8` semantic plane a Python script
-already receives. The core fill adds the finer street classes the exports lack — gutter, bus lane, plaza and footpath —
-but it is not free, and it cannot meet a synchronous tick on a high or far camera.
+```mermaid
+flowchart LR
+  S["script: world.tick()"] --> C["core: sends render.capture<br/>outputs semantic, plus depth if missing"]
+  C --> K["renderer: draws semantic plane and depth plane"]
+  K -- "render.result" --> G["core: groundClasses() writes ids into class-0 pixels"]
+  G --> D["core: removes the depth plane<br/>if the script did not ask for it"]
+  D --> O["script: SemanticSegmentationImage (class_u8)"]
+```
 
 ![A ground-class map sampled from the live core at W 120th St and Amsterdam Ave](/img/feat/ground-classes-map.png)
 
-*A real top-down map, not a render: 320 m × 320 m centred on W 120th St & Amsterdam Ave, sampled by a host script on
-2026-12-06 with one `map.get_surface()` call per metre on the headless core (seed 1, port 2140, 102,400 samples). Road, sidewalk, gutter, plaza, footpath and grass
-are shown with the semantic table's colours; pale grey is no surface (building interiors and other off-street space).
-Look at the narrow indigo gutter lines along the kerbs and the olive plaza paths inside the green: these are exactly
-the classes the core fill adds and the USD export does not carry. Bus lane and terrain are in the legend but absent
-from this view.*
+*Top-down map, 320 m × 320 m around W 120th St & Amsterdam Ave: one `map.get_surface()` call per metre on the headless
+core (seed 1, 102,400 samples, 2026-12-06), coloured with the semantic table. Pale grey is no surface. The thin indigo
+lines along the kerbs are `gutter`; the olive paths inside the green are `plaza`. Neither class is in the USD export.*
+
+## Who labels what
+
+| Source | Classes it writes | When |
+|---|---|---|
+| Renderer, from the USD export | `curb` (5), `road_marking` (6), `lane_marking_yellow` (8) | always |
+| Renderer, from the USD export | `road` (3), `sidewalk` (4), `grass` (16), `terrain` (15) | only with `--renderer-ground-labels` |
+| Core fill | `road` (3), `sidewalk` (4), `bus_lane` (10), `gutter` (11), `plaza` (13), `footpath` (14), `terrain` (15), `grass` (16) | by default on Omniverse |
+
+At startup the renderer removes the `road`, `sidewalk`, `grass` and `terrain` labels from the ground meshes
+(`/World/Tiles/*/Ground/{Asphalt,Sidewalk,Grass,Terrain}` and `Roads/R*`) in the session layer, so those pixels arrive
+as class 0 (`release_ground_labels()` in `tools/usd/omniverse/valdrada_omni/scene.py`). The exported USD files on disk
+are not changed. `Curb`, `PaintWhite` and `PaintYellow` keep their labels. The renderer's log says
+`ground : released …` in this mode and `ground : --renderer-ground-labels: …` in the other.
+
+## Which surface becomes which class
+
+The core's surface query (`streamer.surfaceInfoAt(x, z, 0.3)`, answered by the loaded tiles of the simulation) returns
+a surface kind and a height. `KIND_CLASS` in `core/api/render.mjs` maps the kind to a class id:
+
+| Surface kind | Id | Class | Colour (rgb) |
+|---|---:|---|---|
+| `asphalt` | 3 | `road` | 128, 64, 128 |
+| `sidewalk` | 4 | `sidewalk` | 244, 35, 232 |
+| `busred` | 10 | `bus_lane` | 180, 80, 20 |
+| `gutter` | 11 | `gutter` | 60, 20, 190 |
+| `brick`, `plaza` | 13 | `plaza` | 170, 150, 70 |
+| `path`, `gravel` | 14 | `footpath` | 230, 200, 180 |
+| `grass`, `grassU` | 16 | `grass` | 40, 180, 10 |
+| no surface kind, but `terrainAt(x, z)` within 0.3 m | 15 | `terrain` | 152, 251, 152 |
+
+Ids and colours come from `tools/usd/omniverse/semantic_classes.json`; the full table is in
+[Semantic classes](/reference/semantic-classes).
+
+## What the core does per pixel
+
+Inputs: the semantic plane, the depth plane, the camera pose (`camera.pos`, `camera.quat`, `fov_y_deg`, `aspect`) and
+`depth_max` from the capture. Steps for every pixel:
+
+```mermaid
+flowchart TD
+  A["pixel (u, v) with class 0?"] -- no --> Z["keep the renderer's class"]
+  A -- yes --> B["depth d finite, d > 0, d < 0.999 * depth_max?"]
+  B -- no --> Z0["stay 0 (sky, far plane)"]
+  B -- yes --> W["world point = camera position + d * ray(u, v)"]
+  W --> Q["surfaceInfoAt(x, z): kind and height y0"]
+  Q --> T{"|point y - y0| < 0.3 m?"}
+  T -- yes --> CL["class of the surface kind"]
+  T -- no --> TR{"|point y - terrainAt(x, z)| < 0.3 m?"}
+  TR -- yes --> C15["class 15 terrain"]
+  TR -- no --> Z1["stay 0 (roof, ledge, prop)"]
+```
+
+Details the diagram leaves out:
+
+- Near a tile edge (8 m, `EDGE`) the tile that contains the point may have no answer, because a road laid by one tile can
+  overhang the next. The core then asks the tile across the edge, and `across()` searches out to 9 m in 0.5 m steps
+  for an answer whose height is within 0.3 m of the pixel's.
+- At a kerb the core also probes the four points 0.5 m away (±x, ±z). If one of them holds another surface kind whose
+  height is closer by more than `KERB_STEP / 3` = 0.02 m, that kind wins. `KERB_STEP` is 0.06 m.
+- `ground_px` counts the pixels written; `ground_ms` is the fill's wall-clock time.
+
+## The cache
+
+The surface answers depend only on the loaded tiles, so the core caches them on a 5 cm lattice (`GCELL` in
+`core/api/render.mjs`):
+
+1. A pixel within `dNear` of the camera (where one pixel covers at most 2.5 cm of ground) looks up its 5 cm cell.
+2. A new cell is probed once: the cell centre, its four corners and its four neighbours at 0.5 m. If all nine answers
+   have the same kind and the heights agree (corners within 2 cm, neighbours within 0.2 m), the cell is marked clean.
+   Cells that straddle a tile border are never marked clean.
+3. A pixel in a clean cell takes the cell's kind with no further probes, unless its height is within 2 cm of the
+   0.3 m tolerance. Every other pixel is probed exactly, as described above.
+4. The cache holds at most 262,144 cells (`1 << 18`). It is cleared when the streamer's loaded, unloaded or
+   surface-info counts change, and a full cache is cleared at the start of the next capture (never mid-capture).
+
+The cost depends on how many pixels share a cell:
+
+| View (1280 × 720, flat synthetic depth) | Filled pixels | Core, warm p50 | Pre-cache code, warm p50 |
+|---|---:|---:|---:|
+| 3 m top-down | 921,600 | 65.7 ms | 967.5 ms |
+| 25 m top-down | 921,600 | 5,934.2 ms | 5,793 ms |
+| 80 m top-down | 858,051 | 8,510.5 ms | 8,338 ms |
+
+Source: `core/api/bench_ground_classes.mjs`, 2026-12-05, `--reps 2` ([Measurements](/reference/measurements#ground-fill)).
+Both implementations produce identical pixels. At 25 m and 80 m almost every pixel is a new cell, so the cache does
+not help, and a synchronous tick with a high semantic camera takes seconds. In the M0 full-scene run (2026-12-04) the
+first fill took 1,504 ms for 530,740 pixels and the run missed its 250 ms p95 bar (`README_M0.md`).
+
+## Measured effect on one frame
+
+Same 1280 × 720 M0 frame, renderer-labelled baseline against core fill (`README_M0.md`, 2026-12-04):
+
+| Class | Baseline | Core fill |
+|---|---:|---:|
+| `road` | 49.80 % | 46.89 % |
+| `sidewalk` | 7.20 % | 7.57 % |
+| `gutter` | absent | 2.03 % |
+| `plaza` | absent | 0.84 % |
+| `terrain` | absent | 0.25 % |
+| `footpath` | absent | 0.01 % |
 
 ![The renderer's own ground labels in an exported semantic plane](/img/feat/ground-classes-renderer-labels.jpg)
 
-*The USD export's semantic plane (`docs-vitepress/public/img/usd/sem_2.png`), a sidewalk-level view inside the exported
-block. This is the renderer-labelled case: road, sidewalk, curb and white paint, with no gutter, bus lane, plaza or
-footpath. It is a different camera from the M0 frame below, so compare the class set, not pixels.*
+*Renderer-labelled ground: road, sidewalk, curb and white paint only. Different camera from the next image; compare the
+class set.*
 
 ![The same class table with the core fill on](/img/feat/ground-classes-core-fill.jpg)
 
-*The semantic plane of the M0 full-scene run, 2026-12-04, with the core fill (`out/spikes/m0/semantic.png`). This is a
-forward-facing street-level view in that run. The road shrinks slightly relative to the baseline and the gutter appears
-as a thin blue-violet band along the kerb; plaza, footpath and terrain are present in small amounts. The measured
-shares are in the chart below. The frame is 1280 × 720 and the camera is not the exact view of the previous figure.*
+*Core fill on (`out/spikes/m0/semantic.png`): a thin gutter band along the kerb, with plaza, footpath and terrain in
+small amounts.*
 
-![Measured class shares with and without the core fill](/img/feat/ground-classes-shares.png)
+## Choosing the source
 
-*The same 921,600-pixel M0 frame, measured (`README_M0.md`, 2026-12-04): renderer-labelled baseline in grey, core fill in
-blue. Road falls 49.80% → 46.89%, sidewalk rises 7.20% → 7.57%, and gutter appears at 2.03%, plaza at 0.84%,
-footpath at 0.01%, terrain at 0.25%. The shown rows sum to 99.35% with the fill and 97.70% in the baseline; the rest is
-sky and classes outside the table. A dash means the class was absent in that run.*
+The renderer announces its choice in `render.hello`. The core reads `ground_classes` from the hello:
 
-![A red bus lane in the browser's own semantic pass](/img/feat/ground-classes-bus-lane.jpg)
-
-*A browser composite from the original tutorials (`docs-vitepress/assets/figures/controls.jpg`): RGB, semantic and depth of a
-125th Street view. The red "BUS" lane in the RGB panel is the `busred` surface kind; the core fill maps it to
-`bus_lane` (id 10). That class did not appear in the M0 view. This is the page's own labels, shown because it is the
-clearest picture of the surface the fill is naming.*
-
-## The classes
-
-The fill resolves a surface kind into one of seven street classes, with measured terrain as a fallback:
-
-| Id | Class | Surface kinds | What it means |
-|---:|---|---|---|
-| 3 | `road` | `asphalt` | carriageway; the renderer's own paint keeps a marking class |
-| 4 | `sidewalk` | `sidewalk` | the footway along a street |
-| 10 | `bus_lane` | `busred` | red-painted bus lane |
-| 11 | `gutter` | `gutter` | the narrow drainage strip at the kerb |
-| 13 | `plaza` | `brick`, `plaza` | pavers, plazas, bricked footways |
-| 14 | `footpath` | `path`, `gravel` | park and off-street paths |
-| 16 | `grass` | `grass`, `grassU` | lawns and planted ground |
-| 15 | `terrain` | measured terrain | the fallback when no street surface answers within tolerance |
-
-The renderer's own `curb` (5), `road_marking` (6) and `lane_marking_yellow` (8) keep their labels; the fill never
-writes them. Class 0 means unlabelled and is the only value the fill is allowed to overwrite. Roof clutter, ledges and
-props stay 0 because they are more than 0.3 m from the simulation's surface.
-
-![How the fill decides and what it changes](/diagrams/feat-ground-classes-flow.svg)
-
-*The decision path: a renderer returns sem and depth; the core back-projects a class-0 pixel, asks the streamer's
-surface query, and accepts a class only within 0.3 m of that surface. The 5 cm cell cache makes a clean cell answer a
-whole pixel run. The right-hand box is the class table; the bottom panels are the two switches and the measured
-effect. Look at the cost note: a close camera is cheap because its pixels share 5 cm cells; a far one is not.*
-
-## General features
-
-**Two modes.** `renderer` means the client's own ground meshes keep their class labels. `core` means the client
-releases some or all of those labels and the core fills the class-0 pixels from the frame. The default is `core` for
-the `unreal` and `omniverse` renderer names; the browser page labels its own and does not use the protocol field.
-
-**The hello field.** A client declares `ground_classes: "core"`, `"renderer"`, `true` or `false`. An unrecognised value
-warns once and falls back to that renderer's default. With no field, the core uses its default table; a custom
-renderer should send the field explicitly.
-
-**Eligible pixels.** Only `sem == 0` is a candidate. A non-zero class from the renderer is never overwritten. A pixel
-whose depth is zero, non-finite, or at/past `depth_max × 0.999` is skipped (sky and the far plane). The world point must
-lie within 0.3 m (`GROUND_TOL`) of the queried surface; otherwise the pixel stays 0.
-
-**The depth requirement.** The fill needs the frame's depth. If a semantic capture did not request depth and the
-renderer serves it, the core adds `depth` to the capture, runs the fill, and drops the depth plane from the answer
-(`timing.ground_ms` still records the cost). A renderer that does not serve depth cannot use the core fill.
-
-**The surface query.** The core asks the streamer (`surfaceInfoAt`) for the kind and height under the pixel. A tile
-edge band 8 m wide has no answer of its own; the fill probes across the edge on the pixel's surface. Cached kinds are
-0.5 m cells with interpolated heights, so a kind boundary is resolved with a 0.06 m kerb step and a 5 cm cache gate.
-
-**The cache.** Answers are a function of the tile set, not of the frame, so they are cached on a 5 cm lattice across
-captures, keyed by the streamer's loaded/unloaded counters. A cell enters the fast path only when its own answer, its
-four corners and its four 0.5 m neighbours agree on kind and height; a cell near a kind boundary or a step is probed
-exactly. The cache holds up to 262,144 cells and is cleared when the tile set changes.
-
-**The master switch.** `VALDRADA_GROUND_CLASSES=0` on the core disables the fill for every renderer, whatever the hello
-says. It is the blunt instrument; prefer the renderer flag when only one backend should change.
-
-**Per-renderer labels.** Unreal's semantic material labels its own ground where it can; its ground meshes hold road,
-sidewalk and grass in one piece, so those pixels are the ones the core fills. Omniverse releases road, grass, sidewalk
-and terrain labels in the session layer and keeps curb, white paint and yellow paint. The browser labels its own
-meshes and has no core-fill seam.
-
-## Notable options
-
-### The default: let the core fill
-
-Do nothing. An Unreal or Omniverse client opens with `ground_classes` absent or `"core"`; the core treats it as opted
-in, asks for depth with every semantic capture, and returns the finer classes. In Python the only visible change is the
-semantic plane and the timing:
-
-```python
-import spatialtwin
-
-client = spatialtwin.Client("127.0.0.1", 2000)
-world = client.get_world()
-cam = world.spawn_actor(world.get_blueprint_library().find("sensor.camera.semantic_segmentation"))
-cam.listen(lambda image: print(image.frame, image.classes[0]["name"]))
-world.tick()
-print(world.last_tick["timing"]["sensors"][0]["renderer"].get("ground_ms"),
-      world.last_tick["timing"]["sensors"][0]["renderer"].get("ground_px"))
-```
-
-### Keep the renderer's own labels
-
-Pass `--renderer-ground-labels` to `kit_host.py`, or set `VALDADA_RENDERER_GROUND_LABELS=1` in the renderer's
-environment. The hello then says `"renderer"`, the core adds no depth and runs no fill, and the semantic plane keeps
-the export's road, sidewalk, grass and terrain plus curb and paint. The measured M1 vehicle check uses this mode by
-default (`check_m1.py --ground-labels renderer`); `--ground-labels core` runs the same check with the fill and reports
-its cost.
-
-```bash
-tools/usd/omniverse/run_omniverse.py -- --renderer-ground-labels
-```
-
-(Flags after `--` go to `kit_host.py`; the launcher is described in [How to run the Omniverse
-renderer](/how-to/run-omniverse-renderer).)
-
-### Turn the fill off everywhere
-
-```bash
-VALDRADA_GROUND_CLASSES=0 tools/usd/omniverse/run_omniverse.py
-```
-
-(The launcher starts the core with your environment; with a hand-started core, set the variable there.)
-
-The semantic plane then carries only what the renderer labelled, for every backend.
-
-### A high camera changes the cost, not the classes
-
-The fill is a function of pixels and surfaces, so a top-down camera makes nearly every pixel a new 5 cm cell. On the
-bench (1280 × 720, flat synthetic depth planes, 2026-12-05) the cached path costs 65.7 ms p50 at a 3 m top-down view,
-5,934.2 ms at 25 m and 8,510.5 ms at 80 m. The 3 m view is the case where pixels share cells; the 25 m and 80 m views
-are almost all new cells, and the cache barely helps. A close semantic camera is fine; a high or far one cannot meet a
-synchronous budget with the fill on.
-
-### What stays unlabelled
-
-Roofs, ledges and props are more than 0.3 m from the surface query, so they remain class 0. On Omniverse the
-`roof_structure` class is released at load for the 65,533-uid budget and its pixels arrive as 0; the fill does not
-claim them because they are not ground. Class 0 is a valid answer, not a missing fill.
-
-## The other routes to the same feature
-
-The Python API exposes the result, not a switch: a semantic camera returns `class_u8`, and
-`world.get_map().get_semantic_classes()` returns the table (`id`, `name`, `rgb`). The only way to change the source is
-the renderer's hello or the core's environment before startup.
-
-The protocol field:
+| `ground_classes` in the hello | Core behaviour |
+|---|---|
+| `"core"` or `true` | adds `depth` to every semantic capture and fills |
+| `"renderer"` or `false` | adds nothing, fills nothing |
+| absent | fills when `renderer` is `omniverse`; any other name does not fill |
+| any other value | the core logs `ignoring ground_classes …` once and uses the renderer's default |
 
 ```json
 {"method": "render.hello",
@@ -189,92 +154,76 @@ The protocol field:
             "ground_classes": "renderer"}}
 ```
 
-A `render.capture` that asks for `semantic` may receive a `depth` plane added by the core for the fill; the result's
-`timing.ground_ms` and `timing.ground_px` say what the fill cost and how many pixels it wrote. The protocol's section
-on ground classes is in [Render protocol](/reference/render-protocol#ground-classes).
+The fill also needs the renderer to announce `depth` and the core to have a streamer. If the script did not request
+depth, the core adds it to the capture, runs the fill, and deletes the plane before the answer (`dropDepth`).
 
-The command-line routes are `--renderer-ground-labels` on `kit_host.py`, `--ground-labels core|renderer` on
-`check_m1.py`, and `VALDRADA_GROUND_CLASSES=0` or `VALDADA_RENDERER_GROUND_LABELS=1` in the environment. The full
-surface-kind mapping is in [Semantic classes](/reference/semantic-classes).
+| Switch | Effect |
+|---|---|
+| default | `hello` has no `ground_classes`; the renderer releases its ground labels; the core fills |
+| `--renderer-ground-labels` on `kit_host.py`, or `VALDADA_RENDERER_GROUND_LABELS=1` in the renderer's environment (spelled `VALDADA`, as in the code; the core's variable below is `VALDRADA`) | the renderer keeps its labels and sends `ground_classes: "renderer"` |
+| `VALDRADA_GROUND_CLASSES=0` in the core's environment | no fill for any renderer, whatever the hello says |
+
+Through the launcher, flags for `kit_host.py` go after `--`. `run_omniverse.py` starts the core with your environment
+but does not pass `VALDADA_*` variables into the container, so use the flag there:
+
+```bash
+tools/usd/omniverse/run_omniverse.py -- --renderer-ground-labels      # renderer's labels, no fill
+VALDRADA_GROUND_CLASSES=0 tools/usd/omniverse/run_omniverse.py        # core never fills
+```
+
+Python has no switch. A semantic camera returns `class_u8`, `world.get_semantic_classes()` returns the table, and the
+fill's cost is in the tick timing:
+
+```python
+import spatialtwin
+
+world = spatialtwin.Client("127.0.0.1", 2000).get_world()
+cam = world.spawn_actor(world.get_blueprint_library().find("sensor.camera.semantic_segmentation"))
+cam.listen(lambda image: print(image.frame, image.classes[0]["name"]))
+world.tick()
+r = world.last_tick["timing"]["sensors"][0]["renderer"]
+print(r.get("ground_ms"), r.get("ground_px"))     # absent when the fill did not run
+```
+
+## Pixels that stay class 0
+
+- Unlabelled roof clutter, ledges and props: farther than 0.3 m from every recorded surface. A roof labelled `building`
+  keeps that label, because the fill only writes class 0.
+- Sky and the far plane: depth at or above `0.999 × depth_max`.
+- `roof_structure` (34) on the 24-tile stage. `fit_semantic_budget()` in `scene.py` removes its labels at load because
+  the stage needs 137,774 semantic uids and Kit's uid table holds 65,533 (`0xFFFD`). The 314 rooftop AC and vent prims,
+  with their 90,092 point instances, take 90,406 of those uids and belong to this class. The fill does not claim them
+  because they are not ground. A dataset that needs roof identity cannot use this semantic plane.
 
 ## Debugging
 
-| Surface | What to read |
+| What | Where |
 |---|---|
-| `timing.ground_ms`, `timing.ground_px` | The fill's own wall clock and pixel count for that capture; absent when the fill did not run |
-| Core log | `renderer #N: … (…; tier high)` gives the renderer name the default keys on; a warning `ignoring ground_classes …` means the hello value was invalid |
-| Omniverse log | `ground : released …` means core fill; `ground : --renderer-ground-labels: …` means the export's labels |
-| `check_ground_classes.py` | Exercises every hello value (core, renderer, booleans, unknown, no depth) against the real core without Kit; prints `N/M checks passed` |
-| `check_m1.py --ground-labels core` / `renderer` | Runs the same vehicle check under each mode and reports the fill's cost |
-| `bench_ground_classes.mjs` | The fill's time and bit-identity against the pre-cache reference on the real tile set |
+| Did the fill run, and for how long | `timing.sensors[i].renderer.ground_ms` and `ground_px` in `world.last_tick`; both are absent when it did not run |
+| Which mode the renderer is in | its log: `ground : released …` (core fills) or `ground : --renderer-ground-labels: …` |
+| Which hello the core read | core log `renderer #N: omniverse …` names the renderer; `ignoring ground_classes …` means an invalid hello value |
+| Every hello value against the real core, without Kit | `tools/usd/omniverse/valdrada_omni/check_ground_classes.py` (prints `N/M checks passed`) |
+| Fill time and identity with the pre-cache code | `node core/api/bench_ground_classes.mjs` |
+| M1 vehicle check in either mode | `check_m1.py --ground-labels renderer` (default) or `core` |
 
-Common causes of a missing class:
+Causes of a missing class:
 
-- **Gutter, bus lane, plaza and footpath absent.** The fill did not run: the renderer said `"renderer"`,
-  `VALDRADA_GROUND_CLASSES=0` is set, or the capture did not return depth. Check the renderer log and `ground_px`.
-- **Holes along a tile seam.** The surface query had no answer in the 8 m edge band; the across-edge probe may have
-  failed on a height mismatch. Check the tile set and the `ground_px` count.
-- **A class boundary is one pixel off.** The 0.5 m cached cells and the 0.06 m kerb step are approximations; a close
-  camera can show the lattice. Compare with the renderer's own labels if exact edges matter.
-- **The frame is slow only when the camera is high.** That is the fill's cell cost, not a renderer regression. Use the
-  renderer's labels or a closer camera.
-- **Classes change between two otherwise identical ticks.** A depth plane that lags the colour frame changes the world
-  points, so it changes ground classes. Use the semantic plane for frame-exact comparisons and investigate depth.
-
-## Limits and availability
-
-| Question | Omniverse Kit |
-|---|---|
-| Who labels the ground | Renderer releases four ground sets, then the core fills by default |
-| Gutter, bus lane, plaza, footpath | From the core fill |
-| Can the core fill be used | Yes, default; `--renderer-ground-labels` opts out |
-| Fill's depth requirement | Served |
-| Cost on a close camera | Same core-side cost |
-| Cost on a high camera | Seconds |
-| What the fill cannot name | Same, plus the released `roof_structure` |
-
-The fill is not a geometry change and not a classifier: it reads the simulation's surface records, not the image. A
-pixel whose depth does not land on a recorded surface keeps class 0. That is why a roof, a ledge or a prop is never
-relabelled as sidewalk.
-
-## Default conditions
-
-| Setting | Default | Notes |
-|---|---|---|
-| Mode, `unreal` / `omniverse` | `core` | No hello field means the default table |
-| Mode, page | Its own labels | Not applicable to the core fill |
-| Master switch | On | `VALDRADA_GROUND_CLASSES=0` disables every fill |
-| Tolerance | 0.3 m | `GROUND_TOL`; a pixel farther from the surface stays 0 |
-| Kerb step | 0.06 m | `KERB_STEP`; a boundary is resolved at the kerb |
-| Edge band | 8 m | `EDGE`; probes across a tile edge |
-| Cache | 5 cm cells, up to 262,144 | Cleared when the tile set changes |
-| Depth at `depth_max × 0.999` | Skipped | Sky and the far plane |
-| Class 0 only | Yes | Non-zero classes are never overwritten |
-| Unreal default | Fill | `ground_classes` absent |
-| Omniverse default | Fill | Releases road, grass, sidewalk, terrain; keeps curb and paint |
-| Check default | Renderer labels for M1 | `check_m1.py --ground-labels renderer` |
-
-::: warning The fill is an inference, and it costs
-It names the ground from the simulation's surface records and the frame's depth. A depth plane that lags the colour
-frame, a missing tile, or a surface kind that is not in the table changes the answer. The M0 run that turned the fill on
-paid 1,504 ms on its first tick and missed its 250 ms p95 bar. Use it when the finer classes matter and the camera is
-close; use the renderer's labels when the tick budget comes first.
-:::
-
-::: warning Roofs are not ground, and Omniverse drops roof labels
-The fill will not label a roof. On the Omniverse stage the `roof_structure` class is released to fit the 65,533-uid
-table, so those pixels are class 0 even with the renderer's own labels. A dataset that needs roof identity cannot use
-this backend's semantic plane as it stands.
-:::
+- Gutter, bus lane, plaza and footpath are all absent: the fill did not run. The hello said `"renderer"`,
+  `VALDRADA_GROUND_CLASSES=0` is set, or the capture came back without depth.
+- Holes along a tile border: no tile answered in the 8 m edge band, and the across-edge search found no height within 0.3 m.
+- A slow tick with a high camera: the fill, not the renderer (see the table in the cache section). Use a closer
+  camera or `--renderer-ground-labels`.
+- A kind boundary off by up to 0.5 m: tiles loaded from the tile cache (`VALDRADA_TILE_CACHE`) store kinds on a 0.5 m
+  raster (`core/world/simTile.mjs`).
 
 ## Related
 
-- [Semantic segmentation](/features/semantic-segmentation) — the full 37-class table and the class legend.
-- [The Omniverse renderer](/features/omniverse-renderer) — the Kit stage, uid budget and ground flag.
-- [Renderer backends](/features/renderer-backends) — which backend serves what.
-- [How to choose where ground classes come from](/how-to/choose-ground-class-source) — the command-line path, step by step.
-- [Fix empty semantic captures](/how-to/fix-empty-semantic-captures) — the uid overflow and other empty-plane failures.
-- [Semantic classes](/reference/semantic-classes) — every id, colour and assignment rule.
-- [Render protocol](/reference/render-protocol#ground-classes) — the hello field and the fill's contract.
-- [Ground truth](/explanation/ground-truth) — why the class table is the contract and where the fill is an inference.
-- [Measurements](/reference/measurements#ground-fill) — the bench and the M0 numbers.
+- [Semantic segmentation](/features/semantic-segmentation): the 37-class table.
+- [The Omniverse renderer](/features/omniverse-renderer): the stage and its uid budget.
+- [Renderer backends](/features/renderer-backends)
+- [How to choose where ground classes come from](/how-to/choose-ground-class-source)
+- [Fix empty semantic captures](/how-to/fix-empty-semantic-captures): uid overflow and other empty-plane failures.
+- [Semantic classes](/reference/semantic-classes)
+- [Render protocol](/reference/render-protocol#ground-classes)
+- [Ground truth](/explanation/ground-truth)
+- [Measurements](/reference/measurements#ground-fill)

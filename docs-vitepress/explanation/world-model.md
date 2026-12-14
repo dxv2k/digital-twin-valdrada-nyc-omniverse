@@ -5,216 +5,135 @@ kind: explanation
 
 # The world model
 
-Before there is a simulation there is a city. Valdrada's world model is not a hand-built level: it is a compiled
-representation of New York City made from public records, stored in one metric frame, and split into representations
-that suit simulation, near rendering and the distant skyline. This page explains what those representations are for
-and why the system does not settle on one of them.
-
-## Why compile records at all
-
-The raw material is heterogeneous. Building footprints come from NYC Open Data, tax lots and facade filings from
-separate city datasets, street centerlines from the transportation file, trees from a census, hydrants and subway
-entrances from their own layers, elevation from USGS, imagery from NAIP, and missing colours and footprints from
-OpenStreetMap. The files are large, their schemas change, and their geometry is not in a form a real-time simulation
-can query.
-
-Compiling once turns that into a stable input. The compiler pages through the records, caches the downloads, resolves
-the joins between footprints, lots and facade filings, and writes binary tiles whose records the runtime can read
-without a network call. That makes a run reproducible: the same compiled tiles plus a seed plus a step count are the
-whole input to the simulation's state. It also makes a compile inspectable. A tile can be probed, a building can be
-traced to its record, and a changed record changes the city at the next compile rather than in an artist's scene file.
-
-The alternative — generating the city at run time from live services — would put network latency, service changes and
-rate limits inside the simulation loop. It would also make a dataset impossible to reproduce after the source data
-changed. The compiler is the boundary between the messy public record and the deterministic runtime.
-
-![From public records to ground truth in four stages](/img/exA/pipeline.jpg)
-
-*One block of Harlem at W 125th St and Lenox Ave at each stage: public records joined to tax lots and street
-centrelines, compiled buildings and lane paint packed into binary tiles, the real-time client streaming and dressing
-the block, and the rendered ground truth. Notice that stage 3 is a renderer's interpretation of stage 2, while stage 4
-returns to the state rather than to stage 3's pixels. Composed by `tools/figures/compose.mjs`; source `docs-vitepress/assets/figures/pipeline.jpg`.*
-
-## One metric frame
-
-Everything in the compiled city uses one frame: metres from an anchor at 40.7831 N, 73.9712 W, with x east, y up and
-z south. North is negative z. The anchor is mid-Manhattan, chosen so the local projection's distortion stays small
-across the five boroughs.
-
-The renderers and the core share that frame. The Python API does not: it exposes ENU metres, with x east, y north and
-z up, because that is the convention its CARLA-modelled users expect. Geolocation is converted at the API boundary;
-after compilation the core and the tiles never use latitude and longitude. This sounds like a small convention, but it
-is the reason a take can move between renderers without a reprojection step and the reason an API pose and a track
-record need an explicit conversion.
-
-glTF packages use glTF's own right-handed convention, which maps one-to-one onto the tile frame (+X east, +Y up, +Z
-south). Unreal exports use centimetres and Unreal's axes. Those conversions belong to the exporters, not to the city
-model.
-
-## What the compiler emits
-
-The compiler does not emit one city. It emits several representations at different levels of detail, because the
-simulation, a near camera and a distant skyline need different things.
+The world model is the set of binary tile files in `data/tiles/`. `tools/pipeline/compile.mjs` writes them once from
+public datasets (NYC Open Data, OpenStreetMap, USGS elevation). The core reads them for roads, ground surfaces and
+building footprints; the converters in `tools/usd/` turn them into the OpenUSD export that the Omniverse renderer draws.
 
 ```mermaid
 flowchart LR
-  RAW["Cached public records"] --> TILES["Near tiles<br/>512 m, records"]
-  RAW --> FAR["Far tiles<br/>2,048 m, shells"]
-  TILES --> CORE["Core<br/>simulation view"]
-  TILES --> CELLS["Cell bake<br/>128 m packages"]
-  TILES --> LOD["LOD build<br/>L4-L6 chunks"]
-  CELLS --> RENDER["Renderers"]
-  LOD --> RENDER
-  FAR --> RENDER
+  SRC["public datasets<br/>cached by tools/pipeline/fetch.mjs"] --> COMP["tools/pipeline/compile.mjs"]
+  COMP --> NEAR["data/tiles/t_*.bin<br/>3,532 near tiles, 512 m"]
+  COMP --> FAR["data/tiles/far_*.bin<br/>261 far tiles, 2,048 m"]
+  NEAR --> SIM["core/world/simTile.mjs<br/>lanes, ground, footprints"]
+  SIM --> CORE["core (tools/core/serve.mjs)"]
+  NEAR --> META["tools/metadata/build_building_meta.py"]
+  META --> BM["data/data/buildings_meta/<br/>one shard per tile"]
+  BM --> CORE
+  NEAR --> USD["tools/usd/*.py"]
+  FAR --> USD
+  USD --> OUT["out/usd (24 tiles)<br/>out/usd_full (whole city)"]
+  OUT --> REND["Omniverse renderer"]
 ```
 
-**Near tiles** are the base unit. There are 3,532 of them at 512 m, holding 1,085,937 buildings across the five
-boroughs. A tile is a single binary file with a `CTL1` header and typed-array sections: building footprint rings,
-44-byte building records, road records, a road-graph node list, furniture records, a terrain grid and ground polygons
-by surface type. It does not contain a mesh. A building record carries a footprint index, heights, floors, style,
-palette, roof kind and window parameters; the renderer's facade generator turns those into walls and windows. A road
-record carries the centreline, width, lane count, direction, speed, class and level; the core turns those into the lane
-graph the traffic model follows.
+The compiler runs once per data release, not at simulation time. A run needs no network: the same tiles plus a seed
+and a sequence of API calls give the same simulation ([The simulation core](/explanation/simulation-core#reproducing-a-run)).
 
-**Far tiles** are 261 files at 2,048 m. They hold quantised building shells and a coarse terrain grid. They are not a
-second simulation. They exist so a renderer can draw the skyline and the ground beyond the streamed near city without
-loading full-detail geometry.
+## Frames
 
-![The five boroughs shaded by building height, with the near and far rings](/img/exA/coverage.jpg)
+| Where | x | y | z | Units |
+|---|---|---|---|---|
+| Tiles, the core, the USD export, `render.state` | east | up | south | metres from the anchor 40.7831 N, 73.9712 W (`LAT0`, `LON0` in `sim/shared/geo.js`) |
+| `spatialtwin` API | east | north | up | metres from the same anchor |
 
-*The original project's coverage figure: every building of the five boroughs shaded by height on its street network,
-with the full-detail area around W 125th St and Lenox Ave in yellow and the far-field skyline in blue. Notice the scale
-of the near city — 3,532 tiles of 512 m and 1,085,937 buildings — and that the yellow block is a small neighbourhood,
-not the whole map. Composed by `tools/figures/compose.mjs`; source `docs-vitepress/assets/figures/coverage.jpg`.*
+The API converts at the boundary (`fromThree` / `toThree` in `sim/api/bridge.js`). Latitude and longitude appear only
+in `world.get_map().geolocation_to_location(...)` and its inverse. North is negative z in the tile frame. The USD
+stages use the tile frame with Y up and 1 metre per unit; a tile prim is a translate plus its payload, and the layer
+inside holds tile-local coordinates.
 
-**Cells** are 128 m packages of static city, baked from the running page's generated detail. A 512 m tile contains
-exactly 4 x 4 cells, so the fine grid nests cleanly inside the simulation's grid. A cell package is glTF with merged
-meshes and instanced prototypes, plus a sidecar describing buildings, ground, roads, nodes, signals and materials. The
-cell is the shared unit for the renderers that consume packages, because it is geometry rather than a tile record. The
-Omniverse client is the exception: it uses 512 m tiles of a USD export instead, because that export path uses tiles and
-the cell cache is not on its machine. By default it opens a static 24-tile block; its opt-in `--stream` mode loads the
-tiles of the whole-city export around the cameras ([How the whole city loads in Omniverse](/explanation/omniverse-streaming)).
+## Near tiles
 
-**LOD chunks** are the persistent skyline: chunks at levels 4 to 6, with level 6 always resident and every landmark
-always resident. A chunk is replaced by its four children only when the children are resident and the chunk's
-screen-space error exceeds the tier's threshold. This is what lets a cinematic camera see kilometres of city while the
-near grid supplies the street it is actually on.
+A near tile is one file `data/tiles/t_<tx>_<tz>.bin`, a square of 512 m. `data/tiles/manifest.json` lists all 3,532 with
+their building, road and furniture counts; they hold 1,085,937 buildings in total.
 
-**Landmarks** are separate packages, because their geometry is authored rather than generated from records. The
-registry is the authority on which landmarks are packaged and which are already drawn in full by a module.
+File layout: magic `CTL1` (`0x43544c31`, little-endian), the length of a JSON header, the header, then typed arrays.
+`parseTile` in `sim/world/tiledata.js` reads it. The header holds `origin` (the tile's corner in metres), `nodes` (the
+road-graph junctions, each with a `signal` flag) and `sections`, the table of arrays. The tile `2_-6` (1.5 MB) has
+these sections:
 
-![The 5 by 5 ring of 512 m tiles around W 120th St and Amsterdam Ave](/diagrams/exA-tile-block.svg)
+| Section | Content | Used by |
+|---|---|---|
+| `bldg`, `bldgXZ`, `bholes` | one 44-byte record per building (first-vertex index, ring length, base height, height, floors, style, colour, roof kind, window width, storefront height, frontage); footprint rings; light-court rings | core (colliders), `tile_to_usd.py` (walls, windows, roofs) |
+| `roads`, `roadVerts` | one 24-byte record per road segment (first vertex, vertex count, class, one-way flag, width, lane count, parking lanes, level, speed, name index, segment id) pointing into the centreline vertices in `roadVerts` | core (lane graph, sidewalk graph), `tile_to_usd.py` |
+| `furn` | 20-byte records: kind, three parameter bytes, x, y, z, rotation. Kinds: trees, lamps, hydrants, signal masts (5), pedestrian signal heads (6), signs, benches ... (`FURN` in `sim/shared/geo.js`) | `furniture_to_usd.py`, `trees_to_usd.py` |
+| `terrain` | 129 x 129 height grid | core (ground height), `tile_to_usd.py` |
+| `asphalt`, `sidewalk`, `curb`, `grass`, `path`, `brick`, `gutter`, `busred`, ... | triangle lists of ground surfaces by kind | core (surface kind under a point), `tile_to_usd.py` |
+| `paintW`, `paintY`, `paintG`, `warn`, `warnIron` | triangle lists of road paint and warning strips | `tile_to_usd.py` |
 
-*The static 24-tile block, the default Omniverse scene. The 5 × 5 radius-2 ring has 25 positions, but tile `0_-8` is not in
-the compiled city, leaving 24. The red dot is W 120th St and Amsterdam Ave at (1024.2, −2939.6) m, 0.2 m inside tile
-`2_-6`'s west edge. Notice the nesting: 128 m cells, 4 × 4 inside each 512 m tile, and the far skyline as 2,048 m
-tiles within 8 km rather than a second simulation.*
+A tile holds no facade meshes. Walls, windows, roofs and storefronts are built from the `bldg` records by
+`tools/usd/tile_to_usd.py` (with textures from `tools/usd/usd_tex.py`).
 
-![Omniverse aerial frame over the junction at the centre of the block](/img/exA/omni-aerial-rgb-6.jpg)
+## Far tiles
 
-*Our Omniverse client, showcase run 2026-12-05, view 6: 55 m above a corner, looking down on the junction and four
-blocks of roofs; frame 106 at 5.3 s. Notice the four-way crossing, the painted turn lanes and the traffic between the
-blocks. The run loads the static 24-tile USD block described above; this frame is one camera inside that block, not a
-map of all 24 tiles.*
+`data/tiles/far_<fx>_<fz>.bin` (261 files, 2,048 m each) hold a triangle list of simplified building walls and roofs with
+a colour per vertex, and a 33 x 33 ground-height grid (64 m cells). They have no roads and no per-building data.
+`tools/usd/far_to_usd.py` converts them; the renderer draws them beyond the near tiles, within 8 km of a camera in stream
+mode ([How the whole city loads in Omniverse](/explanation/omniverse-streaming)).
 
-## Why tiles and cells both exist
+![Every building of the five boroughs shaded by height, with the full-detail area around W 125th St and Lenox Ave in yellow](/img/exA/coverage.jpg)
 
-It is tempting to ask why the compiler does not emit one representation and be done. The answer is that the consumers
-need different things.
+*Coverage of the compiled city (`docs-vitepress/assets/figures/coverage.jpg`): buildings of the five boroughs shaded by
+height; yellow is the full-detail block around W 125th St and Lenox Ave, blue the far-tile skyline.*
 
-The simulation needs *records*: a road graph, surface kinds, heights, building footprints as colliders. It does not need
-a mesh, and giving it one would make the core heavier without making the simulation better. A tile is already the
-right size for the streamer: 512 m is large enough that a ring of tiles covers a neighbourhood, and small enough that
-loading one is a bounded operation.
+## What each program reads
 
-A renderer needs *drawable content*: merged geometry, material keys, instance prototypes, labels. The simulation
-generates that content at run time from the tile records, with facade shaders, window kits and dressed buildings. A USD
-renderer cannot run those JavaScript generators, so the OpenUSD export writes the content it can represent into
-portable layers. The earlier cell bake for the removed Unreal client was the same idea in another format; the cell
-package spec stays in the repository as reference. The cell is therefore not a second source of truth; it is a
-snapshot of the generated static detail, with a sidecar for the simulation-facing facts.
+| Program | Reads | Builds from it |
+|---|---|---|
+| Core, `core/world/streamer.mjs` and `simTile.mjs` | near tiles within 1,000 m of the spectator (unloaded past 1,320 m), measured to the tile centre plus a 0.7-tile margin | lane graph for traffic, sidewalk graph for walkers, ground surface kind and height, building footprints as obstacles |
+| Core, `core/api/buildings.mjs` | `data/data/buildings_meta/<tile>.json`, read when a query first reaches that tile | name, use, PLUTO class, BIN, BBL, address, year, floors, height of each building (`map.get_buildings`) |
+| `tools/usd/*.py` | near and far tiles | `.usd` layers per tile, labelled by semantic class ([USD scene layout](/reference/usd-scene-layout)) |
+| Omniverse renderer | the USD export only | the frames; it never reads `data/tiles/` |
 
-The 128 m size follows from that packaging role and from the 4 x 4 relationship with a tile. The repository states the
-size; it does not record a separate derivation. What matters is the nesting: a renderer's loaded grid, the cell index
-and the LOD tree all speak in 128 m units, while the compiler, the streamer and the map queries speak in 512 m tiles.
+`tools/metadata/build_building_meta.py` produces the metadata shards. A tile record carries no building identity, so
+the script matches each compiled footprint in space against the NYC building footprint layer (name, BIN, BBL, year)
+and joins the footprint's lot to MapPLUTO (class, land use, address). A building that came from OpenStreetMap gap-fill
+takes the PLUTO lot that contains it, without BIN.
 
-The cell cache is content-addressed. The key is a hash of the schema, the cell key, the source tree, the baker's
-options and the tile files the cell reads. A cell whose inputs are unchanged is not baked again; a changed cell is
-written beside the old one rather than overwriting it. That makes a bake repeatable and makes a stale package
-detectable. The cache is also region-scoped: cells are baked for a region or a shot's load-set grid, not for every
-square of the five boroughs. A grid cell that has not been baked is covered by the LOD chunks and appears as
-`cells_missing` in a load set.
+## The 24-tile block and the whole city
 
-## Compiled versus generated
+| Export | Folder | Tiles | Opened by |
+|---|---|---|---|
+| Harlem block | `out/usd/` | 24 near tiles (a 5 x 5 ring of 512 m around W 120th St and Amsterdam Ave; tile `0_-8` is not in the compiled city), plus the far ring | `run_omniverse.py` (default) |
+| Whole city | `out/usd_full/` | 3,532 near tiles, 261 far tiles, 149 district stages | `run_omniverse.py --stream` |
 
-The most important distinction in the world model is between what the compiler knows and what a renderer invents.
+Tile keys are `<tx>_<tz>`; north is negative z, so row `-8` is the northernmost. The block is the 5 × 5 ring of 512 m
+tiles (2.56 km across) around the junction, minus `0_-8`, which is not in the compiled city:
 
-The compiler knows the footprint, the base height, the roof height, the floor count, the style, the palette, the roof
-kind and the window width. It does not know the final facade geometry, the punched walls, the sills, the cornices, the
-storefront glazing, the doors or the parapets. The simulation generates those from the records. The OpenUSD export
-captures as much of them as its materials represent. The same split applies to roads, furniture, trees and ground: positions and
-types are compiled; geometry, materials and shading are generated.
+| z \ x | 0 | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| -8 | absent | `1_-8` | `2_-8` | `3_-8` | `4_-8` |
+| -7 | `0_-7` | `1_-7` | `2_-7` | `3_-7` | `4_-7` |
+| -6 | `0_-6` | `1_-6` | **`2_-6`** | `3_-6` | `4_-6` |
+| -5 | `0_-5` | `1_-5` | `2_-5` | `3_-5` | `4_-5` |
+| -4 | `0_-4` | `1_-4` | `2_-4` | `3_-4` | `4_-4` |
 
-This is why a change to a generated look is not automatically visible in the OpenUSD export or in Omniverse. The change
-must reach the export, or be ported to that renderer's material family. A change to a compiled record reaches every renderer at the
-next bake or render. The boundary is not arbitrary: it follows what can be traced to a public record and what is a
-rendering decision.
+W 120th St and Amsterdam Ave is at (1024.2, -2939.6) m, 0.2 m inside tile `2_-6`. Beyond the block the stage shows far
+tiles (2,048 m each, 261 in the whole city) within 8 km: simplified shells and a coarse ground grid, not simulated.
 
-The cell bake is also easy to confuse with the take harvest. The bake is part of the city: it produces static packages
-that the package-based renderers read. The harvest captures one recorded camera path's geometry, materials, lights and
-actors for OpenUSD and offline rendering. A harvest is one recording, not a new city.
+![A frame from the Omniverse renderer, 55 m above a corner in the block](/img/exA/omni-aerial-rgb-6.jpg)
 
-## Why the build graph exists
+*Omniverse capture, 55 m above a corner in the block (`valdrada_omni/showcase.py`, view 6): the junction, its turn
+lanes and four blocks of roofs.*
 
-A five-borough compile and a cell bake are expensive. The build graph in `tools/valdrada.mjs` wraps each lane's own tool,
-hashes the step's inputs and records the outputs. A step is skipped when the manifest holds the same input hash, the
-previous run succeeded and every recorded output still matches its hash. The result is that an unchanged step costs a
-hash check, while a changed tile or a changed baker option invalidates exactly the work that depends on it.
+## What the compiler knows and what the exporter builds
 
-This is a maintainability decision as much as a performance one. The city has many derived representations; without a
-content-addressed build graph, every change would force a full rebuild or, worse, leave a renderer drawing a mix of old
-and new content. The graph makes the dependency explicit and lets a developer trust that a skipped step really is
-unchanged.
+The compiler writes facts that trace to a record: footprint, base and roof height, floor count, style, palette, roof kind,
+window width, road centrelines and widths, furniture positions and kinds, ground polygons. It does not write the shape of a
+cornice, a sill, a storefront or a parapet. `tile_to_usd.py` and `furniture_to_usd.py` build those from the records, so a
+change to a record reaches the next USD export, and a change to how a facade looks is a change to the exporter.
 
-## Licences are part of the design
+## Licences
 
-The compiled city is a derived database, and its licences constrain what can be shipped and what can be rendered.
+The code is MIT. The compiled tiles contain OpenStreetMap-derived data and are released under ODbL 1.0; a redistributed
+copy keeps the attribution. The CARLA-converted pedestrian bodies carry Epic MetaHuman terms that forbid building
+datasets from them, so the public USD sets leave them out and the Omniverse renderer draws Rocketbox bodies (MIT). The
+terms are in [Licensing and data](/reference/licensing-and-data).
 
-The code is MIT, but the compiled city contains OpenStreetMap-derived data and is released under ODbL 1.0. A
-redistribution or derived database must carry the OpenStreetMap attribution and remain under the ODbL. Rendered images
-and labels are Produced Works: they can be licensed as the producer chooses, with the attribution, and where vehicles
-or pedestrians appear they also credit CARLA Simulator under CC BY 4.0.
+## Known gaps
 
-The walker bank adds a harder constraint. The photoreal pedestrian bodies are converted from CARLA and contain
-MetaHuman-derived components. Epic's terms do not allow those assets to build or enhance a database or to train or test
-AI, which covers the simulator's main dataset use. The Omniverse client therefore draws the Rocketbox set, which is
-MIT, and the core can run with procedural walkers. The CARLA-derived bodies are never used for datasets. That is a
-licensing constraint expressed as an engineering rule, not a rendering preference.
+- Records are incomplete. Some footprints come from OpenStreetMap gap-fill, some heights are inferred, and some areas
+  (Columbia campus, Central Park, Times Square plaza and others) are patched with hand-written overrides in `sim/city/`.
+- Far tiles carry no roads, so the simulation never uses them.
+- The core builds its lane graph from the tile every time it loads one; nothing precomputes it.
 
-The exact terms and the attribution requirements are in [Licensing and data](/reference/licensing-and-data). The
-licence table is the authority; this page only explains why the walker substitution exists at all.
-
-## Limits of the model
-
-The cell format is v0, and the specification is explicit about what is declared but not filled. The walker and lane
-graphs, colliders and spawns in the sidecar are placeholders; the core still derives its simulation view from the
-tiles. The cell cache path is a development-machine convention, not a repository path. A fresh checkout may have no
-baked cells, in which case a cell-based renderer sees `cells_missing` and the LOD chunks have to cover the difference.
-
-::: warning
-The sidecar is not yet the core's input. Fields such as `nav.lanes`, `nav.sidewalks`, `nav.crossings`, `colliders` and
-`spawns` are declared in the v0 contract but not populated, and `core/world/simTile.mjs` reads the tiles. The sidecar is
-not yet a complete simulation description; that migration has not happened.
-:::
-
-The compiled city is also deliberately uneven. Records are incomplete, some footprints are gap-filled, some heights
-are inferred, and the detailed areas are authored rather than compiled. The model is a useful approximation of New
-York, not a survey. Its value is that the approximation is explicit, versioned and shared by every renderer.
-
-## Where this leaves the simulation
-
-The world model answers "what exists and where". The next question is "what moves, and who decides". That is the
-simulation core: a headless process that owns the clock and the actor table and never draws.
-
-The next page, [The simulation core](/explanation/simulation-core), is that headless process;
-[The USD scene layout](/reference/usd-scene-layout) gives the exported package layout rather than the reasoning.
+[The simulation core](/explanation/simulation-core) describes the program that reads these files;
+[The USD scene layout](/reference/usd-scene-layout) lists the exported files.

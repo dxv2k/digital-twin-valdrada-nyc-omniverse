@@ -5,256 +5,181 @@ kind: feature
 
 # Synchronous mode and ticks
 
-Synchronous mode is the clock of a scripted run. The world advances only when the client calls `World.tick()`, by a
-fixed `fixed_delta_seconds` (0.05 s by default), and the tick does not return until every sensor that is due has
-produced its data for that step. `World.last_tick` keeps the whole answer, including where the time went. Asynchronous
-mode is the alternative: the core free-runs on wall time while the client does something else. Both live in
-`WorldSettings`, `World.apply_settings()` and `World.tick()`; the core owns the clock, so every renderer follows the
-same tick numbering.
+In synchronous mode (the default) the world does not move until your script calls `World.tick()`. One tick advances the
+simulation by `fixed_delta_seconds` (0.05 s by default), asks the renderer for every camera that is due, and returns
+after those frames have reached your callbacks; `World.last_tick` keeps the reply, including where the milliseconds
+went. In asynchronous mode the core steps on real elapsed time and `tick()` is refused.
 
-![Tick cost of 24 synchronous ticks on the headless core](/img/feat/synchronous-mode-and-ticks-core.png)
+```mermaid
+sequenceDiagram
+  participant P as Python script
+  participant C as core
+  participant R as renderer
+  P->>C: world.tick
+  Note over C: pick the sensors due at simTime + dt
+  C->>C: step dt: load tiles, traffic, pedestrians, follow camera, attached cameras
+  C->>R: render.state (frame N-1, poses after the step)
+  Note over C: frame = N, simTime += dt
+  C->>R: render.capture (frame N), one per camera group
+  R-->>C: render.result (planes)
+  C-->>P: sensor events (frame N) to the callbacks
+  C-->>P: reply {frame N, timestamp, timing}
+```
 
-*Produced by a probe (`timing.py`) against `tools/core/serve.mjs --port 2130 --seed 1`, day, with no renderer
-attached: 24 ticks at `dt = 0.05`, bars are `step_ms` from `World.last_tick["timing"]`. The steady state is mostly 6–11 ms
-(median 9.0 ms, p95 12.2 ms). The 1,077.9 ms bar at frame 19 is a one-off during the first simulated second, while the
-boot work is still settling; the simulation time still advanced exactly 0.05 s. The flat, cheap ticks are the point: with no sensor attached a
-tick is simulation work only.*
+## Calls and settings
 
-## General features
+| Call | What it does |
+|---|---|
+| `WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05)` | two fields; 0.05 s is 20 ticks per simulated second. The constructor does not validate |
+| `World.get_settings()` | the two values in force |
+| `World.apply_settings(settings)` | sends both fields, returns the frame at which they took effect. The server clamps the step to 0.001–0.5 s. Switching synchronous mode off starts the asynchronous loop and switching it on stops it. The wire method also accepts `idle_nap_ms`; `WorldSettings` does not |
+| `World.tick(seconds=None, raise_on_sensor_error=False)` | synchronous mode only (`not_synchronous` otherwise). Returns the new frame number. `seconds` is the timeout of this call, not a step size; the default is the client's timeout (120 s) |
+| `World.last_tick` | the last reply, `{frame, timestamp, timing}`; kept even when `tick()` raised |
+| `World.wait_until_loaded(timeout=180.0)` | runs `dt = 0` frames until everything around the spectator is loaded; simulation time and the frame counter do not move |
 
-**`WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05)`**
-Two fields and one default: synchronous mode is on, and one tick is 0.05 s of simulated time (20 ticks per simulated
-second). The constructor does not validate; `apply_settings` is where the server clamps the step to 0.001–0.5 s.
+`timestamp` is simulated seconds. `timing` is `{step_ms, sensors: [...], total_ms}`:
 
-**`World.apply_settings(settings)`**
-Sends both fields and returns the frame at which they took effect. Switching `synchronous_mode` off starts the
-asynchronous pump; switching it on stops the pump. Each field is applied even if the other is unchanged. The wire
-method also accepts `idle_nap_ms`; `WorldSettings` does not expose it.
+| Field | Meaning |
+|---|---|
+| `step_ms` | the core's step, from the start of the tick to the end of the simulation step (includes tile loading) |
+| `sensors[i]` for a served group | `sensors` (ids), `switch`, `render_ms` (the whole capture round trip), `renderer` (the renderer's own breakdown, for Omniverse `step_ms`, `read_ms`, `convert_ms`, `depth_ms`, `semantic_ms`, `instance_ms`, `ground_ms`, `subframes`), `total_ms` |
+| `sensors[i]` for a failed group | `sensors`, `type_id`, `error`, `outputs`, `available`, `message` |
+| `total_ms` | the whole tick |
 
-**`World.tick(seconds=None, raise_on_sensor_error=False)`**
-Requires synchronous mode, advances one fixed step, waits for every listening sensor that is due, and returns the new
-frame number. `seconds` is the answer timeout for this call only; it is not the step size. The default timeout is the
-client's `timeout` (120 s), not the server's capture timeout.
+## Order inside a tick
 
-**`World.last_tick`**
-The complete answer of the most recent `tick()`: `{frame, timestamp, timing}`. `timestamp` is simulated seconds
-(`frame × fixed_delta_seconds` in a fresh run). `timing` is `{step_ms, sensors: [...], total_ms}`; a sensor group
-adds `total_ms` and, on a renderer client, `render_ms` and `renderer`, and a failed group adds `error`, `outputs`, `available` and `message` instead. The answer survives the exception, so a failed tick can still be diagnosed.
+`tick()` in `sim/api/bridge.js` and `step()` in `core/sim/world.mjs`:
 
-**`fixed_delta_seconds`**
-The simulated step per tick, and therefore the sensor cadence base. Clamped to 0.001–0.5 s. A `sensor_tick` of 0.5 s
-captures every tenth step at 0.05 s. Changing the step changes how much simulated time a tick buys; it does not
-change wall-clock latency.
+1. Refuse with `not_synchronous` if the world is asynchronous.
+2. `dt` = the wire's `dt` if sent (the Python wrapper never sends it), else `fixed_delta_seconds`.
+3. Update the view and list the sensors due at `simTime + dt`: a sensor is due when `t − lastT ≥ sensor_tick`.
+4. Run one core step: clock, manual vehicle control, spectator position, tiles around the spectator (awaited, so the
+   step never runs on a half-loaded area), traffic, pedestrians, manual walker placement, the follow camera,
+   attached cameras, the take sample, then `render.state` to every renderer.
+5. Increment `frame` and `simTime += dt`.
+6. For each group of due cameras (same parent, offset, `fov` and size) send `render.capture` and wait for
+   `render.result`; the group of the primary camera goes first. Deliver the sensor events.
+7. Reply with `{frame, timestamp, timing}`.
 
-**`synchronous_mode`**
-On: the world does not move between ticks. Idle frames (`wait_until_loaded`, the core's `--idle-fps`) have `dt = 0`:
-they stream and dress the city without advancing simulation time. Off: the core pumps frames from real elapsed time,
-capped at 0.1 s per frame, and a client cannot ask for a tick (`not_synchronous`).
-
-**Sensor cadence (`sensor_tick`)**
-A camera attribute, in simulated seconds; 0 means every tick. A sensor is due at `simTime + dt` when
-`t - lastT >= sensor_tick`. In asynchronous mode a failed capture waits out its `sensor_tick` (or 1 s when it fires
-every frame) before retrying; in synchronous mode the failure is reported in the tick and the next tick tries again.
-
-**`raise_on_sensor_error`**
-Default `False`: `World.tick` raises only `needs_renderer`, a deterministic capability gap. Transient capture
-failures (`renderer_timeout`, `renderer_gone`, `renderer_exiting`, `internal`) stay in `last_tick["timing"]["sensors"]`
-and log one throttled core warning. `True` raises for every capture failure of this client's listening sensors.
-Sensors that *were* served have delivered their frames before the exception is raised.
-
-**Frame numbering**
-`tick()` increments the frame after the step, then runs due sensors, then returns. The render state sent during the
-step is labelled `N − 1` because it leaves before the increment, but its poses are the step's post-step poses. The
-capture request and the tick answer are labelled `N`. Subtract one from a correct capture and every pose is
-mislabelled; do not do it.
-
-**Timeouts**
-`world.tick(seconds=...)` bounds the wait for the answer. Independently, the core waits up to 180 s for one
-`render.result` (`VALDRADA_CAPTURE_TIMEOUT_MS`; a path-traced capture adds `spp × 1000` ms). The Python client's
-default call timeout is 120 s, so a heavy capture should get an explicit `set_timeout()` or `tick(seconds=...)`.
-
-**`World.wait_until_loaded(timeout=180.0)`**
-Idle frames (`dt = 0`) until the streamer is idle, the near ring is unchanged, the dresser is empty and every
-attached renderer reports `pending: 0`; returns `{loaded, seconds, tiles, macro}`, or `loaded: false` on timeout. It
-does not advance simulation time, and the API frame counter does not move.
-
-**Determinism boundary**
-Same seed, tiles, `dt` and call sequence give the same simulation state. Spawning consumes the random stream, so a
-different spawn order is a different run. Asynchronous mode is wall-time driven and not reproducible. Renderer RGB
-is only partly reproducible; labels and depth are the stable planes.
-
-## The tick in detail
-
-### The sequence
-
-![One synchronous tick, step by step](/diagrams/feat-synchronous-mode-and-ticks.svg)
-
-*The core does the step, increments the frame and simulation clock, runs the due sensor groups, and only then answers.
-The renderer receives the post-step poses under the previous frame label; its captures are stamped with the new one.
-This is a labelling convention, not a pose lag.*
-
-### What a tick costs
-
-A tick without a renderer is simulation only (the figure above). With a renderer attached the sensor group dominates:
-in the six-view 2026-12-05 showcase on Omniverse Kit at 1280 × 720 the core step stayed at 4.8–19.5 ms while one
-sensor group took 355 ms–5.9 s, and the core's ground fill inside `render_ms` grew with camera height — 4 ms for the
-25 m oblique view, 5.7 s for the 55 m aerial. A high semantic camera can therefore miss a synchronous budget even
-when the simulation step is cheap. The published tick budgets and their conditions are in
-[Measurements](/reference/measurements); [Tick and time](/explanation/tick-and-time) explains the split.
-
-![Capture-tick budget by view](/img/feat/synchronous-mode-and-ticks-capture.png)
-
-*The six views as a bar chart. Look at the core step in single-digit milliseconds against the sensor group's hundreds
-to thousands; the inner dark bar is the core's ground-class fill inside `render_ms`.*
+Frame labels follow from the order: `render.state` leaves in step 4, before the increment, so it carries `N − 1` and
+the timestamp before the step, but its poses are the post-step poses. The capture request, the sensor events and the
+reply carry `N`. Do not subtract one from a capture.
 
 ![One frame returned by a tick](/img/feat/synchronous-mode-and-ticks-frame.jpg)
 
-*A real frame delivered by one tick, from `tools/usd/omniverse/valdrada_omni/tutorial_frame.py` against a core and
-Omniverse client on port 2030. The tick answered only after this RGB image and its semantic plane for the same frame
-were both in hand; it is sensor data, not an editor screenshot.*
+*An RGB frame delivered by one tick (`tools/usd/omniverse/valdrada_omni/tutorial_frame.py`, core and Omniverse renderer on
+port 2030). The tick returned after this image and its semantic plane for the same frame were in hand.*
 
-### Sync versus async
+## Failures during a tick
 
-`apply_settings` switches modes; a `tick()` while asynchronous raises `not_synchronous`. In asynchronous mode the core
-free-runs while the script is busy, and a capture may be dropped if the renderer is late — fine for viewing, not for a
-dataset. In synchronous mode a slow capture lengthens the tick; it does not skip the step. The Python recipe is in
-[How to capture RGB, semantic and depth](/how-to/capture-rgb-semantic-depth).
+| Code | When | Does `tick()` raise? |
+|---|---|---|
+| `needs_renderer` | a renderer is attached but does not serve an output a camera needs, or the renderer detached while a sensor was listening. With no renderer attached, `listen()` itself raises it, so no tick reaches this state | yes, always. Served sensors have already delivered their frames |
+| `renderer_timeout` | no `render.result` within 180 s (`VALDRADA_CAPTURE_TIMEOUT_MS`; a path-traced capture adds `spp × 1000` ms) | only with `raise_on_sensor_error=True` |
+| `renderer_gone`, `renderer_exiting`, `internal` | the renderer disconnected, was shutting down, or failed | only with `raise_on_sensor_error=True` |
 
-Waiting for the city is the `World.wait_until_loaded(timeout=...)` call described above: `dt = 0` frames, so actors do
-not move. Its Python default is 180 s and the wire default 120 s; a `loaded: false` answer means the timeout expired
-while the renderer or the ring was still working.
+The transient failures stay in `last_tick["timing"]["sensors"]` and the core logs one warning per sensor and code every
+5 s. In synchronous mode the next tick tries again. A heavy capture can exceed the client's 120 s call timeout before the
+core's 180 s one: use `client.set_timeout(...)` or `tick(seconds=...)`.
 
-## Other ways to reach it
+## Cost of a tick
 
-### Python API
+![Tick cost of 24 synchronous ticks on the headless core](/img/feat/synchronous-mode-and-ticks-core.png)
+
+*`step_ms` of 24 ticks at `dt = 0.05` on `tools/core/serve.mjs --port 2130 --seed 1`, day, no renderer attached
+(probe script `timing.py`). Steady state 6–11 ms (median 9.0 ms, p95 12.2 ms); one 1,077.9 ms tick at frame 19 while the
+world was still settling. Simulation time advanced exactly 0.05 s on it.*
+
+With a renderer attached, the capture dominates:
+
+![Capture-tick budget by view](/img/feat/synchronous-mode-and-ticks-capture.png)
+
+*Six views on Omniverse Kit at 1280 × 720 (2026-12-05 showcase run): core step 4.8–19.5 ms, one sensor group 355 ms to
+5.9 s. The dark inner bar is the core's ground fill inside `render_ms`; it grew with camera height, from 4 ms at the
+25 m oblique view to 5.7 s at the 55 m aerial view.*
+
+A high semantic camera can therefore exceed any synchronous budget even when the step is cheap. The fill's bench numbers
+are in [Ground classes](/features/ground-classes); published tick budgets are in
+[Measurements](/reference/measurements).
+
+## Synchronous and asynchronous
+
+| | Synchronous | Asynchronous |
+|---|---|---|
+| Who advances time | your `tick()` calls, `fixed_delta_seconds` each | the core, on real elapsed time, at most 0.1 s per frame (16 ms loop) |
+| `tick()` | allowed | `not_synchronous` |
+| Sensor due at | `simTime + dt` | `simTime` |
+| A failed capture | reported in the tick; next tick retries | the sensor waits `max(sensor_tick, 1)` s, then retries; the core logs it |
+| Reproducible | yes (below) | no |
+
+Use asynchronous mode only for watching. Switch with `world.apply_settings(WorldSettings(False, 0.05))`.
+
+`wait_until_loaded` (`bridge.js`, `world.wait_until_loaded`) runs `dt = 0` frames. It returns `loaded: true` after 10
+consecutive frames in which the tile streamer is idle, the number of loaded tiles is unchanged, and every attached
+renderer reports its load set in with `pending: 0`. The reply is `{loaded, seconds, tiles, macro}`; on timeout it is
+`{loaded: false, seconds}`. The Python default timeout is 180 s; a raw wire call defaults to 120 s. Call it before a timed
+loop and after moving the spectator far.
+
+## Reproducing a run
+
+The same seed (`--seed`), tiles, `fixed_delta_seconds` and call sequence give the same simulation state, because the
+random stream is seeded and tiles load inside the step. Spawning draws from the stream, so a different spawn order is a
+different run. Labels and depth are stable between runs; RGB pixels are not, because the renderer's sampling is random.
+
+## Python and wire
 
 ```python
 from spatialtwin import WorldSettings
 
-settings = world.get_settings()               # what is in force
-world.apply_settings(WorldSettings(True, 0.1))# 0.1 s per tick, clamped to 0.001-0.5
-frame = world.tick()                          # one step, waits for due sensors
-timing = world.last_tick["timing"]            # step_ms, sensors[], total_ms
+settings = world.get_settings()
+world.apply_settings(WorldSettings(True, 0.1))   # 0.1 s per tick
+frame = world.tick()                             # one step, waits for due sensors
+timing = world.last_tick["timing"]               # step_ms, sensors[], total_ms
 ```
-
-### Wire protocol
 
 | Method | Params | Returns |
 |---|---|---|
-| `world.get_settings` | none | `{synchronous_mode, fixed_delta_seconds}` |
-| `world.apply_settings` | `synchronous_mode?`, `fixed_delta_seconds?`, `idle_nap_ms?` | settings plus `frame` |
+| `world.get_settings` | none | `{synchronous_mode, fixed_delta_seconds, max_substep, idle_nap_ms}` |
+| `world.apply_settings` | `synchronous_mode?`, `fixed_delta_seconds?`, `idle_nap_ms?` | the settings plus `frame` |
 | `world.tick` | `dt?` | `{frame, timestamp, timing}` |
 | `world.wait_until_loaded` | `timeout?` | `{loaded, seconds, tiles, macro}` |
 
-The wire `world.tick` accepts a per-call `dt`; the Python wrapper does not send it. A client that needs a different
-step from the same core can use the wire field, but the setting is the documented path. See
-[the wire protocol](/reference/wire-protocol).
-
-### Command line and environment
-
-| Entry point | Flag / variable | Effect |
-|---|---|---|
-| Headless core | `--idle-fps N` | frames of `dt = 0` per second between ticks (default 0) |
-| Headless core | `--seed N` | the simulation's random stream (default 1) |
-| Core/renderer | `VALDRADA_CAPTURE_TIMEOUT_MS` | capture wait, default 180000 ms |
-
-There is no `--synchronous` flag: synchronous mode is the default, and it is set per client over the API. See
-[command lines and environment](/reference/cli-and-env).
+Command line: `serve.mjs --idle-fps N` steps `dt = 0` frames N times per second between ticks (they stream tiles, no
+simulation time passes; default 0), `--seed N` seeds the random stream (default 1). There is no `--synchronous` flag; each
+world starts synchronous. See [Command lines and environment](/reference/cli-and-env).
 
 ## Debugging
 
-**A tick is slow and the bar is in `render_ms`.** That is the renderer, not the simulation. Read the group's
-`renderer` block (Omniverse reports `step_ms`, `read_ms`, `convert_ms`, `ground_ms`, `subframes`); for a semantic
-camera, `ground_ms` is the usual culprit. Move the camera closer or lower, or accept the cost.
-
-**A tick is slow and the bar is in `step_ms`.** The step includes streaming, population and actor work. The page's
-core run shows a 1,077.9 ms boot outlier against a 9 ms steady state. Warm the ring with `wait_until_loaded()` before a
-timed loop, and keep the spectator near the capture so new tiles do not load mid-run.
-
-**`needs_renderer` on a tick.** A listening sensor needs an output the chosen renderer does not serve, or no
-renderer is attached. The five API camera outputs (rgb, depth, semantic, instance and labels) are served on the
-Omniverse client since M2. A direct `render.capture` for an output
-outside them (albedo or normal) still fails. The served sensors have already delivered; inspect
-`last_tick["timing"]["sensors"]` for the failing group and its `outputs`.
-
-**`TimeoutError`.** The call, not the simulation, timed out. Raise the client timeout or pass `tick(seconds=...)` for
-one call. If the renderer is genuinely stuck, the core's capture timeout will eventually report `renderer_timeout`.
-
-**`not_synchronous`.** `tick()` was called after `apply_settings(False)`. Switch synchronous mode back on, or use
-`wait_until_loaded()` if you only needed frames.
-
-**A sensor is missing a frame.** Check `sensor_tick`: a 0.5 s camera only captures every tenth 0.05 s tick. In
-asynchronous mode it retries after its interval; in synchronous mode the next tick tries again. Compare
-`data.frame` with the tick's frame before writing anything.
-
-**The frame numbers look one behind.** The render state is labelled `N − 1`; the capture and the tick answer are
-labelled `N`. That is the protocol, not lag. Do not adjust a capture's frame.
-
-**The same script gives a different world.** Check the seed, the tile set and the call order; spawning consumes the
-random stream. Asynchronous mode is not deterministic even with the same seed.
-
-**`wait_until_loaded` returns `false`.** The timeout expired. A renderer may still be compiling, or the ring may be
-loading; raise the timeout for a cold start. Inspect the core log and the renderer's `pending` answer.
-
-## Limits and availability
-
-### What is served
-
-| Capability | Omniverse |
-|---|---|
-| Synchronous ticks, fixed delta | yes |
-| Asynchronous mode | yes |
-| Sensor capture inside the tick | yes (all five cameras, M2) |
-| Per-group timing in `last_tick` | yes |
-| Path-traced capture | no path trace |
-| Tick cost | GPU-dependent; ground fill can dominate |
-
-The clock semantics are shared because the core owns them; the latency and the available outputs are backend
-properties. A tick on a renderer without a served output is still a valid tick for the sensors it could serve.
-
-### Default conditions
-
-| Setting | Default | Notes |
+| Symptom | Cause | What to do |
 |---|---|---|
-| `synchronous_mode` | `True` | the world advances only on `tick()` |
-| `fixed_delta_seconds` | `0.05` | 20 ticks per simulated second |
-| Step clamp | 0.001–0.5 s | applied server-side |
-| Client call timeout | 120 s | `Client(timeout=...)`, `set_timeout()`, `tick(seconds=...)` |
-| Capture timeout | 180 s | `VALDRADA_CAPTURE_TIMEOUT_MS`; path trace adds `spp × 1000` ms |
-| `sensor_tick` | `0.0` | every tick |
-| Async pump | 16 ms, max 0.1 s/frame | wall-clock driven |
-| `wait_until_loaded` timeout | 180 s (Python) / 120 s (wire) | returns `loaded: false` on expiry |
-| Idle frames | off in the core | `--idle-fps 0`; `wait_until_loaded` uses `dt = 0` |
-| `raise_on_sensor_error` | `False` | only `needs_renderer` raises by default |
+| a tick is slow, the time is in `render_ms` | the renderer. Read the group's `renderer` block | for a semantic camera `ground_ms` is the usual cost: lower or move the camera closer, or use `--renderer-ground-labels` |
+| a tick is slow, the time is in `step_ms` | tile loading or population in the step; the first ticks are slowest | `wait_until_loaded()` before a timed loop; keep the spectator near the cameras |
+| `needs_renderer` | the renderer lacks an output the camera needs (or detached while the sensor was listening). With no renderer at all, `listen()` raises it | `last_tick["timing"]["sensors"]` names the group and `outputs`; `get_server_info()["renderer"]` lists what is served |
+| `TimeoutError` in Python | the call timed out, not the simulation | raise `set_timeout()` or pass `tick(seconds=...)` |
+| `not_synchronous` | `tick()` after `apply_settings(False)` | switch back, or use `wait_until_loaded()` |
+| a camera skips ticks | `sensor_tick`: 0.5 s captures every tenth 0.05 s tick | compare `data.frame` with the tick's frame |
+| frame numbers look one behind | `render.state` is labelled `N − 1` | expected; do not adjust |
+| the same script gives another world | different seed, tile set or call order | spawning consumes the random stream |
+| `wait_until_loaded` returns `false` | timeout expired while the renderer or the tile ring was still loading | raise the timeout on a cold start; read the core log |
 
-### Warnings
+## Limits
 
-::: warning A tick is not real time
-A 1 s tick still advances `fixed_delta_seconds` of simulation time. Two runs with the same seed and call sequence are
-deterministic; the wall clock is not an input. Do not use tick duration as a measure of simulated time.
-:::
+| Item | Value |
+|---|---|
+| Step clamp | 0.001–0.5 s (server side) |
+| Python call timeout | 120 s (`Client(timeout=...)`, `set_timeout()`, `tick(seconds=...)`) |
+| Core capture timeout | 180 s, `VALDRADA_CAPTURE_TIMEOUT_MS`; plus `spp × 1000` ms for path tracing |
+| `sensor_tick` | 0 (every tick) |
+| `raise_on_sensor_error` | `False` |
+| Path-traced RGB (`render_mode="pathtrace"`) | the camera attribute is forwarded; the Omniverse capture code supports it; the other planes stay raster |
 
-::: warning Asynchronous mode is not a dataset mode
-The sequence of states depends on the machine. Use it for interactive viewing, never for a reproducible capture.
-:::
+A tick's wall time is not simulated time: a tick that takes 1 s still advances `fixed_delta_seconds`.
 
-::: warning `render_mode` is advertised but not forwarded
-`bridge.js` puts `render_mode` in the camera library, but the API does not copy it onto the spawned sensor (the same
-gap on both renderers). Do not budget a path-traced capture from Python today; see
-[the sensors reference](/reference/python-api/sensors).
-:::
+## Related
 
-::: warning Far semantic cameras can cost seconds
-The core ground fill is inside the capture tick: measured from 72.5 ms at 3 m to 6,043 ms at 25 m and 8,305 ms at
-80 m in the project's measurements. A high, distant semantic camera can miss any synchronous budget.
-:::
-
-## Where to go next
-
-- [Python API: client and world](/reference/python-api/client-and-world) for `WorldSettings`, `tick()` and
-  `last_tick`.
-- [Ticks and time](/explanation/tick-and-time) for the two clocks and the frame-labelling rule.
-- [The render protocol](/reference/render-protocol) for `render.state` and `render.capture` frame numbers.
-- [Errors](/reference/errors) for `needs_renderer`, `not_synchronous` and the transient capture codes.
-- [Diagnostics and timing](/features/diagnostics-and-timing) for the wider timing surface.
-- [How to capture RGB, semantic and depth](/how-to/capture-rgb-semantic-depth) for the loop this page explains.
+- [Python API: client and world](/reference/python-api/client-and-world)
+- [Ticks and time](/explanation/tick-and-time)
+- [Render protocol](/reference/render-protocol): frame numbers in `render.state` and `render.capture`.
+- [Errors](/reference/errors)
+- [Diagnostics and timing](/features/diagnostics-and-timing)
+- [How to capture RGB, semantic and depth](/how-to/capture-rgb-semantic-depth)

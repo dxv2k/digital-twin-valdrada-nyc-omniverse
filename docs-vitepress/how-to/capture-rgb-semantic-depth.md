@@ -5,17 +5,45 @@ kind: how-to
 
 # How to capture RGB, semantic and depth
 
-Goal: one capture at one camera pose, with the beauty frame, the class-id image and metric depth written to disk and
-all three taken from the same simulation step. This rig also runs on the Omniverse client, which serves these three
-outputs today.
+Goal: spawn an `rgb`, a `semantic_segmentation` and a `depth` camera at one pose, call `world.tick()` once, and write
+three images from the same frame to `_out/capture/`. The core asks the renderer for one capture and splits it into the
+three camera events.
 
-![One showcase capture split into RGB, semantic palette and depth; the same intersection and the same frame in all three panels](/img/howto/capture-planes.png)
+```mermaid
+sequenceDiagram
+  participant S as your script
+  participant C as core (node)
+  participant R as renderer (Isaac Sim)
+  S->>C: world.tick()
+  C->>C: step 0.05 s: traffic, walkers, attached cameras
+  C->>R: render.state (pose of every actor)
+  C->>R: render.capture (one pose and fov and size, outputs rgb and semantic and depth)
+  R-->>C: planes rgba8, class_u8, depth_f32
+  C-->>S: one sensor event per camera, all with the same frame
+  C-->>S: tick reply with the frame number
+```
 
-*A real capture from `showcase.py`, view 3 ("25 m oblique"), frame 30, drawn by Omniverse Kit. The three panels are the
-three outputs of one sensor group. Look for the same four crosswalks and the same white box truck in each: that is what
-"registered" means. The depth panel uses bright = near, so the right-hand building wall is the brightest surface.*
+![One capture split into RGB, semantic palette and depth: the same intersection and the same white box truck in all three panels](/img/howto/capture-planes.png)
 
-## 1. Connect and load the area
+*`showcase.py`, view 3 ("25 m oblique"), frame 30, drawn by Isaac Sim. The three panels are the three outputs of one
+tick. The depth panel is drawn bright = near.*
+
+## Prerequisites
+
+- The core and the Omniverse renderer are running on port 2000: `tools/usd/omniverse/run_omniverse.py` starts both
+  ([Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer)). Without a renderer there are no pixels.
+- `pip install -e PythonAPI` (package `spatialtwin`). `numpy` is needed to save `depth.npy` and `depth.png` (and for
+  every `to_numpy()`); `depth.pfm` and the RGB and semantic PNG files need nothing.
+
+## What each camera delivers
+
+| Blueprint | Python class | Pixel format | Saved as |
+|---|---|---|---|
+| `sensor.camera.rgb` | `Image` | 8-bit RGBA, rows top to bottom, always the core's `--res` (default 1280x720) | PNG without alpha; `alpha=True` keeps it |
+| `sensor.camera.semantic_segmentation` | `SemanticSegmentationImage` | one `uint8` class id per pixel | palette PNG, or grey PNG of the ids with `colorize=False` |
+| `sensor.camera.depth` | `DepthImage` | `float32` metres along the view axis; 1000 m (`depth_max`) is sky | `.npy`, `.pfm` (exact) or `.png` (16-bit millimetres, clipped at 65.535 m) |
+
+## 1. Connect, switch to synchronous mode, load the area
 
 ```python
 import os
@@ -23,23 +51,22 @@ import os
 import spatialtwin
 from spatialtwin import Location, Rotation, Transform
 
-HOST, PORT = "127.0.0.1", 2000
 OUT = "_out/capture"
 
-client = spatialtwin.Client(HOST, PORT)
+client = spatialtwin.Client("127.0.0.1", 2000)
 client.set_timeout(120.0)
 world = client.get_world()
 original = world.get_settings()
 world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05))
 
 m = world.get_map()
-here = m.geolocation_to_location(40.80955, -73.95905)   # height 0: the junction carries the ground height
+here = m.geolocation_to_location(40.80955, -73.95905)   # W 120th St and Amsterdam Ave, altitude 0
 world.get_spectator().set_transform(Transform(here + Location(0, 0, 30)))
-world.wait_until_loaded()                               # map queries and cameras only see loaded tiles
+world.wait_until_loaded()                               # the core loads the tiles around the spectator
 ```
 
-Synchronous mode makes the world advance only on `world.tick()`, so file writes cannot change the scene between
-captures. For how ticks and sensor delivery interact, see [Ticks and time](/explanation/tick-and-time).
+In synchronous mode the core advances only on `world.tick()` ([Ticks and time](/explanation/tick-and-time)).
+`wait_until_loaded()` returns when the tiles around the spectator are in; map queries and cameras see only loaded tiles.
 
 ## 2. Choose the pose
 
@@ -48,9 +75,9 @@ junction = m.get_junctions(center=here, radius=60)[0]
 pose = Transform(junction.location + Location(-24, -22, 9), Rotation(pitch=-12, yaw=45))
 ```
 
-The junction's location is on the ground (about 3.4 m above the zero that `geolocation_to_location` returns), which
-keeps the camera above the street instead of inside it. For a ground-level shot use
-`m.get_surface(here)["height"]` and add your eye height.
+`junction.location` lies on the ground, so `+ Location(-24, -22, 9)` puts the camera 9 m above the street.
+`geolocation_to_location` returns altitude 0, not the ground height: for a ground-level shot use
+`m.get_surface(here)["height"]` plus your eye height.
 
 ## 3. Spawn the three cameras at that pose
 
@@ -66,20 +93,16 @@ for kind in ("rgb", "semantic_segmentation", "depth"):
     cameras.append(cam)
 ```
 
-All three share the parent (none), the transform, the field of view and the image size, so the server renders one
-capture and derives the three planes from it. RGB ignores `image_size_x`/`image_size_y` and always renders at the
-server's `--res`.
+The core groups listening cameras by parent, transform, `fov` and image size (`runSensors` in `sim/api/bridge.js`). All
+cameras of one group get one `render.capture`, so these three cost one render. A camera with another pose, `fov` or
+`image_size_x`/`image_size_y` is a separate group and a separate render. The `rgb` camera ignores `image_size_x` and
+`image_size_y`; the other cameras default to the same size.
 
-![The capture rig: one pose and field of view feed rgb, semantic_segmentation and depth cameras, one world tick produces one capture, and four files are written with one frame number](/diagrams/howto-capture-rig.svg)
-
-*The contract is the pose, the field of view and the size. What to check in your own script: the three `.frame` values
-agree, and the two label planes are written as ids, not only as the palette image.*
-
-## 4. Step once the rig has settled, then save
+## 4. Tick, check the frames, save
 
 ```python
 try:
-    for _ in range(20):                         # let lighting and the image history settle
+    for _ in range(20):                         # skip the first captures: warm-up, exposure still settling
         frame = world.tick()
 
     rgb, sem, depth = (latest[k] for k in ("rgb", "semantic_segmentation", "depth"))
@@ -98,55 +121,44 @@ finally:
     client.close()
 ```
 
-Run it with `python capture.py` while the server is up. It prints the frame number and the server resolution, and
-writes:
+`world.tick()` returns after every listening camera has delivered, so `latest` holds the current frame's data when it
+returns. Steps 1 to 3 print nothing. Run `python capture.py`. Expected output: one line, `frame <n> 1280 x 720`, and these files:
 
-```text
-_out/capture/
-  rgb.png           8-bit RGB
-  semantic.png      class colours (readable, not the identity)
-  semantic_ids.png  8-bit grey: the class id
-  depth.npy         float32 metres along the view axis
-```
+| File | Content |
+|---|---|
+| `_out/capture/rgb.png` | 8-bit RGB |
+| `_out/capture/semantic.png` | class colours, for looking at |
+| `_out/capture/semantic_ids.png` | 8-bit grey, the pixel value is the class id (train on this one) |
+| `_out/capture/depth.npy` | `float32` metres, shape (720, 1280) |
 
-![A grayscale depth plane of the same intersection: the near building wall and foreground road are bright, the far end of the street is dark](/img/howto/capture-depth.jpg)
+![The depth plane of the same intersection: the near building wall and foreground road are bright, the far end of the street is dark](/img/howto/capture-depth.jpg)
 
-*The depth plane alone, from the same showcase capture. Bright means near. Look at the smooth gradient on the road and
-the bright wall on the right; the far end of the avenue fades to black. This is a preview of `depth.png`; the metric
-values are in `depth.npy` (float32 metres).*
+*The depth plane of the same capture as an image, bright = near. The metric values are in `depth.npy`.*
 
-![The original project's guide image: a two by two grid of RGB, semantic, instance and depth outputs from a city scene](/img/howto/capture-sensors-original.jpg)
+The depth plane may lag by one capture: the Omniverse depth annotator returned the previous capture's depth in an
+earlier rig while RGB and semantic were current ([Ground truth](/explanation/ground-truth)). Whether this affects the
+API's depth plane was not tested, so this page makes no claim either way. The frame numbers on the three events match
+regardless.
 
-*The original project's output family (`docs-vitepress/assets/guide/sensors.jpg`), not this run. Top-left is RGB, top-right
-semantic classes, bottom-left instance colours and bottom-right depth. Use it to see what the fourth camera,
-`instance_segmentation`, adds; the panels are illustrative and may not all be one frame, so do not use them to check
-registration.*
+## When it fails
 
-A label rig costs more than a bare step because of the label and depth passes. If `world.tick()` times out, raise
-`client.set_timeout()`.
+| Symptom | Cause | Fix |
+|---|---|---|
+| `cam.listen()` raises `needs_renderer` | no renderer is attached to the core (`tools/core/serve.mjs` alone draws nothing) | start `run_omniverse.py`, or `run_omniverse.py --attach` against a running core |
+| `world.tick()` raises `needs_renderer` | a renderer is attached but does not serve one of the outputs; the exception names the sensor and the missing output | attach a renderer that serves `rgb`, `semantic` and `depth` (the Omniverse renderer serves all five outputs) |
+| `world.tick()` times out | the capture passes take longer than the client timeout | `client.set_timeout(300.0)` |
+| Every pixel of `semantic_ids.png` is 0 | the capture is empty | [How to fix empty semantic captures](/how-to/fix-empty-semantic-captures) |
+| `ImportError: ... needs numpy` | `depth.npy` and `depth.png` need numpy | `pip install numpy`, or save `depth.pfm` |
+| Transient capture errors (`renderer_timeout`, `renderer_gone`) | not raised by default; they are in `world.last_tick["timing"]["sensors"]` | call `world.tick(raise_on_sensor_error=True)` to raise them |
 
-The frame stamps agree because the core stamps the result with the capture's frame, but the Omniverse depth annotator
-has been measured to return the previous capture's depth. On a moving rig, read depth one step later or use the
-semantic plane ([Ground truth](/explanation/ground-truth)).
+## Variations
 
-## Adapt it
+| Goal | Change |
+|---|---|
+| Capture less often than you simulate | `bp.set_attribute("sensor_tick", 1.0)` captures once per simulated second while the world steps at 0.05 s |
+| Different size for the label cameras | set `image_size_x` and `image_size_y` on the semantic and depth blueprints; the camera then forms its own group and is rendered separately |
+| Add instance segmentation | add `instance_segmentation` to the tuple; it joins the same group and adds the instance pass ([How to decode segmentation planes](/how-to/decode-segmentation)) |
+| Boxes without an image | `sensor.camera.bounding_boxes` ([How to get bounding boxes](/how-to/get-bounding-boxes)) |
+| Depth as a PNG | `depth.save_to_disk("depth.png")` writes 16-bit millimetres and clips at 65.535 m; keep `.npy` or `.pfm` when the far field matters |
 
-- **Capture less often than you simulate.** Set `bp.set_attribute("sensor_tick", 1.0)` to capture once per simulated
-  second while the traffic keeps stepping at 0.05 s.
-- **Different sizes for the label cameras.** Set `image_size_x` and `image_size_y` on the semantic and depth
-  blueprints. All cameras in one pose group must use the same size to keep one capture.
-- **Add instance segmentation.** Append `instance_segmentation` to the tuple; it costs no extra capture at the same
-  pose, but adds instance codes and labels. Decode it with
-  [How to decode segmentation planes](/how-to/decode-segmentation).
-- **Add boxes.** `sensor.camera.bounding_boxes` returns labels without an image; see
-  [How to get bounding boxes](/how-to/get-bounding-boxes).
-- **Depth as an image.** `depth.save_to_disk("depth.png")` writes 16-bit millimetres and saturates at 65.535 m. Keep
-  `.npy` or `.pfm` when the far field matters; `.npy` needs numpy, `.pfm` does not.
-
-The five camera blueprints and every camera attribute are listed in
-[Python API: Sensors](/reference/python-api/sensors).
-
-::: warning No renderer, no pixels
-On the API-only core (`tools/core/serve.mjs`), `camera.listen()` raises `needs_renderer`. That is not retried and not
-a client bug: attach the server's page, Unreal or the Omniverse client, or use the full server.
-:::
+The camera blueprints and attributes are listed in [Python API: Sensors](/reference/python-api/sensors).

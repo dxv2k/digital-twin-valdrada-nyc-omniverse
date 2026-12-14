@@ -5,15 +5,30 @@ kind: how-to
 
 # How to find buildings by name, use and place
 
-Goal: ask the city what its buildings are — every hospital, school or police station, the building nearest a point, the
-building under a pixel of a depth image — and read the same facts back from an exported USD tile.
+Goal: ask the core for buildings (every hospital, school or police station, the building nearest a point, the building
+under a pixel of a depth image) with `World.get_buildings`, `get_building` and `get_building_at`, and read the same
+facts back from an exported USD tile.
 
-Nothing here needs a renderer or a GPU. The answers come from the building sidecar, one shard per compiled tile
-(`data/data/buildings_meta/`), which the core reads a tile at a time, so a bare `node tools/core/serve.mjs` is
-enough. A query reaches the tiles it names (`tile=`, an id), the tiles round its `near` point or `get_building_at`
-location (anywhere in the city; at most 64 tiles per query, so a `radius` of 50 km is a `bad_request`), and otherwise the
-tiles the core has loaded, the near ring round the spectator. The
-sections below use the Harlem block the core starts on. Where the facts come from and how complete they are is on
+```mermaid
+flowchart LR
+  S["data/data/buildings_meta/1_-5.json<br/>one shard per compiled tile"]
+  C["core: map.get_buildings<br/>core/api/buildings.mjs"]
+  P["spatialtwin: World.get_buildings,<br/>get_building, get_building_at"]
+  S -- "shard read the first time a query reaches its tile" --> C
+  P -- "request on port 2000" --> C
+  C -- "rows: id, name, use, class, BIN, BBL, footprint" --> P
+```
+
+Nothing here needs a renderer or a GPU: a bare `node tools/core/serve.mjs` is enough. A query searches these tiles:
+
+| The query names | Tiles searched |
+|---|---|
+| `tile=` or an id | those tiles |
+| `near=` | the tiles within `radius` of the point, anywhere in the city; at most 64 tiles, so `radius=50000` is a `bad_request` |
+| `get_building_at` | the tile that holds the point (it has no `radius`) |
+| nothing of the above | the tiles the core has loaded: the near ring round the spectator |
+
+The sections below use the Harlem block the core starts on. Where the facts come from and how complete they are is on
 [What we know about each building](/data/building-metadata).
 
 ## Before you start
@@ -24,17 +39,18 @@ Start a core and keep it running:
 node tools/core/serve.mjs --port 2000 --host 127.0.0.1 --start-lat 40.80955 --start-lon -73.95905 --seed 1 --idle-fps 0
 ```
 
+The log ends with these lines (the building counts depend on how many shards are installed):
+
 ```text
-[core-api] listening on 127.0.0.1:2392
+[core-api] listening on 127.0.0.1:2000
 [api] Valdrada API 0.1.0 ready (host connected)
-[core-api] building metadata: 1085937 buildings in 3532 tile shards (read on demand)
-[core-api] ready: bridge.js API 0.1.0 on the headless core (seed 1, day, 1280x720)
+[core-api] building metadata: … buildings indexed in … tiles, … shards installed (read on demand)
+[core-api] world ready in … s
 ```
 
-(Captured from a run with `--port 2392`; the Python below was run against that port, with `2000` in the listing.)
-
-`--idle-fps 0` turns off the core's idle frames; building queries are plain requests and work either way. Run the Python below from any directory with the client on the path (`PythonAPI/` of the checkout, or
-the installed `spatialtwin` package). Output is pasted from a run against a core on this checkout.
+`--idle-fps 0` turns off the core's idle frames; building queries are plain requests and work either way. Run the Python
+below from any directory with the client on the path (`PythonAPI/` of the checkout, or the installed `spatialtwin`
+package). The outputs below were pasted from a run against a core on this checkout with the whole-city sidecar installed.
 
 ## 1. Connect and count
 
@@ -57,9 +73,9 @@ Building(0_-7:0 '119 Street Tennis Comfort Station', class=Q1, 345A RIVERSIDE DR
 [('walk-up apartment building', 2319), ('elevator apartment building', 643), ('three-family walk-up', 598)]
 ```
 
-`get_buildings()` with no argument returns every building as a `BuildingList`: a plain `list` of `Building` with
-`filter`, `find` and `count_by` helpers. Each `Building` prints as `id`, then its name or its use, its PLUTO class and
-its address.
+`get_buildings()` with no argument returns every building in the tiles the core has loaded, as a `BuildingList`: a plain
+`list` of `Building` with `filter`, `find` and `count_by` helpers. Each `Building` prints as `id`, then its name or its
+use, its PLUTO class and its address.
 
 ## 2. Find the hospitals, schools and police stations
 
@@ -79,7 +95,7 @@ print(schools.count_by("use"))
 {'parochial school': 6, 'private school': 1, 'public school': 31, 'vacant land (school site)': 1}
 ```
 
-`use` is the plain-words use label that Valdrada derives from the PLUTO building class. It is matched as a **substring**
+`use` is the plain-words use label that Valdrada derives from the PLUTO building class. It is matched as a substring
 of that label, case-insensitively, so `"hospital"` also returns the building whose use is `hospital staff housing`, and
 `"school"` also returns `parochial school`, `private school` and `vacant land (school site)`. Ask for the class instead
 when you want exactly one kind: `bldgclass` is a code prefix (`"I1"` is hospitals, `"Y2"` is police, `"W1"` is public
@@ -130,7 +146,7 @@ address is `1091 AMSTERDAM AVENUE`. A pattern is at most 128 characters.
 
 ## 3. Find the buildings nearest a point
 
-`near` takes a `Location` in the API's ENU metres and returns the buildings whose **footprint** comes within `radius`
+`near` takes a `Location` in the API's ENU metres and returns the buildings whose footprint comes within `radius`
 metres (default 150), nearest first, each with `distance` (0 when the point is inside):
 
 ```python
@@ -161,14 +177,25 @@ Location(x=822.130, y=2511.680, z=3.520) Vector3D(x=26.085, y=33.325, z=20.790)
 ```
 
 `Building.location` is the footprint centroid at the base elevation; `bounding_box` is the axis-aligned box in the same
-frame (centre at mid-height, half sizes in `extent`). Pass `footprint=True` to add the outline: `footprint` is the outer ring and `holes` the courtyards, each a list of
-`Location` (a ring is not closed: the last vertex does not repeat the first).
+frame (centre at mid-height, half sizes in `extent`). Pass `footprint=True` to add the outline: `footprint` is the outer
+ring and `holes` the courtyards, each a list of `Location` (a ring is not closed: the last vertex does not repeat the
+first).
 
 ## 4. Name the building under a pixel
 
 `get_building_at(location)` returns the building whose footprint holds the point's x and y (the smallest one where
-footprints overlap), or `None` for a street, a park, a courtyard or a tile that was never compiled. To name what a pixel of a depth image shows, unproject the pixel to a point
-and ask. The depth plane holds metres along the camera's forward axis, so with a pinhole model the point in the camera's
+footprints overlap), or `None` for a street, a park, a courtyard or a tile that was never compiled. To name what a
+pixel of a depth image shows, follow these steps:
+
+```mermaid
+flowchart LR
+  D["depth plane<br/>depth_image.to_numpy()[v, u], metres"] --> U["unproject: point in the camera frame<br/>(d, -(u-cx)*d/f, -(v-cy)*d/f)"]
+  U --> T["camera.transform_point<br/>(depth_image.transform) = world Location"]
+  T --> B["world.get_building_at(location)"]
+  B --> R["Building or None"]
+```
+
+The depth plane holds metres along the camera's forward axis, so with a pinhole model the point in the camera's
 frame is `(d, -(u - cx) * d / f, -(v - cy) * d / f)`:
 
 ```python
@@ -190,10 +217,20 @@ def unproject(u, v, depth):
     return camera.transform_point(Location(depth, -(u - cx) * depth / f, -(v - cy) * depth / f))
 ```
 
-In a real run `depth` is `depth_image.to_numpy()[v, u]` from a [depth capture](/how-to/capture-rgb-semantic-depth),
-and `camera` is `depth_image.transform`. This page runs against a core without a renderer, so there is no plane to read:
-the next function stands in for it by casting the pixel's ray against the building's own footprint, which is the
-distance a depth plane would hold at a facade pixel.
+With a real capture (a [depth capture](/how-to/capture-rgb-semantic-depth)), `depth` is `depth_image.to_numpy()[v, u]` and
+`camera` is `depth_image.transform`:
+
+```python
+depth = latest["depth"]                                     # a DepthImage, see the capture page
+f, cx, cy = camera_intrinsics(depth.width, depth.height, depth.fov)[0][0], depth.width / 2, depth.height / 2
+d = float(depth.to_numpy()[v, u])                           # metres along the view axis, 1000 for sky
+world_point = depth.transform.transform_point(Location(d, -(u - cx) * d / f, -(v - cy) * d / f))
+print(world.get_building_at(world_point))
+```
+
+This page runs against a core without a renderer, so there is no plane to read: the next function stands in for it by
+casting the pixel's ray against the building's own footprint, which is the distance a depth plane would hold at a facade
+pixel.
 
 ```python
 def stand_in_depth(b, u, v):
@@ -233,7 +270,7 @@ on the wall: Location(x=786.931, y=2410.351, z=12.000) -> Building(1_-5:39 'hosp
 
 A depth plane measures the wall surface, and the surface is the footprint's edge. A point exactly on the edge can fall
 either side of it once the depth has noise, so step a little along the ray before asking. A pixel that shows sky,
-water or open ground, or a building outside the 24 compiled tiles, returns `None`.
+water or open ground, or a building in a tile that is not compiled, returns `None`.
 
 When the ray lands beside a footprint rather than inside it, ask for the nearest footprint instead of the containing
 one:
@@ -271,18 +308,28 @@ get_building_at the courtyard: None
 
 ## 5. Read the same facts from an exported USD tile
 
-[`tools/usd/tile_to_usd.py`](/how-to/export-usd) writes five custom string attributes onto each building from the same
+[`tools/usd/tile_to_usd.py`](/how-to/export-usd) writes five string attributes onto each building from the same
 sidecar: `valdrada:name`, `valdrada:bldgclass`, `valdrada:use`, `valdrada:bin` and `valdrada:bbl`. An empty string means
-the city has no value. They sit on `/Tile/Buildings/B<index:04d>`, the building's wall mesh (its `_Store` mesh when it has
-no wall), and the Python `Building.id` is `<tile>:<index>`, so `1_-5:39` is prim `B0039` in `1_-5.usda`. Roofs are merged
-per membrane into `/Tile/Buildings/Roof_<membrane>` meshes, so a roof carries its building as a per-face integer primvar,
-`primvars:valdrada:buildingId`, holding the building index. Export the tile; the converter needs `usd-core`:
+the city has no value.
+
+```mermaid
+flowchart LR
+  M["data/data/buildings_meta/1_-5.json"] --> E["tools/usd/tile_to_usd.py --tile 1_-5"]
+  M --> Q["core: map.get_buildings"]
+  E --> W["/Tile/Buildings/B0039<br/>valdrada:* attributes"]
+  E --> R["/Tile/Buildings/Roof_pavers<br/>primvars:valdrada:buildingId per face"]
+  Q --> P["Python Building.id = 1_-5:39"]
+```
+
+The attributes sit on `/Tile/Buildings/B<index:04d>`, the building's wall mesh (its `_Store` mesh when it has no wall), and
+the Python `Building.id` is `<tile>:<index>`, so `1_-5:39` is prim `B0039` in `1_-5.usda`. Roofs are merged per membrane
+into `/Tile/Buildings/Roof_<membrane>` meshes, so a roof carries its building as a per-face integer primvar,
+`primvars:valdrada:buildingId`, holding the building index. Export the tile from the repository root; the converter
+needs `usd-core`:
 
 ```bash
-cd /tmp
-REPO=/media/ubuntu_data/self-project/valdrada
-uv run --no-config --no-project --with usd-core --with numpy --with pillow python /tmp/valrun.py "$REPO" \
-    "$REPO/tools/usd/tile_to_usd.py" --tile 1_-5 --out /tmp/usd_meta --textures /tmp/usd_meta/textures
+uv run --with usd-core --with numpy --with pillow python tools/usd/tile_to_usd.py \
+    --tile 1_-5 --out /tmp/usd_meta --textures /tmp/usd_meta/textures
 ```
 
 ```text
@@ -295,11 +342,7 @@ ground      : terrain-grid 129x129
 stage       : /tmp/usd_meta/1_-5.usda (11093571 bytes)
 ```
 
-The export took about five minutes.
-
-(`/tmp/valrun.py` is the launcher from [How to export the city to USD](/how-to/export-usd#start-the-exporters-outside-the-repository-tree);
-from a checkout whose ancestors are healthy, run `uv run ... tools/usd/tile_to_usd.py` from the repository root.) Then
-read the prim, and compare it with the API:
+The export took about five minutes. Read the prim and compare it with the API:
 
 ```python
 from pxr import Usd
@@ -358,43 +401,33 @@ tile exported before the sidecar existed, or with `--building-meta ""`, has no `
 ## When a filter is wrong
 
 The query is strict: an unknown parameter, a wrong type, an empty list or an over-long pattern is a `bad_request` error
-rather than an empty result, and `radius` without `near` fails locally:
+rather than an empty result.
 
-```python
-for bad in (dict(limit=0), dict(use=""), dict(use="x" * 129), dict(limit=True)):
-    try:
-        world.get_buildings(**bad)
-    except spatialtwin.SpatialTwinError as e:
-        print(e.code, "-", e)
-try:
-    world.get_buildings(radius=10)
-except ValueError as e:
-    print("ValueError -", e)
-```
+| Call | Result |
+|---|---|
+| `get_buildings(limit=0)` or `limit=True` | `SpatialTwinError`, code `bad_request`: `limit must be an integer >= 1` |
+| `get_buildings(use="")` | `bad_request`: `use must be a non-empty string` |
+| `get_buildings(use="x" * 129)` | `bad_request`: `use is longer than 128 characters` |
+| `get_buildings(near=p, radius=50000)` | `bad_request`: the query would reach more than 64 tiles |
+| `get_buildings(radius=10)` | `ValueError: radius needs near`, raised in Python before any request |
 
-```text
-bad_request - bad_request: limit must be an integer >= 1
-bad_request - bad_request: use must be a non-empty string
-bad_request - bad_request: use is longer than 128 characters
-bad_request - bad_request: limit must be an integer >= 1
-ValueError - radius needs near
-```
+## Other lookups
 
-## Adapt it
-
-- **Run the example.** `PythonAPI/examples/find_buildings.py --port 2000` runs steps 2 and 3 against a bare core.
-- **Everything about one building.** `world.get_building("1_-5:39")` takes an id; the raw request also accepts `bin`
-  and `bbl` for an exact lookup (`client._transport.call("map.get_buildings", {"bbl": "1018660001"})`); a tax lot can hold
+- Run the example: `PythonAPI/examples/find_buildings.py --port 2000` runs the use and nearest-point queries of steps 2 and
+  3 against a bare core.
+- One building by id, BIN or BBL: `world.get_building("1_-5:39")` takes an id. The raw request also accepts `bin` and
+  `bbl` for an exact lookup (`client._transport.call("map.get_buildings", {"bbl": "1018660001"})`); a tax lot can hold
   several buildings, and that one returns two.
-- **A list of uses.** `use` and `bldgclass` take a list and match any: `world.get_buildings(bldgclass=["Y", "I"])` is
-  every health building and every government-installation building (PLUTO classes `I` and `Y`).
-- **No building here.** A location in the Hudson, or over a tile that is not compiled, returns `None`; an
-  empty filter result is an empty `BuildingList`, not an error.
+- A list of uses: `use` and `bldgclass` take a list and match any. `world.get_buildings(bldgclass=["Y", "I"])` is every
+  government-installation building and every health building (PLUTO classes `Y` and `I`).
+- No building at a point: a location in the Hudson, or over a tile that is not compiled, returns `None`. A filter that
+  matches nothing returns an empty `BuildingList`, not an error.
 
 ::: warning The sidecar has to exist
-`map.get_buildings` fails with `no_building_metadata` when `data/data/buildings_meta/index.json` or the shard of a
-tile the query names is missing. A fresh clone has the 24 Harlem block shards; the rest of the city (300 MB, not in git)
-is one download away, `uv run --with huggingface_hub python tools/metadata/fetch_building_meta.py`, or a build with
+`map.get_buildings` fails with `no_building_metadata` when `data/data/buildings_meta/index.json` or the shard of a tile
+the query names is missing. Any other tile without a shard is skipped and `get_buildings` emits a `UserWarning` that
+lists it. A fresh clone has the 24 Harlem block shards; the rest of the city (300 MB, not in git) comes from
+`uv run --with huggingface_hub python tools/metadata/fetch_building_meta.py`, or from a build with
 `tools/metadata/build_building_meta.py` (see [Get the whole city](/data/building-metadata#get-the-whole-city) and
 [Rebuild the sidecar](/data/building-metadata#rebuild-the-sidecar)).
 :::

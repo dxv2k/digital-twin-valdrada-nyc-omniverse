@@ -5,45 +5,42 @@ kind: tutorial
 
 # Tutorials
 
-Three lessons take you from a checkout with no simulator running to a recorded sequence of rgb and semantic frames of
-New York City, rendered by Omniverse. You drive everything from Python: the cameras, the vehicle, the ticks and the
-files. No script in these tutorials imports Omniverse; the renderer is a separate process that the first tutorial starts
-once.
+Three tutorials take you from a checkout with nothing running to 20 recorded rgb and 20 semantic frames of a taxi
+driving through Manhattan. The first starts the core and the Omniverse renderer with `tools/usd/omniverse/run_omniverse.py`;
+the other two add one Python script each to that running session. Every script imports only `spatialtwin`.
 
-Do them in order. They share one simulator session.
+```mermaid
+flowchart LR
+  A["1. first-frame<br/>run_omniverse.py starts core + Kit<br/>rgb.png, semantic.png"]
+  B["2. labels-and-depth<br/>rgb, semantic, depth from one capture<br/>4 PNGs, pixel counts"]
+  C["3. drive-and-record<br/>autopilot taxi, chase cameras<br/>20 + 20 frames, then --stop"]
+  A --> B --> C
+```
 
-| Tutorial | You will produce | Measured here |
+| Tutorial | You produce | Wall time (RTX 3090, warm cache) |
 |---|---|---|
-| [Your first Omniverse frame](/tutorials/first-frame) | the core and the renderer running; a 1280 × 720 rgb PNG and a semantic PNG of W 120th St & Amsterdam Ave | 11 s for the rgb script on a warm renderer (about 1 to 3 min more for the renderer's first capture, once), after a 9 s core boot and a 9 min 31 s launcher run |
-| [See labels and depth in Omniverse](/tutorials/labels-and-depth) | a semantic PNG, a depth PNG and a colour-mapped depth PNG of the same frame, plus road and building pixel counts | 8 s |
-| [Drive a taxi and record data in Omniverse](/tutorials/drive-and-record) | an autopilot taxi followed by a camera; 20 rgb and 20 semantic frames in two folders; everything stopped | 105 s |
+| [Your first Omniverse frame](/tutorials/first-frame) | core and renderer running; a 1280 × 720 rgb PNG and a semantic PNG of W 120th St & Amsterdam Ave | launcher `READY in 9:31`, which includes the 9 s core start; script 11 s; the renderer's first capture adds 1 to 3 min once |
+| [See labels and depth in Omniverse](/tutorials/labels-and-depth) | semantic, 16-bit depth and colour-mapped depth PNGs of one capture; road and building pixel counts | 8 s |
+| [Drive a taxi and record data in Omniverse](/tutorials/drive-and-record) | an autopilot taxi followed by two cameras; 20 rgb and 20 semantic frames; everything stopped | 105 s |
 
-The measured column is from one session on an RTX 3090 with the renderer's cache volume warm. Wall clock for the
-three script runs, `uv` start-up included, was 11.6 s, 7.7 s and 105.0 s. The first boot after a cold cache is
-slower; most of the renderer's time is opening the USD stage, not connecting.
+The times are from one session. Script times include `uv` start-up (11.6 s, 7.7 s and 105.0 s). A cold shader cache makes
+the first start slower; most of the launcher's time is Kit opening the USD stage.
 
-## What you need
+## Prerequisites
 
-- Linux x86-64, an NVIDIA GPU and Docker with the NVIDIA runtime. Kit held about 24 GB of RAM in the measured session;
-  give the machine 32 GB.
-- The repository with its Node dependencies (the core is Node), `uv` on `PATH`, and Python 3.8 or newer.
-- The USD export: `out/usd/scene.usda` and the prototype tables under `out/usd/vehicles/` and `out/usd/walkers/`
-  (about 15 minutes, once).
-- The container image `valdrada-omniverse:4.5.0` (about 13 minutes to build, once).
+| Need | Detail |
+|---|---|
+| Machine | Linux x86-64, NVIDIA GPU, Docker with the NVIDIA runtime, 32 GB of RAM (Kit held about 24 GB) |
+| Software | Node 20 or newer (the core), `uv`, Python 3.8 or newer |
+| USD export | `out/usd/scene.usda`, `out/usd/vehicles/`, `out/usd/walkers/` (about 15 minutes, once) |
+| Renderer image | `valdrada-omniverse:4.5.0` (about 13 minutes to build, once) |
 
-Both are built by step 0 of [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer#_0-one-time-setup),
-which lists the commands. Only one Kit process at a time; the first tutorial checks for stray containers before it starts
-its own.
+The export and the image are built by step 0 of
+[Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer#_0-one-time-setup). Only one Kit runs at a
+time; the launcher refuses to start while another one runs.
 
-## How the three fit together
+## Order
 
-[Your first Omniverse frame](/tutorials/first-frame) is the only one that starts processes: one command,
-`tools/usd/omniverse/run_omniverse.py`, starts the core and the Kit container (three processes with your script, one port,
-2000). It ends with both still running. [See labels and depth in Omniverse](/tutorials/labels-and-depth) and
-[Drive a taxi and record data in Omniverse](/tutorials/drive-and-record) assume that session and add only a script; the
-last tutorial stops them with `tools/usd/omniverse/run_omniverse.py --stop`. If you stop early, that is the one command
-to run.
-
-Every frame comes from the same Python API, whether the renderer behind it is Omniverse or another client that speaks
-the [render protocol](/reference/render-protocol). The tutorials use the startup as a given and spend their time on the
-API.
+Do them in order. Only the first tutorial starts processes: `run_omniverse.py` starts the core and the Kit container,
+which then listen on port 2000 until `tools/usd/omniverse/run_omniverse.py --stop`, the last step of the third tutorial.
+If you stop partway, run `--stop` to clean up.

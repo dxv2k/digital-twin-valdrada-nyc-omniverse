@@ -145,7 +145,7 @@
     <text x="614" y="516" font-family="DejaVu Sans Mono, monospace">yaw</text>
     <text x="724" y="516">orient R_y(yaw-90)</text>
     <text x="614" y="534" font-family="DejaVu Sans Mono, monospace">sxz,sy</text>
-    <text x="724" y="534">scale (sxz,sy,sxz)</text>
+    <text x="724" y="534">capsule scale; body K</text>
     <text x="614" y="552" font-family="DejaVu Sans Mono, monospace">amp</text>
     <text x="724" y="552">walk if &gt;0.5; blend w</text>
     <text x="614" y="570" font-family="DejaVu Sans Mono, monospace">phase</text>

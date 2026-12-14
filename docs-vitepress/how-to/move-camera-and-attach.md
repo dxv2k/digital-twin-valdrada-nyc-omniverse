@@ -5,8 +5,22 @@ kind: how-to
 
 # How to move a camera or attach it to an actor
 
-Goal: put an RGB camera where you want it, move it during a run, or mount it on a vehicle so the pose follows the
-parent every tick.
+Goal: put a `sensor.camera.rgb` camera at a world pose, move it between ticks, or mount it on a vehicle so the core
+recomputes its pose from the vehicle's pose every tick. The core stores each camera as either a world pose or an offset
+from a parent actor, and sends the resulting world pose to the renderer with every capture.
+
+```mermaid
+flowchart LR
+  A["your script<br/>spawn_actor(bp, pose, attach_to=taxi)<br/>camera.set_transform(offset)"] -->|"API"| B["core (sim/api/bridge.js)<br/>stores the offset"]
+  B -->|"each tick: parent pose + offset"| W["world pose of the camera"]
+  W -->|"render.capture"| R["Omniverse renderer<br/>draws from that pose"]
+  R -->|"image"| A
+```
+
+## Before you start
+
+The core and the renderer are running and `client.wait_for_renderer()` has returned ([Install and
+start](/how-to/install-and-start)).
 
 ## 1. Place a camera in the world
 
@@ -33,7 +47,7 @@ here = m.geolocation_to_location(40.80955, -73.95905)
 junction = m.get_junctions(center=here, radius=60)[0]
 pose = look_at(junction.location + Location(-30, -25, 8), junction.location)
 
-world.get_spectator().set_transform(pose)      # the city streams in around the spectator
+world.get_spectator().set_transform(pose)      # the core simulates around the spectator
 world.wait_until_loaded()
 
 lib = world.get_blueprint_library()
@@ -42,9 +56,9 @@ bp.set_attribute("fov", 75)
 camera = world.spawn_actor(bp, pose)           # no attach_to: the pose is in world coordinates
 ```
 
-A camera spawned without `attach_to` keeps the world pose you give it; `camera.set_transform(pose)` moves it.
-`map.geolocation_to_location` returns height 0, which is underground at this intersection: use a junction's location
-or `m.get_surface(here)["height"]` for the ground.
+A camera spawned without `attach_to` keeps the world pose you give it, and `camera.set_transform(pose)` replaces it.
+`map.geolocation_to_location` returns height 0, which is underground at this intersection; take the height from a
+junction's location or from `m.get_surface(here)["height"]`.
 
 ## 2. Move it along a path
 
@@ -58,17 +72,23 @@ for i in range(60):
     t = i / 59
     p = look_at(junction.location + Location(-30 + 40 * t, -25 + 30 * t, 8 + 6 * t), junction.location)
     camera.set_transform(p)
-    world.get_spectator().set_transform(p)      # keep the streaming centre with the camera
+    world.get_spectator().set_transform(p)      # keep the simulated area under the camera
     frame = world.tick()
     frames.get(timeout=30).save_to_disk(f"_out/fly/{frame:06d}.png")
 ```
 
-Move the spectator whenever the camera travels: tiles unload around a spectator you left behind, and the frame then
-lacks the city.
+Each loop iteration sets the pose, then `world.tick()` advances 0.05 s and returns after the camera has delivered the frame
+for that pose. `save_to_disk` creates `_out/fly/`. Expected output: nothing printed, and 60 PNG files in `_out/fly/`, one per tick, each named by its server frame number (consecutive numbers).
+
+The spectator marks where the core simulates: it loads the tiles around the spectator so traffic has lanes and walkers have
+sidewalks, and `wait_until_loaded()` waits for those tiles. The core sends the renderer every actor within 300 m of the
+view or of any listening camera (`RADIUS` in `core/api/render.mjs`; the environment variable `VALDRADA_RENDER_RADIUS`
+changes it), but the actors themselves come from the simulation around the spectator. A camera that flies away from the
+spectator has no traffic near it to draw, so the street is empty: move the spectator with it, as above.
 
 ## 3. Attach it to a vehicle
 
-Attachment offsets are in the parent's frame: **x forward, y left, z up**. Negative x is behind the car.
+An attachment offset is in the parent's frame: x forward, y left, z up. Negative x is behind the car.
 
 ```python
 sp = m.get_spawn_points(center=junction.location, radius=80, spacing=20)[0]
@@ -87,31 +107,28 @@ dash = world.spawn_actor(dash_bp,
                          attach_to=taxi)
 ```
 
-`chase.get_transform()` returns the composed **world** pose. `chase.set_transform(offset)` sets the offset while
-attached; it is not a world pose. The offset location turns with the parent's yaw and the offset yaw adds to the
-parent's yaw; the parent's pitch and roll are not composed, so an attached camera keeps its own pitch.
+The core composes the world pose each tick (`compose` in `sim/api/bridge.js`):
 
-![Two views of the attached camera geometry: top-down offsets with x forward and y left, and a side view with the 3.0 m chase height and 1.55 m dash height](/diagrams/howto-camera-attach.svg)
+| Part of the pose | Rule |
+|---|---|
+| location | parent location plus the offset's x and y rotated by the parent's yaw; z is added without rotation |
+| yaw | parent yaw plus offset yaw |
+| pitch, roll | the offset's own values; the parent's pitch and roll are not applied |
 
-*The two mounts this recipe uses, drawn in the parent frame. Top-down: the chase camera is 7 m behind the taxi and the
-dash camera is 0.9 m ahead of the origin, inside the body. Side view: the heights are to scale, and the note matters —
-an attached camera keeps its own pitch; the parent's pitch and roll are not composed.*
+`chase.get_transform()` returns the composed world pose. `chase.set_transform(offset)` sets the offset; it is not a world
+pose.
 
-![The original project's chase-camera example: a dark car seen from above and behind, following a yellow taxi down a multi-lane street](/img/howto/camera-chase.jpg)
+![Two views of the attached cameras: top-down offsets with x forward and y left, and a side view with the 3.0 m chase height and 1.55 m dash height](/diagrams/howto-camera-attach.svg)
 
-*The original project's chase camera (`docs-vitepress/assets/tutorials/cameras_chase_1.jpg`), not this run. It is the shape the
-`(-7, 0, 3)` offset produces: the parent car is in the lower frame and the road ahead is visible over its roof. Use it
-to judge your offset: too far back shows mostly road; too high loses the car.*
+*The two mounts of this recipe in the parent frame. The chase camera is 7 m behind the taxi and 3 m up; the dash camera is
+0.9 m ahead of the taxi's origin and 1.55 m up.*
 
-![The original project's dashcam example: a yellow hood at the bottom of the frame, looking down a turn lane toward a black car and a crosswalk](/img/howto/camera-dashcam.jpg)
+![A chase view behind a yellow taxi on a city street, the taxi in its lane with traffic ahead](/img/howto/drive-chase.jpg)
 
-*The original project's dash camera (`docs-vitepress/assets/tutorials/cameras_dashcam.jpg`), not this run. It is the shape of the
-`(0.9, 0, 1.55)` offset with a 100° field of view: the hood is visible, the horizon is high, and the lane markings stay
-readable. A dash camera that shows no hood is mounted too far forward.*
+*A chase camera 6.5 m behind and 3 m above an autopilot taxi, frame 73 of the Omniverse
+`tools/usd/omniverse/valdrada_omni/tutorial_drive_record.py` run. The recipe above uses 7.0 m behind.*
 
-The pose is recomposed at capture time, so a chase camera follows the taxi every tick without extra calls.
-
-## 4. Make the server window follow an actor
+## 4. Make the spectator follow an actor
 
 ```python
 world.get_spectator().follow(taxi, mode="chase")     # "chase" or "bonnet" for a vehicle
@@ -120,8 +137,8 @@ for _ in range(60):
 world.get_spectator().unfollow()                     # stays where the follow left it
 ```
 
-For a walker the modes are `"third"` and `"first"`. Following also moves the streaming centre and any camera attached
-to the spectator.
+For a walker the modes are `"third"` and `"first"`. While following, the spectator moves with the actor every tick, so the
+simulated area and any camera attached to the spectator move with it.
 
 ## 5. Clean up
 
@@ -134,22 +151,27 @@ world.apply_settings(original)
 client.close()
 ```
 
-Put step 5 in a `finally` in a script: cameras and vehicles stay in the world after the client disconnects.
+In a script put this in a `finally` block: cameras and vehicles stay in the world after the client disconnects.
 
-## Adapt it
+## When it fails
 
-- **A fixed viewpoint.** Spawn with no `attach_to`, tick once, then call `camera.get_transform()` to record the pose.
-- **A different field of view.** `bp.set_attribute("fov", N)` before spawning; `fov` is horizontal degrees.
-- **Capture less often.** `bp.set_attribute("sensor_tick", 0.5)` captures every 0.5 simulated seconds while the world
-  still steps at 0.05 s.
-- **Label cameras too.** Any of the five camera blueprints can be attached; label cameras accept
-  `image_size_x`/`image_size_y`, RGB cameras always use the server resolution.
-- **A camera on a walker.** The same offset rules apply; a walker's yaw follows its heading.
+| Symptom | Cause | Fix |
+|---|---|---|
+| `needs_renderer` from `world.tick()` | no renderer is attached | `client.wait_for_renderer()` |
+| the frame shows the city but no traffic | the camera is far from the spectator | move the spectator with the camera, or call `world.wait_until_loaded()` at the new place |
+| the camera is under the ground | the height comes from `geolocation_to_location` (always 0) | use `junction.location` or `m.get_surface(here)["height"]` |
+| an attached camera looks level on a hill | the parent's pitch and roll are not applied | set the pitch in the offset |
+| `frames.get(timeout=30)` raises `queue.Empty` | the camera is not listening or no tick happened | call `camera.listen(...)` before the first `tick()` |
 
-Every camera blueprint and attribute is in [Python API: Sensors](/reference/python-api/sensors); the frame
-conventions are in [Reference](/reference/).
+## Variations
 
-::: warning Keep the spectator near a flying camera
-`world.wait_until_loaded()` only loads what is near the spectator. If a scripted path leaves it behind, move the
-spectator with the camera or call `wait_until_loaded()` again at the destination.
-:::
+- A fixed viewpoint: spawn with no `attach_to`, tick once, then call `camera.get_transform()` to record the pose.
+- Another field of view: `bp.set_attribute("fov", N)` before spawning; `fov` is horizontal degrees.
+- Capture less often: `bp.set_attribute("sensor_tick", 0.5)` captures every 0.5 simulated seconds while the world still
+  steps at 0.05 s.
+- Label cameras: any of the five camera blueprints can be attached. Label cameras accept `image_size_x` and `image_size_y`;
+  RGB cameras always use the core's resolution (`--res`, default 1280x720).
+- A camera on a walker: the same offset rules apply.
+
+Every camera blueprint and attribute is in [Python API: Sensors](/reference/python-api/sensors); the frame conventions are in
+[Reference](/reference/).

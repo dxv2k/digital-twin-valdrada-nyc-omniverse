@@ -5,18 +5,45 @@ kind: reference
 
 # Command lines and environment
 
-Every flag and environment variable read by the headless core, the Omniverse client tools and the container scripts.
-Defaults are the values in the source. Options accept `--name value` and `--name=value`; a URL uses the `=` form.
+Each program in a Valdrada run parses its own flags and reads its own environment variables. This page lists them: the
+launcher `tools/usd/omniverse/run_omniverse.py`, the core `tools/core/serve.mjs`, the Omniverse renderer
+`valdrada_omni/kit_host.py`, the check scripts that start the two, the container entrypoints, and the variables the core
+and renderer modules read. Defaults are the values in the source. Flags after `--` go to `kit_host.py` on the launcher
+and on the checks that accept them.
+
+```mermaid
+flowchart LR
+  L["run_omniverse.py<br/>--port, --stream, --start-lat"]
+  C["tools/core/serve.mjs<br/>--port, --start-lat, --seed, --res"]
+  K["kit_host.py in the container<br/>--host, --port, --quality, --stream, --aa"]
+  M["core modules<br/>VALDRADA_* (V-A-L-D-R-A-D-A)"]
+  P["scene.py, capture.py, env.py, stream.py<br/>VALDADA_* (V-A-L-D-A-D-A, no R), plus VALDRADA_SCENE"]
+  D["docker/run.sh, entrypoint.sh, docker-compose.yml"]
+  L -- "spawns node" --> C
+  L -- "docker run + flags" --> K
+  C --> M
+  K --> P
+  D --> K
+```
+
+Two prefixes that differ by one letter are in use, and they are not aliases:
+
+| Prefix | Read by | Examples |
+|---|---|---|
+| `VALDADA_` (no R) | The Omniverse renderer: `kit_host.py`, `scene.py`, `capture.py`, and `entrypoint.sh` in renderer mode | `VALDADA_SCENE`, `VALDADA_REPO`, `VALDADA_CORE_HOST`, `VALDADA_CORE_PORT`, `VALDADA_RENDERER_GROUND_LABELS` |
+| `VALDRADA_` (with R) | The core modules (`core/`, `sim/`), the tools and the container scripts (`entrypoint.sh`, `run.sh`, `docker-compose.yml`) | `VALDRADA_TILES`, `VALDRADA_RENDER_RADIUS`, `VALDRADA_SCENE`, `VALDRADA_SKY`, `VALDRADA_CMD`, `VALDRADA_KIT_DIR`, `VALDRADA_HOME` |
+
+`VALDADA_SCENE` and `VALDRADA_SCENE` are two different variables: the first is read by `kit_host.py`, the second by the GUI entrypoint and the viewing service.
 
 ## Core + Omniverse launcher — `tools/usd/omniverse/run_omniverse.py`
 
-One command that starts the headless core and the Omniverse container, follows Kit's start-up and exits when the renderer
-has attached; see [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer). Standard library only.
-Flags after `--` go to `kit_host.py`. `--status` and `--stop` cannot be combined.
+Starts the headless core and the Omniverse container, follows Kit's start-up, exits 0 once the renderer has attached
+and leaves both running; see [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer). Standard
+library only. `--status` and `--stop` are mutually exclusive.
 
 | Flag | Type | Default | Effect |
 |---|---|---|---|
-| `--port` | `int` | `2000` (`--status`/`--stop`: the port it last started) | The core's API port; the one address a script uses |
+| `--port` | `int` | the running container's port, else `2000` | The core's API port; the one address a script uses. `--status`/`--stop`: the running container's port or the one last started |
 | `--status` | flag | off | Shows core, container, renderer, other Kit processes and GPU; exit 0 when a renderer is attached, else 1 |
 | `--stop` | flag | off | Stops the container (log kept as `renderer-<time>.log`, see below) and the core it started |
 | `--attach` | flag | off | Starts only the renderer, against a Valdrada core already running on `--port` |
@@ -40,8 +67,9 @@ container before `--stop` or the next start removes it.
 
 ## Headless core — `tools/core/serve.mjs`
 
-`node tools/core/serve.mjs [options]`. The core runs the simulation's API module against the headless world; it has no
-GPU and no window. Sensor data is answered with `needs_renderer` until a renderer client attaches.
+`node tools/core/serve.mjs [options]`. The core loads `sim/api/bridge.js` against the headless world of
+`core/api/session.mjs`; it has no GPU and no window. Sensor data is answered with `needs_renderer` until a renderer
+attaches.
 
 | Flag | Type | Default | Effect |
 |---|---|---|---|
@@ -50,21 +78,25 @@ GPU and no window. Sensor data is answered with `needs_renderer` until a rendere
 | `--start-lat` | `float` | `40.80955` | Start latitude |
 | `--start-lon` | `float` | `-73.95905` | Start longitude |
 | `--time` | `str` | `day` | Time of day: `day`, `golden`, `dusk`, `night` |
-| `--res` | `WxH` | `1280x720` | Reported draw size and page query; `image_size_x`/`image_size_y` defaults |
-| `--quality` | `str` | `high` | `medium` adds `crowdlod=15,45` |
-| `--pedestrians` | `str` | `photoreal` | `procedural` sets `crowd=0` and one procedural walker blueprint |
+| `--res` | `WxH` | `1280x720` | Draw size the simulation reports; the default camera `image_size_x`/`image_size_y` |
+| `--quality` | `str` | `high` | `medium` sets `crowdlod=15,45` in the query it builds; no module under `sim/` or `core/` reads that key |
+| `--pedestrians` | `str` | `photoreal` | `procedural` loads no walker variants (`core/api/session.mjs`), so `sim/api/bridge.js` offers one procedural walker blueprint |
 | `--seed` | `int` | `1` | Seed of the simulation's random stream: the same requests give the same world |
 | `--idle-fps` | `float` | `0` | Frames of `dt = 0` per second between ticks, keeping streaming going; 0 means the world moves only when a request steps it |
 | `--verbose` | flag | off | Logs every API method at the core server |
 | `--log` | path | none | Appends timestamped `[core-api]` lines to this file |
 
-`serve.mjs` reads no `VALDRADA_*`/`VALDADA_*` variables itself; the core modules it loads read the variables listed
-under [Core environment](#core-environment). `SIGINT` and `SIGTERM` close the session and the server.
+`serve.mjs` turns these options into one query string and installs it as `globalThis.location.search` before it imports
+the simulation; that is how the modules under `sim/` receive the start position, the time of day, the draw size and the
+ambient pedestrian target (`pedtarget=520`). It reads no `VALDRADA_*`/`VALDADA_*` variable
+itself; the core modules it loads read the variables listed under [Core environment](#core-environment). `SIGINT` and
+`SIGTERM` close the session and the server.
 
 ## Omniverse renderer — `kit_host.py`
 
-Runs inside Isaac Sim/Kit, normally through the container entrypoint. It creates a headless `SimulationApp`, opens the
-stage, attaches to the core as a renderer client and serves captures.
+Runs inside Isaac Sim 4.5/Kit 106.5, normally through the container entrypoint. It creates a headless
+`SimulationApp`, opens the stage (`scene.py`), attaches to the core as the renderer named `omniverse` (`client.py`)
+and serves captures (`capture.py`).
 
 | Flag | Type | Default | Effect |
 |---|---|---|---|
@@ -92,7 +124,7 @@ stage, attaches to the core as a renderer client and serves captures.
 | `--stream-gate-s` | `float` | `60` | `--stream`: longest a capture waits for its camera's tiles |
 | `--no-actors` | flag | off | M0 behaviour: draw no vehicles or walkers, no pools or Fabric writes |
 | `--no-walkers` | flag | off | Draw vehicles but not walkers; skips the walker pool |
-| `--stream-walker-slots` | `int` | `240` | `--stream`: the pedestrian pool's size, fixed (0: unbounded). Each slot is its own skinned mesh, about 11 MiB of GPU; an unbounded pool filled the 24 GiB card in six teleports (23.2 GiB, then captures failed with a CUDA error). At the cap a new walker takes a free slot of any body (nothing is re-bound) and, with none free, waits: it is drawn when a slot frees up, or when it is clearly nearer the view than the farthest drawn walker, which then waits in its place (nearest first). A walker spawned through the API (id below 1,000,000) is never left out: it takes the farthest background walker's slot. Pedestrians are on by default; `--no-walkers` turns them off |
+| `--stream-walker-slots` | `int` | `240` | `--stream`: the pedestrian pool's size, fixed (0: unbounded). Each slot is its own skinned mesh, about 11 MiB of GPU; an unbounded pool filled the 24 GiB card in six teleports. At the cap a new walker takes a free slot of any body (nothing is re-bound) and, with none free, waits: it is drawn when a slot frees up, or when it is nearer the view than the farthest drawn walker, which then waits in its place (nearest first). A walker spawned through the API (id below 1,000,000) is never left out: it takes the farthest background walker's slot |
 | `--park` / `--no-park` | flag | on | `--stream`: hide a pooled vehicle or walker Fabric holds by moving it 5 km under the ground (one Fabric Set) instead of a USD visibility edit, which costs about 45 ms of the next `app.update` per prim: a teleport edited about 2,000 and stalled one update for 30 to 90 s. `--no-park` is the A/B control |
 | `--stream-ready-block` | flag | off | `--stream`: `render.loaded` counts only the tiles within one tile of each camera (and the far cells), so `world.wait_until_loaded` returns when that block is in and the outer ring keeps loading behind it |
 | `--stream-texture-budget` | `float` | `0` | `--stream`: share of GPU memory Kit's texture streaming may hold (`/rtx-transient/resourcemanager/texturestreaming/memoryBudget`); 0 leaves Kit's value. Measured with 0.3: no change in the GPU growth over teleports (22.2 against 21.8 GiB after four, from the flag's own help text) |
@@ -112,12 +144,12 @@ stage, attaches to the core as a renderer client and serves captures.
 | `--exposure-k` | `float` | `0.0` | Additive EV calibration of Kit's exposure scale |
 | `--no-night-emission` | flag | off | Disable the window emissive, the 64 street lamps and the 12 vehicle beams (the A/B control) |
 | `--night-lights-flag` | path | none | Check-only A/B file: `0` none, `l` lamps only, `b` beams only, else both; windows always stay. Read at every capture |
-| `--default-aerial` / `--no-default-aerial` | flag | on | Unreal's default aerial perspective (scale 0.25 from 100 m) as RTX distance fog before a take sets a look; `--no-default-aerial` is the A/B control |
+| `--default-aerial` / `--no-default-aerial` | flag | on | The baseline look's aerial perspective (scale 0.25 from 100 m) as RTX distance fog until a take sets a look; `--no-default-aerial` is the A/B control |
 | `--pt-warmup` | flag | off | Render one path-traced frame at start; its shaders compile on the first one (minutes on a cold cache) and the core waits 180 s for a capture |
 | `--dev-session` | path | none | Persistent dev renderer: poll this directory for `kit_session.py` requests between messages; see [Iterate with the dev-kit session](/how-to/iterate-with-the-dev-kit-session) |
 
-The host logs `sim` state and exits non-zero if the core or stage cannot be reached. It never writes to the
-repository; the stage and assets are read-only.
+The host logs the state it receives and writes nothing into the repository: the stage and the assets are opened read-only.
+A missing stage file ends the run; the link to the core (`link.py`) reconnects every second.
 
 ## Omniverse checks
 
@@ -183,7 +215,7 @@ The run always passes `--renderer-ground-labels` and `VALDADA_RENDERER_GROUND_LA
 
 ### `check_m2.py`
 
-The M2 acceptance run: instance and label sensors on the real Kit client, a baseline without them, and the three
+The M2 acceptance run: instance and label sensors on the Omniverse renderer, a baseline without them, and the three
 PythonAPI tutorials.
 
 | Flag | Type | Default | Effect |
@@ -249,34 +281,35 @@ mounts a writable `/m3out` for `--env-report`, passes `--night-lights-flag` and 
 | `--replay-look` / `--no-replay-look` | flag | on | Replay a synthetic take through `tools/core/replay.mjs` (parity rows 10, 43, 46, 67) |
 | `--node-path` | path | `$VALDRADA_NODE_PATH` | `NODE_PATH` for `replay.mjs` when the node module `sharp` is not installed under the repository; without `sharp` the replay stage is skipped with a reason instead of failing five runs |
 | `--replay-timeout` | `float` | `900.0` | Seconds per `replay.mjs` run |
-
-`check_env_host.py` has no arguments. It runs on the host with `usd-core` and a stub `carb`, in 46 checks: Unreal-unit
-sun, direction kept when omitted, look precedence on a preset change, `film.Expo`, omitted fields keeping previous
-values, no-op detection, moon at 45°, the dome scalar, edit-target restoration after an exception, stable lamp slots,
-lights-off writing nothing, and the beam origin from the bbox.
+| `--replay-only` | flag | off | A/B mode: run only the replay-look stage |
+| `--allow-skip` | flag | off | Accept a replay stage skipped for lack of `sharp` as exit 0; without it the skip fails the run |
+| `--png-dir` | path | none | Write the frames here instead of `out/spikes/m3` |
+| `--luma-only` | flag | off | A/B mode: only the four preset frames and the luma/key checks (`luma_only.json`) |
+| `--lights` | str | `1` | Initial night-lights flag text: `0` none, `l` lamps, `b` beams, `1` both |
+| `--night-ab` | flag | off | With `--luma-only`: night at auto exposure with the lamps and beams switched off, then on |
 
 ### `conformance_api.py`
 
-The 37-surface API conformance harness (Annex A.2, M3 exposure and API semantics) against a core with a renderer
-attached. It prints one `PASS`/`FAIL`/`UNSUPPORTED(expected)` line per surface, exits non-zero only on a real `FAIL`,
+The 37-call API conformance harness (Annex A.2; M3 exposure and API behaviour) against a core with a renderer
+attached. It prints one `PASS`/`FAIL`/`UNSUPPORTED(expected)` line per call, exits non-zero only on a real `FAIL`,
 and writes PNGs, take/timing JSON and `matrix.json` to `--out`.
 
 | Flag | Type | Default | Effect |
 |---|---|---|---|
 | `--host` | `str` | `127.0.0.1` | Core host |
 | `--port` | `int` | `2050` | Core (and renderer) port |
-| `--no-renderer-port` | `int` | `0` | Port of a second core with **no** renderer, for the `needs_renderer` row; `0` skips it |
+| `--no-renderer-port` | `int` | `0` | Port of a second core with no renderer, for the `needs_renderer` row; `0` skips it |
 | `--out` | path | `out/spikes/conformance2/matrix` | Evidence directory: PNGs, `take.json`, `tick_timing.json`, `multi_group_labels.json`, `matrix.json` |
 | `--settle` | `int` | `30` | Ticks after a preset or exposure change before sampling |
+| `--no-large` | flag | off | Skip the large-capture row (4000×2200 and 8192×8192 tiled), for a GPU shared with other work |
 | `--hello-out` | path | none | Write the renderer's `render.hello` row to this JSON file |
 
 ### `conformance_sizes.py`
 
 The `image_size` ladder (640×360, 960×540, 1920×1080, 3840×2160, 3841×2160, 3840×2161, 4000×2200, 4096×4096, 5120×5120,
-6144×6144 and 8192×8192; 11 sizes). Run it **last** in a session: a new product's allocation is what can exhaust GPU
-memory. A side above 4096 is rendered as tiles, so 8192 × 8192 is attempted rather than refused. On a shared GPU the run
-delivered 4 of 11 sizes because the capture guard refused products that no longer fit; sizes from 1920×1080 up to
-8192² delivered in the quiet-GPU `check_outputs_parity.py` run. It prints one JSON row per size and writes `sizes.json`.
+6144×6144 and 8192×8192; 11 sizes). Run it last in a session: each new render product's allocation is what can
+exhaust GPU memory. A side above 4096 is rendered in tiles of at most 4096, so 8192 × 8192 is attempted rather than
+refused. It prints one JSON row per size and writes `sizes.json`.
 
 | Flag | Type | Default | Effect |
 |---|---|---|---|
@@ -287,7 +320,11 @@ delivered 4 of 11 sizes because the capture guard refused products that no longe
 The host-only checks — `check_against_core.py`, `check_ground_classes.py`, `check_unsupported_outputs.py`,
 `check_pools_host.py`, `check_walkers_pool_host.py`, `check_walkers_run_host.py`, `check_actors_parity_host.py`,
 `check_outputs_host.py`, `check_ops_host.py`, `check_cull_union_host.py` — start their own core on their own `--port`
-(where they need one) and need no Kit.
+(where they need one) and need no Kit. `check_env_host.py` takes no arguments: it runs with `usd-core` and a stub
+`carb` and checks the environment code — the sun intensity conversion, direction kept when omitted, look
+precedence on a preset change, `film.Expo`, omitted fields keeping previous values, no-op detection, the moon at 45°,
+the dome scalar, edit-target restoration after an exception, stable lamp slots, lights-off writing nothing, and the beam
+origin from the bbox.
 
 ### `check_outputs_parity.py`
 
@@ -342,7 +379,10 @@ The actor checks of parity rows 16, 20, 21, 24, 27, 68 and 69, in sections: `lam
 | `--sections` | list | the default set | Comma list of sections to run |
 | `--no-scene` | flag | off | Empty stage (fast start, for iterating) |
 | `--lamp-cars` | list | `police,police,police` | Kinds of the lamp section's cars, side by side 5 m apart (at most 3) |
-| `--aa-conditions` | list | all | `lampaa`: comma list of anti-aliasing conditions |
+| `--lens-variant` | `baseline`\|`unique_offset`\|`attr_set` | none | The lamp-lens experiment of `writers.LENS_VARIANTS` written in every control write |
+| `--aa-conditions` | list | empty (all) | `lampaa`: comma list of anti-aliasing conditions |
+| `--stick-modes` | list | `merged,roles` | `lampstick`: the lamp modes to cycle |
+| `--stick-cycles` | `int` | `8` | `lampstick`: spawn, brake and destroy cycles per mode |
 | `--no-proto-kind` | `str` | `mercedes` | The vehicle kind treated as having no prototype |
 | `--aa` | `fxaa`\|`off`\|`taa`\|`dlss`\|`dlaa` | `fxaa` | The renderer's anti-aliasing |
 | `--keep` | flag | off | Leave the container and the core running |
@@ -393,10 +433,9 @@ The API script a showcase run uses; can also run against a core that is already 
 | `--load-timeout` | `float` | `300.0` | `world.wait_until_loaded` budget |
 | `--api-walkers` | `int` | `4` | API walkers on the sidewalk walking toward the camera |
 
-The script sets the client timeout to 900 s internally; there is no flag for it. Before starting the core it copies the
-environment, removes `DISPLAY`, and removes `VALDADA_RENDERER_GROUND_LABELS` and `VALDRADA_GROUND_CLASSES`.
-
-
+`showcase_client.py` sets the client timeout to 900 s itself; there is no flag for it. `showcase.py` cleans the
+environment of the core it starts: it copies it, then removes `DISPLAY`, `VALDADA_RENDERER_GROUND_LABELS` and
+`VALDRADA_GROUND_CLASSES`.
 
 ## `scene.py`
 
@@ -410,7 +449,7 @@ A library module, not a command: `scene.py` has no argument parser. It reads:
 | `VALDADA_INSTANCE_LABEL_BUDGET` | `full` | `full`, `instancers` or `static`; the host's `--instance-label-budget` wins when both are set |
 
 `capture.py` also reads `VALDADA_DEBUG_STALE_DEPTH` (`1`/`true`/`yes`/`on`): it serves the previous capture's depth
-buffer, for `check_step0.py --negative-control`. `env.py` reads `VALDRADA_EXPOSURE_API` (note the two R): `1` tries the
+buffer, for `check_step0.py --negative-control`. `env.py` reads `VALDRADA_EXPOSURE_API` (with the R): `1` tries the
 unregistered `OmniRtxCameraExposureAPI_1` schema; anything else keeps the global `/rtx/post/tonemap/exposureTime` path,
 which is the default and the only path the checks exercise. `--label-source` and `--instance-readout` have no
 environment variables.
@@ -452,12 +491,14 @@ Three modes:
 | `entrypoint.sh <command> [args...]` | Executes the command |
 | `entrypoint.sh` | Requires `DISPLAY` and `VALDRADA_SCENE`; starts Isaac Sim with `load_scene.py` |
 
-It writes `/opt/ov/config/omniverse.toml` and sets `OMNI_CONFIG_PATH=/opt/ov/config`, `HOME=/root`.
+It writes `/opt/ov/config/omniverse.toml` and sets `OMNI_CONFIG_PATH=/opt/ov/config` and `HOME` (see
+`VALDRADA_HOME`).
 
 | Variable | Default | Effect |
 |---|---|---|
 | `VALDADA_CORE_HOST` | `127.0.0.1` | Core host for renderer mode |
 | `VALDADA_CORE_PORT` | `2000` | Core port for renderer mode |
+| `VALDRADA_HOME` | `/root` | `HOME` inside the container; `kit_session.py start` names a writable directory for a container that runs as a normal user |
 | `VALDRADA_SCENE` | `/workspace/valdrada/out/usd/scene.usda` | Stage opened by the GUI mode; missing file is fatal |
 | `VALDRADA_SKY` | `/workspace/valdrada/out/usd/sky/partly_cloudy_clamped.exr` | Sky EXR used by `load_scene.py`; a missing file gives a plain dome light |
 | `VALDRADA_CMD` | `/tmp/valdrada-kit/cmd.py` | Live command file polled by `load_scene.py`; its `.log` receives `ok <mtime>` or errors |
@@ -482,15 +523,10 @@ It writes `/opt/ov/config/omniverse.toml` and sets `OMNI_CONFIG_PATH=/opt/ov/con
 The viewing service mounts the repository read-only at `/workspace/valdrada`, `/tmp/.X11-unix`, and the `omni-cache`
 volume at `/opt/ov`. The renderer service uses `network_mode: host` so it can reach a core on `127.0.0.1`.
 
-::: info Renderer repository path
-The renderer service sets `VALDADA_REPO=/workspace/valdrada`, the name `scene.py` reads. Fixed on 2026-12-06: before
-that the file set `VALDRADA_REPO`, which `scene.py` ignored; it then fell back to its own repository path, identical in
-the container, so the shipped stage opened anyway.
-:::
-
 ## Core environment
 
-These are read by modules under `core/` and by core tools. Most take effect when the module is imported.
+Read by modules under `core/`, by the core tools, and by the PythonAPI tests named in the owner column. Most are read
+when the module is imported.
 
 | Variable | Default | Effect | Owner |
 |---|---|---|---|
@@ -504,15 +540,13 @@ These are read by modules under `core/` and by core tools. Most take effect when
 | `VALDRADA_PYOIDN` | `/data0/projectnyc_aux/dev/v2/speed/pyoidn` | `pyoidn` package path for the OIDN denoise worker | `tools/core/oidn_worker.py` |
 | `VALDRADA_TEST_PORT` | unset | Port of a running server for the live API tests; tests skip without it | `PythonAPI/tests/test_live_autopilot.py` |
 | `VALDRADA_TEST_HOST` | `127.0.0.1` | Host for the live API tests | `PythonAPI/tests/test_live_autopilot.py` |
+| `VALDRADA_TEST_NODE` | the `node` on `PATH` | Node binary the renderer-wait tests start a core with | `PythonAPI/tests/test_renderer_wait.py` |
+| `VALDRADA_TEST_BUILDING_USD` | `out/spikes/building_metadata/usd/1_-5.usda` | Exported tile the building-USD test opens | `PythonAPI/tests/test_building_usd.py` |
 | `TERRAIN_P1_CELLS` | unset | File whose SHA-1 enters the tile-cache signature | `core/world/simTile.mjs` |
 
 `BOUNDLESS_TEST_PORT` and `BOUNDLESS_TEST_HOST` are legacy fallbacks for the two test variables. `VALDRADA_TILES_BASE`
-and `window.__VALDRADA_NOLIVE` are JavaScript globals, not environment variables.
-
-::: warning Two spellings
-The Omniverse tools use `VALDADA_` (one `R` after the first `A`); the Node core and server use `VALDRADA_` (two `R`s).
-They are different prefixes and are not aliases.
-:::
+is a JavaScript global, not an environment variable: `core/sim/world.mjs` sets it to the tile set in use and
+`sim/shared/overlay.js` and `core/env/shim.mjs` read it.
 
 ## Related
 

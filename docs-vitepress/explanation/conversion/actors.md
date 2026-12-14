@@ -5,324 +5,243 @@ kind: explanation
 
 # Actors
 
-::: info Unreal and browser comparisons are historical
-The Unreal Engine 5 and three.js browser clients are not part of this branch. Where this page names them, it is comparing
-an inherited design or a recorded measurement, not describing a client you can start; [Rendering clients and the
-alternatives](/explanation/rendering-clients) explains why they were removed.
-:::
+Every tick the core packs the pose of each vehicle, walker and train car into a fixed-size binary record
+(`core/tracks/format.mjs`) and sends it to the Omniverse renderer as the blob of a `render.state` message. The renderer
+(`tools/usd/omniverse/valdrada_omni/`) decodes the records and writes them onto pooled USD prims. This page lists the
+fields of each record, what the core computes before it writes them, and what each pool does with them.
 
-Every moving thing in Valdrada arrives at a renderer as a number, a small record and a kind. The record is fixed; what a
-client does with it is not. That is why the same taxi can be a set of USD time samples in one output, a pooled prim
-driven through Fabric in another, and an instanced mesh with a material-driven lamp in a third — and why the three
-outputs disagree about wheels, lamps and articulated buses while agreeing exactly about where the taxi is.
+```mermaid
+flowchart LR
+  W["core simulation<br/>traffic.js · peds.js · trains.js"] --> R["TrackRecorder.capture()<br/>core/tracks/recorder.mjs"]
+  R --> F["frameBlock()<br/>core/tracks/format.mjs"]
+  F -- "render.state + blob" --> A["ActorTable<br/>actors.py"]
+  A --> V["VehiclePool<br/>/Sim/Vehicles/V‹id›"]
+  A --> P["WalkerPool<br/>/Sim/Walkers/W‹id›"]
+  A --> T["TrainPool<br/>/Sim/Trains"]
+  V --> X["FabricWriter (writers.py)<br/>pose, wheels, lamps"]
+  P --> Y["FabricSkelWriter (walker_writers.py)<br/>66 joints"]
+```
 
-This page follows one actor from its source fields through the recorded exporter, the live Omniverse client and the
-Unreal client. The
-exhaustive byte layout lives in [Actor tracks](/reference/actor-tracks) and the per-field cross-reference in
-[Conversion tables](/reference/conversion-tables); here the question is why each field survives where it does.
+`core/api/render.mjs` calls `TrackRecorder.capture(dt)` after every simulation step, takes the one frame it produced, and
+sends it to every attached renderer. A take recorded to an `ATRK` file uses the same `frameBlock()` bytes, one block per
+frame.
 
-## The record is the contract
+## The frame block
 
-The core writes one frame block per tick: an 8-byte header of four `u16` counts, then `V` 52-byte vehicle records, `P`
-44-byte walker records, one signal byte per signalised junction (padded to four), and `C` 72-byte train-car records
-(`core/tracks/format.mjs:35-68`). The same bytes are the blob of a `render.state` message and one block of a recorded
-`ATRK` file. A renderer therefore cannot tell a live tick from a replay by the payload's shape; only the surrounding
-messages differ.
+One block is an 8-byte header of four little-endian `u16` counts (vehicles V, walkers P, signal bytes S, train cars C),
+then the rows in that order. Each count is a `u16`, so a block holds at most 65,535 rows of each kind.
 
-That is the **live** record. The recorded USD export in this repository takes a different route: `sim_to_usd.py` drives
-the Python API, reads each actor's transform, velocity, bounding box and paint, and writes its own NPZ
-(`pos`, `yaw`, `speed`, `size`, `color`). It never parses an ATRK block. The 52/44/72-byte fields below are therefore the
-live contract and the measure of what the export could have carried; the export's own field set is smaller, and its
-losses are exactly that difference.
+| Section | Size | Content |
+|---|---|---|
+| header | 8 B | V, P, S, C |
+| vehicles | V × 52 B | see below |
+| walkers | P × 44 B | see below |
+| signals | S bytes, padded to a multiple of 4 | one colour byte per signalised junction |
+| train cars | C × 72 B | see below |
 
-The vehicle record is ten fields:
+A take written to an `ATRK` file wraps the same blocks (`writeTracks()` in `core/tracks/format.mjs`); the blob of a
+`render.state` is one block without any file header:
 
-| offset | field | what the core put there |
+| Offset | Size | Field |
+|---:|---:|---|
+| 0 | 4 | magic `u32 0x4B525441` (`ATRK`) |
+| 4 | 4 | version, `u32` = 1 |
+| 8 | 4 | H, the header length in bytes |
+| 12 | H | JSON header (the take, the actor table, the static actors, the signal list, the camera per frame), padded with spaces to a multiple of 4 |
+| 12 + H | 4 | frame count N, `u32` |
+| 16 + H | 4 × N | offset table, `u32` absolute file offsets |
+| after the table | | N frame blocks, in order |
+
+### Vehicle record (52 bytes)
+
+| Offset | Field | Meaning |
 |---:|---|---|
-| 0 | id | stable for the actor's lifetime |
-| 4 | x, y, z | the body origin, ground centre of the model, tile metres |
-| 16 | qx, qy, qz, qw | the body rotation (yaw, plus the model's small pitch and roll) |
-| 32 | v | speed along the path, m/s |
-| 36 | spin | wheel angle, radians, distance / hub radius, wrapped |
-| 40 | steer | front-wheel angle, radians, + left, from yaw rate and wheelbase |
-| 44 | bend | articulated rear body's angle about the turntable, radians |
-| 48 | lamps | head, tail, brake, left/right blinker, siren |
-| 49 | flags | double-parked, bus |
-| 50 | kind | index into the header's vehicle-kind table |
+| 0 | `id` (u32) | actor id, stable while the actor exists |
+| 4 | `x, y, z` (3 × f32) | body origin: centre of the footprint on the ground, metres in the tile frame |
+| 16 | `qx, qy, qz, qw` (4 × f32) | body rotation from the model's world matrix |
+| 32 | `v` | speed along the path, m/s |
+| 36 | `spin` | wheel angle, radians, wrapped to one turn |
+| 40 | `steer` | front-wheel angle, radians, positive left |
+| 44 | `bend` | angle of an articulated bus's rear body about its turntable, radians |
+| 48 | `lamps` (u8) | bit 1 head, 2 tail, 4 brake, 8 left blinker, 16 right blinker, 32 siren |
+| 49 | `flags` (u8) | bit 0 double-parked, bit 1 bus |
+| 50 | `kind` (u16) | index into the hello's `vehicle_kinds` list (65535 = unknown kind) |
 
-The walker record is different by design: id, feet position, yaw, speed, gait **phase**, gait **hz**, body scale
-`sxz`/`sy`, amplitude, seated pose and pace (`docs-vitepress/specs/actor-tracks.md:59-91`). It carries no skeleton and no clip
-name. The train record is the largest (id, body pose, two truck poses, roll, doors, speed, lamps, kind, flags, side,
-number, destination), and is discussed below only because its fate in the converter is the simplest: it is not drawn.
+### Walker record (44 bytes)
 
-Static facts travel in the `actors.add` records rather than the block: a vehicle's kind name, seed, linear paint colour
-and clear-coat parameters; a walker's variant, outfit bits, bag and umbrella tones and colour; a parked vehicle's pose
-and paint. A parked car has no frame record at all; it is an add record with type `parked`, and the live client keeps
-it in the actor table without a per-tick row
-(`core/api/render.mjs:286-316`; `tools/usd/omniverse/valdrada_omni/actors.py:360-380`).
+| Offset | Field | Meaning |
+|---:|---|---|
+| 0 | `id` | actor id |
+| 4 | `x, y, z` | feet position, metres, tile frame |
+| 16 | `yaw` | heading, radians; 0 faces +z |
+| 20 | `v` | speed, m/s |
+| 24 | `phase` | gait phase, fraction of one core gait cycle (1.43 m of walking) |
+| 28 | `hz` | gait cycles per second |
+| 32 | `sxz`, 36 `sy` | body scale across and along the height |
+| 40 | `amp` (u8) | gait amplitude, 0 to 255 stands for 0 to 1; above 0.5 the walker walks |
+| 41 | `pose` (u8) | pose bits (seated and similar) |
+| 42 | `pace` (u16) | rate multiplier × 10,000 |
 
-The id spaces matter to the conversion. API actors keep the id the script gave them; a live render session numbers its
-own actors from 1,000,000 upward, while an ATRK take numbers its actors from 1 (`actors.py:25`;
-`core/api/render.mjs:255`; `core/tracks/recorder.mjs:20-21`). `sim_to_usd.py` keeps the API actor ids, so its stage
-shows `V540`, not `V1`. The live client uses
-that boundary to write `api<id>` into a label key and to mark a record as API-owned; a converter that ignores it will
-label a scripted taxi like an ambient one.
+### Train-car record (72 bytes)
 
-## What the core derives before any renderer sees it
+`id`, body position and `yaw`, two truck poses (`ta`, `tb`: x, y, z, yaw each), `roll`, `doors`, `v`, `lamps`, `kind`
+(0 `r62a`, 1 `m7a`, 2 `m8`), `flags` (bit 0 reversed car, bit 1 last car, bit 2 enclosed, bit 3 clipped near),
+`side` (door side, −1 or 1), `num` (car number) and `dest` (destination).
 
-The record is small because the simulation does the arithmetic. Wheel spin is accumulated distance over the kind's hub
-radius and wrapped to one turn. Steering is derived from yaw rate and wheelbase, clamped to ±0.6 rad and smoothed at
-`dt * 5`; the front pair only. The brake lamp is on while deceleration exceeds 1.4 m/s² or speed is under 0.4 m/s, for
-half a second. A blinker is set for 1.2 s when steering passes ±0.12 rad. The articulated bend is the angle of the rear
-axle about the tractor's turntable, clamped to ±0.75 rad, with the rear axle towed at the kind's `tow` distance
-(`core/tracks/recorder.mjs:161-205`). Lamps are composed from those states plus night: head and tail above a night
-factor of 0.35, brake, blinkers, and a siren bit for an emergency kind whose seed is under 0.18
-(`recorder.mjs:85-93`).
+## Static data in `actors.add`
 
-Paint is a function of the kind's palette, the storage colour and a stable seed; the browser's `paintFor` returns the
-linear base colour plus metallic, grime and roughness, and the recorder copies those four numbers into the add record
-(`core/tracks/recorder.mjs:44-50`). A parked car's seed is its world position rounded to decimetres, so the same kerb
-gives the same paint across runs (`core/api/render.mjs:297-305`).
+Values that do not change are not in the block. They arrive once, in the `actors.add` list of the `render.state` that
+first contains the actor:
 
-This division is why the record can be 52 bytes and why every renderer draws the same wheels: the renderer is not asked
-to infer motion from poses, only to place the wheel angle it was given. It is also why a renderer that ignores `spin`
-and `steer` (the recorded export does) still has correct vehicle poses, and a renderer that ignores `bend` (all three
-do) draws a rigid articulated bus.
+| Actor | Fields |
+|---|---|
+| vehicle | `kind`, `seed`, linear paint colour `col`, and `metal`, `grime`, `rough` from the kind's paint function |
+| walker | `variant` (skin fraction), `outfit` bits, `bagTone`, `umbTone`, `color`, `col`, `speed`, `phase0` |
+| parked vehicle | type `parked`, `kind`, pose `x, y, z, q`, `seed` and paint. It has no row in the block |
 
-## How the Unreal client handled actors (removed; reference)
+A parked vehicle's `seed` is its world position rounded to 0.1 m, so the same kerb gets the same paint on every run
+(`core/api/render.mjs`, `updateStatic`). When an actor leaves, its id arrives in `actors.remove`.
 
-The Unreal client is not part of this branch. Its plugin's `ValdradaActors.cpp` and `ValdradaCrowd.cpp` are gone with
-it; the behaviour below is kept because it explains what the export format had to carry. Unreal drew one instanced
-static mesh per kind, with a slot per actor and a per-kind pool of free slots
-(`ValdradaActors.cpp:36-107,151-218`). A vehicle's body is the fleet mesh when `Data/fleet.json` names one, otherwise a
-box of the kind's recorded size (`UEActors.cpp:198-207,375-385`). Wheels are separate instanced meshes, one per wheel
-of the kind, placed at the kind's hub and rotated by `spin` about local x and by `steer` about y for the front pair
-(`UEActors.cpp:347-359`). The lamp byte goes into the instance's custom data and `M_client_lamp` lights the per-vertex
-role; blinkers and sirens flash in the material (`UEActors.cpp:88-95,237-253`).
+Ids: an actor made through the API keeps the id the API gave it (below 1,000,000). The core numbers its own ambient
+actors from 1,000,000. The renderer uses this boundary to write `api<id>` into the label key of an API actor
+(`API_IDS_BELOW` in `actors.py`).
 
-Parked vehicles use the add record's pose and are drawn through the same kinds (`UEActors.cpp:401-412`). Walker bodies
-come from the photoreal crowd by default (`ValdradaCrowd.cpp`; `docs/ue-client.md:102`), or labelled capsules when
-the crowd table is absent
-(`UEActors.cpp:465-481`). Trains are rigid car meshes where `Data/trains.json` has one, else boxes
-(`UEActors.cpp:430-454`). The record's `bend` is parsed but never used, and per-actor paint (`col`, `metal`, `grime`,
-`rough`) is not applied; each kind shows its baked paint (parity rows 19 and 22,
-`docs-vitepress/specs/omniverse-ue5-parity.md:117-123`, a pre-M2 document).
+## What the core computes
 
-The result is the most complete live drawing of the three: wheels, lamps, trains and walkers all move. Its two
-deliberate omissions are shared with Omniverse (articulated bend) or opposite to it (per-actor paint).
+The renderer receives angles and lamp bits, not raw motion. `TrackRecorder._vehState()` computes them from the model's
+world matrix of two consecutive ticks:
 
-## The recorded export
+| Value | Rule |
+|---|---|
+| `spin` | previous spin + distance moved / hub radius of the kind, modulo 2π |
+| `steer` | `atan(wheelbase × yaw rate / speed)`, clamped to ±0.6 rad, smoothed by `dt × 5`; unchanged below 0.5 m/s |
+| brake lamp | on for 0.5 s after a deceleration above 1.4 m/s² or while speed is under 0.4 m/s |
+| blinker | left or right for 1.2 s after `steer` passes ±0.12 rad |
+| head and tail lamps | on when the night factor is above 0.35 |
+| siren | on for police, nypd, ambulance and firetruck kinds whose `seed` is under 0.18 |
+| `bend` | angle between the tractor's heading and the towed rear axle, clamped to ±0.75 rad; the rear axle is held at the kind's `tow` distance from the turntable |
 
-`tools/usd/sim_to_usd.py` records the headless core over the Python API for 1,200 ticks at 20 Hz and writes
-`out/usd/sim/sim.usda`. The measured stage is 18.4 MB, 7,158 prims, 100 vehicle Xforms, 60 pedestrian Xforms, 44 signal
-proxies, 21 invisible vehicle prototypes and 50 paint materials. The recording itself is 1.44 MB
-(`out/usd/sim/sim_recording.npz`).
+A jump of more than 4 m between ticks (a teleport) resets the vehicle's state.
 
-### Vehicles
+## Vehicles in the renderer
 
-Each vehicle becomes an Xform at `/Sim/Vehicles/V<id>` with `xformOp:translate` and `xformOp:rotateY` keyed at every
-tick (`sim_to_usd.py:375-430`). Position is rounded to 3 decimals (1 mm) and yaw to 2 decimals. The NPZ has no
-quaternion, pitch or roll to convert: `sim_to_usd.py` reads the API transform's `yaw` alone. The recorded model was
-rebaked to face +X and the stage's up axis is Y, so `rotateY = yaw` is the whole orientation
-(`tools/usd/glb_to_usd.py:16-20,568-607`). The Xform references one invisible prototype per kind under
-`/Sim/Prototypes/Vehicle_<kind>`; the prototype reference carries the model layer, and the actor's uniform scale is the
-recorded bounding-box length divided by the model's length, with width and height checked against the same ratio
-(`sim_to_usd.py:340-372`).
+`ActorTable` (`actors.py`) merges each `actors.add` record with the block's row for that id and resolves `kind`
+through the hello's `vehicle_kinds`. `VehiclePool` (`pools.py`) then draws each vehicle on a prim
+`/Sim/Vehicles/V<id>` that references the kind's prototype `out/usd/vehicles/<kind>.usda` (33 prototypes). A kind with no
+prototype layer is drawn as a box of the size in the hello.
 
-Paint is a per-actor `UsdPreviewSurface`: a constant diffuse colour from the actor's recorded colour, or the paint atlas multiplied by
-that colour through a `UsdUVTexture` `scale`, which preserves a livery and still allows the actor tint
-(`sim_to_usd.py:275-300,392-421`). Taxis are forced to TLC yellow, livery kinds to white, and the remaining kinds keep the
-recorded colour; the palette rule is a port of `fleet24.js` and is documented in the file
-(`sim_to_usd.py:113-137`). Vehicles with no model fall back to a body and cabin cube from the recorded size
-(`sim_to_usd.py:359-368`).
+1. A prim belongs to a bucket (kind, paint colour). A new bucket creates 4 hidden prims at once.
+2. `actors.add` shows a free prim of the actor's bucket and binds it to the actor; `actors.remove` hides it and returns
+   it to the bucket. Prims are hidden with `visibility`, not deleted, because creating prims makes Kit re-sync the stage.
+3. The paint is written once, before the prim's first draw, as the constant `primvars:displayColor` of the `Body` mesh.
+   Changing the colour of a prim that was already drawn does not refresh in RTX (spike S3,
+   `tools/usd/omniverse/spikes/s3_report.md`), so a prim never changes colour: this is why buckets exist.
+   A kind with a baked livery (MTA, USPS, school bus, NYPD and others) binds its livery material when the paint is white.
+   `metal`, `grime` and `rough` are stored as `valdrada:metal`, `valdrada:grime` and `valdrada:rough` on the prim
+   and are not used by any material.
+4. Each tick the pool gathers the rows by id, compares position, rotation and wheel angles with what it last wrote, and
+   sends only prims that moved by more than 1 mm or 0.01° to the writer (`POSE_EPS_M`, `POSE_EPS_RAD`). A queued or
+   parked car costs nothing after its first write.
+5. The body gets the record's quaternion unchanged: the prototypes keep the glTF frame (+Y up, +Z forward), which is the
+   frame of the record (`out/usd/vehicles/README.md`).
+6. Wheels are Xforms `W_FL`, `W_FR`, `W_RL`, `W_RR` (a bus has `W_RL2`, `W_RR2`). Steer turns the front pair about
+   y, spin turns all wheels about x. The Fabric writer writes the body's `_localMatrix` and each wheel's world position
+   and orientation, 9 Fabric attribute sets for a four-wheel car.
+7. Lamps are emissive lens meshes whose `displayColor` is scaled per role: head 7/6, brake 1, tail 1.6/6, blinkers 1
+   and sirens 9/6 of the lens colour, off at 4 %. Blinkers flash at 1.5 Hz and sirens alternate red and blue at 2.3 Hz,
+   computed from the state timestamp (`writers.py`).
+8. `bend` is not drawn. An articulated bus keeps one merged body; the prototype manifest has the turntable pivot and
+   `tow` for a later split (`pools.py`, header comment).
+9. Glass meshes are re-bound to one opaque dark glossy material (`--no-glass` keeps the model's own), because the
+   models' translucent glass showed the cabin through the roof.
 
-The raw geometry rules are the same in both prototypes. The glTF UV set is kept as `primvars:st` with its V
-coordinate flipped (`uv[:, 1] = 1 - uv[:, 1]`, because glTF's origin is top-left and USD's bottom-left), textures are
-downscaled to at most 1024 px, the glTF `doubleSided` flag is carried, and the frame change is a pure rotation about Y,
-so triangle winding is unchanged (`tools/usd/glb_to_usd.py:649-690`; `tools/usd/vehicles_to_usd.py:114-128`). No
-semantic label is authored on a prototype; label semantics belong to the scene pass and, for actors, to the live pool
-roots.
+![A taxi spawned through the API and drawn by the live renderer](/img/conv/live-om-taxi.jpg)
 
-The omissions follow from the source, not from a drawing choice: the NPZ never captured `spin`, `steer`, `bend`, the
-lamp byte or the flags, so there is nothing to write. The export is a reliable record of where each vehicle was, not a
-faithful record of how it looked. Parked cars and trains are missing for a second reason: `sim_to_usd.py` spawns only the
-100 vehicles and 60 walkers it will record, and it never queries the parked set or iterates the train records.
+*`out/showcase/rgb_5.png`, showcase run of 2026-12-05 (`valdrada_omni/showcase.py`, view 5): 9 m behind a
+`vehicle.taxi2` on autopilot.*
 
-Its LOD choice is inherited from `glb_to_usd.py`: LOD0 when at most 150,000 triangles, else LOD1; 17 of the 33 live kinds end up on LOD1,
-and the taxi is a 12,379-triangle LOD1 (`out/usd/vehicles/README.md:40`). Nothing is instanceable: the stage references
-one prototype per kind, and native USD instancing is not used (`tools/usd/omniverse/usd_census.md:12`).
+![A prototype's wheels in the S3 spike](/img/conv/live-om-wheels.jpg)
 
-### Walkers
+*`out/spikes/s3/completion3/real_wheels_after.png`: the S3 wheel check on one prototype. All 140 measured wheels have
+their bounding-box centre at 0.0 cm from their pivot.*
 
-Each walker becomes `/Sim/Pedestrians/P<id>` with the same translate/rotateY samples. Its `/Body` references a skinned
-pedestrian prototype and overrides `/Body/Skel/Anim` with two value clips, a walk and an idle. `clipActive` switches
-between them from the recorded speed with hysteresis; `clipTimes` integrates the playback rate tick by tick, wrapping
-at the clip's end and inserting a jump discontinuity so the loop does not interpolate backwards
-(`tools/usd/peds_to_usd.py:698-754`). The rate is speed divided by the clip's natural speed and the body's gait factor,
-clamped to 0.5–2.3 (`peds_to_usd.py:215-248`). The result is that a walker's feet follow its recorded speed, and each
-walker starts at its own phase.
+Measured cost (`README_M1.md`): the pool apply was 7.65 ms at the median and 19.62 ms at the 95th percentile for 634
+live vehicles, of which 33 were drawn and 585 culled by the frustum test, against a 10 ms budget.
 
-Two limits are worth stating. The NPZ does not capture the walker record's `sxz`/`sy` scale, so the recorded export has
-no per-actor scale to apply; the prototype's own variant scale wins, and the drawn body can differ from the core's box. And the recorded export's bodies
-come from the peds24 bank, which contains 25 CARLA-derived bodies plus 49 Rocketbox bodies; a take that samples
-`walker.pedestrian.0000..0036` draws a CARLA body, whose licence is not suitable for a released dataset
-(`out/usd/walkers/README.md:1-10`; `docs-vitepress/specs/omniverse-ue5-parity.md:125-127`, pre-M2 document). The live client avoids this entirely.
+## Walkers in the renderer
 
-### What the recorded stage cannot show
+`WalkerPool` (`walker_pool.py`) draws each walker on `/Sim/Walkers/W<id>`, a `SkelRoot` that references one of 49
+exported Rocketbox bodies (`out/usd/walkers/`) with a 66-joint skeleton.
 
-Trains have no prims: the frame block can carry 72-byte records, but `sim_to_usd.py` has no train branch and its NPZ has
-no train array, so the `/Sim/Trains` container is empty. Parked cars are absent for the same reason: the NPZ records
-only the API actors that were spawned. Signals have their own proxy, described on
-[Traffic signals](/explanation/conversion/traffic-signals).
+1. Body: the hello lists 86 variants, 37 CARLA bodies then 49 Rocketbox bodies. CARLA bodies are not exported
+   (their MetaHuman-derived parts forbid building datasets), so the pool maps every variant onto a Rocketbox body by
+   gender and age bucket and `variant % bucket length`, and records each substitution. A walker whose layer is missing is
+   drawn as a 0.42 m × 1.72 m cylinder scaled by `sxz` and `sy`.
+2. Root pose: translate = `x, y, z`; rotation = `R_y(yaw − 90°)`, because the Rocketbox model faces +X while the core
+   faces +z at yaw 0.
+3. Scale: a uniform scale `K = clamp(target × (0.96 + 0.08 × hash) / bodyHeight, 0.7, 1.1)`, with target height 1.77 m
+   (male), 1.65 m (female) or 1.22 m (child). `sxz` and `sy` are used only for the cylinder.
+4. Clip: `amp > 0.5` selects a walk clip, otherwise an idle clip; the walk style comes from the walker's seed. Above 2.6 m/s
+   a body with a run clip plays it.
+5. Clip clock: each pool slot has its own clock. At first sight it is set to `(phase × 13.7 mod 1) × clip.frames`.
+   Each state adds `dt × clip.fps × rate × pace`, where `rate = clamp(v / (clip.speed × gait), 0.5, 2.3)` and
+   `gait = body.hipsH / 1.05008 × K`. The record's `phase` only seeds the clock: the core's gait is one cycle per 1.43 m,
+   the clips have their own stride, and reading `phase` as clip time made the feet slide.
+6. Pose: the sampled clip pose (rotations by shortest-arc nlerp, translations by lerp) is blended with the idle pose by
+   `amp`, and the 66 joint rotations and translations are written as arrays by `FabricSkelWriter` (`walker_writers.py`).
 
-## The live Omniverse client
+![The core's phase seeds the renderer's clip clock](/diagrams/exB-walker-clock.svg)
 
-The live client is a different machine. `ActorTable` merges each `actors.add` record with the frame block's row, resolves
-a per-session kind index through the hello's `vehicle_kinds`, and computes a yaw from the quaternion for labels and
-culling (`actors.py:199-380`). `VehiclePool` then maps each vehicle to a pooled prim under `/Sim/Vehicles/V<id>`;
-`WalkerPool` maps each walker to `/Sim/Walkers/W<id>`.
+*S4 measured the Fabric skeleton write at 2.03 ms at the median for 150 walkers (`spikes/s4_report.md`).*
 
-### Vehicles and their buckets
+Outfit, bag and umbrella values arrive in `actors.add` and the `pose` byte is in the record; the renderer draws none of them.
 
-A prim belongs to a `(kind, paint)` bucket, and the pool pre-creates four prims for a new bucket. That is not an
-optimisation for its own sake: spike S3 measured that re-tinting a prim already drawn does not refresh in RTX, so a slot
-must never change colour. A freed slot returns to its bucket's freelist, and a new actor of the same kind and colour
-reuses it with no repaint (`pools.py:135-180,380-470`). A livery kind binds its baked livery material instead of the
-plain paint; the paint record's `metal`, `grime` and `rough` cannot be expressed by one constant primvar and are kept as
-`valdrada:metal` / `valdrada:grime` / `valdrada:rough` floats for a later material
-(`pools.py:14-35,515-545`).
+## Train cars in the renderer
 
-The pose is the record's quaternion applied as is: the live prototype keeps the GLB's +Z-forward frame, which is also
-the ATRK vehicle frame, so no fixed turn is needed (`out/usd/vehicles/README.md:9-16`). The prims are not instanceable:
-`instanceable=True` is refused unless the writer can write wheel and paint state inside the reference, and none can
-(`pools.py:158-175`), so the pool uses references plus per-actor overrides. Wheels are Xforms with
-`xformOpOrder = [translate, rotateY, rotateX]`; `translate` is the measured axle centre, `rotateY` is steer (front pair
-only), `rotateX` is the record's absolute spin, converted from radians to degrees for USD and repeated to the second
-rear axle of a bus (`tools/usd/omniverse/valdrada_omni/writers.py:315-360`). Lamps are emissive `displayColor` values
-scaled per role: head, tail, brake, blinkers and sirens, with an off level of 4 % and blinkers/sirens flashing at 1.5
-and 2.3 Hz on the state timestamp (`writers.py:63-88`; `pools.py:707-720`).
+`TrainPool` (`trains.py`), created inside `VehiclePool`, draws each car in the block on a rigid prim under
+`/Sim/Trains`. The car faces +x at yaw 0, turned about y by `yaw` (plus a half turn when `flags` bit 0 is set). A kind
+with a model layer `out/usd/trains/<kind>.usda` draws the model; no such layer is exported yet, so every car is a grey
+box of 15.5 × 2.6 × 3.6 m (length × width × height) whose centre is 1.8 m above the car origin. The trucks, `roll`,
+`doors`, signs and lamps of the record are not drawn. Train cars carry no class and no instance id: they render as class 0.
 
-The whole vehicle tick is vectorised: the pool rebuilds its active arrays only after an add or remove, gathers the frame
-block's rows by id with one `searchsorted`, compares positions, rotations and wheel angles against the last written
-values with a 1 mm / 0.01° gate, and sends only the changed prims to the writer (`pools.py:583-680`). A queued car costs
-nothing after its first write. The writer is either plain USD or `FabricWriter`; the Kit host uses Fabric because plain
-USD was measured at roughly 13× the 10 ms budget (S3), and the host reports the pool at p50 7.75–8.8 ms / p95 13.5–16.6 ms
-for about 490 prims (host `usd-core`, not a Kit number) (`README_M1.md:285-316`).
+## Frames
 
-### Walkers and the clip clock
+![API metres to the tile frame, and the model forward axes](/diagrams/conv-actors-frame.svg)
 
-The walker pool does not use the record's `phase` as clip time. It seeds a per-slot clock with `phase * 13.7` at first
-sight, advances it by `dt * clip.fps * rate * pace`, and samples the clip at the wrapped phase. The reason is visible in
-the numbers: the core's gait is one cycle per 1.43 m regardless of speed, while a motion-captured clip loops over its own
-stride, so reading the record phase directly made the feet slide (`walker_pool.py:1-50,650-690`). The clip is chosen by
-style and age; the rate is `speed / (clip.speed * gait)` clamped to 0.5–2.3, where `gait = body.hipsH / 1.05008 * sy`;
-`amp > 0.5` walks, otherwise the idle clip, and `amp` blends the two poses (`walker_pool.py:614-690`).
+*"Live client" in the picture is the live renderer's pools.*
 
-The 44-byte record's `sxz` and `sy` are written every tick as the root `xformOp:scale = (sxz, sy, sxz)`, overriding
-the prototype's own scale, so the drawn body matches the core's box (`walker_pool.py:25-30`). The root yaw is
-`R_y(yaw − 90°)` because a Rocketbox body faces +X while the sim faces +Z at yaw 0. The skeleton is 66 joints of local
-quaternion/translation pairs, with the root joint carrying the clip's per-body ground offset; values are authored
-through `UsdSkelWriter` or, in Kit, `FabricSkelWriter`'s direct joint arrays (`walker_writers.py:250-299,468-500`).
+The tile frame is x east, y up, z south, in metres. A record's pose is already in it, so no conversion happens between
+the core and the pools.
 
-No CARLA body is ever referenced. The pool maps the crowd's 86 variants onto the 49 exported Rocketbox layers with a
-gender/age bucket and `variant % bucket.length`, records every substitution, and skips a walker whose layer is missing
-(`walker_pool.py:290-360`). The measured check drew 534 prims from 49 rb27 layers and substituted 300 CARLA requests
-without drawing one (`README_M1_walkers.md:292-306`).
+## The recorded take
 
-### Trains and bend
+`tools/usd/sim_to_usd.py` is a separate path. It drives the core through the Python API for 1,200 ticks at 20 Hz
+(`--ticks`), reads each actor's transform, speed, size and colour, and writes `out/usd/sim/sim.usda` and
+`sim_recording.npz`. `out/usd/scene.usda` references `sim.usda` at `/Sim`. The stage has 100 vehicle Xforms
+`/Sim/Vehicles/V<id>`, 60 pedestrian Xforms `/Sim/Pedestrians/P<id>`, 44 signal spheres, 21 invisible vehicle prototypes
+and 50 paint materials, in 7,158 prims.
 
-Train records are decoded into the frame block's `trains` array (`actors.py:164-174`) and merged into `ActorTable`
-(`:348-356`), but no pool consumes them: `pools.py:385` returns early for anything that is not a vehicle, and
-`kit_host.py:487-510` builds only the vehicle and walker pools. A camera on the elevated line therefore sees empty
-track. Closing it needs a train pool with a car mesh — Unreal already uses `Data/trains.json` for one, else a box
-(`UEActors.cpp:430-454`) — and per-car writes; that pool is M6 work, not a data gap, because the 72-byte record already
-carries the body and both truck poses. Articulated buses keep their merged body: the prototype manifest carries
-the turntable pivot and `tow`, but the record's `bend` is never applied (`pools.py:25-28`). Both are known M6 gaps, not
-conversion accidents.
+| Thing | What the recording stores |
+|---|---|
+| vehicle | `xformOp:translate` and `xformOp:rotateY` per tick (position to 1 mm, yaw to 2 decimals); no pitch or roll, wheel angles, lamps or flags |
+| vehicle body | a reference to the prototype for the kind, scaled so its length equals the recorded size; a cube pair when the kind has no model |
+| paint | one `UsdPreviewSurface` per actor with the recorded colour (taxis TLC yellow, livery kinds white) |
+| walker | translate and rotateY per tick, a skinned body with a walk clip and an idle clip chosen from the speed, each walker at its own phase |
+| trains and parked cars | not recorded; `/Sim/Trains` is empty |
 
-## What each field becomes
+The live renderer removes this take when it starts: `release_recorded_sim()` (`scene.py`) writes an empty
+`references` list on `/Sim` in the session layer, so the recording does not draw under the pools' prims. The take
+remains what you see when you open `scene.usda` in the Omniverse GUI without the core.
 
-| ATRK field | recorded USD | live Omniverse | Unreal 5 |
-|---|---|---|---|
-| x, y, z | `translate` time sample, 3 dp | prim translate, full float | instance transform |
-| quaternion | not captured; `rotateY` from API yaw | full quaternion | full quaternion |
-| spin | not captured | wheel `rotateX`, absolute | wheel mesh rotation |
-| steer | not captured | front wheels' `rotateY` | front wheels steered |
-| bend | not drawn | not drawn | not drawn |
-| lamps | not captured | emissive roles, flashing | `M_client_lamp`, flashing |
-| flags / kind | kind picks prototype and palette | kind resolves prototype and class | kind picks mesh and class |
-| walker phase/hz/pace/amp | value clips from speed, own phase per clip | per-slot clip clock | crowd clip clock |
-| walker sxz / sy | not captured | root scale every tick | body height / capsule scale |
-| train record | no prim | no prim | rigid car mesh or box |
+The take's walker bodies come from the `peds24` bank, which includes CARLA-derived bodies. A take that samples
+`walker.pedestrian.0000` to `0036` draws a CARLA body, whose licence does not allow a released dataset
+(`out/usd/walkers/README.md`). The live walker pool never draws one.
 
-![One record, three drawings](/diagrams/conv-actors-pipeline.svg)
+## What is not drawn
 
-*Notice that the three drawings share the body pose and the actor id, and diverge everywhere else. The recorded column
-turns the record into a timeline; the live column turns it into a per-tick write; the Unreal column turns it into
-instanced meshes and materials. The "dropped" lines are the conversion's honest boundary.*
-
-![Actor frames and wheel order](/diagrams/conv-actors-frame.svg)
-
-*Notice the two model conventions: the recorded model is rebaked so +X is forward and a yaw is enough, while the live
-prototype keeps +Z forward so the quaternion applies unchanged. The walker is a third case: +X forward with a −90°
-correction. The wheel's transform order is the reason spin and steer compose correctly rather than fighting each
-other.*
-
-![A taxi in the live Omniverse client](/img/conv/live-om-taxi.jpg)
-
-*`out/showcase/rgb_5.png` from the 2026-12-05 showcase run (`valdrada_omni/showcase.py`, view 5), 9 m behind a spawned
-`vehicle.taxi2` on autopilot. The body is a fleet prototype, the paint is the actor's own `displayColor`, and the rear
-lamp strip is not visibly lit in this frame. The same 52-byte record also carried the wheel angles and the lamp byte
-that produced the pose and the paint.*
-
-![A walker in the recorded /Sim take, drawn in the Kit GUI](/img/conv/live-om-walker.jpg)
-
-*`ped_CamP0.png` from the Omniverse working directory (`/media/ubuntu_data/self-project/omniverse/`), captured
-2026-12-01: a close view of one walker in the **recorded `/Sim` take**, seen in the Kit GUI ten minutes after
-`out/usd/models/peds` was built and three days before the live pool existed. It therefore shows the recorded body bank —
-14 CARLA `BP_*` and 28 Rocketbox `RB_*` layers — not the live client's Rocketbox-only pool; the file itself does not
-identify which layer this body came from. The 44-byte record supplied the feet position and yaw, the recorded export
-applied the body variant's own scale, and the recorded clip supplied the stride.*
-
-![A prototype and its wheels in the S3 spike](/img/conv/live-om-wheels.jpg)
-
-*`out/spikes/s3/completion3/real_wheels_after.png`, the S3 wheel-verification capture: a single red hatchback prototype
-against a black test background, with two wheels visible. This is a prototype check, not a street scene; it is here
-because it shows the wheel split the live pool drives. S3 measured every wheel's bounding-box centre at 0.0 cm from its
-pivot on all 140 wheels.*
-
-## What is lost or approximated
-
-- **Articulated bend** is parsed by all three and drawn by none. The prototype keeps front body, bellows and rear body
-  merged; splitting them is future work (`pools.py:25-28`).
-- **Lamps on the live client** are written, but a lamp change after a prim's first draw has no measured refresh path in
-  RTX; a lamp byte is effectively a spawn-time property until that is resolved
-  (`docs-vitepress/specs/omniverse-ue5-parity.md:119-121`, pre-M2 document). The recorded export does not draw lamps at all.
-- **Wheels in the recorded export** are frozen at the models' rest pose. The record carries correct spin and steer; the
-  converter has no wheel prims to write them to.
-- **Parked cars in the recorded export** are absent. The live client and Unreal draw them.
-- **Trains in Omniverse** are absent: the 72-byte rows are decoded and tracked but no pool writes a prim. A train pool is
-  the missing piece, not a record format.
-- **Walker scale in the recorded export** is the variant's, not the record's. The live client applies the record.
-- **Outfit, bags, umbrellas, seated poses** are ignored by every renderer; the live client also has no run clip and no
-  gender/child target-height rule beyond the body's own profile (parity rows 27–28).
-- **Glass** differs: Unreal replaces the model's glass with an opaque dark material because translucent glass showed the
-  cabin through the roof; Omniverse draws the prototype's own glass (`docs-vitepress/specs/omniverse-ue5-parity.md:158-160`, pre-M2 document).
-- **Licensing** differs: the recorded export may draw peds24 CARLA bodies; the live client never does. A dataset that
-  needs clean rights must not use a recorded take that sampled blueprints 0000–0036.
-
-::: warning Unverified and environment-specific
-The live client's per-tick numbers above are the repository's host and Kit measurements (`README_M1.md`,
-`README_M1_walkers.md`), not a fresh run; they depend on the machine, the stage and the writer. The Unreal client's
-behaviour is read from its source, not from a run against this Taylor-made stage. The claim that a lamp change does not
-refresh after the first draw is the pre-M2 parity document's measured finding, not a property of the ATRK data.
-:::
-
-## Why the record is shaped this way
-
-A renderer could own the wheels, the lamps and the gait, and ask the simulation for poses only. That would make every
-renderer's output depend on its own animation code, and a recorded take would no longer replay identically on another
-engine. Pushing the derived quantities into the record costs 24 bytes per vehicle and 12 per walker and buys a
-deterministic cross-renderer contract: the same `spin`, the same lamp mask, the same phase. The price is that a
-converter which cannot express a field (a static USD layer with no wheel prims, a pool without train support) silently
-loses it. This page's job is to make that loss explicit rather than hidden behind a README's "simplifications" line.
+| Field | Live renderer |
+|---|---|
+| `bend` | not drawn; articulated buses are rigid |
+| `outfit`, bag, umbrella tones, `pose` | not drawn |
+| train trucks, doors, roll, lamps | not drawn |
+| `metal`, `grime`, `rough` | stored on the prim, no material reads them |

@@ -5,25 +5,56 @@ kind: tutorial
 
 # Drive a taxi and record data in Omniverse
 
-With the simulator from [Your first Omniverse frame](/tutorials/first-frame) still running, you will spawn a taxi, let the
-traffic simulation drive it on a planned route, ride 6.5 m behind it with an rgb camera and a semantic camera, and
-write 20 frames of each to disk. It is the same core and the same renderer as the first two tutorials; nothing new is
-started until the last step, which stops the session.
+`tutorial_drive_record.py` spawns `vehicle.taxi2` on a lane near W 120th St & Amsterdam Ave, hands it to the core's
+traffic simulation with `set_autopilot(True, route=["straight", "right"])`, attaches an rgb and a semantic camera 6.5 m
+behind it, and writes 20 frames of each to `out/tutorial-drive-record/`.
+
+```mermaid
+sequenceDiagram
+  participant S as script
+  participant C as core
+  participant K as Kit renderer
+  S->>C: spawn_actor vehicle.taxi2 at a spawn point
+  S->>C: taxi.set_autopilot(True, route)
+  S->>C: spawn rgb + semantic cameras, attach_to taxi
+  loop until 20 frames of each
+    S->>C: world.tick() (0.05 s)
+    C->>C: move traffic, move taxi, move attached cameras
+    C->>K: render.state (poses every tick)
+    C->>K: render.capture (every 10th tick)
+    K-->>C: rgb + semantic images
+    C-->>S: callbacks, save_to_disk(frame.png)
+  end
+  S->>C: destroy cameras and taxi
+```
+
+## Prerequisites
+
+The core and the renderer from [Your first Omniverse frame](/tutorials/first-frame) are running
+(`tools/usd/omniverse/run_omniverse.py --status`). In a new terminal, `export REPO=/path/to/valdrada` first.
 
 ## 1. Run the script
-
-In the same terminal, at the checkout root (`$REPO` is set in the first tutorial; in a new terminal run `export
-REPO=/path/to/valdrada` first):
 
 ```bash
 uv run --with-editable "$REPO/PythonAPI" --with numpy python \
     "$REPO/tools/usd/omniverse/valdrada_omni/tutorial_drive_record.py"
 ```
 
-The script spawns `vehicle.taxi2` at a lane pose by W 120th St & Amsterdam Ave, gives it the route
-`["straight", "right"]`, and attaches both cameras to it at `Location(-6.5, 0, 3.0)`, `Rotation(pitch=-12)`: 6.5 m
-behind, 3 m up, looking slightly down. `sensor_tick` is 0.5 s, so the cameras capture every tenth 0.05 s step. Real
-output, trimmed to every tenth tick and the summary:
+The script:
+
+1. sets synchronous mode with a 0.05 s step (`WorldSettings(synchronous_mode=True, fixed_delta_seconds=0.05)`), so
+   the core advances only when the script calls `world.tick()`;
+2. puts the spectator 30 m above W 120th St & Amsterdam Ave (the geolocation point, not the junction) and waits for the tiles (`wait_until_loaded`);
+3. takes the first spawn point within 90 m of the junction (`map.get_spawn_points`) and spawns the taxi there;
+4. gives the taxi the route `["straight", "right"]`: at the next two junctions it goes straight, then turns right;
+5. spawns two cameras attached to the taxi at `Location(-6.5, 0, 3.0)`, `Rotation(pitch=-12)`: 6.5 m behind, 3 m up,
+   tilted 12° down (x forward, y left, z up). Both have `fov` 90 and `sensor_tick` 0.5, so each captures every 0.5 s of
+   simulation time, which is every tenth tick;
+6. ticks until both cameras have delivered 20 images (at most 400 ticks). Each callback saves
+   `rgb/<frame>.png` or `semantic/<frame>.png`, with the frame number in six digits;
+7. destroys the cameras and the taxi.
+
+Output, trimmed to every tenth tick and the summary:
 
 ```text
 taxi       : Vehicle(id=109, type_id='vehicle.taxi2') at (1024.6, 2824.2)
@@ -35,38 +66,31 @@ taxi       : 0.9 m/s at the first sample, 0.0 m/s at the last
 done       : 20 frames over 191 ticks in 104.8 s
 ```
 
-The taxi accelerates from under 1 m/s to about 5.6 m/s, then slows to a stop by the last frames; 191 ticks are
-9.55 s of simulation and 20 captures. Each capture is a full Kit render from the moving camera's own pose, so the recording
-costs about 5.2 s of wall time per frame here, much more than the single still frame in the first tutorial.
+| Quantity | Value in this run |
+|---|---|
+| ticks | 191 (9.55 s of simulation) |
+| captures per camera | 20 |
+| wall time | 104.8 s for the whole run: `uv` start-up, 191 ticks and 20 captures per camera; ticks and captures were not timed separately |
+| taxi speed | under 1 m/s at the start, about 5.6 m/s at the fastest, 0 at the end |
 
-Files land as `rgb/000007.png` … `rgb/000197.png` and the same names under `semantic/`. The names are frame numbers, so
-the sequence starts at the frame of the first capture (here `000007.png`), not `000001.png`; yours differ by a few frames
-because the actor ids and the first frame depend on what ran before. A folder from an earlier run keeps its old files.
+The files are `rgb/000007.png` … `rgb/000197.png` and the same names under `semantic/`. The names are
+frame numbers, so the first file is the first capture's frame (here `000007`), not `000001`; your numbers differ by a
+few frames. A folder from an earlier run keeps its old files.
 
 ## 2. Look at the frames
 
-Open the last rgb frame, here `out/tutorial-drive-record/rgb/000197.png`:
+The last rgb frame, here `out/tutorial-drive-record/rgb/000197.png`, shows the taxi from behind and above, stopped
+behind a queue at a crosswalk:
 
-- The taxi is centred in the lower half, seen from behind and above: a yellow cab with a black rear window and a red
-  tail-light bar.
-- Ahead of it a blue SUV waits at a white zebra crossing with pedestrians on it; a second yellow cab is in the left
-  lane, and a white van fills the right lane beside the taxi, with a pedestrian in a dark suit at its rear corner.
-- The street runs to a signalled intersection with a tall brick block ahead, grey-violet blocks on both sides and
-  street trees on the left and right. Shadows are hard and the light is sunny.
+![A chase view behind the yellow taxi: a black van ahead at a crosswalk, a white van and a yellow cab beyond, brick blocks on both sides](/img/exA/tutorial-frame-193.jpg)
 
-Open the same frame under `semantic/`. The vehicles are the blue and navy classes, pedestrians crimson, road purple,
-sidewalks magenta, the lawn green and trees olive; the blue-violet strips along the kerbs are `gutter`, the core's ground
-fill. Buildings and sky are the dark grey background; the crosswalk paint is white. There are no large black, unlabelled
-regions.
+*Frame 000193 of an earlier run of this script.*
 
-Compare `rgb/000007.png` with `rgb/000197.png`: the first is the view at the start of the run and the last after the
-taxi has moved about 22 m and stopped behind the queue. The whole block between them is in the sequence.
+In the same frame under `semantic/`, vehicles are blue and navy, pedestrians crimson, road purple, sidewalk magenta,
+grass green, trees olive and crosswalk paint white; the blue-violet strips along the kerbs are `gutter`, filled in by
+the core. Compare `rgb/000007.png` (the start) with the last frame: the taxi moved about 22 m.
 
-## 3. Stop what you started
-
-One command stops the container (Kit gets up to 20 s; its log is kept in `$TMPDIR/valdrada-omniverse-<uid>/`, usually
-`/tmp/valdrada-omniverse-1000/`) and then
-the core:
+## 3. Stop the session
 
 ```bash
 tools/usd/omniverse/run_omniverse.py --stop
@@ -79,14 +103,19 @@ stopping the core on port 2000 (pid 1250084)
 stopped.
 ```
 
-The core's log shows the detach (`[core-api] renderer #… (omniverse) detached`) and `[core-api] stopping`.
+It stops the container, saves Kit's log under `$TMPDIR/valdrada-omniverse-<uid>/`, then stops the core. The frames stay
+in `out/tutorial-drive-record/`.
 
-Both processes are gone. The frames stay in `out/tutorial-drive-record/`.
+## If it fails
 
-## What you did
+| Symptom | Cause | Fix |
+|---|---|---|
+| `only N of 20 frames arrived` | the taxi or the renderer stalled within 400 ticks | `run_omniverse.py --status`; run again |
+| `needs_renderer` | no renderer attached within the 900 s of `wait_for_renderer`, or it detached later | wait for the launcher to print `READY`, then run again |
+| script cannot connect to `127.0.0.1:2000` | the core was stopped | `tools/usd/omniverse/run_omniverse.py` |
 
-You spawned an actor, handed it to the traffic simulation, attached a sensor rig to it, and recorded a short
-sequence of rgb and semantic frames through the Python API alone. The same pattern scales to more cameras and longer
-runs: see [Record a dataset](/how-to/record-a-dataset) for the file layout and a COCO file,
-[Spawn and drive a vehicle](/how-to/spawn-and-drive-vehicle) for manual control and routes, and
-[Actors](/reference/python-api/actors) for the spawn and attachment rules.
+## Next
+
+- [Record a dataset](/how-to/record-a-dataset): file layout and a COCO file.
+- [Spawn and drive a vehicle](/how-to/spawn-and-drive-vehicle): manual control and routes.
+- [Actors](/reference/python-api/actors): spawn and attachment rules.
