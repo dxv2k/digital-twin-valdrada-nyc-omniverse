@@ -35,7 +35,7 @@ starts both on one TCP port; the folders they read are mounted read-only (diagra
 git clone https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse.git valdrada && cd valdrada
 ```
 
-**2. Get the city for the core** (4.84 GB in 4,980 files; folder `core-data/` of the dataset
+**2. Get the city for the core** (4.84 GB in 4,980 files, 44 minutes measured anonymously; folder `core-data/` of the dataset
 [visionq-anon-2026/valdrada-nyc](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc), a byte-for-byte mirror of the
 upstream Valdrada data at v0.7.1): the compiled tiles, models and textures land in `data/`, verified against the manifest.
 
@@ -43,7 +43,7 @@ upstream Valdrada data at v0.7.1): the compiled tiles, models and textures land 
 ./fetch core
 ```
 
-**3. Get the OpenUSD scene for the renderer** (1.49 GB, 1,732 files; folder `usd-block/`): the Harlem block goes to
+**3. Get the OpenUSD scene for the renderer** (1.49 GB, 1,732 files, 14 minutes measured anonymously; folder `usd-block/`): the Harlem block goes to
 `out/usd/`, verified against its manifest.
 
 ```bash
@@ -94,7 +94,8 @@ One public dataset, [`visionq-anon-2026/valdrada-nyc`](https://huggingface.co/da
 folders. No account, no token. `./fetch` downloads a folder, verifies every file against the folder's `MANIFEST.json` and
 resumes after an interruption (run the same command again). `./fetch <part> --check [--deep]` verifies what is on disk
 without a network. Hugging Face rate-limits anonymous clients (HTTP 429) when a download is many small files: the tools
-print `Rate limited. Waiting ...` and retry, so a run can pause for minutes. A free read token, exported as `HF_TOKEN`,
+print `Rate limited. Waiting ...` and retry, so a run can pause for minutes (measured anonymously, one after the other, no token: `core` 43 min 58 s,
+`scene` 13 min 58 s, `city --district manhattan_010` (973 files) 8 min 56 s, `buildings` 4 min 30 s). A free read token, exported as `HF_TOKEN`,
 raises the limit; nothing else changes.
 
 ```text

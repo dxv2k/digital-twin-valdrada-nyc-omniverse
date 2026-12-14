@@ -93,7 +93,7 @@ Checked with `--check --district` on the local `out/usd_full/` copy:
 | `manhattan_005` (Harlem, 17 tiles, with `/Sim`) | 1,332 | 582.4 MB |
 | `staten_island_028` (19 tiles) | 966 | 220.5 MB |
 
-A second district reuses the shared files and fetches only its own tiles.
+Measured anonymously, without a token: `manhattan_010` took 8 min 56 s. A second district reuses the shared files and fetches only its own tiles.
 
 ## 2. Fetch everything
 
