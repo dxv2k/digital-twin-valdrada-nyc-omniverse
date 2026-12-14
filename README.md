@@ -5,6 +5,147 @@
 Valdrada is a city-scale digital twin of New York City compiled from public municipal records: a headless simulation
 core with a TCP API, a Python client modelled on CARLA, and a renderer for NVIDIA Omniverse / Isaac Sim.
 
+```mermaid
+flowchart LR
+  S["your script on the host<br/>import spatialtwin"] -->|"API, 127.0.0.1:2000"| C
+  subgraph DC["docker compose up -d (both containers on the host network)"]
+    C["core<br/>node:22-slim<br/>tools/core/serve.mjs"]
+    K["renderer<br/>valdrada-omniverse:4.5.0<br/>Isaac Sim 4.5, kit_host.py"]
+    P["preflight<br/>runs once: stale /dev/shm semaphore"]
+  end
+  K -->|"render protocol, same port"| C
+  P -.->|"before the renderer starts"| K
+  D[("data/<br/>tiles, models, textures")] -->|"read-only"| C
+  U[("out/usd/<br/>scene.usda")] -->|"read-only"| K
+```
+
+## Quick start
+
+You need Linux x86-64, an NVIDIA RTX GPU with driver 550 or newer (measured on a 24 GB RTX 3090), Docker with the compose
+plugin and the NVIDIA Container Toolkit, [`uv`](https://docs.astral.sh/uv/), about 32 GB of RAM and about 25 GB of free disk.
+No Node.js, no `npm install` and no Hugging Face account or token. Two programs make the simulator: the **core** (Node,
+simulates the city, answers the API) and the **renderer** (Isaac Sim 4.5 in Docker, draws the pixels). `docker compose up -d`
+starts both on one TCP port; the folders they read are mounted read-only (diagram above).
+
+**1. Clone** (120 MB, seconds).
+
+```bash
+git clone https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse.git valdrada && cd valdrada
+```
+
+**2. Get the city for the core** (4.8 GB, dataset [mehmetkeremturkcan/valdrada](https://huggingface.co/datasets/mehmetkeremturkcan/valdrada)):
+the compiled tiles, models and textures land in `data/`.
+
+```bash
+uv run --with huggingface_hub hf download mehmetkeremturkcan/valdrada --repo-type dataset --revision v0.7.1 \
+    --include "Content/tiles/*" --include "Content/models/*" --include "Content/textures/*" --local-dir .cache/hf
+mv .cache/hf/Content/tiles .cache/hf/Content/models .cache/hf/Content/textures data/ && rm -rf .cache/hf
+```
+
+**3. Get the OpenUSD scene for the renderer** (1.49 GB, 1,732 files, 8 minutes measured anonymously; dataset
+[visionq-anon-2026/valdrada-nyc-usd](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-usd)): the Harlem block
+goes to `out/usd/`, verified against its manifest.
+
+```bash
+uv run --with huggingface_hub python tools/usd/fetch_usd.py
+```
+
+**4. Start both programs** (the first time: about 13 minutes to build the 17.8 GB Omniverse image, a few seconds for the
+core's; afterwards the command returns in about 10 s).
+
+```bash
+docker compose up -d
+```
+
+**5. Wait for the renderer** (Kit opens the stage: 9 to 13 minutes, 10 min 48 s measured from `up` to attached; its log is
+silent for most of that: `docker compose logs -f renderer`). Then a first image (11 s on a warm renderer; the very first
+capture of a fresh renderer takes 1 to 3 minutes more while Kit compiles materials):
+
+```bash
+uv run --with-editable PythonAPI --with numpy python tools/usd/omniverse/valdrada_omni/tutorial_first_frame.py
+# writes out/tutorial-first-frame/rgb.png: W 120th St & Amsterdam Ave
+```
+
+The same connection in three lines, for your own scripts:
+
+```python
+import spatialtwin
+client = spatialtwin.Client("127.0.0.1", 2000)
+print(client.wait_for_renderer(timeout=1200))     # returns once the Omniverse renderer is attached
+```
+
+**6. Stop.**
+
+```bash
+docker compose down
+```
+
+Starting the renderer accepts NVIDIA's Omniverse licence agreement for you. Nothing else is installed on the host:
+`pip install -e PythonAPI numpy` instead of `uv run --with-editable` also works.
+
+**Settings** are environment variables (or a `.env` file next to `docker-compose.yml`): `PORT=2000`, `START_LAT=40.80955`,
+`START_LON=-73.95905`, `SEED=1`, `STREAM=0` (`STREAM=1`: the whole city, below), `RENDERER_ARGS=""` (more `kit_host.py`
+flags, for example `--subframes 1`) and `CLEAN_SHM=0`. `PORT=2012 docker compose up -d` moves both programs to another
+port; `docker compose up -d core` starts the core alone; `docker compose ps` shows the state.
+
+### The datasets
+
+All four are public: no account, no token. The fetch scripts verify every file against the dataset's `MANIFEST.json` and resume
+after an interruption (run the same command again). Hugging Face rate-limits anonymous clients (HTTP 429) when a download is
+many small files: the tools print `Rate limited. Waiting ...` and retry, so a run can pause for minutes (measured: the 1,734
+files of the block scene 8 minutes, the 973 files of the district `manhattan_010` 16 minutes). A free read token, exported as
+`HF_TOKEN`, raises the limit; nothing else changes.
+
+| Dataset | What | Size | Fetch it |
+|---|---|---|---|
+| [`mehmetkeremturkcan/valdrada`](https://huggingface.co/datasets/mehmetkeremturkcan/valdrada) | the core's compiled tiles, models and textures | 4.8 GB | step 2 above |
+| [`visionq-anon-2026/valdrada-nyc-usd`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-usd) | OpenUSD scene of the 24-tile Harlem block (`out/usd/`) | 1.49 GB | `uv run --with huggingface_hub python tools/usd/fetch_usd.py` |
+| [`visionq-anon-2026/valdrada-nyc-usd-full`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-usd-full) | OpenUSD export of the whole city (`out/usd_full/`) | 10.1 GB; one district 0.2 to 0.6 GB | `uv run --with huggingface_hub python tools/usd/fetch_usd.py --set full` or `--set full --district manhattan_010` (list: `--list-districts`) |
+| [`visionq-anon-2026/valdrada-nyc-building-meta`](https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc-building-meta) | name, BIN, BBL, address, class, year, floors and footprint of all 1,085,937 buildings (`data/data/buildings_meta/`; the 24 Harlem block tiles are in git already) | about 85 MB | `uv run --with huggingface_hub python tools/metadata/fetch_building_meta.py` |
+
+The Harlem block scene is also one zip on Google Drive, the same files as the dataset (checked against the same
+`MANIFEST.json`): download `valdrada-nyc-usd-public.zip` from
+<https://drive.google.com/drive/folders/1F6NvMw2Fwd-acIyqBv4nPoAvSmLCvcSf>, then
+`unzip valdrada-nyc-usd-public.zip -d out/ && python3 tools/usd/fetch_usd.py --check`. Or build the scene from the tiles of
+step 2 in about 15 minutes: [Export the city to USD](docs-vitepress/how-to/export-usd.md). Details and licences:
+[Get the prebuilt USD assets](docs-vitepress/how-to/get-the-usd-assets.md). The published scene leaves out the CARLA
+pedestrian bank (Epic Games' MetaHuman terms); pedestrians are the Microsoft Rocketbox set (MIT). Keep its `LICENSES/` folder
+with the files (© OpenStreetMap contributors, ODbL 1.0; CC BY models).
+
+**The whole city.** Fetch one district or everything, then start with `STREAM=1`; the renderer streams tiles around the
+camera instead of loading them all:
+
+```bash
+uv run --with huggingface_hub python tools/usd/fetch_usd.py --set full --district manhattan_010   # Midtown / Times Square, in out/usd_full/
+STREAM=1 docker compose up -d                                                                      # opens out/usd_full/scene_full.usda
+bash tools/usd/omniverse/docker/run.sh out/usd_full/districts/manhattan_010.usda                    # or open one district in an Isaac Sim window
+```
+
+Details, the master stage and what streaming needs: [Get the whole-city USD export](docs-vitepress/how-to/get-the-whole-city-usd.md).
+Same licence terms as the block (CARLA pedestrian bank not included, `LICENSES/` travels with the files).
+
+**The launcher instead of compose.** `./start` (also `npm start`; `./start --status` or `npm run status`; `./start --stop` or
+`npm run stop`) runs the core as a process on the host and the renderer in Docker, then waits until the renderer is attached.
+It needs Node.js 20 or newer and `npm install`. It also refuses to start when another Kit is running, the GPU has under
+8 GiB free or the port is taken, and `./start --stream --start-lat 40.7 --start-lon -73.99` takes the start position as
+flags. It is `tools/usd/omniverse/run_omniverse.py`; flags after `--` go to the renderer. Do not run both at once: one Kit
+at a time. Full guide: [Connect Python to the Omniverse renderer](docs-vitepress/how-to/run-omniverse-renderer.md).
+
+To look at the scene in the Isaac Sim window instead: `bash tools/usd/omniverse/docker/run.sh`.
+
+### Run the core alone
+
+Map, actor, traffic, signal and building queries need no GPU and no renderer:
+
+```bash
+docker compose up -d core                                    # in a container, nothing to install
+npm install && node tools/core/serve.mjs --port 2000 --seed 1 --idle-fps 0      # or on the host (Node 20+)
+```
+
+Sensors then answer `needs_renderer` by design; attach a renderer when a script asks for pixels.
+
+## What is in this branch
+
 This branch keeps the simulation and its data products, and nothing else:
 
 - **`sim/`** — the city as typed records: buildings, streets, lanes, signals, vehicles, pedestrians and perception.
@@ -70,89 +211,6 @@ docs-vitepress/    the documentation site
 ```
 
 See [BUILDING.md](BUILDING.md) for the node and Python toolchain, the tile download, the USD export and the wheel.
-
-## Set up the core and the Omniverse renderer
-
-You need Linux x86-64, an NVIDIA RTX GPU (measured on a 24 GB RTX 3090) with driver 550 or newer, Docker with the
-NVIDIA Container Toolkit, Node.js 20 or newer, about 32 GB of RAM and about 25 GB of disk. Full guide:
-[Connect Python to the Omniverse renderer](docs-vitepress/how-to/run-omniverse-renderer.md).
-
-**1. Install Omniverse.** Nothing to download by hand and no NGC login: the image installs Isaac Sim 4.5 (Kit 106.5)
-from `pypi.nvidia.com`. About 13 minutes, 17.8 GB, once:
-
-```bash
-git clone https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse.git valdrada && cd valdrada
-npm install
-docker compose -f tools/usd/omniverse/docker/docker-compose.yml build      # image valdrada-omniverse:4.5.0
-```
-
-**2. Get the city for the core.** The core simulates traffic and pedestrians from the compiled tiles, models and
-textures, read from `data/`:
-
-```bash
-hf download mehmetkeremturkcan/valdrada --repo-type dataset --revision v0.7.1 \
-    --include "Content/tiles/*" --include "Content/models/*" --include "Content/textures/*" --local-dir .cache/hf
-mv .cache/hf/Content/tiles .cache/hf/Content/models .cache/hf/Content/textures data/
-```
-
-The rest of `data/` (`basis/`, `data/`, `fonts/`, `luts/`, `settings/`) is committed. What each bank is used for:
-[BUILDING.md](BUILDING.md).
-
-**3. Get the OpenUSD scene for the renderer** (`out/usd/`, 1,732 files, 1.49 GB). Two mirrors hold the same files,
-checked against the same `MANIFEST.json`; use either:
-
-```bash
-# A. Hugging Face (no account needed): downloads and verifies
-uv run --with huggingface_hub python tools/usd/fetch_usd.py
-
-# B. Google Drive: download valdrada-nyc-usd-public.zip from
-#    https://drive.google.com/drive/folders/1F6NvMw2Fwd-acIyqBv4nPoAvSmLCvcSf , then
-unzip valdrada-nyc-usd-public.zip -d out/ && python3 tools/usd/fetch_usd.py --check
-```
-
-Or build it from the tiles of step 2 in about 15 minutes: [Export the city to USD](docs-vitepress/how-to/export-usd.md).
-Details and licences: [Get the prebuilt USD assets](docs-vitepress/how-to/get-the-usd-assets.md). The published scene
-leaves out the CARLA pedestrian bank (Epic Games' MetaHuman terms); pedestrians are the Microsoft Rocketbox set (MIT).
-Keep its `LICENSES/` folder with the files (© OpenStreetMap contributors, ODbL 1.0; CC BY models).
-
-**3 (alternative). The whole city** (`out/usd_full/`, 31,068 files, 10.1 GB, Hugging Face only: Google Drive holds the
-block zip, not this set). Fetch one district (about 0.2 to 0.6 GB) or everything; both are verified against the set's
-`MANIFEST.json`:
-
-```bash
-uv run --with huggingface_hub python tools/usd/fetch_usd.py --set full --list-districts
-uv run --with huggingface_hub python tools/usd/fetch_usd.py --set full --district manhattan_010   # Midtown / Times Square
-uv run --with huggingface_hub python tools/usd/fetch_usd.py --set full                            # all of it
-bash tools/usd/omniverse/docker/run.sh out/usd_full/districts/manhattan_010.usda                # open a district in Isaac Sim
-```
-
-Details, the master stage and what streaming needs: [Get the whole-city USD export](docs-vitepress/how-to/get-the-whole-city-usd.md).
-Same licence terms as the block (CARLA pedestrian bank not included, `LICENSES/` travels with the files).
-
-**4. Start it and connect.** One command starts the core and the renderer; the first start takes 9 to 13 minutes while
-Kit opens the stage:
-
-```bash
-python3 tools/usd/omniverse/run_omniverse.py
-```
-
-```python
-import spatialtwin
-client = spatialtwin.Client("127.0.0.1", 2000)
-print(client.wait_for_renderer(timeout=900))     # returns once the Omniverse renderer is attached
-```
-
-To look at the scene in the Isaac Sim window instead: `bash tools/usd/omniverse/docker/run.sh`.
-
-### Run the core alone
-
-Map, actor, traffic, signal and building queries need no GPU and no renderer:
-
-```bash
-node tools/core/serve.mjs --port 2000 --seed 1 --idle-fps 0
-```
-
-Sensors then answer `needs_renderer` by design; attach a renderer when a script asks for pixels.
 
 ## Python API
 

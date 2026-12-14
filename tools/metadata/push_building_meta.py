@@ -5,7 +5,7 @@
     HF_TOKEN=... uv run --with "huggingface_hub>=1,<2" python tools/metadata/push_building_meta.py [--tag v1]
 
 Counterpart of tools/usd/push_usd.py (same manifest, same upload). The shards are packed into one `cells/<cx>_<cz>.tar.gz`
-per 2,048 m cell group beside `index.json` and `MANIFEST.json` (tools/metadata/building_meta_pack.py), in the stage folder
+per 2,048 m cell group beside `index.json`, `MANIFEST.json` and the dataset card `README.md` (tools/metadata/building_meta_card.md) (tools/metadata/building_meta_pack.py), in the stage folder
 `out/cache/building_meta_pack/`; the upload is that folder, `upload_large_folder` (resumable: run it again after an
 interruption), then every repo file the manifest does not list is deleted. `fetch_building_meta.py` is the consumer.
 
@@ -14,6 +14,7 @@ The token comes from `HF_TOKEN` or the cached `hf auth login` only. There is no 
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -23,6 +24,7 @@ import building_meta_pack as bp  # noqa: E402
 
 um = bp.um
 DEFAULT_STAGE = bp.REPO_ROOT / "out" / "cache" / "building_meta_pack"
+CARD = Path(__file__).resolve().parent / "building_meta_card.md"      # the dataset card: staged as README.md, listed in the manifest
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -35,10 +37,12 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     t0 = time.time()
+    args.stage.resolve().mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(CARD, args.stage.resolve() / "README.md")
     manifest = bp.pack(args.src.resolve(), args.stage.resolve())
     tiles = sum(1 for s in manifest["shards"] if s["path"] != bp.INDEX)
     raw = sum(s["size"] for s in manifest["shards"])
-    print(f"packed {tiles} shards ({um.human(raw)}) into {manifest['file_count'] - 1} archives, {um.human(manifest['total_bytes'])} "
+    print(f"packed {tiles} shards ({um.human(raw)}) into {sum(1 for f in manifest['files'] if f['path'].startswith('cells/'))} archives, {um.human(manifest['total_bytes'])} "
           f"published, in {time.time() - t0:.0f} s; code commit {manifest.get('code_repo', {}).get('commit')}")
     if args.dry_run:
         print(f"dry run: would create (if missing) the dataset repo {args.repo}, upload_large_folder({args.stage}), then delete repo "

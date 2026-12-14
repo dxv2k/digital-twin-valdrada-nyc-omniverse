@@ -35,7 +35,7 @@ export VALDRADA_KIT_DIR="${VALDRADA_KIT_DIR:-/tmp/valdrada-kit}"
 mkdir -p "$VALDRADA_KIT_DIR"
 
 cd "$HERE"
-[[ "$BUILD" == 1 ]] && docker compose build
+[[ "$BUILD" == 1 ]] && docker compose build renderer      # the image is built by the renderer service of the root docker-compose.yml
 if [[ "$SHELL_ONLY" == 1 ]]; then
     exec docker compose run --rm omniverse bash
 fi

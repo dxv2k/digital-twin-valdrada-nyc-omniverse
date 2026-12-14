@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tutorial 1: one rgb frame of W 120th St & Amsterdam Ave, through the Python API only.
 
-The tutorial starts the core and the renderer first (`tools/usd/omniverse/run_omniverse.py`). Then, from the checkout root (REPO is its path):
+The tutorial starts the core and the renderer first (`docker compose up -d`, or `./start`). Then, from the checkout root (REPO is its path):
 
     uv run --with-editable "$REPO/PythonAPI" --with numpy python \
         "$REPO/tools/usd/omniverse/valdrada_omni/tutorial_first_frame.py" [--port 2000]
@@ -28,7 +28,7 @@ OUT = REPO / "out/tutorial-first-frame"
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--host", default="127.0.0.1")
-    ap.add_argument("--port", type=int, default=2000, help="the address run_omniverse.py printed")
+    ap.add_argument("--port", type=int, default=2000, help="the core port (PORT of docker compose, 2000 by default)")
     args = ap.parse_args()
     started = time.time()
     out = OUT.resolve()
@@ -36,7 +36,7 @@ def main() -> int:
 
     client = spatialtwin.Client(args.host, args.port, timeout=30.0)
     client.set_timeout(900.0)                    # Kit's first capture compiles its materials: minutes, once
-    renderer = client.wait_for_renderer(timeout=900.0, progress=print)   # returns at once when the launcher has finished
+    renderer = client.wait_for_renderer(timeout=900.0, progress=print)   # returns at once when Kit has attached
     world = client.get_world()
     print(f"connected  : core {client.get_server_version()}; renderer {renderer.name} ({', '.join(renderer.outputs)})", flush=True)
 

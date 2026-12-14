@@ -1,0 +1,8 @@
+#!/bin/sh
+# The launcher from the repository root: starts the core on the host and the Omniverse renderer in Docker.
+#   ./start                 start both, wait until the renderer is attached
+#   ./start --status        what is running
+#   ./start --stop          stop what it started
+#   ./start --stream        the whole city; flags after `--` go to the renderer (./start -- --subframes 1)
+# The same as `docker compose up -d`, except that the core runs as a host process (it needs Node 20+ and node_modules).
+exec "$(dirname "$(readlink -f "$0")")/tools/usd/omniverse/run_omniverse.py" "$@"

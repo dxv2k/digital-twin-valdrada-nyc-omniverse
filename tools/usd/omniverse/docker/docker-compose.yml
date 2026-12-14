@@ -1,62 +1,8 @@
-# Omniverse (Isaac Sim 4.5) in a container, showing the Valdrada scene on the host's X display.
-# Use run.sh instead of calling this directly: it allows the container to reach the X server and passes the scene path.
+# The services live in the repository's root docker-compose.yml (core, renderer, and the `omniverse` window service);
+# this file only keeps the old path working: `docker compose -f tools/usd/omniverse/docker/docker-compose.yml build|up|run ...`.
+# Prefer, from the repository root:  docker compose up -d   and   bash tools/usd/omniverse/docker/run.sh
 #
-# Setting OMNI_KIT_ACCEPT_EULA=YES below accepts NVIDIA's Omniverse licence agreement on your behalf.
-name: valdrada-omniverse           # own project name: the folder name `docker` collides with other compose projects
-services:
-  omniverse:
-    image: valdrada-omniverse:4.5.0
-    build:
-      context: .
-      args:
-        APT_MIRROR: "${APT_MIRROR:-https://mirrors.edge.kernel.org/ubuntu}"   # the default Ubuntu mirrors are unreachable from some networks
-    runtime: nvidia                 # NVIDIA Container Toolkit; the host driver must be 535 or newer
-    environment:
-      DISPLAY: "${DISPLAY:-:0}"
-      NVIDIA_VISIBLE_DEVICES: all
-      NVIDIA_DRIVER_CAPABILITIES: all
-      OMNI_KIT_ACCEPT_EULA: "YES"
-      OMNI_KIT_ALLOW_ROOT: "1"       # Kit refuses to run as root without it; the container is the isolation
-      VALDRADA_SCENE: "${VALDRADA_SCENE:-/workspace/valdrada/out/usd/scene.usda}"
-    volumes:
-      - /tmp/.X11-unix:/tmp/.X11-unix
-      - ../../../..:/workspace/valdrada:ro          # the repository: out/usd/ (the scene), tools/usd/omniverse/load_scene.py
-      - omni-cache:/opt/ov                          # shader, texture and Kit caches: the first start compiles shaders for minutes
-      - ${VALDRADA_KIT_DIR:-/tmp/valdrada-kit}:/tmp/valdrada-kit   # live command channel: write cmd.py here to run it in Kit
-    ipc: host
-    shm_size: "8gb"
-    stdin_open: true
-    tty: true
-
-  # Headless M0 renderer: the same image, no DISPLAY, on the host network so it can reach the core at
-  # 127.0.0.1:2000. Serve rgb/depth/semantic captures to the Python API:
-  #     docker compose up renderer                      # core on 127.0.0.1:2000
-  #     VALDADA_CORE_PORT=2012 docker compose up renderer
-  # The entrypoint's argument path only points the Kit caches at /opt/ov and execs the command, so the viewing
-  # service above is untouched. The repository is read-only: the renderer writes nothing.
-  renderer:
-    image: valdrada-omniverse:4.5.0
-    runtime: nvidia
-    network_mode: host               # the core listens on 127.0.0.1; a bridge network would not reach it
-    environment:
-      NVIDIA_VISIBLE_DEVICES: all
-      NVIDIA_DRIVER_CAPABILITIES: all
-      OMNI_KIT_ACCEPT_EULA: "YES"
-      OMNI_KIT_ALLOW_ROOT: "1"
-      VALDADA_REPO: /workspace/valdrada
-      VALDADA_SCENE: "${VALDADA_SCENE:-/workspace/valdrada/out/usd/scene.usda}"
-    volumes:
-      - ../../../..:/workspace/valdrada:ro          # the scene and this package, read-only
-      - omni-cache:/opt/ov                          # the same shader/texture cache as the viewing service
-    ipc: host
-    shm_size: "8gb"
-    command:
-      - /opt/isaac/bin/python
-      - /workspace/valdrada/tools/usd/omniverse/valdrada_omni/kit_host.py
-      - --host
-      - "${VALDADA_CORE_HOST:-127.0.0.1}"
-      - --port
-      - "${VALDADA_CORE_PORT:-2000}"
-
-volumes:
-  omni-cache:
+# Starting a container from this image accepts NVIDIA's Omniverse licence agreement for you (OMNI_KIT_ACCEPT_EULA=YES in the root file).
+name: valdrada
+include:
+  - ../../../../docker-compose.yml

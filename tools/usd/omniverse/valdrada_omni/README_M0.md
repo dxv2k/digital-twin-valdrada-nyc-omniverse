@@ -44,16 +44,17 @@ env -u DISPLAY node tools/core/serve.mjs --port 2000 --host 127.0.0.1 \
     --start-lat 40.80955 --start-lon -73.95905 --seed 1 --idle-fps 0
 ```
 
-Start the renderer with compose (host network, no DISPLAY, repository read-only):
+Start the core and the renderer with compose from the repository root (host network, no DISPLAY, repository read-only):
 
 ```sh
-docker compose -f tools/usd/omniverse/docker/docker-compose.yml up renderer
-# another core port / host: VALDADA_CORE_PORT=2012 docker compose ... up renderer
+docker compose up -d
+# another port: PORT=2012 docker compose up -d      the whole city: STREAM=1 docker compose up -d
+# the renderer alone, against a core you already run: docker compose up --no-deps -d renderer
 ```
 
-The command is `kit_host.py --host 127.0.0.1 --port 2000` (the `renderer` service resolves both from
-`VALDADA_CORE_HOST` / `VALDADA_CORE_PORT`); the entrypoint also has a matching headless mode,
-`entrypoint.sh renderer [args]`. The viewing service (no arguments) is unchanged.
+The `renderer` service runs `entrypoint.sh renderer`, which executes `kit_host.py --host 127.0.0.1 --port 2000` (the
+service sets `VALDADA_CORE_PORT` from `PORT`; `STREAM` and `RENDERER_ARGS` add `--stream` and more flags), after refusing
+with the fix when the stage is missing. The viewing service (`omniverse`, no arguments) is unchanged.
 
 Equivalent `docker run` (what `check_m0.py` uses):
 

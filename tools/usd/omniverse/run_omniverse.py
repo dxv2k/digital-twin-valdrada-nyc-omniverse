@@ -72,7 +72,7 @@ READY = re.compile(r"^\[m0\] renderer\s+: ready, attaching to")
 KNOWN_DEATHS = [
     (re.compile(r"MISSING; run tools/usd/compose_scene\.py"), "the stage out/usd/scene.usda (or the --scene path) does not exist: build the exports, docs-vitepress/how-to/export-usd.md"),
     (re.compile(r"cannot be run as the root user"), "Kit refused to run as root: the container needs OMNI_KIT_ALLOW_ROOT=1 (this script sets it; a hand-written docker run must too)"),
-    (re.compile(r"libgomp|ImportError"), "the image is incomplete: docker compose -f tools/usd/omniverse/docker/docker-compose.yml build"),
+    (re.compile(r"libgomp|ImportError"), "the image is incomplete: docker compose build renderer  (from the repository root)"),
     (re.compile(r"psodb::Context"), "Kit's cache path is unwritable: the volume " + VOLUME + " must be mounted at /opt/ov"),
     (re.compile(r"OUT_OF_DEVICE_MEMORY|out of memory|CUDA error", re.I), "the GPU ran out of memory: another process holds it (nvidia-smi); stop it and run again"),
     (re.compile(r"sharedmemory|shared memory", re.I), "a stale /dev/shm/sem.carbonite-sharedmemory: stop every Kit, then run again with --clean-shm"),
@@ -290,7 +290,7 @@ def preflight(args, ours_running: bool) -> None:
     r = sh(["docker", "image", "inspect", IMAGE])
     if r.returncode != 0:
         why = "the Docker daemon is not reachable (is it running, and are you in the docker group?)" if "daemon" in r.stderr.lower() or "permission" in r.stderr.lower() else f"the image {IMAGE} does not exist"
-        raise Refuse(f"{why}. Build it once: docker compose -f tools/usd/omniverse/docker/docker-compose.yml build  ({r.stderr.strip()[:160]})")
+        raise Refuse(f"{why}. Build it once: docker compose build renderer  (from the repository root)  ({r.stderr.strip()[:160]})")
     if not args.attach and not shutil.which("node"):
         raise Refuse("node (20 or newer) is not on PATH; the core is a Node process (tools/core/serve.mjs)")
 

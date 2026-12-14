@@ -1,0 +1,4 @@
+# The only Docker build that uses the repository root as its context is tools/core/Dockerfile (the core image); it needs two files.
+*
+!package.json
+!package-lock.json

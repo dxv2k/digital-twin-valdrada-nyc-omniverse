@@ -1,0 +1,119 @@
+# Valdrada: the Node core and the Omniverse renderer, started together.
+#
+#   docker compose up -d                 # both; the first start builds the core image and takes the renderer 9 to 13 minutes
+#   docker compose logs -f renderer      # follow the renderer until it prints "renderer  : ready, attaching to ..."
+#   docker compose down                  # stop both
+#
+#   PORT=2012 docker compose up -d       # another port: the core and the renderer share ONE TCP port on 127.0.0.1
+#   STREAM=1 docker compose up -d        # the whole city (out/usd_full/scene_full.usda), streamed tile by tile
+#   RENDERER_ARGS="--subframes 1" docker compose up -d
+#   docker compose up -d core            # the core alone (map, actors, traffic; sensors answer needs_renderer)
+#
+# Settings (environment variables or a .env file): PORT=2000, START_LAT=40.80955, START_LON=-73.95905, SEED=1,
+# STREAM=0, RENDERER_ARGS="", CLEAN_SHM=0. The repository is mounted read-only at /workspace/valdrada in every container;
+# the core reads data/ from it, the renderer reads out/usd/ (or out/usd_full/). The scripts you write run on the host and
+# connect to 127.0.0.1:$PORT: both containers use the host network.
+#
+# Starting the renderer accepts NVIDIA's Omniverse licence agreement for you (OMNI_KIT_ACCEPT_EULA=YES).
+# The same image and cache volume are used by tools/usd/omniverse/run_omniverse.py (the launcher that runs the core on the host).
+name: valdrada
+
+# The Omniverse image, defined once: `docker compose up -d` builds it when it is missing (about 13 minutes, 17.8 GB), for
+# whichever service needs it first; `docker compose build renderer` builds it on its own.
+x-omniverse-image: &omniverse-image
+  image: valdrada-omniverse:4.5.0
+  build:
+    context: tools/usd/omniverse/docker
+    args:
+      APT_MIRROR: "${APT_MIRROR:-https://mirrors.edge.kernel.org/ubuntu}"   # the default Ubuntu mirrors are unreachable from some networks
+
+services:
+  core:
+    build:
+      context: .                              # only package.json and package-lock.json are sent (.dockerignore)
+      dockerfile: tools/core/Dockerfile
+    image: valdrada-core:node22
+    network_mode: host                        # the API and the renderer's port are on 127.0.0.1:$PORT of the host
+    working_dir: /workspace/valdrada
+    volumes:
+      - .:/workspace/valdrada:ro              # tools/core/serve.mjs, core/, sim/ and data/ (tiles, models, textures, buildings_meta)
+    environment:
+      PORT: "${PORT:-2000}"
+      START_LAT: "${START_LAT:-40.80955}"     # the start position: W 120th St & Amsterdam Ave
+      START_LON: "${START_LON:--73.95905}"
+      SEED: "${SEED:-1}"
+    command: ["sh", "tools/core/docker-start.sh"]
+    healthcheck:                              # passes when the core answers server.status with ready=true
+      test: ["CMD", "node", "/workspace/valdrada/tools/core/healthcheck.mjs"]
+      interval: 3s
+      timeout: 5s
+      retries: 100
+      start_period: 5s
+    restart: "no"
+
+  # Kit hangs on a /dev/shm/sem.carbonite-sharedmemory left by a Kit that was killed. This one-shot container removes it
+  # when no process on the host holds it, and fails (so the renderer does not start) when a Kit is running.
+  preflight:
+    <<: *omniverse-image
+    pid: host                                 # to read every host process's memory maps
+    ipc: host                                 # the host's /dev/shm
+    cap_add: [SYS_PTRACE]                     # reading other users' /proc/<pid>/maps ...
+    security_opt: ["apparmor=unconfined"]     # ... which Docker's default AppArmor profile forbids; only this short-lived container
+    environment:
+      CLEAN_SHM: "${CLEAN_SHM:-0}"
+    command: ["shm-check"]
+    restart: "no"
+
+  renderer:
+    <<: *omniverse-image
+    runtime: nvidia                           # NVIDIA Container Toolkit; the host driver must be 535 or newer
+    network_mode: host
+    ipc: host
+    shm_size: "8gb"
+    depends_on:
+      core:
+        condition: service_healthy            # the renderer connects to the core: it starts when the core answers
+      preflight:
+        condition: service_completed_successfully
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: all
+      OMNI_KIT_ACCEPT_EULA: "YES"
+      OMNI_KIT_ALLOW_ROOT: "1"                # Kit refuses to run as root without it; the container is the isolation
+      VALDADA_REPO: /workspace/valdrada
+      VALDADA_CORE_HOST: 127.0.0.1
+      VALDADA_CORE_PORT: "${PORT:-2000}"
+      STREAM: "${STREAM:-0}"                  # 1: kit_host.py --stream and out/usd_full/scene_full.usda
+      RENDERER_ARGS: "${RENDERER_ARGS:-}"     # more kit_host.py flags, split on spaces
+    volumes:
+      - .:/workspace/valdrada:ro              # out/usd/ (the scene) and tools/usd/omniverse/valdrada_omni
+      - omni-cache:/opt/ov                    # shader, texture and Kit caches: the first start compiles shaders for minutes
+    command: ["renderer"]
+    restart: "no"
+
+  # Isaac Sim's own window on the host's X display: `bash tools/usd/omniverse/docker/run.sh` (or
+  # `docker compose run --rm omniverse`). Not started by `docker compose up`.
+  omniverse:
+    <<: *omniverse-image
+    profiles: ["gui"]
+    runtime: nvidia
+    environment:
+      DISPLAY: "${DISPLAY:-:0}"
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: all
+      OMNI_KIT_ACCEPT_EULA: "YES"
+      OMNI_KIT_ALLOW_ROOT: "1"
+      VALDRADA_SCENE: "${VALDRADA_SCENE:-/workspace/valdrada/out/usd/scene.usda}"
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - .:/workspace/valdrada:ro              # the repository: out/usd/ (the scene), tools/usd/omniverse/load_scene.py
+      - omni-cache:/opt/ov
+      - ${VALDRADA_KIT_DIR:-/tmp/valdrada-kit}:/tmp/valdrada-kit   # live command channel: write cmd.py here to run it in Kit
+    ipc: host
+    shm_size: "8gb"
+    stdin_open: true
+    tty: true
+
+volumes:
+  omni-cache:
+    name: valdrada-omniverse_omni-cache       # the launcher's volume: one shader cache, warm for every way of starting

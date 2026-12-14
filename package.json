@@ -6,6 +6,9 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "start": "./start",
+    "stop": "./start --stop",
+    "status": "./start --status",
     "core": "node tools/core/serve.mjs",
     "test": "node tools/tests/geometry.mjs",
     "fetch": "node tools/pipeline/fetch.mjs",

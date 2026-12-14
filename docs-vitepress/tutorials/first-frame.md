@@ -5,32 +5,37 @@ kind: tutorial
 
 # Your first Omniverse frame
 
-You start the core and the Omniverse renderer with `tools/usd/omniverse/run_omniverse.py`, then run two Python scripts
+You start the core and the Omniverse renderer with `docker compose up -d`, then run two Python scripts
 that save PNGs of W 120th St & Amsterdam Ave: `tutorial_first_frame.py` saves one rgb frame, `tutorial_frame.py` saves an
 rgb and a semantic frame taken at one pose. Both scripts import only `spatialtwin`.
 
 ```mermaid
 flowchart LR
-  S["your script<br/>import spatialtwin"]
-  C["core: node tools/core/serve.mjs<br/>simulates, draws nothing"]
-  K["renderer: Isaac Sim 4.5 in Docker<br/>draws, returns pixels"]
-  S -- "API calls, 127.0.0.1:2000" --> C
-  K -- "render protocol, same port" --> C
+  S["your script on the host<br/>import spatialtwin"] -->|"API, 127.0.0.1:2000"| C
+  subgraph DC["docker compose up -d (both containers on the host network)"]
+    C["core<br/>node tools/core/serve.mjs<br/>simulates, draws nothing"]
+    K["renderer<br/>Isaac Sim 4.5, draws, returns pixels"]
+  end
+  K -->|"render protocol, same port"| C
+  D[("data/")] -->|"read-only"| C
+  U[("out/usd/")] -->|"read-only"| K
 ```
 
-`run_omniverse.py` starts the core and the Kit container and returns when Kit has attached to the core (step 2). Your
-script is the third program. It asks the core for a camera; the core sends the camera's pose to the renderer and hands
-the returned image to your script. The reference version of the start-up, with all flags, is
-[Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer).
+`docker compose up -d` starts the core and the Kit container, and returns when Kit has started (step 2). Your script is the
+third program. It asks the core for a camera; the core sends the camera's pose to the renderer and hands the returned image
+to your script. The reference version of the start-up, with all settings and the launcher that runs the core on the host,
+is [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer).
 
 ## Prerequisites
 
-- Linux x86-64, an NVIDIA GPU, Docker with the NVIDIA runtime, Node 20 or newer, `uv`, about 32 GB of RAM.
-- The USD export in `out/usd/` and the image `valdrada-omniverse:4.5.0`. Both are built once with the commands in
-  [step 0 of Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer#_0-one-time-setup) (about 15 and
-  13 minutes).
+- Linux x86-64, an NVIDIA GPU, Docker with the compose plugin and the NVIDIA runtime, `uv`, about 32 GB of RAM. Node is not
+  needed: the core runs in a container.
+- The compiled city in `data/tiles`, `data/models` and `data/textures` (README step 2) and the USD export in `out/usd/`
+  (`uv run --with huggingface_hub python tools/usd/fetch_usd.py`, or build it with
+  [step 0 of Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer#_0-one-time-setup), about 15 minutes).
+  `docker compose up -d` builds the images it needs the first time (the Omniverse one takes about 13 minutes).
 
-## 1. Check the files and the image
+## 1. Check the files
 
 From the top of the checkout:
 
@@ -38,60 +43,66 @@ From the top of the checkout:
 cd /path/to/valdrada
 export REPO="$PWD"
 ls out/usd/scene.usda out/usd/vehicles/vehicles.json out/usd/walkers/manifest.json
-docker images --format '{{.Repository}}:{{.Tag}}' | grep valdrada-omniverse
+ls data/tiles | head -3
 ```
 
 ```text
 out/usd/scene.usda
 out/usd/vehicles/vehicles.json
 out/usd/walkers/manifest.json
-valdrada-omniverse:4.5.0
 ```
 
-`run_omniverse.py` checks these again and refuses to start, exit code 2, with the fix when one is missing.
+`docker compose up -d` checks the two it needs again: the core exits with the fix when `data/tiles` is missing, and the
+renderer exits with the fix when `out/usd/scene.usda` is missing (`docker compose logs core renderer`).
 
 ## 2. Start the core and the renderer
 
 ```bash
-tools/usd/omniverse/run_omniverse.py
+docker compose up -d
+docker compose logs -f renderer      # optional: follow Kit; Ctrl-C leaves it running
 ```
 
-The script does these things in order:
+Compose does these things in order:
 
 ```mermaid
 sequenceDiagram
-  participant R as run_omniverse.py
-  participant C as core (node)
-  participant K as Kit container
-  R->>R: check docker, image, exports, other Kit, GPU memory, port
-  R->>C: start tools/core/serve.mjs --port 2000
-  C-->>R: ready (about 10 s)
-  R->>K: docker run image valdrada-omniverse:4.5.0 as container valdrada-omni-renderer
+  participant U as docker compose up -d
+  participant C as core (node:22-slim)
+  participant P as preflight
+  participant K as renderer (Kit)
+  U->>C: start tools/core/serve.mjs --port 2000
+  C-->>U: healthy (answers server.status, about 10 s)
+  U->>P: remove a stale /dev/shm/sem.carbonite-sharedmemory, if no Kit holds it
+  P-->>U: done
+  U->>K: start kit_host.py, container valdrada-renderer-1
   K->>K: open out/usd/scene.usda
   K->>C: render.hello
-  C-->>R: renderer attached
-  R->>R: print the address, exit 0
+  U-->>U: returns when Kit has started; the renderer attaches 9 to 13 minutes later
 ```
 
-Output, trimmed:
+`docker compose up -d` returns after about 10 s, long before the renderer is attached. Wait for it from Python; this is also
+the first thing your own scripts do (the same call as in step 3):
+
+```bash
+uv run --with-editable "$REPO/PythonAPI" --with numpy python -c \
+  'import spatialtwin; print(spatialtwin.Client("127.0.0.1", 2000).wait_for_renderer(timeout=1200, progress=print))'
+```
+
+`docker compose logs -f renderer` shows how far Kit is; trimmed:
 
 ```text
-core: starting on 127.0.0.1:2000 (the world takes about 10 s)
-[0:09] core: ready on 127.0.0.1:2000 (log /tmp/valdrada-omniverse-1000/core-2000-20261210-101530.log)
-renderer: starting container valdrada-omni-renderer (shader cache warm)
-[0:21] stage      : opening /workspace/valdrada/out/usd/scene.usda (0.0 MB)
-[1:12] still starting (Kit is loading the stage; no news is normal): …
-[9:16] stage      : open after 535.7 s (loader waited at least 5 s, 2 quiet updates; 516.7 s)
-[9:30] renderer   : ready, attaching to 127.0.0.1:2000 (outputs rgb, semantic, instance, depth, labels)
-
-READY in 9:31. Use this address in your script (the only one):
-    client = spatialtwin.Client("127.0.0.1", 2000)
+renderer-1  | [m0] starting SimulationApp (headless 1280x720, create_new_stage=False, …)
+renderer-1  | [m0] stage      : opening /workspace/valdrada/out/usd/scene.usda (0.0 MB)
+renderer-1  | [m0] stage      : open after 535.7 s (loader waited at least 5 s, 2 quiet updates; 516.7 s)
+renderer-1  | [m0] renderer   : ready, attaching to 127.0.0.1:2000 (outputs rgb, semantic, instance, depth, labels)
 ```
 
-Opening the stage takes 9 to 12 minutes and the whole command 9 to 13 (`READY in 9:31` above; 9:36 and 12:45 in two other
-runs, measured on an RTX 3090). Do not restart it during the silent stretch. The command exits 0 and leaves the core and
-the container running in the background. `tools/usd/omniverse/run_omniverse.py --status` shows what is running. Kit
-writes deprecation warnings to `docker logs valdrada-omni-renderer`; they are harmless. Only one Kit runs at a time.
+Opening the stage takes 9 to 12 minutes (measured on an RTX 3090); do not restart it during the silent stretch. Kit writes
+deprecation warnings to the log; they are harmless. Only one Kit runs at a time. `docker compose down` stops both.
+
+The launcher is the alternative that runs the core as a process on the host (it needs Node 20 and `npm install`):
+`./start` (also `npm start`) prints `READY in 9:31` and the address when the renderer is attached; `./start --status` and
+`./start --stop` check and stop it. It also refuses to start when another Kit is running or the GPU is busy.
 
 ## 3. Run the first script
 
@@ -179,11 +190,11 @@ from its own ground geometry ([Choose where ground classes come from](/how-to/ch
 | Step | Time |
 | --- | --- |
 | Core ready | about 10 s |
-| Kit attached, launcher returns | 9 to 13 min |
+| Kit attached (`docker compose up -d` returns after about 10 s; the launcher returns here) | 9 to 13 min |
 | `tutorial_first_frame.py` on a warm renderer | 11 s |
 | First capture of a fresh renderer, once | 1 to 3 min extra |
 | Later frames | about 0.2 s each |
-| `run_omniverse.py --stop` | up to 20 s |
+| `docker compose down` or `run_omniverse.py --stop` | up to 20 s |
 
 ## If it fails
 
@@ -195,10 +206,11 @@ from its own ground geometry ([Choose where ground classes come from](/how-to/ch
 | launcher exits 2: `missing exports` | `out/usd/` is not built | step 0 of [Connect Python to the Omniverse renderer](/how-to/run-omniverse-renderer#_0-one-time-setup) |
 | launcher exits 1 and prints log lines | the container died before it attached | [Fix Kit hangs or crashes](/how-to/fix-kit-hangs-or-crashes) |
 | script raises `needs_renderer` | your own script called `sensor.listen` or `world.tick()` with no usable renderer: Kit had not attached yet, or it detached (the tutorial scripts wait up to 900 s in `client.wait_for_renderer()` first) | wait for the launcher to return, or call `client.wait_for_renderer()` first |
-| script cannot connect to `127.0.0.1:2000` | no core on that port | `run_omniverse.py --status` |
+| script cannot connect to `127.0.0.1:2000` | no core on that port, or `docker compose up -d` stopped it (missing `data/tiles`, port taken) | `docker compose ps` and `docker compose logs core`; with the launcher, `run_omniverse.py --status` |
+| `docker compose up -d` fails: `dependency failed to start` | `preflight` found a running Kit (`docker compose logs preflight`), or the core exited | stop the other Kit, or fix what the log says |
 | `ModuleNotFoundError: No module named 'spatialtwin'` | the package is not on that Python's path | run with `uv run --with-editable "$REPO/PythonAPI" --with numpy python your_script.py`, or `pip install -e "$REPO/PythonAPI"` |
 
 ## Next
 
 Leave the core and the container running for [See labels and depth in Omniverse](/tutorials/labels-and-depth). To stop
-now: `tools/usd/omniverse/run_omniverse.py --stop`.
+now: `docker compose down` (or `tools/usd/omniverse/run_omniverse.py --stop` if you used the launcher).

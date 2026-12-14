@@ -371,7 +371,7 @@ def cmd_start(args, flags) -> int:
     if not shutil.which("docker"):
         raise SessionError("docker is not installed")
     if sh(["docker", "image", "inspect", IMAGE]).returncode != 0:
-        raise SessionError(f"the image {IMAGE} does not exist: docker compose -f tools/usd/omniverse/docker/docker-compose.yml build")
+        raise SessionError(f"the image {IMAGE} does not exist: docker compose build renderer  (from the repository root)")
     with KitLock(args.lock_timeout):
         info = container()
         if info is not None and info["status"] == "running":

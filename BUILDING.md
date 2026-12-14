@@ -103,10 +103,11 @@ export instead of building it, use [Get the prebuilt USD assets](docs-vitepress/
 ## Omniverse renderer
 
 ```bash
-docker compose -f tools/usd/omniverse/docker/docker-compose.yml build   # image valdrada-omniverse:4.5.0
-python3 tools/usd/omniverse/run_omniverse.py                            # core + renderer, one port
-python3 tools/usd/omniverse/run_omniverse.py --status
-python3 tools/usd/omniverse/run_omniverse.py --stop
+docker compose build renderer           # image valdrada-omniverse:4.5.0
+docker compose up -d                    # core + renderer in containers, one port; docker compose down stops them
+./start                                 # or: the core on the host + renderer in Docker (npm start)
+./start --status
+./start --stop
 ```
 
 The launcher refuses to start when Docker, the image, the exports or the GPU are not ready, and prints the fix. The
