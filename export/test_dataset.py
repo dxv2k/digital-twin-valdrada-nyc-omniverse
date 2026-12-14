@@ -116,6 +116,11 @@ class PushTests(DatasetCase):
             m = self.manifest(folder)
             self.assertIn(f"| {m['file_count']:,} | {um.human(m['total_bytes'])} |", card)
         self.assertIn("mkturkcan/valdrada", card)
+        front = card.split("---\n")[1]                                   # the Hub rejects a card whose license_link is not an https URL
+        self.assertIn("license: other\n", front)
+        self.assertRegex(front, r"(?m)^license_link: https://\S+$")
+        self.assertRegex(front, r"(?m)^license_name: \S+$")
+        self.assertNotIn("\t", front)
         self.assertEqual((self.stage / "CITATION.cff").read_bytes(), (push_dataset.REPO_ROOT / "CITATION.cff").read_bytes())
         self.assertEqual((self.stage / "LICENSES/licensing.md").read_text(), "licences")
 

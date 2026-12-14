@@ -1,7 +1,7 @@
 ---
 license: other
 license_name: mixed-odbl-1.0-cc-by-4.0-mit-cc0
-license_link: LICENSES/licensing.md
+license_link: https://huggingface.co/datasets/visionq-anon-2026/valdrada-nyc/blob/main/LICENSES/licensing.md
 pretty_name: Valdrada NYC
 tags:
 - digital-twin
