@@ -33,7 +33,7 @@ starts both on one TCP port; the folders they read are mounted read-only (diagra
 git clone https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse.git valdrada && cd valdrada
 ```
 
-**2. Get the city for the core** (4.8 GB, dataset [mehmetkeremturkcan/valdrada](https://huggingface.co/datasets/mehmetkeremturkcan/valdrada)):
+**2. Get the city for the core** (4.8 GB in 4,980 files, 31 minutes measured anonymously; dataset [mehmetkeremturkcan/valdrada](https://huggingface.co/datasets/mehmetkeremturkcan/valdrada)):
 the compiled tiles, models and textures land in `data/`.
 
 ```bash
@@ -92,8 +92,8 @@ port; `docker compose up -d core` starts the core alone; `docker compose ps` sho
 
 All four are public: no account, no token. The fetch scripts verify every file against the dataset's `MANIFEST.json` and resume
 after an interruption (run the same command again). Hugging Face rate-limits anonymous clients (HTTP 429) when a download is
-many small files: the tools print `Rate limited. Waiting ...` and retry, so a run can pause for minutes (measured: the 1,734
-files of the block scene 8 minutes, the 973 files of the district `manhattan_010` 16 minutes). A free read token, exported as
+many small files: the tools print `Rate limited. Waiting ...` and retry, so a run can pause for minutes (measured: the 4,980
+files of the city data 31 minutes, the 1,734 files of the block scene 8 minutes, the 973 files of the district `manhattan_010` 16 minutes). A free read token, exported as
 `HF_TOKEN`, raises the limit; nothing else changes.
 
 | Dataset | What | Size | Fetch it |
