@@ -9,7 +9,7 @@ core with a TCP API, a Python client modelled on CARLA, and a renderer for NVIDI
 flowchart LR
   S["your script on the host<br/>import spatialtwin"] -->|"API, 127.0.0.1:2000"| C
   subgraph DC["docker compose up -d (both containers on the host network)"]
-    C["core<br/>node:22-slim<br/>core/serve.mjs"]
+    C["core<br/>python:3.12-slim<br/>core/serve.py"]
     K["renderer<br/>valdrada-omniverse:4.5.0<br/>Isaac Sim 4.5, kit_host.py"]
     P["preflight<br/>runs once: stale /dev/shm semaphore"]
   end
@@ -25,7 +25,7 @@ flowchart LR
 
 You need Linux x86-64, an NVIDIA RTX GPU with driver 550 or newer (measured on a 24 GB RTX 3090), Docker with the compose
 plugin and the NVIDIA Container Toolkit, [`uv`](https://docs.astral.sh/uv/), about 32 GB of RAM and about 25 GB of free disk.
-No Node.js, no `npm install` and no Hugging Face account or token. Two programs make the simulator: the **core** (Node,
+No Node.js, no `npm install` and no Hugging Face account or token. Two programs make the simulator: the **core** (Python,
 simulates the city, answers the API) and the **renderer** (Isaac Sim 4.5 in Docker, draws the pixels). `docker compose up -d`
 starts both on one TCP port; the folders they read are mounted read-only (diagram above).
 
@@ -138,9 +138,8 @@ bash renderer/docker/run.sh out/usd_full/districts/manhattan_010.usda           
 Details, the master stage and what streaming needs: [Get the whole-city USD export](docs/how-to/get-the-whole-city-usd.md).
 Same licence terms as the block (CARLA pedestrian bank not included, `LICENSES/` travels with the files).
 
-**The launcher instead of compose.** `./start` (also `npm start`; `./start --status` or `npm run status`; `./start --stop` or
-`npm run stop`) runs the core as a process on the host and the renderer in Docker, then waits until the renderer is attached.
-It needs Node.js 20 or newer and `npm install`. It also refuses to start when another Kit is running, the GPU has under
+**The launcher instead of compose.** `./start` (also `./start --status` and `./start --stop`) runs the core as a process
+on the host and the renderer in Docker, then waits until the renderer is attached. It uses the Python runtime (`core/serve.py`). It also refuses to start when another Kit is running, the GPU has under
 8 GiB free or the port is taken, and `./start --stream --start-lat 40.7 --start-lon -73.99` takes the start position as
 flags. It is `renderer/run_omniverse.py`; flags after `--` go to the renderer. Do not run both at once: one Kit
 at a time. Full guide: [Connect Python to the Omniverse renderer](docs/how-to/run-omniverse-renderer.md).
@@ -153,7 +152,7 @@ Map, actor, traffic, signal and building queries need no GPU and no renderer:
 
 ```bash
 docker compose up -d core                                    # in a container, nothing to install
-npm install && node core/serve.mjs --port 2000 --seed 1 --idle-fps 0      # or on the host (Node 20+)
+pip install -r core/requirements.txt && python core/serve.py --port 2000 --seed 1 --idle-fps 0  # or on the host
 ```
 
 Sensors then answer `needs_renderer` by design; attach a renderer when a script asks for pixels.
@@ -163,8 +162,8 @@ Sensors then answer `needs_renderer` by design; attach a renderer when a script 
 This branch keeps the simulation and its data products, and nothing else:
 
 - **`sim/`** — the city as typed records: buildings, streets, lanes, signals, vehicles, pedestrians and perception.
-  It is plain JavaScript/Three.js geometry (colliders, ground classes, meshes built in memory); it draws nothing.
-- **`core/`** and **`core/serve.mjs`** — the headless host. It runs the simulation, serves the `valdrada` wire
+  It is pure Python geometry (colliders, ground classes, meshes built in memory); it draws nothing.
+- **`core/`** and **`core/serve.py`** — the headless host. It runs the simulation, serves the `valdrada` wire
   protocol on TCP (default `127.0.0.1:2000`) and routes sensor captures to an attached renderer.
 - **`PythonAPI/spatialtwin`** — the Python client: synchronous stepping, actor control, sensors, map and building
   queries. `import valdrada` remains as a deprecated alias.
@@ -217,7 +216,7 @@ moves an actor or changes a class. That seam is what lets the same script run ag
 ```
 sim/        simulation modules (city, world, sim, shared, api, game, core): the compiled city, the
             traffic and pedestrian models, the API bridge, perception and the renderer loop
-core/       headless host: serve.mjs (the TCP server), API session, renderer hub, streaming, takes; checks/
+core/       headless host: serve.py (the TCP server), API session, renderer hub, streaming, takes; checks/
 renderer/   the Omniverse renderer: run_omniverse.py (the ./start launcher), valdrada_omni/, docker/; tests/, experiments/ and scripts/ (map: renderer/README.md)
 export/     OpenUSD exporters, the dataset push tool and the USD fetch and verify script
 metadata/   building records: fetch, build and pack the city-wide sidecar
@@ -228,7 +227,7 @@ PythonAPI/  the `spatialtwin` Python client, examples and tutorials
 docs/       the documentation site (VitePress)
 ```
 
-See [BUILDING.md](BUILDING.md) for the node and Python toolchain, the tile download, the USD export and the wheel.
+See [BUILDING.md](BUILDING.md) for the Python toolchain, the tile download, the USD export and the wheel.
 
 ## Python API
 

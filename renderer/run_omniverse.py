@@ -7,11 +7,11 @@
 
 What it starts (three processes, ONE port; your script is the third process and uses the same port):
 
-    your script --valdrada API--> core (node, 127.0.0.1:PORT) <--valdrada.render/0-- Kit container (host network)
+    your script --valdrada API--> core (python, 127.0.0.1:PORT) <--valdrada.render/0-- Kit container (host network)
 
 The script exits 0 once the renderer has said hello to the core, leaving both running in the background, and prints the one
 line your script needs (`spatialtwin.Client("127.0.0.1", PORT)`). Re-running it while they run just prints that line again.
-Run it from anywhere; it needs only Docker with the NVIDIA runtime, `node`, and the exports in out/usd (see
+Run it from anywhere; it needs only Docker with the NVIDIA runtime, Python, and the exports in out/usd (see
 docs/how-to/export-usd.md). Standard library only.
 
 It refuses, with exit code 2 and the fix, to start when: Docker or the image is missing, the exports are missing, another Kit /
@@ -27,7 +27,7 @@ Exit codes. Start: 0 ready (or already running), 1 started but no renderer, 2 re
 
 The container is labelled valdrada.launcher=1 and valdrada.launcher.port=PORT. While it runs, a different --port is refused (it
 would orphan the container's core): --stop first. --stop touches only a container with that label and only a core whose command
-line is `serve.mjs --port N` for an N this script recorded; anything else is reported and left alone. State and logs live in
+line is `serve.py --port N` for an N this script recorded; anything else is reported and left alone. State and logs live in
 $TMPDIR/valdrada-omniverse-<uid> (mode 0700): core-PORT-<time>.log, and renderer-<time>.log saved before a container is removed.
 
 Starting the container accepts NVIDIA's Omniverse licence agreement for you (OMNI_KIT_ACCEPT_EULA=YES), as the docs' docker
@@ -207,14 +207,14 @@ def new_log_path(prefix: str) -> Path:
 
 
 def pid_is_core(pid: int | None, port: int) -> bool:
-    """True only when the process is `... serve.mjs --port PORT ...` (a reused pid, or another core, is not ours to signal)."""
+    """True only when the process is `... serve.py --port PORT ...` (a reused pid, or another core, is not ours to signal)."""
     if not pid:
         return False
     try:
         argv = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
     except OSError:
         return False
-    if not any(Path(a.decode("utf-8", "replace")).name == "serve.mjs" for a in argv):
+    if not any(Path(a.decode("utf-8", "replace")).name == "serve.py" for a in argv):
         return False
     want = str(port).encode()
     return any(a == b"--port" and i + 1 < len(argv) and argv[i + 1] == want or a == b"--port=" + want for i, a in enumerate(argv))
@@ -291,8 +291,8 @@ def preflight(args, ours_running: bool) -> None:
     if r.returncode != 0:
         why = "the Docker daemon is not reachable (is it running, and are you in the docker group?)" if "daemon" in r.stderr.lower() or "permission" in r.stderr.lower() else f"the image {IMAGE} does not exist"
         raise Refuse(f"{why}. Build it once: docker compose build renderer  (from the repository root)  ({r.stderr.strip()[:160]})")
-    if not args.attach and not shutil.which("node"):
-        raise Refuse("node (20 or newer) is not on PATH; the core is a Node process (core/serve.mjs)")
+    if not args.attach and not (REPO / "core/serve.py").is_file():
+        raise Refuse(f"core entrypoint missing: {REPO / 'core/serve.py'}")
 
     root = REPO.resolve()
     scene = resolve_scene(args)
@@ -385,7 +385,7 @@ def start_core(args, state: dict) -> None:
     env = {k: v for k, v in os.environ.items() if k != "DISPLAY"}
     with open(log, "wb") as out:
         proc = subprocess.Popen(
-            ["node", str(REPO / "core/serve.mjs"), "--port", str(args.port), "--host", "127.0.0.1",
+            [sys.executable, str(REPO / "core/serve.py"), "--port", str(args.port), "--host", "127.0.0.1",
              "--start-lat", str(START_LAT if args.start_lat is None else args.start_lat),
              "--start-lon", str(START_LON if args.start_lon is None else args.start_lon), "--seed", str(args.seed), "--idle-fps", "0"],
             stdout=out, stderr=subprocess.STDOUT, env=env, cwd=REPO, start_new_session=True)
@@ -704,7 +704,7 @@ def cmd_stop(args) -> int:
         elif entry.get("attached_only"):
             say(f"the core on port {port} was not started by this script: left running")
         elif pid:
-            say(f"pid {pid}, recorded as the core on port {port}, is gone or is not `serve.mjs --port {port}`: not signalling it")
+            say(f"pid {pid}, recorded as the core on port {port}, is gone or is not `serve.py --port {port}`: not signalling it")
         del state["cores"][key]
     if state["cores"]:
         save_state(state)

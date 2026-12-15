@@ -1,11 +1,9 @@
 """Client.get_renderer_info / wait_for_renderer against a real headless core: no renderer, then a fake renderer client.
 
-Starts its own core (`node core/serve.mjs` on a free port, about 10 s for the world) and attaches a minimal fake
+Starts its own core (`python core/serve.py` on a free port, about 10 s for the world) and attaches a minimal fake
 renderer that only says render.hello, so no Kit, GPU or Docker is needed:
 
     python -m unittest discover -s PythonAPI/tests -p 'test_renderer_wait.py' -v
-
-`VALDRADA_TEST_NODE` names the node binary (default: the one on PATH); the tests skip when there is none.
 """
 import json
 import os
@@ -25,7 +23,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 import spatialtwin  # noqa: E402
 from spatialtwin.client import RendererInfo  # noqa: E402
 
-NODE = os.environ.get("VALDRADA_TEST_NODE") or shutil.which("node")
+PYTHON = sys.executable
 
 
 def _free_port() -> int:
@@ -205,14 +203,13 @@ class FakeServerTest(unittest.TestCase):
             spatialtwin.Client("127.0.0.1", port, timeout=1.0)
         text = str(ctx.exception)
         self.assertIn(f"run_omniverse.py --port {port}", text)
-        self.assertIn(f"node core/serve.mjs --port {port}", text)
+        self.assertIn(f"python core/serve.py --port {port}", text)
 
     def test_an_error_without_a_connection_is_left_as_it_is(self):
         err = spatialtwin.SpatialTwinError("needs_renderer", "no renderer is attached")
         self.assertEqual(str(err), "needs_renderer: no renderer is attached")
 
 
-@unittest.skipUnless(NODE, "node is not on PATH")
 class RendererWaitTest(unittest.TestCase):
     core = None
     port = 0
@@ -222,7 +219,7 @@ class RendererWaitTest(unittest.TestCase):
         cls.port = _free_port()
         cls.log = tempfile.NamedTemporaryFile("w+", suffix=".log", prefix="valdrada-core-test-")
         env = {k: v for k, v in os.environ.items() if k != "DISPLAY"}
-        cls.core = subprocess.Popen([NODE, os.path.join(REPO, "core/serve.mjs"), "--port", str(cls.port), "--host", "127.0.0.1",
+        cls.core = subprocess.Popen([PYTHON, os.path.join(REPO, "core/serve.py"), "--port", str(cls.port), "--host", "127.0.0.1",
                                      "--seed", "1", "--idle-fps", "0", "--pedestrians", "procedural"],
                                     stdout=cls.log, stderr=subprocess.STDOUT, env=env, cwd=REPO)
         client = spatialtwin.Client("127.0.0.1", cls.port, timeout=60)

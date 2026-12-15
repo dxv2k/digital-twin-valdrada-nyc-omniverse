@@ -1,4 +1,4 @@
-# Valdrada: the Node core and the Omniverse renderer, started together.
+# Valdrada: the Python core and the Omniverse renderer, started together.
 #
 #   docker compose up -d                 # both; the first start builds the core image and takes the renderer 9 to 13 minutes
 #   docker compose logs -f renderer      # follow the renderer until it prints "renderer  : ready, attaching to ..."
@@ -30,13 +30,13 @@ x-omniverse-image: &omniverse-image
 services:
   core:
     build:
-      context: .                              # only package.json and package-lock.json are sent (.dockerignore)
+      context: .                              # only core/requirements.txt is sent (.dockerignore)
       dockerfile: core/Dockerfile
-    image: valdrada-core:node22
+    image: valdrada-core:py312
     network_mode: host                        # the API and the renderer's port are on 127.0.0.1:$PORT of the host
     working_dir: /workspace/valdrada
     volumes:
-      - .:/workspace/valdrada:ro              # core/serve.mjs, core/, sim/ and data/ (tiles, models, textures, buildings_meta)
+      - .:/workspace/valdrada:ro              # core/serve.py, core/, sim/ and data/ (tiles, models, textures, buildings_meta)
     environment:
       PORT: "${PORT:-2000}"
       START_LAT: "${START_LAT:-40.80955}"     # the start position: W 120th St & Amsterdam Ave
@@ -44,7 +44,7 @@ services:
       SEED: "${SEED:-1}"
     command: ["sh", "core/docker-start.sh"]
     healthcheck:                              # passes when the core answers server.status with ready=true
-      test: ["CMD", "node", "/workspace/valdrada/core/healthcheck.mjs"]
+      test: ["CMD", "python3", "/workspace/valdrada/core/healthcheck.py"]
       interval: 3s
       timeout: 5s
       retries: 100

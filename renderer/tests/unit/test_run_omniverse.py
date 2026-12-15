@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Host tests for run_omniverse.py: no Docker, no Kit, no GPU, no real core. `docker` and `node` are shims on PATH that record
+"""Host tests for run_omniverse.py: no Docker, no Kit, no GPU, no real core. `docker` is a shim on PATH that records
 their argv; /proc, the semaphore, the repository and the state directory are temporary stand-ins.
 
     python3 renderer/tests/unit/test_run_omniverse.py -v
@@ -48,7 +48,6 @@ r = spec.get(key, {{}})
 sys.stdout.write(r.get("out", "")); sys.stderr.write(r.get("err", ""))
 sys.exit(r.get("rc", 0))
 """
-NODE_SHIM = "#!{py}\nimport time\ntime.sleep(120)\n"
 
 
 def ns(**kw) -> Namespace:
@@ -70,8 +69,10 @@ class Base(unittest.TestCase):
         self.shim.mkdir()
         self.repo = self.tmp / "repo"
         (self.repo / "out/usd").mkdir(parents=True)
+        (self.repo / "core").mkdir()
+        (self.repo / "core/serve.py").write_text("")
         self.spec: dict = {"inspect": {"rc": 1}}
-        for name, body in (("docker", DOCKER_SHIM), ("node", NODE_SHIM)):
+        for name, body in (("docker", DOCKER_SHIM),):
             f = self.shim / name
             f.write_text(body.format(py=sys.executable))
             f.chmod(f.stat().st_mode | stat.S_IXUSR)
@@ -107,8 +108,8 @@ class Base(unittest.TestCase):
         return [c[0] for c in self.calls()]
 
     def core_process(self, port: int) -> subprocess.Popen:
-        """A process whose command line is `... serve.mjs --port N`, standing in for a core."""
-        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)", "/x/core/serve.mjs", "--port", str(port)])
+        """A process whose command line is `... serve.py --port N`, standing in for a core."""
+        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)", "/x/core/serve.py", "--port", str(port)])
         self.procs.append(p)
         self.await_cmdline(p.pid)
         return p
@@ -117,10 +118,10 @@ class Base(unittest.TestCase):
     def await_cmdline(pid: int) -> None:
         """Popen can return while the child is still mid-exec and /proc/PID/cmdline is empty."""
         for _ in range(200):
-            if b"serve.mjs" in Path(f"/proc/{pid}/cmdline").read_bytes():
+            if b"serve.py" in Path(f"/proc/{pid}/cmdline").read_bytes():
                 return
             time.sleep(0.01)
-        raise AssertionError(f"pid {pid} never showed a serve.mjs command line")
+        raise AssertionError(f"pid {pid} never showed a serve.py command line")
 
     def adopt(self, pid: int) -> None:
         """Make reap() kill and collect a process started by start_core."""
@@ -317,7 +318,7 @@ class SharedMemory(Base):
 
 
 class Stop(Base):
-    """Finding 9: --stop touches only the labelled container and a core whose command line is `serve.mjs --port N` from the state."""
+    """Finding 9: --stop touches only the labelled container and a core whose command line is `serve.py --port N` from the state."""
 
     def test_pid_is_core_matches_script_and_port(self):
         p = self.core_process(PORT)
@@ -330,7 +331,7 @@ class Stop(Base):
         self.assertFalse(ro.pid_is_core(2 ** 22 + 12345, PORT))
 
     def test_pid_is_core_accepts_port_equals_form(self):
-        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)", "serve.mjs", f"--port={PORT}"])
+        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)", "serve.py", f"--port={PORT}"])
         self.procs.append(p)
         self.await_cmdline(p.pid)
         self.assertTrue(ro.pid_is_core(p.pid, PORT))
@@ -358,7 +359,7 @@ class Stop(Base):
         mine, other, reused = self.core_process(PORT), self.core_process(PORT + 1), subprocess.Popen(["sleep", "60"])
         self.procs.append(reused)
         ro.save_state({"cores": {str(PORT): {"core_pid": mine.pid}, str(PORT + 2): {"core_pid": reused.pid}}})
-        # the entry for PORT+2 points at a live process that is not `serve.mjs --port PORT+2`; PORT+1 is not recorded at all
+        # the entry for PORT+2 points at a live process that is not `serve.py --port PORT+2`; PORT+1 is not recorded at all
         rc, out = self.run_out(ro.cmd_stop, ns())
         self.assertEqual(rc, 0)
         self.assertIsNotNone(mine.wait(timeout=5))

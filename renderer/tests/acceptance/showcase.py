@@ -7,7 +7,7 @@ One command does the whole thing:
     (`valdrada-omniverse:4.5.0`, `--network host`, full `out/usd/scene.usda`, the vehicle **and** walker pools on, no
     `--renderer-ground-labels`, so the core fills the ground classes);
   * starts the real core on port 2012 exactly as `check_m1.py` does
-    (`node core/serve.mjs --start-lat 40.80955 --start-lon -73.95905 --seed 1 --idle-fps 0 --pedestrians photoreal`);
+    (`python core/serve.py --start-lat 40.80955 --start-lon -73.95905 --seed 1 --idle-fps 0 --pedestrians photoreal`);
   * waits for `render.hello`, then runs `showcase_client.py` — an ordinary API user script that imports only
     `spatialtwin` and numpy — as a subprocess, streaming its log;
   * builds `out/showcase/index.html` from the script's `manifest.json` and view JSONs, then stops the container and the
@@ -436,8 +436,11 @@ def main(argv=None) -> int:
         m1.log(f"html       : {out / 'index.html'} ({len(manifest['views'])} views, rebuilt only)")
         return 0
 
-    if shutil.which("node") is None or shutil.which("docker") is None:
-        m1.log("FATAL: node/docker not on PATH")
+    if shutil.which("docker") is None:
+        m1.log("FATAL: docker not on PATH")
+        return 2
+    if not (REPO / "core/serve.py").is_file():
+        m1.log(f"FATAL: {REPO}/core/serve.py not found")
         return 2
     if m1._port_open("127.0.0.1", args.port):
         m1.log(f"FATAL: something already listens on 127.0.0.1:{args.port}")
@@ -469,7 +472,7 @@ def main(argv=None) -> int:
                         "--host", "127.0.0.1", "--port", str(args.port), "--scene", scene] + renderer_args
         m1.log(f"renderer   : container {args.container}, scene {scene}, args {renderer_args}")
 
-        core_cmd = ["node", str(REPO / "core/serve.mjs"), "--port", str(args.port), "--host", "127.0.0.1",
+        core_cmd = [sys.executable, str(REPO / "core/serve.py"), "--port", str(args.port), "--host", "127.0.0.1",
                     "--start-lat", "40.80955", "--start-lon", "-73.95905", "--seed", "1", "--idle-fps", "0",
                     "--pedestrians", "photoreal"]
         env = os.environ.copy()

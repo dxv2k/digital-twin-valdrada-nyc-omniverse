@@ -1,6 +1,6 @@
 """M1 acceptance, driven from the host: the real core, the headless Omniverse renderer with the vehicle pool, 200 ticks.
 
-Starts the headless core (`node core/serve.mjs --port 2012 ... --idle-fps 0`), waits for a free Kit slot (no
+Starts the headless core (`python core/serve.py --port 2012 ... --idle-fps 0`), waits for a free Kit slot (no
 other spike/M0/M1/Kit container running), starts the renderer container (`--name m1host --network host`) with the full
 `out/usd/scene.usda` and the `FabricWriter` pool, waits for its `render.hello`, then drives the Python API:
 
@@ -44,7 +44,7 @@ vehicle, see pools.CullPolicy).
     ~/.local/bin/uv run --no-config --no-project --with numpy python \\
         /media/ubuntu_data/self-project/valdrada/renderer/tests/acceptance/check_m1.py
 
-Needs docker (the valdrada-omniverse:4.5.0 image), node with the repository's node_modules, and a GPU the container can
+Needs docker (the valdrada-omniverse:4.5.0 image), Python, and a GPU the container can
 use. Run it from anywhere; it resolves the repository root itself.
 """
 from __future__ import annotations
@@ -530,9 +530,6 @@ def main(argv=None) -> int:
             log(f"FATAL: --scene {scene} does not exist")
             return 2
 
-    if shutil.which("node") is None:
-        log("FATAL: node is not on PATH")
-        return 2
     if shutil.which("docker") is None:
         log("FATAL: docker is not on PATH")
         return 2
@@ -585,7 +582,7 @@ def main(argv=None) -> int:
         env.pop("DISPLAY", None)
         if args.render_radius and args.render_radius > 0:
             env["VALDRADA_RENDER_RADIUS"] = f"{args.render_radius:g}"
-        cmd = ["node", str(REPO / "core/serve.mjs"), "--port", str(args.port), "--host", "127.0.0.1",
+        cmd = [sys.executable, str(REPO / "core/serve.py"), "--port", str(args.port), "--host", "127.0.0.1",
                "--start-lat", "40.80955", "--start-lon", "-73.95905", "--seed", "1", "--idle-fps", "0"]
         log("core       : " + " ".join(cmd)
             + (f"  (VALDRADA_RENDER_RADIUS={args.render_radius:g})" if args.render_radius else
@@ -1175,7 +1172,7 @@ def main(argv=None) -> int:
         ds_max = max(ds) if ds else float("nan")
         print()
         print("=== summary ===")
-        print(f"{'core':<18}node core/serve.mjs --port {args.port} --seed 1 --idle-fps 0"
+        print(f"{'core':<18}python core/serve.py --port {args.port} --seed 1 --idle-fps 0"
               + (f" (VALDRADA_RENDER_RADIUS={args.render_radius:g} m)" if args.render_radius else ""))
         print(f"{'renderer':<18}{json.dumps(renderer_info)}")
         print(f"{'settings':<18}aa {args.aa}, dlss {args.dlss}, rt_subframes {args.subframes}; cull frustum "

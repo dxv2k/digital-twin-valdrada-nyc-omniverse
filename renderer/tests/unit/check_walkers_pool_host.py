@@ -466,11 +466,8 @@ def main(argv=None) -> int:
     ap.add_argument("--load-timeout", type=float, default=300.0)
     args = ap.parse_args(argv)
 
-    if shutil.which("node") is None:
-        print("FATAL: node is not on PATH", file=sys.stderr)
-        return 2
-    if not (REPO / "core/serve.mjs").exists():
-        print(f"FATAL: {REPO}/core/serve.mjs not found (wrong repo root?)", file=sys.stderr)
+    if not (REPO / "core/serve.py").exists():
+        print(f"FATAL: {REPO}/core/serve.py not found (wrong repo root?)", file=sys.stderr)
         return 2
     if not (WALKERS / "manifest.json").exists():
         print(f"FATAL: {WALKERS}/manifest.json not found; build out/usd/walkers first", file=sys.stderr)
@@ -484,7 +481,7 @@ def main(argv=None) -> int:
     logf = open(log_path, "w")
     env = os.environ.copy()
     env.pop("DISPLAY", None)
-    cmd = ["node", str(REPO / "core/serve.mjs"), "--port", str(args.port), "--host", args.host,
+    cmd = [sys.executable, str(REPO / "core/serve.py"), "--port", str(args.port), "--host", args.host,
            "--start-lat", "40.80955", "--start-lon", "-73.95905", "--seed", "1", "--idle-fps", "0"]
     print(f"core       : {' '.join(cmd)}")
     core = subprocess.Popen(cmd, cwd=str(REPO), stdout=logf, stderr=subprocess.STDOUT, env=env,
@@ -786,7 +783,7 @@ def main(argv=None) -> int:
         bodies = pool.slot_body_counts()
         print()
         print("=== summary ===")
-        print(f"{'core':<18}{'node core/serve.mjs --port %d --seed 1 --idle-fps 0' % args.port}")
+        print(f"{'core':<18}{'python core/serve.py --port %d --seed 1 --idle-fps 0' % args.port}")
         print(f"{'hello':<18}{len(variants)} walker variants (37 CARLA + 49 Rocketbox), "
               f"{len(hello.classes) if hello else 0} classes")
         print(f"{'states':<18}{n_states}   dt=0.05, ticks {len(tick_ms)}; ambient walkers target {AMBIENT_WALKERS}")

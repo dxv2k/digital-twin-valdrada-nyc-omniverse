@@ -2,7 +2,7 @@
 """M1 acceptance for walkers, driven from the host: the real core, headless Kit with the WalkerPool, 200+ ticks.
 
 This is the Kit half of M1 walkers (proposal section 8.2, S4 follow-through). It starts the headless core
-(`node core/serve.mjs --pedestrians photoreal`), waits for a free Kit slot, starts the renderer container with
+(`python core/serve.py --pedestrians photoreal`), waits for a free Kit slot, starts the renderer container with
 the full `out/usd/scene.usda` and the walker pool wired into `kit_host.py` (vehicles also on, so the tick is M1's own),
 waits for `render.hello`, sets 150 ambient walkers and spawns one API `walker.pedestrian.0050` 6 m in front of a
 close camera, then drives `--ticks` synchronous `world.tick()` calls with rgb + semantic + depth at one pose.
@@ -127,8 +127,8 @@ def main(argv=None) -> int:
             log(f"FATAL: --scene {scene} is outside the repository")
             return 2
 
-    if shutil.which("node") is None or shutil.which("docker") is None:
-        log("FATAL: node/docker not on PATH")
+    if shutil.which("docker") is None:
+        log("FATAL: docker not on PATH")
         return 2
     if _port_open("127.0.0.1", args.port):
         log(f"FATAL: something already listens on 127.0.0.1:{args.port}")
@@ -166,7 +166,7 @@ def main(argv=None) -> int:
         env.pop("DISPLAY", None)
         if args.render_radius and args.render_radius > 0:
             env["VALDRADA_RENDER_RADIUS"] = f"{args.render_radius:g}"
-        cmd = ["node", str(REPO / "core/serve.mjs"), "--port", str(args.port), "--host", "127.0.0.1",
+        cmd = [sys.executable, str(REPO / "core/serve.py"), "--port", str(args.port), "--host", "127.0.0.1",
                "--start-lat", "40.80955", "--start-lon", "-73.95905", "--seed", "1", "--idle-fps", "0",
                "--pedestrians", "photoreal"]
         log("core       : " + " ".join(cmd))
@@ -457,7 +457,7 @@ def main(argv=None) -> int:
         print(f"  walker attach    p50 {_pct(attach_ms, .5):8.1f} (one-time), sync p50 {_pct(sync_ms, .5):.2f}")
 
         print("\n=== summary ===")
-        print(f"core              node core/serve.mjs --pedestrians photoreal")
+        print(f"core              python core/serve.py --pedestrians photoreal")
         print(f"states            {len(states)} walker states, {len(tick_ms)} measured ticks")
         print(f"walkers           active max {int(max(active)) if active else 0}, slots "
               f"{int(min(slots)) if slots else '-'}..{int(max(slots)) if slots else '-'}")

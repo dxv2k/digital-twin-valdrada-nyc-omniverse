@@ -5,7 +5,7 @@ prove it, the measurement experiments and the scene tools are in three sub-folde
 
 ```mermaid
 flowchart LR
-  L["launcher<br/>./start or run_omniverse.py<br/>docker compose up -d"] -->|"starts"| N["core<br/>node core/serve.mjs<br/>TCP 127.0.0.1:PORT"]
+  L["launcher<br/>./start or run_omniverse.py<br/>docker compose up -d"] -->|"starts"| N["core<br/>python core/serve.py<br/>TCP 127.0.0.1:PORT"]
   L -->|"docker run / compose"| C["container valdrada-omniverse:4.5.0<br/>docker/entrypoint.sh renderer"]
   C -->|"/opt/isaac/bin/python"| H["valdrada_omni/kit_host.py<br/>SimulationApp, stage open, pools"]
   H --> M["valdrada_omni core modules<br/>client, link, protocol, actors<br/>scene, capture, labels, env, night<br/>pools, walker_pool, writers, stream"]

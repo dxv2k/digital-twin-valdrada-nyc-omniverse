@@ -113,7 +113,7 @@ def start_core(port: int) -> tuple[subprocess.Popen, Path, object]:
     env = os.environ.copy()
     env.pop("DISPLAY", None)                       # the headless core needs no X
     env["VALDRADA_CAPTURE_TIMEOUT_MS"] = "800"     # keep the transient-failure check to a second
-    cmd = ["node", str(REPO / "core/serve.mjs"), "--port", str(port), "--host", "127.0.0.1",
+    cmd = [sys.executable, str(REPO / "core/serve.py"), "--port", str(port), "--host", "127.0.0.1",
            "--start-lat", "40.80955", "--start-lon", "-73.95905", "--seed", "1", "--idle-fps", "0"]
     proc = subprocess.Popen(cmd, cwd=str(REPO), stdout=logf, stderr=subprocess.STDOUT, env=env,
                             start_new_session=True)
@@ -152,11 +152,8 @@ def main(argv=None) -> int:
     ap.add_argument("--ready-timeout", type=float, default=240.0)
     args = ap.parse_args(argv)
 
-    if shutil.which("node") is None:
-        print("FATAL: node is not on PATH", file=sys.stderr)
-        return 2
-    if not (REPO / "core/serve.mjs").exists():
-        print(f"FATAL: {REPO}/core/serve.mjs not found", file=sys.stderr)
+    if not (REPO / "core/serve.py").exists():
+        print(f"FATAL: {REPO}/core/serve.py not found", file=sys.stderr)
         return 2
     if port_open(args.host, args.port):
         print(f"FATAL: something already listens on {args.host}:{args.port}", file=sys.stderr)

@@ -307,11 +307,8 @@ def main(argv=None) -> int:
     ap.add_argument("--load-timeout", type=float, default=300.0, help="world.wait_until_loaded")
     args = ap.parse_args(argv)
 
-    if shutil.which("node") is None:
-        print("FATAL: node is not on PATH", file=sys.stderr)
-        return 2
-    if not (REPO / "core/serve.mjs").exists():
-        print(f"FATAL: {REPO}/core/serve.mjs not found (wrong repo root?)", file=sys.stderr)
+    if not (REPO / "core/serve.py").exists():
+        print(f"FATAL: {REPO}/core/serve.py not found (wrong repo root?)", file=sys.stderr)
         return 2
     if _port_open(args.host, args.port):
         print(f"FATAL: something already listens on {args.host}:{args.port}; refusing to start a second core",
@@ -322,7 +319,7 @@ def main(argv=None) -> int:
     logf = open(log_path, "w")
     env = os.environ.copy()
     env.pop("DISPLAY", None)                            # env -u DISPLAY: the headless core needs no X
-    cmd = ["node", str(REPO / "core/serve.mjs"), "--port", str(args.port), "--host", args.host,
+    cmd = [sys.executable, str(REPO / "core/serve.py"), "--port", str(args.port), "--host", args.host,
            "--start-lat", "40.80955", "--start-lon", "-73.95905", "--seed", "1", "--idle-fps", "0"]
     print(f"core       : {' '.join(cmd)}")
     core = subprocess.Popen(cmd, cwd=str(REPO), stdout=logf, stderr=subprocess.STDOUT, env=env,
@@ -544,7 +541,7 @@ def main(argv=None) -> int:
         active_max = max(r["active"] for r in state_rows) if state_rows else 0
         print()
         print("=== summary ===")
-        print(f"{'core':<18}{'node core/serve.mjs --port %d --seed 1 --idle-fps 0' % args.port}")
+        print(f"{'core':<18}{'python core/serve.py --port %d --seed 1 --idle-fps 0' % args.port}")
         print(f"{'hello':<18}{len(hello.vehicle_kinds) if hello else 0} vehicle kinds, "
               f"{len(hello.classes) if hello else 0} classes, {len(hello.walker_variants) if hello else 0} "
               f"walker variants")

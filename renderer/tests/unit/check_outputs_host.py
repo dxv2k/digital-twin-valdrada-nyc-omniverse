@@ -855,11 +855,11 @@ def test_seam_verdict() -> None:
 
 
 def test_bridge(port: int) -> None:
-    if shutil.which("node") is None or not (REPO / "core/serve.mjs").exists():
-        check("bridge.js forwards render_mode / samples_per_pixel (needs node and core/serve.mjs)", True, "SKIPPED")
+    if not (REPO / "core/serve.py").exists():
+        check("bridge.py forwards render_mode / samples_per_pixel (needs core/serve.py)", True, "SKIPPED")
         return
     if port_open("127.0.0.1", port):
-        check("bridge.js forwards render_mode / samples_per_pixel", False, f"port {port} is already in use")
+        check("bridge.py forwards render_mode / samples_per_pixel", False, f"port {port} is already in use")
         return
     import spatialtwin
 
@@ -867,7 +867,7 @@ def test_bridge(port: int) -> None:
     logf = open(log_path, "w")
     env = os.environ.copy()
     env.pop("DISPLAY", None)
-    cmd = ["node", str(REPO / "core/serve.mjs"), "--port", str(port), "--host", "127.0.0.1",
+    cmd = [sys.executable, str(REPO / "core/serve.py"), "--port", str(port), "--host", "127.0.0.1",
            "--start-lat", "40.80955", "--start-lon", "-73.95905", "--seed", "1", "--idle-fps", "0"]
     proc = subprocess.Popen(cmd, cwd=str(REPO), stdout=logf, stderr=subprocess.STDOUT, env=env, start_new_session=True)
     api = None

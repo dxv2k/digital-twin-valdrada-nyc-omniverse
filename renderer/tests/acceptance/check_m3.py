@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """M3 acceptance: the four presets, per-camera exposure, weather and night emission, on the real core + renderer container.
 
-Starts `node core/serve.mjs` and the renderer container (`m3fin` by default), drives the real Python API:
+Starts `python core/serve.py` and the renderer container (`m3fin` by default), drives the real Python API:
 world.set_weather for day/golden/dusk/night, one fixed avenue view (rgb + semantic + depth, 1280x720) with three API
 vehicles ahead, and checks the contract of docs/specs/omniverse-m3-env-spec.md section 7 that a single view can carry:
 
@@ -17,7 +17,7 @@ vehicles ahead, and checks the contract of docs/specs/omniverse-m3-env-spec.md s
     failure) and check_m1_walkers.py (12/12).
 
 Spec check 10 (replay look override) is in check_env_host.py (host unit test) and, with --replay-look (default), against a
-real core/replay.mjs take in Kit: the take's sun + film.Expo reproduce the preset frame, its film grade, vignette,
+real core/replay.py take in Kit: the take's sun + film.Expo reproduce the preset frame, its film grade, vignette,
 grain and fog land on the image as the env mapping predicts, and the capture timing block lists what was applied and what
 has no RTX counterpart. --multiview (default) re-checks key / ordering / no-pinned-EV on three more views (parity row 42).
 Not guarded: pathtrace groups, dt > 0 motion and several cameras at night (docs/reports/README_M3.md section 5.4).
@@ -415,15 +415,14 @@ def write_synthetic_take(takes: Path, shot: str, cam_pos, basis, fov_y: float, g
     fwd, right, up = (np.asarray(v, np.float64) for v in basis)
     root = takes / shot
     (root / "harvest").mkdir(parents=True, exist_ok=True)
+    sys.path.insert(0, str(REPO))
+    from core.tracks.format import write_tracks
+
     frames = REPLAY_FRAMES
     header = {"actors": [], "vehicleKinds": [], "parked": [], "signals": {"list": []}, "trainKinds": ["r62a", "m7a", "m8"],
               "night": 0.0, "fps": 30, "simTime": [i / 30.0 for i in range(frames)]}
-    script = ("import { writeTracks } from '" + (REPO / "core/tracks/format.mjs").as_uri() + "';"
-              "const h = JSON.parse(process.env.TAKE_HEADER);"
-              "const fr = h.simTime.map(() => ({ veh: [], walk: [], sig: new Uint8Array(0), train: [] }));"
-              "writeTracks(process.env.TAKE_OUT, h, fr);")
-    subprocess.run(["node", "--input-type=module", "-e", script], check=True,
-                   env={**os.environ, "TAKE_HEADER": json.dumps(header), "TAKE_OUT": str(root / "tracks.atrk")})
+    fr = [{"veh": [], "walk": [], "sig": b"", "train": []} for _ in header["simTime"]]
+    write_tracks(root / "tracks.atrk", header, fr)
     rot = np.stack([right, up, -fwd], axis=1)               # a camera looks along its -Z
     m = [float(v) for v in (rot[0, 0], rot[1, 0], rot[2, 0], 0.0, rot[0, 1], rot[1, 1], rot[2, 1], 0.0,
                             rot[0, 2], rot[1, 2], rot[2, 2], 0.0, cam_pos[0], cam_pos[1], cam_pos[2], 1.0)]
@@ -450,14 +449,12 @@ def write_stub_cellcache(root: Path) -> None:
 
 
 def run_replay(args, takes: Path, cellcache: Path, shot: str, out: Path, extra: list[str]) -> dict:
-    """One real `node core/replay.mjs` run against the attached renderer; returns its summary + timing rows."""
+    """One real `python core/replay.py` run against the attached renderer; returns its summary + timing rows."""
     out.mkdir(parents=True, exist_ok=True)
-    cmd = ["node", str(REPO / "core/replay.mjs"), "--port", str(args.port), "--takes", str(takes),
+    cmd = [sys.executable, str(REPO / "core/replay.py"), "--port", str(args.port), "--takes", str(takes),
            "--shot", shot, "--frames", f"0-{REPLAY_FRAMES - 1}", "--res", f"{RES[0]}x{RES[1]}", "--time", "day",
            "--out", str(out), "--depth", "--no-denoise", "--quality", "95"] + extra
     env = {**os.environ, "VALDRADA_CELLCACHE": str(cellcache)}
-    if args.node_path:
-        env["NODE_PATH"] = args.node_path
     log("replay     : " + " ".join(cmd[1:]))
     proc = subprocess.run(cmd, cwd=str(REPO), env=env, capture_output=True, text=True, timeout=args.replay_timeout)
     summary = _read_report(out / "summary.json")
@@ -506,17 +503,6 @@ def replay_look_stage(args, check, data, report_path: Path, cam_pos, basis) -> N
     except ImportError:
         check("replay_look: Pillow importable (run check_m3 with --with pillow)", False, "no PIL")
         return
-    # replay.mjs requires `sharp` from build/assets (plus NODE_PATH): without it every run dies at start-up, which says
-    # nothing about the renderer. Probe the same resolution and skip, loudly, instead of failing five runs.
-    probe_env = {**os.environ, **({"NODE_PATH": args.node_path} if args.node_path else {})}
-    probe = subprocess.run(["node", "-e", "require('module').createRequire(process.argv[1])('sharp')",
-                            str(REPO / "build" / "assets" / "package.json")], env=probe_env, capture_output=True, text=True)
-    if probe.returncode != 0:
-        check("replay_look: replay.mjs delivered its frames and every look key was applied", None,
-              "SKIPPED: the node module `sharp` is not installed under build/assets and not on NODE_PATH; install it "
-              "(npm i sharp) or pass --node-path / $VALDRADA_NODE_PATH to a node_modules that has it; the run exits non-zero "
-              "unless --allow-skip")
-        return
     work = Path(tempfile.mkdtemp(prefix="m3look_"))
     takes, cellcache = work / "takes", work / "cellcache"
     fov_y = math.degrees(2.0 * math.atan(math.tan(math.radians(FOV_H_DEG) * 0.5) * RES[1] / RES[0]))
@@ -544,7 +530,7 @@ def replay_look_stage(args, check, data, report_path: Path, cam_pos, basis) -> N
             log(f"replay     : {name} stderr: {r['stderr_tail']}\n{r['stdout_tail']}")
     data["replay_look"] = {"work": str(work), "runs": {k: {"rc": v["rc"], "frames": v["frames"], "summary": v["summary"]}
                                                        for k, v in res.items()}}
-    check(f"replay_look: replay.mjs delivered {REPLAY_FRAMES} frames in each of {len(runs)} runs (exit 0)",
+    check(f"replay_look: replay.py delivered {REPLAY_FRAMES} frames in each of {len(runs)} runs (exit 0)",
           all(v["rc"] == 0 and v["frames"] == REPLAY_FRAMES for v in res.values()),
           ", ".join(f"{k}: rc {v['rc']} {v['frames']} frames" for k, v in res.items()))
     if not all(v["frames"] == REPLAY_FRAMES for v in res.values()):
@@ -585,7 +571,7 @@ def replay_look_stage(args, check, data, report_path: Path, cam_pos, basis) -> N
             "fog.vol_distance_m", "aerial.scale", "aerial.start_km", "atmosphere.rayleigh", "atmosphere.mie",
             "atmosphere.mie_absorption", "atmosphere.mie_g", "atmosphere.multi_scattering", "atmosphere.ground_albedo",
             "skylight_realtime"}
-    check("replay_look: the env report records an outcome for every key replay.mjs sent (nothing logged once and dropped)",
+    check("replay_look: the env report records an outcome for every key replay.py sent (nothing logged once and dropped)",
           keys <= set(st) and all(st[k].get("detail") for k in keys),
           f"{len(keys & set(st))}/{len(keys)} keys; missing {sorted(keys - set(st))}; fog plan dd "
           f"{(rep.get('fog') or {}).get('dd')}")
@@ -705,10 +691,8 @@ def main(argv=None) -> int:
     ap.add_argument("--multiview", action=argparse.BooleanOptionalAction, default=True,
                     help="key/ordering/no-pin checks on three more views (parity row 42)")
     ap.add_argument("--replay-look", action=argparse.BooleanOptionalAction, default=True,
-                    help="replay a synthetic take through core/replay.mjs (parity rows 10, 43, 46, 67)")
-    ap.add_argument("--node-path", default=os.environ.get("VALDRADA_NODE_PATH"),
-                    help="NODE_PATH for replay.mjs when `sharp` is not installed under the repository")
-    ap.add_argument("--replay-timeout", type=float, default=900.0, help="seconds per replay.mjs run")
+                    help="replay a synthetic take through core/replay.py (parity rows 10, 43, 46, 67)")
+    ap.add_argument("--replay-timeout", type=float, default=900.0, help="seconds per replay.py run")
     ap.add_argument("--replay-only", action="store_true", help="A/B mode: only the replay-look stage")
     ap.add_argument("--allow-skip", action="store_true",
                     help="accept a skipped replay_look stage (no `sharp` for replay.mjs) as an exit 0; without it a skipped "
@@ -733,8 +717,8 @@ def main(argv=None) -> int:
         except ValueError:
             log(f"FATAL: --scene {scene} is outside the repository")
             return 2
-    if shutil.which("node") is None or shutil.which("docker") is None:
-        log("FATAL: node/docker not on PATH")
+    if shutil.which("docker") is None:
+        log("FATAL: docker not on PATH")
         return 2
     if _port_open("127.0.0.1", args.port):
         log(f"FATAL: something already listens on 127.0.0.1:{args.port}")
@@ -783,7 +767,7 @@ def main(argv=None) -> int:
         logf = open(core_log, "w")
         env = os.environ.copy()
         env.pop("DISPLAY", None)
-        cmd = ["node", str(REPO / "core/serve.mjs"), "--port", str(args.port), "--host", "127.0.0.1",
+        cmd = [sys.executable, str(REPO / "core/serve.py"), "--port", str(args.port), "--host", "127.0.0.1",
                "--start-lat", "40.80955", "--start-lon", "-73.95905", "--seed", "1", "--idle-fps", "0"]
         log("core       : " + " ".join(cmd))
         core = subprocess.Popen(cmd, cwd=str(REPO), stdout=logf, stderr=subprocess.STDOUT, env=env,

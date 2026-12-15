@@ -93,7 +93,7 @@ def container_mem_gib() -> float | None:
 
 
 def core_rss_mib(port: int) -> float | None:
-    for pid in sh(["pgrep", "-f", f"serve.mjs --port {port}"]).split():
+    for pid in sh(["pgrep", "-f", f"serve.py --port {port}"]).split():
         try:
             for line in Path(f"/proc/{pid}/status").read_text().splitlines():
                 if line.startswith("VmRSS:"):

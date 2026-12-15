@@ -1,6 +1,6 @@
 """M0 acceptance, driven from the host: the real core, the headless Omniverse renderer container, 100 synchronous ticks.
 
-Starts the headless core (`node core/serve.mjs --port 2012 ... --idle-fps 0`), waits for a free Kit slot (no other
+Starts the headless core (`python core/serve.py --port 2012 ... --idle-fps 0`), waits for a free Kit slot (no other
 s1/s2/s3/spike/omni/m0/kit container running), starts the renderer container (`--name m0host --network host`) against
 port 2012 and waits for its `render.hello` at the core, then drives the Python API:
 
@@ -18,7 +18,7 @@ under out/spikes/m0/. Stops the container and the core at the end.
     uv run --no-config --no-project --with numpy python \\
         renderer/tests/acceptance/check_m0.py
 
-Needs docker (the valdrada-omniverse:4.5.0 image), node with the repository's node_modules, and a GPU the container can
+Needs docker (the valdrada-omniverse:4.5.0 image), Python, and a GPU the container can
 use. Run it from anywhere; it resolves the repository root itself.
 """
 from __future__ import annotations
@@ -249,14 +249,11 @@ def main(argv=None) -> int:
             return 2
         log(f"scene      : {scene}")
 
-    if shutil.which("node") is None:
-        log("FATAL: node is not on PATH")
-        return 2
     if shutil.which("docker") is None:
         log("FATAL: docker is not on PATH")
         return 2
-    if not (REPO / "core/serve.mjs").exists():
-        log(f"FATAL: {REPO}/core/serve.mjs not found (wrong repository root?)")
+    if not (REPO / "core/serve.py").exists():
+        log(f"FATAL: {REPO}/core/serve.py not found (wrong repository root?)")
         return 2
     if _port_open("127.0.0.1", args.port):
         log(f"FATAL: something already listens on 127.0.0.1:{args.port}; refusing to start a second core")
@@ -290,7 +287,7 @@ def main(argv=None) -> int:
         logf = open(core_log, "w")
         env = os.environ.copy()
         env.pop("DISPLAY", None)             # env -u DISPLAY: the headless core needs no X
-        cmd = ["node", str(REPO / "core/serve.mjs"), "--port", str(args.port), "--host", "127.0.0.1",
+        cmd = [sys.executable, str(REPO / "core/serve.py"), "--port", str(args.port), "--host", "127.0.0.1",
                "--start-lat", "40.80955", "--start-lon", "-73.95905", "--seed", "1", "--idle-fps", "0"]
         log("core       : " + " ".join(cmd))
         core = subprocess.Popen(cmd, cwd=str(REPO), stdout=logf, stderr=subprocess.STDOUT, env=env,

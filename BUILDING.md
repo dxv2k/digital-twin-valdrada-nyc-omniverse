@@ -2,17 +2,17 @@
 
 This document covers what this branch contains: the headless simulation core, the `spatialtwin` Python package, the
 OpenUSD exporters, the Omniverse renderer, the building-metadata tools and the documentation site. The reference
-platform is Linux x86-64 with Node.js and an NVIDIA RTX GPU for the Omniverse renderer; the core, the exporters and
+platform is Linux x86-64 with Python 3.12+ and an NVIDIA RTX GPU for the Omniverse renderer; the core, the exporters and
 the Python package need no GPU.
 
 There is no browser client, no Electron server and no run-time renderer other than Omniverse on this branch. The
-simulation in `sim/` is the same one the core runs; `three` is its geometry library, not a drawing library.
+simulation in `sim/` is pure Python (`numpy`, `mapbox-earcut`, `pillow`) with no Node.js runtime dependency.
 
 ## Requirements
 
 | Component | Requirement |
 |---|---|
-| Core and simulation | Node.js ≥ 20 (developed on Node 24) and npm; about 3.1 GB of disk for the tile banks |
+| Core and simulation | Python ≥ 3.10 with `core/requirements.txt` (`numpy`, `mapbox-earcut`, `pillow`); about 3.1 GB of disk for the tile banks |
 | Python API and exporters | Python ≥ 3.8; `numpy` optional for the API, required by the exporters; `pillow` and `usd-core` for the USD tools; [uv](https://docs.astral.sh/uv/) optional |
 | Omniverse renderer | Linux x86-64, an NVIDIA RTX GPU (measured on a 24 GB RTX 3090), driver 550+, Docker with the NVIDIA Container Toolkit |
 | Downloads | `huggingface_hub` ≥ 1.0 for the `hf` command (`pip install -U huggingface_hub`) |
@@ -23,7 +23,7 @@ simulation in `sim/` is the same one the core runs; `three` is its geometry libr
 ```bash
 git clone https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse.git valdrada
 cd valdrada
-npm install                        # three and its addons, earcut: the simulation's geometry
+pip install -r core/requirements.txt  # numpy, mapbox-earcut, pillow: the simulation core and geometry
 ```
 
 `docs/` has its own dependency tree; install it only if you build the site (see below).
@@ -58,7 +58,7 @@ exporters and the metadata tools.
 ## Simulation core from source
 
 ```bash
-node core/serve.mjs --port 2000 --seed 1 --idle-fps 0
+python core/serve.py --port 2000 --seed 1 --idle-fps 0
 ```
 
 The core listens on `127.0.0.1:2000` by default, answers map, actor, traffic, signal and building queries, and answers
@@ -68,7 +68,7 @@ sensor calls with `needs_renderer` until a renderer for that output is attached.
 A check that a tile set loads, streams and simulates before you rely on it:
 
 ```bash
-node core/checks/boot_check.mjs --frames 300 --seed 1
+python core/checks/boot_check.py --frames 300 --seed 1
 ```
 
 ## Building metadata

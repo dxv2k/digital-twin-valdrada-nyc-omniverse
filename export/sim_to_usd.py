@@ -2,7 +2,7 @@
 """The headless simulation's traffic and pedestrians around W 120th St & Amsterdam Ave -> one OpenUSD stage.
 
     # 1. the headless core (no page, no GPU, no window), the Python API on port 2011
-    node core/serve.mjs --port 2011 --host 127.0.0.1 \
+    python core/serve.py --port 2011 --host 127.0.0.1 \
         --start-lat 40.80955 --start-lon -73.95905 --seed 1 --idle-fps 0
 
     # 2. this script

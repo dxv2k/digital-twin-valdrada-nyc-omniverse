@@ -448,7 +448,7 @@ def main(argv=None) -> int:
                         renderer_args=["--aa", args.aa] + ([] if args.no_pt_warmup else ["--pt-warmup"]) + list(args.renderer_arg))
         env = os.environ.copy()
         env.pop("DISPLAY", None)
-        cmd = ["node", str(REPO / "core/serve.mjs"), "--port", str(args.port), "--host", "127.0.0.1",
+        cmd = [sys.executable, str(REPO / "core/serve.py"), "--port", str(args.port), "--host", "127.0.0.1",
                "--start-lat", "40.80955", "--start-lon", "-73.95905", "--seed", "1", "--idle-fps", "0"]
         log("core       : " + " ".join(cmd))
         core = subprocess.Popen(cmd, cwd=str(REPO), stdout=open(core_log, "w"), stderr=subprocess.STDOUT, env=env,

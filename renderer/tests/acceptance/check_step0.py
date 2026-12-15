@@ -31,7 +31,7 @@ be present in that first capture; the second tick is measured too, so a first-fr
     ~/.local/bin/uv run --no-config --no-project --with numpy python \\
         /media/ubuntu_data/self-project/valdrada/renderer/tests/acceptance/check_step0.py
 
-Starts the container `step0` and the core on port 2060; stops both at the end. Needs docker, node, a GPU.
+Starts the container `step0` and the core on port 2060; stops both at the end. Needs docker and a GPU.
 """
 from __future__ import annotations
 
@@ -179,8 +179,8 @@ def main(argv=None) -> int:
         if not scene.exists():
             log(f"FATAL: --scene {scene} does not exist")
             return 2
-    if shutil.which("node") is None or shutil.which("docker") is None:
-        log("FATAL: node/docker not on PATH")
+    if shutil.which("docker") is None:
+        log("FATAL: docker not on PATH")
         return 2
     if _port_open("127.0.0.1", args.port):
         log(f"FATAL: something already listens on 127.0.0.1:{args.port}")
@@ -235,7 +235,7 @@ def main(argv=None) -> int:
         logf = open(core_log, "w")
         cenv = os.environ.copy()
         cenv.pop("DISPLAY", None)
-        cmd = ["node", str(REPO / "core/serve.mjs"), "--port", str(args.port), "--host", "127.0.0.1",
+        cmd = [sys.executable, str(REPO / "core/serve.py"), "--port", str(args.port), "--host", "127.0.0.1",
                "--start-lat", "40.80955", "--start-lon", "-73.95905", "--seed", "1", "--idle-fps", "0"]
         log("core       : " + " ".join(cmd))
         core = subprocess.Popen(cmd, cwd=str(REPO), stdout=logf, stderr=subprocess.STDOUT, env=cenv,
@@ -564,7 +564,7 @@ def main(argv=None) -> int:
         failed = [c for c in checks if not c[1]]
         print()
         print("=== summary ===")
-        print(f"{'core':<18}node core/serve.mjs --port {args.port} --seed 1 --idle-fps 0")
+        print(f"{'core':<18}python core/serve.py --port {args.port} --seed 1 --idle-fps 0")
         print(f"{'renderer':<18}{json.dumps(renderer_info)}")
         print(f"{'settings':<18}rt_subframes {args.subframes}; aa off, dlss 0; camera straight down at 55 m")
         print(f"{'depth':<18}{verdict}: same {same}/{len(rows)}, LAGS {lags}/{len(rows)}, "

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """M2 acceptance for instance segmentation and labels: the real core, headless Kit, the full scene, pools on.
 
-Starts `node core/serve.mjs` and the renderer container (`p1a` by default) on one port, then drives the real
+Starts `python core/serve.py` and the renderer container (`p1a` by default) on one port, then drives the real
 Python API: a camera on Amsterdam Ave with six API actors in front of it -- three vehicles and three walkers, ids the
 core assigns -- and checks the instance plane, the semantic plane and the label rows against each other:
 
@@ -205,8 +205,8 @@ def main(argv=None) -> int:
         except ValueError:
             log(f"FATAL: --scene {scene} is outside the repository")
             return 2
-    if shutil.which("node") is None or shutil.which("docker") is None:
-        log("FATAL: node/docker not on PATH")
+    if shutil.which("docker") is None:
+        log("FATAL: docker not on PATH")
         return 2
     if _port_open("127.0.0.1", args.port):
         log(f"FATAL: something already listens on 127.0.0.1:{args.port}")
@@ -239,7 +239,7 @@ def main(argv=None) -> int:
         logf = open(core_log, "w")
         env = os.environ.copy()
         env.pop("DISPLAY", None)
-        cmd = ["node", str(REPO / "core/serve.mjs"), "--port", str(args.port), "--host", "127.0.0.1",
+        cmd = [sys.executable, str(REPO / "core/serve.py"), "--port", str(args.port), "--host", "127.0.0.1",
                "--start-lat", "40.80955", "--start-lon", "-73.95905", "--seed", "1", "--idle-fps", "0"]
         log("core       : " + " ".join(cmd))
         core = subprocess.Popen(cmd, cwd=str(REPO), stdout=logf, stderr=subprocess.STDOUT, env=env,

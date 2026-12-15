@@ -101,11 +101,11 @@ class Client:
                     raise ConnectionError(
                         f"no Valdrada server on {host}:{port} after {timeout:.0f} s ({e}). Start one on that port:\n"
                         f"  Omniverse: renderer/run_omniverse.py --port {port} (core and renderer; --status shows what runs)\n"
-                        f"  Headless core only (no sensors): node core/serve.mjs --port {port}") from e
+                        f"  Headless core only (no sensors): python core/serve.py --port {port}") from e
                 if not told and time.time() - started > 5.0:
                     told = True
                     print(f"spatialtwin: still waiting for a server on {host}:{port} ({e}); retrying for {timeout:.0f} s. "
-                          f"Is the Valdrada server (renderer/run_omniverse.py or core/serve.mjs) running on that port?",
+                          f"Is the Valdrada server (renderer/run_omniverse.py or core/serve.py) running on that port?",
                           file=sys.stderr, flush=True)
                 time.sleep(1.0)
         self._world: Optional[World] = None

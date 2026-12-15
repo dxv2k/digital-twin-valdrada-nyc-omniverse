@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Actor parity on Kit (rows 16, 20, 21, 24, 27, 68, 69): the real core, headless Kit, the full scene, measured pixels.
 
-Starts `node core/serve.mjs` and the renderer container (`paractors` by default, `kit_parity_host.py`: the production
+Starts `python core/serve.py` and the renderer container (`paractors` by default, `kit_parity_host.py`: the production
 host plus the controlled inputs listed in its docstring), drives the Python API and measures what each item changes in the
 image. One section per row group; each section spawns its own actors and cameras and removes them afterwards.
 
@@ -1578,8 +1578,8 @@ def main(argv=None) -> int:
     CONTROL = CONTROL_DIR / "control.json"
     if args.stub:
         OUT = REPO / "out/spikes/actors_parity_stub"
-    if shutil.which("node") is None or shutil.which("docker") is None:
-        log("FATAL: node/docker not on PATH")
+    if shutil.which("docker") is None:
+        log("FATAL: docker not on PATH")
         return 2
     if _port_open("127.0.0.1", args.port):
         log(f"FATAL: something already listens on 127.0.0.1:{args.port}")
@@ -1595,7 +1595,7 @@ def main(argv=None) -> int:
     try:
         env = os.environ.copy()
         env.pop("DISPLAY", None)
-        cmd = ["node", str(REPO / "core/serve.mjs"), "--port", str(args.port), "--host", "127.0.0.1",
+        cmd = [sys.executable, str(REPO / "core/serve.py"), "--port", str(args.port), "--host", "127.0.0.1",
                "--start-lat", "40.80955", "--start-lon", "-73.95905", "--seed", "1", "--idle-fps", "0"]
         log("core       : " + " ".join(cmd))
         core = subprocess.Popen(cmd, cwd=str(REPO), stdout=open(core_log, "w"), stderr=subprocess.STDOUT, env=env,

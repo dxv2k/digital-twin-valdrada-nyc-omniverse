@@ -28,14 +28,14 @@ cd renderer
 python -m valdrada_omni --host 127.0.0.1 --port 2000     # Ctrl-C stops; outstanding captures answered renderer_exiting
 ```
 
-Against the real core (needs `node` and the repo's node_modules; `uv` supplies numpy for the host Python):
+Against the real core (`python core/serve.py`):
 
 ```sh
 cd renderer
 uv run --no-config --no-project --with numpy python tests/unit/check_against_core.py
 ```
 
-The check starts `node core/serve.mjs --port 2012 --start-lat 40.80955 --start-lon -73.95905 --seed 1
+The check starts `python core/serve.py --port 2012 --start-lat 40.80955 --start-lon -73.95905 --seed 1
 --idle-fps 0` with `DISPLAY` removed, spawns `vehicle.taxi2` on autopilot near W 120th St & Amsterdam Ave with a
 1280x720 `sensor.camera.rgb`, ticks 20 times and checks: the hello is accepted, `render.load` arrives and
 `world.wait_until_loaded()` returns, every tick has a decoded vehicle table with the spawned id within 1 cm of

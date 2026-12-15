@@ -7,13 +7,13 @@
 
   1. keys, cell -> tile, far cell of a tile, the catalog's reading of an export's meta;
   2. the ring: at the Harlem start it is the block's neighbourhood and equals the core's own ring (`HeadlessStreamer.wanted`,
-     run by node on the real manifest); Midtown is 21 tiles / 4,180 buildings; hysteresis; priority; unknown keys;
+     run on the real manifest); Midtown is 21 tiles / 4,180 buildings; hysteresis; priority; unknown keys;
   3. the throttle and a teleport Harlem -> Midtown: the right tiles go out and come in, within the toggle budget, pending
      above 0 until done; caps hold on a random walk and with several cameras; two cameras far apart; idempotence;
   4. the near/far swap per 2,048 m far cell (its rule and its seam), the night variant, a refused tile;
   5. the USD adapter on a synthetic city (usd-core): one LoadAndUnload, `/Sim` untouched, the session layer clean after
      unloads, ground labels released per tile, night variant in place, no cell of the other variant left behind;
-  6. the Host with the real core (node): the hello's `load_cameras` brings `cameras` into render.load (and nothing
+  6. the Host with the real core (Python): the hello's `load_cameras` brings `cameras` into render.load (and nothing
      changes for a renderer that does not ask), `world.wait_until_loaded()` after a teleport to Times Square and on to
      Lower Manhattan returns only when the ring is in. --no-core skips it;
   7. --real: the same adapter on the real master out/usd_full/scene_full.usda (read only: nothing is written there).
@@ -177,22 +177,14 @@ def part_keys() -> None:
 
 
 # ------------------------------------------------------------------------------------------------ 2. the ring
-def node_wanted(points: dict[str, tuple[float, float]]) -> dict[str, set[str]] | None:
-    """The core's own ring, from core/world/streamer.mjs `HeadlessStreamer.wanted` on the real manifest."""
-    node = shutil.which("node")
-    if node is None:
-        return None
-    code = ("import { HeadlessStreamer } from './core/world/streamer.mjs';"
-            "const s = new HeadlessStreamer({ colliders: false });"
-            f"const pts = {json.dumps(points)}; const out = {{}};"
-            "for (const [k, [x, z]] of Object.entries(pts)) out[k] = s.wanted(x, z).map((t) => t.key);"
-            "console.log(JSON.stringify(out));")
-    r = subprocess.run([node, "--input-type=module", "-e", code], cwd=REPO, capture_output=True, text=True, timeout=120)
-    if r.returncode != 0:
-        print("node said:", r.stderr[-400:])
-        return None
-    rows = [line for line in r.stdout.strip().splitlines() if line.startswith("{")]
-    return {k: set(v) for k, v in json.loads(rows[-1]).items()}
+def core_wanted(points: dict[str, tuple[float, float]]) -> dict[str, set[str]]:
+    """The core's own ring, from core/world/streamer.py `HeadlessStreamer.wanted` on the real manifest."""
+    if str(REPO) not in sys.path:
+        sys.path.insert(0, str(REPO))
+    from core.world.streamer import HeadlessStreamer
+
+    s = HeadlessStreamer(colliders=False)
+    return {k: {key for key, _ in s.wanted(x, z)} for k, (x, z) in points.items()}
 
 
 def part_ring() -> None:
@@ -211,17 +203,14 @@ def part_ring() -> None:
           ring == brute_ring(cat, [harlem]), "")
     check("the radii are the core's: 1,000/1,320 m + 0.7 x 512 m",
           abs(S.LOAD_RADIUS - 1358.4) < 1e-9 and abs(S.KEEP_RADIUS - 1678.4) < 1e-9)
-    wanted = node_wanted({"harlem": harlem, "times": times, "lower": xz("lower"), "dtbk": xz("dtbk"), "stgeorge": xz("stgeorge")})
-    if wanted is None:
-        print("  [SKIP] core ring comparison: node unavailable")
-    else:
-        same = {}
-        for name in wanted:
-            s2 = TileStream(cat, FakeAdapter(), StreamConfig(far_radius=0.0))
-            s2.observe([xz(name)])
-            s2.settle()
-            same[name] = set(s2.resident) == wanted[name]
-        check("the ring equals HeadlessStreamer.wanted of the core at the 5 places", all(same.values()), repr(same))
+    wanted = core_wanted({"harlem": harlem, "times": times, "lower": xz("lower"), "dtbk": xz("dtbk"), "stgeorge": xz("stgeorge")})
+    same = {}
+    for name in wanted:
+        s2 = TileStream(cat, FakeAdapter(), StreamConfig(far_radius=0.0))
+        s2.observe([xz(name)])
+        s2.settle()
+        same[name] = set(s2.resident) == wanted[name]
+    check("the ring equals HeadlessStreamer.wanted of the core at the 5 places", all(same.values()), repr(same))
     mid = TileStream(cat, FakeAdapter(), StreamConfig(far_radius=0.0))
     mid.observe([times])
     mid.settle()
@@ -1134,10 +1123,7 @@ class Loop(threading.Thread):
 
 
 def part_core() -> None:
-    print("--- 6b. the Host against the real core (node)")
-    if shutil.which("node") is None:
-        print("  [SKIP] node is not on PATH")
-        return
+    print("--- 6b. the Host against the real core (python)")
     if port_open("127.0.0.1", PORT):
         print(f"  [SKIP] something already listens on 127.0.0.1:{PORT}")
         return
@@ -1148,7 +1134,7 @@ def part_core() -> None:
     log_path = Path(tempfile.mkstemp(prefix="valdrada-stream-core-", suffix=".log")[1])
     logf = open(log_path, "w")
     env = {k: v for k, v in os.environ.items() if k != "DISPLAY"}
-    proc = subprocess.Popen(["node", str(REPO / "core/serve.mjs"), "--port", str(PORT), "--host", "127.0.0.1",
+    proc = subprocess.Popen([sys.executable, str(REPO / "core/serve.py"), "--port", str(PORT), "--host", "127.0.0.1",
                              "--start-lat", "40.80955", "--start-lon", "-73.95905", "--seed", "1", "--idle-fps", "0"],
                             cwd=str(REPO), stdout=logf, stderr=subprocess.STDOUT, env=env, start_new_session=True)
     api = None

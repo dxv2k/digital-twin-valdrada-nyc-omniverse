@@ -35,18 +35,17 @@ import math
 import os
 import re
 import struct
-import subprocess
 import sys
 import tempfile
 import time
 
 import numpy as np
+import opengl_basisu
 from PIL import Image
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, Vt
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FLEET = os.path.join(REPO, "data", "models", "fleet24")
-KTX2_JS = os.path.join(REPO, "export", "ktx2_to_rgba.mjs")
 
 # sim/sim/fleet24.js: KIND24 + VH36_FILE / VH36_BASE (a derived kind draws its base's GLB)
 MODEL_FOR_KIND = {
@@ -297,19 +296,15 @@ def gather(doc, bins, mesh_nodes, worlds, cache):
     return out
 
 
-def decode_ktx2(ktx_bytes, tmpdir, layer=0):
-    fin = os.path.join(tmpdir, "in.ktx2")
-    fout = os.path.join(tmpdir, "out.rgba")
-    open(fin, "wb").write(ktx_bytes)
-    res = subprocess.run(["node", KTX2_JS, "--in", fin, "--out", fout, "--layer", str(layer)],
-                         capture_output=True, text=True)
-    if res.returncode != 0:
-        raise RuntimeError(f"ktx2 decode failed: {res.stderr.strip() or res.stdout.strip()}")
-    meta = json.loads(res.stdout.strip().splitlines()[-1])
-    raw = open(fout, "rb").read()
-    if len(raw) != meta["width"] * meta["height"] * 4:
-        raise RuntimeError(f"ktx2 raw size {len(raw)} != {meta['width']}x{meta['height']}x4")
-    return np.frombuffer(raw, np.uint8).reshape(meta["height"], meta["width"], 4), meta
+def decode_ktx2(ktx_bytes, tmpdir=None, layer=0):
+    tex = opengl_basisu.open(ktx_bytes)
+    layers = tex.layers or 1
+    if layer < 0 or layer >= layers:
+        raise RuntimeError(f"ktx2 layer {layer} out of range ({layers})")
+    img = tex.transcode(opengl_basisu.Target.RGBA8, level=0, face=0, layer=layer)
+    arr = np.asarray(img.data, dtype=np.uint8)
+    meta = {"width": int(img.width), "height": int(img.height), "layers": int(layers), "bytes": int(arr.nbytes)}
+    return arr, meta
 
 
 def image_bytes(doc, bins, image, glbdir):

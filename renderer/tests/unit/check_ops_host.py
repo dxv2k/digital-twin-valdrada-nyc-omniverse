@@ -160,7 +160,7 @@ def start_core(port: int):
     logf = open(log_path, "w")
     env = os.environ.copy()
     env.pop("DISPLAY", None)
-    cmd = ["node", str(REPO / "core/serve.mjs"), "--port", str(port), "--host", "127.0.0.1",
+    cmd = [sys.executable, str(REPO / "core/serve.py"), "--port", str(port), "--host", "127.0.0.1",
            "--start-lat", "40.80955", "--start-lon", "-73.95905", "--seed", "1", "--idle-fps", "0"]
     proc = subprocess.Popen(cmd, cwd=str(REPO), stdout=logf, stderr=subprocess.STDOUT, env=env,
                             start_new_session=True)
@@ -397,9 +397,6 @@ def main(argv=None) -> int:
           quiet_client.resident[-1].get("cells") == 5, repr(quiet_client.resident[-1]))
 
     # ---- 4/5: the real core, two synthetic renderers
-    if shutil.which("node") is None:
-        print("FATAL: node is not on PATH", file=sys.stderr)
-        return 2
     if port_open(args.host, args.port):
         print(f"FATAL: something already listens on {args.host}:{args.port}", file=sys.stderr)
         return 2

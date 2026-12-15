@@ -34,9 +34,7 @@ import math
 import os
 import struct
 import re
-import subprocess
 import sys
-import tempfile
 import time
 
 import numpy as np
@@ -46,6 +44,7 @@ from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, UsdSkel, Vt
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+from glb_to_usd import decode_ktx2  # noqa: E402
 import peds_to_usd as pu  # noqa: E402
 
 PEDS24 = pu.PEDS24
@@ -84,7 +83,6 @@ class PngTextures:
 
     def __init__(self, bank, out_dir):
         self.bank, self.dir, self.files = bank, os.path.join(out_dir, "textures"), {}
-        self.tmp = tempfile.mkdtemp(prefix="walkers_tex_")
 
     def get(self, sname, kind, layer):
         """-> path relative to the layer ('./textures/<set>/<kind>_<LLL>.png')."""
@@ -95,13 +93,7 @@ class PngTextures:
         if not os.path.exists(path):
             arrays = self.bank.sets[sname]
             src = os.path.join(self.bank.root, arrays[kind]["file"])
-            raw = os.path.join(self.tmp, "l.rgba")
-            res = subprocess.run(["node", pu.KTX2_JS, "--in", src, "--out", raw, "--layer", str(layer)],
-                                 capture_output=True, text=True)
-            if res.returncode != 0:
-                raise RuntimeError(f"{src} layer {layer}: {res.stderr.strip() or res.stdout.strip()}")
-            meta = json.loads(res.stdout.strip().splitlines()[-1])
-            arr = np.frombuffer(open(raw, "rb").read(), np.uint8).reshape(meta["height"], meta["width"], 4)
+            arr, _meta = decode_ktx2(src, layer=layer)
             im = Image.fromarray(arr, "RGBA")
             if max(im.size) > 1024:
                 im = im.resize((1024, 1024), Image.LANCZOS)

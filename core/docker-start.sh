@@ -15,5 +15,5 @@ if [ -n "$missing" ]; then
     exit 2
 fi
 
-exec node core/serve.mjs --port "${PORT:-2000}" --host 127.0.0.1 \
+exec python3 core/serve.py --port "${PORT:-2000}" --host 127.0.0.1 \
     --start-lat "${START_LAT:-40.80955}" --start-lon "${START_LON:--73.95905}" --seed "${SEED:-1}" --idle-fps 0

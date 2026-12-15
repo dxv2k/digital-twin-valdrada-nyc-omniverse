@@ -9,7 +9,7 @@
     "start": "./start",
     "stop": "./start --stop",
     "status": "./start --status",
-    "core": "node core/serve.mjs",
+    "core": "python3 core/serve.py",
     "test": "node build/tests/geometry.mjs",
     "fetch": "node build/pipeline/fetch.mjs",
     "compile": "node --max-old-space-size=24576 build/pipeline/compile.mjs"
