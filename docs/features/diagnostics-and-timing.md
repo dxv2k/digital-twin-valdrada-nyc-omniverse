@@ -5,7 +5,7 @@ kind: feature
 
 # Diagnostics and timing
 
-Every `world.tick` reply carries a `timing` object: the milliseconds the core spent on the step and on each sensor capture, and the renderer's own timing for that capture. The Python client keeps it in `World.last_tick["timing"]`. The core and the renderer each write a log, and the `check_*.py` scripts in `renderer/valdrada_omni/` assert a live run's health and print the same numbers.
+Every `world.tick` reply carries a `timing` object: the milliseconds the core spent on the step and on each sensor capture, and the renderer's own timing for that capture. The Python client keeps it in `World.last_tick["timing"]`. The core and the renderer each write a log, and the `check_*.py` scripts in `renderer/checks/` assert a live run's health and print the same numbers.
 
 ```mermaid
 sequenceDiagram
@@ -27,7 +27,7 @@ sequenceDiagram
 
 ![Measured breakdowns of an Omniverse capture, a tick and the M2 instance cost](/diagrams/feat-diagnostics-timing.svg)
 
-*Milliseconds from `README_M1.md`, `README_M1_walkers.md` and `README_M2.md` (RTX 3090, 1280 × 720, anti-aliasing off). Left (p50): where one capture goes (the Replicator step is four-fifths of it). Middle (p50): a whole tick on each configuration. Right (p95, final M2 run): the cost of adding the instance and label outputs, +102.7 ms.*
+*Milliseconds from `docs/reports/README_M1.md`, `docs/reports/README_M1_walkers.md` and `docs/reports/README_M2.md` (RTX 3090, 1280 × 720, anti-aliasing off). Left (p50): where one capture goes (the Replicator step is four-fifths of it). Middle (p50): a whole tick on each configuration. Right (p95, final M2 run): the cost of adding the instance and label outputs, +102.7 ms.*
 
 ## The tick's timing block
 
@@ -52,7 +52,7 @@ sequenceDiagram
 
 A row for a failed sensor has a different shape: `{sensors: [id], type_id, error, outputs, renderer, available, message}`. `outputs` lists the missing outputs, `renderer` is the name of the renderer chosen for the group (`null` if none), `available` is what that renderer serves, `message` is the reason. With no renderer attached, `listen()` is rejected with `needs_renderer`, so no sensor is listening and no row appears. A row with `error: "needs_renderer"` appears when a renderer is attached but lacks an output, or after the renderer detached while a sensor was listening (then `renderer` is `null` and `available` is `[]`). Codes are in [Errors](/reference/errors).
 
-The three totals measure different intervals and do not add up: `render_ms` is the core's round trip, `renderer.total_ms` is the renderer's own capture loop, and `timing.total_ms` is the whole tick. A tick can be much longer than its capture. In the M1 vehicle run the tick p50 was 216 ms and the capture p50 100.5 ms; the core's simulation step, the state message and the transport took the other 109 ms at the median and 173 ms at p95 (`README_M1.md`).
+The three totals measure different intervals and do not add up: `render_ms` is the core's round trip, `renderer.total_ms` is the renderer's own capture loop, and `timing.total_ms` is the whole tick. A tick can be much longer than its capture. In the M1 vehicle run the tick p50 was 216 ms and the capture p50 100.5 ms; the core's simulation step, the state message and the transport took the other 109 ms at the median and 173 ms at p95 (`docs/reports/README_M1.md`).
 
 ## The renderer's timing block
 
@@ -81,7 +81,7 @@ Reading the fields:
 
 ## Reading one tick
 
-The M1 vehicle run (634 vehicles and 520 walkers live, 1280 × 720, `README_M1.md`):
+The M1 vehicle run (634 vehicles and 520 walkers live, 1280 × 720, `docs/reports/README_M1.md`):
 
 | Part | p50 ms |
 |---|---:|
@@ -226,7 +226,7 @@ VALDRADA_CAPTURE_TIMEOUT_MS=60000 node core/serve.mjs --port 2000 --seed 1 --idl
 One check:
 
 ```bash
-python renderer/valdrada_omni/check_m1.py --port 2012 --ticks 200 --warmup 20 --write-budget-ms 10
+python renderer/checks/check_m1.py --port 2012 --ticks 200 --warmup 20 --write-budget-ms 10
 ```
 
 ## Debugging
@@ -264,13 +264,13 @@ Quote the conditions with every number. The M1 vehicle p95 of 334 ms and the wal
 | Sensor warning throttle | one line per failure per 5 s | `warnSensorErrors` in `sim/api/bridge.js` |
 | `world.tick` wait | the client's timeout | `seconds=` bounds it |
 | `raise_on_sensor_error` | off | only `needs_renderer` raises |
-| Tick p95 bar of `check_m1.py` | 250 ms | M1 measured 334 ms; owner-accepted 2026-12-04 (`README_M1.md`) |
+| Tick p95 bar of `check_m1.py` | 250 ms | M1 measured 334 ms; owner-accepted 2026-12-04 (`docs/reports/README_M1.md`) |
 | Pose-write bar of `check_m1.py` | 10 ms p50 | `--write-budget-ms` |
 | Quality tier | `high` | `--quality` on `kit_host.py`, announced in `render.hello` |
 | Capture size | up to 8192 px a side | a side above 4096 is tiled; the hello declares 3840 × 2160 |
-| First capture on a new product | 1.26 s measured | `README_M0.md` |
-| First tick with 150 walkers | 15.5 s measured | `README_M1_walkers.md` |
-| Cold shader cache | about 13 min once | `README_M0.md` |
+| First capture on a new product | 1.26 s measured | `docs/reports/README_M0.md` |
+| First tick with 150 walkers | 15.5 s measured | `docs/reports/README_M1_walkers.md` |
+| Cold shader cache | about 13 min once | `docs/reports/README_M0.md` |
 | Core log file | stdout only | `--log FILE` appends |
 | Core verbose | off | `--verbose`: one line per API method |
 

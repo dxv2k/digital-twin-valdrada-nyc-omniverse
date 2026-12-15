@@ -16,8 +16,8 @@ Python 3.10, numpy and the standard library only. `renderer/valdrada_omni/` cont
 | `actors.py` | `parse_frame_block(blob)` decodes the ATRK v1 frame block of `render.state` (52-byte vehicles, 44-byte walkers, signal bytes, 72-byte train cars) with `numpy.frombuffer` structured dtypes; `FrameBlock` exposes ids, positions, quaternions/yaws, speeds, wheel spin, steering, bend, lamps, kind index, gait phase, amplitude and pace; `ActorTable` applies `actors.add` / `actors.remove` and the frame block and returns an `ActorDiff` (adds, removes, moved vehicle/walker/train ids). Frames are the tiles': metres, x east, y up, z south. `api_to_tile` / `tile_to_api` convert API poses (x east, y north, z up). |
 | `client.py` | `RendererClient`: sends `render.hello`, answers `render.load` with `render.loaded` (echoing `seq`, pending from `on_load`, 0 by default), decodes `render.state` into the table and calls `on_state`, answers `render.capture` from `on_capture` with `render.result`; `SolidCapture` is the stub handler that returns synthetic planes. |
 | `__main__.py` | `python -m valdrada_omni --host 127.0.0.1 --port 2000` runs the client with the stub handler. |
-| `check_against_core.py` | starts the real headless core on port 2012, attaches this client, drives a taxi + RGB camera through the Python API and asserts hello, load, state and capture behaviour end to end. |
-| `check_unsupported_outputs.py` | starts the real headless core on port 2061 and checks the documented failure for an output the renderer does not serve: with rgb/depth/semantic only, `world.tick()` raises `needs_renderer` for instance/bounding-box sensors while the served sensors still deliver, and a renderer that serves everything is unchanged. |
+
+The checks of this package are not modules: `renderer/checks/check_against_core.py` starts the real headless core, attaches this client, drives a taxi + RGB camera through the Python API and asserts hello, load, state and capture end to end; `renderer/checks/check_unsupported_outputs.py` checks the documented `needs_renderer` failure for an output the renderer does not serve. The full list is `renderer/README.md`.
 
 `handlers` may be a dict or an object with any of `on_hello`, `on_load`, `on_state`, `on_capture`, `on_error`.
 
@@ -32,7 +32,7 @@ Against the real core (needs `node` and the repo's node_modules; `uv` supplies n
 
 ```sh
 cd renderer
-uv run --no-config --no-project --with numpy python valdrada_omni/check_against_core.py
+uv run --no-config --no-project --with numpy python checks/check_against_core.py
 ```
 
 The check starts `node core/serve.mjs --port 2012 --start-lat 40.80955 --start-lon -73.95905 --seed 1

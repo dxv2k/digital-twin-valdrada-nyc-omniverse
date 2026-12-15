@@ -7,8 +7,8 @@ export default withMermaid(defineConfig({
   description: 'Tutorials, how-to guides, reference and explanation for the Valdrada NYC digital twin simulator',
   lang: 'en-US',
   cleanUrls: true,
-  // The specs are read as repository documents from the pages that cite them; they are not site pages.
-  srcExclude: ['specs/**'],
+  // The specs and the reports are read as repository documents from the pages that cite them; they are not site pages.
+  srcExclude: ['specs/**', 'reports/**'],
   appearance: 'dark',
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],

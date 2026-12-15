@@ -116,8 +116,8 @@ which is what lets RTX draw and label them.
 
 ## Prim types
 
-`renderer/usd_census.py` counts 99,008 prims in 18 types on the composed stage (`out/usd/scene.usda`;
-`renderer/usd_census.md`):
+`renderer/dev/usd_census.py` counts 99,008 prims in 18 types on the composed stage (`out/usd/scene.usda`;
+`docs/reports/usd_census.md`):
 
 | Type | Prims | Type | Prims |
 |---|---:|---|---:|
@@ -165,7 +165,7 @@ custom string semantic:Roof:params:semanticData = "rooftop" | "rooftop_equipment
 
 The stage needs 137,774 semantic uids and Kit's uint16 table stops at 65,533. `scene.fit_semantic_budget()` counts the
 instances per class, releases the largest classes that do not fit by removing their `SemanticsAPI` in the session layer,
-and on the 24-tile block releases `roof_structure` (90,406 instances), leaving 47,368 (`valdrada_omni/README_M0.md`).
+and on the 24-tile block releases `roof_structure` (90,406 instances), leaving 47,368 (`docs/reports/README_M0.md`).
 `scene.release_ground_labels()` then removes the labels of
 `/World/Tiles/T*/Ground/{Asphalt,Sidewalk,Grass,Terrain}` and `/World/Tiles/T*/Roads/R*` so the core can fill those
 pixels; `Curb`, `PaintWhite` and `PaintYellow` keep their classes. Both are session-layer edits only; the

@@ -80,9 +80,10 @@ The table lists each module's purpose and its entry points. The classes of the m
 | `labels.py` | instance decode, label rows, camera block and amodal boxes | `LabelState` (`configure`, `update`, `labels_block`), `Actor`, `heading` |
 | `stream.py` | pure Python: which 512 m near tiles and 2,048 m far cells the renderer holds for a set of cameras; the ring, caps, throttle, near/far swap and night variant rules | `TileStream(catalog, adapter, config=None, *, log=None)`, `TileCatalog.from_export(root)`, `StreamConfig`, `cameras_of(load)`, the ring and cap constants (`TILE`, `CELL`, `NEAR_R`, `MAX_TILES`, `MAX_FAR`, `UID_BUDGET`, ...) |
 | `stream_usd.py` | the USD half of the stream: toggles the master stage's payload prims (`/World/Tiles/T<tx>_n<tz>`, `/World/Far/F<fx>_n<fz>`) with `Usd.Stage.LoadAndUnload`, the far cells' visibility and the per-tile session-layer edits | `StageTiles(stage, *, log=print, ground=True, far_cells_file=None)` with `apply(toggles)` |
-| `dev_session.py`, `kit_dev.py` | the persistent dev renderer: `dev_session.py` is the in-Kit half (reload the package, re-attach to another core), `kit_dev.py` is what every check honours to use it instead of starting a container | used through `kit_host.py --dev-session` and `renderer/kit_session.py` |
-| `kit_parity_host.py` | the Kit renderer of `check_actors_parity.py`: `kit_host.py` with the parity check's controlled inputs | started by that check |
-| `spike_instance_cost.py` | M2 cost spike: the instance annotator's readout against the stage's labelled-uid count, in one Kit session | run by hand |
+| `dev_session.py` | the persistent dev renderer's in-Kit half: reload the package, re-attach to another core | used through `kit_host.py --dev-session` and `renderer/kit_session.py` |
+| `kit_parity_host.py` | the Kit renderer of `renderer/checks/check_actors_parity.py`: `kit_host.py` with the parity check's controlled inputs. It stays in the package because `kit_session.py --host-module` loads a host module by its package name | started by that check |
+
+The acceptance checks, `kit_dev.py` (what every check honours to use the dev session instead of starting a container), the tests, `showcase.py` and the tutorials are not package modules: they are in `renderer/checks/` and `PythonAPI/examples/tutorials/`.
 
 ### `Link`
 
@@ -161,7 +162,7 @@ The table lists each module's purpose and its entry points. The classes of the m
 | `semantic_segmentation` | `{"colorize": false, "semanticTypes": ["class"]}` (plus `"valdrada_key"` with `--label-source semantic`) | uint32 semantic id per pixel; `idToLabels` maps id → a dict whose `class` key is the label name |
 | `instance_id_segmentation_fast` | `{"colorize": false}` | uint32 synthetic-data uid per pixel; `idToLabels` maps uid → prim path; attached on the first `instance` or `labels` capture |
 
-The three sensor annotators attach when the product is created; the instance annotator attaches on first use. The instance readout reads the node's raw uint32 buffer through `AnnotatorCache` (1.2 ms) instead of calling `get_data()`, and caches the uid → prim-path table keyed on the label-state generation and the node's `inputs:sdIMMinInstanceIndex` / `inputs:sdIMNumInstances`. The map and pixels are verified against `get_data()` on the first capture; on a mismatch the fast path falls back permanently. `get_data()` rebuilt a 205,427-entry dict on every capture and cost 370.8 ms p50 (both figures from `README_M2.md`).
+The three sensor annotators attach when the product is created; the instance annotator attaches on first use. The instance readout reads the node's raw uint32 buffer through `AnnotatorCache` (1.2 ms) instead of calling `get_data()`, and caches the uid → prim-path table keyed on the label-state generation and the node's `inputs:sdIMMinInstanceIndex` / `inputs:sdIMNumInstances`. The map and pixels are verified against `get_data()` on the first capture; on a mismatch the fast path falls back permanently. `get_data()` rebuilt a 205,427-entry dict on every capture and cost 370.8 ms p50 (both figures from `docs/reports/README_M2.md`).
 
 `labels.py` builds the labels block (params of `render.result`): `frame`, `camera` (`pos`, `quat`, `yaw`, `pitch`, `roll`, `fov_y_deg`, `aspect`, `near`, `far`, `K`, `lonlat`), `instances`, `classes`, `instance_encoding {mul, inv, mod}` and `counts {instances, unlabeled_id_px}`. Rows are sorted by `area` descending and filtered by `min_pixels` (default 30); each row carries `id`, `code`, `class_id`, `class`, `key`, `bbox` as `[x, y, w, h]`, `area`, `truncated` and `pose {pos, yaw, dims, speed_mps, moving, kind}`. With amodal enabled, the first `amodal` rows also carry `amodal_bbox`, `amodal_area` and `occlusion`.
 
@@ -175,17 +176,17 @@ Keys are `veh:<kind>:api<id>` and `ped:api<id>` for API actors, `veh:<kind>:<id>
 
 ## Host entry points
 
-These commands run from `renderer/`, or with that directory on `PYTHONPATH`.
+`python -m valdrada_omni` runs from `renderer/`, or with that directory on `PYTHONPATH`. The other commands run from the repository root.
 
 | Command | What runs |
 |---|---|
 | `python -m valdrada_omni --host --port --tier --outputs --every` | `RendererClient` with `SolidCapture`, no Kit; prints message counts |
-| `python valdrada_omni/tutorial_frame.py --host --port --out --width --height --tries` | one rgb camera and one semantic camera, two PNGs (`out/tutorial-frame`) |
-| `python valdrada_omni/tutorial_first_frame.py [--port 2000]` | tutorial 1: moves the spectator over W 120th St and Amsterdam Ave, spawns one rgb camera, writes `rgb.png` |
-| `python valdrada_omni/tutorial_labels_depth.py` | tutorial 2: rgb, semantic and depth from one pose, and a pixel count of road and building |
-| `python valdrada_omni/tutorial_drive_record.py` | tutorial 3: a taxi on autopilot, a chase camera, 20 rgb and semantic frames on disk |
-| `python valdrada_omni/showcase_client.py --host --port --out --width --height --fov --vehicles --walkers --warmup --between --taxi-ticks --load-timeout --api-walkers` | six views through the Python API; ordinary user script, no Kit |
-| `python valdrada_omni/showcase.py --port --container --out --width --height --fov --vehicles --walkers --warmup --between --taxi-ticks --core-timeout --renderer-timeout --load-timeout --client-timeout --scene --build-only` | the full showcase: core, Kit container, client, HTML report |
+| `python PythonAPI/examples/tutorials/tutorial_frame.py --host --port --out --width --height --tries` | one rgb camera and one semantic camera, two PNGs (`out/tutorial-frame`) |
+| `python PythonAPI/examples/tutorials/tutorial_first_frame.py [--port 2000]` | tutorial 1: moves the spectator over W 120th St and Amsterdam Ave, spawns one rgb camera, writes `rgb.png` |
+| `python PythonAPI/examples/tutorials/tutorial_labels_depth.py` | tutorial 2: rgb, semantic and depth from one pose, and a pixel count of road and building |
+| `python PythonAPI/examples/tutorials/tutorial_drive_record.py` | tutorial 3: a taxi on autopilot, a chase camera, 20 rgb and semantic frames on disk |
+| `python renderer/checks/showcase_client.py --host --port --out --width --height --fov --vehicles --walkers --warmup --between --taxi-ticks --load-timeout --api-walkers` | six views through the Python API; ordinary user script, no Kit |
+| `python renderer/checks/showcase.py --port --container --out --width --height --fov --vehicles --walkers --warmup --between --taxi-ticks --core-timeout --renderer-timeout --load-timeout --client-timeout --scene --build-only` | the full showcase: core, Kit container, client, HTML report |
 
 `__main__.py` defaults: host `127.0.0.1`, port `2000`, tier `high`, all five outputs, a stat line every 10 s. `showcase.py` defaults: port 2012, container `showcase`, out `out/showcase`, 1280×720, fov 70, 60 vehicles, 120 walkers, 4 warm-up ticks, 10 ticks between views, 40 taxi ticks.
 
@@ -242,6 +243,8 @@ These commands run from `renderer/`, or with that directory on `PYTHONPATH`.
 
 ## Checks
 
+The scripts are in `renderer/checks/`.
+
 | Script | What it does | Default port |
 |---|---|---|
 | `check_against_core.py` | host-only: real core, stub captures, 20 ticks, hello/load/state/capture and pose end to end | 2012 |
@@ -276,31 +279,30 @@ The `check_m*` and parity scripts start and stop the core and the renderer conta
 
 | Script | Report | Question |
 |---|---|---|
-| `spikes/s1_capture_loop.py` | `s1_report.md` | synchronous Replicator capture loop: timing by `rt_subframes` and AA, frame identity, re-projection error, second render product, memory |
-| `spikes/s2_instancer_segmentation.py` | `s2_report.md` | semantic and instance segmentation of point-instanced props, five authoring layouts |
-| `spikes/s3_pose_throughput.py` | `s3_report.md` | per-tick pose write throughput, same-frame visibility, leak, crash isolation |
-| `spikes/s4_walker_skinning.py` | `s4_report.md` | live UsdSkel/Fabric joint writes, same-frame pose, leak |
-| `spikes/stream_probes.py` | none (`run_stream_probes.sh` runs it behind the Kit lock) | the eight Kit probes of the whole-city tile stream, PASS or FAIL each |
-| `spikes/compare_stream_static.py` | none (`capture` then `diff`) | the same camera through the streamed whole-city stage and the static 24-tile stage, over the Python API |
+| `renderer/dev/spikes/s1_capture_loop.py` | `docs/reports/s1_report.md` | synchronous Replicator capture loop: timing by `rt_subframes` and AA, frame identity, re-projection error, second render product, memory |
+| `renderer/dev/spikes/s2_instancer_segmentation.py` | `docs/reports/s2_report.md` | semantic and instance segmentation of point-instanced props, five authoring layouts |
+| `renderer/dev/spikes/s3_pose_throughput.py` | `docs/reports/s3_report.md` | per-tick pose write throughput, same-frame visibility, leak, crash isolation |
+| `renderer/dev/spikes/s4_walker_skinning.py` | `docs/reports/s4_report.md` | live UsdSkel/Fabric joint writes, same-frame pose, leak |
+| `renderer/dev/spikes/stream_probes.py` | none (`run_stream_probes.sh` runs it behind the Kit lock) | the eight Kit probes of the whole-city tile stream, PASS or FAIL each |
+| `renderer/dev/spikes/compare_stream_static.py` | none (`capture` then `diff`) | the same camera through the streamed whole-city stage and the static 24-tile stage, over the Python API |
 
 The spikes are self-contained scripts that start their own Kit container. The measurements are tabulated in [Measurements](/reference/measurements).
 
-## Top-level files
+## Files in `renderer/`
+
+The map of the folder is `renderer/README.md`. What a user or the running renderer needs is at the top; the rest is in two sub-folders.
 
 | Path | Purpose |
 |---|---|
 | `renderer/run_omniverse.py` | start the core and the renderer container on one port; `--status`, `--stop`, `--attach`, `--stream` |
 | `renderer/kit_session.py` | drive a persistent dev Kit container (`--dev-session`): reload the package, re-attach |
-| `renderer/load_drone.py` | load the animated quadcopter into the open Omniverse stage through the live command channel; needs `out/usd/drone/drone.usda` |
-| `renderer/uid_census.py`, `usd_census.py` | read-only censuses of the exported stage: the semantic-uid count (`uid_census.md`) and the prim census (`usd_census.md`) |
-| `renderer/probes/` | the `m3_lights` probe (`probe_host.py`, `helpers.py`) for the M3 night lights |
-| `renderer/test_run_omniverse.py`, `test_kit_session.py` | host tests for `run_omniverse.py` and the dev session: no Docker, no Kit, no GPU |
-| `renderer/load_scene.py` | open the stage and set the look (sun, Kit dome with the sky EXR, ACES, AO, AA off) in the GUI |
-| `renderer/semantic_mask.py` | semantic-mask helpers for the GUI workflow |
-| `renderer/highlight_roofs.py` | rooftop highlight tool reading the `Roof` class instance |
+| `renderer/load_scene.py` | open the stage and set the look (sun, Kit dome with the sky EXR, ACES, AO, AA off) in the GUI window; run by `docker/entrypoint.sh` for the `omniverse` compose service |
 | `renderer/semantic_classes.json` | the 37-class table, read by the core, `capture.py` and `walker_pool.py` |
-| `renderer/install.sh`, `launch.sh` | image install and launch helpers |
 | `renderer/docker/` | the `valdrada-omniverse:4.5.0` image and compose services (`renderer`, viewing service) |
+| `renderer/valdrada_omni/` | the renderer package above |
+| `renderer/checks/` | the acceptance checks and host checks, `kit_dev.py`, `showcase.py`, `conformance_*.py` and the tests of `run_omniverse.py` and `kit_session.py` (`test_run_omniverse.py`, `test_kit_session.py`: no Docker, no Kit, no GPU) |
+| `renderer/dev/` | one-off tools: `install.sh` and `launch.sh` (host install and GUI launch), `load_drone.py`, `highlight_roofs.py`, `semantic_mask.py` (live command channel scripts), `uid_census.py` and `usd_census.py` (read-only stage censuses, reports in `docs/reports/`), `spikes/` and `probes/` |
+| `docs/reports/` | the milestone, spike and census reports the pages cite |
 | `export/sky_presets.py` | host builder for the four clamped dome EXRs and their azimuth sidecars |
 | `export/night_windows.py` | host builder for the window mask atlases, the night overlay, lamp manifests and beam sizing |
 

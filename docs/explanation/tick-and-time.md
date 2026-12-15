@@ -87,7 +87,7 @@ A listening sensor is due at time `t` when `t - lastT >= sensor_tick` (1e-6 s to
 
 ![Drive-and-record tutorial frame 103: a taxi seen from 6.5 m behind and 3 m above, a van waiting at a crossing](/img/exA/tutorial-frame-103.jpg)
 
-*Frame 000103 from `renderer/valdrada_omni/tutorial_drive_record.py`: a camera attached 6.5 m behind and 3 m above a taxi, `sensor_tick = 0.5`. The file name is the tick counter, not a clock time.*
+*Frame 000103 from `PythonAPI/examples/tutorials/tutorial_drive_record.py`: a camera attached 6.5 m behind and 3 m above a taxi, `sensor_tick = 0.5`. The file name is the tick counter, not a clock time.*
 
 ## Idle frames and waiting
 

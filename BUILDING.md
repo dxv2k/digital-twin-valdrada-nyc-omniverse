@@ -134,7 +134,7 @@ python3 export/test_usd_assets.py          # entity, material and texture checks
 python3 export/test_city_full_to_usd.py    # the whole-city export's manifests and tile partitions
 ```
 
-The renderer's own checks (`check_m0.py` … `check_m3.py`, `check_outputs_host.py`, `check_outputs_parity.py`) run
+The renderer's own checks (`renderer/checks/`: `check_m0.py` … `check_m3.py`, `check_outputs_host.py`, `check_outputs_parity.py`) run
 against a live Kit or read its output; [How to run the Omniverse checks](docs/how-to/run-omniverse-checks.md)
 lists the commands and what each proves.
 

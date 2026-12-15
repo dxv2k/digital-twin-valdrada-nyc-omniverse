@@ -21,7 +21,7 @@ flowchart LR
 
 ![A semantic capture of the intersection from the 25 m oblique camera](/img/feat/semantic-segmentation-planes.jpg)
 
-*A semantic capture from the 2026-12-05 showcase run (`valdrada_omni/showcase.py`, view 3 "25 m oblique", frame 30,
+*A semantic capture from the 2026-12-05 showcase run (`renderer/checks/showcase.py`, view 3 "25 m oblique", frame 30,
 Omniverse Kit), coloured with the class table's RGB values: road purple, sidewalk magenta, building grey, vegetation
 olive, sky blue, vehicles dark navy, pedestrians red. The white lane paint and crosswalk bars are all `road_marking`
 (6), because the export labels `PaintWhite` as one class.*
@@ -181,7 +181,7 @@ uid table.
 - The semantic annotator allocates uids in a uint16 space, 65,533 ids (`SEMANTIC_UID_LIMIT = 0xFFFD`), and the renderer
   keeps 4,096 in reserve for actors. The default 24-tile stage does not fit, so `fit_semantic_budget()` removes the
   labels of the class with the most instances first: on this stage `roof_structure` (90,406 uids: 90,092 instances in 314
-  prims, of the stage's 137,774; `uid_census.md`), which then reads 0. A larger stage releases more classes, or loses the annotator.
+  prims, of the stage's 137,774; `docs/reports/uid_census.md`), which then reads 0. A larger stage releases more classes, or loses the annotator.
 - A semantic camera may ask for up to 8192 pixels per side. The renderer draws a side above 4096 as tiles of at most
   4096 and stitches them. In the recorded run, 8192 × 8192 semantic agreed with a direct 2048² capture of the same view
   on 99.993 % of pixels (`check_outputs_parity.py`, 97 of 97 checks, `--aa off`).

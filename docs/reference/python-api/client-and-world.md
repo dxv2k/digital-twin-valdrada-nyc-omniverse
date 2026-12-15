@@ -362,7 +362,7 @@ Rules of thumb:
 
 - The first RGB camera is the primary view: its image is the step's own frame.
 - Every further camera pose costs one more rendered frame per tick. Co-locate cameras.
-- An `instance_segmentation` or `bounding_boxes` camera adds the instance and labels passes to the capture: +102.7 ms p95 on the capture total in the final `check_m2.py` run (`README_M2.md`; baseline p95 123.6 ms, 226.3 ms with instance). Give such a camera a `sensor_tick` of several ticks to run it less often than the simulation steps.
+- An `instance_segmentation` or `bounding_boxes` camera adds the instance and labels passes to the capture: +102.7 ms p95 on the capture total in the final `check_m2.py` run (`docs/reports/README_M2.md`; baseline p95 123.6 ms, 226.3 ms with instance). Give such a camera a `sensor_tick` of several ticks to run it less often than the simulation steps.
 
 ## Errors
 

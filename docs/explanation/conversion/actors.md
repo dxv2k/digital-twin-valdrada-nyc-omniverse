@@ -135,7 +135,7 @@ prototype layer is drawn as a box of the size in the hello.
    it to the bucket. Prims are hidden with `visibility`, not deleted, because creating prims makes Kit re-sync the stage.
 3. The paint is written once, before the prim's first draw, as the constant `primvars:displayColor` of the `Body` mesh.
    Changing the colour of a prim that was already drawn does not refresh in RTX (spike S3,
-   `renderer/spikes/s3_report.md`), so a prim never changes colour: this is why buckets exist.
+   `docs/reports/s3_report.md`), so a prim never changes colour: this is why buckets exist.
    A kind with a baked livery (MTA, USPS, school bus, NYPD and others) binds its livery material when the paint is white.
    `metal`, `grime` and `rough` are stored as `valdrada:metal`, `valdrada:grime` and `valdrada:rough` on the prim
    and are not used by any material.
@@ -157,7 +157,7 @@ prototype layer is drawn as a box of the size in the hello.
 
 ![A taxi spawned through the API and drawn by the live renderer](/img/conv/live-om-taxi.jpg)
 
-*`out/showcase/rgb_5.png`, showcase run of 2026-12-05 (`valdrada_omni/showcase.py`, view 5): 9 m behind a
+*`out/showcase/rgb_5.png`, showcase run of 2026-12-05 (`renderer/checks/showcase.py`, view 5): 9 m behind a
 `vehicle.taxi2` on autopilot.*
 
 ![A prototype's wheels in the S3 spike](/img/conv/live-om-wheels.jpg)
@@ -165,7 +165,7 @@ prototype layer is drawn as a box of the size in the hello.
 *`out/spikes/s3/completion3/real_wheels_after.png`: the S3 wheel check on one prototype. All 140 measured wheels have
 their bounding-box centre at 0.0 cm from their pivot.*
 
-Measured cost (`README_M1.md`): the pool apply was 7.65 ms at the median and 19.62 ms at the 95th percentile for 634
+Measured cost (`docs/reports/README_M1.md`): the pool apply was 7.65 ms at the median and 19.62 ms at the 95th percentile for 634
 live vehicles, of which 33 were drawn and 585 culled by the frustum test, against a 10 ms budget.
 
 ## Walkers in the renderer
@@ -192,7 +192,7 @@ exported Rocketbox bodies (`out/usd/walkers/`) with a 66-joint skeleton.
 
 ![The core's phase seeds the renderer's clip clock](/diagrams/exB-walker-clock.svg)
 
-*S4 measured the Fabric skeleton write at 2.03 ms at the median for 150 walkers (`spikes/s4_report.md`).*
+*S4 measured the Fabric skeleton write at 2.03 ms at the median for 150 walkers (`docs/reports/s4_report.md`).*
 
 Outfit, bag and umbrella values arrive in `actors.add` and the `pose` byte is in the record; the renderer draws none of them.
 

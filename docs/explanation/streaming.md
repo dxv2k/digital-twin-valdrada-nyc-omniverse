@@ -78,7 +78,7 @@ The reasons and measurements are in [How the whole city loads in Omniverse](/exp
 
 ![Omniverse frame from 55 m above a junction with the semantic plane blended over RGB](/img/exA/omni-aerial-overlay-6.jpg)
 
-*Omniverse frame, view 6 of `valdrada_omni/showcase.py`: 55 m above a corner of the static 24-tile stage, RGB blended with the semantic plane (road purple, sidewalk magenta, cars navy, lane paint white). The 1,000 m simulation ring around this view is larger than the four blocks visible here.*
+*Omniverse frame, view 6 of `renderer/checks/showcase.py`: 55 m above a corner of the static 24-tile stage, RGB blended with the semantic plane (road purple, sidewalk magenta, cars navy, lane paint white). The 1,000 m simulation ring around this view is larger than the four blocks visible here.*
 
 ## Waiting for a load
 

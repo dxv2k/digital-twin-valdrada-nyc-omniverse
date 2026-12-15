@@ -83,7 +83,7 @@ cause it and cannot fix it. Start `uv` from `/tmp` and pass absolute paths:
 export REPO=/path/to/valdrada       # your checkout
 cd /tmp
 uv run --no-config --no-project --with numpy python \
-  "$REPO/renderer/valdrada_omni/check_m0.py"
+  "$REPO/renderer/checks/check_m0.py"
 ```
 
 The checks find the repository from their own file path. The city, tree and far exporters read `data/...` relative to
@@ -95,7 +95,7 @@ check. Removing the unreadable entry fixes every command at once.
 ## uv aborts on a global config
 
 An unreadable global `uv.toml` also fails before Python runs. Pass `--no-config`, or set `UV_NO_CONFIG=1` (which
-`renderer/install.sh` exports):
+`renderer/dev/install.sh` exports):
 
 ```bash
 uv run --no-config --no-project …

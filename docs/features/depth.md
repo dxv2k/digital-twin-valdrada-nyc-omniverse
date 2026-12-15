@@ -20,7 +20,7 @@ flowchart LR
 
 ![A depth plane from the showcase run at the ground-level camera](/img/feat/depth-map.jpg)
 
-*Depth capture from the 2026-12-05 showcase run (`valdrada_omni/showcase.py`, view 4, frame 42, 1280 × 720). White is
+*Depth capture from the 2026-12-05 showcase run (`renderer/checks/showcase.py`, view 4, frame 42, 1280 × 720). White is
 near, black is far or sky. The camera is 1.8 m above a corner of W 120th St & Amsterdam Ave. The picture is a
 normalised preview; the plane itself holds metres.*
 

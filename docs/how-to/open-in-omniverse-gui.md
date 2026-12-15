@@ -48,11 +48,11 @@ The build downloads packages from `https://mirrors.edge.kernel.org/ubuntu`; set 
 Host path:
 
 ```bash
-OMNI_DIR=~/omniverse bash renderer/install.sh
+OMNI_DIR=~/omniverse bash renderer/dev/install.sh
 ```
 
 It installs `isaacsim[all,extscache]==4.5.0.0` into `$OMNI_DIR/.venv` and writes `omniverse-config/omniverse.toml` so
-that Kit's caches stay inside `OMNI_DIR`. Expected last line: `installed in <OMNI_DIR>; next: bash renderer/launch.sh`.
+that Kit's caches stay inside `OMNI_DIR`. Expected last line: `installed in <OMNI_DIR>; next: bash renderer/dev/launch.sh`.
 
 ## 2. Open the scene
 
@@ -77,8 +77,8 @@ repository read-only at `/workspace/valdrada`, a Docker volume with the shader c
 Host:
 
 ```bash
-bash renderer/launch.sh                  # DISPLAY defaults to :1
-bash renderer/launch.sh /abs/other.usda  # any stage; the sky, sun and cameras are still applied
+bash renderer/dev/launch.sh                  # DISPLAY defaults to :1
+bash renderer/dev/launch.sh /abs/other.usda  # any stage; the sky, sun and cameras are still applied
 ```
 
 `launch.sh` reads `OMNI_DIR`, sets `OMNI_CONFIG_PATH`, `VALDRADA_SCENE`, `VALDRADA_SKY` and `VALDRADA_CMD` itself, and
@@ -122,8 +122,8 @@ The orange outlines are seven prims left selected in the Stage panel.*
 Two scripts are in the repository:
 
 ```bash
-cp renderer/highlight_roofs.py /tmp/valdrada-kit/cmd.py   # roofs orange, rooftop equipment cyan; run again to switch off
-cp renderer/semantic_mask.py   /tmp/valdrada-kit/cmd.py   # writes /tmp/valdrada-kit/semantic_rgb.png, _mask.png, _labels.txt for /Cam
+cp renderer/dev/highlight_roofs.py /tmp/valdrada-kit/cmd.py   # roofs orange, rooftop equipment cyan; run again to switch off
+cp renderer/dev/semantic_mask.py   /tmp/valdrada-kit/cmd.py   # writes /tmp/valdrada-kit/semantic_rgb.png, _mask.png, _labels.txt for /Cam
 cat /tmp/valdrada-kit/cmd.py.log                                      # ok <mtime>, or the error
 ```
 
@@ -159,7 +159,7 @@ started in the background needs `docker stop <container>` (find it with `docker 
 | `entrypoint: DISPLAY is not set` | the container has no X display | run `run.sh` from the desktop session, or `DISPLAY=:0 bash ...run.sh` |
 | `run.sh: ... must be a file inside` | the scene argument is outside the repository | copy the stage under the repository |
 | `entrypoint: scene not found` | `out/usd/scene.usda` is missing | `./fetch scene` or the export guide |
-| `launch.sh: .../isaacsim missing` | the host install was not done | `bash renderer/install.sh` |
+| `launch.sh: .../isaacsim missing` | the host install was not done | `bash renderer/dev/install.sh` |
 | no window | `DISPLAY` or X access | set `DISPLAY` to the session's display; `run.sh` needs `xhost` |
 | black viewport, sky missing | `VALDRADA_SKY` file missing | `uv run --with "opencv-python-headless<5" --with numpy python export/hdr_to_exr.py` |
 | `run_omniverse.py` refuses to start | another Kit is running; only one fits | close this window first |

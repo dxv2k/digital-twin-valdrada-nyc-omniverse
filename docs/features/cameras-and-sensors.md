@@ -21,7 +21,7 @@ flowchart LR
 
 ![Four views of one camera pose: rgb, semantic, depth and a class overlay](/img/feat/cameras-and-sensors-planes.jpg)
 
-*One capture from the 2026-12-05 showcase run (`valdrada_omni/showcase.py`, view 3, frame 30, 1280 × 720, Omniverse Kit). The RGB, semantic and depth cameras share one pose, so they share one render. The fourth panel is a debug class overlay, not a sensor output. Depth: white is near, black is far or sky.*
+*One capture from the 2026-12-05 showcase run (`renderer/checks/showcase.py`, view 3, frame 30, 1280 × 720, Omniverse Kit). The RGB, semantic and depth cameras share one pose, so they share one render. The fourth panel is a debug class overlay, not a sensor output. Depth: white is near, black is far or sky.*
 
 ## The five blueprints
 
@@ -87,13 +87,13 @@ The price is per group. All rows are 1280 × 720, one camera group, from the Omn
 
 | Configuration | Cost | Source |
 |---|---:|---|
-| M1 vehicle capture, RGB + depth + semantic | 100.5 ms p50: Replicator step 79.4, cull 1.5, read 4.2, convert 9.1 | `README_M1.md` |
-| Whole M1 tick (core, transport, state, capture) | 216 ms p50, 334 ms p95 | `README_M1.md` |
-| S1 capture, anti-aliasing off, `rt_subframes 2` | 123.9 ms p50, 131.1 ms p95 | `renderer/spikes/s1_report.md` |
-| Each extra subframe | about 18 ms per step | `s1_report.md` |
-| Two render products in one `step()` | 516.7 / 643.2 ms p50 (two runs) | `s1_report.md` |
-| First capture on a new product | 1.26 s | `s1_report.md` |
-| GPU memory of a second product | +284 MiB | `s1_report.md` |
+| M1 vehicle capture, RGB + depth + semantic | 100.5 ms p50: Replicator step 79.4, cull 1.5, read 4.2, convert 9.1 | `docs/reports/README_M1.md` |
+| Whole M1 tick (core, transport, state, capture) | 216 ms p50, 334 ms p95 | `docs/reports/README_M1.md` |
+| S1 capture, anti-aliasing off, `rt_subframes 2` | 123.9 ms p50, 131.1 ms p95 | `docs/reports/s1_report.md` |
+| Each extra subframe | about 18 ms per step | `docs/reports/s1_report.md` |
+| Two render products in one `step()` | 516.7 / 643.2 ms p50 (two runs) | `docs/reports/s1_report.md` |
+| First capture on a new product | 1.26 s | `docs/reports/s1_report.md` |
+| GPU memory of a second product | +284 MiB | `docs/reports/s1_report.md` |
 
 A rig with four cameras at four poses is four serial captures.
 
@@ -195,7 +195,7 @@ The core log line `renderer #N: <name> <version> (<outputs>; tier <tier>)` lists
 | Capability | Omniverse renderer |
 |---|---|
 | `rgb`, `depth`, `semantic` | yes |
-| `instance`, `labels` | yes (`README_M2.md`) |
+| `instance`, `labels` | yes (`docs/reports/README_M2.md`) |
 | Label scope | actor-pool roots; static scenery and trains are not instances |
 | Capture size | declared `max_size` 3840 × 2160; accepts 1–8192 per side; non-RGB planes above 4096 are tiled |
 | `amodal` | off unless `--amodal-cuboid`; projected 3D cuboid |

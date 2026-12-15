@@ -47,7 +47,7 @@ script receives. The member-by-member reference is on
 | `bridge.js` | `sim/api/bridge.js` (the handler table the core runs) |
 | `world.py`, `client.py`, `actors.py`, `sensor_data.py`, `transport.py`, `util.py`, `geometry.py` | `PythonAPI/spatialtwin/<file>` |
 | `capture.py`, `labels.py`, `pools.py`, `walker_pool.py`, `protocol.py`, `scene.py`, `kit_host.py` | `renderer/valdrada_omni/<file>` |
-| `README_M0.md`, `README_M1*.md`, `README_M2.md`, `README_conformance.md` | `renderer/valdrada_omni/<file>` |
+| `README_M0.md`, `README_M1*.md`, `README_M2.md`, `README_conformance.md` | `docs/reports/<file>` |
 
 ## `render.hello`: what the Omniverse client announces
 
@@ -59,7 +59,7 @@ script receives. The member-by-member reference is on
 | `outputs` | All five: `rgb`, `semantic`, `instance`, `depth`, `labels` | `capture.SERVED`; `kit_host.connect_core` |
 | `max_size` | `[3840, 2160]` declared; the capture path clamps each side to `1..8192` and renders a non-RGB side above 4096 as tiles of at most 4096, stitched | `protocol.DEFAULT_MAX_SIZE`, `protocol.ACCEPT_MAX_SIZE`; `Capturer._clamp_size`, `tile_grid`, `Capturer._capture_tiled` |
 | `tier` | The `--quality` string; default `high`; `--quality-flag` re-applies a tier's RTX settings at runtime but the hello keeps the startup tier | `kit_host.QUALITY_SETTINGS`, `kit_host.apply_quality`, `kit_host.connect_core` |
-| `amodal` | `false` by default; `true` only with `--amodal-cuboid` | `kit_host.connect_core`; `README_M2.md` |
+| `amodal` | `false` by default; `true` only with `--amodal-cuboid` | `kit_host.connect_core`; `docs/reports/README_M2.md` |
 | `gpu` | The name `capture.gpu_name()` reads for the GPU Kit renders on | `kit_host.connect_core`; `capture.gpu_name` |
 | `ground_classes` | Field absent by default, so the core fills; `--renderer-ground-labels` sends `"renderer"` to opt out | `core/api/render.mjs`; `scene.hello_with_renderer_ground_labels` |
 | `protocol` / `formats` | `valdrada.render/0`; `{rgb: rgba8, semantic: class_u8, instance: instance_rgba8, depth: depth_f32, labels: labels}`; `albedo` and `normal` are accepted as unannounced `rgba8` guides | `core/api/render.mjs`; `capture.GUIDES`; `Capturer._ensure_guide_annotators` |

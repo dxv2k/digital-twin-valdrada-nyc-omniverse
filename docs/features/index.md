@@ -25,7 +25,7 @@ The five camera outputs come from the renderer. With no renderer attached, `cam.
 
 ![An Omniverse frame of the W 120th St and Amsterdam Ave intersection](/img/feat/index-showcase.jpg)
 
-*A capture from the 2026-12-05 showcase run (`valdrada_omni/showcase.py`, view 3, "25 m oblique", 1280 × 720, fov 70°): the camera is 25 m above and 35 m diagonally off the junction (API z = 28.2 m), looking down onto the intersection. The buildings are exported tile content from the default 24-tile block; the box truck, parked cars and pedestrians are the core's actors.*
+*A capture from the 2026-12-05 showcase run (`renderer/checks/showcase.py`, view 3, "25 m oblique", 1280 × 720, fov 70°): the camera is 25 m above and 35 m diagonally off the junction (API z = 28.2 m), looking down onto the intersection. The buildings are exported tile content from the default 24-tile block; the box truck, parked cars and pedestrians are the core's actors.*
 
 ## The world and the simulation
 

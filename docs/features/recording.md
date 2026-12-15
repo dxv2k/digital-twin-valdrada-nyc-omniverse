@@ -26,7 +26,7 @@ flowchart LR
 
 ![Frame 000003 from a 20-frame drive recording](/img/feat/recording-frame-rgb.jpg)
 
-*`renderer/valdrada_omni/tutorial_drive_record.py`: a `vehicle.taxi2` on autopilot at W 120th St and Amsterdam Ave, an RGB camera 6.5 m behind and 3 m above it, `sensor_tick = 0.5`, 20 frames over 191 ticks, written to `out/tutorial-drive-record/rgb/`. This is frame `000003`, the first recorded frame.*
+*`PythonAPI/examples/tutorials/tutorial_drive_record.py`: a `vehicle.taxi2` on autopilot at W 120th St and Amsterdam Ave, an RGB camera 6.5 m behind and 3 m above it, `sensor_tick = 0.5`, 20 frames over 191 ticks, written to `out/tutorial-drive-record/rgb/`. This is frame `000003`, the first recorded frame.*
 
 ![The semantic plane for the same frame](/img/feat/recording-frame-semantic.png)
 
@@ -136,7 +136,7 @@ The core records the take; the file write is the Python client's. A client in an
 |---|---|---|
 | `start_take` / `stop_take` | yes | yes |
 | RGB, depth, semantic cameras | yes | no (`needs_renderer`) |
-| Instance and label rows | yes (`README_M2.md`) | no |
+| Instance and label rows | yes (`docs/reports/README_M2.md`) | no |
 | Amodal box and occlusion | only with `kit_host.py --amodal-cuboid` | no |
 | Instance ids of static scenery | class-only (0) | no |
 

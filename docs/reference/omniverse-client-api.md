@@ -962,7 +962,7 @@ because each streamed tile carries its own night variant.
 |---|---|
 | `author()` | appends the overlay, authors the light slots, caches the scale/lens attribute specs |
 | `apply_night(night)` | one window/lamp-lens/lights switch from `env.night`; writes nothing when unchanged |
-| `update_lights(camera, pool)` | per-capture nearest-64 lamp pick, nearest-12 beam pick with the HEAD bit, intensity/transform writes; measured p50 2.2 / p95 2.7 ms (`README_M3.md`) |
+| `update_lights(camera, pool)` | per-capture nearest-64 lamp pick, nearest-12 beam pick with the HEAD bit, intensity/transform writes; measured p50 2.2 / p95 2.7 ms (`docs/reports/README_M3.md`) |
 | `report()` | night, emissive count, lamp heads, beams, author/switch/light timings |
 
 The manifest command builds the lamp list from the composed furniture PointInstancers:
@@ -1621,10 +1621,10 @@ the core and use usd-core. `check_walkers_host.py` uses neither.
 
 | Spike (under `renderer/`, not under `valdrada_omni/`) | Report | Question / what it measured |
 |---|---|---|
-| `spikes/s1_capture_loop.py` | `s1_report.md` | synchronous Replicator capture loop: timing by `rt_subframes` and AA, frame identity, pixel-position error, a second render product, memory |
-| `spikes/s2_instancer_segmentation.py` | `s2_report.md` | class labels and instance ids of point-instanced props across five authoring layouts, against a hide-the-prop depth ground truth |
-| `spikes/s3_pose_throughput.py` | `s3_report.md` | 500 vehicles × 5 prims + 150 walkers per tick across plain USD, USDRT/Fabric, `XFormPrim` and `PointInstancer`; same-frame visibility, leaks, crash isolation |
-| `spikes/s4_walker_skinning.py` | `s4_report.md` | 150 live `UsdSkel` walkers, 66 joints each, ≤15 ms per tick added, rendered pose matches the sampled clip and appears in the same frame |
+| `renderer/dev/spikes/s1_capture_loop.py` | `docs/reports/s1_report.md` | synchronous Replicator capture loop: timing by `rt_subframes` and AA, frame identity, pixel-position error, a second render product, memory |
+| `renderer/dev/spikes/s2_instancer_segmentation.py` | `docs/reports/s2_report.md` | class labels and instance ids of point-instanced props across five authoring layouts, against a hide-the-prop depth ground truth |
+| `renderer/dev/spikes/s3_pose_throughput.py` | `docs/reports/s3_report.md` | 500 vehicles × 5 prims + 150 walkers per tick across plain USD, USDRT/Fabric, `XFormPrim` and `PointInstancer`; same-frame visibility, leaks, crash isolation |
+| `renderer/dev/spikes/s4_walker_skinning.py` | `docs/reports/s4_report.md` | 150 live `UsdSkel` walkers, 66 joints each, ≤15 ms per tick added, rendered pose matches the sampled clip and appears in the same frame |
 
 ### Conformance checks
 
@@ -1683,7 +1683,7 @@ Harness functions in `conformance_api.py`:
 | `timing_errors` | `(world)` | `list[dict]` | `world.last_tick["timing"]["sensors"]` rows with an `error` |
 | `main` | `()` | `int` | runs the 37 checks; 0 when there is no real FAIL |
 
-The last full runs are recorded in `out/kitgate/RESULTS.md` and `README_conformance.md`: a cold start on a shared GPU
+The last full runs are recorded in `out/kitgate/RESULTS.md` and `docs/reports/README_conformance.md`: a cold start on a shared GPU
 (2026-12-10) reported 32 PASS, 3 FAIL, 2 UNSUPPORTED(expected) — the three-group tick time, the large-capture row
 refused by the GPU guard, and the async row after that refusal. `--no-large` reports the 4000×2200 / 8192×8192 row as
 SKIPPED instead of running it. On a quiet GPU, `check_outputs_parity.py` passed 97/97 (`out/kitgate/P3_outputs_parity.log`),

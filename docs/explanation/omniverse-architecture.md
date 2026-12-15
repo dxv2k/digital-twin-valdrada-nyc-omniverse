@@ -137,18 +137,18 @@ Measured on an RTX 3090, 1280 × 720, `rt_subframes=1`, AA off ([Measurements](/
 
 | Run | Scene | Tick p50 / p95 | Capture p50 | Source |
 |---|---|---|---|---|
-| M1 vehicles | 634 live + 467 parked vehicles, one sensor group, 200 ticks | 216 / 334 ms | 100.5 ms | `valdrada_omni/README_M1.md` |
-| M1 walkers | 150 ambient walkers + one API walker, vehicle pool on | 184.2 / 185.8 ms | | `README_M1_walkers.md` |
-| M2 instance and labels | same scene, `instance` and `labels` also served | | capture total p50 116.9 → 231.8 ms (+114.9 ms); p95 +124.9 ms; +102.7 ms p95 in the final run. An earlier 92.2 → 208.3 ms was the 0.5th percentile, corrected 2026-12-08 | `README_M2.md` |
+| M1 vehicles | 634 live + 467 parked vehicles, one sensor group, 200 ticks | 216 / 334 ms | 100.5 ms | `docs/reports/README_M1.md` |
+| M1 walkers | 150 ambient walkers + one API walker, vehicle pool on | 184.2 / 185.8 ms | | `docs/reports/README_M1_walkers.md` |
+| M2 instance and labels | same scene, `instance` and `labels` also served | | capture total p50 116.9 → 231.8 ms (+114.9 ms); p95 +124.9 ms; +102.7 ms p95 in the final run. An earlier 92.2 → 208.3 ms was the 0.5th percentile, corrected 2026-12-08 | `docs/reports/README_M2.md` |
 
 The 334 ms p95 was accepted by the owner on 2026-12-04; the 250 ms bar belonged to M0. What the extra cost in M2 is:
 
 | Item | Cost | Source |
 |---|---|---|
-| Instance AOV pass | about +78 ms in the step | `README_M2.md` |
-| Plane decode and labels block | about +33 ms | `README_M2.md` |
-| Instance readout with the UID → path table cached | 0.8 ms | `README_M2.md` |
-| Legacy `get_data()` readout (rebuilt a 205,427-entry `idToLabels` dict per capture) | 370.8 ms p50 | `README_M2.md` |
+| Instance AOV pass | about +78 ms in the step | `docs/reports/README_M2.md` |
+| Plane decode and labels block | about +33 ms | `docs/reports/README_M2.md` |
+| Instance readout with the UID → path table cached | 0.8 ms | `docs/reports/README_M2.md` |
+| Legacy `get_data()` readout (rebuilt a 205,427-entry `idToLabels` dict per capture) | 370.8 ms p50 | `docs/reports/README_M2.md` |
 
 Settings that came out of spike S1 (`out/spikes`, summarised in [Measurements](/reference/measurements)): `rt_subframes=1` with AA off is the cheapest capture without ghosting; the ghosting table is in [Anti-aliasing and subframes](/explanation/omniverse-design#anti-aliasing-and-subframes). DLSS is off because modes 1 and 2 cost +28 and +60 ms and perturbed depth. The default `--quality high` tier uses `rt_subframes=2`.
 
@@ -193,7 +193,7 @@ The ATRK v1 block is a header plus fixed little-endian rows: 52 bytes per vehicl
 | Wheels | two Sets each, `_worldPosition` and `_worldOrientation`, composed in numpy from the body pose, the prototype's wheel pivot and the wheel's `Ry(steer) · Rx(spin)`. OmniHydra ignored both `_localMatrix` and `xformOp:rotateX` on a wheel child in the S3 probe | `writers.py` (S3) |
 | Write gate | a pose is skipped if it moved less than 1 mm and turned less than 0.01°; a hidden vehicle is not written | `pools.py` (`POSE_EPS_M`, `POSE_EPS_RAD`) |
 | Cull | a vehicle is hidden only when its bounding sphere, expanded by its radius, is entirely outside the capture camera's frustum; the cull sets `visibility`, never deactivation | `pools.py` |
-| Measured | pool of 816 to 832 slots, `stale=0`, `repaints=0`; 24 of 33 drawn vehicles changed per tick; writer 3.55 ms p50 | `README_M1.md` |
+| Measured | pool of 816 to 832 slots, `stale=0`, `repaints=0`; 24 of 33 drawn vehicles changed per tick; writer 3.55 ms p50 | `docs/reports/README_M1.md` |
 
 A four-wheel car that moved costs nine Sets: one body, two per wheel.
 

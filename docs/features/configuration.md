@@ -31,7 +31,7 @@ flowchart LR
 |---|---|
 | Order | a flag beats an environment variable, and an environment variable beats the built-in default, where the code reads both: `kit_host.py --scene` over `$VALDADA_SCENE`, `--repo` over `$VALDADA_REPO` |
 | Flag syntax | `--name value` and `--name=value` both work in `serve.mjs` |
-| Two prefixes | the core spells its prefix `VALDRADA_` (two R), the renderer tools `VALDADA_` (one R). A name under the wrong prefix is ignored without a warning: one M1 run set `VALDADA_RENDER_RADIUS=120`, the core reads `VALDRADA_RENDER_RADIUS`, so it used its 300 m default (`README_M1.md`) |
+| Two prefixes | the core spells its prefix `VALDRADA_` (two R), the renderer tools `VALDADA_` (one R). A name under the wrong prefix is ignored without a warning: one M1 run set `VALDADA_RENDER_RADIUS=120`, the core reads `VALDRADA_RENDER_RADIUS`, so it used its 300 m default (`docs/reports/README_M1.md`) |
 | No fallback | `serve.mjs` has no environment fallback for its flags; `VALDRADA_PORT` does nothing |
 | Booleans | the core's are exact strings (`VALDRADA_GROUND_CLASSES=0` disables the fill, `VALDRADA_TILE_CACHE_WRITE=1` writes the tile cache); the renderer's accept `1`, `true`, `yes` or `on` |
 | When read | at process start; a later `export` does not reach a running process |

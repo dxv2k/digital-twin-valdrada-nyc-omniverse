@@ -126,7 +126,7 @@ pose.
 ![A chase view behind a yellow taxi on a city street, the taxi in its lane with traffic ahead](/img/howto/drive-chase.jpg)
 
 *A chase camera 6.5 m behind and 3 m above an autopilot taxi, frame 73 of the Omniverse
-`renderer/valdrada_omni/tutorial_drive_record.py` run. The recipe above uses 7.0 m behind.*
+`PythonAPI/examples/tutorials/tutorial_drive_record.py` run. The recipe above uses 7.0 m behind.*
 
 ## 4. Make the spectator follow an actor
 

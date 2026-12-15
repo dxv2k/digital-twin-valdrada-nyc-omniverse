@@ -100,7 +100,7 @@ LAMPS_ON = 0.06
 CL_N = 64
 # The vehicle beam pool (carlights.js HL26: 12 SpotLights held while within the
 # nearest 24 cars and 180 m, 3600 cd at night) is design-only here — see
-# renderer/m3_night_design.md section 5.
+# docs/reports/m3_night_design.md section 5.
 
 
 def srgb(c):

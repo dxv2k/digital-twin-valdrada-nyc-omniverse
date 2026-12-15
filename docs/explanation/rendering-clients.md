@@ -79,7 +79,7 @@ Messages are `[u32 big-endian length][u8 kind][payload]`, kind 1 for JSON and ki
 | `load_cameras` | true with `--stream`: the load set then carries the cameras and the client picks 512 m tiles round them | `valdrada_omni/stream.py` |
 | Extra planes | `albedo` and `normal` are served when asked and not announced | `valdrada_omni/capture.py` |
 | Path tracing | `render_mode="pathtrace"` on an RGB camera path-traces the RGB plane with `samples_per_pixel` from 1 to 4096; the other planes stay raster | `capture.py` |
-| Weather | four presets (`day`, `golden`, `dusk`, `night`), per-camera exposure, night window emission; `rain` is received and not drawn | `valdrada_omni/env.py`, `README_M3.md` |
+| Weather | four presets (`day`, `golden`, `dusk`, `night`), per-camera exposure, night window emission; `rain` is received and not drawn | `valdrada_omni/env.py`, `docs/reports/README_M3.md` |
 | Walkers | Rocketbox bodies, one prim per live walker from a pool | `valdrada_omni/walker_pool.py` |
 
 Measured cost of path tracing, from [Omniverse status and open risks](/explanation/omniverse-status-and-risks): 324.6 ms for a path-traced RGB capture at 8 samples per pixel against 170.9 ms for a raster RGB, depth and semantic capture of the same view.

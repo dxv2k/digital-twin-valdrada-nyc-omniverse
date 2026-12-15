@@ -108,7 +108,7 @@ The launcher is the alternative that runs the core as a process on the host (it 
 
 ```bash
 uv run --with-editable "$REPO/PythonAPI" --with numpy python \
-    "$REPO/renderer/valdrada_omni/tutorial_first_frame.py"
+    "$REPO/PythonAPI/examples/tutorials/tutorial_first_frame.py"
 ```
 
 `--with-editable` puts `PythonAPI/spatialtwin` from your checkout on the path for this run. The script:
@@ -161,7 +161,7 @@ left-turn arrow and `ONLY`; crosswalks cross all four legs; two pedestrians walk
 
 ```bash
 uv run --with-editable "$REPO/PythonAPI" --with numpy python \
-    "$REPO/renderer/valdrada_omni/tutorial_frame.py"
+    "$REPO/PythonAPI/examples/tutorials/tutorial_frame.py"
 ```
 
 The script does steps 1 to 3 as above, sets synchronous mode with a 0.05 s step, and spawns `sensor.camera.rgb` and

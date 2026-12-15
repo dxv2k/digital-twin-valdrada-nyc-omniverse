@@ -146,7 +146,7 @@ sequenceDiagram
 
 ![Four API walkers on the Amsterdam Avenue sidewalk, drawn by Omniverse](/img/api/showcase-walkers.png)
 
-*View 2 of `renderer/valdrada_omni/showcase_client.py` (2026-12-05): an RGB, a semantic and a depth camera share one pose, fov and size, so the tick issued one `render.capture` and received three planes.*
+*View 2 of `renderer/checks/showcase_client.py` (2026-12-05): an RGB, a semantic and a depth camera share one pose, fov and size, so the tick issued one `render.capture` and received three planes.*
 
 A minimal listener, with no renderer-specific call:
 

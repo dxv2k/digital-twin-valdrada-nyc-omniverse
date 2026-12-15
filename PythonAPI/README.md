@@ -124,6 +124,6 @@ nothing is attached).
 | `examples/intersection_120_amsterdam.py` | a scripted scenario at W 120th St & Amsterdam Ave: a taxi under direct control that stops for the light, autopilot cars with planned turns, pedestrians crossing with AI routes, a pole-mounted camera writing RGB, semantic, instance and COCO boxes, and a dashcam |
 | `examples/generate_traffic.py` | fill an area with autopilot vehicles and wandering pedestrians |
 | `examples/benchmark.py` | seconds per tick for common sensor setups on your machine |
-| `examples/tutorials/` | the scripts of the [tutorials](https://mkturkcan.github.io/valdrada/tutorials/): first steps, cameras, segmentation, depth, bounding boxes, recording a dataset, controlling actors |
+| `examples/tutorials/` | the scripts of the [tutorials](https://mkturkcan.github.io/valdrada/tutorials/): first steps, cameras, segmentation, depth, bounding boxes, recording a dataset, controlling actors; `tutorial_first_frame.py`, `tutorial_frame.py`, `tutorial_labels_depth.py` and `tutorial_drive_record.py` are the scripts of the Omniverse tutorials (first frame, labels and depth, drive and record) |
 
 The full reference is `Docs/python_api.md`, and the wire protocol is `Docs/protocol.md`.

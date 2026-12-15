@@ -99,5 +99,5 @@
   <text x="42" y="808" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">PointInstancer arrays are cheap (1.10 ms) but invisible under the fast delegate; instanceable refs are read-only, ~58.6 prims per vehicle vs 1.02.</text>
   <text x="42" y="827" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#1f2328">The stable Fabric path's 1,000-tick run was flat: RSS +0.44 %, GPU +0.65 %, prim counts constant. Lamps after first draw refresh on the next capture (merged lens, FXAA), day and night.</text>
 
-  <text x="28" y="854" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Sources: renderer/valdrada_omni/pools.py, writers.py, walker_pool.py, walker_writers.py; spikes/s3_report.md, spikes/s4_report.md; README_M1.md.</text>
+  <text x="28" y="854" font-family="Helvetica Neue, Arial, sans-serif" font-size="13" fill="#57606a">Sources: renderer/valdrada_omni/pools.py, writers.py, walker_pool.py, walker_writers.py; docs/reports/s3_report.md, docs/reports/s4_report.md; docs/reports/README_M1.md.</text>
 </svg>

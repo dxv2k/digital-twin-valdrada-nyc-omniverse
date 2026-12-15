@@ -15,12 +15,12 @@ Control channel (files in DIR, no network port; the CLI writes, this module poll
 What a reload undoes (`DevSession._teardown`): the client's link to the core, the capture render product + annotators,
 every prim the host authored (the session layer and the root layer are put back to the snapshot taken after the stage
 opened), prebuilt night overlay layers' in-memory edits, the carb /rtx settings written since (exposure time, fog, aa ...),
-the Python objects of the old host. What it does not undo is listed in README_dev_session.md.
+the Python objects of the old host. What it does not undo is listed in docs/reports/README_dev_session.md.
 
 After every reload and attach `DevSession._assess` renders one raster RGB probe frame and compares the runtime prim census with
 the cold start's; a black probe in the day preset, a failed probe, or a census that left the cold start's makes the state
 `degraded` (status.json `health`, every response's `health`), and the CLI / kit_dev helper refuse such a session
-(README_dev_session.md, "Degraded sessions").
+(docs/reports/README_dev_session.md, "Degraded sessions").
 
 No Kit import at module level: the host test and `kit_session.py` import this file for the control-channel constants.
 """
@@ -70,7 +70,7 @@ KEEP_SUBLAYERS = ("night/block_night.usda",)             # the prebuilt night ov
                                                           # 4,498 materials (~45 s); a reload puts its content back from disk instead
 # ---- the health guard: after every reload and attach one raster RGB probe frame and the prim census are checked, because a
 # renderer whose lights are gone (black raster frames) or whose /Sim holds a leaked pool measures nothing useful and must never
-# again be mistaken for a working one (the defect behind README_dev_session.md "Degraded sessions").
+# again be mistaken for a working one (the defect behind docs/reports/README_dev_session.md "Degraded sessions").
 PROBE_BLACK_MEDIAN = 2.0                                   # 0-255 luma median of the day probe; a working day frame is ~38
 PRIM_TOL_ABS, PRIM_TOL_REL = 8, 0.10                       # a root's prim count may differ from the cold start's by max(8, 10 %)
 CENSUS_FLAGS = ("no_env", "no_night_emission", "no_actors", "no_walkers")   # flags that legitimately change the prim census

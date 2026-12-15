@@ -105,7 +105,7 @@ for label in boxes.labels:
         print(label.class_name, [min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)])
 ```
 
-The M1 acceptance check uses this projection: the projected box centre, looked up in the depth plane, matched the box's depth within 0.5 m on 158 of 168 not-occluded ticks (94.0 %, `README_M1.md`). If a projected box is offset from the visible box, check the camera pose and `fov` first.
+The M1 acceptance check uses this projection: the projected box centre, looked up in the depth plane, matched the box's depth within 0.5 m on 158 of 168 not-occluded ticks (94.0 %, `docs/reports/README_M1.md`). If a projected box is offset from the visible box, check the camera pose and `fov` first.
 
 ![The 3D overlay of the same run](/img/feat/bounding-boxes-3d.jpg)
 
@@ -171,7 +171,7 @@ A label group's timing row reports `render_ms`, and in `renderer` the `labels_ms
 
 | Capability | Omniverse renderer |
 |---|---|
-| `sensor.camera.bounding_boxes` | yes (`README_M2.md`) |
+| `sensor.camera.bounding_boxes` | yes (`docs/reports/README_M2.md`) |
 | visible box, area, truncated | yes |
 | amodal box and occlusion | only with `--amodal-cuboid`; projected cuboid |
 | 3D pose fields | actor-pool poses |

@@ -30,7 +30,7 @@ The core and the renderer from [Your first Omniverse frame](/tutorials/first-fra
 
 ```bash
 uv run --with-editable "$REPO/PythonAPI" --with numpy python \
-    "$REPO/renderer/valdrada_omni/tutorial_labels_depth.py"
+    "$REPO/PythonAPI/examples/tutorials/tutorial_labels_depth.py"
 ```
 
 The script:

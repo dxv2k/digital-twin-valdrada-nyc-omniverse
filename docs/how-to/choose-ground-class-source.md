@@ -124,7 +124,7 @@ value, a renderer with no depth output) to the real core without Kit and prints 
 
 | Mode | Measurement | Source |
 |---|---|---|
-| core fill | 1,504 ms for 530,740 filled pixels on the first tick; M0 tick p50 1,276 ms, p95 2,806 ms | `renderer/valdrada_omni/README_M0.md`, [Measurements](/reference/measurements) |
+| core fill | 1,504 ms for 530,740 filled pixels on the first tick; M0 tick p50 1,276 ms, p95 2,806 ms | `docs/reports/README_M0.md`, [Measurements](/reference/measurements) |
 | renderer labels | M0 tick p50 176 ms, p95 221 ms | [Measurements](/reference/measurements) (the M0 renderer-labelled baseline) |
 
 The two rows were measured with different scenes (the fill row had vehicles drawn, the other had no actors), so the gap is not only the fill.

@@ -62,7 +62,7 @@ silent for most of that: `docker compose logs -f renderer`). Then a first image 
 capture of a fresh renderer takes 1 to 3 minutes more while Kit compiles materials):
 
 ```bash
-uv run --with-editable PythonAPI --with numpy python renderer/valdrada_omni/tutorial_first_frame.py
+uv run --with-editable PythonAPI --with numpy python PythonAPI/examples/tutorials/tutorial_first_frame.py
 # writes out/tutorial-first-frame/rgb.png: W 120th St & Amsterdam Ave
 ```
 
@@ -218,7 +218,7 @@ moves an actor or changes a class. That seam is what lets the same script run ag
 sim/        simulation modules (city, world, sim, shared, api, game, core): the compiled city, the
             traffic and pedestrian models, the API bridge, perception and the renderer loop
 core/       headless host: serve.mjs (the TCP server), API session, renderer hub, streaming, takes; checks/
-renderer/   the Omniverse renderer (valdrada_omni, docker/, run_omniverse.py, tests); the ./start launcher
+renderer/   the Omniverse renderer: run_omniverse.py (the ./start launcher), valdrada_omni/, docker/; checks/ and dev/ (map: renderer/README.md)
 export/     OpenUSD exporters, the dataset push tool and the USD fetch and verify script
 metadata/   building records: fetch, build and pack the city-wide sidecar
 fetch       ./fetch core | scene | city | buildings | all: downloads the dataset and verifies it (core/fetch_data.py among others)

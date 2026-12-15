@@ -38,7 +38,7 @@ flowchart LR
 
 Sizes are `du` on this repository's `out/usd/`. The full export takes about 15 minutes on a CPU-only machine (the near-tile step about 12 minutes; the figure is from [Run the Omniverse renderer](/how-to/run-omniverse-renderer)). It needs no Kit, GPU or Docker. Run the labeller after the layers it labels and `compose_scene.py` after all of them; otherwise the order is free. Only 24 of the 25 positions in the 5 × 5 block exist: tile `0_-8` is not in `data/tiles/manifest.json`, and `city_to_usd.py` records it as missing.
 
-The composed stage has 99,008 prims, 20,875 meshes, 16,461,032 triangles, 1,006 PointInstancers holding 118,978 instances, 17,124 materials and 55,601 shaders (`renderer/usd_census.md`, produced by `usd_census.py` with plain `usd-core`). Tile layers hold 2,234,242 of the triangles; the rest are the far ring, trees, furniture and the recorded take.
+The composed stage has 99,008 prims, 20,875 meshes, 16,461,032 triangles, 1,006 PointInstancers holding 118,978 instances, 17,124 materials and 55,601 shaders (`docs/reports/usd_census.md`, produced by `usd_census.py` with plain `usd-core`). Tile layers hold 2,234,242 of the triangles; the rest are the far ring, trees, furniture and the recorded take.
 
 ![Aerial view of the exported block in Kit](/img/conv/overview-omni-aerial.jpg)
 

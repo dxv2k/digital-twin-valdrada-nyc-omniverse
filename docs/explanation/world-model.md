@@ -111,7 +111,7 @@ tiles (2,048 m each, 261 in the whole city) within 8 km: simplified shells and a
 
 ![A frame from the Omniverse renderer, 55 m above a corner in the block](/img/exA/omni-aerial-rgb-6.jpg)
 
-*Omniverse capture, 55 m above a corner in the block (`valdrada_omni/showcase.py`, view 6): the junction, its turn
+*Omniverse capture, 55 m above a corner in the block (`renderer/checks/showcase.py`, view 6): the junction, its turn
 lanes and four blocks of roofs.*
 
 ## What the compiler knows and what the exporter builds

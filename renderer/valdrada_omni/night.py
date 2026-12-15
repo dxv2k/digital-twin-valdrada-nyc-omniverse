@@ -7,10 +7,10 @@ that overlay layer (Sdf-level default-value writes for the hot paths, `self._edi
 `out/usd` layers stay untouched and the stage's edit target is never left on it. Mask atlases and the lamp manifest are built host-side by `python export/night_windows.py masks ...`
 and `python -m valdrada_omni.night manifest ...`.
 
-Semantics (docs/specs/omniverse-m3-env-spec.md 5.5, m3_night_design.md 6): `N` is the `env.night` value the core
+Semantics (docs/specs/omniverse-m3-env-spec.md 5.5, docs/reports/m3_night_design.md 6): `N` is the `env.night` value the core
 sent; windows scale = WINDOW_GAIN × N; lamps are off below `LAMPS_ON = 0.06` and beams below `BEAM_ON = 0.35`,
 otherwise candela × gain × N (Kit radiance per browser candela, calibrated by the light-transport probes in
-README_M3.md). The lamp lens materials get N × their constant colour (23 writes). The light prims are authored
+docs/reports/README_M3.md). The lamp lens materials get N × their constant colour (23 writes). The light prims are authored
 once at open (zero intensity) into the overlay layer; intensity writes into that same layer refresh.
 """
 from __future__ import annotations
@@ -26,7 +26,7 @@ import numpy as np
 LAMPS_ON = 0.06
 CL_N = 64
 BEAM_N = 12
-LAMP_GAIN = 500.0          # Kit sphere radiance (nits) per browser candela (README_M3.md 2b: probes 1-2, 4)
+LAMP_GAIN = 500.0          # Kit sphere radiance (nits) per browser candela (docs/reports/README_M3.md 2b: probes 1-2, 4)
 BEAM_CD = 3600.0           # the browser/UE headlamp candela
 BEAM_GAIN = 2000.0         # Kit disk radiance per browser candela (the cone is narrower, the road grazing)
 LAMP_RADIUS = 0.35

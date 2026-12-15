@@ -370,7 +370,7 @@ def instance_label_budget() -> str:
 
     This exists to measure the M2 instance annotator's cost against the stage's labelled-uid count and to simulate
     the export change that would make that cost small. `full` is the host's default and matches the export;
-    `instancers` releases the labels of the tree/furniture PointInstancers (uid_census.md variant c); `static`
+    `instancers` releases the labels of the tree/furniture PointInstancers (docs/reports/uid_census.md variant c); `static`
     releases every class label outside /Sim, which is what a merged, class-only static export would charge for
     scenery (the actor pool roots, authored later under /Sim, keep their labels). Set it with
     `--instance-label-budget` on kit_host's command line or $VALDADA_INSTANCE_LABEL_BUDGET.
@@ -408,7 +408,7 @@ def release_instance_labels(stage, level: str = "full", *, log=print) -> dict:
     """Release static-scenery labels down to `level`, in the session layer (the exported layers stay untouched).
 
     `instancers` releases the class labels authored on the PointInstancers under a tile's Trees and Furniture
-    groups (uid_census.md variant c: 137,774 -> 17,633 stage uids, before the ground release). Their geometry stays,
+    groups (docs/reports/uid_census.md variant c: 137,774 -> 17,633 stage uids, before the ground release). Their geometry stays,
     so the image is unchanged; only the uid table shrinks. `static` releases every class label outside /Sim, the
     simulated class-only static export (actor pool roots are authored later under /Sim and keep their per-actor
     uids). Returns the released label histogram and the stage's remaining uid count.

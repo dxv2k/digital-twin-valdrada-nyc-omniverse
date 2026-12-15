@@ -2,7 +2,7 @@
 
 The pool (`pools.py`) owns the mapping from the core's ATRK records to prims and the semantics/paint policy; a writer
 owns one thing only: writing a pose into an already-created prim as fast as the host allows. The split exists because
-spike S3 (renderer/spikes/s3_report.md) measured that plain USD writes are ~13x over M1's 10 ms budget in
+spike S3 (docs/reports/s3_report.md) measured that plain USD writes are ~13x over M1's 10 ms budget in
 Kit, and the only crash-free fast path is direct USDRT/Fabric attribute Sets (`FabricWriter`, section 9.6 of the report).
 `UsdWriter` remains the plain-USD writer the host check uses; `FabricWriter` is the Kit path.
 
@@ -167,7 +167,7 @@ def _unit(v: np.ndarray) -> np.ndarray:
     return v / np.where(length > 0.0, length, 1.0)
 
 
-# Experiment switch for the lens-stuck-at-night investigation (README_M1.md "Lamp lens stuck after a reuse"): every vehicle of a
+# Experiment switch for the lens-stuck-at-night investigation (docs/reports/README_M1.md "Lamp lens stuck after a reuse"): every vehicle of a
 # kind shares one LampLens geometry and one cached displayColor array. "baseline" is the shipped behaviour; "unique_offset" moves
 # one LampLens point of every vehicle by its own tiny amount (no two vehicles share identical geometry); "attr_set" writes
 # every lens value through the attribute (`Usd.Attribute.Set`) from a fresh array of its own, never `spec.default = <shared>`.
@@ -665,7 +665,7 @@ class _FabricHandles:
     last: tuple | None = None                       # (pos tuple, quat wxyz tuple, spin tuple, steer tuple)
 
 class FabricWriter(PoseWriter):
-    """The S3 completion-run recipe (renderer/spikes/s3_report.md section 9.6), no warp anywhere.
+    """The S3 completion-run recipe (docs/reports/s3_report.md section 9.6), no warp anywhere.
 
     The USD prim stays the identity/semantics/paint carrier (`UsdWriter` authors it), and every rendered transform is
     a direct USDRT/Fabric attribute Set:

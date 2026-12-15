@@ -9,7 +9,7 @@ The renderer is one Python program, `renderer/valdrada_omni/kit_host.py`, runnin
 (Kit 106.5) process on one GPU. It opens a USD stage, receives the core's `render.state` messages, writes actor poses
 onto USD prims, and answers `render.capture` requests with RGB, depth, semantic and instance planes. The simulation
 stays in the core. Most design decisions below follow from something Kit does, measured on one RTX 3090 in Docker in
-the spike reports (`renderer/spikes/s1_report.md` to `s4_report.md`) and the milestone READMEs in
+the spike reports (`docs/reports/s1_report.md` to `docs/reports/s4_report.md`) and the milestone READMEs in
 `valdrada_omni/`; [Alternatives measured and dropped](#alternatives-measured-and-dropped) lists the ones that were
 choices. The thread, capture and pose-write diagrams are on [Omniverse architecture](/explanation/omniverse-architecture).
 
@@ -139,7 +139,7 @@ matrix keeps the prototype's hierarchy. Each wheel gets `_worldPosition` and `_w
 four-wheel car that changed is nine sets. The writer composes each wheel's world pose in numpy over the batch: body
 position plus body rotation applied to the wheel pivot, with the wheel's own `Ry(steer) · Rx(spin)`. Only prims that
 moved by more than 1 mm or 0.01° are written. In the M1 run the pool apply took 7.65 ms p50 and 19.62 ms p95 for 634
-live vehicles (33 drawn, 585 culled) against the 10 ms budget (`README_M1.md`).
+live vehicles (33 drawn, 585 culled) against the 10 ms budget (`docs/reports/README_M1.md`).
 
 ### Paint buckets
 

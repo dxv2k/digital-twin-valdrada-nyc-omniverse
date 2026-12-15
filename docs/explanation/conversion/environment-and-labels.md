@@ -44,7 +44,7 @@ to 20 because the sun disc reaches about 75,000 and the stage has its own sun. A
 dome of intensity 2.0 and a log line.
 
 Changing preset costs about 133 ms at the median (149 ms maximum), because Kit re-syncs the 4,498 shader prims behind
-the night overlay (`README_M3.md`). An unchanged state writes nothing.
+the night overlay (`docs/reports/README_M3.md`). An unchanged state writes nothing.
 
 ![The four presets, one avenue view, rendered at runtime from the core's env](/img/m3/m3-presets-2x2.jpg)
 
@@ -61,7 +61,7 @@ the night overlay (`README_M3.md`). An unchanged state writes nothing.
 | vehicle headlamp beams | 12 `DiskLight` cones on the nearest moving vehicles | intensity = 3600 cd × 2000 × N, off below N = 0.35 |
 
 The lights are created once at zero intensity; later captures only write intensity and transform. The gains 500 and 2000
-are calibrations to Kit's radiance units (`README_M3.md`, section 2). A vehicle's own lamp lenses follow its `lamps` byte
+are calibrations to Kit's radiance units (`docs/reports/README_M3.md`, section 2). A vehicle's own lamp lenses follow its `lamps` byte
 (see [Actors](/explanation/conversion/actors)). The overlay is build output: `export/night_windows.py` regenerates
 it. The whole-city stage has no window overlay; its lamps are baked into the export.
 
@@ -90,12 +90,12 @@ serialised through one camera, so the value acts per camera.
 A replayed take can add `sun`, `film`, `fog`, `aerial`, `atmosphere` and `skylight_realtime` blocks to `env`. The film
 grade, vignette, grain and distance fog are applied; fog in-scatter, volumetric fog, `atmosphere.mie_g`,
 `multi_scattering`, `ground_albedo` and `skylight_realtime` are reported as unsupported in the env report
-(`README_M3.md`, section 8). `dome_k` for golden (0.25) and dusk (0.18) was fitted on four views.
+(`docs/reports/README_M3.md`, section 8). `dome_k` for golden (0.25) and dusk (0.18) was fitted on four views.
 
 ## Materials
 
 The stage's materials are fixed at export time. The 24-tile stage has 17,124 `Material` prims and 55,601 `Shader` prims,
-almost all `UsdPreviewSurface` networks with baked sRGB textures (`renderer/usd_census.md`). Glossy
+almost all `UsdPreviewSurface` networks with baked sRGB textures (`docs/reports/usd_census.md`). Glossy
 clear-coat, sheen, transmission and anisotropy channels of the source glTF files are not exported. The night look is not
 a material parameter of the base graphs, which is why the window emission is a separate overlay. Vehicle paint is
 per actor, not per environment ([Actors](/explanation/conversion/actors)).
@@ -164,7 +164,7 @@ Furniture takes its class from the kind name before the first underscore:
 Prims that match no rule are reported, not guessed. The script also counts every drawable prim as labelled itself,
 covered by a labelled ancestor, or a gap, and prints the gaps.
 
-Result on the 24-tile stage (`usd_census.md`): 18,796 labelled prims, 118,978 `PointInstancer` instances, 21 of the 37
+Result on the 24-tile stage (`docs/reports/usd_census.md`): 18,796 labelled prims, 118,978 `PointInstancer` instances, 21 of the 37
 classes present.
 
 | Class | Labelled prims | Instances | uids |
@@ -183,7 +183,7 @@ classes present.
 
 Classes that do not occur in this stage: `crosswalk`, `bike_lane`, `detectable_warning`, `bicycle`, `bridge`, `rail_track`.
 `bus_lane`, `gutter`, `plaza` and `footpath` come only from the core's ground fill; `car`, `bus`, `truck` and
-`pedestrian` come only from the actor pools. The complete histogram is in `usd_census.md`.
+`pedestrian` come only from the actor pools. The complete histogram is in `docs/reports/usd_census.md`.
 
 ### The uid budget
 
@@ -203,7 +203,7 @@ probes). A label is released with `RemoveAPI`; a prim that resists is deactivate
 | tile ground labels also released (1,523 prims) | 45,845 | yes |
 | plus 800 vehicle and 200 walker pool roots | 46,845 | yes |
 
-The release of `roof_structure` took 11.6 s on the whole stage (`README_M0.md`); rooftop AC and vent instances keep
+The release of `roof_structure` took 11.6 s on the whole stage (`docs/reports/README_M0.md`); rooftop AC and vent instances keep
 their geometry and render as class 0.
 
 Whole-city stages (`--stream`) use a different rule: `city_full_to_usd.py --label-policy class` (the default) writes one
@@ -264,7 +264,7 @@ for actors from the pools.*
 | rain, clouds, continuous sun path | not drawn |
 
 ::: warning Where the statements come from
-The label statements on this page come from the repository's host measurements (`usd_census.md`, `uid_census.md`,
-`README_M0.md`), not from a new Kit run. The environment statements come from `check_m3.py` and `README_M3.md`
+The label statements on this page come from the repository's host measurements (`docs/reports/usd_census.md`, `docs/reports/uid_census.md`,
+`docs/reports/README_M0.md`), not from a new Kit run. The environment statements come from `check_m3.py` and `docs/reports/README_M3.md`
 (47 passed, 0 failed, 3 skipped on the final code).
 :::

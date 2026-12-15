@@ -20,9 +20,9 @@ The Omniverse renderer (`renderer/`, Isaac Sim 4.5 / Kit 106.5) is built through
 | Where the evidence is | Files |
 |---|---|
 | milestone definitions | section 8.2 of `docs/specs/omniverse-renderer-proposal.md` |
-| milestone results | `renderer/valdrada_omni/README_M0.md`, `README_M1.md`, `README_M1_walkers.md`, `README_M2.md`, `README_M3.md`, `README_conformance.md` |
-| dev-session runs | `renderer/README_dev_session.md` |
-| spikes | the four reports in `renderer/spikes/` |
+| milestone results | `docs/reports/README_M0.md`, `docs/reports/README_M1.md`, `docs/reports/README_M1_walkers.md`, `docs/reports/README_M2.md`, `docs/reports/README_M3.md`, `docs/reports/README_conformance.md` |
+| dev-session runs | `docs/reports/README_dev_session.md` |
+| spikes | the four reports `docs/reports/s1_report.md` to `docs/reports/s4_report.md` (scripts in `renderer/dev/spikes/`) |
 | gate logs (both folders are gitignored) | `out/kitgate/` (table: `RESULTS.md`), `out/spikes/actors_parity/` |
 
 ## Three kinds of evidence
@@ -106,10 +106,10 @@ The 120 m core region the run asked for did not apply: the run exported the miss
 
 | Milestone | Built | Limits and failures |
 |---|---|---|
-| M2 instance segmentation and boxes (`README_M2.md`) | The hello advertises all five outputs (`capture.SERVED`, passed by `kit_host`). `instance` and `labels` come from the cached render product that serves RGB, depth and semantic, with `code = id * 3,635,641 mod 2^24`. | Only pool actor roots get per-instance ids; static scenery is class 0. Amodal fields are off unless the host runs `--amodal-cuboid`. 30 of 31 checks pass. The failing one is the +30 ms cost target: +102.7 ms at p95 after the pose-change work; +116 ms at p50 and +766.8 ms at p95 in the final cold-start run (the p95 of 8 ticks is one spike with an unisolated cause) (`out/kitgate/S1_m2.log`) |
-| M3 environment (`README_M3.md`) | Four presets, one dome per preset, a sun and a moon, ACES tone mapping, per-camera auto or manual exposure with a meter, night emission from `env.night` (4,498 emissive window material slots, 64 street lamps, 12 vehicle beam lights). A replay's look is applied as far as RTX raster allows (`sun`, `film`, `fog`/`aerial`/`atmosphere` as extinction-only distance fog); every key is recorded as applied, approximated, equivalent or unsupported in the capture's timing block | Rain is parsed and not drawn. Details below |
+| M2 instance segmentation and boxes (`docs/reports/README_M2.md`) | The hello advertises all five outputs (`capture.SERVED`, passed by `kit_host`). `instance` and `labels` come from the cached render product that serves RGB, depth and semantic, with `code = id * 3,635,641 mod 2^24`. | Only pool actor roots get per-instance ids; static scenery is class 0. Amodal fields are off unless the host runs `--amodal-cuboid`. 30 of 31 checks pass. The failing one is the +30 ms cost target: +102.7 ms at p95 after the pose-change work; +116 ms at p50 and +766.8 ms at p95 in the final cold-start run (the p95 of 8 ticks is one spike with an unisolated cause) (`out/kitgate/S1_m2.log`) |
+| M3 environment (`docs/reports/README_M3.md`) | Four presets, one dome per preset, a sun and a moon, ACES tone mapping, per-camera auto or manual exposure with a meter, night emission from `env.night` (4,498 emissive window material slots, 64 street lamps, 12 vehicle beam lights). A replay's look is applied as far as RTX raster allows (`sun`, `film`, `fog`/`aerial`/`atmosphere` as extinction-only distance fog); every key is recorded as applied, approximated, equivalent or unsupported in the capture's timing block | Rain is parsed and not drawn. Details below |
 | M4 whole city, opt-in `--stream` | `out/usd_full/`: 3,532 near tiles and 261 far tiles, 31,068 files, 10.1 GB (Hugging Face `visionq-anon-2026/valdrada-nyc`, folder `usd-city/`). `run_omniverse.py --stream` loads and unloads tile payloads in a ring around every camera, swaps far cells and night variants, and reports real pending counts, so `world.wait_until_loaded()` works. City-wide building metadata: 1,085,937 buildings, 99.56 % footprint match. Measured on Kit on 2026-12-13 (commit `2b5e61d`) | See the M4 table below; the full table is on [How the whole city loads in Omniverse](/explanation/omniverse-streaming) |
-| M5 product | one-command launcher `run_omniverse.py`, `get_renderer_info()` and `wait_for_renderer()` in the Python API, an API conformance matrix (`README_conformance.md`), a persistent dev session | no packaged release, no WebRTC viewing path, no CI smoke test |
+| M5 product | one-command launcher `run_omniverse.py`, `get_renderer_info()` and `wait_for_renderer()` in the Python API, an API conformance matrix (`docs/reports/README_conformance.md`), a persistent dev session | no packaged release, no WebRTC viewing path, no CI smoke test |
 | M6 options | path-traced RGB, albedo and normal guides, render-GPU choice, trains, vehicle boxes, lamps, vehicle glass, the walker run clip and height rule, the walker stand-in (sections below) | rain undrawn by decision. Signal lens bytes are received but lenses are not lit. Missing or approximated: articulated-bus bend, livery materials, per-slot metal/grime/roughness, seated poses, bags, umbrellas, outfit bits. No train model is exported, so trains draw as boxes |
 
 M4 is opt-in: the default scene is the static 24-tile block, and that block is the reference for the parity gates in this page, which were measured on it and not in stream mode.
@@ -187,7 +187,7 @@ The original run measured the four presets on one fixed avenue view (three API v
 
 The median ordering passes at gaps of 4.4 / 10.6 / 8.6, and every key is within 8 luma of `255 * key`. The meter's update replayed from the recorded EV/median series gives 0.000 EV error; a 24-tick trace shows no sustained 2-cycle; the first frame after a cut is at the final EV (1.66). A +1 EV / -1 EV test gives 2.0x / 0.47x. Night emission passes as an A/B: windows are 6.0 % of building pixels at Y >= 150, lamps lift the frame mean 19.7 to 32.8 and the pavement by 27.3 luma, and the nearest vehicle's beam adds 16.4 luma 9 m ahead.
 
-The dome scalar `dome_k` was then fitted on four views (the avenue, an aerial, `weather_time`, avenue from above) to 0.25 (golden) and 0.18 (dusk) (`README_M3.md` sections 8.1 and 9.3). On the dev session `weather_time` dusk at `dome_k` 0.30 read -1.43 EV, 0.07 from the -1.5 floor, which failed the no-pinned-EV bar. The metered value was right for that low camera, which sees mostly dusk sky, so the scalar was refitted. Dusk metered EV on the four views:
+The dome scalar `dome_k` was then fitted on four views (the avenue, an aerial, `weather_time`, avenue from above) to 0.25 (golden) and 0.18 (dusk) (`docs/reports/README_M3.md` sections 8.1 and 9.3). On the dev session `weather_time` dusk at `dome_k` 0.30 read -1.43 EV, 0.07 from the -1.5 floor, which failed the no-pinned-EV bar. The metered value was right for that low camera, which sees mostly dusk sky, so the scalar was refitted. Dusk metered EV on the four views:
 
 | dusk `dome_k` | avenue | aerial | weather_time | avenue from above | closest to -1.5 |
 |---|---|---|---|---|---|
@@ -197,7 +197,7 @@ The dome scalar `dome_k` was then fitted on four views (the avenue, an aerial, `
 
 At 0.18 no metered EV is within 0.2 EV of a clamp, every median is within 2.5 luma of its key, and dusk stays below golden on all four views.
 
-| M3 cost (`README_M3.md`) | p50 / max |
+| M3 cost (`docs/reports/README_M3.md`) | p50 / max |
 |---|---|
 | preset switch | 133 / 149 ms (budget 250; the original 100 ms bar fails because Kit resyncs 4,498 changed shader prims) |
 | emission switch | 121 / 137 ms |
@@ -231,7 +231,7 @@ Not covered by the checks:
 - The uid table is unchanged: M3 adds 4,498 emissive material switches and no new semantic instances. The 65,533 ceiling and the `roof_structure` release still govern labelling at scale.
 - Closed on 2026-12-11: the mean-luma ordering and the multiview no-pinned-EV bar.
   - Before: the check "luma ordering (mean, gaps >= 2)" read night above dusk by 1.9, and the multiview bar failed at `weather_time` dusk (-1.30 to -1.43 against the -1.5 clamp).
-  - Cause: single-variable captures on Kit (`README_M3.md` section 9) found no calibration error. Street and vehicle lamp lenses move the night mean by 0 and +0.4, and FXAA reads 2.3 below `--aa off`. Most of the remaining +5 was a dev-session defect: a reload deleted six rtx keys, so the meter raised night exposure by 0.38 EV (the repaired session reads night 35.4, not 38.7). What is left is real emission: 10 % of night's pixels are lit windows and lamp-lit surfaces, so dusk and night full-frame means are tied.
+  - Cause: single-variable captures on Kit (`docs/reports/README_M3.md` section 9) found no calibration error. Street and vehicle lamp lenses move the night mean by 0 and +0.4, and FXAA reads 2.3 below `--aa off`. Most of the remaining +5 was a dev-session defect: a reload deleted six rtx keys, so the meter raised night exposure by 0.38 EV (the repaired session reads night 35.4, not 38.7). What is left is real emission: 10 % of night's pixels are lit windows and lamp-lit surfaces, so dusk and night full-frame means are tied.
   - Now: the check orders day > golden > dusk on the full-frame mean and dusk > night on the mean of pixels below Y = 100 (gap 6.1, bar 2), next to the median ordering. The no-pin bar passes after the dusk refit.
 - The night dome had its channels swapped. `export/sky_presets.py` passed RGB to `cv2.imwrite`, so Kit saw a bluish horizon instead of the warm glow. The writer now flips the channels and the EXR was regenerated (mean 0.02, median 0.0176). No rendered frame with the corrected dome was inspected for horizon colour.
 
@@ -257,11 +257,11 @@ Not covered by the checks:
 
 | Number | Starts at | Ends at | Scene | Source |
 |---|---|---|---|---|
-| about 7.3 min | the render product is created | the first rendered frame (cold PSO compile) | S3 bare stage | `spikes/s3_report.md` |
-| about 13 min | not stated in the README | the first render of the block, with a cold `omni-cache` | 24-tile block | `README_M0.md` |
+| about 7.3 min | the render product is created | the first rendered frame (cold PSO compile) | S3 bare stage | `docs/reports/s3_report.md` |
+| about 13 min | not stated in the README | the first render of the block, with a cold `omni-cache` | 24-tile block | `docs/reports/README_M0.md` |
 | 9:31, 9:36, 12:45 | the `run_omniverse.py` command | the renderer attached to the core | 24-tile block, three launcher runs | `how-to/run-omniverse-renderer.md` |
 | 536 to 723 s | stage open begins | stage open ends (four runs) | 24-tile block | `how-to/run-omniverse-renderer.md` |
-| 648 s and 1,216 s | dev-session start | stage open and warm-up render done, inside Kit | 24-tile block, shared GPU | `README_dev_session.md` |
+| 648 s and 1,216 s | dev-session start | stage open and warm-up render done, inside Kit | 24-tile block, shared GPU | `docs/reports/README_dev_session.md` |
 | 14.4 min | launcher start with `--clean-shm` | launcher exit 0 | 24-tile block, shared GPU | `out/kitgate/RESULTS.md` |
 | about 8 min | launcher start | `renderer: ready`, before the first teleport | whole city, `--stream` | owner's measurement |
 

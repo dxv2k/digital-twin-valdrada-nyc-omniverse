@@ -44,7 +44,7 @@ A sensor blueprint asks for one or two outputs; the core sends them to the rende
 
 ![Four panels from one camera: RGB, semantic classes, semantic tint over RGB, depth](/img/exB/ground-truth-planes.jpg)
 
-*One camera at 1280 × 720 from `valdrada_omni/showcase.py` (view 4 in `out/showcase/`): RGB, semantic classes, semantic tint over RGB, depth (near is light, sky is black). The pedestrian, the truck and the bin cover the same pixels in all four.*
+*One camera at 1280 × 720 from `renderer/checks/showcase.py` (view 4 in `out/showcase/`): RGB, semantic classes, semantic tint over RGB, depth (near is light, sky is black). The pedestrian, the truck and the bin cover the same pixels in all four.*
 
 ### Semantic plane
 
@@ -72,7 +72,7 @@ Pixel bytes (r, g, b) hold a 24-bit code, `code = id × 3,635,641 mod 2^24`. Dec
 
 ### Depth
 
-`depth_max` is `min(camera far, 1000 m)` and is sent with the result. Pixels whose ray meets nothing carry it. The Python `DepthImage` falls back to 1000 m when the field is missing. Depth, RGB and semantic come from one render, checked at 2 and 1 `rt_subframes` in `README_M1.md`. The core also uses the depth plane for the ground fill below.
+`depth_max` is `min(camera far, 1000 m)` and is sent with the result. Pixels whose ray meets nothing carry it. The Python `DepthImage` falls back to 1000 m when the field is missing. Depth, RGB and semantic come from one render, checked at 2 and 1 `rt_subframes` in `docs/reports/README_M1.md`. The core also uses the depth plane for the ground fill below.
 
 ## Ground classes
 
@@ -114,7 +114,7 @@ Curb and the white and yellow paint stay labelled by the renderer, because the s
 
 *Semantic plane of the M0 run of 2026-12-04 with the fill (`out/spikes/m0/semantic.png`). A different camera; compare the class set.*
 
-The fill costs time, reported in the capture's `timing` as `ground_ms` and `ground_px`: 1,504 ms for 530,740 filled pixels on the first tick of that run (`README_M0.md`). Answers are cached on a 5 cm lattice across captures. A filled pixel is an inference ("within 0.3 m of a surface of kind X"), not a drawn material, so it cannot separate paint from asphalt or resolve features smaller than the 0.5 m surface cells. [Choose a ground class source](/how-to/choose-ground-class-source) covers the decision.
+The fill costs time, reported in the capture's `timing` as `ground_ms` and `ground_px`: 1,504 ms for 530,740 filled pixels on the first tick of that run (`docs/reports/README_M0.md`). Answers are cached on a 5 cm lattice across captures. A filled pixel is an inference ("within 0.3 m of a surface of kind X"), not a drawn material, so it cannot separate paint from asphalt or resolve features smaller than the 0.5 m surface cells. [Choose a ground class source](/how-to/choose-ground-class-source) covers the decision.
 
 ## Visible and amodal boxes
 

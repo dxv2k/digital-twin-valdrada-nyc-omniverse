@@ -37,7 +37,7 @@ Reproduce with a short run of the M0 check (it starts its own core and container
 ```bash
 cd /tmp
 uv run --no-config --no-project --with numpy python \
-  "$REPO/renderer/valdrada_omni/check_m0.py" --ticks 20
+  "$REPO/renderer/checks/check_m0.py" --ticks 20
 ```
 
 Every capture fails: go to step 2. Frames arrive but the classes are wrong: go to step 3.
@@ -71,7 +71,7 @@ The log shows it:
 
 ![Bar chart of semantic uid counts: 137,774 exported, 65,533 cap, 47,368 after roof release, 45,845 after ground release](/diagrams/howto-hb-uid-budget.svg)
 
-*From `renderer/uid_census.md`: the 24-tile stage has 137,774 uids; releasing `roof_structure` (90,406)
+*From `docs/reports/uid_census.md`: the 24-tile stage has 137,774 uids; releasing `roof_structure` (90,406)
 leaves 47,368; the default ground release leaves 45,845.*
 
 If no `semantic   :` line appears, you are not running this repository's `kit_host.py`, or a local change removed the
@@ -85,7 +85,7 @@ It prints one line either way: `N semantic instances fit the 65,533-uid table`, 
 stage fits, the uid table is not your cause.
 
 The semantic-filter API does not help: the uids are allocated before the filters apply, and the measured result was
-that the table still overflowed (`valdrada_omni/README_M0.md`).
+that the table still overflowed (`docs/reports/README_M0.md`).
 
 With `--stream` (whole-city run) there is no whole-stage fit. Tiles load and unload, an unload gives no uids back, and
 the table only fills. At `--stream-table-recycle` entries (default 44,000) the host recreates the render product, which
@@ -115,7 +115,7 @@ can be run again safely. Restart Kit afterwards: labels are read when the stage 
 ```bash
 cd /tmp
 uv run --no-config --no-project --with numpy python \
-  "$REPO/renderer/valdrada_omni/check_m0.py"
+  "$REPO/renderer/checks/check_m0.py"
 ```
 
 These checks must pass: `every tick delivered rgb, semantic and depth frames`, `semantic contains building`, `road` and

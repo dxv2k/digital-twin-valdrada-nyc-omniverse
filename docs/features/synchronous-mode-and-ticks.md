@@ -67,7 +67,7 @@ reply carry `N`. Do not subtract one from a capture.
 
 ![One frame returned by a tick](/img/feat/synchronous-mode-and-ticks-frame.jpg)
 
-*An RGB frame delivered by one tick (`renderer/valdrada_omni/tutorial_frame.py`, core and Omniverse renderer on
+*An RGB frame delivered by one tick (`PythonAPI/examples/tutorials/tutorial_frame.py`, core and Omniverse renderer on
 port 2030). The tick returned after this image and its semantic plane for the same frame were in hand.*
 
 ## Failures during a tick

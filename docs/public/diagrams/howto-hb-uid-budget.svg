@@ -65,5 +65,5 @@
   <text class="s" x="44" y="440">The host does not spend the whole cap: it keeps 4,096 uids for actor pools and budgets to 61,437. With 1,000 pool roots the live stage</text>
   <text class="s" x="44" y="460">reaches 46,845 uids. The core also fills the released ground pixels. Released roof geometry still renders, as class 0.</text>
 
-  <text class="s" x="30" y="506">Sources: README_M0.md, usd_census.md · fix: scene.fit_semantic_budget(stage) right after the stage opens.</text>
+  <text class="s" x="30" y="506">Sources: docs/reports/README_M0.md, docs/reports/usd_census.md · fix: scene.fit_semantic_budget(stage) right after the stage opens.</text>
 </svg>

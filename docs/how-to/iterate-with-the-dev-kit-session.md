@@ -121,7 +121,7 @@ because it is the first render of the prototypes the core's `hello` made the poo
 
 A session reloaded before 2026-12-11 rendered black raster frames from its second reload on (median luma 0), and results
 measured on such a session are void. The fix is `DevSession._put_back_open_keys` in `dev_session.py`. Details:
-`renderer/README_dev_session.md`.
+`docs/reports/README_dev_session.md`.
 
 ## 4. Stop it before an acceptance run
 
@@ -149,7 +149,7 @@ where](/explanation/omniverse-status-and-risks#evidence-on-the-final-code)).
 
 ## Measured
 
-One RTX 3090 that other jobs shared; figures from `renderer/README_dev_session.md`.
+One RTX 3090 that other jobs shared; figures from `docs/reports/README_dev_session.md`.
 
 | Step | Time |
 |---|---|
@@ -185,9 +185,9 @@ one gave a median of 0.0 and `reload` exited 5. This is one measurement series. 
 | File | Role |
 |---|---|
 | `renderer/kit_session.py` | the host-side CLI (`start`, `reload`, `attach`, `run`, `status`, `logs`, `stop`) |
-| `renderer/test_kit_session.py` | its host tests (65 tests); run with `cd /tmp && uv run --no-config --no-project --with numpy --with usd-core python renderer/test_kit_session.py` |
+| `renderer/checks/test_kit_session.py` | its host tests (65 tests); run with `cd /tmp && uv run --no-config --no-project --with numpy --with usd-core python renderer/checks/test_kit_session.py` |
 | `valdrada_omni/dev_session.py` | the in-Kit side that executes requests |
-| `valdrada_omni/kit_dev.py` | the helper that checks call (`kit_dev.install`) |
+| `renderer/checks/kit_dev.py` | the helper that checks call (`kit_dev.install`) |
 | `valdrada_omni/kit_host.py` | the `--dev-session DIR` option; `main()` is split into `configure_rtx`, `open_scene`, `build_host` and `connect_core` |
 
 Related: [Run the Omniverse checks](/how-to/run-omniverse-checks), [Fix Kit hangs or

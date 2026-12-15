@@ -27,7 +27,7 @@ sequenceDiagram
 
 ![An Omniverse Kit capture of a street in the 24-tile block](/img/omni/showcase-view3-rgb.jpg)
 
-*A capture from the 2026-12-05 showcase run (`valdrada_omni/showcase.py`, view 3, 1280 × 720) on the default 24-tile
+*A capture from the 2026-12-05 showcase run (`renderer/checks/showcase.py`, view 3, 1280 × 720) on the default 24-tile
 block. The buildings are the exported tile content; the vehicles and walkers are the core's actors.*
 
 ## The two setups

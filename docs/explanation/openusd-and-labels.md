@@ -51,7 +51,7 @@ Units are metres, y up, x east, z south (`metersPerUnit = 1`, `upAxis = "Y"`). N
 
 ![The layer graph measured by usd_census.py](/diagrams/usd-stage-layers.svg)
 
-*Sizes in bytes on disk, from `renderer/usd_census.py`.*
+*Sizes in bytes on disk, from `renderer/dev/usd_census.py`.*
 
 | Prim group | Prims | What is in it |
 |---|---:|---|
@@ -132,7 +132,7 @@ box, area, truncation). The row keys are `veh:<kind>:api<id>` or `ped:api<id>` f
 
 All five outputs (RGB, depth, semantic, instance, labels) read one cached render product and one `step()`, so a capture's
 planes are from the same frame. A second full-rate render product cost +396 to +522 ms over one product in spike S1
-(`renderer/spikes/s1_report.md`), so the renderer serves one sensor group per capture.
+(`docs/reports/s1_report.md`), so the renderer serves one sensor group per capture.
 
 S1 did not run with the renderer's current default, FXAA (`--aa fxaa`). Class noise at a fixed pose, from S1:
 
@@ -170,7 +170,7 @@ The host also keeps 4,096 uids in reserve (`SEMANTIC_UID_RESERVE`).
 | actor pools added | one labelled root per live actor, budgeted at 800 vehicles and 200 walkers | 46,845 | 18,688 |
 
 The block fits; the whole city does not. At 37 resident tiles the same arithmetic gives 62,622 uids at the mean and
-96,316 at the 95th percentile (`uid_census.md`). The whole-city export therefore writes class-only labels, one carrier per
+96,316 at the 95th percentile (`docs/reports/uid_census.md`). The whole-city export therefore writes class-only labels, one carrier per
 class per tile (`city_full_to_usd.py --label-policy class`), and the renderer recreates its render product at 44,000
 table entries ([How the whole city loads in Omniverse](/explanation/omniverse-streaming)).
 

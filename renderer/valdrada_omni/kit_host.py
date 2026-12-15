@@ -120,7 +120,7 @@ def apply_quality(settings, tier: str, *, log=None) -> dict:
     # Kit's own values, read once before the first write: "high" IS Kit's state, so it writes nothing and puts these back when
     # a lower or higher tier was applied before (a --quality-flag A/B). Measured on Kit 106.5 (2026-12-10): AO, GI and
     # reflections are on, maxMipCount is 15, and the sample / bounce counts and the streaming budget keys are UNSET; writing
-    # the table's numbers for them under "high" lowered the night frame's raw median by 0.15 EV (README_M3.md section 9).
+    # the table's numbers for them under "high" lowered the night frame's raw median by 0.15 EV (docs/reports/README_M3.md section 9).
     original = _KIT_ORIGINAL.setdefault(id(settings), {})
     for key in values:
         if key not in original:
@@ -973,7 +973,7 @@ def parse_args(argv=None) -> argparse.Namespace:
                          "--no-park is the A/B control (default on)")
     ap.add_argument("--dev-session", default=None, metavar="DIR",
                     help="persistent dev renderer: poll DIR for kit_session.py requests (reload the valdrada_omni code, "
-                         "re-attach to another core) between messages; off by default (README_dev_session.md)")
+                         "re-attach to another core) between messages; off by default (docs/reports/README_dev_session.md)")
     return ap.parse_args(argv)
 
 
@@ -988,7 +988,7 @@ def configure_rtx(args):
     """The AA / DLSS / quality-tier carb settings of a start; returns (carb settings, the --aa op)."""
     import carb.settings
 
-    # The anti-aliasing / DLSS settings S1 measured (s1_report.md sections 2, 4 and 7): AA off (op 0) removes the
+    # The anti-aliasing / DLSS settings S1 measured (docs/reports/s1_report.md sections 2, 4 and 7): AA off (op 0) removes the
     # temporal smear entirely (S1 ghost mean 0.022 at k=2, 0.147 at k=1, vs 0.5-0.7 with TAA) and is 8-18 ms/step
     # cheaper; DLSS execMode 0 is the default and 1/2 only cost time.
     cs = carb.settings.get_settings()

@@ -449,7 +449,7 @@ the one renderer with the most matching outputs [R], so a second Omniverse insta
 
 ## 12. Status at 2026-12-03 (measured)
 
-Run on the 24-tile Harlem block, RTX 3090, headless Kit 106.5 in Docker, against the real core (`valdrada_omni/check_m0.py`):
+Run on the 24-tile Harlem block, RTX 3090, headless Kit 106.5 in Docker, against the real core (`renderer/checks/check_m0.py`):
 hello, `render.load`, `world.wait_until_loaded` and 100 `world.tick()` calls with rgb, semantic and depth captures all work;
 9 of 9 checks pass; tick p50 176 ms, p95 221 ms; semantic shares road 49.8 %, building 32.5 %, vegetation 8.2 %,
 sidewalk 7.2 % for the first frame. At this date no actors were drawn (M1) and instance and labels were not served
@@ -459,7 +459,7 @@ after an exporter fix (the roof-equipment prototypes were abstract prims that RT
 `XFormPrim` 1.5 ms and PointInstancer 1.1 ms p50, Fabric plus PointInstancer 4.7 ms; plain USD writes are far over
 budget), S4 to S7 not run. New finding: Kit's semantic tables hold 65,533 instances and the full scene has 137,774
 (each point-instanced prop counts), so the host drops the roof-equipment labels at load; whole-city coverage must budget
-labelled instances. Reports: `renderer/spikes/` and `renderer/valdrada_omni/README_M0.md`.
+labelled instances. Reports: `docs/reports/s1_report.md` to `s4_report.md` (scripts in `renderer/dev/spikes/`) and `docs/reports/README_M0.md`.
 
 **M2 part 1 (2026-12-06, commits `4fedf25`, `b97536e`).** The Omniverse side is no longer missing instance and labels:
 the hello serves `rgb`, `semantic`, `instance`, `depth` and `labels` from one render product, with `amodal: false` by
@@ -469,7 +469,7 @@ uses Replicator's annotator cache (`read_ms` p50 `instance=0.8`, was 364.7), and
 the +30 ms instance-cost target: capture total p50 92.2 → 208.3 ms (**+125 ms**, true p95), with ~1 ms readout and the rest the
 instance AOV pass (+78 ms step) and plane conversion (+32.7 ms). Amodal remains off by default; `--amodal-cuboid` opts
 into a projected-cuboid approximation, not UE's scene-hidden second pass. `check_step0.py` proves the API path's depth
-is the tick's own capture. Full numbers: `renderer/valdrada_omni/README_M2.md`.
+is the tick's own capture. Full numbers: `docs/reports/README_M2.md`.
 
 **M3 environment (2026-12-07).** Built: four presets from Unreal's sun table, one clamped dome per preset plus a
 5.44-lux moon, ACES, Unreal's per-camera meter (auto/manual/compensation), and night emission from `env.night` (4,498
@@ -478,7 +478,7 @@ skips are the separately run `check_m2.py` 30/31 and `check_m1_walkers.py` 12/12
 39.3 > 35.0 > 24.2 > 15.6; meter p50 1.5 ms; preset switch p50 133 ms; emission switch 121 ms. Deviations: `dome_k`
 fitted on one view (golden 0.7, dusk 0.55), meter gain 1.0 with a ±0.1 EV dead-band (Unreal 1.65), 4 warm passes on a
 cut (Unreal 16), beams a uniform 28° cone. Rain remains undrawn by owner decision; `fog`/`aerial`/`atmosphere` and
-non-`Expo` film keys are logged and ignored. Full numbers: `renderer/valdrada_omni/README_M3.md`.
+non-`Expo` film keys are logged and ignored. Full numbers: `docs/reports/README_M3.md`.
 
 ## Annex A. The CARLA-modelled API on Omniverse: coverage, delta and conformance
 

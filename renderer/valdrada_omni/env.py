@@ -8,7 +8,7 @@ texture and its azimuth alignment, the preset base exposure and the metering key
 Part B's night emission (this module records it and calls an optional hook; the emission itself is
 export/night_windows.py wired by the night task).
 
-A replay's look is applied with the closest RTX equivalents, each measured on Kit 106.5 (README_M3.md section 8):
+A replay's look is applied with the closest RTX equivalents, each measured on Kit 106.5 (docs/reports/README_M3.md section 8):
 `film` -> the exposure (Expo), `/rtx/post/colorcorr` (a per-channel fit of the page's grade + saturation) and the
 `/rtx/post/tvNoise` vignette and grain; `fog`, `aerial`, `atmosphere` -> `/rtx/fog` distance fog (extinction only) at
 the camera's height; `skylight_realtime` -> equivalent (false) or unsupported (true). Every key ends in
@@ -50,7 +50,7 @@ PRESETS = {
 }
 SUN_SCALE = 136.0            # Kit lux per Unreal key unit, anchored at the old 3.0 * 2^8.3 = 945.5 lux
 SUN_ANGLE_DEG = 0.53         # Unreal's LightSourceAngle
-DOME_INTENSITY = 1500.0      # base dome intensity; each preset row scales it by `dome_k` (README_M3.md section 1.3)
+DOME_INTENSITY = 1500.0      # base dome intensity; each preset row scales it by `dome_k` (docs/reports/README_M3.md section 1.3)
 SUN_COLORS = {"golden": (1.00, 0.86, 0.70)}
 SUN_COLOR_DEFAULT = (1.00, 0.97, 0.93)
 MOON_INTENSITY = 5.44        # 0.04 * 136 (spec 5.6), [INFERENCE scale]
@@ -59,13 +59,13 @@ MOON_ANGLE_DEG = 0.53
 
 # Kit's fallback exposure path (the OmniRtxCameraExposureAPI_1 schema is not registered in Isaac Sim 4.5 / Kit 106.5;
 # checked at setup). factor is proportional to /rtx/post/tonemap/exposureTime (Kit's defaults fNumber 5, filmIso 100 kept).
-BASE_EXPOSURE_TIME = 0.02    # Kit 106.5 default /rtx/post/tonemap/exposureTime (measured); see README_M3.md
+BASE_EXPOSURE_TIME = 0.02    # Kit 106.5 default /rtx/post/tonemap/exposureTime (measured); see docs/reports/README_M3.md
 EXPOSURE_TIME_MIN = 1e-9
 EXPOSURE_TIME_MAX = 2.0
 WARM_PASSES = 4              # max step+read+meter passes after a camera cut (Unreal: WarmFramesOnCut = 16)
 CUT_M = 3.0                  # Unreal ValdradaCapture.cpp:78-79: a cut is a move above 3 m or a turn above 10 deg
 CUT_DEG = 10.0
-EXPOSURE_K = 0.0             # additive EV calibration for Kit's exposure scale (+1 EV test, README_M3.md)
+EXPOSURE_K = 0.0             # additive EV calibration for Kit's exposure scale (+1 EV test, docs/reports/README_M3.md)
 # The dome's bright texel azimuth -> Kit's latlong Y rotation. The [INFERENCE] convention was verified on the day
 # dome (check_m3 dome azimuth probe): a positive USD rotateY moves the texture's u=0 edge from +X toward -Z, so the
 # client azimuth of a texel advances with -rotation; hence rotation = tex_azim - preset_azim.
@@ -187,7 +187,7 @@ def dome_fallback_color(row: dict) -> tuple[float, float, float]:
 # ---------------------------------------------------------------- replay look -> RTX (parity rows 10, 43, 46, 67)
 # Unreal applies `env.film`, `env.fog`, `env.aerial`, `env.atmosphere` and `env.skylight_realtime` of a replayed take
 # (the Unreal client's ValdradaClient.cpp ApplyEnvLook). Every key has an RTX equivalent below or an explicit reason in
-# `EnvApplier.look_status`; the formulas are the behaviour *measured* on Kit 106.5 (README_M3.md section 8), not documented ones.
+# `EnvApplier.look_status`; the formulas are the behaviour *measured* on Kit 106.5 (docs/reports/README_M3.md section 8), not documented ones.
 LUMA709 = np.array((0.2126, 0.7152, 0.0722))
 FILM_DEFAULT = {"Sat": 1.0, "Con": 0.0, "Blk": 0.0, "Wht": 1.0, "Hi": 0.0, "Warm": 0.0, "TintG": 0.0}
 # `/rtx/post/colorcorr` mode 1 (post-tonemap, linear domain), measured order per channel:
@@ -196,7 +196,7 @@ COLORCORR_LO = np.array((0.0, 0.2, 0.0, -1.0))          # contrast, gamma, gain,
 COLORCORR_HI = np.array((10.0, 10.0, 10.0, 1.0))
 # `/rtx/post/tvNoise` (vignette, film grain): measured corner/centre ratio of the vignette in LINEAR light is exp(-8.3 *
 # strength) at size 10; the page multiplies DISPLAY values, so the linear corner ratio to match is (1 - Vig)^2.2. Film grain
-# adds a display-domain noise of std ~ 0.54 * grainAmount; the page's grain has std ~ 0.23 * Grain (README_M3.md section 8.2).
+# adds a display-domain noise of std ~ 0.54 * grainAmount; the page's grain has std ~ 0.23 * Grain (docs/reports/README_M3.md section 8.2).
 VIG_SIZE = 10.0
 VIG_STRENGTH_K = 8.3
 DISPLAY_GAMMA = 2.2
@@ -259,7 +259,7 @@ def web_grade(u, film: dict) -> np.ndarray:
 
 def web_grade_image(rgb01, film: dict, *, vignette: bool = True) -> np.ndarray:
     """The whole page grade (engine.js GradeShader without its sharpen/chromatic terms) on a display-referred HxWx3 image in
-    0..1: the reference the Kit grade is measured against (check_m3, README_M3.md section 8.2)."""
+    0..1: the reference the Kit grade is measured against (check_m3, docs/reports/README_M3.md section 8.2)."""
     f = {**FILM_DEFAULT, **{k: float(v) for k, v in film.items() if k in FILM_DEFAULT or k == "Vig"}}
     c = np.asarray(rgb01, np.float64)
     c = np.clip((c - f["Blk"]) / max(f["Wht"] - f["Blk"], 0.5), 0.0, 1.0)
@@ -354,10 +354,10 @@ def grain_amount(grain: float) -> float:
 
 
 # The fog stops accumulating at `end`; Kit fogs the sky as if it were at `end`, so a long end dims the sky (measured: a
-# black fog took 61 % off the sky at end = 1000, density 1). Capped here; see README_M3.md section 8.3.
+# black fog took 61 % off the sky at end = 1000, density 1). Capped here; see docs/reports/README_M3.md section 8.3.
 FOG_END_MAX_M = 1500.0
 # `/rtx/fog` fog colour. Black = extinction only: RTX's in-scatter term is an additive veil that lifts the blacks and
-# the near field as much as the far one (measured, README_M3.md section 8.3), so no in-scatter is added.
+# the near field as much as the far one (measured, docs/reports/README_M3.md section 8.3), so no in-scatter is added.
 FOG_COLOR = (0.0, 0.0, 0.0)
 
 

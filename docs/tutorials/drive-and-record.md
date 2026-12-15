@@ -37,7 +37,7 @@ The core and the renderer from [Your first Omniverse frame](/tutorials/first-fra
 
 ```bash
 uv run --with-editable "$REPO/PythonAPI" --with numpy python \
-    "$REPO/renderer/valdrada_omni/tutorial_drive_record.py"
+    "$REPO/PythonAPI/examples/tutorials/tutorial_drive_record.py"
 ```
 
 The script:

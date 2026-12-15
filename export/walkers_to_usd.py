@@ -965,7 +965,7 @@ thing the procedural mode needs: the clip, scale and semantics rules are the sam
 ```sh
 cd /tmp    # uv fails on the broken /media/ubuntu_data/.venv ancestor symlink from inside the repo
 ~/.local/bin/uv run --no-config --no-project --with usd-core --with numpy \\
-    python renderer/valdrada_omni/check_walkers_host.py
+    python renderer/checks/check_walkers_host.py
 ```
 
 It opens every layer, checks 66 joints, the 4-influence weights (sum 1, indices in range), PNG textures (exist, <=1024),

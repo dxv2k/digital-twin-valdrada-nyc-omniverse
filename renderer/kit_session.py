@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A persistent Omniverse/Kit renderer for development: start Kit once (10-13 minutes), then reload the renderer code and
-re-attach to any core in seconds. Host-side CLI of `valdrada_omni/dev_session.py` (README_dev_session.md).
+re-attach to any core in seconds. Host-side CLI of `valdrada_omni/dev_session.py` (docs/reports/README_dev_session.md).
 
     kit_session.py start [--port P] [-- kit_host flags]      one long-lived container `valdrada-kit-dev`, waits until ready
     kit_session.py status [--json] [--census]                state, flags, code freshness, last reload, last error
@@ -16,7 +16,7 @@ so two agents never reload each other's session; `run` holds it for the whole ch
 After every reload and attach the session renders one raster RGB probe frame and compares the prim census with the cold start's;
 a black probe in the day preset or a census that left the cold start's makes the state `degraded`. `run`, `reload` and `attach`
 then exit 5 with "cold restart needed" (and `run` does not start the command) unless --allow-degraded: evidence measured on
-a degraded session is invalid (README_dev_session.md, "Degraded sessions").
+a degraded session is invalid (docs/reports/README_dev_session.md, "Degraded sessions").
 """
 from __future__ import annotations
 
@@ -642,7 +642,7 @@ def cmd_run(args, command) -> int:
         say(f"run: the command exited {rc} after {clock(time.monotonic() - t0)}")
         if not marker.exists():
             say("run: NOTE the command never asked the dev session for a renderer (kit_dev): a check that starts its own "
-                "container was not redirected to the persistent Kit; see README_dev_session.md")
+                "container was not redirected to the persistent Kit; see docs/reports/README_dev_session.md")
         return rc
 
 

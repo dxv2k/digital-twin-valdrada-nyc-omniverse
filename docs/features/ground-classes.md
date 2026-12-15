@@ -111,11 +111,11 @@ The cost depends on how many pixels share a cell:
 Source: `core/api/bench_ground_classes.mjs`, 2026-12-05, `--reps 2` ([Measurements](/reference/measurements#ground-fill)).
 Both implementations produce identical pixels. At 25 m and 80 m almost every pixel is a new cell, so the cache does
 not help, and a synchronous tick with a high semantic camera takes seconds. In the M0 full-scene run (2026-12-04) the
-first fill took 1,504 ms for 530,740 pixels and the run missed its 250 ms p95 bar (`README_M0.md`).
+first fill took 1,504 ms for 530,740 pixels and the run missed its 250 ms p95 bar (`docs/reports/README_M0.md`).
 
 ## Measured effect on one frame
 
-Same 1280 × 720 M0 frame, renderer-labelled baseline against core fill (`README_M0.md`, 2026-12-04):
+Same 1280 × 720 M0 frame, renderer-labelled baseline against core fill (`docs/reports/README_M0.md`, 2026-12-04):
 
 | Class | Baseline | Core fill |
 |---|---:|---:|
@@ -202,7 +202,7 @@ print(r.get("ground_ms"), r.get("ground_px"))     # absent when the fill did not
 | Did the fill run, and for how long | `timing.sensors[i].renderer.ground_ms` and `ground_px` in `world.last_tick`; both are absent when it did not run |
 | Which mode the renderer is in | its log: `ground : released …` (core fills) or `ground : --renderer-ground-labels: …` |
 | Which hello the core read | core log `renderer #N: omniverse …` names the renderer; `ignoring ground_classes …` means an invalid hello value |
-| Every hello value against the real core, without Kit | `renderer/valdrada_omni/check_ground_classes.py` (prints `N/M checks passed`) |
+| Every hello value against the real core, without Kit | `renderer/checks/check_ground_classes.py` (prints `N/M checks passed`) |
 | Fill time and identity with the pre-cache code | `node core/api/bench_ground_classes.mjs` |
 | M1 vehicle check in either mode | `check_m1.py --ground-labels renderer` (default) or `core` |
 
