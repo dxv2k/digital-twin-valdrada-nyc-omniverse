@@ -83,7 +83,7 @@ synchronous tick (`state → capture → result`) no idle frame is rendered at a
 
 ```sh
 ~/.local/bin/uv run --no-config --no-project --with numpy \
-  python renderer/checks/check_m0.py
+  python renderer/tests/acceptance/check_m0.py
 ```
 
 It
@@ -229,5 +229,5 @@ useful for a shorter run:
 
 ```sh
 ~/.local/bin/uv run --no-config --no-project --with numpy \
-  python renderer/checks/check_m0.py --scene out/spikes/m0/tile_2_-6.usda --ticks 20
+  python renderer/tests/acceptance/check_m0.py --scene out/spikes/m0/tile_2_-6.usda --ticks 20
 ```

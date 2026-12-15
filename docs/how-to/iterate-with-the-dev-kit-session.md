@@ -185,9 +185,9 @@ one gave a median of 0.0 and `reload` exited 5. This is one measurement series. 
 | File | Role |
 |---|---|
 | `renderer/kit_session.py` | the host-side CLI (`start`, `reload`, `attach`, `run`, `status`, `logs`, `stop`) |
-| `renderer/checks/test_kit_session.py` | its host tests (65 tests); run with `cd /tmp && uv run --no-config --no-project --with numpy --with usd-core python renderer/checks/test_kit_session.py` |
+| `renderer/tests/unit/test_kit_session.py` | its host tests (65 tests); run with `cd /tmp && uv run --no-config --no-project --with numpy --with usd-core python renderer/tests/unit/test_kit_session.py` |
 | `valdrada_omni/dev_session.py` | the in-Kit side that executes requests |
-| `renderer/checks/kit_dev.py` | the helper that checks call (`kit_dev.install`) |
+| `renderer/tests/acceptance/kit_dev.py` | the helper that checks call (`kit_dev.install`) |
 | `valdrada_omni/kit_host.py` | the `--dev-session DIR` option; `main()` is split into `configure_rtx`, `open_scene`, `build_host` and `connect_core` |
 
 Related: [Run the Omniverse checks](/how-to/run-omniverse-checks), [Fix Kit hangs or

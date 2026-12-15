@@ -48,7 +48,7 @@ for example 120 for `taxi2`, 30 for `taxi`).
 
 ![A yellow taxi seen from behind on a city street, with walkers on the sidewalks](/img/exB/actors-taxi.jpg)
 
-*Omniverse showcase run 2026-12-05 (`renderer/checks/showcase.py`, view 5): 9 m behind a spawned `vehicle.taxi2` on
+*Omniverse showcase run 2026-12-05 (`renderer/tests/acceptance/showcase.py`, view 5): 9 m behind a spawned `vehicle.taxi2` on
 autopilot. The API taxi and the ambient cars use the same record.*
 
 ## Vehicle record (52 bytes)

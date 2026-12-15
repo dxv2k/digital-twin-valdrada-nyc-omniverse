@@ -202,7 +202,7 @@ print(r.get("ground_ms"), r.get("ground_px"))     # absent when the fill did not
 | Did the fill run, and for how long | `timing.sensors[i].renderer.ground_ms` and `ground_px` in `world.last_tick`; both are absent when it did not run |
 | Which mode the renderer is in | its log: `ground : released …` (core fills) or `ground : --renderer-ground-labels: …` |
 | Which hello the core read | core log `renderer #N: omniverse …` names the renderer; `ignoring ground_classes …` means an invalid hello value |
-| Every hello value against the real core, without Kit | `renderer/checks/check_ground_classes.py` (prints `N/M checks passed`) |
+| Every hello value against the real core, without Kit | `renderer/tests/unit/check_ground_classes.py` (prints `N/M checks passed`) |
 | Fill time and identity with the pre-cache code | `node core/api/bench_ground_classes.mjs` |
 | M1 vehicle check in either mode | `check_m1.py --ground-labels renderer` (default) or `core` |
 

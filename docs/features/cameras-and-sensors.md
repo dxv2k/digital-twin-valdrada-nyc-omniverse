@@ -21,7 +21,7 @@ flowchart LR
 
 ![Four views of one camera pose: rgb, semantic, depth and a class overlay](/img/feat/cameras-and-sensors-planes.jpg)
 
-*One capture from the 2026-12-05 showcase run (`renderer/checks/showcase.py`, view 3, frame 30, 1280 × 720, Omniverse Kit). The RGB, semantic and depth cameras share one pose, so they share one render. The fourth panel is a debug class overlay, not a sensor output. Depth: white is near, black is far or sky.*
+*One capture from the 2026-12-05 showcase run (`renderer/tests/acceptance/showcase.py`, view 3, frame 30, 1280 × 720, Omniverse Kit). The RGB, semantic and depth cameras share one pose, so they share one render. The fourth panel is a debug class overlay, not a sensor output. Depth: white is near, black is far or sky.*
 
 ## The five blueprints
 

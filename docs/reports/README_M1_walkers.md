@@ -258,7 +258,7 @@ broken). Run from any directory outside that tree; the script resolves the repos
 ```sh
 cd /tmp
 ~/.local/bin/uv run --no-config --no-project --with usd-core --with numpy python \
-  /media/ubuntu_data/self-project/valdrada/renderer/checks/check_walkers_pool_host.py
+  /media/ubuntu_data/self-project/valdrada/renderer/tests/unit/check_walkers_pool_host.py
 ```
 
 Options: `--port 2016` (refuses to start when the port is taken), `--ticks 100`, `--ready-timeout`, `--load-timeout`.

@@ -157,7 +157,7 @@ prototype layer is drawn as a box of the size in the hello.
 
 ![A taxi spawned through the API and drawn by the live renderer](/img/conv/live-om-taxi.jpg)
 
-*`out/showcase/rgb_5.png`, showcase run of 2026-12-05 (`renderer/checks/showcase.py`, view 5): 9 m behind a
+*`out/showcase/rgb_5.png`, showcase run of 2026-12-05 (`renderer/tests/acceptance/showcase.py`, view 5): 9 m behind a
 `vehicle.taxi2` on autopilot.*
 
 ![A prototype's wheels in the S3 spike](/img/conv/live-om-wheels.jpg)

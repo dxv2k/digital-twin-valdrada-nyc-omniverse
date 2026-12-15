@@ -1,6 +1,6 @@
 # NVIDIA Omniverse (Isaac Sim 4.5, Kit 106.5) runtime for the Valdrada USD scene.
 #
-# Public base image, no NGC login: Isaac Sim is installed from pypi.nvidia.com like renderer/dev/install.sh does.
+# Public base image, no NGC login: Isaac Sim is installed from pypi.nvidia.com like renderer/scripts/install.sh does.
 # Isaac Sim 4.5 needs a host driver of 535 or newer; the CUDA 12.4 base runs on drivers 550 and up.
 # By running a container from this image you accept NVIDIA's Omniverse licence (see OMNI_KIT_ACCEPT_EULA in docker-compose.yml).
 FROM nvidia/cuda:12.4.1-runtime-ubuntu22.04

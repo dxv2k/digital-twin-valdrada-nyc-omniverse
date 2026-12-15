@@ -31,7 +31,7 @@ Mapping (matching the three.js client: segRender.js MATID_CLASS / POOL_EXACT and
     far     /Far/Walls/*, /Far/Roofs/* -> building; /Far/Terrain/* -> terrain; /Far/Water/* -> water
 
 Roofs are ALSO labelled under a second SemanticsAPI instance named `Roof`, which keeps the existing rooftop highlight
-tooling alive (renderer/dev/highlight_roofs.py):
+tooling alive (renderer/scripts/highlight_roofs.py):
 
     prepend apiSchemas = ["SemanticsAPI:Roof"]
     custom string semantic:Roof:params:semanticType = "roof"

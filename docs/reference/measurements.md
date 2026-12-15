@@ -9,7 +9,7 @@ Numbers measured on the Omniverse renderer, the core and the acceptance checks. 
 file that records it; where it states none, these defaults apply: one RTX 3090 24 GB, Kit 106.5 / Isaac Sim 4.5.0 in
 `valdrada-omniverse:4.5.0`, 1280 × 720 captures, AA off and DLSS 0, one Kit process at a time. The reports named
 `README_M*.md`, `s1_report.md` to `s4_report.md` and the census reports are in `docs/reports/`; the `check_*.py` files are in
-`renderer/checks/`; the spike scripts are in `renderer/dev/spikes/`.
+`renderer/tests/`; the spike scripts are in `renderer/experiments/spikes/`.
 
 ```mermaid
 sequenceDiagram

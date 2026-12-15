@@ -1621,10 +1621,10 @@ the core and use usd-core. `check_walkers_host.py` uses neither.
 
 | Spike (under `renderer/`, not under `valdrada_omni/`) | Report | Question / what it measured |
 |---|---|---|
-| `renderer/dev/spikes/s1_capture_loop.py` | `docs/reports/s1_report.md` | synchronous Replicator capture loop: timing by `rt_subframes` and AA, frame identity, pixel-position error, a second render product, memory |
-| `renderer/dev/spikes/s2_instancer_segmentation.py` | `docs/reports/s2_report.md` | class labels and instance ids of point-instanced props across five authoring layouts, against a hide-the-prop depth ground truth |
-| `renderer/dev/spikes/s3_pose_throughput.py` | `docs/reports/s3_report.md` | 500 vehicles × 5 prims + 150 walkers per tick across plain USD, USDRT/Fabric, `XFormPrim` and `PointInstancer`; same-frame visibility, leaks, crash isolation |
-| `renderer/dev/spikes/s4_walker_skinning.py` | `docs/reports/s4_report.md` | 150 live `UsdSkel` walkers, 66 joints each, ≤15 ms per tick added, rendered pose matches the sampled clip and appears in the same frame |
+| `renderer/experiments/spikes/s1_capture_loop.py` | `docs/reports/s1_report.md` | synchronous Replicator capture loop: timing by `rt_subframes` and AA, frame identity, pixel-position error, a second render product, memory |
+| `renderer/experiments/spikes/s2_instancer_segmentation.py` | `docs/reports/s2_report.md` | class labels and instance ids of point-instanced props across five authoring layouts, against a hide-the-prop depth ground truth |
+| `renderer/experiments/spikes/s3_pose_throughput.py` | `docs/reports/s3_report.md` | 500 vehicles × 5 prims + 150 walkers per tick across plain USD, USDRT/Fabric, `XFormPrim` and `PointInstancer`; same-frame visibility, leaks, crash isolation |
+| `renderer/experiments/spikes/s4_walker_skinning.py` | `docs/reports/s4_report.md` | 150 live `UsdSkel` walkers, 66 joints each, ≤15 ms per tick added, rendered pose matches the sampled clip and appears in the same frame |
 
 ### Conformance checks
 

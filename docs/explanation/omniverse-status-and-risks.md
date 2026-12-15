@@ -22,7 +22,7 @@ The Omniverse renderer (`renderer/`, Isaac Sim 4.5 / Kit 106.5) is built through
 | milestone definitions | section 8.2 of `docs/specs/omniverse-renderer-proposal.md` |
 | milestone results | `docs/reports/README_M0.md`, `docs/reports/README_M1.md`, `docs/reports/README_M1_walkers.md`, `docs/reports/README_M2.md`, `docs/reports/README_M3.md`, `docs/reports/README_conformance.md` |
 | dev-session runs | `docs/reports/README_dev_session.md` |
-| spikes | the four reports `docs/reports/s1_report.md` to `docs/reports/s4_report.md` (scripts in `renderer/dev/spikes/`) |
+| spikes | the four reports `docs/reports/s1_report.md` to `docs/reports/s4_report.md` (scripts in `renderer/experiments/spikes/`) |
 | gate logs (both folders are gitignored) | `out/kitgate/` (table: `RESULTS.md`), `out/spikes/actors_parity/` |
 
 ## Three kinds of evidence

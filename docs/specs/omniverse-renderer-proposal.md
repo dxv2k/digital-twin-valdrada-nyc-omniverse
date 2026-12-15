@@ -449,7 +449,7 @@ the one renderer with the most matching outputs [R], so a second Omniverse insta
 
 ## 12. Status at 2026-12-03 (measured)
 
-Run on the 24-tile Harlem block, RTX 3090, headless Kit 106.5 in Docker, against the real core (`renderer/checks/check_m0.py`):
+Run on the 24-tile Harlem block, RTX 3090, headless Kit 106.5 in Docker, against the real core (`renderer/tests/acceptance/check_m0.py`):
 hello, `render.load`, `world.wait_until_loaded` and 100 `world.tick()` calls with rgb, semantic and depth captures all work;
 9 of 9 checks pass; tick p50 176 ms, p95 221 ms; semantic shares road 49.8 %, building 32.5 %, vegetation 8.2 %,
 sidewalk 7.2 % for the first frame. At this date no actors were drawn (M1) and instance and labels were not served
@@ -459,7 +459,7 @@ after an exporter fix (the roof-equipment prototypes were abstract prims that RT
 `XFormPrim` 1.5 ms and PointInstancer 1.1 ms p50, Fabric plus PointInstancer 4.7 ms; plain USD writes are far over
 budget), S4 to S7 not run. New finding: Kit's semantic tables hold 65,533 instances and the full scene has 137,774
 (each point-instanced prop counts), so the host drops the roof-equipment labels at load; whole-city coverage must budget
-labelled instances. Reports: `docs/reports/s1_report.md` to `s4_report.md` (scripts in `renderer/dev/spikes/`) and `docs/reports/README_M0.md`.
+labelled instances. Reports: `docs/reports/s1_report.md` to `s4_report.md` (scripts in `renderer/experiments/spikes/`) and `docs/reports/README_M0.md`.
 
 **M2 part 1 (2026-12-06, commits `4fedf25`, `b97536e`).** The Omniverse side is no longer missing instance and labels:
 the hello serves `rgb`, `semantic`, `instance`, `depth` and `labels` from one render product, with `amodal: false` by

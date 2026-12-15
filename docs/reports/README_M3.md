@@ -148,7 +148,7 @@ materials need the build step.
 
 ## 2c. Light transport probes (Kit 106.5, the order the owner asked for)
 
-A throw-away Kit host (`renderer/dev/probes/m3_lights/`, the stage opened once, probes sent as files; each
+A throw-away Kit host (`renderer/experiments/probes/m3_lights/`, the stage opened once, probes sent as files; each
 probe is seconds once the 9-minute stage open is paid) rendered the check's avenue view at night, manual exposure,
 and measured luma. Logs and frames: `out/spikes/m3/probe/`.
 
@@ -192,8 +192,8 @@ weather field in `env`; replay `fog`/`atmosphere` are look overrides, not weathe
 | `valdrada_omni/kit_host.py` | env applied on hello and every state before the actor draws; night layer created and hooked; `--no-env`, `--env-report PATH`, `--exposure-k`, `--no-night-emission`, `--night-lights-flag PATH` |
 | `valdrada_omni/capture.py` | exposure hook: group EV applied before the step, meter on the just-read RGB, exposure fields in the timing block |
 | `valdrada_omni/pools.py` | `pose_for` also returns the slot's ATRK lamp mask (`lamps`), so beams go to vehicles whose HEAD lamp is lit |
-| `renderer/checks/check_m3.py` | **new** acceptance harness (section 5): camera projection helpers, lamp/beam A/B frames, regressions runner; `--multiview` (3 more views) and `--replay-look` (real replay.mjs runs of a synthetic take) stages |
-| `dev/probes/m3_lights/` | **new**: the throw-away probe host and the probe scripts of section 2c (dev tool; needs a writable `/probe` mount) |
+| `renderer/tests/acceptance/check_m3.py` | **new** acceptance harness (section 5): camera projection helpers, lamp/beam A/B frames, regressions runner; `--multiview` (3 more views) and `--replay-look` (real replay.mjs runs of a synthetic take) stages |
+| `renderer/experiments/probes/m3_lights/` | **new**: the throw-away probe host and the probe scripts of section 2c (dev tool; needs a writable `/probe` mount) |
 | `export/sky_presets.py` | **new** host builder: golden/dusk EXRs, synthetic night glow, azimuth sidecars |
 | `export/night_windows.py` | mask/overlay/lamp/beam contract (host prototype); masks generated into `out/usd/night/tex` |
 | `docs/specs/omniverse-m3-env-spec.md` | dome table: golden/dusk scalar and why |
@@ -209,9 +209,9 @@ vehicles ahead, a parked truck), the Python API's `world.set_weather` for the fo
 ```
 cd /tmp
 ~/.local/bin/uv run --no-config --no-project --with numpy --with pillow python \
-  /media/ubuntu_data/self-project/valdrada/renderer/checks/check_m3.py --no-regressions   # port 2220, container m3fin2; --replay-look needs `sharp` for core/replay.mjs (--node-path)
+  /media/ubuntu_data/self-project/valdrada/renderer/tests/acceptance/check_m3.py --no-regressions   # port 2220, container m3fin2; --replay-look needs `sharp` for core/replay.mjs (--node-path)
 ~/.local/bin/uv run --no-config --no-project --with usd-core --with numpy --with pillow python \
-  /media/ubuntu_data/self-project/valdrada/renderer/checks/check_env_host.py             # host, no Kit
+  /media/ubuntu_data/self-project/valdrada/renderer/tests/unit/check_env_host.py             # host, no Kit
 ```
 
 ### 5.1 `check_m3.py` final run: **33 passed, 0 failed, 3 skipped (37 checks)**
@@ -349,7 +349,7 @@ Unreal applies a replayed take's `env.fog`, `env.aerial`, `env.atmosphere`, `env
 (`ValdradaClient.cpp ApplyEnvLook`). Every key now ends in `EnvApplier.look_status` (applied / approximated /
 equivalent / unsupported + reason), reported in `--env-report` and in each capture's timing block
 (`env_look_applied`, `env_look_unsupported`, `env_fog_opacity_600m`). The RTX behaviours below were **measured** in a
-probe host on Kit 106.5 (`dev/probes/m3_lights/`-style, `out/spikes/` frames; linear tonemap op for the extinction probes),
+probe host on Kit 106.5 (`experiments/probes/m3_lights/`-style, `out/spikes/` frames; linear tonemap op for the extinction probes),
 not taken from documentation.
 
 ### 8.1 `dome_k` fitted on four views (row 42)

@@ -5,7 +5,7 @@ kind: feature
 
 # Diagnostics and timing
 
-Every `world.tick` reply carries a `timing` object: the milliseconds the core spent on the step and on each sensor capture, and the renderer's own timing for that capture. The Python client keeps it in `World.last_tick["timing"]`. The core and the renderer each write a log, and the `check_*.py` scripts in `renderer/checks/` assert a live run's health and print the same numbers.
+Every `world.tick` reply carries a `timing` object: the milliseconds the core spent on the step and on each sensor capture, and the renderer's own timing for that capture. The Python client keeps it in `World.last_tick["timing"]`. The core and the renderer each write a log, and the `check_*.py` scripts in `renderer/tests/acceptance/` assert a live run's health and print the same numbers.
 
 ```mermaid
 sequenceDiagram
@@ -226,7 +226,7 @@ VALDRADA_CAPTURE_TIMEOUT_MS=60000 node core/serve.mjs --port 2000 --seed 1 --idl
 One check:
 
 ```bash
-python renderer/checks/check_m1.py --port 2012 --ticks 200 --warmup 20 --write-budget-ms 10
+python renderer/tests/acceptance/check_m1.py --port 2012 --ticks 200 --warmup 20 --write-budget-ms 10
 ```
 
 ## Debugging

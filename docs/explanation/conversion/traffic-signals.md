@@ -68,7 +68,7 @@ A pedestrian head becomes a `signalPed` housing without its hand or walking-pers
 
 ![A corner in the Omniverse renderer: one mast arm with two yellow heads, no lens lit](/img/conv/live-om-showcase4.jpg)
 
-*`out/showcase/rgb_4.png` from the 2026-12-05 showcase run (`renderer/checks/showcase.py`, view 4). The heads are the
+*`out/showcase/rgb_4.png` from the 2026-12-05 showcase run (`renderer/tests/acceptance/showcase.py`, view 4). The heads are the
 static export geometry; the frame's signal bytes were decoded and discarded.*
 
 ## The recorded stage and the live renderer

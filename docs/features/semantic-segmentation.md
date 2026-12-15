@@ -21,7 +21,7 @@ flowchart LR
 
 ![A semantic capture of the intersection from the 25 m oblique camera](/img/feat/semantic-segmentation-planes.jpg)
 
-*A semantic capture from the 2026-12-05 showcase run (`renderer/checks/showcase.py`, view 3 "25 m oblique", frame 30,
+*A semantic capture from the 2026-12-05 showcase run (`renderer/tests/acceptance/showcase.py`, view 3 "25 m oblique", frame 30,
 Omniverse Kit), coloured with the class table's RGB values: road purple, sidewalk magenta, building grey, vegetation
 olive, sky blue, vehicles dark navy, pedestrians red. The white lane paint and crosswalk bars are all `road_marking`
 (6), because the export labels `PaintWhite` as one class.*

@@ -143,8 +143,8 @@ print(world.wait_until_loaded(timeout=300.0))   # minutes for a fresh place
 ```
 
 Every `--stream*` flag with its default is in the [CLI and environment reference](/reference/cli-and-env). The end-to-end
-check behind the numbers above is `renderer/dev/spikes/run_stream_e2e.sh` (it starts and stops the stack and
-takes the Kit lock); the probes are `renderer/dev/spikes/run_stream_probes.sh`.
+check behind the numbers above is `renderer/experiments/spikes/run_stream_e2e.sh` (it starts and stops the stack and
+takes the Kit lock); the probes are `renderer/experiments/spikes/run_stream_probes.sh`.
 
 ## Related
 

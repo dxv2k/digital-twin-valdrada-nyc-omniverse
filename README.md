@@ -218,7 +218,7 @@ moves an actor or changes a class. That seam is what lets the same script run ag
 sim/        simulation modules (city, world, sim, shared, api, game, core): the compiled city, the
             traffic and pedestrian models, the API bridge, perception and the renderer loop
 core/       headless host: serve.mjs (the TCP server), API session, renderer hub, streaming, takes; checks/
-renderer/   the Omniverse renderer: run_omniverse.py (the ./start launcher), valdrada_omni/, docker/; checks/ and dev/ (map: renderer/README.md)
+renderer/   the Omniverse renderer: run_omniverse.py (the ./start launcher), valdrada_omni/, docker/; tests/, experiments/ and scripts/ (map: renderer/README.md)
 export/     OpenUSD exporters, the dataset push tool and the USD fetch and verify script
 metadata/   building records: fetch, build and pack the city-wide sidecar
 fetch       ./fetch core | scene | city | buildings | all: downloads the dataset and verifies it (core/fetch_data.py among others)

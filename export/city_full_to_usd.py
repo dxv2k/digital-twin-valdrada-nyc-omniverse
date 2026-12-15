@@ -301,7 +301,7 @@ def classifiers():
 
 def label_layer(path, classifier):
     """Write the semantic labels onto a freshly written layer; returns the semantic-uid count it costs a stage:
-    one per labelled prim plus one per PointInstancer instance (the census rule, renderer/dev/uid_census.py)."""
+    one per labelled prim plus one per PointInstancer instance (the census rule, renderer/scripts/uid_census.py)."""
     from pxr import Usd, UsdGeom
     ls = _W["ls"]
     stage = Usd.Stage.Open(path)
@@ -1030,7 +1030,7 @@ def write_stages(lay, uid_budget, log):
                                 "buildings": tb, "buildingsWithMetadata": sum(m["metaBuildings"] for m in near.values()),
                                 "source": "data/data/buildings_meta/ (valdrada:name/bldgclass/use/bin/bbl)"},
            "maxTilesPerDistrict": MAX_DISTRICT_TILES,
-           "note": "uid budget leaves room for actor pools (renderer/dev/uid_census.py); boroughs are "
+           "note": "uid budget leaves room for actor pools (renderer/scripts/uid_census.py); boroughs are "
                    "assigned from the tile centre by nearest anchor (approximate); districts bisect each borough",
            "districts": districts}
     write_json_atomic(lay.p("districts.json"), doc)

@@ -242,7 +242,7 @@ broken and uv fails with `failed to query metadata of symlink '/media/ubuntu_dat
 ```sh
 cd /tmp
 ~/.local/bin/uv run --no-config --no-project --with usd-core --with numpy python \
-  /media/ubuntu_data/self-project/valdrada/renderer/checks/check_pools_host.py
+  /media/ubuntu_data/self-project/valdrada/renderer/tests/unit/check_pools_host.py
 ```
 
 Options: `--port 2014` (refuses to start when the port is taken), `--ticks 200`, `--ready-timeout`, `--load-timeout`.
@@ -553,11 +553,11 @@ the two P1 Step-0 questions; the final runs pass 10/10 checks at both subframe c
 ```bash
 cd /tmp
 ~/.local/bin/uv run --no-config --no-project --with numpy python -u \
-    /media/ubuntu_data/self-project/valdrada/renderer/checks/check_step0.py --subframes 2
+    /media/ubuntu_data/self-project/valdrada/renderer/tests/acceptance/check_step0.py --subframes 2
 # and once with --subframes 1
 # then the negative control: the check must FAIL the depth check and pass only when it reports LAGS
 ~/.local/bin/uv run --no-config --no-project --with numpy python -u \
-    /media/ubuntu_data/self-project/valdrada/renderer/checks/check_step0.py \
+    /media/ubuntu_data/self-project/valdrada/renderer/tests/acceptance/check_step0.py \
     --subframes 2 --negative-control
 ```
 
@@ -645,7 +645,7 @@ after 20 warm-up, the full scene, both pools, `rt_subframes=2`):
 ```bash
 cd /tmp
 ~/.local/bin/uv run --no-config --no-project --with numpy python -u \
-    /media/ubuntu_data/self-project/valdrada/renderer/checks/check_m1_walkers.py
+    /media/ubuntu_data/self-project/valdrada/renderer/tests/acceptance/check_m1_walkers.py
 ```
 
 `12/12` checks passed. Tick **p50 180.0 ms / p95 181.1 ms** over 220 ticks (previous M1-walkers run 184.2 / 185.8);

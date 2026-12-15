@@ -44,7 +44,7 @@ A sensor blueprint asks for one or two outputs; the core sends them to the rende
 
 ![Four panels from one camera: RGB, semantic classes, semantic tint over RGB, depth](/img/exB/ground-truth-planes.jpg)
 
-*One camera at 1280 × 720 from `renderer/checks/showcase.py` (view 4 in `out/showcase/`): RGB, semantic classes, semantic tint over RGB, depth (near is light, sky is black). The pedestrian, the truck and the bin cover the same pixels in all four.*
+*One camera at 1280 × 720 from `renderer/tests/acceptance/showcase.py` (view 4 in `out/showcase/`): RGB, semantic classes, semantic tint over RGB, depth (near is light, sky is black). The pedestrian, the truck and the bin cover the same pixels in all four.*
 
 ### Semantic plane
 

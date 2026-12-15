@@ -7,7 +7,7 @@ kind: how-to
 
 Goal: run an acceptance check of the Omniverse renderer, read its `RESULT:` line, and find its PNGs and logs. Steps: 1 prepare, 2 run a Kit check, 3 run a check that needs no Kit, 4 clean up after an interrupted check, 5 read a failure, 6 find the output.
 
-The scripts in `renderer/checks/check_*.py` are the acceptance tests of the Omniverse renderer. A Kit check starts a core with `node core/serve.mjs`, starts the renderer in a Docker container, drives the core through the real Python API, asserts on the frames, writes PNGs and logs under `out/spikes/`, and stops what it started. The `*_host.py` checks and a few others run without Kit: they need no GPU and no Docker image.
+The scripts in `renderer/tests/acceptance/` are the acceptance tests of the Omniverse renderer; `renderer/tests/unit/` holds the tests that run in seconds with no Kit and no GPU. An acceptance check starts a core with `node core/serve.mjs`, starts the renderer in a Docker container, drives the core through the real Python API, asserts on the frames, writes PNGs and logs under `out/spikes/`, and stops what it started. The unit tests (`renderer/tests/unit/`: the `*_host.py` checks and a few others) run without Kit: they need no GPU and no Docker image.
 
 ```mermaid
 flowchart LR
@@ -44,14 +44,14 @@ Run every check with `uv run` and the script's path under your checkout (`export
 | `check_step0.py` | 2060 | `step0` | depth is the tick's own render on every teleport (with `--negative-control`, a deliberately stale depth must be reported as lagging), and the first capture after a spawn already contains the new actor |
 
 ```bash
-uv run --with numpy python "$REPO/renderer/checks/check_m0.py"
-uv run --with numpy python "$REPO/renderer/checks/check_m1.py"
-uv run --with numpy python "$REPO/renderer/checks/check_m1_walkers.py"
-uv run --with numpy python "$REPO/renderer/checks/check_m2.py"
-uv run --with numpy --with pillow python "$REPO/renderer/checks/check_m3.py" --node-path /path/to/node_modules
-uv run --with numpy --with pillow python "$REPO/renderer/checks/check_outputs_parity.py"
-uv run --with numpy python "$REPO/renderer/checks/check_pose_change.py"
-uv run --with numpy --with pillow --with usd-core python "$REPO/renderer/checks/check_actors_parity.py"
+uv run --with numpy python "$REPO/renderer/tests/acceptance/check_m0.py"
+uv run --with numpy python "$REPO/renderer/tests/acceptance/check_m1.py"
+uv run --with numpy python "$REPO/renderer/tests/acceptance/check_m1_walkers.py"
+uv run --with numpy python "$REPO/renderer/tests/acceptance/check_m2.py"
+uv run --with numpy --with pillow python "$REPO/renderer/tests/acceptance/check_m3.py" --node-path /path/to/node_modules
+uv run --with numpy --with pillow python "$REPO/renderer/tests/acceptance/check_outputs_parity.py"
+uv run --with numpy python "$REPO/renderer/tests/acceptance/check_pose_change.py"
+uv run --with numpy --with pillow --with usd-core python "$REPO/renderer/tests/acceptance/check_actors_parity.py"
 ```
 
 Each Kit check waits for the core's world build (`--core-timeout`, default 900 s) and for the renderer's `render.hello` (`--renderer-timeout`, default 3600 s; a cold start takes minutes) before its first frame.
@@ -96,15 +96,15 @@ These need no GPU and no Docker image. The ones marked "core" start a real core 
 | `check_ground_classes.py` (port 2015) | core | the core's ground-class fill from a synthetic semantic and depth plane; `--skip-disabled` skips the second run with `VALDRADA_GROUND_CLASSES=0` |
 
 ```bash
-uv run --with numpy python "$REPO/renderer/checks/check_against_core.py"
-uv run --with usd-core --with numpy python "$REPO/renderer/checks/check_pools_host.py"
-uv run --with usd-core --with numpy python "$REPO/renderer/checks/check_walkers_pool_host.py"
-uv run --with usd-core --with numpy --with pillow python "$REPO/renderer/checks/check_env_host.py"
-uv run --with numpy --with usd-core python "$REPO/renderer/checks/check_ops_host.py"
-uv run --with numpy python "$REPO/renderer/checks/check_outputs_host.py"
-uv run --with usd-core --with numpy --with pillow python "$REPO/renderer/checks/check_actors_parity_host.py"
-uv run --with usd-core --with numpy --with pillow python "$REPO/renderer/checks/check_walkers_run_host.py"
-uv run --with numpy python "$REPO/renderer/checks/check_ground_classes.py"
+uv run --with numpy python "$REPO/renderer/tests/unit/check_against_core.py"
+uv run --with usd-core --with numpy python "$REPO/renderer/tests/unit/check_pools_host.py"
+uv run --with usd-core --with numpy python "$REPO/renderer/tests/unit/check_walkers_pool_host.py"
+uv run --with usd-core --with numpy --with pillow python "$REPO/renderer/tests/unit/check_env_host.py"
+uv run --with numpy --with usd-core python "$REPO/renderer/tests/unit/check_ops_host.py"
+uv run --with numpy python "$REPO/renderer/tests/unit/check_outputs_host.py"
+uv run --with usd-core --with numpy --with pillow python "$REPO/renderer/tests/unit/check_actors_parity_host.py"
+uv run --with usd-core --with numpy --with pillow python "$REPO/renderer/tests/unit/check_walkers_run_host.py"
+uv run --with numpy python "$REPO/renderer/tests/unit/check_ground_classes.py"
 ```
 
 `check_ground_classes.py` is the fast test after changing ground-class behaviour; it ends with a table and `N/M checks passed`. `check_stream_host.py`, `check_cull_union_host.py`, `check_walkers_host.py` and `check_unsupported_outputs.py` follow the same pattern for the streaming ring, the culling union, the walker layers and the `needs_renderer` error.

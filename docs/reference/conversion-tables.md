@@ -75,26 +75,26 @@ Live-side modules (not export scripts but part of the conversion at run time):
 | `.../labels.py` | Instance uids to protocol label rows | pools + `ActorTable.latest` | label block, instance plane | `kit_host.on_state` |
 | `.../kit_host.py` | Kit host and CLI | core on 2000 | runs everything above inside Kit | `entrypoint.sh renderer` runs it in the container (`python -m valdrada_omni` is the Kit-free stub renderer) |
 
-Supporting read-only tools: `renderer/dev/usd_census.py` writes `docs/reports/usd_census.md`; `renderer/dev/uid_census.py` counts semantic
-uids; `renderer/checks/check_pools_host.py`, `check_walkers_host.py`, `check_m1.py`, `check_m2.py`,
-`check_against_core.py`, `conformance_api.py` and `renderer/dev/spikes/spike_instance_cost.py` run checks against the live pools and
+Supporting read-only tools: `renderer/scripts/usd_census.py` writes `docs/reports/usd_census.md`; `renderer/scripts/uid_census.py` counts semantic
+uids; `renderer/tests/unit/check_pools_host.py`, `check_walkers_host.py`, `check_m1.py`, `check_m2.py`,
+`check_against_core.py`, `conformance_api.py` and `renderer/experiments/spikes/spike_instance_cost.py` run checks against the live pools and
 capture. They change no exported layer.
 
-`renderer/`, `renderer/checks/` and `renderer/dev/` also hold the Kit-facing scripts and launchers, which
+`renderer/`, `renderer/tests/`, `renderer/experiments/` and `renderer/scripts/` also hold the Kit-facing scripts and launchers, which
 consume the export rather than write it:
 
 | Script | Purpose | Inputs | Outputs / effects | CLI or env |
 |---|---|---|---|---|
 | `renderer/load_scene.py` | Kit start-up script: open the stage, set sun/dome/RTX, play the timeline | `scene.usda`, sky EXR | Kit stage and look | `VALDRADA_SCENE`, `VALDRADA_SKY`, `VALDRADA_CMD` |
-| `renderer/dev/semantic_mask.py` | Render the current camera's semantic mask through Replicator | Kit stage, `/Cam` | `<OUT>_rgb.png`, `_mask.png`, `_labels.txt` | constants `CAMERA`, `OUT`, `RES` in the file |
-| `renderer/dev/highlight_roofs.py` | Toggle emissive roof-class highlight | `semantic:Roof:params:semanticData` | session-layer materials under `/Highlight` | run twice to toggle |
-| `renderer/dev/uid_census.py` | Count semantic uids and the streamer ring budget | `scene.usda`, tile manifest | optional JSON, stdout | `--scene out/usd/scene.usda`; `--json None`; `--tile-m 512`; `--near-r 1000`; `--unload-r 1320`; `--margin-tiles 0.7`; `--target-cap 60000`; `--actor-reserve 5000` |
-| `renderer/dev/usd_census.py` | Read-only stage census | `scene.usda` | `docs/reports/usd_census.md`, optional JSON | `--repo`; `--scene`; `--out`; `--json` |
-| `renderer/checks/showcase.py` | Build and run the showcase capture set | core, container/Kit, stage | `out/showcase/` | `--port 2012`; `--container showcase`; `--out out/showcase`; `--width 1280`; `--height 720`; `--fov 70`; `--vehicles 60`; `--walkers 120`; `--warmup 4`; `--between 10`; `--taxi-ticks 40`; `--core-timeout 900`; `--renderer-timeout 3600`; `--load-timeout 300`; `--client-timeout 1800`; `--scene`; `--build-only` |
-| `renderer/checks/check_*.py` (`check_m0/m1/m1_walkers/m2/step0/...`) | Acceptance checks against the real core and/or Kit | core, stage, manifests | PASS/FAIL logs, optional JSON under `out/spikes/` | `--port 2012`; `--ticks`; `--container`; timeouts |
-| `renderer/dev/spikes/s1..s4_*.py` | Measurement harnesses for capture, instancing, pose throughput and skinning | Kit, stage | reports `docs/reports/s1_report.md`..`docs/reports/s4_report.md` | none |
-| `renderer/dev/install.sh` | Install Isaac Sim 4.5 / Kit 106.5 locally | wheel index | `~/omniverse` | `OMNI_DIR`, `OMNI_PYTHON`, `ISAACSIM_VERSION` |
-| `renderer/dev/launch.sh` | Open a stage on the host's X display | stage path or `out/usd/scene.usda` | Kit process | `OMNI_DIR`, `DISPLAY`, `VALDRADA_SKY`, `VALDRADA_CMD` |
+| `renderer/scripts/semantic_mask.py` | Render the current camera's semantic mask through Replicator | Kit stage, `/Cam` | `<OUT>_rgb.png`, `_mask.png`, `_labels.txt` | constants `CAMERA`, `OUT`, `RES` in the file |
+| `renderer/scripts/highlight_roofs.py` | Toggle emissive roof-class highlight | `semantic:Roof:params:semanticData` | session-layer materials under `/Highlight` | run twice to toggle |
+| `renderer/scripts/uid_census.py` | Count semantic uids and the streamer ring budget | `scene.usda`, tile manifest | optional JSON, stdout | `--scene out/usd/scene.usda`; `--json None`; `--tile-m 512`; `--near-r 1000`; `--unload-r 1320`; `--margin-tiles 0.7`; `--target-cap 60000`; `--actor-reserve 5000` |
+| `renderer/scripts/usd_census.py` | Read-only stage census | `scene.usda` | `docs/reports/usd_census.md`, optional JSON | `--repo`; `--scene`; `--out`; `--json` |
+| `renderer/tests/acceptance/showcase.py` | Build and run the showcase capture set | core, container/Kit, stage | `out/showcase/` | `--port 2012`; `--container showcase`; `--out out/showcase`; `--width 1280`; `--height 720`; `--fov 70`; `--vehicles 60`; `--walkers 120`; `--warmup 4`; `--between 10`; `--taxi-ticks 40`; `--core-timeout 900`; `--renderer-timeout 3600`; `--load-timeout 300`; `--client-timeout 1800`; `--scene`; `--build-only` |
+| `renderer/tests/acceptance/check_*.py` (`check_m0/m1/m1_walkers/m2/step0/...`) | Acceptance checks against the real core and/or Kit | core, stage, manifests | PASS/FAIL logs, optional JSON under `out/spikes/` | `--port 2012`; `--ticks`; `--container`; timeouts |
+| `renderer/experiments/spikes/s1..s4_*.py` | Measurement harnesses for capture, instancing, pose throughput and skinning | Kit, stage | reports `docs/reports/s1_report.md`..`docs/reports/s4_report.md` | none |
+| `renderer/scripts/install.sh` | Install Isaac Sim 4.5 / Kit 106.5 locally | wheel index | `~/omniverse` | `OMNI_DIR`, `OMNI_PYTHON`, `ISAACSIM_VERSION` |
+| `renderer/scripts/launch.sh` | Open a stage on the host's X display | stage path or `out/usd/scene.usda` | Kit process | `OMNI_DIR`, `DISPLAY`, `VALDRADA_SKY`, `VALDRADA_CMD` |
 | `renderer/docker/run.sh`, `entrypoint.sh`, `Dockerfile`, `docker-compose.yml` | Containerised Kit | stage path | container | `--build`, `--shell`, stage path |
 
 ## 2. Build order

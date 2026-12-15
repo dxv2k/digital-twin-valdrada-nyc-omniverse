@@ -5,7 +5,7 @@ Read-only census of `out/usd/scene.usda` (the 24-tile block composed by `export/
 ```sh
 cd /tmp
 ~/.local/bin/uv run --no-config --no-project --with usd-core --with numpy python \
-  /media/ubuntu_data/self-project/valdrada/renderer/dev/usd_census.py
+  /media/ubuntu_data/self-project/valdrada/renderer/scripts/usd_census.py
 ```
 
 ## Headline

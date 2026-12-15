@@ -133,9 +133,9 @@ everything GPU-heavy.
 cd /tmp                       # uv fails below /media/ubuntu_data
 # Kit + core in one command (launcher): flock /tmp/valdrada-kit.lock is the one Kit slot; use /usr/bin/flock
 /usr/bin/flock /tmp/valdrada-kit.lock python3 <repo>/renderer/run_omniverse.py --port 2409
-~/.local/bin/uv run --no-config --no-project --with numpy --with pillow python -u <repo>/renderer/checks/conformance_api.py \
+~/.local/bin/uv run --no-config --no-project --with numpy --with pillow python -u <repo>/renderer/tests/acceptance/conformance_api.py \
     --port 2409 --no-renderer-port 2405 --hello-out out/kitgate/hello.json --out out/kitgate/matrix   # a second core on 2405 without a renderer
-~/.local/bin/uv run --no-config --no-project --with numpy --with pillow python -u <repo>/renderer/checks/conformance_sizes.py --port 2409
+~/.local/bin/uv run --no-config --no-project --with numpy --with pillow python -u <repo>/renderer/tests/acceptance/conformance_sizes.py --port 2409
 VALDRADA_TEST_PORT=2409 python -m unittest discover -s <repo>/PythonAPI/tests -v
 <repo>/renderer/run_omniverse.py --stop
 ```

@@ -203,8 +203,8 @@ sessions": a session that is, measures a broken renderer). Use the session to ge
 * `kit_session.py` the host CLI; `test_kit_session.py` its host tests (reload order, layer restore, flag planning, the whole
   reload/refusal/failure/attach flow on a real usd-core stage with a fake build, the health guard and its refusals, the lock,
   the checks' helper; 65 tests):
-  `cd /tmp && uv run --no-config --no-project --with numpy --with usd-core python renderer/checks/test_kit_session.py`
+  `cd /tmp && uv run --no-config --no-project --with numpy --with usd-core python renderer/tests/unit/test_kit_session.py`
 * `valdrada_omni/dev_session.py` the in-Kit side (control channel: `request.json` -> `response.<id>.json`, `status.json`, no port)
-* `renderer/checks/kit_dev.py` the checks' helper
+* `renderer/tests/acceptance/kit_dev.py` the checks' helper
 * `valdrada_omni/kit_host.py` hook block: `--dev-session DIR`; `main()` is split into `configure_rtx`, `open_scene`,
   `build_host`, `connect_core` (the cold start runs them in that order; the session runs the last three again)

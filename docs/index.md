@@ -145,7 +145,7 @@ cameras = {kind: world.spawn_actor(lib.find(f"sensor.camera.{kind}"), pose)
 
 ![An Omniverse frame at street level on W 120th St and Amsterdam Ave](/img/feat/omniverse-renderer-street.jpg)
 
-*A capture from `renderer/checks/showcase.py` (1280 × 720): a street-level camera at a corner of W 120th St & Amsterdam Ave with signals, a box truck, taxis, a pedestrian and the exported facades.*
+*A capture from `renderer/tests/acceptance/showcase.py` (1280 × 720): a street-level camera at a corner of W 120th St & Amsterdam Ave with signals, a box truck, taxis, a pedestrian and the exported facades.*
 
 The renderer is a headless Isaac Sim 4.5 process in a Docker container. It opens an OpenUSD stage of the city and, on each `render.capture`, draws the stage from the camera pose in the message.
 

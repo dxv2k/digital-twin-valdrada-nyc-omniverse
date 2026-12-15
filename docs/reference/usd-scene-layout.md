@@ -116,7 +116,7 @@ which is what lets RTX draw and label them.
 
 ## Prim types
 
-`renderer/dev/usd_census.py` counts 99,008 prims in 18 types on the composed stage (`out/usd/scene.usda`;
+`renderer/scripts/usd_census.py` counts 99,008 prims in 18 types on the composed stage (`out/usd/scene.usda`;
 `docs/reports/usd_census.md`):
 
 | Type | Prims | Type | Prims |

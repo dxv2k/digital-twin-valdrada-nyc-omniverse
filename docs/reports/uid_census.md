@@ -8,7 +8,7 @@ used, and no exported layer was modified.
 ```sh
 cd /tmp
 ~/.local/bin/uv run --no-config --no-project --with usd-core --with numpy python \
-  /media/ubuntu_data/self-project/valdrada/renderer/dev/uid_census.py \
+  /media/ubuntu_data/self-project/valdrada/renderer/scripts/uid_census.py \
   --json /tmp/uid_census.json
 ```
 

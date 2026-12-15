@@ -206,14 +206,14 @@ not** use `instanceable` for props that must be segmented (layout C).
 ```bash
 # 1. layouts, stages, cameras, layer sizes (host, usd-core)                 ~7 s
 ~/.local/bin/uv run --no-config --no-project --with usd-core --with numpy \
-    python renderer/dev/spikes/s2_instancer_segmentation.py build
+    python renderer/experiments/spikes/s2_instancer_segmentation.py build
 
 # 2. one Kit process per layout, sequentially (the driver samples GPU/RSS by phase with nvidia-smi)
-python3 renderer/dev/spikes/s2_instancer_segmentation.py run A B C D     # each 50-170 s wall
+python3 renderer/experiments/spikes/s2_instancer_segmentation.py run A B C D     # each 50-170 s wall
 
 # 3. comparison tables
 ~/.local/bin/uv run --no-config --no-project --with numpy --with pillow \
-    python renderer/dev/spikes/s2_instancer_segmentation.py analyze A B C D
+    python renderer/experiments/spikes/s2_instancer_segmentation.py analyze A B C D
 ```
 
 `run` starts each container as
@@ -263,7 +263,7 @@ Not verified:
 
 ## 10. Files
 
-* `renderer/dev/spikes/s2_instancer_segmentation.py` — build / run / analyze and the Kit-side capture.
+* `renderer/experiments/spikes/s2_instancer_segmentation.py` — build / run / analyze and the Kit-side capture.
 * `out/spikes/s2/` — `src/` snapshot, `layouts/<L>/{trees,furn,roof,city}.usda`, `models/roof.usda`,
   `stage_<L>.usda`, `cameras.usda`, `sizes.json`, `results.json`, `runs/<L>/` (`metrics.json`, `gpu.json`, `kit.log`,
   `<cam>_rgb.png`, `<cam>_seg.npz`, `<cam>_gt.npz`, `<cam>_labels.json`, `<cam>_classes.png`).

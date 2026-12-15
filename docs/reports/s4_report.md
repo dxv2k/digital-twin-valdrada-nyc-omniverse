@@ -37,7 +37,7 @@ Image `valdrada-omniverse:4.5.0` (Isaac Sim 4.5.0, Kit 106.5, usdrt 7.5.1), RTX 
 `--name s4spike --runtime nvidia --ipc host --shm-size 8g`, repo mounted at `/workspace/valdrada`, one Kit process at
 a time. Kit starts with `SimulationApp({"headless": True, "create_new_stage": False, "extra_args":
 ["--/omnihydra/useFastSceneDelegate=true"]})`; AA off (`/rtx/post/aa/op=0`), DLSS execMode 0, `rt_subframes=2`.
-`/app/useFabricSceneDelegate` stays `False` (S3's M1 delegate). Script: `renderer/dev/spikes/s4_walker_skinning.py`;
+`/app/useFabricSceneDelegate` stays `False` (S3's M1 delegate). Script: `renderer/experiments/spikes/s4_walker_skinning.py`;
 raw logs `out/spikes/s4/full_run2.log` (150-walker cost/phase/leak), `out/spikes/s4/lag_fix2.log` (lag variants),
 and the PNGs; the small `s4_results.json` is the last probe's structured output (a later lag-only run overwrote the
 150-walker JSON, whose numbers are transcribed here from its log).

@@ -37,7 +37,7 @@ Reproduce with a short run of the M0 check (it starts its own core and container
 ```bash
 cd /tmp
 uv run --no-config --no-project --with numpy python \
-  "$REPO/renderer/checks/check_m0.py" --ticks 20
+  "$REPO/renderer/tests/acceptance/check_m0.py" --ticks 20
 ```
 
 Every capture fails: go to step 2. Frames arrive but the classes are wrong: go to step 3.
@@ -115,7 +115,7 @@ can be run again safely. Restart Kit afterwards: labels are read when the stage 
 ```bash
 cd /tmp
 uv run --no-config --no-project --with numpy python \
-  "$REPO/renderer/checks/check_m0.py"
+  "$REPO/renderer/tests/acceptance/check_m0.py"
 ```
 
 These checks must pass: `every tick delivered rgb, semantic and depth frames`, `semantic contains building`, `road` and

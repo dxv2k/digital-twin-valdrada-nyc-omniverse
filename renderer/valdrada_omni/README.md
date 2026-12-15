@@ -17,7 +17,7 @@ Python 3.10, numpy and the standard library only. `renderer/valdrada_omni/` cont
 | `client.py` | `RendererClient`: sends `render.hello`, answers `render.load` with `render.loaded` (echoing `seq`, pending from `on_load`, 0 by default), decodes `render.state` into the table and calls `on_state`, answers `render.capture` from `on_capture` with `render.result`; `SolidCapture` is the stub handler that returns synthetic planes. |
 | `__main__.py` | `python -m valdrada_omni --host 127.0.0.1 --port 2000` runs the client with the stub handler. |
 
-The checks of this package are not modules: `renderer/checks/check_against_core.py` starts the real headless core, attaches this client, drives a taxi + RGB camera through the Python API and asserts hello, load, state and capture end to end; `renderer/checks/check_unsupported_outputs.py` checks the documented `needs_renderer` failure for an output the renderer does not serve. The full list is `renderer/README.md`.
+The checks of this package are not modules: `renderer/tests/unit/check_against_core.py` starts the real headless core, attaches this client, drives a taxi + RGB camera through the Python API and asserts hello, load, state and capture end to end; `renderer/tests/unit/check_unsupported_outputs.py` checks the documented `needs_renderer` failure for an output the renderer does not serve. The full list is `renderer/README.md`.
 
 `handlers` may be a dict or an object with any of `on_hello`, `on_load`, `on_state`, `on_capture`, `on_error`.
 
@@ -32,7 +32,7 @@ Against the real core (needs `node` and the repo's node_modules; `uv` supplies n
 
 ```sh
 cd renderer
-uv run --no-config --no-project --with numpy python checks/check_against_core.py
+uv run --no-config --no-project --with numpy python tests/unit/check_against_core.py
 ```
 
 The check starts `node core/serve.mjs --port 2012 --start-lat 40.80955 --start-lon -73.95905 --seed 1

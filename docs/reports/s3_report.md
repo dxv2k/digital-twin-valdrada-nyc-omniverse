@@ -32,7 +32,7 @@ unverified.
 
 Image `valdrada-omniverse:4.5.0` (Isaac Sim 4.5.0, Kit 106.5, usdrt 7.5.1, `omni.replicator.core` 1.11.35), RTX 3090
 24 GB, AMD Ryzen 5 2600 (6C/12T), 62 GB RAM. The machine was otherwise idle (no other Kit container; the run had an
-exclusive GPU window). Script: `renderer/dev/spikes/s3_pose_throughput.py`; raw log
+exclusive GPU window). Script: `renderer/experiments/spikes/s3_pose_throughput.py`; raw log
 `out/spikes/s3/full_run.log`; structured results were **not** written (the crash happened before the final JSON).
 
 ```
@@ -40,7 +40,7 @@ docker run --rm --name s3full --runtime nvidia --ipc host --shm-size 8g \
   -e NVIDIA_DRIVER_CAPABILITIES=all -e OMNI_KIT_ACCEPT_EULA=YES -e OMNI_KIT_ALLOW_ROOT=1 \
   -v "$PWD":/workspace/valdrada -v valdrada-omniverse_omni-cache:/opt/ov \
   --entrypoint /usr/local/bin/entrypoint.sh valdrada-omniverse:4.5.0 \
-  /opt/isaac/bin/python /workspace/valdrada/renderer/dev/spikes/s3_pose_throughput.py \
+  /opt/isaac/bin/python /workspace/valdrada/renderer/experiments/spikes/s3_pose_throughput.py \
   --out /workspace/valdrada/out/spikes/s3/full > out/spikes/s3/full_run.log 2>&1
 ```
 

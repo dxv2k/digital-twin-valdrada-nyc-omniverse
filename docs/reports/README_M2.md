@@ -216,7 +216,7 @@ Amsterdam Ave with three vehicles and three walkers in front of it (spread so no
 ```sh
 cd /tmp
 ~/.local/bin/uv run --no-config --no-project --with numpy python \
-  /media/ubuntu_data/self-project/valdrada/renderer/checks/check_m2.py --port 2080
+  /media/ubuntu_data/self-project/valdrada/renderer/tests/acceptance/check_m2.py --port 2080
 ```
 
 The measured numbers of the final run are reported with the ticket, not baked into this file.
@@ -382,7 +382,7 @@ enough for correctness, the union is what keeps it fast. Final run: 0 stale repa
 ```sh
 cd /tmp
 PYTHONPATH=<repo>/PythonAPI ~/.local/bin/uv run --no-config --no-project --with numpy --with pillow python -u \
-  <repo>/renderer/checks/check_pose_change.py --port 2090
+  <repo>/renderer/tests/acceptance/check_pose_change.py --port 2090
 ```
 
 `check_cull_union_host.py` (host only, `--with usd-core`) covers `CullHistory`, including more than 8 cameras per frame.

@@ -65,7 +65,7 @@ If the log shows `Failed to initialize rtx::psodb::Context`, Kit's cache path is
 | Setup | Fix |
 |---|---|
 | Container | `docker/entrypoint.sh` writes `/opt/ov/config/omniverse.toml` and exports `OMNI_CONFIG_PATH=/opt/ov/config`; mount the volume `valdrada-omniverse_omni-cache` at `/opt/ov` |
-| Host install | `renderer/dev/install.sh` wrote `$OMNI_DIR/omniverse-config/omniverse.toml` and `renderer/dev/launch.sh` points `OMNI_CONFIG_PATH` at it; rerun `install.sh` if that directory is gone |
+| Host install | `renderer/scripts/install.sh` wrote `$OMNI_DIR/omniverse-config/omniverse.toml` and `renderer/scripts/launch.sh` points `OMNI_CONFIG_PATH` at it; rerun `install.sh` if that directory is gone |
 
 ## The renderer container exits instead of connecting
 

@@ -23,7 +23,7 @@ flowchart LR
 
 ![A live Omniverse frame at street level](/img/feat/omniverse-renderer-street.jpg)
 
-*A capture from `renderer/checks/showcase.py` (2026-12-05, 1280 × 720): a street-level camera at a corner of W 120th St &
+*A capture from `renderer/tests/acceptance/showcase.py` (2026-12-05, 1280 × 720): a street-level camera at a corner of W 120th St &
 Amsterdam Ave with signals, a box truck, taxis, a pedestrian and the exported facades.*
 
 ![The semantic plane of the same view](/img/feat/omniverse-renderer-semantic.png)
@@ -251,19 +251,19 @@ camera's x and z. A fresh teleport took 17 to 45 s for `world.wait_until_loaded(
 
 ## The GUI viewing path
 
-`renderer/docker/run.sh` (container) or `renderer/dev/launch.sh` (host) opens the same stage in a Kit window with
+`renderer/docker/run.sh` (container) or `renderer/scripts/launch.sh` (host) opens the same stage in a Kit window with
 `load_scene.py`'s look: sun, a sky dome with a Poly Haven EXR, ACES, ambient occlusion, cameras `/Cam` (aerial) and `/Cam2`
 (street). The timeline plays the recorded 60 s take. It does not attach to the core, so no API frame comes from it. A
 command channel runs the Python in `cmd.py` inside the running Kit each time the file changes.
 
 ```bash
 bash renderer/docker/run.sh     # container, desktop session
-bash renderer/dev/launch.sh         # host install
+bash renderer/scripts/launch.sh         # host install
 
 # command channel: orange roofs, cyan equipment; run again to toggle off
-cp renderer/dev/highlight_roofs.py /tmp/valdrada-kit/cmd.py
+cp renderer/scripts/highlight_roofs.py /tmp/valdrada-kit/cmd.py
 # drone demo: quadcopter, chase camera, tracked aerial camera
-cp renderer/dev/load_drone.py /tmp/valdrada-kit/cmd.py
+cp renderer/scripts/load_drone.py /tmp/valdrada-kit/cmd.py
 ```
 
 ![Rooftop classes highlighted in the GUI session](/img/feat/omniverse-renderer-roof-highlight.jpg)

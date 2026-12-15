@@ -29,7 +29,7 @@ and returns the pixels. Without a renderer the map, building queries, spawning, 
 
 ![Four panels from one camera: RGB, semantic classes, tinted overlay, grayscale depth](/img/exB/ground-truth-planes.jpg)
 
-*Omniverse showcase run 2026-12-05 (`renderer/checks/showcase.py`, view 4), 1280 x 720: RGB, semantic class colours, the
+*Omniverse showcase run 2026-12-05 (`renderer/tests/acceptance/showcase.py`, view 4), 1280 x 720: RGB, semantic class colours, the
 semantic tint over RGB, and depth in metres. The four planes come from one camera at one tick.*
 
 ## What a label is made of

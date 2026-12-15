@@ -81,9 +81,9 @@ The table lists each module's purpose and its entry points. The classes of the m
 | `stream.py` | pure Python: which 512 m near tiles and 2,048 m far cells the renderer holds for a set of cameras; the ring, caps, throttle, near/far swap and night variant rules | `TileStream(catalog, adapter, config=None, *, log=None)`, `TileCatalog.from_export(root)`, `StreamConfig`, `cameras_of(load)`, the ring and cap constants (`TILE`, `CELL`, `NEAR_R`, `MAX_TILES`, `MAX_FAR`, `UID_BUDGET`, ...) |
 | `stream_usd.py` | the USD half of the stream: toggles the master stage's payload prims (`/World/Tiles/T<tx>_n<tz>`, `/World/Far/F<fx>_n<fz>`) with `Usd.Stage.LoadAndUnload`, the far cells' visibility and the per-tile session-layer edits | `StageTiles(stage, *, log=print, ground=True, far_cells_file=None)` with `apply(toggles)` |
 | `dev_session.py` | the persistent dev renderer's in-Kit half: reload the package, re-attach to another core | used through `kit_host.py --dev-session` and `renderer/kit_session.py` |
-| `kit_parity_host.py` | the Kit renderer of `renderer/checks/check_actors_parity.py`: `kit_host.py` with the parity check's controlled inputs. It stays in the package because `kit_session.py --host-module` loads a host module by its package name | started by that check |
+| `kit_parity_host.py` | the Kit renderer of `renderer/tests/acceptance/check_actors_parity.py`: `kit_host.py` with the parity check's controlled inputs. It stays in the package because `kit_session.py --host-module` loads a host module by its package name | started by that check |
 
-The acceptance checks, `kit_dev.py` (what every check honours to use the dev session instead of starting a container), the tests, `showcase.py` and the tutorials are not package modules: they are in `renderer/checks/` and `PythonAPI/examples/tutorials/`.
+The acceptance checks, `kit_dev.py` (what every check honours to use the dev session instead of starting a container), the tests, `showcase.py` and the tutorials are not package modules: they are in `renderer/tests/` and `PythonAPI/examples/tutorials/`.
 
 ### `Link`
 
@@ -185,8 +185,8 @@ Keys are `veh:<kind>:api<id>` and `ped:api<id>` for API actors, `veh:<kind>:<id>
 | `python PythonAPI/examples/tutorials/tutorial_first_frame.py [--port 2000]` | tutorial 1: moves the spectator over W 120th St and Amsterdam Ave, spawns one rgb camera, writes `rgb.png` |
 | `python PythonAPI/examples/tutorials/tutorial_labels_depth.py` | tutorial 2: rgb, semantic and depth from one pose, and a pixel count of road and building |
 | `python PythonAPI/examples/tutorials/tutorial_drive_record.py` | tutorial 3: a taxi on autopilot, a chase camera, 20 rgb and semantic frames on disk |
-| `python renderer/checks/showcase_client.py --host --port --out --width --height --fov --vehicles --walkers --warmup --between --taxi-ticks --load-timeout --api-walkers` | six views through the Python API; ordinary user script, no Kit |
-| `python renderer/checks/showcase.py --port --container --out --width --height --fov --vehicles --walkers --warmup --between --taxi-ticks --core-timeout --renderer-timeout --load-timeout --client-timeout --scene --build-only` | the full showcase: core, Kit container, client, HTML report |
+| `python renderer/tests/acceptance/showcase_client.py --host --port --out --width --height --fov --vehicles --walkers --warmup --between --taxi-ticks --load-timeout --api-walkers` | six views through the Python API; ordinary user script, no Kit |
+| `python renderer/tests/acceptance/showcase.py --port --container --out --width --height --fov --vehicles --walkers --warmup --between --taxi-ticks --core-timeout --renderer-timeout --load-timeout --client-timeout --scene --build-only` | the full showcase: core, Kit container, client, HTML report |
 
 `__main__.py` defaults: host `127.0.0.1`, port `2000`, tier `high`, all five outputs, a stat line every 10 s. `showcase.py` defaults: port 2012, container `showcase`, out `out/showcase`, 1280×720, fov 70, 60 vehicles, 120 walkers, 4 warm-up ticks, 10 ticks between views, 40 taxi ticks.
 
@@ -243,7 +243,7 @@ Keys are `veh:<kind>:api<id>` and `ped:api<id>` for API actors, `veh:<kind>:<id>
 
 ## Checks
 
-The scripts are in `renderer/checks/`.
+The scripts are in `renderer/tests/acceptance/` (the Kit checks) and `renderer/tests/unit/` (the checks that need no Kit).
 
 | Script | What it does | Default port |
 |---|---|---|
@@ -279,12 +279,12 @@ The `check_m*` and parity scripts start and stop the core and the renderer conta
 
 | Script | Report | Question |
 |---|---|---|
-| `renderer/dev/spikes/s1_capture_loop.py` | `docs/reports/s1_report.md` | synchronous Replicator capture loop: timing by `rt_subframes` and AA, frame identity, re-projection error, second render product, memory |
-| `renderer/dev/spikes/s2_instancer_segmentation.py` | `docs/reports/s2_report.md` | semantic and instance segmentation of point-instanced props, five authoring layouts |
-| `renderer/dev/spikes/s3_pose_throughput.py` | `docs/reports/s3_report.md` | per-tick pose write throughput, same-frame visibility, leak, crash isolation |
-| `renderer/dev/spikes/s4_walker_skinning.py` | `docs/reports/s4_report.md` | live UsdSkel/Fabric joint writes, same-frame pose, leak |
-| `renderer/dev/spikes/stream_probes.py` | none (`run_stream_probes.sh` runs it behind the Kit lock) | the eight Kit probes of the whole-city tile stream, PASS or FAIL each |
-| `renderer/dev/spikes/compare_stream_static.py` | none (`capture` then `diff`) | the same camera through the streamed whole-city stage and the static 24-tile stage, over the Python API |
+| `renderer/experiments/spikes/s1_capture_loop.py` | `docs/reports/s1_report.md` | synchronous Replicator capture loop: timing by `rt_subframes` and AA, frame identity, re-projection error, second render product, memory |
+| `renderer/experiments/spikes/s2_instancer_segmentation.py` | `docs/reports/s2_report.md` | semantic and instance segmentation of point-instanced props, five authoring layouts |
+| `renderer/experiments/spikes/s3_pose_throughput.py` | `docs/reports/s3_report.md` | per-tick pose write throughput, same-frame visibility, leak, crash isolation |
+| `renderer/experiments/spikes/s4_walker_skinning.py` | `docs/reports/s4_report.md` | live UsdSkel/Fabric joint writes, same-frame pose, leak |
+| `renderer/experiments/spikes/stream_probes.py` | none (`run_stream_probes.sh` runs it behind the Kit lock) | the eight Kit probes of the whole-city tile stream, PASS or FAIL each |
+| `renderer/experiments/spikes/compare_stream_static.py` | none (`capture` then `diff`) | the same camera through the streamed whole-city stage and the static 24-tile stage, over the Python API |
 
 The spikes are self-contained scripts that start their own Kit container. The measurements are tabulated in [Measurements](/reference/measurements).
 
@@ -300,8 +300,10 @@ The map of the folder is `renderer/README.md`. What a user or the running render
 | `renderer/semantic_classes.json` | the 37-class table, read by the core, `capture.py` and `walker_pool.py` |
 | `renderer/docker/` | the `valdrada-omniverse:4.5.0` image and compose services (`renderer`, viewing service) |
 | `renderer/valdrada_omni/` | the renderer package above |
-| `renderer/checks/` | the acceptance checks and host checks, `kit_dev.py`, `showcase.py`, `conformance_*.py` and the tests of `run_omniverse.py` and `kit_session.py` (`test_run_omniverse.py`, `test_kit_session.py`: no Docker, no Kit, no GPU) |
-| `renderer/dev/` | one-off tools: `install.sh` and `launch.sh` (host install and GUI launch), `load_drone.py`, `highlight_roofs.py`, `semantic_mask.py` (live command channel scripts), `uid_census.py` and `usd_census.py` (read-only stage censuses, reports in `docs/reports/`), `spikes/` and `probes/` |
+| `renderer/tests/unit/` | the tests that run in seconds with no Docker, no Kit and no GPU: `test_run_omniverse.py`, `test_kit_session.py`, the `check_*_host.py` checks and the checks against the real core with a stub renderer |
+| `renderer/tests/acceptance/` | the checks that start Kit or need a live renderer: `check_m0.py` .. `check_m3.py` and the other Kit checks, `kit_dev.py`, `showcase.py`, `conformance_*.py` |
+| `renderer/scripts/` | scene inspection and host tools: `install.sh` and `launch.sh` (host install and GUI launch), `load_drone.py`, `highlight_roofs.py`, `semantic_mask.py` (live command channel scripts), `uid_census.py` and `usd_census.py` (read-only stage censuses, reports in `docs/reports/`) |
+| `renderer/experiments/` | measurement spikes (`spikes/`) and the M3 light probes (`probes/`) |
 | `docs/reports/` | the milestone, spike and census reports the pages cite |
 | `export/sky_presets.py` | host builder for the four clamped dome EXRs and their azimuth sidecars |
 | `export/night_windows.py` | host builder for the window mask atlases, the night overlay, lamp manifests and beam sizing |

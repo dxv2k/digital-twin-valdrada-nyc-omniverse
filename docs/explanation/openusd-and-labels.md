@@ -51,7 +51,7 @@ Units are metres, y up, x east, z south (`metersPerUnit = 1`, `upAxis = "Y"`). N
 
 ![The layer graph measured by usd_census.py](/diagrams/usd-stage-layers.svg)
 
-*Sizes in bytes on disk, from `renderer/dev/usd_census.py`.*
+*Sizes in bytes on disk, from `renderer/scripts/usd_census.py`.*
 
 | Prim group | Prims | What is in it |
 |---|---:|---|
