@@ -52,7 +52,13 @@ async def setup_look():
     cam.GetClippingRangeAttr().Set(Gf.Vec2f(0.5, 30000))
     cam.GetFocalLengthAttr().Set(20)
     cam.AddTransformOp().Set(Gf.Matrix4d().SetLookAt(Gf.Vec3d(1075, 38, -2650), Gf.Vec3d(1080, 22, -3300), Gf.Vec3d(0, 1, 0)).GetInverse())
+    cs.set("/rtx/wireframe/enabled", False)
     cs.set("/rtx/post/tonemap/op", 6)  # ACES
+    cs.set("/rtx-transient/post/aa/limitedOps", False)
+    cs.set("/rtx/post/dlss/execMode", 0)
+    cs.set("/rtx/post/aa/op", 2)  # FXAA (DLSS/DLAA op 3/4 causes severe noise/speckle on dual-GPU activeGpu=1)
+    cs.set("/rtx/post/motionBlur/enabled", False)
+    cs.set("/app/viewport/defaults/fillViewport", True)
     cs.set("/rtx/ambientOcclusion/enabled", True)
     cs.set("/rtx/ambientOcclusion/rayLength", 150.0)
     cs.set("/rtx/fog/enabled", False)
@@ -67,6 +73,8 @@ async def main():
     await setup_look()
     vp = get_active_viewport()
     if vp:
+        if hasattr(vp, "fill_frame"):
+            vp.fill_frame = True
         vp.camera_path = "/Cam"
     tl = omni.timeline.get_timeline_interface()
     tl.set_looping(True)
