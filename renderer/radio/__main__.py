@@ -2,6 +2,9 @@
 
     cd renderer && python -m radio --host 127.0.0.1 --port 2000
 
+With `--save-captures DIR --save-frames all` (or frame numbers) it also writes each of those captures as a JSON file for
+`python -m radio.visualize room --capture`.
+
 The messages are dispatched on the main thread (RendererClient.pump), the thread that builds the Sionna scene, so every
 Dr.Jit and OptiX call stays on one thread.
 """
@@ -44,6 +47,15 @@ def _xyz(text: str) -> tuple[float, float, float]:
     return float(parts[0]), float(parts[1]), float(parts[2])
 
 
+def _frames(text: str) -> str | frozenset[int]:
+    if text == "all":
+        return text
+    try:
+        return frozenset(int(f) for f in text.split(","))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected frame numbers F1,F2,... or all, got {text!r}") from None
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m radio", description="Sionna RT radio renderer (UWB radar CIR)")
     ap.add_argument("--host", default=os.environ.get("VALDADA_CORE_HOST", "127.0.0.1"))
@@ -51,11 +63,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--origin", type=_xyz, default=(0.0, 0.0, 0.0),
                     help="the test room's floor centre in the API world frame, x,y,z metres (default 0,0,0)")
     ap.add_argument("--every", type=float, default=10.0, help="seconds between stat lines (0: none)")
+    ap.add_argument("--save-captures", type=Path, metavar="DIR",
+                    help="write the captures of --save-frames to DIR, one capture_<frame>_<sensor>.json each")
+    ap.add_argument("--save-frames", type=_frames, metavar="F1,F2,...|all", help="the frames --save-captures writes")
     args = ap.parse_args(argv)
+    if (args.save_captures is None) != (args.save_frames is None):
+        ap.error("--save-captures and --save-frames go together")
 
     from radio.channel import RadarChannel, chest_point, gpu_memory_mb      # loads Sionna
 
-    handlers = SionnaRadio(RadarChannel(origin=args.origin), chest_point=chest_point)
+    handlers = SionnaRadio(RadarChannel(origin=args.origin), chest_point=chest_point, save_dir=args.save_captures,
+                           save_frames=None if args.save_frames == "all" else args.save_frames)
     client = RendererClient(args.host, args.port, handlers=handlers, outputs=["cir"], renderer="sionna",
                             version=f"{VERSION} sionna-rt {metadata.version('sionna-rt')}")
 

@@ -18,6 +18,8 @@ To pick a GPU on the host by its `nvidia-smi` index, set `CUDA_DEVICE_ORDER=PCI_
 
 Flags: `--origin x,y,z` (floor centre of the room, API world frame, default `0,0,0`), `--every 10` (seconds between
 stat lines, 0 for none). `--host` and `--port` default to `VALDADA_CORE_HOST` and `VALDADA_CORE_PORT`.
+`--save-captures DIR --save-frames F1,F2,...|all` writes those captures as `capture_<frame>_<sensor>.json` files, which
+[`python -m radio.visualize room --capture`](../../docs/how-to/render-rays-and-radio-maps.md) draws.
 
 The stat line ends with the renderer's GPU memory. In a container the driver lists host process ids, so it is reported
 only when one compute process is on the visible GPUs, and as `unmeasured` otherwise.

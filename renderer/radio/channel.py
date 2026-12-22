@@ -95,7 +95,7 @@ class RadarChannel:
         # Sionna computes in float32: at city coordinates (kilometres) that is coarser than a heartbeat. The scene is
         # therefore built around (0, 0, 0) and `origin` is taken off in float64.
         self.origin = np.asarray(origin, dtype=np.float64)
-        self._scene = self._build_room()
+        self._scene = self._build_room()            # around (0, 0, 0): a world position minus `origin`
         self._tx = rt.Transmitter(name="tx", position=mi.Point3f(0, 0, 1))
         self._rx = rt.Receiver(name="rx", position=mi.Point3f(0, 0, 1))
         self._scene.add([self._tx, self._rx])
@@ -109,8 +109,28 @@ class RadarChannel:
         """`position` (x, y, z) and `rotation_deg` {pitch, yaw, roll} pose the radar; `radar` is the `render.capture` block;
         `targets` are `{"position": (x, y, z), "rcs": m2}`. Returns `(h, meta, timing)`: complex64 `[rx_ant, tx_ant,
         taps]`, the `cir` block of `render.result`, and `{"solve_ms", "taps_ms"}`."""
-        dr, mi = self._dr, self._mi
         t0 = time.perf_counter()
+        paths = self.trace(position, rotation_deg, radar, targets)
+        t1 = time.perf_counter()
+
+        taps = int(radar["taps"])
+        h = paths.taps(bandwidth=float(radar["bandwidth"]), l_min=0, l_max=taps - 1, normalize_delays=False, out_type="numpy")
+        h = np.ascontiguousarray(h[0, :, 0, :, 0, :], dtype=np.complex64)
+        t2 = time.perf_counter()
+
+        meta = {"tau0": 0.0, "fc": float(radar["frequency"]), "bw": float(radar["bandwidth"]),
+                "rx_ant": h.shape[0], "tx_ant": h.shape[1], "taps": taps}
+        return h, meta, {"solve_ms": (t1 - t0) * 1e3, "taps_ms": (t2 - t1) * 1e3}
+
+    @property
+    def scene(self):
+        """The Sionna scene as the last `trace` left it: the room centred on (0, 0, 0), i.e. without `origin`, the devices
+        `tx` and `rx`, and the targets. `radio.visualize` draws it."""
+        return self._scene
+
+    def trace(self, position, rotation_deg: dict, radar: dict, targets: list):
+        """The evaluated `sionna.rt.Paths` that `compute` samples; the arguments are those of `compute`."""
+        dr, mi = self._dr, self._mi
         if radar != self._radar:
             self._configure(radar)
         pose = mi.Point3f(*self._local(position))
@@ -128,16 +148,7 @@ class RadarChannel:
             paths = paths.concat(echoes)
         dr.eval(paths.a, paths.tau)
         dr.sync_thread()
-        t1 = time.perf_counter()
-
-        taps = int(radar["taps"])
-        h = paths.taps(bandwidth=float(radar["bandwidth"]), l_min=0, l_max=taps - 1, normalize_delays=False, out_type="numpy")
-        h = np.ascontiguousarray(h[0, :, 0, :, 0, :], dtype=np.complex64)
-        t2 = time.perf_counter()
-
-        meta = {"tau0": 0.0, "fc": float(radar["frequency"]), "bw": float(radar["bandwidth"]),
-                "rx_ant": h.shape[0], "tx_ant": h.shape[1], "taps": taps}
-        return h, meta, {"solve_ms": (t1 - t0) * 1e3, "taps_ms": (t2 - t1) * 1e3}
+        return paths
 
     def _local(self, position) -> list:
         return (np.asarray(position, dtype=np.float64) - self.origin).tolist()
