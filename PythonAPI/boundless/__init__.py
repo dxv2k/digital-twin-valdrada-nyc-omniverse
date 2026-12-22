@@ -19,6 +19,6 @@ from spatialtwin import __all__ as _all, __version__, SpatialTwinError, Valdrada
 from spatialtwin import BoundlessError  # noqa: E402,F401
 __all__ = list(_all)
 
-for _m in ("actors", "client", "geometry", "png", "sensor_data", "transport", "util", "world",):
+for _m in ("actors", "client", "geometry", "png", "radar", "sensor_data", "transport", "util", "world",):
     _sys.modules[__name__ + "." + _m] = _importlib.import_module("spatialtwin." + _m)
     globals()[_m] = _sys.modules[__name__ + "." + _m]

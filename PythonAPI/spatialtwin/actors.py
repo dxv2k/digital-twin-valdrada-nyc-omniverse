@@ -148,7 +148,7 @@ class WalkerAIController(Actor):
 
 
 class Sensor(Actor):
-    """A camera. listen(callback) streams its data: the callback runs on the client's network thread, once per
+    """A camera or radar. listen(callback) streams its data: the callback runs on the client's network thread, once per
     world.tick() (synchronous mode) and before that tick() returns."""
 
     def __init__(self, world, desc: dict):
