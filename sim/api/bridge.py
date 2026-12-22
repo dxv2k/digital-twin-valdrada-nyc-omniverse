@@ -43,7 +43,96 @@ SENSORS: dict[str, dict[str, list[str]]] = {
     "sensor.camera.instance_segmentation": {"outputs": ["instance", "labels"]},
     "sensor.camera.depth": {"outputs": ["depth"]},
     "sensor.camera.bounding_boxes": {"outputs": ["labels"]},
+    "sensor.radar.uwb": {"outputs": ["cir"]},
 }
+
+# Blueprint attribute defaults: UWB radar (802.15.4z channel 9) and the static patient it observes.
+RADAR_DEFAULTS: dict[str, Any] = {
+    "frequency": 7.9872e9,
+    "bandwidth": 499.2e6,
+    "tx_rows": 1,
+    "tx_cols": 1,
+    "rx_rows": 1,
+    "rx_cols": 2,
+    "spacing": 0.5,
+    "pattern": "iso",
+    "taps": 64,
+    "max_depth": 3,
+    "sensor_tick": 0.0,
+    "role_name": "",
+}
+RADAR_PATTERNS = ("iso", "dipole", "hw_dipole", "tr38901")
+PATIENT_DEFAULTS: dict[str, float] = {
+    "breath_hz": 0.25,
+    "breath_mm": 4.0,
+    "heart_hz": 1.2,
+    "heart_mm": 0.3,
+    "rcs": 0.1,
+}
+
+
+def _is_radar(type_id: str) -> bool:
+    return type_id.startswith("sensor.radar.")
+
+
+def _radar_attributes(attrs: dict[str, Any]) -> dict[str, Any]:
+    def positive(name: str) -> float:
+        v = _num(attrs.get(name), RADAR_DEFAULTS[name])
+        _need(v > 0.0, "bad_attribute", f"{name} must be greater than 0, got {v}")
+        return v
+
+    def count(name: str, lo: int, hi: int) -> int:
+        return int(_clamp(_num(attrs.get(name), RADAR_DEFAULTS[name]), lo, hi))
+
+    pattern = attrs.get("pattern") or RADAR_DEFAULTS["pattern"]
+    _need(pattern in RADAR_PATTERNS, "bad_attribute", f"pattern is one of {', '.join(RADAR_PATTERNS)}, got {pattern!r}")
+    return {
+        "frequency": positive("frequency"),
+        "bandwidth": positive("bandwidth"),
+        "tx_rows": count("tx_rows", 1, 8),
+        "tx_cols": count("tx_cols", 1, 8),
+        "rx_rows": count("rx_rows", 1, 8),
+        "rx_cols": count("rx_cols", 1, 8),
+        "spacing": positive("spacing"),
+        "pattern": pattern,
+        "taps": count("taps", 1, 512),
+        "max_depth": count("max_depth", 0, 8),
+        "sensor_tick": _num(attrs.get("sensor_tick"), 0.0),
+        "role_name": attrs.get("role_name") or "",
+    }
+
+
+def _patient_attributes(attrs: dict[str, Any]) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for name, default in PATIENT_DEFAULTS.items():
+        raw = attrs.get(name)
+        v = default if raw is None else _num(raw, math.nan)
+        _need(math.isfinite(v), "bad_attribute", f"{name} must be a finite number, got {raw!r}")
+        if name in ("breath_mm", "heart_mm"):
+            _need(v >= 0.0, "bad_attribute", f"{name} must not be negative, got {v}")
+        else:
+            _need(v > 0.0, "bad_attribute", f"{name} must be greater than 0, got {v}")
+        out[name] = v
+    return out
+
+
+def _radar_block(attrs: dict[str, Any]) -> dict[str, Any]:
+    """The `radar` block of a render.capture."""
+    return {
+        "frequency": attrs["frequency"],
+        "bandwidth": attrs["bandwidth"],
+        "tx": [attrs["tx_rows"], attrs["tx_cols"]],
+        "rx": [attrs["rx_rows"], attrs["rx_cols"]],
+        "spacing": attrs["spacing"],
+        "pattern": attrs["pattern"],
+        "taps": attrs["taps"],
+        "max_depth": attrs["max_depth"],
+    }
+
+
+def _chest_displacement_mm(attrs: dict[str, Any], t: float) -> float:
+    return (attrs["breath_mm"] * math.sin(2.0 * math.pi * attrs["breath_hz"] * t)
+            + attrs["heart_mm"] * math.sin(2.0 * math.pi * attrs["heart_hz"] * t))
 
 
 def _to_three(l: dict[str, Any]) -> Vec3:
@@ -201,8 +290,11 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
 
     def blueprints() -> list[dict[str, Any]]:
         W_px, H_px = draw_size()
-        cams = []
+        sensors = []
         for sid in SENSORS.keys():
+            if _is_radar(sid):
+                sensors.append({"id": sid, "tags": ["sensor", "radar"], "attributes": dict(RADAR_DEFAULTS)})
+                continue
             attrs: dict[str, Any] = {
                 "image_size_x": W_px,
                 "image_size_y": H_px,
@@ -218,7 +310,7 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
                     "render_mode": "raster",
                     "samples_per_pixel": 64,
                 })
-            cams.append({"id": sid, "tags": ["sensor", "camera"], "attributes": attrs})
+            sensors.append({"id": sid, "tags": ["sensor", "camera"], "attributes": attrs})
 
         out: list[dict[str, Any]] = []
         for k in vehicle_kinds:
@@ -260,7 +352,8 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
             "tags": ["controller", "walker"],
             "attributes": {"max_speed": 1.4},
         })
-        out.extend(cams)
+        out.extend(sensors)
+        out.append({"id": "static.patient", "tags": ["static", "patient"], "attributes": dict(PATIENT_DEFAULTS)})
         return out
 
     def ground_at(x3: float, z3: float, fallback: float | None) -> float | None:
@@ -376,6 +469,9 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
             return {"location": _from_three(v), "rotation": {"pitch": 0.0, "yaw": round(_wrap180(yaw), 3), "roll": 0.0}}
         if k == "sensor":
             return sensor_world(a)
+        if k == "static":
+            T = a["transform"]
+            return {"location": dict(T["location"]), "rotation": dict(T["rotation"])}
         if k == "controller":
             par = actors.get(a["parent"])
             if par is not None:
@@ -642,7 +738,7 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
         _need(bp_id in SENSORS, "unknown_blueprint", f"unknown sensor blueprint {bp_id}")
         if parent:
             actor_of(parent)
-        W_px, H_px = draw_size()
+        attributes = _radar_attributes(attrs) if _is_radar(bp_id) else camera_attributes(bp_id, attrs)
         aid = next_id
         next_id += 1
         a: dict[str, Any] = {
@@ -652,29 +748,83 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
             "parent": parent or 0,
             "rel": T,
             "listening": False,
-            "attributes": {
-                "image_size_x": int(_num(attrs.get("image_size_x"), W_px)),
-                "image_size_y": int(_num(attrs.get("image_size_y"), H_px)),
-                "fov": _num(attrs.get("fov"), 90.0),
-                "sensor_tick": _num(attrs.get("sensor_tick"), 0.0),
-                "amodal": int(_num(attrs.get("amodal"), 0.0)),
-                "min_pixels": int(_num(attrs.get("min_pixels"), 30.0)),
-                "role_name": attrs.get("role_name") or "",
-            },
+            "attributes": attributes,
             "outputs": SENSORS[bp_id]["outputs"],
             "lastT": -1e9,
             "lastErrorT": None,
             "owner": 0,
         }
-        if bp_id == "sensor.camera.rgb":
-            a["attributes"]["image_size_x"] = W_px
-            a["attributes"]["image_size_y"] = H_px
-            a["attributes"]["exposure_mode"] = "manual" if attrs.get("exposure_mode") == "manual" else "auto"
-            a["attributes"]["exposure_compensation"] = _num(attrs.get("exposure_compensation"), 0.0)
-            a["attributes"]["render_mode"] = "pathtrace" if attrs.get("render_mode") == "pathtrace" else "raster"
-            a["attributes"]["samples_per_pixel"] = max(1, min(4096, int(_num(attrs.get("samples_per_pixel"), 64.0))))
         actors[aid] = a
         return a
+
+    def camera_attributes(bp_id: str, attrs: dict[str, Any]) -> dict[str, Any]:
+        W_px, H_px = draw_size()
+        out: dict[str, Any] = {
+            "image_size_x": int(_num(attrs.get("image_size_x"), W_px)),
+            "image_size_y": int(_num(attrs.get("image_size_y"), H_px)),
+            "fov": _num(attrs.get("fov"), 90.0),
+            "sensor_tick": _num(attrs.get("sensor_tick"), 0.0),
+            "amodal": int(_num(attrs.get("amodal"), 0.0)),
+            "min_pixels": int(_num(attrs.get("min_pixels"), 30.0)),
+            "role_name": attrs.get("role_name") or "",
+        }
+        if bp_id == "sensor.camera.rgb":
+            out["image_size_x"] = W_px
+            out["image_size_y"] = H_px
+            out["exposure_mode"] = "manual" if attrs.get("exposure_mode") == "manual" else "auto"
+            out["exposure_compensation"] = _num(attrs.get("exposure_compensation"), 0.0)
+            out["render_mode"] = "pathtrace" if attrs.get("render_mode") == "pathtrace" else "raster"
+            out["samples_per_pixel"] = max(1, min(4096, int(_num(attrs.get("samples_per_pixel"), 64.0))))
+        return out
+
+    def spawn_static(bp_id: str, attrs: dict[str, Any], T: dict[str, Any]) -> dict[str, Any]:
+        nonlocal next_id
+        _need(bp_id == "static.patient", "unknown_blueprint", f"unknown static blueprint {bp_id}")
+        attributes = _patient_attributes(attrs)
+        aid = next_id
+        next_id += 1
+        a: dict[str, Any] = {
+            "id": aid,
+            "type_id": bp_id,
+            "kind": "static",
+            "transform": {part: {k: float(v) for k, v in T[part].items()} for part in ("location", "rotation")},
+            "attributes": attributes,
+            "rev": 0,
+        }
+        actors[aid] = a
+        return a
+
+    def get_statics() -> dict[int, tuple[int, dict[str, Any]]]:
+        """{actor id: (revision, render.state add record)} for the render hub."""
+        return {
+            a["id"]: (a["rev"], {"id": a["id"], "type": "patient", "api": True, **actor_transform(a), **a["attributes"]})
+            for a in actors.values()
+            if a["kind"] == "static"
+        }
+
+    def radar_truth(T: dict[str, Any], t: float) -> dict[str, Any] | None:
+        """Ground truth of the patient whose chest is nearest the radar at `T`; None without a patient."""
+        here = T["location"]
+        best = None
+        best_d = math.inf
+        for a in actors.values():
+            if a["kind"] != "static":
+                continue
+            loc = a["transform"]["location"]
+            d = math.hypot(loc["x"] - here["x"], loc["y"] - here["y"], loc["z"] - here["z"])
+            if d < best_d:
+                best = a
+                best_d = d
+        if best is None:
+            return None
+        attrs = best["attributes"]
+        return {
+            "rr_bpm": 60.0 * attrs["breath_hz"],
+            "hr_bpm": 60.0 * attrs["heart_hz"],
+            "patient": best["id"],
+            "range_m": round(best_d, 4),
+            "displacement_mm": round(_chest_displacement_mm(attrs, t), 4),
+        }
 
     def spawn_controller(bp_id: str, attrs: dict[str, Any], parent: int) -> dict[str, Any]:
         nonlocal next_id
@@ -883,7 +1033,7 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
         any_l = None
         rgb = None
         for a in actors.values():
-            if a["kind"] != "sensor":
+            if a["kind"] != "sensor" or _is_radar(a["type_id"]):
                 continue
             is_rgb = a["type_id"] == "sensor.camera.rgb"
             if is_rgb and a["listening"] and rgb_l is None:
@@ -1111,15 +1261,20 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
         for _, g in ordered:
             lead = g[0]
             T = sensor_world(lead)
-            W_px = lead["attributes"]["image_size_x"]
-            H_px = lead["attributes"]["image_size_y"]
+            attrs = lead["attributes"]
+            radar = _is_radar(lead["type_id"])
+            if radar:
+                W_px = attrs["taps"]
+                H_px = attrs["rx_rows"] * attrs["rx_cols"] * attrs["tx_rows"] * attrs["tx_cols"]
+            else:
+                W_px = attrs["image_size_x"]
+                H_px = attrs["image_size_y"]
             outs = list(dict.fromkeys(o for a in g for o in a["outputs"]))
             t0 = time.perf_counter() * 1000.0
             try:
                 capture = P.get("group") if isinstance(P, dict) else getattr(P, "group", None)
                 if not callable(capture):
                     raise ApiError("renderer_gone", "the renderer went away")
-                rgb_a = next((a for a in g if a["type_id"] == "sensor.camera.rgb"), lead)
                 cap_arg: dict[str, Any] = {
                     "frame": frame,
                     "t": sim_time,
@@ -1128,19 +1283,25 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
                     "outputs": outs,
                     "width": W_px,
                     "height": H_px,
-                    "fov": lead["attributes"]["fov"],
                     "transform": T,
-                    "pose": pose_for(T, lead["attributes"]["fov"], W_px / H_px),
-                    "amodal": max(a["attributes"].get("amodal") or 0 for a in g),
-                    "min_pixels": min(a["attributes"].get("min_pixels") or 30 for a in g),
-                    "exposure": {
+                }
+                if radar:
+                    cap_arg["fov"] = 90.0
+                    cap_arg["pose"] = pose_for(T, 90.0, 1.0)
+                    cap_arg["radar"] = _radar_block(attrs)
+                else:
+                    rgb_a = next((a for a in g if a["type_id"] == "sensor.camera.rgb"), lead)
+                    cap_arg["fov"] = attrs["fov"]
+                    cap_arg["pose"] = pose_for(T, attrs["fov"], W_px / H_px)
+                    cap_arg["amodal"] = max(a["attributes"].get("amodal") or 0 for a in g)
+                    cap_arg["min_pixels"] = min(a["attributes"].get("min_pixels") or 30 for a in g)
+                    cap_arg["exposure"] = {
                         "mode": rgb_a["attributes"].get("exposure_mode") or "auto",
                         "compensation": rgb_a["attributes"].get("exposure_compensation") or 0,
-                    },
-                }
-                if rgb_a["attributes"].get("render_mode") == "pathtrace":
-                    cap_arg["mode"] = "pathtrace"
-                    cap_arg["spp"] = rgb_a["attributes"].get("samples_per_pixel") or 64
+                    }
+                    if rgb_a["attributes"].get("render_mode") == "pathtrace":
+                        cap_arg["mode"] = "pathtrace"
+                        cap_arg["spp"] = rgb_a["attributes"].get("samples_per_pixel") or 64
                 r = await capture(cap_arg)
             except Exception as e:
                 unserved = getattr(e, "unserved", None) or outs
@@ -1189,12 +1350,18 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
                     "transform": T,
                     "width": r.get("width") or W_px,
                     "height": r.get("height") or H_px,
-                    "fov": a["attributes"]["fov"],
                 }
+                if not radar:
+                    meta["fov"] = a["attributes"]["fov"]
                 blob = None
                 tid = a["type_id"]
                 planes = r["planes"]
-                if tid == "sensor.camera.rgb":
+                if radar:
+                    blob = planes.get("cir")
+                    meta["format"] = "cir_c64"
+                    meta["cir"] = r.get("cir")
+                    meta["truth"] = radar_truth(T, meta["timestamp"])
+                elif tid == "sensor.camera.rgb":
                     blob = planes.get("rgb")
                     meta["format"] = "rgba8"
                 elif tid == "sensor.camera.semantic_segmentation":
@@ -1240,7 +1407,11 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
         groups: dict[str, list[dict[str, Any]]] = {}
         for a in live:
             attrs = a["attributes"]
-            key = f"{a['parent']}|{a['rel']}|{attrs['fov']}|{attrs['image_size_x']}|{attrs['image_size_y']}"
+            if _is_radar(a["type_id"]):
+                # one capture carries one radar configuration, so radars share only an identical one
+                key = f"radar|{a['parent']}|{a['rel']}|{_radar_block(attrs)}"
+            else:
+                key = f"camera|{a['parent']}|{a['rel']}|{attrs['fov']}|{attrs['image_size_x']}|{attrs['image_size_y']}"
             groups.setdefault(key, []).append(a)
         pr = primary_sensor()
         ordered = sorted(
@@ -1740,6 +1911,8 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
             a = spawn_sensor(bp, attrs, T, attach_to)
         elif bp.startswith("controller."):
             a = spawn_controller(bp, attrs, attach_to)
+        elif bp.startswith("static."):
+            a = spawn_static(bp, attrs, T)
         else:
             raise ApiError("unknown_blueprint", f"unknown blueprint {bp}")
         a["owner"] = owner
@@ -1769,6 +1942,12 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
             a["rot"] = {**a["rot"], **rot}
         elif k == "sensor":
             a["rel"] = {"location": {**a["rel"]["location"], **loc}, "rotation": {**a["rel"]["rotation"], **rot}}
+        elif k == "static":
+            a["transform"] = {
+                part: {**a["transform"][part], **{key: float(v) for key, v in new.items()}}
+                for part, new in (("location", loc), ("rotation", rot))
+            }
+            a["rev"] += 1
         elif k == "vehicle":
             cur = actor_transform(a)
             p3 = _to_three({**cur["location"], **loc})
@@ -2106,7 +2285,7 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
     def get_cameras() -> list[dict[str, Any]]:
         out = []
         for a in actors.values():
-            if a["kind"] == "sensor" and a["listening"]:
+            if a["kind"] == "sensor" and a["listening"] and not _is_radar(a["type_id"]):
                 W_px = a["attributes"]["image_size_x"]
                 H_px = a["attributes"]["image_size_y"]
                 out.append({"id": a["id"], **pose_for(sensor_world(a), a["attributes"]["fov"], W_px / H_px), "width": W_px, "height": H_px})
@@ -2131,6 +2310,7 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
         version=API_VERSION,
         clock=lambda: {"frame": frame, "simTime": sim_time},
         cameras=get_cameras,
+        statics=get_statics,
         close=close,
     )
 
