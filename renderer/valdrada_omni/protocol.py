@@ -29,7 +29,7 @@ EVENT_CAPTURE = "render.capture"
 
 OUTPUTS = ("rgb", "semantic", "instance", "depth", "labels")
 OUT_FORMAT = {"rgb": "rgba8", "semantic": "class_u8", "instance": "instance_rgba8",
-              "depth": "depth_f32", "labels": "labels"}
+              "depth": "depth_f32", "labels": "labels", "cir": "cir_c64"}
 
 ID_MUL = 3_635_641          # segRender.js ID_MUL: label -> instance code
 ID_INV = 5_029_001          # segRender.js ID_INV: instance code -> label (the API decodes with it)
@@ -100,6 +100,7 @@ class CaptureRequest:
     denoise: bool = True                 # the path tracer's denoiser on the last sample
     warm: int | None = None              # frames rendered before the one read (None: 16 after a cut, else the default)
     burst: bool = False                  # the warm frames in one tick (this renderer always renders them in one call)
+    radar: dict = field(default_factory=dict)    # a radar group's waveform and antenna block
     raw: dict = field(default_factory=dict, repr=False, compare=False)
 
 
@@ -359,6 +360,7 @@ def parse_capture(msg: Any) -> CaptureRequest:
         denoise=True if p.get("denoise") is None else bool(p.get("denoise")),
         warm=warm if warm >= 0 else None,
         burst=bool(p.get("burst")),
+        radar=_dict(p.get("radar")),
         raw=_dict(p),
     )
 
