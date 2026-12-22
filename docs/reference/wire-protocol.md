@@ -152,6 +152,8 @@ sensors and the spectator.
 | `walker.pedestrian.procedural` | the same keys, with `name: "procedural"`; only when the core runs with no variant table |
 | `controller.ai.walker` | `max_speed` (default 1.4) |
 | `sensor.camera.*` | `image_size_x`, `image_size_y`, `fov`, `sensor_tick`, `amodal`, `min_pixels`; the RGB camera adds `exposure_mode`, `exposure_compensation`, `render_mode`, `samples_per_pixel` |
+| `sensor.radar.uwb` | `frequency`, `bandwidth`, `tx_rows`, `tx_cols`, `rx_rows`, `rx_cols`, `spacing`, `pattern`, `taps`, `max_depth`, `sensor_tick`, `role_name` ([UWB radar](/reference/uwb-radar)) |
+| `static.patient` | `breath_hz`, `breath_mm`, `heart_hz`, `heart_mm`, `rcs` |
 
 `capacity` is the number of moving instances of that kind the traffic pool stores; a spawn beyond it is `pool_full`.
 A camera also accepts `role_name` at spawn, which is kept in the actor's attributes but is not in the blueprint's list.
@@ -342,10 +344,11 @@ A listening sensor pushes one event per captured frame:
 | `timestamp` | number | simulation time after the step |
 | `transform` | transform | the sensor's pose in the API frame |
 | `width`, `height` | integer | image size; the renderer may return a different size, reported here |
-| `fov` | number | horizontal field of view, degrees |
-| `format` | string | `rgba8`, `class_u8`, `instance_rgba8`, `depth_f32` or `labels` |
+| `fov` | number | horizontal field of view, degrees; absent from radar sensor events |
+| `format` | string | `rgba8`, `class_u8`, `instance_rgba8`, `depth_f32`, `labels` or `cir_c64` |
 | `labels` | object | present for `instance_rgba8` and `labels`; shape below |
 | `depth_max` | number | present for `depth_f32`; metres marking pixels with no geometry |
+| `cir`, `truth` | object | present for `cir_c64`; see [UWB radar](/reference/uwb-radar#sensor-event) |
 | `blobs` | integer | number of binary frames that follow |
 
 | `format` | Blob |
@@ -355,9 +358,11 @@ A listening sensor pushes one event per captured frame:
 | `instance_rgba8` | RGBA; `code = r + g*256 + b*65536`; the [instance id](/reference/instance-codes) is `code * 5029001 mod 2^24`; 0 for background and stuff |
 | `depth_f32` | float32 little-endian per pixel, metres along the camera's view axis |
 | `labels` | no blob; the boxes are in `labels` |
+| `cir_c64` | complex64 little-endian, `[rx_ant, tx_ant, taps]`; see [UWB radar](/reference/uwb-radar#blob-layout) |
 
-The sensor group is the unit of capture: sensors that share a parent, relative transform, `fov` and image size get one
-image from the renderer, and the primary camera's group goes first.
+The sensor group is the unit of capture: each group gets one result from a renderer, and the primary camera's group goes
+first. Cameras group by parent, relative transform, `fov` and image size. Radars group by parent, relative transform and
+radar settings. A radar never shares a group with a camera.
 
 `labels` = `{camera, sensor_transform, instances, classes}`. `camera` is the camera block the renderer sent
 (`K`, `fov_y_deg`, `aspect`, `near`, `far`, `lonlat`, `pos`, `quat`, `yaw`, `pitch`, `roll`); `sensor_transform` is the

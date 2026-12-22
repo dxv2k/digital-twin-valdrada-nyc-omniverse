@@ -57,7 +57,7 @@ The renderer's first request. It registers the client and asks for the static ta
 | `protocol` | string | — | if given, must be `valdrada.render/0`, else `bad_protocol` |
 | `renderer` | string | `"unknown"` | client name; the core stores it and returns it in `server.info` and `get_renderer_info()` |
 | `version` | string | — | the client's own version string, returned in the same renderer row |
-| `outputs` | string[] | `["rgb"]` | subset of `rgb`, `semantic`, `instance`, `depth`, `labels`; a capture is sent only to a renderer that announces what the group needs |
+| `outputs` | string[] | `["rgb"]` | subset of `rgb`, `semantic`, `instance`, `depth`, `labels`, `cir`; a capture is sent only to a renderer that announces what the group needs |
 | `max_size` | `[w, h]` | — | largest capture the client accepts; a declaration, the core does not enforce it |
 | `tier` | string | `"high"` | `low`, `medium`, `high` or `cinematic`; the core runs its streaming manager at this tier, and an unknown name falls back to `low` (`tierParams`, `core/streaming/stream.mjs`) |
 | `amodal` | boolean | `false` | whether the client measures amodal boxes; the core stores it and does not use it. The Omniverse renderer sends `true` only with `--amodal-cuboid` |
@@ -80,7 +80,7 @@ The answer is the static world plus the first load set:
 | `env` | object | `{time_of_day, night, rain, clock}` |
 | `view` | object | `{pos, quat, fov_y_deg, aspect}`: the core's view camera in the renderer frame |
 | `load` | object | the first `render.load` set |
-| `formats` | object | output name → plane format: `rgb: rgba8`, `semantic: class_u8`, `instance: instance_rgba8`, `depth: depth_f32`, `labels: labels` |
+| `formats` | object | output name → plane format: `rgb: rgba8`, `semantic: class_u8`, `instance: instance_rgba8`, `depth: depth_f32`, `labels: labels`, `cir: cir_c64` |
 
 `vehicle_kinds[k]`: `kind` is the prototype key; `size` the `[width, height, length]` in metres; `wheelbase` and `hubs`
 the wheel geometry (`{id, p: [x, y, z], r}` in the model frame; hubs with id 5 and above are the second axle of a
@@ -169,7 +169,8 @@ sends the state from the step's post hook, after the actors moved. The region is
 listening camera (`VALDRADA_RENDER_RADIUS`); API actors keep their API ids, the recorder's own ids start at 1,000,000
 (`API_IDS_BELOW`).
 
-`actors.add` carries static fields only, once per actor this renderer has not seen:
+`actors.add` carries static fields only, once per actor this renderer has not seen. A patient is the exception: when its
+record changes, the full record is in `actors.add` again, with no remove, and the renderer merges it into the known id.
 
 | `type` | Fields |
 |---|---|
@@ -177,6 +178,7 @@ listening camera (`VALDRADA_RENDER_RADIUS`); API actors keep their API ids, the 
 | `parked` | `id, type, kind, kind_index, x, y, z, q, seed, col, metal, grime, rough` |
 | `walker` | `id, type, variant, outfit, bagTone, umbTone, color, col, speed, phase0, f0, f1`, and `api: true` for an API actor |
 | `train` | `id, type, key, service, run, car, kind, num, dest, f0, f1` |
+| `patient` | `id, type, api, location, rotation, breath_hz, breath_mm, heart_hz, heart_mm, rcs`; `location` and `rotation` are in the API frame ([UWB radar](/reference/uwb-radar#render-state-patient-record)) |
 
 `f0`/`f1` are a take's first and last frames; in a live session both are 0, because the recorder empties its frame list
 after every step. A parked vehicle never appears in the frame block; its pose is in the add record. A removed actor is
@@ -184,8 +186,9 @@ deleted from the core's static records, so a re-entering actor arrives as a fres
 
 ## `render.capture`
 
-Sent once per group of due listening sensors. Sensors that share a parent, relative transform, horizontal `fov` and
-image size form one group and one render; the primary group goes first.
+Sent once per group of due listening sensors; each group is one render, and the primary group goes first. Cameras group
+by parent, relative transform, horizontal `fov` and image size. Radars group by parent, relative transform and radar
+settings. A radar never shares a group with a camera.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -204,6 +207,7 @@ image size form one group and one render; the primary group goes first.
 | `min_pixels` | integer | smallest labelled area over the group |
 | `exposure` | object | `{mode, compensation}` from the group's RGB camera; `mode` is `auto` or `manual` |
 | `mode`, `spp` | string, integer | only when the group's RGB camera has `render_mode="pathtrace"`: `"pathtrace"` and samples per pixel (1–4096) |
+| `radar` | object | only for a radar group: `{frequency, bandwidth, tx, rx, spacing, pattern, taps, max_depth}` ([UWB radar](/reference/uwb-radar#render-capture-for-a-radar-group)) |
 
 `camera.fov_y_deg` is derived from `fov` at the image's aspect; `near` and `far` are the core camera's. The primary
 sensor is the first listening RGB camera, else the first listening camera, else the first RGB camera. When no sensor is
@@ -225,6 +229,7 @@ The renderer's answer to one capture: one request with the planes as blobs in `o
 | `labels` | object | `null` | labels for `instance`/`labels` |
 | `depth_max` | number | `null` | metres for pixels with no geometry |
 | `timing` | object | `null` | free-form per-pass milliseconds |
+| `cir` | object | — | for `cir`: `{tau0, fc, bw, rx_ant, tx_ant, taps}` |
 | `error` | object | — | `{code, message}` instead of planes |
 
 | Output | Blob | Layout |
@@ -234,6 +239,7 @@ The renderer's answer to one capture: one request with the planes as blobs in `o
 | `instance` | `instance_rgba8` | `code = r + g*256 + b*65536`; id = `code * 5029001 mod 2^24`; 0 for background and stuff |
 | `depth` | `depth_f32` | float32 little-endian per pixel, metres along the view axis |
 | `labels` | none | `labels` in params |
+| `cir` | `cir_c64` | complex64 little-endian, `[rx_ant, tx_ant, taps]`, `rx_ant * tx_ant * taps * 8` bytes |
 | `albedo`, `normal` | `rgba8` | denoiser guides the Omniverse client accepts when asked (`capture.GUIDES`); it never announces them, so the core never requests them |
 
 A renderer that cannot serve an output answers `{"error": {"code": "unsupported_output"}}` for that capture; the core

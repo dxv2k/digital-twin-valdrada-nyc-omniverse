@@ -57,6 +57,7 @@ These are produced in `sim/api/bridge.js` (run by `core/api/session.mjs`), by `c
 | `bad_json` | The JSON frame cannot be parsed |
 | `unknown_method` | No handler for the method name; also used by the render hub for an unknown `render.*` method |
 | `unknown_blueprint` | A spawn names an unknown vehicle, walker, sensor or controller blueprint, or `world.spawn_actor` gets an unknown prefix |
+| `bad_attribute` | A spawn gives `sensor.radar.uwb` a `frequency`, `bandwidth` or `spacing` ≤ 0 or an unknown `pattern`, or gives `static.patient` a `breath_hz`, `heart_hz` or `rcs` ≤ 0 or a negative `breath_mm` or `heart_mm`, or gives either a non-finite value ([UWB radar](/reference/uwb-radar)) |
 | `no_such_actor` | The actor id is not in the API actor table |
 | `wrong_actor_type` | The method needs a specific kind: `vehicle.apply_control`, `get_control`, `set_autopilot` and `get_obstacle_ahead` on a non-vehicle, `walker.apply_control` on a non-walker, `walker_ai.*` on a non-controller, `spectator.follow` or `start_take` on something that is not a vehicle or walker |
 | `no_traffic` | A vehicle is spawned while the traffic simulation is not running |

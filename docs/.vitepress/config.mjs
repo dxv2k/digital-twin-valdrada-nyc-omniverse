@@ -235,6 +235,10 @@ export default withMermaid(defineConfig({
      "link": "/how-to/record-a-dataset"
     },
     {
+     "text": "Run the radio renderer",
+     "link": "/how-to/run-the-radio-renderer"
+    },
+    {
      "text": "Spawn and drive a vehicle",
      "link": "/how-to/spawn-and-drive-vehicle"
     },
@@ -348,6 +352,10 @@ export default withMermaid(defineConfig({
     {
      "text": "Instance codes",
      "link": "/reference/instance-codes"
+    },
+    {
+     "text": "UWB radar",
+     "link": "/reference/uwb-radar"
     },
     {
      "text": "USD scene layout",
