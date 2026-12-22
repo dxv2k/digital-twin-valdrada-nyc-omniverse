@@ -77,6 +77,8 @@ flowchart LR
 
 - [How to run the radio renderer](/how-to/run-the-radio-renderer): start the core with the Sionna RT radio renderer and
   estimate a patient's breathing and heart rates from a simulated UWB radar.
+- [How to render rays and radio maps](/how-to/render-rays-and-radio-maps): draw the Sionna RT propagation paths and a
+  path-gain map of the radar test room, a saved capture, Sionna's Munich scene or your own Mitsuba XML scene.
 
 ## Control the scene
 

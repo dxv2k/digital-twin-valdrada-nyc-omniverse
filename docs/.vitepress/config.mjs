@@ -239,6 +239,10 @@ export default withMermaid(defineConfig({
      "link": "/how-to/run-the-radio-renderer"
     },
     {
+     "text": "Render rays and radio maps",
+     "link": "/how-to/render-rays-and-radio-maps"
+    },
+    {
      "text": "Spawn and drive a vehicle",
      "link": "/how-to/spawn-and-drive-vehicle"
     },

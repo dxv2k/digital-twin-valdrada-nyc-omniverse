@@ -44,3 +44,21 @@ Setup: core `python core/serve.py --port 2017` on the host; radio renderer = com
 ![case a displacement](case_a_displacement.png)
 ![spectrum](spectrum.png)
 ![terminal](e2e_terminal.png)
+
+## Ray and radio-map renders (`python -m radio.visualize`, 2026-12-22)
+
+In the `valdrada-radio:sionna-2.2.1` container, on the CPU (Mitsuba `llvm_ad_mono_polarized` for paths and map,
+`llvm_ad_rgb` for the image): on NVIDIA driver 555.42.06 the CUDA visual render aborts the process (exit 134, OptiX rejects
+the PTX `copysign` instruction), which is why an earlier scratch render wrote no PNG. 1600 × 1000 scene, 128 spp,
+7.9872 GHz, line of sight + up to 3 specular reflections.
+
+| figure | scene | paths | scene load s | paths s | radio map s | render s | total s |
+|---|---|---|---|---|---|---|---|
+| [room.png](viz/room.png) | UWB test room, radar case a, map at chest height (−65..−50 dB) | 110 | 0.10 | 6.57 | 7.95 | 37.60 | 52.22 |
+| [room_capture_000200.png](viz/room_capture_000200.png) | same room from a capture saved by the running radio renderer (`--save-captures`, frame 200) | 110 | 0.10 | 7.22 | 9.27 | 43.53 | 60.12 |
+| [munich.png](viz/munich.png) | Sionna `munich`, TX 1 m above a 26 m roof, RX in the square (−120..−60 dB) | 11 | 1.14 | 2.22 | 4.27 | 45.60 | 53.23 |
+| [nyc_tile.png](viz/nyc_tile.png) | NYC tile `2_-6` (W 120th St & Amsterdam Ave), 108,328 triangles, `tile_to_mitsuba.py` export (1.4 s) | 26 | 0.15 | 2.48 | 6.74 | 47.92 | 57.30 |
+
+![room](viz/room.png)
+![munich](viz/munich.png)
+![nyc tile](viz/nyc_tile.png)
