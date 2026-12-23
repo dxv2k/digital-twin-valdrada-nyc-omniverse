@@ -37,6 +37,7 @@ flowchart TD
 - [Why the Omniverse backend is built this way](/explanation/omniverse-design): the design decisions of the renderer: pools, transport and the options that were rejected.
 - [How the whole city loads in Omniverse](/explanation/omniverse-streaming): how `run_omniverse.py --stream` turns the core's load set into tile loads and unloads, with the measurements.
 - [Omniverse status and open risks](/explanation/omniverse-status-and-risks): what was measured, what passed, what is not served.
+- [How the UWB radar works](/explanation/uwb-radar): the radar and the moving chest in the test room, Sionna RT paths turned into channel taps, and the phase and spectrum steps that give breathing and heart rate.
 
 ## The USD export
 

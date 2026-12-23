@@ -74,7 +74,8 @@ script receives. The member-by-member reference is on
 
 ## What needs a renderer
 
-Everything below is answered by the core with no renderer attached. Only the five camera products need one.
+Everything below is answered by the core with no renderer attached. Only the five camera products and the `cir` of
+`sensor.radar.uwb` need one; the `cir` comes from the radio renderer ([UWB radar](/reference/uwb-radar)).
 
 | Class or module | Needs a renderer? | Notes |
 |---|---|---|
@@ -86,6 +87,8 @@ Everything below is answered by the core with no renderer attached. Only the fiv
 | `BlueprintLibrary`, `ActorBlueprint` | No | Camera attributes are stored in the core and sent with the capture |
 | `Sensor.listen`, `stop`, `destroy`, and a `world.tick` with a due listening sensor | **Yes**, for the group's outputs | Fails `needs_renderer` when nothing attached serves them |
 | `SemanticSegmentationImage`, `InstanceSegmentationImage`, `BoundingBoxes`, `ObjectLabel`, `DepthImage`, `SensorData` | **Yes** (built from the capture) | Pixels and label rows come from the renderer; the core does the grouping, the ground fill and the API form |
+| `RadarCIR` | **Yes**, a renderer that serves `cir` (the radio renderer) | Taps come from the renderer; `truth` comes from the core |
+| `spatialtwin.radar` (`analyze`, `vitals`) | No | Client-side; works on saved `RadarCIR` frames |
 | `Image`, `Vector3D`, `Location`, `Rotation`, `Transform`, `BoundingBox`, `GeoLocation`, `spatialtwin.util`, `spatialtwin.png` | No | Client-side; no server call |
 
 ## Client and transport

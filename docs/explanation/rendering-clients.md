@@ -84,7 +84,7 @@ Messages are `[u32 big-endian length][u8 kind][payload]`, kind 1 for JSON and ki
 
 Measured cost of path tracing, from [Omniverse status and open risks](/explanation/omniverse-status-and-risks): 324.6 ms for a path-traced RGB capture at 8 samples per pixel against 170.9 ms for a raster RGB, depth and semantic capture of the same view.
 
-These CARLA features do not exist in the `spatialtwin` API at all: lidar, radar, IMU, GNSS, collision and lane-invasion sensors, vehicle physics, the Traffic Manager, traffic lights as actors, other maps and OpenDRIVE, batch commands and the CARLA recorder.
+These CARLA features do not exist in the `spatialtwin` API at all: lidar, detection radar (`sensor.other.radar`), IMU, GNSS, collision and lane-invasion sensors, vehicle physics, the Traffic Manager, traffic lights as actors, other maps and OpenDRIVE, batch commands and the CARLA recorder.
 
 ## Designs that were not built
 

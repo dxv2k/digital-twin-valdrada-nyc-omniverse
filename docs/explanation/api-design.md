@@ -185,7 +185,7 @@ What `wait_until_loaded` waits for depends on the renderer: the default 24-tile 
 | `World.get_map()` | asks the server for the XODR | one `map.info` request; a lane-graph query, not a file |
 | Traffic control | Traffic Manager, PhysX vehicles | kinematic cars; `set_autopilot(True, route=[...])` is the only control |
 | Weather | numeric sun and atmosphere parameters | `time_of_day` (`day`, `golden`, `dusk`, `night`) and `rain` |
-| Not present | | LiDAR, radar, GNSS, IMU, collisions, `load_world`, batch commands, the recorder; calling an absent method raises `AttributeError` |
+| Not present | | LiDAR, detection radar (`sensor.other.radar`), GNSS, IMU, collisions, `load_world`, batch commands, the recorder; calling an absent method raises `AttributeError`. The radar that exists is `sensor.radar.uwb`, which returns channel impulse responses ([UWB radar](/reference/uwb-radar)) |
 
 The carried-over arithmetic is where a ported script goes wrong without an error: yaw direction, the y offset of an attached sensor and the default mode. [CARLA and Valdrada compared](/reference/carla-vs-valdrada) lists every difference and [Port a CARLA script](/how-to/port-a-carla-script) is the step list. The CARLA values above are from [carla.readthedocs.io/en/latest/python_api](https://carla.readthedocs.io/en/latest/python_api/).
 

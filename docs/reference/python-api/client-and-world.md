@@ -48,7 +48,7 @@ The package is `spatialtwin`; `SpatialTwinError` is the exception base class. `i
 | World, time, takes | `World`, `WorldSettings`, `WeatherParameters`, take JSON | this page, [World](#world) |
 | Blueprints and spawning | `ActorBlueprint`, `BlueprintLibrary`, spawn attributes | this page, [Blueprints](#blueprints) |
 | Actors and control | `Actor`, `Vehicle`, `Walker`, `Spectator`, `WalkerAIController` | [Actors](/reference/python-api/actors) |
-| Sensors and data | five cameras, `Sensor`, `Image` … `ObjectLabel` | [Sensors](/reference/python-api/sensors) |
+| Sensors and data | five cameras, `sensor.radar.uwb`, `Sensor`, `Image` … `ObjectLabel`, `RadarCIR` | [Sensors](/reference/python-api/sensors) |
 | Map and buildings | `Map`, `Waypoint`, `Junction`, `TrafficLightState`, `World.get_buildings`, `get_building`, `get_building_at`, `Building`, `BuildingList` | [Map](/reference/python-api/map), [Buildings](/reference/python-api/map#buildings) |
 | Geometry and utilities | vectors, transforms, world-to-pixel and COCO/KITTI helpers, PNG | [Utilities](/reference/python-api/utilities) |
 | Performance | milliseconds per step on the core and Omniverse | this page, [Performance](#performance) |

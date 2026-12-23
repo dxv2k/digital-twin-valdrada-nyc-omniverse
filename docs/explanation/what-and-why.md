@@ -102,7 +102,7 @@ vehicles, 120 ambient walkers).*
 | Not present | Instead |
 |---|---|
 | vehicle physics | kinematic motion on a lane graph; only `hero` / `arcade` vehicles use a collision body |
-| lidar, radar, IMU, GNSS, collision and lane-invasion sensors | five camera blueprints: `rgb`, `semantic_segmentation`, `instance_segmentation`, `depth`, `bounding_boxes`; plus `get_obstacle_ahead` |
+| lidar, detection radar, IMU, GNSS, collision and lane-invasion sensors | five camera blueprints: `rgb`, `semantic_segmentation`, `instance_segmentation`, `depth`, `bounding_boxes`; one UWB radar, `sensor.radar.uwb`, that returns channel impulse responses of a `static.patient` ([How the UWB radar works](/explanation/uwb-radar)); plus `get_obstacle_ahead` |
 | Traffic Manager, CARLA recorder, OpenDRIVE, other maps | autopilot on the built-in model; takes in `ATRK` format; one city |
 | renderer-independent pixels | materials, lighting and sampling are the renderer's |
 

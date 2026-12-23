@@ -49,7 +49,7 @@ sequenceDiagram
 Search the script for `carla.` and for blueprint ids, and look each one up on
 [CARLA and Valdrada API compared](/reference/carla-vs-valdrada). These port directly: `Client`, `World`, blueprints,
 the cameras (RGB, depth, semantic segmentation, instance segmentation, bounding boxes), `Vehicle` and `Walker` control,
-and `Map`. These have no counterpart and cannot be renamed into working code: lidar, radar, IMU, GNSS, collision and
+and `Map`. These have no counterpart and cannot be renamed into working code: lidar, detection radar, IMU, GNSS, collision and
 lane-invasion sensors, the Traffic Manager, traffic-light actors, batch commands, recorder replay, `load_world`, physics
 control, walker bones and vehicle lights. If the script uses any of them, it needs a reduced sensor plan before porting.
 

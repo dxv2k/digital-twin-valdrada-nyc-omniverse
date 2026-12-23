@@ -44,3 +44,19 @@ time; the launcher refuses to start while another one runs.
 Do them in order. Only the first tutorial starts processes: `run_omniverse.py` starts the core and the Kit container,
 which then listen on port 2000 until `renderer/run_omniverse.py --stop`, the last step of the third tutorial.
 If you stop partway, run `--stop` to clean up.
+
+## Radar
+
+A fourth tutorial stands alone: it needs no Kit, no USD export and none of the three above. It uses port 2000 too, so
+run it when the Omniverse tutorials are stopped.
+
+```mermaid
+flowchart LR
+  U["docker compose --profile radio up -d core radio"] --> V["radar_vitals.py<br/>600 ticks, breathing and heart rate"]
+  V --> W["radio.visualize room<br/>room.png"]
+  W --> X["docker compose --profile radio down"]
+```
+
+| Tutorial | You produce | Wall time (RTX 3090, CPU under load) |
+|---|---|---|
+| [Your first radar reading](/tutorials/first-radar-reading) | 15 breaths and 72 heartbeats per minute read from a simulated UWB radar; a picture of the radio paths in the test room | start about 40 s; script 2 min 53 s; picture 2 min 18 s |

@@ -19,6 +19,8 @@ flowchart LR
 ## Prerequisites
 
 - A checkout of this repository, with the `spatialtwin` package installed.
+- The compiled city and the building records in `data/`: `./fetch core` and `./fetch buildings`. The core does not
+  start without them.
 - An NVIDIA GPU.
 - For Docker: Docker Compose and the NVIDIA Container Toolkit.
 - For the host: the core's dependencies (`core/requirements.txt`) and `pip install sionna-rt==2.2.1`.

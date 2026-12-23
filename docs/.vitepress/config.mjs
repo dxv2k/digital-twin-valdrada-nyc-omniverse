@@ -182,6 +182,10 @@ export default withMermaid(defineConfig({
     {
      "text": "Drive a taxi and record data in Omniverse",
      "link": "/tutorials/drive-and-record"
+    },
+    {
+     "text": "Your first radar reading",
+     "link": "/tutorials/first-radar-reading"
     }
    ]
   }
@@ -491,6 +495,10 @@ export default withMermaid(defineConfig({
     {
      "text": "Omniverse status and open risks",
      "link": "/explanation/omniverse-status-and-risks"
+    },
+    {
+     "text": "How the UWB radar works",
+     "link": "/explanation/uwb-radar"
     }
    ]
   }

@@ -448,7 +448,7 @@ plus lens-distortion and post-process attributes on RGB/DVS.
 | `LidarMeasurement` (`channels`, `horizontal_angle`, `raw_data`, `save_to_disk`, `get_point_count`, iteration) | **ABSENT** | No point-cloud sensor. |
 | `LidarDetection` (`point`, `intensity`) | **ABSENT** | No point-cloud sensor, so no detection class (see `LidarMeasurement`). |
 | `SemanticLidarMeasurement`, `SemanticLidarDetection` | **ABSENT** | No semantic lidar sensor. |
-| `RadarMeasurement` (`raw_data`, `get_detection_count`, iteration), `RadarDetection` (`altitude`, `azimuth`, `depth`, `velocity`) | **ABSENT** | No radar sensor. |
+| `RadarMeasurement` (`raw_data`, `get_detection_count`, iteration), `RadarDetection` (`altitude`, `azimuth`, `depth`, `velocity`) | **ABSENT** | No detection radar. `sensor.radar.uwb` returns `RadarCIR` channel impulse responses ([UWB radar](/reference/uwb-radar)). |
 | `GnssMeasurement` (`latitude`, `longitude`, `altitude`) | **RENAMED** | `GeoLocation(latitude, longitude, altitude)` returned by `Map.transform_to_geolocation(location)`. |
 | `IMUMeasurement` (`accelerometer`, `gyroscope`, `compass`) | **ABSENT** | No IMU. |
 | `CollisionEvent` (`actor`, `other_actor`, `normal_impulse`) | **ABSENT** | No collision events. |

@@ -5,7 +5,7 @@ kind: reference
 
 # Python API: Sensors
 
-`spatialtwin.actors.Sensor` and `spatialtwin.sensor_data`: five camera blueprints, one callback per delivered frame, and
+`spatialtwin.actors.Sensor` and `spatialtwin.sensor_data`: five camera blueprints and one radar blueprint, one callback per delivered frame, and
 a `SensorData` subclass per output format. The renderer produces the planes; the core groups the sensors, converts the
 label rows to the API's form, and sends one `sensor` event per sensor; the client wraps the event and dispatches it on the
 transport reader thread.
