@@ -73,6 +73,13 @@ flowchart LR
 - [How to record a dataset](/how-to/record-a-dataset): a synchronized camera rig, a fixed capture interval, one file
   per frame and an index that joins them.
 
+## Simulate sensors
+
+- [How to run the radio renderer](/how-to/run-the-radio-renderer): start the core with the Sionna RT radio renderer and
+  estimate a patient's breathing and heart rates from a simulated UWB radar.
+- [How to render rays and radio maps](/how-to/render-rays-and-radio-maps): draw the Sionna RT propagation paths and a
+  path-gain map of the radar test room, a saved capture, Sionna's Munich scene or your own Mitsuba XML scene.
+
 ## Control the scene
 
 <div style="display:flex; gap:14px; flex-wrap:wrap; margin:10px 0 18px;">

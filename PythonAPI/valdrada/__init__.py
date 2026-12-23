@@ -17,6 +17,6 @@ _warnings.warn("the valdrada Python package is now spatialtwin; import spatialtw
 from spatialtwin import *  # noqa: E402,F401,F403
 from spatialtwin import __all__, __version__, SpatialTwinError, ValdradaError, BoundlessError  # noqa: E402,F401
 
-for _m in ("actors", "client", "geometry", "png", "sensor_data", "transport", "util", "world",):
+for _m in ("actors", "client", "geometry", "png", "radar", "sensor_data", "transport", "util", "world",):
     _sys.modules[__name__ + "." + _m] = _importlib.import_module("spatialtwin." + _m)
     globals()[_m] = _sys.modules[__name__ + "." + _m]

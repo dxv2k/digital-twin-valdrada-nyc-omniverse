@@ -40,6 +40,7 @@ OUT_FORMAT = {
     "instance": "instance_rgba8",
     "depth": "depth_f32",
     "labels": "labels",
+    "cir": "cir_c64",
 }
 
 GROUND_TOL = 0.3
@@ -750,6 +751,10 @@ class RenderHub:
             elif kind == "walker" and _attr(a, "ped") is not None:
                 self._rec.ids[_attr(a, "ped")] = _attr(a, "id")
 
+    def _statics(self) -> dict[int, tuple[int, dict[str, Any]]]:
+        fn = _attr(self._get_api(), "statics")
+        return fn() if callable(fn) else {}
+
     def after_step(self, dt: float) -> None:
         if not self._renderers:
             return
@@ -786,6 +791,7 @@ class RenderHub:
             ids.add(t["id"])
         ids.update(self._parked_now.keys())
 
+        statics = self._statics()
         sig_key = ",".join(str(s["id"]) for s in self._signals_now)
         st = {
             "event": "render.state",
@@ -810,6 +816,17 @@ class RenderHub:
                 if aid not in ids:
                     remove.append(aid)
                     known.discard(aid)
+            # static actors are not recorder tracks: the full record is added once per revision and removed only on
+            # destroy (a renderer applies a state's adds before its removes, so a change must not remove)
+            sent: dict[int, int] = R["statics"]
+            for aid in list(sent):
+                if aid not in statics:
+                    remove.append(aid)
+                    del sent[aid]
+            for aid, (rev, record) in statics.items():
+                if sent.get(aid) != rev:
+                    add.append(record)
+                    sent[aid] = rev
             msg: dict[str, Any] = {**st, "actors": {"add": add, "remove": remove}}
             if sig_key != R["sigKey"]:
                 R["sigKey"] = sig_key
@@ -889,6 +906,8 @@ class RenderHub:
             "min_pixels": g.get("min_pixels") or 30,
             "exposure": g.get("exposure") or {"mode": "auto", "compensation": 0},
         }
+        if g.get("radar"):
+            msg_out["radar"] = g["radar"]
         if g.get("mode") == "pathtrace":
             msg_out["mode"] = "pathtrace"
             spp_raw = int(g.get("spp") or 64)
@@ -985,6 +1004,7 @@ class RenderHub:
             "height": h,
             "planes": planes,
             "labels": p.get("labels") or None,
+            "cir": p.get("cir"),
             "depth_max": None if P["dropDepth"] else p.get("depth_max"),
             "timing": timing,
             "ms": round((time.perf_counter() * 1000.0) - P["t0"], 1),
@@ -1007,6 +1027,7 @@ class RenderHub:
             "tier": tier,
             "sm": self._manager_for("cinematic" if tier == "cinematic" else tier),
             "known": set(),
+            "statics": {},
             "loadKey": "",
             "load": None,
             "loadFrame": -1,

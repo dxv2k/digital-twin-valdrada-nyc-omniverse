@@ -14,16 +14,16 @@ from .transport import SpatialTwinError, ValdradaError, BoundlessError, Connecti
 from .actors import Actor, Sensor, Spectator, Vehicle, VehicleControl, Walker, WalkerAIController, WalkerControl
 from .world import (ActorBlueprint, ActorList, BlueprintLibrary, Building, BuildingList, Junction, JunctionArm, Map, RoadSegment, TrafficLightState, Waypoint,
                     WeatherParameters, World, WorldSettings, WorldSnapshot)
-from .sensor_data import (BoundingBoxes, DepthImage, Image, InstanceSegmentationImage, ObjectLabel, SemanticSegmentationImage,
-                          SensorData)
+from .sensor_data import (BoundingBoxes, DepthImage, Image, InstanceSegmentationImage, ObjectLabel, RadarCIR,
+                          SemanticSegmentationImage, SensorData)
 from .map2d import Map2D
 from .client import Client, RendererInfo
-from . import util
+from . import radar, util
 
 __all__ = [
     "Actor", "ActorBlueprint", "ActorList", "BlueprintLibrary", "BoundingBox", "BoundingBoxes", "Building", "BuildingList", "SpatialTwinError", "ValdradaError", "BoundlessError", "Client",
     "ConnectionClosed", "DepthImage", "GeoLocation", "Image", "InstanceSegmentationImage", "Junction", "JunctionArm",
-    "Location", "Map", "Map2D", "ObjectLabel", "RendererInfo", "RoadSegment", "Rotation", "SemanticSegmentationImage", "Sensor", "SensorData", "Spectator",
+    "Location", "Map", "Map2D", "ObjectLabel", "RadarCIR", "RendererInfo", "RoadSegment", "Rotation", "SemanticSegmentationImage", "Sensor", "SensorData", "Spectator",
     "TrafficLightState", "Transform", "Vector3D", "Vehicle", "VehicleControl", "Walker", "WalkerAIController",
-    "WalkerControl", "Waypoint", "WeatherParameters", "World", "WorldSettings", "WorldSnapshot", "util",
+    "WalkerControl", "Waypoint", "WeatherParameters", "World", "WorldSettings", "WorldSnapshot", "radar", "util",
 ]

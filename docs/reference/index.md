@@ -55,6 +55,7 @@ script talks only to the core.
 | [Actor track format](/reference/actor-tracks) | ATRK layout: header, frame index, the 52/44/72-byte record blocks and their fields |
 | [Semantic classes](/reference/semantic-classes) | The class table: ids, names, colours, thing/stuff, who writes each id |
 | [Instance codes](/reference/instance-codes) | 24-bit instance encoding, label ids and decoding |
+| [UWB radar](/reference/uwb-radar) | `sensor.radar.uwb`, `static.patient`, the `cir` capture, event and blob layout, `RadarCIR`, `spatialtwin.radar` |
 | [USD scene layout](/reference/usd-scene-layout) | Stage hierarchy, prim paths and units of the exported city |
 | [Omniverse client modules](/reference/omniverse-client) | Modules, flags and message loop of `valdrada_omni` |
 | [Omniverse renderer internals](/reference/omniverse-client-api) | `kit_host.py`'s stage setup, pools, capture loop and checks |

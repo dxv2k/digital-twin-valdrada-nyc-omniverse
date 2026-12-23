@@ -74,7 +74,8 @@ script receives. The member-by-member reference is on
 
 ## What needs a renderer
 
-Everything below is answered by the core with no renderer attached. Only the five camera products need one.
+Everything below is answered by the core with no renderer attached. Only the five camera products and the `cir` of
+`sensor.radar.uwb` need one; the `cir` comes from the radio renderer ([UWB radar](/reference/uwb-radar)).
 
 | Class or module | Needs a renderer? | Notes |
 |---|---|---|
@@ -86,6 +87,8 @@ Everything below is answered by the core with no renderer attached. Only the fiv
 | `BlueprintLibrary`, `ActorBlueprint` | No | Camera attributes are stored in the core and sent with the capture |
 | `Sensor.listen`, `stop`, `destroy`, and a `world.tick` with a due listening sensor | **Yes**, for the group's outputs | Fails `needs_renderer` when nothing attached serves them |
 | `SemanticSegmentationImage`, `InstanceSegmentationImage`, `BoundingBoxes`, `ObjectLabel`, `DepthImage`, `SensorData` | **Yes** (built from the capture) | Pixels and label rows come from the renderer; the core does the grouping, the ground fill and the API form |
+| `RadarCIR` | **Yes**, a renderer that serves `cir` (the radio renderer) | Taps come from the renderer; `truth` comes from the core |
+| `spatialtwin.radar` (`analyze`, `vitals`) | No | Client-side; works on saved `RadarCIR` frames |
 | `Image`, `Vector3D`, `Location`, `Rotation`, `Transform`, `BoundingBox`, `GeoLocation`, `spatialtwin.util`, `spatialtwin.png` | No | Client-side; no server call |
 
 ## Client and transport
@@ -111,7 +114,7 @@ Everything below is answered by the core with no renderer attached. Only the fiv
 | `wait_until_loaded(timeout=180)` | Served | With a renderer attached, waits for its real asset/streaming status as `pending`/`resident`; `pending` is `compiling`, so it reaches 0 when file loads end and a capture's streaming settles. With `--stream`, `pending` also counts the tiles still to load, so a fresh teleport takes minutes. The core releases only when every attached renderer has the current set in and reports 0 (`core/api/render.mjs`). |
 | `get_snapshot()` | Served | `{frame, timestamp, actors[{id, type_id, transform, velocity}]}`, controllers excluded. |
 | `get_map()`, `get_spectator()` | Served | `map.info` and actor id 1. |
-| `get_blueprint_library()` | Served | Vehicles `vehicle.<kind>`; walkers `walker.pedestrian.NNNN` (or one procedural); `controller.ai.walker`; five cameras. Each call returns fresh `ActorBlueprint` copies, but within one library `find` returns the library's own object, so `set_attribute` on it persists for later `find` calls of the same id. |
+| `get_blueprint_library()` | Served | Vehicles `vehicle.<kind>`; walkers `walker.pedestrian.NNNN` (or one procedural); `controller.ai.walker`; five cameras; `sensor.radar.uwb` and `static.patient`. Each call returns fresh `ActorBlueprint` copies, but within one library `find` returns the library's own object, so `set_attribute` on it persists for later `find` calls of the same id. |
 | `spawn_actor`, `try_spawn_actor`, `get_actors`, `get_actor` | Served | Vehicles and walkers snap to the ground; sensors and controllers use `attach_to`. `try_spawn_actor` returns `None` on any `SpatialTwinError`; `get_actor` returns `None` on `no_such_actor`. |
 | `Actor.destroy()` | Served | Destroys attached sensors and controllers; a second call returns `False`. |
 | Weather state (`get_weather`, `set_weather`, presets) | Served | The core computes `time_of_day` (day, golden, dusk, night) and `rain`; the Omniverse client applies the four presets to the sun, dome, fog and exposure and reads `rain` without changing the image. |

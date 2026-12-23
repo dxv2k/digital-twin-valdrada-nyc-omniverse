@@ -411,7 +411,7 @@ flowchart LR
 | `sensor.camera.bounding_boxes` | `BoundingBoxes` | **ADDED** | Valdrada-only camera: labels alone (visible boxes, optional amodal boxes and occlusion, 3D pose, `actor_id`) with no image. CARLA has no such blueprint. |
 | `sensor.lidar.ray_cast` | `LidarMeasurement` | **ABSENT** | No lidar. |
 | `sensor.lidar.ray_cast_semantic` | `SemanticLidarMeasurement` | **ABSENT** | No semantic lidar. |
-| `sensor.other.radar` | `RadarMeasurement` | **ABSENT** | No radar. |
+| `sensor.other.radar` | `RadarMeasurement` | **ABSENT** | No detection radar. [`sensor.radar.uwb`](/reference/uwb-radar) returns channel impulse responses, not detections. |
 | `sensor.other.gnss` | `GnssMeasurement` | **ABSENT** | `Map.transform_to_geolocation(actor.get_location())` gives the position. |
 | `sensor.other.imu` | `IMUMeasurement` | **ABSENT** | No accelerometer/gyroscope/compass; `Actor.get_velocity()` and `get_speed()` are the available motion data. |
 | `sensor.other.collision` | `CollisionEvent` | **ABSENT** | No collision events; hero bodies stop on contact but do not report it. |
@@ -448,7 +448,7 @@ plus lens-distortion and post-process attributes on RGB/DVS.
 | `LidarMeasurement` (`channels`, `horizontal_angle`, `raw_data`, `save_to_disk`, `get_point_count`, iteration) | **ABSENT** | No point-cloud sensor. |
 | `LidarDetection` (`point`, `intensity`) | **ABSENT** | No point-cloud sensor, so no detection class (see `LidarMeasurement`). |
 | `SemanticLidarMeasurement`, `SemanticLidarDetection` | **ABSENT** | No semantic lidar sensor. |
-| `RadarMeasurement` (`raw_data`, `get_detection_count`, iteration), `RadarDetection` (`altitude`, `azimuth`, `depth`, `velocity`) | **ABSENT** | No radar sensor. |
+| `RadarMeasurement` (`raw_data`, `get_detection_count`, iteration), `RadarDetection` (`altitude`, `azimuth`, `depth`, `velocity`) | **ABSENT** | No detection radar. `sensor.radar.uwb` returns `RadarCIR` channel impulse responses ([UWB radar](/reference/uwb-radar)). |
 | `GnssMeasurement` (`latitude`, `longitude`, `altitude`) | **RENAMED** | `GeoLocation(latitude, longitude, altitude)` returned by `Map.transform_to_geolocation(location)`. |
 | `IMUMeasurement` (`accelerometer`, `gyroscope`, `compass`) | **ABSENT** | No IMU. |
 | `CollisionEvent` (`actor`, `other_actor`, `normal_impulse`) | **ABSENT** | No collision events. |
@@ -749,7 +749,7 @@ These CARLA calls have no Valdrada counterpart, for any renderer; the list is th
 
 | CARLA call | Valdrada status |
 |---|---|
-| Lidar (`sensor.lidar.ray_cast`, semantic lidar), radar, IMU, GNSS, collision, lane-invasion, DVS, optical-flow and normals cameras | **ABSENT**. The sensors are the five cameras; the obstacle query replaces `sensor.other.obstacle`. |
+| Lidar (`sensor.lidar.ray_cast`, semantic lidar), detection radar (`sensor.other.radar`), IMU, GNSS, collision, lane-invasion, DVS, optical-flow and normals cameras | **ABSENT**. The sensors are the five cameras and `sensor.radar.uwb`; the obstacle query replaces `sensor.other.obstacle`. |
 | Vehicle physics: `VehiclePhysicsControl`, wheel and gear parameters, tyre friction, PhysX dynamics, `set_simulate_physics`, forces and torques | **ABSENT**. Traffic and walkers are kinematic; `role_name="hero"`/`physics="arcade"` is simplified play-mode dynamics inside the core. |
 | Traffic Manager (`Client.get_trafficmanager`, per-vehicle speed, lane-change and following parameters, hybrid mode) | **ABSENT**. `Vehicle.set_autopilot(True, route=...)` is the only traffic control. |
 | Traffic lights and signs as actors (`TrafficLight.set_state`, `freeze`, `get_group`) | **ABSENT**. `World.get_traffic_light_state(heading)` reads the fixed 40 s cycle. |

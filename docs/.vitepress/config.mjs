@@ -182,6 +182,10 @@ export default withMermaid(defineConfig({
     {
      "text": "Drive a taxi and record data in Omniverse",
      "link": "/tutorials/drive-and-record"
+    },
+    {
+     "text": "Your first radar reading",
+     "link": "/tutorials/first-radar-reading"
     }
    ]
   }
@@ -233,6 +237,14 @@ export default withMermaid(defineConfig({
     {
      "text": "Record a dataset",
      "link": "/how-to/record-a-dataset"
+    },
+    {
+     "text": "Run the radio renderer",
+     "link": "/how-to/run-the-radio-renderer"
+    },
+    {
+     "text": "Render rays and radio maps",
+     "link": "/how-to/render-rays-and-radio-maps"
     },
     {
      "text": "Spawn and drive a vehicle",
@@ -348,6 +360,10 @@ export default withMermaid(defineConfig({
     {
      "text": "Instance codes",
      "link": "/reference/instance-codes"
+    },
+    {
+     "text": "UWB radar",
+     "link": "/reference/uwb-radar"
     },
     {
      "text": "USD scene layout",
@@ -479,6 +495,10 @@ export default withMermaid(defineConfig({
     {
      "text": "Omniverse status and open risks",
      "link": "/explanation/omniverse-status-and-risks"
+    },
+    {
+     "text": "How the UWB radar works",
+     "link": "/explanation/uwb-radar"
     }
    ]
   }

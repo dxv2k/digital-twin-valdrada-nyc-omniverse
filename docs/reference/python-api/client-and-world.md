@@ -48,7 +48,7 @@ The package is `spatialtwin`; `SpatialTwinError` is the exception base class. `i
 | World, time, takes | `World`, `WorldSettings`, `WeatherParameters`, take JSON | this page, [World](#world) |
 | Blueprints and spawning | `ActorBlueprint`, `BlueprintLibrary`, spawn attributes | this page, [Blueprints](#blueprints) |
 | Actors and control | `Actor`, `Vehicle`, `Walker`, `Spectator`, `WalkerAIController` | [Actors](/reference/python-api/actors) |
-| Sensors and data | five cameras, `Sensor`, `Image` … `ObjectLabel` | [Sensors](/reference/python-api/sensors) |
+| Sensors and data | five cameras, `sensor.radar.uwb`, `Sensor`, `Image` … `ObjectLabel`, `RadarCIR` | [Sensors](/reference/python-api/sensors) |
 | Map and buildings | `Map`, `Waypoint`, `Junction`, `TrafficLightState`, `World.get_buildings`, `get_building`, `get_building_at`, `Building`, `BuildingList` | [Map](/reference/python-api/map), [Buildings](/reference/python-api/map#buildings) |
 | Geometry and utilities | vectors, transforms, world-to-pixel and COCO/KITTI helpers, PNG | [Utilities](/reference/python-api/utilities) |
 | Performance | milliseconds per step on the core and Omniverse | this page, [Performance](#performance) |
@@ -340,6 +340,8 @@ world.spawn_actor(cab, transform)
 | `walker.pedestrian.0000` … `0085` | 37 outfits (`0000`–`0036`) and 49 Rocketbox bodies (`0037`–`0085`, MIT), 86 in all; `--pedestrians procedural` replaces them with the single `walker.pedestrian.procedural` | `name`, `gender`, `age`, `build`, `uniform`, `speed` (m/s, default 1.3), `role_name`; `outfit` (bit mask: 1 coat, 2 hoodie, 4 backpack, 8 bag, 16 phone, 32 umbrella) has no blueprint default; the spawn reads it when set and uses 1 otherwise |
 | `controller.ai.walker` | Walker route controller | `max_speed` (m/s, default 1.4) |
 | `sensor.camera.*` | `.rgb`, `.semantic_segmentation`, `.instance_segmentation`, `.depth`, `.bounding_boxes` | See [Sensors](/reference/python-api/sensors#camera-attributes) |
+| `sensor.radar.uwb` | UWB radar | See [UWB radar](/reference/uwb-radar#sensor-radar-uwb) |
+| `static.patient` | Chest with breathing and heartbeat motion | See [UWB radar](/reference/uwb-radar#static-patient) |
 
 At spawn the server reads `color`, `role_name` and `physics` (`"arcade"` for a body with collisions) on a vehicle;
 `speed`, `outfit`, `role_name` and `physics` on a walker; and the camera attributes on a sensor. The remaining

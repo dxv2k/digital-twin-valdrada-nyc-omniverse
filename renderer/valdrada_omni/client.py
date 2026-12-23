@@ -68,7 +68,7 @@ class SolidCapture:
         return plane
 
     def __call__(self, request: CaptureRequest) -> CaptureReply:
-        unknown = [o for o in request.outputs if o not in protocol.OUT_FORMAT]
+        unknown = [o for o in request.outputs if o not in protocol.OUTPUTS]
         if unknown:
             return CaptureReply(protocol.error_result_params(
                 request.capture, "unsupported_output",

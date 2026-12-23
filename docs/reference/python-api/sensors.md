@@ -5,7 +5,7 @@ kind: reference
 
 # Python API: Sensors
 
-`spatialtwin.actors.Sensor` and `spatialtwin.sensor_data`: five camera blueprints, one callback per delivered frame, and
+`spatialtwin.actors.Sensor` and `spatialtwin.sensor_data`: five camera blueprints and one radar blueprint, one callback per delivered frame, and
 a `SensorData` subclass per output format. The renderer produces the planes; the core groups the sensors, converts the
 label rows to the API's form, and sends one `sensor` event per sensor; the client wraps the event and dispatches it on the
 transport reader thread.
@@ -50,6 +50,12 @@ cam.stop()
 | `sensor.camera.instance_segmentation` | `instance`, `labels` | `InstanceSegmentationImage` |
 | `sensor.camera.depth` | `depth` | `DepthImage` |
 | `sensor.camera.bounding_boxes` | `labels` | `BoundingBoxes` |
+
+The radar blueprint:
+
+| Blueprint id | `outputs` | Python class |
+|---|---|---|
+| `sensor.radar.uwb` | `cir` | `RadarCIR` ([UWB radar](/reference/uwb-radar)) |
 
 ### Camera attributes
 
@@ -182,6 +188,7 @@ reads `meta` and takes the first blob as `raw_data`. `repr` is `Image(frame=3, 1
 | `InstanceSegmentationImage` | `instance_rgba8`, `instance` | Inherits `BoundingBoxes` (`labels`, `camera`, `classes`, `filter`); `instance_ids() -> (H, W) uint32`, 0 for background and stuff; `mask(label_or_id) -> (H, W) bool`; `save_to_disk(path, labels=True)` writes the codes as an RGB PNG and the labels as JSON beside it |
 | `DepthImage` | `depth_f32`, `depth` | `depth_max` (float, the sky value; the renderer reports `min(far, 1000)` m on Omniverse; `1000.0` when the event carries no `depth_max` key); `to_numpy() -> (H, W) float32` (read-only); `to_array() -> array.array('f')`; `save_to_disk(path)`: `.pfm` and `.npy` exact, `.png` 16-bit millimetres saturating at 65.535 m; `.npy` and `.png` need numpy, and any other extension is written as the 16-bit PNG |
 | `BoundingBoxes` | `labels`, `bounding_boxes` | `labels: List[ObjectLabel]`; `camera`; `classes`; `filter(classes=None, min_area=0, actors_only=False)`; `to_dict()`; `save_to_disk(path)` JSON |
+| `RadarCIR` | `cir_c64`, `cir` | `to_numpy()`, `range_bins()`, `tau0`, `fc`, `bw`, `rx_ant`, `tx_ant`, `taps`, `truth` ([UWB radar](/reference/uwb-radar#radarcir)) |
 
 Depths are float32 metres along the camera's view axis, rows top to bottom; sky is `depth_max`. `.pfm` is written with
 a `Pf` header, scale `-1.0`, rows bottom-up; `.npy` and `.png` are top-down. `filter(classes=...)` matches

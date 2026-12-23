@@ -1,5 +1,6 @@
 """What sensors deliver. Images are top-down, row-major. numpy is optional: every `to_numpy()` needs it, every
-`save_to_disk()` works without it."""
+`save_to_disk()` works without it
+except the .npy outputs and depth PNGs."""
 from __future__ import annotations
 
 import array
@@ -19,6 +20,7 @@ except ImportError:  # pragma: no cover
 
 # instance codes: pixel (r, g, b) = code; id = code * INV mod 2^24 (see labels' instance_encoding)
 ID_MUL, ID_INV, ID_MOD = 3635641, 5029001, 1 << 24
+SPEED_OF_LIGHT = 299792458.0
 
 
 def _need_numpy(what: str):
@@ -236,12 +238,51 @@ class DepthImage(SensorData):
         return write_png(path, self.width, self.height, mm.tobytes(), 1, 16)
 
 
+class RadarCIR(SensorData):
+    """sensor.radar.uwb: one channel impulse response, complex64 [rx_ant, tx_ant, taps]. Tap l is delay tau0 + l/bw
+    (seconds, absolute), fc is the carrier and bw the bandwidth in Hz. `truth` is the simulator's ground truth for the
+    patient nearest the radar (rr_bpm, hr_bpm, patient, range_m, displacement_mm), or None without one. Vital signs
+    from a series of these: spatialtwin.radar."""
+
+    def __init__(self, meta: dict, blobs):
+        super().__init__(meta, blobs)
+        cir = meta["cir"]
+        self.tau0: float = float(cir["tau0"])
+        self.fc: float = float(cir["fc"])
+        self.bw: float = float(cir["bw"])
+        self.rx_ant: int = int(cir["rx_ant"])
+        self.tx_ant: int = int(cir["tx_ant"])
+        self.taps: int = int(cir["taps"])
+        self.truth: Optional[dict] = meta.get("truth")
+
+    def __repr__(self):
+        return f"RadarCIR(frame={self.frame}, {self.rx_ant}x{self.tx_ant} ant, {self.taps} taps, sensor={self.sensor_id})"
+
+    def to_numpy(self):
+        np = _need_numpy("RadarCIR.to_numpy")
+        return np.frombuffer(self.raw_data, dtype="<c8").reshape(self.rx_ant, self.tx_ant, self.taps)
+
+    def range_bins(self):
+        """One-way range in metres of every tap (float64, numpy)."""
+        np = _need_numpy("RadarCIR.range_bins")
+        return SPEED_OF_LIGHT * (self.tau0 + np.arange(self.taps) / self.bw) / 2.0
+
+    def save_to_disk(self, path: str) -> str:
+        """The complex array as .npy (needs numpy); the suffix is added when missing."""
+        path = self._path(path)
+        if not path.endswith(".npy"):
+            path += ".npy"
+        _need_numpy("RadarCIR.save_to_disk").save(path, self.to_numpy())
+        return path
+
+
 _BY_FORMAT = {
     "rgba8": Image,
     "class_u8": SemanticSegmentationImage,
     "instance_rgba8": InstanceSegmentationImage,
     "depth_f32": DepthImage,
     "labels": BoundingBoxes,
+    "cir_c64": RadarCIR,
 }
 
 

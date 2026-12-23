@@ -142,7 +142,8 @@ Per-tick timing is in `World.last_tick["timing"]`; the renderer's own timing is 
 | Sensor groups per tick | none | one at full rate |
 | First frame | none | minutes of shader compilation |
 
-The API has no lidar, radar, IMU, GNSS, collision or lane-invasion sensors. Traffic-light lenses are not drawn live, and
+The API has no lidar, detection radar, IMU, GNSS, collision or lane-invasion sensors. The UWB radar `sensor.radar.uwb` needs
+the separate radio renderer ([Run the radio renderer](/how-to/run-the-radio-renderer)); neither setup above serves it. Traffic-light lenses are not drawn live, and
 trains are boxes with no class and no label row.
 
 ## Defaults

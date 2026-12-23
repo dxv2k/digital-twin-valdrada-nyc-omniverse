@@ -64,7 +64,7 @@ The five camera outputs come from the renderer. With no renderer attached, `cam.
 
 ## Absent features
 
-The `spatialtwin` API has no lidar, radar, IMU, GNSS, collision or lane-invasion sensors, no vehicle physics, no Traffic Manager, no traffic lights as actors, no other maps or OpenDRIVE, no batch commands and no CARLA recorder, whichever renderer is attached.
+The `spatialtwin` API has no lidar, no detection radar (`sensor.other.radar`), no IMU, GNSS, collision or lane-invasion sensors, no vehicle physics, no Traffic Manager, no traffic lights as actors, no other maps or OpenDRIVE, no batch commands and no CARLA recorder, whichever renderer is attached.
 
 ## Where to go next
 

@@ -8,9 +8,11 @@
 #   STREAM=1 docker compose up -d        # the whole city (out/usd_full/scene_full.usda), streamed tile by tile
 #   RENDERER_ARGS="--subframes 1" docker compose up -d
 #   docker compose up -d core            # the core alone (map, actors, traffic; sensors answer needs_renderer)
+#   docker compose --profile radio up -d core radio    # the core and the Sionna radio renderer (UWB radar captures)
+#   RADIO_GPU=1 docker compose --profile radio up -d core radio    # the radio renderer on the GPU nvidia-smi calls 1
 #
 # Settings (environment variables or a .env file): PORT=2000, START_LAT=40.80955, START_LON=-73.95905, SEED=1,
-# STREAM=0, RENDERER_ARGS="", CLEAN_SHM=0. The repository is mounted read-only at /workspace/valdrada in every container;
+# STREAM=0, RENDERER_ARGS="", CLEAN_SHM=0, RADIO_GPU=all (or an nvidia-smi GPU index). The repository is mounted read-only at /workspace/valdrada in every container;
 # the core reads data/ from it, the renderer reads out/usd/ (or out/usd_full/). The scripts you write run on the host and
 # connect to 127.0.0.1:$PORT: both containers use the host network.
 #
@@ -89,6 +91,28 @@ services:
       - .:/workspace/valdrada:ro              # out/usd/ (the scene) and renderer/valdrada_omni
       - omni-cache:/opt/ov                    # shader, texture and Kit caches: the first start compiles shaders for minutes
     command: ["renderer"]
+    restart: "no"
+
+  # The radio renderer (renderer/radio): Sionna RT answers the radar captures. Not started by a plain `docker compose up`.
+  radio:
+    build:
+      context: renderer/radio/docker
+    image: valdrada-radio:sionna-2.2.1
+    profiles: ["radio"]
+    runtime: nvidia
+    network_mode: host
+    working_dir: /workspace/valdrada/renderer
+    volumes:
+      - .:/workspace/valdrada:ro              # renderer/radio and renderer/valdrada_omni
+    depends_on:
+      core:
+        condition: service_healthy
+    environment:
+      NVIDIA_VISIBLE_DEVICES: "${RADIO_GPU:-all}"
+      NVIDIA_DRIVER_CAPABILITIES: all
+      VALDADA_CORE_HOST: 127.0.0.1
+      VALDADA_CORE_PORT: "${PORT:-2000}"
+    command: ["python", "-m", "radio", "--port", "${PORT:-2000}"]
     restart: "no"
 
   # Isaac Sim's own window on the host's X display: `bash renderer/docker/run.sh` (or

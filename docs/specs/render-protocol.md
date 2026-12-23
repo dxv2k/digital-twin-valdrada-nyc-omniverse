@@ -101,6 +101,9 @@ parent, relative transform, horizontal fov and image size (bridge.js `runSensors
 - `transform` is the group's pose in the API frame (x east, y north, z up; attachments composed onto the parent as
   protocol.md says); `camera` the same camera in the renderer's frame (bridge.js `poseFor`: `toThree`, `camQuat`, the
   vertical fov from the horizontal one at the image's aspect).
+- A radar group (`sensor.radar.*`, never shared with a camera) adds `radar`: `{frequency, bandwidth, tx: [rows, cols],
+  rx: [rows, cols], spacing, pattern, taps, max_depth}`, with `outputs: ["cir"]`, `width` = taps and `height` =
+  rx_ant x tx_ant.
 - The primary group is the view (the first listening RGB camera, else the first listening camera, else the first RGB
   camera, else the spectator). Its RGB is the tick's own frame; it goes first.
 - Any other pose is a camera switch: the renderer's per-camera culls (instances, crowd, fleet levels) follow the capture
@@ -127,6 +130,7 @@ The renderer answers each capture with one request and the output planes as blob
 | `instance` | `instance_rgba8`: `code = r + g*256 + b*65536`, id = `code * 5029001 mod 2^24`, 0 for background and stuff |
 | `depth` | `depth_f32` little-endian, metres along the view axis; `depth_max` in params marks pixels with no geometry |
 | `labels` | no blob: `labels` in params |
+| `cir` | `cir_c64`: complex64 little-endian `[rx_ant, tx_ant, taps]`; `cir` in params: `{tau0, fc, bw, rx_ant, tx_ant, taps}` |
 
 `labels` = `{camera, instances, classes}` as the perception pass gives them (`camera`: K, fov_y_deg, aspect, near, far,
 lonlat, pos, quat, yaw, pitch, roll; each instance: id, class_id, class, key, bbox, area, truncated, amodal_bbox and
