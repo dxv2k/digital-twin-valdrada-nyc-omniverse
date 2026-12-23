@@ -228,7 +228,7 @@ def room(a, stages: Stages) -> None:
         body.display_opacity = 1.0
     camera, look_at = default(a.camera, (-2.9, -5.4, 9.3)), default(a.look_at, (0.05, 0.2, 1.2))
     draw(scene, paths, n_paths, radio_map, a, camera, look_at,
-         f"UWB radar in the test room{when}, {radar['frequency'] / 1e9:.4f} GHz: echoes with up to {a.max_depth} reflections per leg",
+         f"UWB radar in the test room{when}, {radar['frequency'] / 1e9:.4f} GHz: paths with up to {a.max_depth} interactions, the chest counting as one",
          [(BLUE, "o", "radar (TX and RX)"), (GREEN, "s", "chest target")],
          clip_at=size_z - 0.01)                     # takes the ceiling off
     stages.done("render", f"{a.resolution[0]} x {a.resolution[1]}, {a.spp} spp")
@@ -284,7 +284,7 @@ def main():
     common.add_argument("--out", default=None, help="PNG to write; default: <figure>.png")
     common.add_argument("--frequency", type=float, default=7.9872e9, help="Hz")
     common.add_argument("--bandwidth", type=float, default=499.2e6, help="Hz")
-    common.add_argument("--max-depth", type=int, default=3, help="reflections per path (room: per leg to or from the chest)")
+    common.add_argument("--max-depth", type=int, default=3, help="interactions per path; in the room the chest counts as one, so a chest path has at most max_depth - 1 reflections")
     common.add_argument("--resolution", type=int, nargs=2, default=(1600, 1000), metavar=("W", "H"), help="pixels of the scene image")
     common.add_argument("--spp", type=int, default=128, help="camera rays per pixel")
     common.add_argument("--rm-cell", type=float, default=None, help="cell of the radio map, m; default 0.05 in the room, else 2")

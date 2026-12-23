@@ -198,7 +198,7 @@ All three commands take these options:
 |---|---|
 | `--out` | the PNG to write; default `room.png`, `munich.png` or `xml.png` |
 | `--frequency`, `--bandwidth` | the radio, in Hz; default `7.9872e9` and `499.2e6` |
-| `--max-depth` | the most reflections on one path (room: on each leg to or from the chest); default 3 |
+| `--max-depth` | the most interactions on one path; in the room the chest counts as one, so a chest path has at most `max-depth` − 1 reflections; default 3 |
 | `--camera X Y Z`, `--look-at X Y Z` | the view |
 | `--resolution W H` | the size of the scene image in pixels; default 1600 1000 |
 | `--spp` | camera rays per pixel; default 128 |

@@ -59,6 +59,10 @@ the PTX `copysign` instruction), which is why an earlier scratch render wrote no
 | [munich.png](viz/munich.png) | Sionna `munich`, TX 1 m above a 26 m roof, RX in the square (−120..−60 dB) | 11 | 1.14 | 2.22 | 4.27 | 45.60 | 53.23 |
 | [nyc_tile.png](viz/nyc_tile.png) | NYC tile `2_-6` (W 120th St & Amsterdam Ave), 108,328 triangles, `tile_to_mitsuba.py` export (1.4 s) | 26 | 0.15 | 2.48 | 6.74 | 47.92 | 57.30 |
 
+The two room figures were re-rendered on 2026-12-23 with a corrected title (`max_depth` counts interactions, the chest
+being one). Same paths and map; the re-renders took 164.6 s and 146.5 s in total while another container job ran on the
+same CPU; the times in the table are from the first, unloaded run.
+
 ![room](viz/room.png)
 ![munich](viz/munich.png)
 ![nyc tile](viz/nyc_tile.png)
