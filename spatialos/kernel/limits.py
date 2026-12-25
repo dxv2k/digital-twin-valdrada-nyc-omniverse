@@ -14,7 +14,7 @@ MAX_VOLUMES_PER_CLAIM = 4096
 MAX_HORIZON = 3600             # ticks ahead of `now`
 NR_NAMES = 8192
 NR_TRACKS = 32768
-NR_QUEUE = NR_CLAIMS           # queued claim requests (each occupies a claim slot in state REQUESTED)
+NR_INTERVALS = 8_388_608       # space table: stored intervals; user claims beyond it are refused at decision
 
 INIT = 1                       # actor id of the authority, created at boot
 STATIC = -1                    # SpaceTable.occupied_at() result for a static voxel
@@ -29,3 +29,4 @@ class Limits:
     max_horizon: int = MAX_HORIZON
     nr_names: int = NR_NAMES
     nr_tracks: int = NR_TRACKS
+    nr_intervals: int = NR_INTERVALS

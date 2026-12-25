@@ -184,6 +184,26 @@ def tick_stats(rows: Sequence[Mapping], tick_s: float) -> dict:
     }
 
 
+def decisions_in_window(decision_times: Sequence[float], all_rows: Sequence[Mapping],
+                        window_rows: Sequence[Mapping]) -> Sequence[float]:
+    """The decision times of the measured window. The kernel appends one time per decided request, in
+    order, and each timeline row says how many were decided in its tick; when the two do not add up (a
+    partial timeline) every decision time is used."""
+    counts = [int(r.get("decided", 0)) for r in all_rows]
+    if sum(counts) != len(decision_times) or not window_rows:
+        return decision_times
+    first_tick, last_tick = int(window_rows[0]["tick"]), int(window_rows[-1]["tick"])
+    start = end = offset = 0
+    for r, n in zip(all_rows, counts):
+        tick = int(r["tick"])
+        if tick < first_tick:
+            start = offset + n
+        if tick <= last_tick:
+            end = offset + n
+        offset += n
+    return decision_times[start:end]
+
+
 def decision_stats(decision_times: Sequence[float]) -> dict:
     """Claim decision time per request, in µs, from wall seconds."""
     us = np.asarray(decision_times, dtype=np.float64) * 1e6

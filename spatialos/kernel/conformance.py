@@ -9,7 +9,7 @@ import numpy as np
 
 from spatialos.kernel.actors import Actor
 from spatialos.kernel.calls import EV_UNCOVERED_RELEASE, ActorState, ClaimState
-from spatialos.kernel.claims import Claim
+from spatialos.kernel.claims import Claim, FrozenProtected
 from spatialos.kernel.signals import SIG_CONFORM
 
 ACCEPTED, ACTIVATED = ClaimState.ACCEPTED, ClaimState.ACTIVATED
@@ -67,13 +67,46 @@ def columns_within(grid, x: float, y: float, r: float) -> np.ndarray:
 
 
 def inside_own_claim(k, a: Actor) -> Optional[Claim]:
-    """The actor's own live claim that holds its observed voxel at `now` (one owner per voxel and tick)."""
+    """The actor's own live claim with a volume valid at `now` around its observed voxel (K3)."""
     if a.obs_vid < 0:
         return None
     c = k.claims.by_id.get(k.space.occupied_at(a.obs_vid, k.now))
-    if c is not None and c.owner is a and c.state in _CONFORMING_IN:
-        return c
-    return None
+    if c is None or c.owner is not a or c.state not in _CONFORMING_IN:
+        return None
+    if c.state is NONCONFORMING:                     # reserved is not enough: it must be there on time
+        t = c.frozen
+        if not ((c.frozen_vids == a.obs_vid) & (t[:, 3] <= k.now) & (t[:, 4] > k.now)).any():
+            return None
+    return c
+
+
+def renew(k, c: Claim) -> None:
+    """Spec 4.4: a frozen claim keeps every voxel whose interval has started, also after the end of that
+    interval, because its drone may still be there. While NONCONFORMING it is reserved up to the end of the
+    grace period; once CONTINGENT up to CONTINGENCY_HORIZON ahead, renewed when half of that is used up."""
+    now, p, rows, end = k.now, k.params, c.frozen, c.frozen_end
+    if c.state is NONCONFORMING:
+        until = c.since + p.conform_grace + 1
+        due = (rows[:, 3] <= now) & (end < until)
+    else:
+        until = now + p.contingency_horizon
+        due = (rows[:, 3] <= now) & (end <= now + p.contingency_horizon // 2)
+    if not due.any():
+        return
+    rows = rows[due]
+    rows[:, 3] = now
+    rows[:, 4] = until
+    c.renewed = True
+    blocked = k.kernel_take(c, rows, "contingency", c.owner, protected=FrozenProtected(k.claims, c.owner))
+    end[due] = now if blocked else until             # clipped around another claim: tried again next tick
+
+
+def renew_all(k) -> None:
+    for c in list(k.nonconforming.values()):
+        renew(k, c)
+    for g in k.contingencies.values():
+        for c in g.claims.values():
+            renew(k, c)
 
 
 def check(k, observed: list[Actor]) -> None:
@@ -90,6 +123,8 @@ def check(k, observed: list[Actor]) -> None:
         if c is not None:
             if c.state is ACTIVATED and not a.irregular:
                 continue
+            c = inside_own_claim(k, a)
+        if c is not None:
             if c.state is ACCEPTED:
                 k.activate(c, "observed_inside")
         if a.on_ground:
@@ -192,7 +227,7 @@ def _update_volume(k, g: Contingency, key: tuple, changed: bool, done: np.ndarra
     done[g.vids] = True
     # It does not matter whose claim a voxel shared by several of these volumes is in.
     allied = {x.volume.id for x in k.contingencies.values() if x.volume is not None}
-    k.kernel_take(g.volume, rows, "contingency", a, allied)
+    k.kernel_take(g.volume, rows, "contingency", a, allied, moved=changed)
 
 
 def clear_rule(k, g: Contingency) -> None:
@@ -218,28 +253,39 @@ def clear_rule(k, g: Contingency) -> None:
     g.cov_done |= new_cov
     g.unc_done |= new_unc
     space, coverage, grid = k.space, k.coverage, k.grid
+
+    def kept(vids: np.ndarray) -> np.ndarray:
+        cov = coverage[vids]
+        return (cov & (not g.cov_done)) | (~cov & (not g.unc_done))
+
     held = list(g.claims.values())
     if g.volume is not None:
         held.append(g.volume)
     remains = False
     for c in held:
         vol = space.volumes_of(c.id)
-        cov = coverage[grid.vids(vol)]
+        vids = grid.vids(vol)
         if new_unc:
-            n = int(np.count_nonzero(~cov))
+            n = int(np.count_nonzero(~coverage[vids if c is g.volume else c.frozen_vids]))
             if n:
-                k.log(EV_UNCOVERED_RELEASE, a.id if c is not g.volume else c.owner.id, c.id, {"n": n})
-        keep = (cov & (not g.cov_done)) | (~cov & (not g.unc_done))
+                k.log(EV_UNCOVERED_RELEASE, c.owner.id, c.id, {"n": n})
+        keep = kept(vids)
         if keep.any():
             remains = True
         if not keep.all():
             space.remove(c.id)                       # the claim stays frozen
             space.insert(c.id, vol[keep])
+        if c is not g.volume:
+            keep = kept(c.frozen_vids)
+            if keep.any():
+                remains = True
+            c.frozen, c.frozen_vids, c.frozen_end = c.frozen[keep], c.frozen_vids[keep], c.frozen_end[keep]
+            k.resume_outside(c, c.frozen_vids)
     if not remains:
         for c in list(g.claims.values()):
             k.end_and_clear(c, "radar_clear" if g.cov_done else "uncovered_timeout")
         return
     g.vset = set()
     for c in g.claims.values():
-        g.vset.update(grid.vids(space.volumes_of(c.id)).tolist())
+        g.vset.update(c.frozen_vids.tolist())
     g.dirty = True

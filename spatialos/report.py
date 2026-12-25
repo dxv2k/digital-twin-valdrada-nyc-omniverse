@@ -117,11 +117,14 @@ RESULT_COLUMNS = (
     Column("Delay mean (s)", "metrics", "delay_mean_s", _num(1)),
     Column("Delay p95 (s)", "metrics", "delay_p95_s", _num(1)),
     Column("Ground delay mean (s)", "metrics", "ground_delay_mean_s", _num(1)),
+    Column("Flights spawned", "metrics", "flights_spawned", _num(0)),
+    Column("Flights completed", "metrics", "flights_completed", _num(0)),
+    Column("Flights given up", "metrics", "flights_rejected", _num(0)),
     Column("Completed /h", "metrics", "completed_per_hour", _num(0)),
     Column("Rejected ratio", "metrics", "rejected_ratio", _percent),
     Column("Hold cascades", "metrics", "hold_cascades", _count),
     Column("Non-conf. count", "metrics", "nonconformance_count", _count),
-    Column("Non-conf. mean (ticks)", "metrics", "nonconformance_mean_ticks", _num(1)),
+    Column("Non-conf. mean (ticks to recovery or contingency)", "metrics", "nonconformance_mean_ticks", _num(1)),
     Column("Time to clear mean (ticks)", "metrics", "time_to_clear_mean_ticks", _num(1)),
     Column("Mean airborne", "metrics", "mean_airborne", _num(0)),
     Column("Flight-hours", "metrics", "flight_hours", _num(1)),
@@ -144,6 +147,7 @@ KERNEL_COLUMNS = (
 )
 
 FAULT_COLUMNS = (
+    Column("Flights completed", "metrics", "flights_completed", _num(0)),
     Column("Intrusions", "metrics", "intrusions", _count),
     Column("Intrusions /1,000 fh", "metrics", "intrusions_per_1000fh", _num(2)),
     Column("Collisions", "metrics", "collisions", _count),
@@ -193,6 +197,38 @@ def _result_groups(runs: list[Run]) -> list[tuple[tuple[str, str, str], list[Run
     return sorted(groups.items(), key=lambda kv: (_scenario_key(kv[0][0]), kv[0][1], kv[0][2]))
 
 
+def _seed_mean(runs: list[Run], section: str, key: str):
+    values = _values(runs, section, key)
+    return sum(values) / len(values) if values else None
+
+
+def _traffic_notes(runs: list[Run]) -> list[str]:
+    """One line per scenario: how much traffic the conditions with claims actually flew, against the ones
+    without. Intrusion counts of D and E are not at the traffic level of A to C."""
+    groups = {(s, c): g for (s, c, _), g in _result_groups(runs)}
+    notes = []
+    for scenario in sorted({s for s, _ in groups}, key=_scenario_key):
+        free = next((groups[scenario, c] for c in "BCA" if (scenario, c) in groups), None)
+        for condition in "DE":
+            claimed = groups.get((scenario, condition))
+            if free is None or claimed is None:
+                continue
+            spawned = _seed_mean(claimed, "metrics", "flights_spawned")
+            given_up = _seed_mean(claimed, "metrics", "flights_rejected")
+            share = _percent(given_up / spawned) if spawned and given_up is not None else DASH
+            notes.append(
+                f"- `{scenario}` {condition}: {_num(0)(_seed_mean(claimed, 'metrics', 'mean_airborne'))} drones airborne "
+                f"on average, {share} of the flights given up on the ground; without claims "
+                f"({free[0].condition}): {_num(0)(_seed_mean(free, 'metrics', 'mean_airborne'))} airborne, none given up.")
+    return notes
+
+
+def _queued_runs(runs: list[Run]) -> list[str]:
+    """Runs in which claim requests were left queued at the end of a tick (CLAIMS_PER_TICK or the wall-time
+    CLAIM_BUDGET_S was reached). The wall-time budget makes such a run not reproducible bit for bit."""
+    return [r.path.name for r in runs if (r.metrics.get("queue_len_max") or 0) > 0]
+
+
 def markdown(runs: list[Run], missing: list[str], image_prefix: str) -> str:
     schedulers = sorted({r.scheduler for r in runs})
     # the scheduler gets its own column only when there is something to tell apart
@@ -220,11 +256,18 @@ def markdown(runs: list[Run], missing: list[str], image_prefix: str) -> str:
     out += ["", "## Results", "",
             "Fault-free runs, mean over the `n` seeds. A to E are the conditions of spec 9.5.", ""]
     out += _table(lead, results, RESULT_COLUMNS) if results else ["No fault-free runs."]
+    notes = _traffic_notes(runs)
+    if notes:
+        out += ["", "Traffic actually flown. With claims (D, E) a flight that is refused all its departure slots "
+                    "stays on the ground, so D and E are measured at lower traffic than A to C:", "", *notes]
     out += ["", "## Kernel", "",
             "Wall-clock timings and table sizes. Max and peak columns are the largest over seeds, "
             "the others are means.", ""]
     out += _table(lead, results, KERNEL_COLUMNS) if results else ["No fault-free runs."]
-
+    queued = _queued_runs(runs)
+    out += ["", "Runs that left claim requests queued at the end of a tick (the wall-time budget `CLAIM_BUDGET_S` "
+                "or `CLAIMS_PER_TICK` was reached; such a run is not reproducible bit for bit): "
+                + (", ".join(queued) if queued else "none") + "."]
     faults = _group([r for r in runs if r.faults != "none"],
                     lambda r: (r.faults, r.scenario, r.condition, r.scheduler))
     fault_rows = [

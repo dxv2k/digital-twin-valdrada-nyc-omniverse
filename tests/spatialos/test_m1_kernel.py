@@ -273,6 +273,61 @@ def test_track_table_full():
     assert len(k.tracks) == 1
 
 
+def test_space_table_full():
+    k = make(limits=Limits(nr_intervals=10))
+    a, b = connect(k), connect(k)
+    call(k, a, C.SYS_CLAIM, [(i, 0, 4, 1, 5) for i in range(7)])
+    k.tick()
+    asked = [(i, 1, 4, 1, 20) for i in range(4)]
+    for flags in (0, C.CLAIM_EMERGENCY):
+        cd = call(k, b, C.SYS_CLAIM, [(i, 1, 4, k.now, 20) for i in range(4)], flags)
+        tick(k, a, b)
+        assert call(k, b, C.SYS_QUERY, cd) == -EAGAIN and k.space.size() == 7      # nothing of it went in
+    assert [e["detail"]["table"] for e in k.events.records if e["kind"] == C.EV_TABLE_FULL] == ["space"] * 2
+    fits = call(k, b, C.SYS_CLAIM, [(i, 2, 4, 5, 20) for i in range(3)])
+    tick(k, a, b)
+    assert call(k, b, C.SYS_QUERY, fits)["n_volumes"] == 3 and k.space.size() == 10
+    k.syscall(a, C.SYS_REPORT, C.REPORT_SELF, (900.0, 900.0, 45.0, 0.0, 0.0, 0.0, k.now))
+    assert call(k, a, C.SYS_HOLD) >= 0 and k.space.size() == 12                      # a hold is never refused
+    tick(k, a, b)
+    assert k.now == 5                                                                # the first claim is over
+    cd = call(k, b, C.SYS_CLAIM, [(*v[:3], k.now, 20) for v in asked])
+    tick(k, a, b)
+    assert call(k, b, C.SYS_QUERY, cd)["state"] is ClaimState.ACCEPTED
+
+
+# ---- claims of init
+def test_a_claim_of_init_expires_like_any_other():
+    k = make()
+    k.add_zone(1, (0, 0, 0, 1, 1, 12), "nofly")
+    cd = call(k, INIT, C.SYS_CLAIM, [(5, 5, 4, 0, 5)])
+    cid = k.claim_id_of(INIT, cd)
+    tick(k, n=4)
+    assert k.claim_state(cid) is ClaimState.ACCEPTED and len(k.claims_of(INIT)) == 2
+    tick(k)
+    assert k.claim_state(cid) is ClaimState.CLEARED and call(k, INIT, C.SYS_QUERY, cd) == -EBADF
+    assert k.space.size() == GRID.nz == k.space.count_of(k.claims_of(INIT)[0])       # the zone stays
+
+
+@pytest.mark.parametrize("flags", [0, C.CLAIM_EMERGENCY])
+def test_init_cannot_claim_its_own_no_fly_zone(flags):
+    k = make()
+    k.add_zone(1, (0, 0, 0, 2, 2, 12), "nofly")
+    assert call(k, INIT, C.SYS_CHECK, [(1, 1, 4, 5, 9)])[0] == -EBUSY
+    cd = call(k, INIT, C.SYS_CLAIM, [(1, 1, 4, 5, 9)], flags)
+    k.tick()
+    assert call(k, INIT, C.SYS_QUERY, cd) == -EBUSY and k.space.size() == 4 * GRID.nz
+
+
+def test_hold_by_init_leaves_its_zones_alone():
+    k = make()
+    k.add_zone(1, (0, 0, 0, 2, 2, 12), "nofly")
+    k.syscall(INIT, C.SYS_REPORT, C.REPORT_SELF, (500.0, 500.0, 45.0, 0.0, 0.0, 0.0, 0))
+    assert call(k, INIT, C.SYS_HOLD) == 0
+    tick(k, n=3)
+    assert k.space.size() == 4 * GRID.nz + 2 and k.claim_state(k.claims_of(INIT)[0]) is ClaimState.ACCEPTED
+
+
 # ---- names
 def test_names_and_claims_by_name():
     k = make()

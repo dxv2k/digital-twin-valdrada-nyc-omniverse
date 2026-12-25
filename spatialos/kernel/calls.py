@@ -26,12 +26,6 @@ SYS_TIME = 17
 SYS_USAGE = 18
 NR_CALLS = 18
 
-CALL_NAMES = {
-    1: "connect", 2: "end", 3: "collect", 4: "my_id", 5: "claim", 6: "release", 7: "check", 8: "query",
-    9: "read", 10: "report", 11: "flush", 12: "geofence", 13: "hold", 14: "signal", 15: "on_signal",
-    16: "alarm", 17: "time", 18: "usage",
-}
-
 # ---- claim flags (spec 4.2). `claim(target, flags)`.
 CLAIM_EMERGENCY = 0x01    # served first, may take space from ordinary claims
 CLAIM_HOLD = 0x02         # set by the kernel on a claim created by hold(); -EINVAL if a caller passes it

@@ -119,3 +119,28 @@ def test_faults_are_deterministic_and_silent_at_rate_zero():
     for now in range(1, 50):
         tick(world, faults, now, list(range(1, 51)))
     assert faults.events == []
+
+
+@pytest.mark.parametrize("velocity", [(10.0, 0.0, 0.0), (0.0, -12.0, 0.0), (6.0, 8.0, 0.0)])
+def test_drift_of_a_moving_drone_is_lateral_to_its_track(velocity):
+    """Spec 9.3: a constant lateral bias. Across the horizontal track, never along it."""
+    cfg, world, faults = make(n=6)
+    for fid in range(1, 7):
+        world.set_velocity_setpoint(fid, velocity)
+    for now in range(1, 6):
+        tick(world, faults, now, list(range(1, 7)))
+    before = {fid: world.own_state(fid)[3:] for fid in range(1, 7)}
+    sides = set()
+    for fid in range(1, 7):
+        faults.force_drift(fid)
+    tick(world, faults, 6, list(range(1, 7)))
+    for fid in range(1, 7):
+        vx0, vy0, _ = before[fid]
+        vx, vy, vz = world.own_state(fid)[3:]
+        bx, by = vx - vx0, vy - vy0                       # the bias the fault added
+        assert np.hypot(bx, by) == pytest.approx(cfg.faults.drift.bias_mps, rel=0.01)
+        speed = np.hypot(vx0, vy0)                        # still settling on its setpoint: a small tolerance
+        assert abs(bx * vx0 + by * vy0) / speed < 0.01 * cfg.faults.drift.bias_mps      # perpendicular to the track
+        assert vz == 0.0
+        sides.add(np.sign(bx * vy0 - by * vx0))
+    assert sides == {1.0, -1.0}                           # either side, at random

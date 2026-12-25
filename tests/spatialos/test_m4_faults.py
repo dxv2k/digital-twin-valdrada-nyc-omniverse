@@ -130,7 +130,13 @@ def test_lost_link_keeps_its_space_and_everyone_near_is_told_in_the_same_tick():
         assert kernel.claims_of(actor.id) == list(frozen)
         for c, volumes in frozen.items():
             assert kernel.claim_state(c) is ClaimState.CONTINGENT
-            assert np.array_equal(kernel.space.volumes_of(c), volumes)
+            # no voxel of it is given up ...
+            held = set(map(tuple, kernel.space.volumes_of(c)[:, :3].tolist()))
+            assert set(map(tuple, volumes[:, :3].tolist())) <= held
+            # ... and every voxel whose interval has started is still taken now, also past its planned end:
+            # nobody else can be granted it (spec 4.4, "keep every volume")
+            for ix, iy, iz in volumes[volumes[:, 3] <= now][:, :3].tolist():
+                assert kernel.space.occupied_at(sim.grid.vid(ix, iy, iz), now) != 0, (now, ix, iy, iz)
         volume = kernel.contingencies[actor.uid].volume
         assert kernel.claims.by_id[volume.id] is volume and kernel.space.count_of(volume.id) > 0
         sim.step_tick()

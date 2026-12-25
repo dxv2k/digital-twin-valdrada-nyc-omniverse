@@ -20,7 +20,7 @@ from spatialos.kernel.calls import (CLAIM_CONTINGENCY, CLAIM_EMERGENCY, CLAIM_HO
                                     EV_CLAIM_STATE, EV_HOLD, EV_KEEPOUT, EV_SIGNAL, EV_TABLE_FULL, EV_TRACK_DROP,
                                     EV_TRACK_NEW, NAME_PADS, NAME_SENSORS, NAME_TRACKS, NAME_ZONES, NR_CALLS,
                                     REPORT_DETECTION, REPORT_SELF, SYS_CONNECT, ActorState, ClaimState)
-from spatialos.kernel.claims import Claim, ClaimTable, HoldProtected, KernelProtected
+from spatialos.kernel.claims import Claim, ClaimTable, Everything, HoldProtected, KernelProtected
 from spatialos.kernel.errno import EAGAIN, EBADF, EBUSY, ECHILD, EINVAL, ENOENT, ENOSYS, EPERM, errname
 from spatialos.kernel.eventlog import EventLog
 from spatialos.kernel.limits import INIT, STATIC, Limits
@@ -74,7 +74,7 @@ class Kernel:
         self.unassociated_vids: list[int] = []
         self._clock = clock
         self._holding: dict[int, Actor] = {}
-        self._alarms: dict[int, list[Actor]] = {}
+        self._alarms: dict[int, dict[int, Actor]] = {}          # tick -> {actor uid ->}
         self._reports: list[Actor] = []                         # actors with a pending SELF report
         self._detections: list[np.ndarray] = []
         self._n_actor_detections = 0
@@ -83,6 +83,9 @@ class Kernel:
         self._pad_column = np.zeros(grid.nx * grid.ny, dtype=bool)
         self._kernel_protected = KernelProtected(self.claims)
         self.init = self.actors.alloc(None, 0)
+        # Keep-out, contingency and no-fly claims belong to init (same id), but not to its program: what init
+        # does with its own claims must not touch them.
+        self.kernel_owner = Actor(INIT, 0, None, params.priority, params.counter, 0, 0)
         self._slots = self.actors.slots
         # call number -> (handler, fewest arguments, most arguments)
         self._table = (
@@ -210,6 +213,7 @@ class Kernel:
             self._cancel(c, "released")
         else:
             self._release_all(a, c)
+            self._process_emptied("revoked")
         return 0
 
     def _release_from(self, a: Actor, c: Claim, from_tick: int) -> None:
@@ -247,6 +251,11 @@ class Kernel:
             self._drop_descriptor(c)
             self._leave_hold(c)
             self._set_claim_state(c, ENDED, "released")
+        elif airborne and (c.activated or c.flags & CLAIM_HOLD) and not self._covered(a):
+            self._log_release(c, None, 0)               # it is not where it said: the space is not free (4.4)
+            self.make_contingent(c, "released_outside")
+            self._drop_descriptor(c)
+            self._leave_hold(c)
         else:
             self._log_release(c, None, n)
             self.end_and_clear(c, "released")
@@ -414,14 +423,19 @@ class Kernel:
     def _sys_alarm(self, a: Actor, ticks) -> int:
         if not _is_int(ticks) or ticks < 0:
             return -EINVAL
-        if ticks == 0:
-            a.alarm = 0
-        else:
+        self._cancel_alarm(a)
+        if ticks:
             a.alarm = self.now + int(ticks)
-            due = self._alarms.setdefault(a.alarm, [])
-            if a not in due:
-                due.append(a)
+            self._alarms.setdefault(a.alarm, {})[a.uid] = a
         return 0
+
+    def _cancel_alarm(self, a: Actor) -> None:
+        if a.alarm:
+            due = self._alarms[a.alarm]
+            del due[a.uid]
+            if not due:
+                del self._alarms[a.alarm]
+            a.alarm = 0
 
     def _sys_time(self, a: Actor) -> int:
         return self.now
@@ -516,7 +530,9 @@ class Kernel:
 
     def claims_of(self, actor_id: int) -> list[int]:
         a = self.actors.get(actor_id)
-        return [] if a is None else list(a.claims)
+        if a is None:
+            return []
+        return [*self.kernel_owner.claims, *a.claims] if a is self.init else list(a.claims)
 
     # ==== the tick (spec section 6) ===================================================================
     def tick(self) -> dict:
@@ -535,6 +551,7 @@ class Kernel:
         conformance.deadlines(self)
         conformance.grace(self)
         self._extend_holds()                                                        # 5
+        conformance.renew_all(self)
         conformance.update_volumes(self)
         self._update_keepouts()
         n_claims = len(self.claims)                                                 # 6
@@ -542,14 +559,15 @@ class Kernel:
             conformance.clear_rule(self, g)
         self._emptied += [self.claims.by_id[cid] for cid in space.expire(now)]
         self._process_emptied("expired")
+        conformance.renew_all(self)                     # what kept a frozen claim out of a voxel may be over now
+        self._process_emptied("revoked")
         if len(self.claims) != n_claims or any(g.dirty for g in self.contingencies.values()):
             # Space around a contingency volume was freed: it closes the gap before requests are decided.
             conformance.update_volumes(self)
         self._reaper()
-        for a in self._alarms.pop(now, ()):                                         # 7
-            if a.alarm == now:
-                a.alarm = 0
-                self.raise_signal(a, SIG_ALARM, "alarm")
+        for a in self._alarms.pop(now, {}).values():                                # 7
+            a.alarm = 0
+            self.raise_signal(a, SIG_ALARM, "alarm")
         for m in self._modules:                                                     # 8
             hook = getattr(m, "on_tick", None)
             if hook is not None:
@@ -563,7 +581,7 @@ class Kernel:
 
     # ---- step 2
     def _ingest(self) -> list[Actor]:
-        """Queued observations -> last_report, last_seen, tracks. Returns the actors observed in this tick."""
+        """Queued observations -> position, last_seen, tracks. Returns the actors observed in this tick."""
         now = self.now
         observed = [a for a in self._reports if a.pending_report is not None]
         self._reports = []
@@ -578,7 +596,7 @@ class Kernel:
             for a, r, vid, g, com in zip(observed, payloads, vids.tolist(), ground.tolist(),
                                          (column & ~ground & slow).tolist()):
                 a.pending_report = None
-                a.last_report = a.pos = r
+                a.pos = r
                 a.last_seen = now
                 a.obs_vid = vid
                 a.on_ground = g
@@ -706,7 +724,7 @@ class Kernel:
             c = self.claims.by_id[cid]
             if self.space.count_of(cid) == 0:
                 self._emptied.append(c)
-            if c.owner is self.init or c.owner is hold.owner or cid in hold.notified:
+            if c.owner is self.kernel_owner or c.owner is hold.owner or cid in hold.notified:
                 continue
             hold.notified.add(cid)
             owners[c.owner.uid] = c.owner
@@ -734,12 +752,12 @@ class Kernel:
                 self.log(EV_KEEPOUT, 0, c.id, {"track": t.id, "n": len(rows)})
             else:
                 self.space.remove(c.id)
-            self.kernel_take(c, rows, "keepout", None)
+            self.kernel_take(c, rows, "keepout", None, moved=True)
         self._process_emptied("revoked")
 
     def new_kernel_claim(self, flags: int, reason: str) -> Optional[Claim]:
         """A claim owned by init, without descriptor; never expires by time (it is refreshed or removed)."""
-        c = self.claims.alloc(self.init, flags)
+        c = self.claims.alloc(self.kernel_owner, flags)
         if c is None:
             self._table_full("claims", INIT)
             return None
@@ -749,26 +767,48 @@ class Kernel:
         return c
 
     def kernel_take(self, kc: Claim, rows: np.ndarray, cause: str, subject: Optional[Actor],
-                    allied: Collection[int] = ()) -> None:
+                    allied: Collection[int] = (), protected: Optional[Collection[int]] = None,
+                    moved: bool = False) -> bool:
         """K4c: takes from ordinary claims, is clipped around protected ones; tells the owners of all of them.
-        `subject` is the actor the volume is about: its own frozen claims are no reason to signal it. `allied`: see SpaceTable.take."""
+        `subject` is the actor the volume is about: its own frozen claims are no reason to signal it. `allied`:
+        see SpaceTable.take. `moved`: `rows` is the whole volume, and it may have left voxels it had before.
+        Returns whether it was clipped around another claim."""
         by_id = self.claims.by_id
-        over: dict[int, None] = {}
-        cut = self.space.take(kc.id, rows, self._kernel_protected, allied, over)
-        for cid in {**over, **cut}:
+        where: dict[int, set[int]] = {}
+        cut = self.space.take(kc.id, rows, self._kernel_protected if protected is None else protected, allied, where)
+        for cid, vids in where.items():
             c = by_id[cid]
             if cid in cut and self.space.count_of(cid) == 0:
                 self._emptied.append(c)
             a = c.owner
-            if a is self.init or cid in kc.notified or (a is subject and cid not in cut):
+            known = kc.held.get(cid)
+            if known is not None:
+                known[1].update(vids)
                 continue
-            kc.notified.add(cid)
-            if a.state is DOWN or a.state is A_FREE:
+            if a is self.kernel_owner or (a is subject and cid not in cut) or a.state is DOWN or a.state is A_FREE:
                 continue
-            kc.held[a.uid] = a
+            kc.held[cid] = (a, vids)
             self.raise_signal(a, SIG_HOLD, cause)
             if cid in cut:
                 self.raise_signal(a, SIG_REVOKE, cause)
+        if moved and kc.held:
+            self.resume_outside(kc, self.grid.vids(rows))
+        return len(where) > len(cut)
+
+    def resume_outside(self, kc: Claim, vids: Collection[int]) -> None:
+        """SIG_RESUME to the actors held because of `kc` in voxels of which none is left in `vids`."""
+        if not kc.held:
+            return
+        now_in = set(vids.tolist()) if isinstance(vids, np.ndarray) else set(vids)
+        gone = [cid for cid, (_, at) in kc.held.items() if now_in.isdisjoint(at)]
+        freed = {}
+        for cid in gone:
+            a = kc.held.pop(cid)[0]
+            freed[a.uid] = a
+        still = {a.uid for a, _ in kc.held.values()}
+        for uid, a in freed.items():
+            if uid not in still:
+                self.raise_signal(a, SIG_RESUME, "resume")
 
     # ---- step 6
     def _process_emptied(self, reason: str) -> None:
@@ -778,7 +818,7 @@ class Kernel:
             for c in todo:
                 a = c.owner
                 if c.id not in self.claims.by_id or self.space.count_of(c.id) or c is a.hold_claim \
-                        or a is self.init or c.state in (NONCONFORMING, CONTINGENT):
+                        or a is self.kernel_owner or c.state in (NONCONFORMING, CONTINGENT):
                     continue
                 if c.state is ACTIVATED and a.pos is not None and not a.on_ground \
                         and conformance.inside_own_claim(self, a) is None:
@@ -858,6 +898,9 @@ class Kernel:
             conflicts = space.conflicts(vols, own)
         if conflicts:
             return -EBUSY, conflicts, n
+        if space.size() + n > self.limits.nr_intervals:
+            self._table_full("space", a.id)
+            return -EAGAIN, [], n
         if loses or len(own) > 1:
             revoked = {}
             for cid in space.take(c.id, vols):
@@ -907,7 +950,7 @@ class Kernel:
         if sig == SIG_END:
             self._end_actor(a, EXIT_KILLED, "sig_end")
         elif sig in (SIG_HOLD, SIG_LAND, SIG_REVOKE):   # K7
-            if not a.deadline and a.state is not HOLDING and a.state is not LOST:
+            if not a.deadline and a.state is not HOLDING and a.state is not LOST and a is not self.init:
                 a.deadline = self.now + self.params.conform_grace
                 self.deadlines[a.uid] = a
 
@@ -916,31 +959,52 @@ class Kernel:
             del self.nonconforming[c.id]
             c.owner.irregular -= 1
             c.sticky = False
-            self.space.unfreeze(c.id)
+            self._thaw(c)
             if self.space.count_of(c.id) == 0:
                 self._emptied.append(c)
         c.activated = True
         self._set_claim_state(c, ACTIVATED, reason)
 
-    def make_nonconforming(self, c: Claim, reason: str) -> None:
+    def _freeze(self, c: Claim) -> None:
         self.space.freeze(c.id)
+        rows = self.space.volumes_of(c.id)
+        a = c.owner
+        if len(rows) == 0 and a.obs_vid >= 0:           # nothing left, but the drone is somewhere
+            rows = np.array([(*self.grid.unvid(a.obs_vid), self.now, self.now)], dtype=np.int32)
+        c.frozen, c.frozen_vids, c.frozen_end = rows, self.grid.vids(rows), rows[:, 4].copy()
+        c.renewed = False
+
+    def _thaw(self, c: Claim) -> None:
+        """Conforming again: the claim has its original volumes, without the time it was given while frozen."""
+        if c.renewed:
+            self.space.remove(c.id)
+        self.space.unfreeze(c.id)
+        if c.renewed:
+            self.space.take(c.id, c.frozen[c.frozen[:, 4] > self.now], Everything())
+        c.frozen = c.frozen_vids = c.frozen_end = None
+        self.resume_outside(c, ())
+
+    def make_nonconforming(self, c: Claim, reason: str) -> None:
+        self._freeze(c)
         c.since = self.now
         c.owner.irregular += 1
         self.nonconforming[c.id] = c
         self._set_claim_state(c, NONCONFORMING, reason)
+        conformance.renew(self, c)
 
     def make_contingent(self, c: Claim, reason: str) -> None:
         a = c.owner
         if c.state is NONCONFORMING:
             del self.nonconforming[c.id]
         else:
-            self.space.freeze(c.id)
+            self._freeze(c)
             a.irregular += 1
         self._set_claim_state(c, CONTINGENT, reason)
         g = self.contingencies.get(a.uid)
         if g is None:
             g = self.contingencies[a.uid] = conformance.Contingency(a)
-        g.join(c, self.grid.vids(self.space.volumes_of(c.id)).tolist(), self.now)
+        g.join(c, c.frozen_vids.tolist(), self.now)
+        conformance.renew(self, c)
 
     def resolve(self, a: Actor, reason: str, keep: bool = True) -> None:
         """K8: the actor is where it is safe. CONTINGENT claims end; NONCONFORMING ones are conforming again
@@ -974,9 +1038,8 @@ class Kernel:
                 del self.contingencies[a.uid]
                 if g.volume is not None and g.volume.id in self.claims.by_id:
                     self.end_and_clear(g.volume, reason)
-        for h in c.held.values():                       # keep-out or contingency volume: the cause is gone
-            self.raise_signal(h, SIG_RESUME, "resume")
-        if a is self.init:
+        self.resume_outside(c, ())
+        if a is self.kernel_owner:
             if c.flags & CLAIM_KEEPOUT:
                 for tid in [t for t, x in self.keepouts.items() if x is c]:
                     del self.keepouts[tid]
@@ -1026,12 +1089,14 @@ class Kernel:
             elif c.state is ACCEPTED:
                 self.end_and_clear(c, reason)
             # CONTINGENT stays as it is; ENDED runs out by time
+        self._process_emptied("revoked")
 
     def _set_down(self, a: Actor, code: int, reason: str) -> None:
         a.exit_code = code
         a.down_tick = self.now
         a.pending_report = None
-        a.alarm = a.deadline = a.signals = 0
+        self._cancel_alarm(a)
+        a.deadline = a.signals = 0
         self.log(EV_ACTOR_END, a.id, 0, {"code": code, "airborne": a.pos is not None and not a.on_ground})
         self._set_actor_state(a, DOWN, reason)
         self.tracks.forget_actor(a.id)
@@ -1041,6 +1106,13 @@ class Kernel:
     # ==== helpers =====================================================================================
     def _occupies(self, a: Actor, c: Claim) -> bool:
         return a.obs_vid >= 0 and self.space.occupied_at(a.obs_vid, self.now) == c.id
+
+    def _covered(self, a: Actor) -> bool:
+        """The actor is where one of its claims says, or in what is left of one it released."""
+        if conformance.inside_own_claim(self, a) is not None:
+            return True
+        c = self.claims.by_id.get(self.space.occupied_at(a.obs_vid, self.now)) if a.obs_vid >= 0 else None
+        return c is not None and c.owner is a and c.state is ENDED
 
     @staticmethod
     def _free_descriptor(a: Actor) -> int:

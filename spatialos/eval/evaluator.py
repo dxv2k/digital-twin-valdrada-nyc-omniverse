@@ -242,7 +242,7 @@ class Evaluator:
         }
         timing = {
             **metrics.tick_stats(rows, self._tick_s),
-            **metrics.decision_stats(decision_times),
+            **metrics.decision_stats(metrics.decisions_in_window(decision_times, timeline_rows, rows)),
             **metrics.loop_stats(wall),
         }
         return {"metrics": out, "wall": timing}

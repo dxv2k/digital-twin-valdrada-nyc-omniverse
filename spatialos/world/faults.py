@@ -55,8 +55,17 @@ class FaultInjector:
     def force_drift(self, fid: int) -> None:
         if fid in self._drifted:
             return
+        # Lateral (spec 9.3): across the drone's horizontal track, to a random side. A drone that is not moving
+        # horizontally (in a column, hovering) has no track: any horizontal direction is lateral to it.
+        side = 1.0 if self.rng.random() < 0.5 else -1.0
         angle = 2.0 * math.pi * self.rng.random()
-        self.world.set_bias(fid, (self._bias_mps * math.cos(angle), self._bias_mps * math.sin(angle), 0.0))
+        _, _, _, vx, vy, _ = self.world.own_state(fid)
+        speed = math.hypot(vx, vy)
+        if speed > 1.0:
+            ux, uy = -vy / speed * side, vx / speed * side
+        else:
+            ux, uy = math.cos(angle), math.sin(angle)
+        self.world.set_bias(fid, (self._bias_mps * ux, self._bias_mps * uy, 0.0))
         self._drifted.add(fid)
         self._drift_active[fid] = self._now + self._drift_ticks
         self.events.append((self._now, "drift", fid))

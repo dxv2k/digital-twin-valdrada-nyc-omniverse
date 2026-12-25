@@ -15,7 +15,7 @@ KERNEL_FLAGS = CLAIM_KEEPOUT | CLAIM_CONTINGENCY
 
 class Claim:
     __slots__ = ("id", "owner", "flags", "state", "cd", "request", "request_tick", "seq", "t0",
-                 "activated", "sticky", "since", "notified", "held")
+                 "activated", "sticky", "since", "notified", "held", "frozen", "frozen_vids", "frozen_end", "renewed")
 
     def __init__(self, cid: int, owner: Actor, flags: int) -> None:
         self.id = cid
@@ -30,8 +30,15 @@ class Claim:
         self.activated = False               # was ACTIVATED at some time
         self.sticky = False                  # NONCONFORMING by an ignored signal: position does not cure it (K7)
         self.since = 0                       # tick it became NONCONFORMING
-        self.notified: set[int] = set()      # hold / keep-out / contingency: claims already told of the overlap
-        self.held: dict[int, Actor] = {}     # keep-out / contingency: actors sent SIG_HOLD because of it
+        self.notified: set[int] = set()      # hold: claims whose owner was already told of the overlap
+        # keep-out, contingency and frozen claims: claim id -> (owner sent SIG_HOLD, voxels it overlapped in)
+        self.held: dict[int, tuple[Actor, set[int]]] = {}
+        # NONCONFORMING and CONTINGENT: the volumes as they were when it was frozen, their voxel ids, and the
+        # tick up to which each voxel is reserved now (conformance.renew)
+        self.frozen: Optional[np.ndarray] = None
+        self.frozen_vids: Optional[np.ndarray] = None
+        self.frozen_end: Optional[np.ndarray] = None
+        self.renewed = False                 # some reservation went beyond the original volumes
 
     def protected(self) -> bool:
         """K4: may not be cut by a kernel-made claim or an EMERGENCY request."""
@@ -82,6 +89,30 @@ class KernelProtected:
 
     def __contains__(self, cid: int) -> bool:
         return self._by_id[cid].protected()
+
+
+class FrozenProtected:
+    """`protected` argument of SpaceTable.take when a frozen claim of `owner` keeps its voxels: as K4c, but the
+    keep-out and contingency volumes give way to it, and the owner's other claims keep what they have."""
+
+    __slots__ = ("_by_id", "_owner")
+
+    def __init__(self, claims: ClaimTable, owner: Actor) -> None:
+        self._by_id = claims.by_id
+        self._owner = owner
+
+    def __contains__(self, cid: int) -> bool:
+        c = self._by_id[cid]
+        return c.owner is self._owner or (not c.flags & KERNEL_FLAGS and c.protected())
+
+
+class Everything:
+    """`protected` argument of SpaceTable.take: takes only what is free."""
+
+    __slots__ = ()
+
+    def __contains__(self, cid: int) -> bool:
+        return True
 
 
 class HoldProtected:

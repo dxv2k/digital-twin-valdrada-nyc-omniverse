@@ -16,7 +16,7 @@ class Actor:
 
     __slots__ = (
         "id", "uid", "parent", "state", "priority", "counter", "signals", "handlers_mask", "alarm", "geofence",
-        "cds", "claims", "last_report", "pending_report", "last_seen", "last_call", "exit_code",
+        "cds", "claims", "pending_report", "last_seen", "last_call", "exit_code",
         "pos", "obs_vid", "on_ground",
         "calls", "claims_accepted", "claims_rejected", "voxel_seconds", "signals_received",
         "deadline", "irregular", "hold_claim", "queue", "in_heap", "zombies", "down_tick", "reap",
@@ -36,7 +36,6 @@ class Actor:
         self.geofence = parent.geofence if parent is not None else None
         self.cds: list = [None] * nr_open   # descriptor -> Claim, or the -errno of a refused request (K1)
         self.claims: dict = {}           # claim id -> Claim, every claim owned (also those without descriptor)
-        self.last_report = None          # last ingested SELF payload
         self.pending_report = None       # SELF payload waiting for the next tick
         self.last_seen = -1              # -1 = never observed
         self.last_call = now

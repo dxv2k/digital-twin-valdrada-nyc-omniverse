@@ -96,6 +96,11 @@ def test_lost_link_freezes_the_claim_until_radar_shows_it_empty():
     r.tick()
     assert k.claim_state(cid) is ClaimState.ACTIVATED
     held = k.space.volumes_of(cid)
+
+    def still_held():
+        v = k.space.volumes_of(cid)
+        return np.array_equal(v[:, :4], held[:, :4]) and (v[:, 4] > max(k.now, 34)).all()
+
     here = r.pos.pop(a)                       # link lost: no call from now on
     lost_at = k.now
     r.objects = [here]                        # the drone hovers where it was; radar sees it
@@ -107,7 +112,7 @@ def test_lost_link_freezes_the_claim_until_radar_shows_it_empty():
     r.tick(PARAMS.clear_ticks * 3)
     assert k.now > 35                         # the volumes are past their end, and still held
     assert k.claim_state(cid) is ClaimState.CONTINGENT
-    assert np.array_equal(k.space.volumes_of(cid), held)
+    assert still_held()
     assert not r.events(C.EV_SIGNAL, sig=SIG_HOLD)
     # the drone disappears from radar: the radius grows, overlapping owners are told in the tick it happens
     r.objects = []
@@ -115,7 +120,7 @@ def test_lost_link_freezes_the_claim_until_radar_shows_it_empty():
     told = None
     while k.claim_state(cid) is ClaimState.CONTINGENT:
         r.tick()
-        assert np.array_equal(k.space.volumes_of(cid), held) or k.claim_state(cid) is not ClaimState.CONTINGENT
+        assert still_held() or k.claim_state(cid) is not ClaimState.CONTINGENT
         if k.claim_state(cid) is not ClaimState.CONTINGENT:
             break
         dist = 3 * 20.0                       # lane 14 begins 3 whole voxels north of the row of the drone
@@ -400,6 +405,122 @@ def test_not_checked_before_the_claim_starts_nor_on_the_pad():
     assert r.k.claim_state(cid) is ClaimState.CLEARED and not r.events(C.EV_SIGNAL, actor=a)
 
 
+# ---- frozen claims outlast their volumes ---------------------------------------------------------------
+def refused(r, who, vols):
+    """check() and claim() by another actor both say -EBUSY (the claim takes one tick)."""
+    if r.call(who, C.SYS_CHECK, vols)[0] != -EBUSY:
+        return False
+    cd = r.call(who, C.SYS_CLAIM, vols)
+    r.tick()
+    return r.call(who, C.SYS_QUERY, cd) == -EBUSY
+
+
+def test_a_late_drone_keeps_its_voxel_while_nonconforming_and_after():
+    r = Rig()
+    k = r.k
+    a, b, follower = r.connect(at(10, 10)), r.connect(at(30, 30)), r.connect(at(31, 31))
+    r.claim(a, [(10, 10, 4, 0, 6), (11, 10, 4, 4, 20), (12, 10, 4, 15, 30)])
+    cid = k.claims_of(a)[0]
+    vid = GRID.vid(10, 10, 4)
+    r.quiet.add(follower)                                            # not observed: its own claim stays regular
+    r.claim(follower, [(10, 10, 4, 6, 40)])                # right behind it
+    r.tick(3)
+    assert k.now == 5 and k.claim_state(cid) is ClaimState.ACTIVATED
+    r.tick()                                                         # it does not move
+    since = k.now
+    while k.claim_state(cid) is ClaimState.NONCONFORMING:
+        assert k.space.occupied_at(vid, k.now) == cid
+        assert refused(r, b, [(10, 10, 4, k.now + 1, k.now + 3)])
+    assert k.now - since == PARAMS.conform_grace and k.claim_state(cid) is ClaimState.CONTINGENT
+    told = r.events(C.EV_SIGNAL, actor=follower, cause="contingency")
+    assert [e["detail"]["sig"] for e in told[:2]] == [SIG_HOLD, SIG_REVOKE] and told[0]["t"] == since
+    r.tick(200)
+    for v in k.space.volumes_of(cid).tolist():                       # all three have started and are long past
+        assert k.space.occupied_at(GRID.vid(*v[:3]), k.now) == cid
+        assert refused(r, b, [(*v[:3], k.now + 1, k.now + 2)])
+    r.call(a, C.SYS_HOLD)                                            # resolved
+    r.pos.pop(a)
+    r.call(a, C.SYS_RELEASE, 0)
+    assert k.claim_state(cid) is ClaimState.CLEARED
+    assert r.call(b, C.SYS_CHECK, [(11, 10, 4, k.now + 1, k.now + 90)]) == 0
+
+
+def test_recovery_gives_back_the_time_a_frozen_claim_was_given():
+    r = Rig()
+    k = r.k
+    a, b = r.connect(at(10, 10)), r.connect(at(30, 30))
+    _, cid = r.claim(a, [(10, 10, 4, 0, 6), (11, 10, 4, 5, 15), (12, 10, 4, 20, 30)])
+    r.tick(5)
+    assert k.now == 6 and k.claim_state(cid) is ClaimState.NONCONFORMING
+    r.tick()
+    assert k.claim_state(cid) is ClaimState.NONCONFORMING           # reserved space is not a volume it is in on time
+    late = [(10, 10, 4, k.now + 1, 40)]
+    assert r.call(b, C.SYS_CHECK, late)[0] == -EBUSY
+    r.pos[a] = at(11, 10)                                            # catches up
+    r.tick()
+    assert k.claim_state(cid) is ClaimState.ACTIVATED
+    assert k.space.volumes_of(cid).tolist() == [[11, 10, 4, 5, 15], [12, 10, 4, 20, 30]]
+    cd = r.call(b, C.SYS_CLAIM, [(10, 10, 4, k.now + 1, 40), (11, 10, 4, 15, 40)])
+    r.tick()
+    assert r.call(b, C.SYS_QUERY, cd)["state"] is ClaimState.ACCEPTED
+
+
+def test_an_owner_cut_by_a_late_drone_is_told_when_it_recovers():
+    r = Rig()
+    a, b = r.connect(at(10, 10)), r.connect(at(30, 30))
+    r.claim(a, [(10, 10, 4, 0, 6), (11, 10, 4, 5, 20)])
+    r.claim(b, [(10, 10, 4, 6, 40)])
+    r.tick(4)
+    r.pos[a] = at(11, 10)
+    r.tick(2)
+    assert [e["detail"]["sig"] for e in r.events(C.EV_SIGNAL, actor=b) if e["detail"]["cause"] != "conform"] \
+        == [SIG_HOLD, SIG_REVOKE, SIG_RESUME]
+
+
+def test_a_frozen_claim_waits_for_a_protected_one_and_then_takes_its_voxel():
+    r = Rig()
+    k = r.k
+    a, b, c = r.connect(at(10, 10)), r.connect(at(30, 30)), r.connect(at(31, 31))
+    _, cid = r.claim(a, [(10, 10, 4, 0, 6)])
+    _, eid = r.claim(b, [(10, 10, 4, 6, 15)], C.CLAIM_EMERGENCY)
+    r.tick(5)
+    vid = GRID.vid(10, 10, 4)
+    while k.now < 14:
+        assert k.space.occupied_at(vid, k.now) == (eid if k.now >= 6 else cid)
+        r.tick()
+    cd = r.call(c, C.SYS_CLAIM, [(10, 10, 4, 15, 20)])               # decided in the tick the other one ends
+    r.tick()
+    assert k.space.occupied_at(vid, k.now) == cid and r.call(c, C.SYS_QUERY, cd) == -EBUSY
+
+
+def test_release_outside_the_claim_does_not_free_the_space():
+    r = Rig()
+    k = r.k
+    a, b = r.connect(at(10, 10)), r.connect(at(20, 20))
+    cd, cid = r.claim(a, lane(10, 0, 40, range(8, 14)))
+    r.tick()
+    r.call(a, C.SYS_REPORT, C.REPORT_SELF, (*at(10, 12), 0.0, 0.0, 0.0, k.now))
+    assert r.call(a, C.SYS_RELEASE, cd) == 0                         # before the kernel's tick sees it
+    r.pos[a] = at(10, 12)
+    assert k.claim_state(cid) is ClaimState.CONTINGENT and r.call(a, C.SYS_QUERY, cd) == -EBADF
+    assert refused(r, b, [(9, 10, 4, k.now + 1, k.now + 5)])
+    assert k.claims.by_id[k.space.occupied_at(GRID.vid(10, 12, 7), k.now)].flags & C.CLAIM_CONTINGENCY
+    r.call(a, C.SYS_HOLD)
+    assert k.claim_state(cid) is ClaimState.CLEARED
+
+
+def test_release_of_an_old_claim_from_inside_the_new_one_is_a_normal_end():
+    r = Rig()
+    a = r.connect(at(10, 10))
+    old, cid = r.claim(a, lane(10, 0, 40, range(8, 14)))
+    r.tick()
+    r.claim(a, lane(12, r.k.now, 40, range(8, 14)))
+    r.pos[a] = at(10, 12)
+    r.tick()
+    r.call(a, C.SYS_RELEASE, old)
+    assert r.k.claim_state(cid) is ClaimState.CLEARED and not r.k.contingencies
+
+
 # ---- rogue ----------------------------------------------------------------------------------------------
 def test_rogue_track_keepout_and_resume():
     r = Rig()
@@ -436,6 +557,31 @@ def test_rogue_track_keepout_and_resume():
     assert r.events(C.EV_SIGNAL, actor=a, sig=SIG_RESUME)[0]["t"] == k.now
     assert len(r.events(C.EV_TRACK_NEW)) == len(r.events(C.EV_TRACK_DROP)) == len(r.events(C.EV_KEEPOUT)) == 1
     assert k.space.size() == k.space.count_of(ca) + k.space.count_of(cb)
+
+
+def test_resume_when_the_keepout_leaves_the_lane_though_the_rogue_flies_on():
+    r = Rig()
+    k = r.k
+    a = r.connect(at(2, 25))
+    _, cid = r.claim(a, lane(25, 0, 300))
+    lane_vids = set(GRID.vids(k.space.volumes_of(cid)).tolist())
+    overlaps = []
+    for i in range(40):                                   # north at 15 m/s, across the lane and on
+        r.objects = [(510.0, 330.0 + 15 * i, Z4)]
+        r.tick()
+        kc = next(iter(k.keepouts.values()))
+        overlaps.append(not lane_vids.isdisjoint(GRID.vids(k.space.volumes_of(kc.id)).tolist()))
+    first, last = overlaps.index(True), len(overlaps) - 1 - overlaps[::-1].index(True)
+    assert 0 < first and last < len(overlaps) - 5 and all(overlaps[first:last + 1])
+    t0 = k.now - len(overlaps) + 1                        # tick of overlaps[0]
+    hold = r.events(C.EV_SIGNAL, sig=SIG_HOLD, actor=a)
+    resume = r.events(C.EV_SIGNAL, sig=SIG_RESUME, actor=a)
+    assert [e["t"] for e in hold] == [t0 + first]
+    assert len(resume) == 1 and 1 <= resume[0]["t"] - (t0 + last) <= 2
+    assert k.keepouts and k.tracks.unknown
+    r.objects = []
+    r.tick(PARAMS.track_ttl + 2)
+    assert not k.keepouts and len(r.events(C.EV_SIGNAL, sig=SIG_RESUME, actor=a)) == 1        # not told twice
 
 
 def test_predict_cv_covers_every_voxel_near_the_path():
@@ -633,6 +779,22 @@ def test_unhandled_sig_end_ends_the_actor():
     assert r.call(op, C.SYS_SIGNAL, a, SIG_END) == 0
     assert r.k.actor_state(a) is ActorState.DOWN and r.k.claim_state(cid) is ClaimState.CONTINGENT
     assert r.call(op, C.SYS_COLLECT)[:2] == (a, -SIG_END)
+
+
+def test_replaced_alarms_leave_nothing_behind():
+    r = Rig()
+    a, b = r.connect(), r.connect()
+    r.call(b, C.SYS_ALARM, 7)
+    for i in range(1000):
+        r.call(a, C.SYS_ALARM, 5 + i)
+    assert sum(len(x) for x in r.k._alarms.values()) == len(r.k._alarms) == 2
+    r.call(a, C.SYS_ALARM, 7)
+    r.call(b, C.SYS_ALARM, 0)
+    assert list(r.k._alarms) == [7]
+    r.call(a, C.SYS_END, 0)
+    assert not r.k._alarms
+    r.tick(8)
+    assert not r.events(C.EV_SIGNAL, sig=SIG_ALARM)
 
 
 def test_alarm():

@@ -99,3 +99,15 @@ def test_kernel_timing_and_table_statistics_from_the_measured_rows():
     assert (w["rtf"], w["wall_s"], w["kernel_s"]) == (2.5, 4.0, 0.25)
     assert (m["peak_intervals"], m["peak_claims"], m["peak_actors"], m["peak_tracks"]) == (300, 3, 1, 0)
     assert (m["queue_len_mean"], m["queue_len_max"]) == (1.0, 3)
+
+
+def test_decision_times_are_cut_to_the_measured_window():
+    """Tick statistics cover the measured window only (E3); so must the claim decision times."""
+    rows = [{"tick": t, "decided": n} for t, n in ((1, 2), (2, 0), (3, 3), (4, 1), (5, 2))]
+    times = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]          # ticks 1,1 | 3,3,3 | 4 | 5,5
+    assert metrics.decisions_in_window(times, rows, rows[2:4]) == [0.3, 0.4, 0.5, 0.6]
+    assert metrics.decisions_in_window(times, rows, rows[1:2]) == []
+    assert metrics.decisions_in_window(times, rows, rows) == times
+    # counts that do not add up (a partial timeline): nothing is cut
+    assert metrics.decisions_in_window(times[:5], rows, rows[2:4]) == times[:5]
+    assert metrics.decisions_in_window(times, rows, []) == times

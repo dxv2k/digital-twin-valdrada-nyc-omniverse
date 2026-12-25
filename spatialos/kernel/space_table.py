@@ -76,7 +76,7 @@ class SpaceTable(ABC):
 
     @abstractmethod
     def take(self, claim_id: int, volumes: np.ndarray, protected: Optional[Collection[int]] = None,
-             allied: Collection[int] = (), met: Optional[dict[int, None]] = None) -> dict[int, int]:
+             allied: Collection[int] = (), where: Optional[dict[int, set[int]]] = None) -> dict[int, int]:
         """Inserts `volumes` for `claim_id`, taking the space from whoever holds it.
 
         - Parts of other claims' intervals that overlap are cut out of them (an interval may be trimmed
@@ -86,7 +86,8 @@ class SpaceTable(ABC):
         - Intervals of `claim_id` itself are merged with the new ones.
         - `allied`: claims (also in `protected`) for which it does not matter who of them holds a voxel. Where
           one of them holds it at the start of the new volume, its interval may be extended instead.
-        - `met`, if given, receives the ids of the protected claims the volume was clipped around.
+        - `where`, if given, receives `{claim_id: voxel ids}` for every other claim that was cut or that the
+          volume was clipped around.
         """
 
     @abstractmethod
@@ -312,7 +313,7 @@ class DictSpaceTable(SpaceTable):
             self._cnt[claim_id] = self._cnt.get(claim_id, 0) + added
             self._size += added
 
-    def take(self, claim_id, volumes, protected=None, allied=(), met=None):
+    def take(self, claim_id, volumes, protected=None, allied=(), where=None):
         cut: dict[int, int] = {}
         if len(volumes) == 0:
             return cut
@@ -333,19 +334,19 @@ class DictSpaceTable(SpaceTable):
                         if o == claim_id or o in allied:
                             continue                    # wholly held already
                         if protected is not None and o in protected:
-                            if met is not None:
-                                met[o] = None
+                            if where is not None:
+                                where.setdefault(o, set()).add(vid)
                             continue
                     elif e >= t0 and (o == claim_id or o in allied) and (len(lst) == 1 or lst[1][0] > t1):
                         lst[0] = (s, t1, o)
                         if o not in frozen:
                             self._push_due(t1, vid, o)
                         continue
-            row(claim_id, vid, t0, t1, protected, cut, met)
+            row(claim_id, vid, t0, t1, protected, cut, where)
         return cut
 
     def _take_row(self, cid: int, vid: int, t0: int, t1: int, protected, cut: dict[int, int],
-                  met: Optional[dict[int, None]] = None) -> None:
+                  where: Optional[dict[int, set[int]]] = None) -> None:
         lst = self._tab.get(vid)
         if lst is None:
             self._tab[vid] = [(t0, t1, cid)]
@@ -362,12 +363,12 @@ class DictSpaceTable(SpaceTable):
         cur = t0                                        # [t0, cur) is settled
         for iv in lst[lo:hi]:
             s, e, o = iv
+            if where is not None and o != cid:
+                where.setdefault(o, set()).add(vid)
             if o == cid or (protected is not None and o in protected):
                 if s > cur:
                     new.append((cur, s, cid))
                 new.append(iv)
-                if met is not None and o != cid:
-                    met[o] = None
                 if e > cur:
                     cur = e
             else:

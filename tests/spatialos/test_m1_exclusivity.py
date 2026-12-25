@@ -8,6 +8,7 @@ from spatialos.grid import Grid
 from spatialos.kernel import calls as C
 from spatialos.kernel.kernel import Kernel
 from spatialos.kernel.limits import STATIC
+from spatialos.kernel.signals import SIG_HOLD, SIG_REVOKE
 from spatialos.kernel.space_table import DictSpaceTable
 
 GRID = Grid(4, 3, 3, 20.0, 20.0, 10.0, ground_layer=0, column_layers=(), cruise_layers=(1,), free_layers=(2,))
@@ -20,7 +21,8 @@ op = st.one_of(
     st.tuples(st.just("claim"), actor, st.lists(volume, min_size=1, max_size=6), st.booleans()),
     st.tuples(st.just("release"), actor, st.integers(0, 5), st.none() | st.integers(0, 12)),
     st.tuples(st.just("hold"), actor, st.integers(0, 3), st.integers(0, 2)),
-    st.tuples(st.just("tick"), st.integers(1, 4)),
+    st.tuples(st.just("move"), actor, st.integers(0, 3), st.integers(0, 2)),
+    st.tuples(st.just("tick"), st.integers(1, 9)),
 )
 
 
@@ -41,6 +43,35 @@ def owned(k):
     return out
 
 
+def check_frozen_claims_keep_their_voxels(k):
+    """Every started voxel of a NONCONFORMING or CONTINGENT claim is the claim's own, or in a claim it may not
+    take from: another one of its actor, or a protected one. It is never free, nor in an ordinary claim."""
+    for c in k.claims.by_id.values():
+        if c.state in (C.ClaimState.NONCONFORMING, C.ClaimState.CONTINGENT):
+            for ix, iy, iz, t0, _ in c.frozen.tolist():
+                if t0 <= k.now:
+                    x = k.claims.by_id[k.space.occupied_at(GRID.vid(ix, iy, iz), k.now)]
+                    assert x is c or x.owner is c.owner or x.protected()
+
+
+def may_have_lost(k, cid, owner, taker, flags, events):
+    """Whether the kernel's rules let `owner` lose a voxel of claim `cid` before `taker` was served."""
+    if flags & C.CLAIM_CONTINGENCY:                          # recomputed every tick
+        return True
+    for e in events:
+        d = e["detail"]
+        if e["kind"] == C.EV_CLAIM_STATE and e["claim"] == cid and \
+                (d["to"] == "CLEARED" or (d["from"], d["to"]) == ("NONCONFORMING", "ACTIVATED")):
+            return True                                      # it ended, or gave back what it held while frozen
+        if e["kind"] == C.EV_SIGNAL and e["actor"] == owner and d["cause"] == "emergency":
+            return True
+    # An owner is told once per hold or contingency volume, which may go on taking as its end moves.
+    return any(e["kind"] == C.EV_SIGNAL and e["actor"] == owner and e["detail"]["sig"] in (SIG_HOLD, SIG_REVOKE)
+               and (e["detail"]["cause"] == "contingency"
+                    or (e["detail"]["cause"] == "hold" and e["detail"]["by"] == taker))
+               for e in k.events.records)
+
+
 @settings(max_examples=250, deadline=None)
 @given(st.lists(op, max_size=40))
 def test_no_two_claims_ever_own_a_voxel_at_the_same_tick(ops):
@@ -55,10 +86,12 @@ def test_no_two_claims_ever_own_a_voxel_at_the_same_tick(ops):
                 k.syscall(a, C.SYS_REPORT, C.REPORT_SELF, (*pos[a], 0.0, 0.0, 0.0, k.now))
         requests = {cid: (c.owner.id, c.flags, c.request.copy()) for cid, c in k.claims.by_id.items()
                     if c.state is C.ClaimState.REQUESTED}
-        owner_before = {key: k.claims.by_id[cid].owner.id for key, cid in owned(k).items()}
+        before = {key: (cid, k.claims.by_id[cid].owner.id, k.claims.by_id[cid].flags)
+                  for key, cid in owned(k).items()}
         n_events = len(k.events.records)
         k.tick()
         after = owned(k)
+        check_frozen_claims_keep_their_voxels(k)
         for e in k.events.records[n_events:]:
             if e["kind"] != C.EV_CLAIM_DECISION or e["detail"]["result"] != 0:
                 continue
@@ -70,12 +103,9 @@ def test_no_two_claims_ever_own_a_voxel_at_the_same_tick(ops):
                     key = (GRID.vid(ix, iy, iz), t)
                     got = after[key]
                     assert k.claims.by_id[got].owner.id == aid
-                    before = owner_before.get(key)
-                    # ... and took none of it from somebody else (a revoked or expired owner is gone first)
-                    if before is not None and before != aid:
-                        assert any(x["kind"] == C.EV_SIGNAL and x["actor"] == before
-                                   or x["kind"] == C.EV_CLAIM_STATE and x["actor"] == before
-                                   for x in k.events.records[n_events:])
+                    # ... and what somebody else had there he had lost before, by a rule that says so
+                    cid, owner, was = before.get(key, (0, aid, 0))
+                    assert owner == aid or may_have_lost(k, cid, owner, aid, was, k.events.records[n_events:])
 
     for o in ops:
         if o[0] == "claim":
@@ -90,6 +120,8 @@ def test_no_two_claims_ever_own_a_voxel_at_the_same_tick(ops):
             pos[ids[a]] = (ix * 20.0 + 10, iy * 20.0 + 10, 15.0)
             k.syscall(ids[a], C.SYS_REPORT, C.REPORT_SELF, (*pos[ids[a]], 0.0, 0.0, 0.0, k.now))
             k.syscall(ids[a], C.SYS_HOLD)
+        elif o[0] == "move":                                 # flies there, claimed or not
+            pos[ids[o[1]]] = (o[2] * 20.0 + 10, o[3] * 20.0 + 10, 15.0)
         else:
             for _ in range(o[1]):
                 tick()

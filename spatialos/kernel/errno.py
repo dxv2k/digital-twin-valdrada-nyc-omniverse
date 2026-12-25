@@ -19,10 +19,3 @@ def errname(result) -> str:
     if isinstance(result, int) and result < 0:
         return NAMES.get(-result, f"E{-result}")
     return "OK"
-
-
-def is_error(result) -> bool:
-    """True for a negative int result, and for check()'s `(-EBUSY, conflicts)` tuple."""
-    if isinstance(result, tuple):
-        return bool(result) and isinstance(result[0], int) and result[0] < 0
-    return isinstance(result, int) and not isinstance(result, bool) and result < 0

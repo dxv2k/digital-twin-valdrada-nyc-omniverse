@@ -33,5 +33,4 @@ class KernelParams:
     committed_max_hspeed: float   # COMMITTED inference threshold, m/s
     event_buffer: int             # event lines buffered before an automatic flush
     ground_layer: int
-    cruise_layers: tuple
     free_layers: tuple

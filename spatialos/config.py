@@ -144,7 +144,6 @@ def kernel_params(cfg: Mapping) -> KernelParams:
         committed_max_hspeed=float(k["committed_max_hspeed"]),
         event_buffer=int(k["event_buffer"]),
         ground_layer=int(g["ground_layer"]),
-        cruise_layers=tuple(int(v) for v in g["cruise_layers"]),
         free_layers=tuple(int(v) for v in g["free_layers"]),
     )
 

@@ -101,7 +101,7 @@ def test_results_and_kernel_tables_average_seeds_in_scenario_and_condition_order
     assert a["Collisions pair"] == "1" and a["Delay mean (s)"] == "20.0" and a["Delay p95 (s)"] == "60.0"
     assert a["Completed /h"] == "120,000" and a["Flight-hours"] == "5,000.0"
     assert a["Rejected ratio"] == "–" and e["Rejected ratio"] == "12.5 %"
-    assert a["Non-conf. mean (ticks)"] == "–" and a["Time to clear mean (ticks)"] == "–"
+    assert a["Non-conf. mean (ticks to recovery or contingency)"] == "–" and a["Time to clear mean (ticks)"] == "–"
 
     kernel = {(r["Scenario"], r["Condition"]): r for r in section(md, "Kernel")}
     assert list(kernel) == list(by)
@@ -161,3 +161,24 @@ def test_run_without_usable_timeline_still_reports(tmp_path, capsys, content):
     md = report(tmp_path, capsys)
     assert len(section(md, "Results")) == 1
     assert (tmp_path / "tick_time_vs_airborne.png").exists()
+
+
+def test_report_says_how_much_traffic_the_claim_conditions_flew_and_flags_queued_runs(tmp_path, capsys):
+    """D and E are measured at lower traffic than A to C; a run that left requests queued is not reproducible."""
+
+    def run(name, condition, airborne, spawned, given_up, queue_max):
+        d = tmp_path / name
+        d.mkdir()
+        metrics = {"mean_airborne": airborne, "flights_spawned": spawned, "flights_rejected": given_up,
+                   "queue_len_max": queue_max, "intrusions": 0}
+        (d / "metrics.json").write_text(json.dumps({
+            "scenario": "s1k", "condition": condition, "seed": 1, "scheduler": "counter", "faults": "none",
+            "metrics": metrics, "wall": {}}))
+
+    run("s1k_B_1", "B", 1100.0, 2000, 0, 0)
+    run("s1k_D_1", "D", 180.0, 2000, 1500, 3)
+    assert main([str(tmp_path)]) == 0
+    text = capsys.readouterr().out
+    assert "- `s1k` D: 180 drones airborne on average, 75.0 % of the flights given up on the ground; " \
+           "without claims (B): 1,100 airborne, none given up." in text
+    assert "not reproducible bit for bit): s1k_D_1." in text
