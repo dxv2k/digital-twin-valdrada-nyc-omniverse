@@ -80,7 +80,8 @@ actor:                  # spec 8.2, 8.3
   track_speed_factor: 1.1     # normal speed cap of the setpoint, x planned speed (DESIGN.md A5)
   hold_retry_ticks: 5
   track_gain: 1.0       # 1/s, position-error gain of the velocity setpoint toward the planned point
-  arrive_tol_m: 1.0     # on the destination pad when within this distance of it
+  arrive_tol_m: 1.0     # tolerance of the actor's own position tests: landed when this close to the ground
+                        # inside the pad's voxel; back on the plan (after SIG_CONFORM) when this close to it
   reactive_range_m: 100.0
   reactive_lookahead_s: 10.0
   n_operators: 4        # fleet operators; flights are dealt to them round-robin
@@ -126,6 +127,16 @@ scenario:               # spec 9.4; overridden by s_small.yaml, s1k.yaml, s10k.y
   trip_min_m: 500.0
   warmup_s: 600
   measure_s: 1800
+  duration_sample: 2000 # random valid pad pairs used to estimate the mean trip duration (arrival rate)
+
+sweep:                  # spatialos/sweep.py
+  fault_rates:          # rate switched on in the runs of --faults (units as in faults.*); --fault-rate overrides
+    lost_link: 0.1      # per airborne flight-hour
+    drift: 0.2          # per airborne flight-hour
+    rogue: 20.0         # rogue objects per hour
+
+report:                 # spatialos/report.py
+  max_plot_points: 20000  # tick-time scatter: timeline rows are down-sampled to about this many
 
 run:
   flush_every: 60       # ticks between event-log flushes
