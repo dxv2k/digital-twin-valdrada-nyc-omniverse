@@ -25,7 +25,7 @@ class Contingency:
     of the actor joins.
     """
 
-    __slots__ = ("actor", "claims", "vset", "volume", "key", "cols", "rows", "dirty", "since", "clear",
+    __slots__ = ("actor", "claims", "vset", "volume", "key", "cols", "rows", "vids", "dirty", "since", "clear",
                  "cov_done", "unc_done")
 
     def __init__(self, actor: Actor) -> None:
@@ -36,6 +36,7 @@ class Contingency:
         self.key: Optional[tuple] = None          # (centre x, centre y, radius) `rows` was computed for
         self.cols: set[int] = set()               # voxel columns (ix * ny + iy) of the volume
         self.rows = np.empty((0, 5), dtype=np.int32)
+        self.vids = np.empty(0, dtype=np.int64)   # voxel ids of `rows`
         self.dirty = False
         self.since = 0                            # tick the last claim joined
         self.clear = 0                            # consecutive clear ticks
@@ -137,16 +138,32 @@ def grace(k) -> None:
         k.make_contingent(c, "grace_expired")
 
 
-def update_volume(k, g: Contingency) -> None:
-    """Recomputes and inserts the contingency volume (5.4). When centre and radius are those of the last tick
-    the stored voxels are reused, and `take` only extends their end by one tick."""
-    a, p, now = g.actor, k.params, k.now
-    if a.pos is None:
+def update_volumes(k) -> None:
+    """Recomputes and inserts the contingency volumes (5.4), one per lost or non-conforming drone.
+
+    At the radius cap they are large and overlap. A volume that has not changed since the last tick only has its
+    end moved, and a voxel in several volumes is then handled once. The volumes that did change go first:
+    what they give up is taken over by the others in the same tick."""
+    p, now = k.params, k.now
+    todo = []
+    for g in k.contingencies.values():
+        a = g.actor
+        if a.pos is not None:
+            r = min(p.contingency_r0_m + p.v_max * p.tick_s * (now - a.last_seen), p.contingency_r_max_m)
+            key = (a.pos[0], a.pos[1], r)
+            todo.append((g, key, g.volume is None or g.dirty or key != g.key))
+    if not todo:
         return
-    r = min(p.contingency_r0_m + p.v_max * p.tick_s * (now - a.last_seen), p.contingency_r_max_m)
-    key = (a.pos[0], a.pos[1], r)
-    changed = key != g.key or g.dirty
-    if changed:
+    todo.sort(key=lambda x: not x[2])
+    done = np.zeros(k.grid.n_voxels, dtype=bool)
+    for g, key, changed in todo:
+        _update_volume(k, g, key, changed, done)
+
+
+def _update_volume(k, g: Contingency, key: tuple, changed: bool, done: np.ndarray) -> None:
+    """`done`: voxels that the volumes handled before in this tick have seen to."""
+    a, p, now = g.actor, k.params, k.now
+    if g.dirty or key != g.key:
         grid = k.grid
         cols = columns_within(grid, *key)
         g.key, g.dirty = key, False
@@ -158,6 +175,7 @@ def update_volume(k, g: Contingency) -> None:
             cov = k.coverage[grid.vids(rows)]
             rows = rows[(cov & (not g.cov_done)) | (~cov & (not g.unc_done))]
         g.rows = rows
+        g.vids = grid.vids(rows)
     rows = g.rows
     if g.volume is None:
         if len(rows) == 0:
@@ -169,7 +187,12 @@ def update_volume(k, g: Contingency) -> None:
         k.space.remove(g.volume.id)
     rows[:, 3] = now
     rows[:, 4] = now + p.contingency_horizon
-    k.kernel_take(g.volume, rows, "contingency", changed, a)
+    if not changed:
+        rows = rows[~done[g.vids]]
+    done[g.vids] = True
+    # It does not matter whose claim a voxel shared by several of these volumes is in.
+    allied = {x.volume.id for x in k.contingencies.values() if x.volume is not None}
+    k.kernel_take(g.volume, rows, "contingency", a, allied)
 
 
 def clear_rule(k, g: Contingency) -> None:

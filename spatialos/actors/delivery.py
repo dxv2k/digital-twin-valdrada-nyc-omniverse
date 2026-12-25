@@ -34,7 +34,7 @@ class DeliveryActor:
         "now", "pos", "vel", "route", "cd", "plan_pos", "base", "delay", "first_depart", "req_cd", "req_route",
         "boost", "landing", "hold_cd", "hold_target", "next_try", "tried_descent", "grid", "tick_s", "t_buf",
         "max_ground_delay", "retry_first", "hold_retry", "gain", "tol", "accel", "stop_accel", "lag", "coast",
-        "cap", "cap_boost", "ending",
+        "cap", "cap_boost", "ending", "tau", "cruise", "catchup", "lead",
     )
 
     def __init__(self, lib, world, planner, flight, cfg, recorder, *, claims: bool, reactive: bool,
@@ -62,9 +62,12 @@ class DeliveryActor:
         self.stop_accel = float(vehicle["accel_max"])
         self.lag = float(vehicle["lag_tau_s"])
         self.coast = self.lag * (1.0 - math.exp(-self.tick_s / self.lag))   # carry-over in one tick, m per m/s
-        cruise = float(libcfg["cruise_speed"])
+        self.cruise = cruise = float(libcfg["cruise_speed"])
         self.cap = float(actor["track_speed_factor"]) * cruise
         self.cap_boost = float(actor["conform_speed_factor"]) * cruise
+        self.catchup = float(actor["catchup_share"])
+        # how far the planned point may lead the drone along the path: the lag of a drone following a speed ramp
+        self.lead = self.tol + self.accel * self.lag / self.gain
 
         self.done = False
         self.state = GROUND
@@ -73,7 +76,8 @@ class DeliveryActor:
         self.vel = (0.0, 0.0, 0.0)
         self.route = None              # the route being flown, or waited for on the pad
         self.cd = None                 # its claim
-        self.plan_pos = None           # planned position at the current time
+        self.plan_pos = None           # planned state at the plan clock `tau`
+        self.tau = None                # plan clock [ticks]: where on the route's time profile the drone is
         self.base = None               # first plan of the retry schedule; retries are shifted copies
         self.delay = 0
         self.first_depart = None
@@ -216,6 +220,7 @@ class DeliveryActor:
         self.cd = self.req_cd
         self.req_cd = self.req_route = None
         self.plan_pos = None
+        self.tau = None
 
     # ---- following the route -----------------------------------------------------------------------
     def _fly(self, t: int) -> None:
@@ -226,32 +231,54 @@ class DeliveryActor:
         if t < route.t_depart:         # accepted in the air: stop at the start of the route
             self._go_to(route.start)
             return
-        if t >= route.t_arrive and z <= self.tol:
+        # The plan clock `tau` is the time on the route's profile the drone has reached. On schedule it is
+        # `t`. A drone that fell behind (a reactive stop) follows the same path with its clock running
+        # faster, up to the speed cap, until it is back on schedule: it never cuts a corner of the path to
+        # reach "the point where the plan says it should be now" (that shortcut goes through buildings).
+        tau = self.tau
+        if tau is None or tau > t:
+            tau = float(t)
+        if tau >= route.t_arrive and z <= self.tol:
             if self._over(route.end):
                 if self.landing:
                     self._finish(EXIT_LANDED, "landed_by_order")
                 else:
                     self._finish(EXIT_ARRIVED, "arrived")
                 return
-        # Setpoint: planned velocity at the end of the tick it is flown in (half a tick of sample-and-hold
-        # plus the vehicle's own lag), corrected by the position error now.
-        plan = self.plan_pos or route.state_at(t)
-        ahead = route.state_at(t + 1)
-        self.plan_pos = ahead
+        if self.claims and z > 0.0 and not self._column_ours(tau, t):
+            self._start_hold()
+            self._hold(t)
+            return
+        plan = self.plan_pos or route.state_at(tau)
         gain = self.gain
         dx, dy, dz = plan[0] - x, plan[1] - y, plan[2] - z
-        sx = ahead[3] + gain * dx
-        sy = ahead[4] + gain * dy
-        sz = ahead[5] + gain * dz
+        behind = t - tau
         cap = self.cap
         if self.boost:
-            if dx * dx + dy * dy + dz * dz <= self.tol * self.tol:
+            if behind <= 0.0 and dx * dx + dy * dy + dz * dz <= self.tol * self.tol:
                 self.boost = False
             elif self.claims and self._claim_lost():
                 self._start_hold()     # the claim is no longer ours to fly: ask for a new one
                 return
             else:
                 cap = self.cap_boost
+        # Behind schedule: the clock runs faster, by `catchup_share` of the speed margin (cap over cruise speed).
+        rate = min(1.0 + self.catchup * (cap / self.cruise - 1.0), 1.0 + behind) if behind > 0.0 else 1.0
+        pvx, pvy, pvz = plan[3], plan[4], plan[5]
+        p2 = pvx * pvx + pvy * pvy + pvz * pvz
+        if p2 > 1e-6:
+            # The clock never runs away from the drone: when the planned point is further ahead along the path
+            # than the vehicle's own lag explains (it is still accelerating after a stop), the clock waits.
+            pn = math.sqrt(p2)
+            excess = (dx * pvx + dy * pvy + dz * pvz) / pn - self.lead
+            if excess > 0.0:
+                rate = max(0.0, rate - excess / (pn * self.tick_s))
+        # Setpoint: planned velocity at the end of the tick it is flown in (half a tick of sample-and-hold
+        # plus the vehicle's own lag), corrected by the position error now.
+        ahead = route.state_at(tau + rate)
+        sx = ahead[3] * rate + gain * dx
+        sy = ahead[4] * rate + gain * dy
+        sz = ahead[5] * rate + gain * dz
         n2 = sx * sx + sy * sy + sz * sz
         if n2 > cap * cap:
             k = cap / math.sqrt(n2)
@@ -261,8 +288,38 @@ class DeliveryActor:
             sz = self.tol if z <= 0.0 else 0.0
         if self.reactive is not None and self.reactive.must_stop(
                 self.lib, x, y, z, ((sx, sy, sz), ahead[3:]), self.now):
-            sx = sy = sz = 0.0
+            # Stopped: speed along the path is zero, and the plan clock only follows what the drone still travels
+            # along the path while it brakes. Across the path the drone keeps station (or the wind would carry a
+            # hovering drone off its column into the building next to the pad).
+            sx, sy, sz = gain * dx, gain * dy, gain * dz
+            rate = 0.0
+            if p2 > 1e-6:
+                vx, vy, vz = self.vel
+                rate = min(1.0, max(0.0, (vx * pvx + vy * pvy + vz * pvz) / p2))
+                along = (sx * pvx + sy * pvy + sz * pvz) / p2
+                sx, sy, sz = sx - along * pvx, sy - along * pvy, sz - along * pvz
+            ahead = route.state_at(tau + rate) if rate > 0.0 else plan
+        self.tau = tau + rate
+        self.plan_pos = ahead
         self.world.set_velocity_setpoint(self.fid, (sx, sy, sz))
+
+    def _column_ours(self, tau: float, t: int) -> bool:
+        """In the take-off and landing columns the kernel holds signals back (COMMITTED), also the SIG_REVOKE of a
+        drone that had to hold in the column ahead. So the actor looks for itself: whether the part of its claim
+        that it needs within the next T_BUF ticks has gone to somebody else."""
+        route = self.route
+        phase = route.phase_at(tau)
+        if phase != "climb" and phase != "descend":
+            return True
+        v = route.volumes
+        now = v[(v[:, 3] <= tau) & (v[:, 4] > tau)]
+        if phase == "descend":
+            now = now[now[:, 2] < self.pos[2] / self.grid.sz]      # only what is still below
+        if not len(now):
+            return True
+        now[:, 3] = t
+        now[:, 4] = t + 1
+        return self.lib.check(now)[0] != -EBUSY
 
     def _over(self, point) -> bool:
         """In the voxel column of `point`."""
@@ -378,10 +435,11 @@ class DeliveryActor:
             self.lib.release(self.cd, self.req_route.t_depart)
             self._adopt()
             return
-        if t < route.t_depart or route.phase_at(t + 1) in ("descend", "done"):
+        tau = t if self.tau is None else self.tau
+        if t < route.t_depart or route.phase_at(tau + 1) in ("descend", "done"):
             return
         now = self.now
-        px, py, pz, vx, vy, vz = route.state_at(t + 1)     # where the answer will find us
+        px, py, pz, vx, vy, vz = route.state_at(tau + 1)   # where the answer will find us
         v = math.sqrt(vx * vx + vy * vy + vz * vz)
         k = v / (2.0 * self.stop_accel) + self.lag         # braking distance / v
         descent = self.planner.plan_descent((px + vx * k, py + vy * k, pz + vz * k), now + 1 + self.t_buf, now=now)
@@ -404,7 +462,8 @@ class DeliveryActor:
         elif self.state == HOLDING:
             self._cancel_request()
             self.next_try = self.now + self.hold_retry
-        elif self.route.cruise_iz < 0 or self.route.phase_at(self.now + 1) in ("descend", "done"):
+        elif self.route.cruise_iz < 0 or self.route.phase_at(
+                self.now + 1 if self.tau is None else self.tau) in ("descend", "done"):
             pass                       # last metres to the ground: getting down is the safe thing to do
         else:
             self._start_hold()

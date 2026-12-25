@@ -41,10 +41,11 @@ def options(argv):
 def test_run_directories_and_command_lines(fake):
     code = fake("--scenarios", "s_small", "s1k", "--conditions", "D", "--seeds", "1", "2",
                 "--scheduler", "fcfs", "--set", "world.wind_sigma=0", "time.substeps=5",
-                "--faults", "lost_link", "rogue", "--fault-rate", "rogue=7.5")
+                "--faults", "lost_link", "lost_link_autoland", "rogue", "--fault-rate", "rogue=7.5")
     assert code == 0
     base = [f"{s}_D_{n}" for s in ("s_small", "s1k") for n in (1, 2)]
-    faulty = [f"{s}_D_{f}_{n}" for s in ("s_small", "s1k") for f in ("lost_link", "rogue") for n in (1, 2)]
+    faulty = [f"{s}_D_{f}_{n}" for s in ("s_small", "s1k") for f in ("lost_link", "lost_link_autoland", "rogue")
+              for n in (1, 2)]
     assert sorted(p.name for p in fake.out.iterdir()) == sorted(base + faulty)
 
     args = options(recorded(fake.out, "s1k_D_2")["argv"])
@@ -52,9 +53,18 @@ def test_run_directories_and_command_lines(fake):
                     "--out": [str(fake.out / "s1k_D_2")], "--set": ["world.wind_sigma=0", "time.substeps=5"]}
     lost = options(recorded(fake.out, "s_small_D_lost_link_1")["argv"])["--set"]
     assert lost == ["world.wind_sigma=0", "time.substeps=5", "faults.lost_link.rate_per_flight_hour=0.1"]
+    autoland = options(recorded(fake.out, "s_small_D_lost_link_autoland_1")["argv"])["--set"]
+    assert autoland == [*lost, "faults.lost_link.autoland_after_s=60"]
     rogue = options(recorded(fake.out, "s_small_D_rogue_1")["argv"])["--set"]
     assert rogue[-1] == "faults.rogue.rate_per_hour=7.5"
     assert (fake.out / "s1k_D_2" / "run.log").read_text().strip() == "ran s1k_D_2"
+
+
+def test_autoland_runs_use_the_lost_link_rate_given(fake):
+    assert fake("--scenarios", "s_small", "--conditions", "E", "--seeds", "1", "--faults", "lost_link_autoland",
+                "--fault-rate", "lost_link=2", "--set", "sweep.autoland_after_s=15") == 0
+    argv = options(recorded(fake.out, "s_small_E_lost_link_autoland_1")["argv"])["--set"]
+    assert argv[1:] == ["faults.lost_link.rate_per_flight_hour=2.0", "faults.lost_link.autoland_after_s=15"]
 
 
 def test_at_most_four_runs_at_once_even_when_more_are_asked(fake, monkeypatch):

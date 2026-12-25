@@ -29,7 +29,8 @@ INTRUSIONS_PNG = "intrusions_vs_condition.png"
 TICK_PNG = "tick_time_vs_airborne.png"
 DASH = "–"
 _SCENARIO_ORDER = {"s_small": 0, "s1k": 1, "s10k": 2}
-_FAULT_ORDER = {"lost_link": 0, "drift": 1, "rogue": 2}
+AUTOLAND = "lost_link_autoland"
+_FAULT_ORDER = {"lost_link": 0, AUTOLAND: 1, "drift": 2, "rogue": 3}
 _MARKERS = ("o", "^", "s", "D", "v", "P", "X")
 
 
@@ -64,6 +65,15 @@ def _scenario_key(name: str) -> tuple[int, str]:
 
 def _fault_key(name: str) -> tuple[int, str]:
     return (_FAULT_ORDER.get(name, len(_FAULT_ORDER)), name)
+
+
+def _fault_label(name: str, runs: list[Run]) -> str:
+    """The fault as the reader sees it: automatic landing after a lost link is not in the spec."""
+    if AUTOLAND not in name.split("+"):
+        return name
+    waits = {_config(r).get("faults", {}).get("lost_link", {}).get("autoland_after_s") for r in runs}
+    after = f" {waits.pop():g} s" if len(waits) == 1 and None not in waits else ""
+    return name.replace(AUTOLAND, f"lost_link + autoland{after} (not in spec)")
 
 
 # ---- number formats
@@ -218,7 +228,7 @@ def markdown(runs: list[Run], missing: list[str], image_prefix: str) -> str:
     faults = _group([r for r in runs if r.faults != "none"],
                     lambda r: (r.faults, r.scenario, r.condition, r.scheduler))
     fault_rows = [
-        ([fault, *labels(scenario, condition, scheduler)], group)
+        ([_fault_label(fault, group), *labels(scenario, condition, scheduler)], group)
         for (fault, scenario, condition, scheduler), group in sorted(
             faults.items(), key=lambda kv: (_fault_key(kv[0][0]), _scenario_key(kv[0][1]), kv[0][2], kv[0][3]))
     ]
@@ -295,11 +305,20 @@ def _timeline(path: Path) -> tuple[np.ndarray, np.ndarray]:
     return data[:, 0], data[:, 1]
 
 
-def _tick_s(run: Run, default: float) -> float:
+def _config(run: Run) -> dict:
+    """The run's resolved config; empty if there is none that can be read."""
     try:
         with open(run.path / "config.yaml", encoding="utf-8") as f:
-            return float(yaml.safe_load(f)["time"]["tick_s"])
-    except (OSError, yaml.YAMLError, KeyError, TypeError, ValueError):
+            cfg = yaml.safe_load(f)
+    except (OSError, yaml.YAMLError):
+        return {}
+    return cfg if isinstance(cfg, dict) else {}
+
+
+def _tick_s(run: Run, default: float) -> float:
+    try:
+        return float(_config(run)["time"]["tick_s"])
+    except (KeyError, TypeError, ValueError):
         return default
 
 

@@ -40,10 +40,13 @@ EXIT_LOST = -1     # the drone of a lost actor has left the world (kernel exit c
 
 
 def fault_names(cfg) -> str:
-    """The fault kinds with a non-zero rate, `+`-joined, or "none"."""
+    """The fault kinds with a non-zero rate, `+`-joined, or "none". Lost link with an automatic landing, which
+    is not in the spec, is a kind of its own: "lost_link_autoland"."""
     faults = cfg["faults"]
-    rates = (("lost_link", "rate_per_flight_hour"), ("drift", "rate_per_flight_hour"), ("rogue", "rate_per_hour"))
-    return "+".join(kind for kind, key in rates if float(faults[kind][key]) > 0.0) or "none"
+    lost = "lost_link" if faults["lost_link"]["autoland_after_s"] is None else "lost_link_autoland"
+    rates = ((lost, faults["lost_link"]["rate_per_flight_hour"]), ("drift", faults["drift"]["rate_per_flight_hour"]),
+             ("rogue", faults["rogue"]["rate_per_hour"]))
+    return "+".join(kind for kind, rate in rates if float(rate) > 0.0) or "none"
 
 
 class Sim:

@@ -135,15 +135,17 @@ class Evaluator:
         up = positions[:, 2] >= self._ground
         ids = np.asarray(ids, dtype=np.int64)[up]
         pos = positions[up]
-        airborne = len(ids)
+        own_ids, own_pos = ids, pos             # without the rogues, which fly through buildings
         if self._rogues:
-            airborne -= int(np.count_nonzero(np.isin(ids, self._rogue_ids)))
+            own = ~np.isin(ids, self._rogue_ids)
+            own_ids, own_pos = ids[own], pos[own]
+        airborne = len(own_ids)
         self._airborne_last = airborne
 
         intr, coll = close_pairs(pos, self._d_h, self._d_v, self._collision)
         intr_keys = _pair_keys(ids, intr)
         coll_keys = _pair_keys(ids, coll)
-        inside = self._static_ids(ids, pos)
+        inside = self._static_ids(own_ids, own_pos)
 
         step = round(t_s / self._dt)
         if self._step_start <= step < self._step_end:
@@ -159,8 +161,7 @@ class Evaluator:
             self._collisions_static += new_static.size
             if self._rogues:
                 self._intrusions_rogue += self._rogue_pairs(new_intr)
-                self._collisions_rogue += (self._rogue_pairs(new_coll)
-                                           + int(np.count_nonzero(np.isin(new_static, self._rogue_ids))))
+                self._collisions_rogue += self._rogue_pairs(new_coll)
 
         self._in_intrusion = intr_keys
         self._in_collision = coll_keys

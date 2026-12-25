@@ -5,7 +5,8 @@ import json
 import pytest
 import yaml
 
-from spatialos.run import TIMELINE_COLUMNS, main
+from spatialos.config import load_config
+from spatialos.run import TIMELINE_COLUMNS, fault_names, main
 
 METRICS = """flights_spawned flights_completed flights_rejected flights_other flight_hours
  intrusions intrusions_per_1000fh collisions_pair collisions_static collisions intrusions_rogue collisions_rogue
@@ -45,6 +46,17 @@ def test_condition_runs_and_writes_its_outputs(condition, tmp_path, capsys):
     kinds = {json.loads(line)["kind"] for line in (out / "events.jsonl").read_text().splitlines()}
     assert "actor_connect" in kinds
     assert ("claim_request" in kinds) == (condition in "DE")
+
+
+@pytest.mark.parametrize("over, name", [
+    ({}, "none"),
+    ({"lost_link": {"autoland_after_s": 60}}, "none"),
+    ({"lost_link": {"rate_per_flight_hour": 1}}, "lost_link"),
+    ({"lost_link": {"rate_per_flight_hour": 1, "autoland_after_s": 0}, "rogue": {"rate_per_hour": 1}},
+     "lost_link_autoland+rogue"),
+])
+def test_autoland_is_a_fault_kind_of_its_own(over, name):
+    assert fault_names(load_config("s_small", {"faults": over})) == name
 
 
 def test_profile_and_fault_names(tmp_path):

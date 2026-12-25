@@ -35,8 +35,12 @@ class Claim:
 
     def protected(self) -> bool:
         """K4: may not be cut by a kernel-made claim or an EMERGENCY request."""
+        return self.special() or self.owner.state is ActorState.COMMITTED
+
+    def special(self) -> bool:
+        """Protected by its flags or its state, whatever its owner is doing."""
         return bool(self.flags & PROTECTED_FLAGS) or self.state is ClaimState.NONCONFORMING \
-            or self.state is ClaimState.CONTINGENT or self.owner.state is ActorState.COMMITTED
+            or self.state is ClaimState.CONTINGENT
 
 
 class ClaimTable:
@@ -82,17 +86,20 @@ class KernelProtected:
 
 class HoldProtected:
     """`protected` argument of SpaceTable.take for a hold volume of `holder` (K4d). The first volume takes
-    from the holder's own claims; an extension leaves them alone (a new route claimed while HOLDING)."""
+    from the holder's own claims; an extension leaves them alone (a new route claimed while HOLDING).
 
-    __slots__ = ("_by_id", "_holder", "_extension")
+    `here`: for the voxel the holder is in. It cannot give way, so it takes that one from a COMMITTED owner too."""
 
-    def __init__(self, claims: ClaimTable, holder: Actor, extension: bool) -> None:
+    __slots__ = ("_by_id", "_holder", "_extension", "_here")
+
+    def __init__(self, claims: ClaimTable, holder: Actor, extension: bool, here: bool) -> None:
         self._by_id = claims.by_id
         self._holder = holder
         self._extension = extension
+        self._here = here
 
     def __contains__(self, cid: int) -> bool:
         c = self._by_id[cid]
         if c.owner is self._holder:
             return self._extension
-        return not c.flags & KERNEL_FLAGS and c.protected()
+        return not c.flags & KERNEL_FLAGS and (c.special() if self._here else c.protected())

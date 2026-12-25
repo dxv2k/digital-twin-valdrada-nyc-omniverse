@@ -55,10 +55,13 @@ def fake_runs(root):
                 write_run(root, scenario, condition, seed)
     for fault, extra in (("lost_link", {"contingent_count": 7, "time_to_clear_mean_ticks": 42.0,
                                         "time_to_clear_max_ticks": 130, "uncovered_releases": 2}),
+                         ("lost_link_autoland", {"contingent_count": 6, "time_to_clear_mean_ticks": 90.0}),
                          ("drift", {"nonconformance_count": 30}),
                          ("rogue", {"collisions_rogue": 1, "hold_cascades": 5})):
         for seed in (1, 2):
-            write_run(root, "s1k", "E", seed, faults=fault, **extra)
+            d = write_run(root, "s1k", "E", seed, faults=fault, **extra)
+            if fault == "lost_link_autoland":
+                (d / "config.yaml").write_text("faults: {lost_link: {autoland_after_s: 60}}\n")
 
 
 def cells(line):
@@ -114,8 +117,9 @@ def test_fault_runs_get_their_own_table_and_stay_out_of_the_results(tmp_path, ca
     md = report(tmp_path, capsys)
     faults = section(md, "Faults")
     assert [(r["Fault"], r["Scenario"], r["Condition"], r["n"]) for r in faults] == \
-        [(f, "s1k", "E", "2") for f in ("lost_link", "drift", "rogue")]
-    lost, drift, rogue = faults
+        [(f, "s1k", "E", "2") for f in ("lost_link", "lost_link + autoland 60 s (not in spec)", "drift", "rogue")]
+    lost, autoland, drift, rogue = faults
+    assert autoland["Contingent"] == "6" and autoland["Time to clear mean (ticks)"] == "90.0"
     assert lost["Contingent"] == "7" and lost["Time to clear mean (ticks)"] == "42.0"
     assert lost["Time to clear max (ticks)"] == "130" and lost["Uncovered releases"] == "2"
     assert drift["Time to clear mean (ticks)"] == "–" and drift["Not cleared"] == "0"

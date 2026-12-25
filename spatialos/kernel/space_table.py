@@ -75,8 +75,8 @@ class SpaceTable(ABC):
         Static voxels are reported under key `limits.STATIC`. No limit of 16 here."""
 
     @abstractmethod
-    def take(self, claim_id: int, volumes: np.ndarray,
-             protected: Optional[Collection[int]] = None) -> dict[int, int]:
+    def take(self, claim_id: int, volumes: np.ndarray, protected: Optional[Collection[int]] = None,
+             allied: Collection[int] = (), met: Optional[dict[int, None]] = None) -> dict[int, int]:
         """Inserts `volumes` for `claim_id`, taking the space from whoever holds it.
 
         - Parts of other claims' intervals that overlap are cut out of them (an interval may be trimmed
@@ -84,6 +84,9 @@ class SpaceTable(ABC):
         - Intervals of claims in `protected`, and static voxels, are never cut: the new volume is clipped
           around them instead (so it may be stored as several pieces, or not at all).
         - Intervals of `claim_id` itself are merged with the new ones.
+        - `allied`: claims (also in `protected`) for which it does not matter who of them holds a voxel. Where
+          one of them holds it at the start of the new volume, its interval may be extended instead.
+        - `met`, if given, receives the ids of the protected claims the volume was clipped around.
         """
 
     @abstractmethod
@@ -309,7 +312,7 @@ class DictSpaceTable(SpaceTable):
             self._cnt[claim_id] = self._cnt.get(claim_id, 0) + added
             self._size += added
 
-    def take(self, claim_id, volumes, protected=None):
+    def take(self, claim_id, volumes, protected=None, allied=(), met=None):
         cut: dict[int, int] = {}
         if len(volumes) == 0:
             return cut
@@ -319,24 +322,30 @@ class DictSpaceTable(SpaceTable):
             free = ~st
             vids, volumes = vids[free], volumes[free]
         get = self._tab.get
-        frozen = claim_id in self._frozen
+        frozen = self._frozen
         row = self._take_row
         for vid, t0, t1 in zip(vids.tolist(), volumes[:, 3].tolist(), volumes[:, 4].tolist()):
             lst = get(vid)
-            if lst is not None and len(lst) == 1:       # the common case when a volume is refreshed each tick
+            if lst is not None:                         # the common cases when a volume is refreshed each tick
                 s, e, o = lst[0]
-                if o == claim_id and s <= t0 <= e:
-                    if e < t1:
+                if s <= t0:
+                    if e >= t1:
+                        if o == claim_id or o in allied:
+                            continue                    # wholly held already
+                        if protected is not None and o in protected:
+                            if met is not None:
+                                met[o] = None
+                            continue
+                    elif e >= t0 and (o == claim_id or o in allied) and (len(lst) == 1 or lst[1][0] > t1):
                         lst[0] = (s, t1, o)
-                        if not frozen:
+                        if o not in frozen:
                             self._push_due(t1, vid, o)
-                    continue
-                if s <= t0 and e >= t1 and protected is not None and o in protected:
-                    continue                            # wholly held by a protected claim
-            row(claim_id, vid, t0, t1, protected, cut)
+                        continue
+            row(claim_id, vid, t0, t1, protected, cut, met)
         return cut
 
-    def _take_row(self, cid: int, vid: int, t0: int, t1: int, protected, cut: dict[int, int]) -> None:
+    def _take_row(self, cid: int, vid: int, t0: int, t1: int, protected, cut: dict[int, int],
+                  met: Optional[dict[int, None]] = None) -> None:
         lst = self._tab.get(vid)
         if lst is None:
             self._tab[vid] = [(t0, t1, cid)]
@@ -357,6 +366,8 @@ class DictSpaceTable(SpaceTable):
                 if s > cur:
                     new.append((cur, s, cid))
                 new.append(iv)
+                if met is not None and o != cid:
+                    met[o] = None
                 if e > cur:
                     cur = e
             else:

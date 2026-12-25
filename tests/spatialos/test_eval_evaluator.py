@@ -153,6 +153,15 @@ def test_rogue_pairs_count_in_the_totals_and_separately():
     assert ev.airborne_count() == 3
 
 
+def test_a_rogue_inside_a_building_is_no_collision():
+    ev = make(np.ones(GRID.shape, dtype=bool))
+    rogue = 1_000_000_000
+    ev.mark_rogue(rogue)
+    sample(ev, 20.0, {rogue: (100, 100, 45), 7: (300, 300, 45)})
+    m = done(ev)
+    assert (m["collisions_static"], m["collisions"], m["collisions_pair"], m["collisions_rogue"]) == (1, 1, 0, 0)
+
+
 def test_flight_hours_airborne_counts_and_rates():
     ev = make()
     two = {1: (100, 100, 45), 2: (105, 100, 45), 3: (500, 500, 0.0)}

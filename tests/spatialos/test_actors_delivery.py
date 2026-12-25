@@ -266,3 +266,83 @@ def test_a_drone_outside_its_hold_volume_gets_a_regular_hold_again_and_arrives()
     assert fly(sim, 200, until=lambda s: not s.actors)
     assert outcome(sim) == (0, "arrived")
     assert sim.rows[-1]["claims"] == 0                # nothing contingent is left behind
+
+
+def test_a_drone_behind_its_plan_follows_the_path_and_does_not_cut_the_corner():
+    """Held up in cruise for a minute (as a reactive stop does), the drone is far behind its schedule: the plan
+    is already down the destination column. It must catch up along the planned path, at no more than the
+    speed cap, and never leave the path to head straight for the planned point."""
+    sim = make_sim((3, WEST, EAST), condition="B")
+    fly(sim, 400, until=lambda s: 1 in s.actors and s.actors[1].airborne and s.world.own_state(1)[0] > 300.0)
+    actor = sim.actors[1]
+    route, cap = actor.route, actor.cap
+    cruise_z = sim.grid.layer_center_z(route.cruise_iz)
+
+    stop_ticks = 60
+    real_step = actor.step
+    held = {"n": 0}
+
+    def step(now):                      # the reactive layer's effect: setpoint zero, plan clock stopped
+        if held["n"] < stop_ticks:
+            held["n"] += 1
+            sim.world.set_velocity_setpoint(1, (0.0, 0.0, 0.0))
+            actor.lib.check_in()
+            actor.lib.report(C.REPORT_SELF, (*sim.world.own_state(1), now))
+            return
+        real_step(now)
+
+    sim.actors[1] = type("Held", (), {"step": staticmethod(step), "done": property(lambda self: actor.done),
+                                      "airborne": property(lambda self: actor.airborne)})()
+    off_path, speeds = [], []
+
+    def measure(sim):
+        if sim.world.has(1):
+            x, y, z, vx, vy, vz = sim.world.own_state(1)
+            over_dest = abs(x - EAST[0]) < 1.5 and abs(y - EAST[1]) < 1.5
+            # on the path = at cruise height on the line, or in the destination column
+            line_y = WEST[1] + (EAST[1] - WEST[1]) * (x - WEST[0]) / (EAST[0] - WEST[0])
+            on_line = abs(z - cruise_z) < 1.5 and abs(y - line_y) < 1.5
+            if not (on_line or over_dest):
+                off_path.append((sim.kernel.now, round(x, 1), round(y, 1), round(z, 1)))
+            speeds.append(math.sqrt(vx * vx + vy * vy + vz * vz))
+
+    assert fly(sim, 400, until=lambda s: 1 not in s.actors, each=measure)
+    assert outcome(sim) == (0, "arrived")
+    assert held["n"] == stop_ticks
+    assert off_path == []
+    assert max(speeds) <= cap + 0.5
+    # it did use the cap to catch up: faster than the planned cruise speed for a while
+    assert max(speeds) > actor.cruise + 0.5
+
+
+def test_a_reactively_stopped_drone_keeps_station_across_its_path_in_wind():
+    """Stopped by the reactive layer half-way up its take-off column for a minute in strong wind, the drone
+    must stay over its pad (the neighbouring voxel may be a building) and still arrive afterwards."""
+    sim = make_sim((3, WEST, EAST), condition="C", world={"wind_sigma": 2.0})
+    fly(sim, 100, until=lambda s: 1 in s.actors and s.world.has(1) and s.world.own_state(1)[2] > 25.0)
+    actor = sim.actors[1]
+    real = actor.reactive
+
+    class Stop:
+        left = 60
+
+        def must_stop(self, *args):
+            Stop.left -= 1
+            return Stop.left >= 0
+
+    actor.reactive = Stop()
+    drift, heights = [], []
+
+    def measure(sim):
+        if Stop.left >= 0 and sim.world.has(1):
+            x, y, z = sim.world.own_state(1)[:3]
+            drift.append(math.hypot(x - WEST[0], y - WEST[1]))
+            heights.append(z)
+
+    fly(sim, 60, each=measure)
+    actor.reactive = real
+    # the position error under a steady wind w is w / track_gain; unheld, 2 m/s wind for 60 s is tens of metres
+    assert max(drift) < 7.0
+    assert max(heights) - min(heights) < 8.0      # it stopped climbing (braking distance only)
+    assert fly(sim, 400, until=lambda s: 1 not in s.actors)
+    assert outcome(sim) == (0, "arrived")

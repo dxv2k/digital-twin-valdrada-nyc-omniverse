@@ -177,6 +177,84 @@ def test_an_unassociated_object_restarts_the_clear_count():
     assert r.k.claim_state(cid) is ClaimState.CLEARED
 
 
+@pytest.mark.parametrize("z", [-3.0, 131.0])
+def test_a_lost_drone_above_the_world_or_measured_below_the_ground_is_still_there(z):
+    r = Rig(predict=False)
+    a = r.connect(at(10, 10))
+    _, cid = r.claim(a, lane(10, 0, 100, range(8, 14)))
+    r.pos.pop(a)
+    r.objects = [at(10, 10, z)]
+    r.tick(PARAMS.link_timeout + 5 * PARAMS.clear_ticks)
+    assert r.k.claim_state(cid) is ClaimState.CONTINGENT
+    r.objects = []
+    r.tick(PARAMS.clear_ticks)
+    assert r.k.claim_state(cid) is ClaimState.CLEARED
+
+
+def test_a_lost_actor_without_claims_gives_its_slot_back():
+    """Conditions A to C: at once when its drone is gone from radar, else after UNCOVERED_TIMEOUT."""
+    r = Rig(predict=False)
+    gone, there = r.connect(at(10, 10)), r.connect(at(30, 30))
+    r.tick()
+    last_seen = r.k.now
+    r.pos.clear()
+    r.objects = [at(30, 30)]
+    r.tick(PARAMS.clear_ticks - 1)
+    assert [r.k.actor_state(a) for a in (gone, there)] == [ActorState.LOST] * 2
+    r.tick()
+    assert r.k.now - last_seen == PARAMS.clear_ticks
+    assert r.k.actor_state(gone) is ActorState.DOWN and r.k.actor_state(there) is ActorState.LOST
+    lost_at = r.events(C.EV_ACTOR_STATE, actor=there, to="LOST")[0]["t"]
+    r.tick(lost_at + PARAMS.uncovered_timeout - r.k.now - 1)
+    assert r.k.actor_state(there) is ActorState.LOST
+    r.tick()
+    assert r.k.actor_state(there) is ActorState.DOWN
+    assert [e["detail"]["code"] for e in r.events(C.EV_ACTOR_END)] == [-1, -1]
+    r.tick(PARAMS.reap_ttl + 2)
+    assert r.k.actors.get(gone) is None and r.k.actors.get(there) is None
+
+
+def test_a_hold_keeps_the_voxel_its_drone_is_in_against_a_committed_drone():
+    """Traffic with a claim on that voxel for later may be COMMITTED in the column below when the hold gets there."""
+    r = Rig()
+    r.k.add_pad(1, at(10, 10, 0.0))
+    climber, holder = r.connect(at(10, 10, 25.0)), r.connect(at(10, 10))
+    _, mine = r.claim(holder, [(10, 10, 4, 0, 12)])
+    later = r.k.now + PARAMS.hold_ttl + 5
+    _, column = r.claim(climber, [(10, 10, 2, 0, 100), (10, 10, 4, later, later + 20), (10, 10, 5, later, later + 20)])
+    r.tick()
+    assert r.k.actor_state(climber) is ActorState.COMMITTED
+    hold = r.k.claim_id_of(holder, r.call(holder, C.SYS_HOLD))
+    while r.k.now < later + 10:
+        r.tick()
+        assert r.k.space.occupied_at(GRID.vid(10, 10, 4), r.k.now) == hold
+        assert r.k.claim_state(hold) is ClaimState.ACTIVATED
+    assert [e["detail"]["by"] for e in r.events(C.EV_SIGNAL, actor=climber, sig=SIG_REVOKE, cause="hold")] == [holder]
+    assert SIG_REVOKE not in r.got[climber]               # still COMMITTED: it has to look for itself
+    assert r.k.space.occupied_at(GRID.vid(10, 10, 5), later) == column      # only the voxel the holder is in
+
+
+def test_overlapping_contingency_volumes_cover_their_union_every_tick():
+    """Several lost drones at the radius cap, the seen one moving: every voxel of every volume is blocked from
+    now to now + horizon, whichever of the volumes holds it."""
+    r = Rig(predict=False)
+    a, b, c = (r.connect(at(*p)) for p in ((20, 20), (26, 22), (23, 30)))
+    for who, (ix, iy) in ((a, (20, 20)), (b, (26, 22)), (c, (23, 30))):
+        r.claim(who, lane(iy, 0, 200, range(ix - 2, ix + 3)))
+    lost = [r.pos.pop(x) for x in (a, b, c)]
+    r.objects = [lost[0]]
+    r.tick(PARAMS.link_timeout)
+    for i in range(30):
+        r.objects = [(lost[0][0] + 6.0 * min(i, 10), *lost[0][1:]), at(23, 24)]    # keeps the other volumes alive
+        r.tick()
+        rows = [g.rows for g in r.k.contingencies.values()]
+        assert len(rows) == 3
+        for vid in np.unique(np.concatenate([GRID.vids(x) for x in rows])).tolist():
+            held = [iv for iv in r.k.space._tab[vid] if iv[1] > r.k.now]
+            assert held[0][0] <= r.k.now and held[-1][1] >= r.k.now + PARAMS.contingency_horizon
+            assert all(p[1] == q[0] for p, q in zip(held, held[1:]))
+
+
 def test_uncovered_voxels_are_released_after_the_timeout_and_logged():
     r = Rig(sensors=False, predict=False)
     a = r.connect(at(10, 10))

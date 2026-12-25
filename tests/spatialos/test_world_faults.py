@@ -42,6 +42,23 @@ def test_lost_link_coasts_on_the_last_setpoint_then_hovers():
     assert faults.link_lost(1)
 
 
+def test_a_lost_drone_keeps_its_hover_point_in_the_wind():
+    cfg = load_config("s_small")
+    assert cfg.world.wind_sigma > 0
+    world = StubWorld(cfg, grid_of(cfg))
+    faults = FaultInjector(cfg, world, rng_stream(1, "faults"))
+    world.spawn(1, (300.0, 300.0, 45.0))
+    world.set_velocity_setpoint(1, (15.0, 0.0, 0.0))
+    faults.force_lost_link(1)
+    settled = round(cfg.faults.lost_link.coast_s) + 10
+    path = []
+    for now in range(1, 1800):
+        tick(world, faults, now, [1])
+        path.append(world.own_state(1)[:3])
+    path = np.array(path[settled:])
+    assert np.ptp(path, axis=0).max() < cfg.separation.d_h_m
+
+
 def test_lost_link_with_autoland_descends_at_column_speed_and_leaves_the_world():
     cfg, world, faults = make(lost_link={"coast_s": 3.0, "autoland_after_s": 4.0})
     faults.force_lost_link(1)

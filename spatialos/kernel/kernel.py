@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 import time
-from typing import Callable, Optional
+from typing import Callable, Collection, Optional
 
 import numpy as np
 
@@ -377,8 +377,8 @@ class Kernel:
         a.hold_claim = c
         self._holding[a.uid] = a
         self._set_actor_state(a, HOLDING, "hold")
-        cut = space.take(c.id, self._hold_rows(c, a.obs_vid), HoldProtected(self.claims, a, False))
-        cascades = self._revoke_for_hold(c, cut)
+        self._hold_rows(c, a.obs_vid)
+        cascades = self._revoke_for_hold(c, self._take_hold(c, False))
         n = space.count_of(c.id)
         a.voxel_seconds += n * p.hold_ttl * p.tick_s
         self.log(EV_HOLD, a.id, c.id, {"vid": a.obs_vid, "n": n, "cascades": cascades})
@@ -458,7 +458,7 @@ class Kernel:
             if c is None:
                 self.names.remove(name)
                 return -EAGAIN
-            self.kernel_take(c, self._box_rows(box, self.now, FOREVER), "authority", True, None)
+            self.kernel_take(c, self._box_rows(box, self.now, FOREVER), "authority", None)
             self._process_emptied("revoked")
         return r
 
@@ -526,14 +526,16 @@ class Kernel:
         now, p, space = self.now, self.params, self.space
         observed = self._ingest()                                                   # 2
         for a in [a for a in self.actors.live.values()                              # 3
-                  if now - a.last_call > p.link_timeout and a.state is not LOST and a is not self.init]:
-            self._lost(a)
+                  if now - a.last_call > p.link_timeout and a is not self.init]:
+            if a.state is not LOST:
+                self._lost(a)
+            elif not a.claims and self._given_up(a):
+                self._set_down(a, EXIT_LOST, "lost_gone")
         conformance.check(self, observed)                                           # 4
         conformance.deadlines(self)
         conformance.grace(self)
         self._extend_holds()                                                        # 5
-        for g in list(self.contingencies.values()):
-            conformance.update_volume(self, g)
+        conformance.update_volumes(self)
         self._update_keepouts()
         n_claims = len(self.claims)                                                 # 6
         for g in list(self.contingencies.values()):
@@ -542,8 +544,7 @@ class Kernel:
         self._process_emptied("expired")
         if len(self.claims) != n_claims or any(g.dirty for g in self.contingencies.values()):
             # Space around a contingency volume was freed: it closes the gap before requests are decided.
-            for g in self.contingencies.values():
-                conformance.update_volume(self, g)
+            conformance.update_volumes(self)
         self._reaper()
         for a in self._alarms.pop(now, ()):                                         # 7
             if a.alarm == now:
@@ -630,8 +631,12 @@ class Kernel:
             pad & (i[:, 2] >= self.params.ground_layer)
 
     def vids_of_points(self, pos: np.ndarray) -> list[int]:
+        """Voxels with a detection in them, for the clear rule. An object above the world or, by measurement
+        noise, below the ground counts in the top or ground voxel: the column it is over is not clear."""
         if len(pos) == 0:
             return []
+        pos = pos.copy()
+        np.clip(pos[:, 2], 0.0, (self.grid.nz - 0.5) * self.grid.sz, out=pos[:, 2])
         vids = self._locate(pos)[0]
         return np.unique(vids[vids >= 0]).tolist()
 
@@ -656,15 +661,31 @@ class Kernel:
             elif c.state in (ACCEPTED, ACTIVATED, NONCONFORMING):
                 self.make_contingent(c, "actor_lost")
 
+    def _given_up(self, a: Actor) -> bool:
+        """K8 for a LOST actor without claims: gone from radar, or silent for so long that its slot is taken back
+        whether its drone still flies or not."""
+        now, p = self.now, self.params
+        if now - a.last_call > p.link_timeout + p.uncovered_timeout:
+            return True
+        return a.obs_vid >= 0 and bool(self.coverage[a.obs_vid]) and now - a.last_seen >= p.clear_ticks
+
     # ---- step 5
-    def _hold_rows(self, c: Claim, vid: int) -> np.ndarray:
+    def _hold_rows(self, c: Claim, vid: int) -> None:
         ix, iy, iz = self.grid.unvid(vid)
         t0, t1 = self.now, self.now + self.params.hold_ttl
         rows = [(ix, iy, iz, t0, t1)]
         if iz + 1 in self.params.free_layers:
             rows.append((ix, iy, iz + 1, t0, t1))
         c.request = np.array(rows, dtype=np.int32)      # kept to extend the hold
-        return c.request
+
+    def _take_hold(self, c: Claim, extension: bool) -> dict[int, int]:
+        """Inserts the volumes of a hold (K4d). Returns the claims that were cut."""
+        a, rows, cut = c.owner, c.request, {}
+        for i, vid in enumerate(self.grid.vids(rows).tolist()):
+            for cid, n in self.space.take(c.id, rows[i:i + 1], HoldProtected(
+                    self.claims, a, extension, vid == a.obs_vid)).items():
+                cut[cid] = cut.get(cid, 0) + n
+        return cut
 
     def _extend_holds(self) -> None:
         t0, t1 = self.now, self.now + self.params.hold_ttl
@@ -673,7 +694,7 @@ class Kernel:
             rows = c.request
             rows[:, 3] = t0
             rows[:, 4] = t1
-            cut = self.space.take(c.id, rows, HoldProtected(self.claims, a, True))
+            cut = self._take_hold(c, True)
             if cut:
                 self._revoke_for_hold(c, cut)
         self._process_emptied("revoked")
@@ -713,7 +734,7 @@ class Kernel:
                 self.log(EV_KEEPOUT, 0, c.id, {"track": t.id, "n": len(rows)})
             else:
                 self.space.remove(c.id)
-            self.kernel_take(c, rows, "keepout", True, None)
+            self.kernel_take(c, rows, "keepout", None)
         self._process_emptied("revoked")
 
     def new_kernel_claim(self, flags: int, reason: str) -> Optional[Claim]:
@@ -727,16 +748,14 @@ class Kernel:
         self._set_claim_state(c, ACCEPTED, reason)
         return c
 
-    def kernel_take(self, kc: Claim, rows: np.ndarray, cause: str, scan: bool, subject: Optional[Actor]) -> None:
+    def kernel_take(self, kc: Claim, rows: np.ndarray, cause: str, subject: Optional[Actor],
+                    allied: Collection[int] = ()) -> None:
         """K4c: takes from ordinary claims, is clipped around protected ones; tells the owners of all of them.
-        `scan` looks for the protected ones too (needed when the voxels changed). `subject` is the actor the
-        volume is about: its own frozen claims are no reason to signal it."""
+        `subject` is the actor the volume is about: its own frozen claims are no reason to signal it. `allied`: see SpaceTable.take."""
         by_id = self.claims.by_id
-        over = self.space.overlapping(rows, kc.id) if scan else {}
-        cut = self.space.take(kc.id, rows, self._kernel_protected)
+        over: dict[int, None] = {}
+        cut = self.space.take(kc.id, rows, self._kernel_protected, allied, over)
         for cid in {**over, **cut}:
-            if cid == STATIC:
-                continue
             c = by_id[cid]
             if cid in cut and self.space.count_of(cid) == 0:
                 self._emptied.append(c)

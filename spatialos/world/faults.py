@@ -26,14 +26,20 @@ class FaultInjector:
         self._coast_ticks = round(float(lost["coast_s"]) / tick_s)
         autoland = lost["autoland_after_s"]
         self._autoland_ticks = None if autoland is None else round(float(autoland) / tick_s)
-        self._descent = (0.0, 0.0, -float(cfg["lib"]["column_speed"]))
+        self._descent = -float(cfg["lib"]["column_speed"])
+        vehicle = cfg["vehicle"]
+        # from full speed to rest: braking at the limit, and three time constants of lag
+        self._brake_ticks = math.ceil(
+            (float(vehicle["v_max"]) / float(vehicle["accel_max"]) + 3.0 * float(vehicle["lag_tau_s"])) / tick_s)
+        self._gain = float(cfg["actor"]["track_gain"])
         self._bias_mps = float(drift["bias_mps"])
         self._drift_ticks = round(float(drift["duration_s"]) / tick_s)
 
         self._now = 0
         self._lost: set[int] = set()
         self._drifted: set[int] = set()
-        self._lost_active: dict[int, int] = {}   # fid -> tick the link was lost; until nothing is left to do
+        self._lost_active: dict[int, int] = {}   # fid -> tick the link was lost; until it leaves the world
+        self._hover_at: dict[int, tuple[float, float, float]] = {}   # fid -> point a lost drone hovers at
         self._drift_active: dict[int, int] = {}  # fid -> tick the bias ends
 
     def link_lost(self, fid: int) -> bool:
@@ -75,23 +81,34 @@ class FaultInjector:
                 del self._drift_active[fid]
 
     def _step_lost(self, now: int) -> None:
-        """Coast on the last setpoint, then hover, then (if configured) descend and leave the world."""
+        """Coast on the last setpoint, then hover, then (if configured) descend and leave the world.
+
+        To hover is to stay at a point: the vehicle's own position loop, which needs no link, holds it against
+        the wind. A zero velocity setpoint alone would let the wind carry it over the city."""
         world = self.world
-        coast, autoland = self._coast_ticks, self._autoland_ticks
+        coast, autoland, gain = self._coast_ticks, self._autoland_ticks, self._gain
         for fid, since in list(self._lost_active.items()):
             if not world.has(fid):
-                del self._lost_active[fid]
+                self._forget(fid)
                 continue
-            elapsed = now - since
-            if elapsed < coast:
+            hovering = now - since - coast
+            if hovering < 0:
                 continue
-            if autoland is None:
-                world.set_velocity_setpoint(fid, (0.0, 0.0, 0.0))
-                del self._lost_active[fid]
-            elif elapsed < coast + autoland:
-                world.set_velocity_setpoint(fid, (0.0, 0.0, 0.0))
-            elif world.own_state(fid)[2] <= 0.0:
+            x, y, z = world.own_state(fid)[:3]
+            landing = autoland is not None and hovering >= autoland
+            if landing and z <= 0.0:
                 world.remove(fid)
-                del self._lost_active[fid]
-            else:
-                world.set_velocity_setpoint(fid, self._descent)
+                self._forget(fid)
+                continue
+            point = self._hover_at.get(fid)
+            if point is None:
+                if hovering < self._brake_ticks and not landing:
+                    world.set_velocity_setpoint(fid, (0.0, 0.0, 0.0))
+                    continue
+                point = self._hover_at[fid] = (x, y, z)          # where it has come to rest
+            world.set_velocity_setpoint(fid, (gain * (point[0] - x), gain * (point[1] - y),
+                                              self._descent if landing else gain * (point[2] - z)))
+
+    def _forget(self, fid: int) -> None:
+        del self._lost_active[fid]
+        self._hover_at.pop(fid, None)
