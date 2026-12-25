@@ -1,0 +1,98 @@
+"""The claim table (spec 4.2)."""
+from __future__ import annotations
+
+from typing import Optional
+
+import numpy as np
+
+from spatialos.kernel.actors import Actor
+from spatialos.kernel.calls import (CLAIM_CONTINGENCY, CLAIM_EMERGENCY, CLAIM_HOLD, CLAIM_KEEPOUT, CLAIM_NOFLY,
+                                    ActorState, ClaimState)
+
+PROTECTED_FLAGS = CLAIM_HOLD | CLAIM_EMERGENCY | CLAIM_KEEPOUT | CLAIM_CONTINGENCY | CLAIM_NOFLY
+KERNEL_FLAGS = CLAIM_KEEPOUT | CLAIM_CONTINGENCY
+
+
+class Claim:
+    __slots__ = ("id", "owner", "flags", "state", "cd", "request", "request_tick", "seq", "t0",
+                 "activated", "sticky", "since", "notified", "held")
+
+    def __init__(self, cid: int, owner: Actor, flags: int) -> None:
+        self.id = cid
+        self.owner = owner
+        self.flags = flags
+        self.state = ClaimState.FREE
+        self.cd = -1                         # descriptor of the owner, -1 = none
+        self.request: Optional[np.ndarray] = None   # requested volumes while REQUESTED
+        self.request_tick = 0
+        self.seq = 0                         # arrival order
+        self.t0 = 0                          # first tick of the accepted volumes: "started" once now >= t0
+        self.activated = False               # was ACTIVATED at some time
+        self.sticky = False                  # NONCONFORMING by an ignored signal: position does not cure it (K7)
+        self.since = 0                       # tick it became NONCONFORMING
+        self.notified: set[int] = set()      # hold / keep-out / contingency: claims already told of the overlap
+        self.held: dict[int, Actor] = {}     # keep-out / contingency: actors sent SIG_HOLD because of it
+
+    def protected(self) -> bool:
+        """K4: may not be cut by a kernel-made claim or an EMERGENCY request."""
+        return bool(self.flags & PROTECTED_FLAGS) or self.state is ClaimState.NONCONFORMING \
+            or self.state is ClaimState.CONTINGENT or self.owner.state is ActorState.COMMITTED
+
+
+class ClaimTable:
+    """At most `nr_claims - 1` claims at a time (slot 0 is unused). Claim ids are never reused, so an id in
+    the event log names one claim for the whole run."""
+
+    def __init__(self, nr_claims: int) -> None:
+        self.by_id: dict[int, Claim] = {}
+        self._cap = nr_claims - 1
+        self.next_id = 1
+
+    def __len__(self) -> int:
+        return len(self.by_id)
+
+    def full(self) -> bool:
+        return len(self.by_id) >= self._cap
+
+    def alloc(self, owner: Actor, flags: int) -> Optional[Claim]:
+        if len(self.by_id) >= self._cap:
+            return None
+        c = Claim(self.next_id, owner, flags)
+        self.next_id += 1
+        self.by_id[c.id] = c
+        owner.claims[c.id] = c
+        return c
+
+    def free(self, c: Claim) -> None:
+        del self.by_id[c.id]
+        del c.owner.claims[c.id]
+
+
+class KernelProtected:
+    """`protected` argument of SpaceTable.take for keep-out and contingency volumes (K4c)."""
+
+    __slots__ = ("_by_id",)
+
+    def __init__(self, claims: ClaimTable) -> None:
+        self._by_id = claims.by_id
+
+    def __contains__(self, cid: int) -> bool:
+        return self._by_id[cid].protected()
+
+
+class HoldProtected:
+    """`protected` argument of SpaceTable.take for a hold volume of `holder` (K4d). The first volume takes
+    from the holder's own claims; an extension leaves them alone (a new route claimed while HOLDING)."""
+
+    __slots__ = ("_by_id", "_holder", "_extension")
+
+    def __init__(self, claims: ClaimTable, holder: Actor, extension: bool) -> None:
+        self._by_id = claims.by_id
+        self._holder = holder
+        self._extension = extension
+
+    def __contains__(self, cid: int) -> bool:
+        c = self._by_id[cid]
+        if c.owner is self._holder:
+            return self._extension
+        return not c.flags & KERNEL_FLAGS and c.protected()
