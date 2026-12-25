@@ -1,0 +1,7 @@
+# spec 9.4: first scale
+grid:
+  world_size_m: [4000.0, 4000.0, 120.0]
+scenario:
+  name: s1k
+  n_pads: 400
+  airborne_target: 1000

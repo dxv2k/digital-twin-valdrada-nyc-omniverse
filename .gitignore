@@ -90,3 +90,6 @@ data/data/buildings_meta/*
 !data/data/buildings_meta/4_-6.json
 !data/data/buildings_meta/4_-5.json
 !data/data/buildings_meta/4_-4.json
+
+# ---------------------------------------------------------------- spatialos proof of concept: raw run output
+runs/

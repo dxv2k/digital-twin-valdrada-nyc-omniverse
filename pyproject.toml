@@ -1,0 +1,24 @@
+# Python project for the `spatialos/` package only (Spatial OS kernel proof of concept).
+# The rest of this repository (core/, sim/, PythonAPI/, renderer/) is not managed by this file.
+#   uv sync --python 3.13
+#   uv run pytest
+#   uv run python -m spatialos.run --scenario s_small --condition D --seed 1 --out runs/s_small_D_1
+[project]
+name = "spatialos"
+version = "0.1.0"
+description = "Spatial OS kernel proof of concept (docs/spatialos/poc-spec-v0.1.md)"
+requires-python = ">=3.10"
+dependencies = ["numpy", "pyyaml", "pytest", "matplotlib"]
+
+[dependency-groups]
+# hypothesis is used by one test only: the M1 exclusivity property test.
+dev = ["hypothesis"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests/spatialos"]
+pythonpath = ["."]
+addopts = "-q --import-mode=importlib"
+markers = ["slow: scenario-level tests that take more than a few seconds"]
