@@ -181,6 +181,7 @@ class Film:
     scenario = "s_small"
     headline, tagline = "Spatial OS kernel PoC", "drones share city airspace through claims"
     fault_run = FAULT_RUN
+    play_from = T0                               # simulation time at which the scenes with and without claims begin
     fault_window = (1178.0, 1230.0)              # simulation time of the lost-link scene
 
     def __init__(self, traces: Path, runs: Path) -> None:
@@ -192,8 +193,8 @@ class Film:
         self.measured = f"whole run, {cfg.scenario.measure_s:,} s"
         self.numbers = self.read_numbers(runs)
         self.n = {k: v["value"] for k, v in self.numbers.items()}
-        self.b = Trace(traces / f"{name}_B_1", T0, 762.0)
-        self.d = Trace(traces / f"{name}_D_1", T0, 762.0)
+        self.b = Trace(traces / f"{name}_B_1", T0, self.play_from + 162.0)
+        self.d = Trace(traces / f"{name}_D_1", T0, self.play_from + 162.0)
         self.f = Trace(traces / self.fault_run, *self.fault_window)
         self.lost_at, self.lost_fid = self.f.faults[0].tolist()
         full, half = self.renderers()
@@ -290,7 +291,7 @@ class Film:
         h.block((0, 0, 700, 160), (W - 380, 0, W, 116))
 
     def without(self, s, length) -> np.ndarray:
-        t, tr, view = T0 + 2.0 * s, self.b, self.full["b"]
+        t, tr, view = self.play_from + 2.0 * s, self.b, self.full["b"]
         cam = self.camera(s)
         info = view.draw(t, cam, False)
         h = Hud(view.r.end())
@@ -326,7 +327,7 @@ class Film:
                 h.callout(at, [f"refused ×{len(ticks)}"], AMBER)
 
     def with_claims(self, s, length) -> np.ndarray:
-        t, tr, view = T0 + 2.0 * s, self.d, self.full["d"]
+        t, tr, view = self.play_from + 2.0 * s, self.d, self.full["d"]
         cam = self.camera(s)
         info = view.draw(t, cam, True)
         h = Hud(view.r.end())
@@ -345,7 +346,7 @@ class Film:
     # ---- 5
     def side(self, s, length) -> np.ndarray:
         run = 12.0
-        t = T0 + 40.0 + 10.0 * min(s, run)
+        t = self.play_from + 40.0 + 10.0 * min(s, run)
         cam = self.cam_side(s)
         total = smooth((s - run - 0.2) / 0.4)
         halves = []

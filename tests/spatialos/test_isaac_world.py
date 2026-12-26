@@ -7,8 +7,10 @@ pytest.importorskip("pxr")
 from pxr import Usd, UsdGeom  # noqa: E402
 
 from spatialos.config import load_config  # noqa: E402
+from spatialos.grid import Grid  # noqa: E402
 from spatialos.isaac.bridge import DRONES, Frame  # noqa: E402
 from spatialos.isaac.isaac_world import IsaacWorld  # noqa: E402
+from spatialos.isaac.rtx_radar import detections  # noqa: E402
 from spatialos.isaac.overlay import CLOSED, VALID_LATER, VALID_NOW, claimed_voxels  # noqa: E402
 from spatialos.kernel.calls import ActorState  # noqa: E402
 from spatialos.run import Sim  # noqa: E402
@@ -80,3 +82,20 @@ def test_overlay_shows_the_nearest_claimed_voxels_once_each():
     near, _ = claimed_voxels(kernel, grid, eye, 50)
     dist = lambda p: np.linalg.norm(p - np.array(eye), axis=1)
     assert len(near) == 50 and dist(near).max() <= np.sort(dist(centers))[49] + 1e-9
+
+
+def test_radar_returns_of_the_city_are_dropped_and_the_rest_is_clustered():
+    grid = Grid(10, 10, 12, 20.0, 20.0, 10.0)
+    static = np.zeros(grid.shape, dtype=bool)
+    static[5, 5, :6] = True                                                  # x 100 to 120, y 100 to 120, z 0 to 60
+    drone_a, drone_b = (52.0, 52.0, 45.0), (150.0, 30.0, 85.0)
+    points = np.array([
+        (51.0, 51.5, 44.0), (53.0, 52.5, 46.0), drone_b,                     # two returns of one drone, one of another
+        (99.0, 110.0, 30.0), (110.0, 110.0, 61.5),                           # a wall and a roof, each a little off
+        (40.0, 160.0, 0.5), (250.0, 50.0, 50.0)])                            # the ground; outside the grid
+    pos, radial = detections(points, np.array([4.0, 6.0, -3.0, 0.0, 0.0, 0.0, 9.0]), static, grid,
+                             clear_m=3.0, cell_m=10.0, ground_m=2.0)
+    order = np.argsort(pos[:, 0])
+    assert np.allclose(pos[order], [drone_a, drone_b])
+    assert radial[order].tolist() == [5.0, -3.0]
+    assert [len(a) for a in detections(np.empty((0, 3)), np.empty(0), static, grid, 3.0, 5.0, 2.0)] == [0, 0]

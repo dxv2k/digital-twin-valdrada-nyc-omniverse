@@ -125,9 +125,28 @@ isaac:                  # M5: spatialos/isaac, Isaac Sim as the city
   far_tile_size_m: 2048.0
   far_m: 6000.0         # the far skyline is loaded this far around the grid
   tile_batch: 2         # tile payloads loaded between two Kit frames
+  radar: stub           # stub | rtx (RTX radars on the first towers, the stub radar on the others)
+  rtx_radar:
+    towers: 4           # towers that carry RTX radars, by tower id
+    sectors: 4          # radars per tower, side by side around the horizon
+    frames: 4           # rendered frames per kernel tick: the radar needs motion between frames
+    cluster_m: 5.0      # returns are clustered on this grid
+    clutter_m: 3.0      # returns this close to a static voxel are the building's
+    profile:            # over the first scan of the shipped profile "Example" (omni.sensors.nv.radar 2.6.1)
+      RaysPerDeg: 6.0
+      ElevMode: FULL_EL
+      MaxRangeM: 500
+      MaxAzAngDeg: 45
+      MaxElAngDeg: 60
+      RangeResM: 2.0
+      VelResMps: 0.5
+      BoreAzResDeg: 1.5
+      BoreElResDeg: 1.5
   drone_scale: 1.0      # size of the drawn drone (1 = 2 m across); positions are never scaled
   drone_emissive: 0.6   # own light of the drone's colour, so that it stays readable in the shade
   max_voxels: 5000      # claimed voxels drawn, nearest to the camera first (spec M5)
+  night: false          # true: the stage with lit windows (scene_full_night.usda)
+  windows: 1.0          # brightness of the lit windows, 1 = as exported
   look:                 # as renderer/load_scene.py
     sky: sky/partly_cloudy_clamped.exr   # beside the stage
     sky_intensity: 1500.0

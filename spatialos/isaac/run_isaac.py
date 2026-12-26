@@ -77,7 +77,10 @@ def main(argv=None) -> int:
 
     cfg = load_config(args.scenario, [f"condition={args.condition}", *args.set])
     grid = grid_of(cfg)
-    city = KitCity(cfg)
+    settings = None
+    if cfg["isaac"]["radar"] == "rtx":
+        from spatialos.isaac.rtx_radar import APP_SETTINGS as settings
+    city = KitCity(cfg, settings=settings)
     city.open()
     sx, sy, sz = grid.size_m
     eye = args.eye or (0.5 * sx + 0.35 * sx, -1.15 * sy, sz + 0.75 * sy)
@@ -90,6 +93,7 @@ def main(argv=None) -> int:
         city.close()
         return 0
 
+    city.attach()                                     # every tick renders the camera's picture
     voxels = None
     for seed in args.seed:
         out = args.out if len(args.seed) == 1 else args.out.with_name(f"{args.out.name}_{seed}")

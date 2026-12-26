@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+import yaml
 
 from spatialos.config import load_config
 
@@ -32,28 +33,31 @@ def main() -> int:
     p.add_argument("--scenario", default="nyc_small_high")
     p.add_argument("--kind", nargs="+", default=["full", "half"], choices=["full", "half"])
     p.add_argument("--every", type=int, default=1)
-    p.add_argument("--set", nargs="+", action="extend", default=[], metavar="A.B=C")
+    p.add_argument("--look", type=Path, default=Path(__file__).with_name("dusk.yaml"), help="yaml laid over the config")
+    p.add_argument("--at", type=int, nargs="+", help="only these picture numbers")
     args = p.parse_args()
 
     from spatialos.isaac.bridge import KitCity, log
 
     plan = dict(np.load(args.plan))
-    city = KitCity(load_config(args.scenario, args.set))
+    cfg = load_config(args.scenario, yaml.safe_load(args.look.read_text()))
+    city = KitCity(cfg)
     city.open()
     for kind in args.kind:
-        render_kind(city, plan, kind, args.out / kind, args.every, log)
+        render_kind(city, plan, kind, args.out / kind, args.every, args.at, log)
     city.close()
     return 0
 
 
-def render_kind(city, plan: dict, kind: str, folder: Path, every: int, log) -> None:
+def render_kind(city, plan: dict, kind: str, folder: Path, every: int, at, log) -> None:
     from spatialos.isaac.bridge import DRONES, Instancer, drone_mesh
 
     folder.mkdir(parents=True, exist_ok=True)
     drones = Instancer(city, DRONES, plan["palette"], drone_mesh(), emissive=float(city.cfg["isaac"]["drone_emissive"]))
     city.resize(*plan[f"{kind}_size"].tolist())
     ids, off, rows = plan[f"{kind}_id"], plan[f"{kind}_off"], plan[f"{kind}_drones"]
-    todo = [k for k in range(0, len(ids), every) if not (folder / f"{ids[k]:05d}.raw").exists()]
+    chosen = range(0, len(ids), every) if at is None else [k for k in range(len(ids)) if ids[k] in at]
+    todo = [k for k in chosen if not (folder / f"{ids[k]:05d}.raw").exists()]
     begin = time.perf_counter()
     for done, k in enumerate(todo):
         d = rows[off[k]:off[k + 1]]

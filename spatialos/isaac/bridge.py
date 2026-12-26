@@ -63,12 +63,17 @@ class KitCity:
         import omni.usd
 
         self.settings = carb.settings.get_settings()
+        from omni.kit.viewport.utility import get_active_viewport
+
+        viewport = get_active_viewport()
+        if viewport:                       # nobody looks at it, and drawing the whole city in it costs 1.8 s a frame
+            viewport.updates_enabled = False
         self.ctx = omni.usd.get_context()
         self.stage = None
         self._rgb = self._depth = self._product = None
 
     # ---- the city ----------------------------------------------------------------------------------
-    def open(self, *, context_m: float | None = None, night: bool = False) -> None:
+    def open(self, *, context_m: float | None = None) -> None:
         """Opens the stage of `city.usd` with nothing loaded, then loads the tiles within `context_m` of the grid and,
         beyond them, the far skyline."""
         import omni.usd
@@ -76,7 +81,7 @@ class KitCity:
 
         cfg = self.cfg
         usd, isaac = cfg["city"]["usd"], cfg["isaac"]
-        path = usd["stage"].replace("scene_full.usda", "scene_full_night.usda") if night else usd["stage"]
+        path = usd["stage"].replace("scene_full.usda", "scene_full_night.usda") if isaac["night"] else usd["stage"]
         t0 = time.perf_counter()
         self.ctx.new_stage()
         self.app.update()
@@ -109,7 +114,7 @@ class KitCity:
         self.tiles = len(near), len(far)
         log(f"{len(near)} near tiles and {len(far)} far tiles loaded in {time.perf_counter() - t0:.1f} s")
         UsdGeom.Xform.Define(stage, "/Spatialos")
-        self.look(night)
+        self.look()
 
     def _tiles(self, root: str, tile_m: float, size, margin: float) -> list:
         """Child prims of `root` whose square is within `margin` of the grid, nearest first."""
@@ -134,7 +139,7 @@ class KitCity:
             _, loading, total = self.ctx.get_stage_loading_status()
             n = 0 if loading or total else n + 1
 
-    def look(self, night: bool = False) -> None:
+    def look(self) -> None:
         """Sky, sun and render settings (renderer/load_scene.py; the usd-core dome is ignored by Kit's renderer)."""
         import omni.kit.commands
         from pxr import Gf, Sdf, UsdLux
@@ -155,6 +160,12 @@ class KitCity:
             sun.GetExposureAttr().Set(float(look["sun_exposure"]))
             sun.GetAngleAttr().Set(1.2)
             sun.GetColorAttr().Set(Gf.Vec3f(*look["sun_color"]))
+        if self.cfg["isaac"]["night"]:
+            n = float(self.cfg["isaac"]["windows"])
+            with Sdf.ChangeBlock():
+                for prim in stage.Traverse():
+                    if prim.GetName() == "Emissive":             # export/night_windows.py: one per facade material
+                        prim.GetAttribute("inputs:scale").Set(Gf.Vec4f(n, n, n, 1.0))
         for key, value in look["settings"].items():
             self.settings.set(key, value)
 

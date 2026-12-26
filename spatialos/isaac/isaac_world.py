@@ -5,7 +5,8 @@ per kernel tick the positions go to one point instancer and Isaac Sim is stepped
 are the sensors read. The runner asks for the radar once per tick, after the last substep (spec 10), so that call is the
 lockstep point; Isaac Sim never advances on its own.
 
-Radar: the stub radar of stage 0 (`isaac.radar: stub`). docs/spatialos/nyc.md says what the RTX radar test showed.
+Radar (`isaac.radar`): `stub` is the radar of stage 0. With `rtx` the first towers carry RTX radars (rtx_radar.py) in
+its place; the stub radar still runs for the other towers, so its random stream does not depend on the choice.
 """
 from __future__ import annotations
 
@@ -28,15 +29,26 @@ class IsaacWorld(StubWorld):
         self.instancer = Instancer(city, DRONES, DRONE_RGB, drone_mesh(), emissive=float(cfg["isaac"]["drone_emissive"]))
         self.pushes = 0
         super().__init__(cfg, grid, static)
+        self.rtx = None
+        if cfg["isaac"]["radar"] == "rtx":
+            from spatialos.isaac.rtx_radar import RtxRadars
 
-    def push(self) -> None:
-        """The current true positions into the scene."""
+            self.rtx = RtxRadars(city, cfg, grid, static, self.towers()[:int(cfg["isaac"]["rtx_radar"]["towers"])])
+
+    def push(self, ago_s: float = 0.0) -> None:
+        """The true positions into the scene: now, or `ago_s` earlier along the present velocities."""
         ids, pos, vel = self.true_states()
+        if ago_s:
+            pos = pos - vel * ago_s
         color = np.full(len(ids), self._default_color) if self.colors is None else self.colors(ids)
         self.instancer.set(pos, np.arctan2(vel[:, 1], vel[:, 0]), color, self._scale)
         self.pushes += 1
 
     def radar_detections(self):
-        self.push()
-        self.city.frames(self._frames)
-        return super().radar_detections()
+        stub = super().radar_detections()
+        if self.rtx is None:
+            self.push()
+            self.city.frames(self._frames)
+            return stub
+        others = ~np.isin(stub[2], self.rtx.ids)
+        return tuple(np.concatenate([a[others], b]) for a, b in zip(stub, self.rtx.sweep(self.push)))

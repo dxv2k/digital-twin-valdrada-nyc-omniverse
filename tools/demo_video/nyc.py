@@ -1,7 +1,7 @@
 """The demo video in our NYC city. The city and the drones are rendered by Isaac Sim (RTX); claims, trails, rings and
 text are drawn over that picture with its own depth, so that a building in front hides them.
 
-    uv run python -m tools.demo_video.nyc plan                                   # cameras and drones of every frame
+    uv run --with moderngl==5.12.0 python -m tools.demo_video.nyc plan                                   # cameras and drones of every frame
     tools/isaac.sh -m tools.demo_video.kit_frames out/nyc-demo/plan.npz ...       # Isaac Sim: picture and depth per frame
     uv run --with moderngl==5.12.0 python -m tools.demo_video.nyc video [--still 20 84]
 
@@ -115,7 +115,9 @@ def read_picture(folder: Path, width: int, height: int, shot: int) -> tuple[np.n
 class NycFilm(Film):
     scenario = "nyc_small_high"
     headline, tagline = "Spatial OS in New York", "drones share Midtown airspace through claims"
+    play_from = 690.0                             # most collisions happen in the pad columns; the first 90 s have few
     fault_run = "nyc_small_high_D_lost_link_1"
+    fault_window = (936.0, 988.0)
 
     def __init__(self, traces: Path, runs: Path, pictures: Path | None) -> None:
         self.pictures = pictures                      # None: plan only
@@ -161,7 +163,7 @@ class NycFilm(Film):
 
     # ---- numbers
     def read_numbers(self, runs: Path) -> dict:
-        return nyc_numbers(runs, self.scenario)
+        return run_numbers(runs, self.scenario) | (report_numbers() if self.pictures else {})
 
     def end_cells(self) -> tuple:
         n = self.n
@@ -178,8 +180,19 @@ class NycFilm(Film):
 SCALES = ("nyc_small_high", "nyc_s1k_high", "nyc_s10k_high")
 
 
-def nyc_numbers(runs: Path, scenario: str) -> dict:
-    """Every number of the totals and the end card with the place it was read from."""
+def run_numbers(runs: Path, scenario: str) -> dict:
+    """The totals of the two runs with the place they were read from."""
+    out = {}
+    for c in "BD":
+        name = f"{scenario}_{c}_1"
+        m = json.loads((runs / name / "metrics.json").read_text())["metrics"]
+        for key in ("intrusions", "collisions", "flights_completed", "flights_rejected"):
+            out[f"{name}_{key}"] = {"value": m[key], "source": f"runs/nyc/{name}/metrics.json, {key} = {m[key]}"}
+    return out
+
+
+def report_numbers() -> dict:
+    """The numbers of the end card with the place they were read from."""
     report = REPO / "docs/spatialos/reports/nyc-runs.md"
     rows = {(r["Condition"], r["Scenario"]): r for r in report_table(report, "Results")}
     number = lambda text: float(text.replace(",", "").rstrip(" %"))
@@ -202,16 +215,11 @@ def nyc_numbers(runs: Path, scenario: str) -> dict:
     add("no_route_pct", number(share), f"nyc.md, Flights by how they ended, nyc_s1k D, No route = {share}")
     fps = {r["Drones"]: r for r in report_table(REPO / "docs/spatialos/reports/nyc.md", "Frame rate")}["10,000"]["Frames per second"]
     add("fps_10000", number(fps), f"nyc.md, Frame rate, 10,000 drones = {fps}")
-    for c in "BD":
-        name = f"{scenario}_{c}_1"
-        m = json.loads((runs / name / "metrics.json").read_text())["metrics"]
-        for key in ("intrusions", "collisions", "flights_completed", "flights_rejected"):
-            add(f"{name}_{key}", m[key], f"runs/nyc/{name}/metrics.json, {key} = {m[key]}")
     return out
 
 
 def write_plan(film: NycFilm, out: Path) -> None:
-    n = round(film.duration * FPS)
+    n = round((film.duration - film.scenes[-1][1]) * FPS)            # the end card shows no city
     for i in range(n):
         film.frame(i / FPS)
         if i % 300 == 0:
