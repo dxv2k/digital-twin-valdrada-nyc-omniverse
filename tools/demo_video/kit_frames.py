@@ -79,10 +79,16 @@ def render_kind(city, plan: dict, kind: str, folder: Path, every: int, at, log) 
     chosen = range(0, len(ids), every) if at is None else [k for k in range(len(ids)) if ids[k] in at]
     todo = [k for k in chosen if not (folder / f"{ids[k]:05d}.raw").exists()]
     begin = time.perf_counter()
+    eye = np.full(3, np.inf)
     for done, k in enumerate(todo):
         d = rows[off[k]:off[k + 1]]
         city.set_camera(plan[f"{kind}_eye"][k], plan[f"{kind}_target"][k], float(plan["fov"]))
+        cut = not np.linalg.norm(plan[f"{kind}_eye"][k] - eye) < 50.0
+        eye = plan[f"{kind}_eye"][k]
         drones.set(d[:, :3], d[:, 3], d[:, 5].astype(np.int32), d[:, 4])
+        if cut:                     # a new view: let its textures arrive and the lighting settle
+            for _ in range(4):
+                city.capture(8)
         rgb, depth = city.capture()
         save(folder / f"{ids[k]:05d}.raw", rgb, depth, float(plan["depth_unit"]))
         if done % 100 == 0:

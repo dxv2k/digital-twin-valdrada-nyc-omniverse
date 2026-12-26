@@ -1,7 +1,7 @@
-"""Tables of docs/spatialos/reports/nyc.md that `spatialos.report` does not make: cruise layers actually flown, why
-flights were given up and why claim requests were refused, from the run directories.
+"""docs/spatialos/reports/nyc.md: the NYC runs beside the synthetic ones, the layers flown, why flights were given up and
+claim requests refused, and the Isaac Sim measurements (M5). The full tables of every run come from `spatialos.report`.
 
-    uv run python -m tools.nyc_report runs/nyc [runs/main ...]
+    uv run python -m tools.nyc_report runs/nyc runs/main --m5 runs/m5 > docs/spatialos/reports/nyc.md
 """
 from __future__ import annotations
 
@@ -14,6 +14,8 @@ import numpy as np
 
 from spatialos.config import grid_of, load_config, rng_stream
 from spatialos.kernel.errno import errname
+from spatialos.lib.route import RoutePlanner
+from spatialos.scenario import generate_trips
 from spatialos.world.city import load_or_generate_city, place_pads
 
 ORDER = ("s_small", "nyc_small", "nyc_small_high", "s1k", "nyc_s1k", "nyc_s1k_high", "s10k", "nyc_s10k", "nyc_s10k_high")
@@ -119,14 +121,82 @@ def city_table(groups) -> list[str]:
     return out
 
 
+def height_table(scenario: str, bases=(4, 10, 16, 20, 24, 28, 32, 36, 40), trips: int = 600) -> list[str]:
+    """Share of random trips without a free straight line when the four cruise layers start at another height: the
+    choice of the high-layer variants. `scenario`: one of them (its file reaches over the highest building)."""
+    out = ["| Lowest to highest cruise layer (m) | Trips without a route |", "|---|---:|"]
+    for base in bases:
+        layers = [base, base + 2, base + 4, base + 6]
+        cfg = load_config(scenario, {"grid": {"cruise_layers": layers, "free_layers": [iz + 1 for iz in layers]}})
+        grid = grid_of(cfg)
+        static = load_or_generate_city(cfg, grid, rng_stream(1, "city"))
+        pads = place_pads(cfg, grid, static, rng_stream(1, "pads"))
+        planner = RoutePlanner(grid, static, cfg["lib"])
+        flights = generate_trips(cfg, pads, planner.unimpeded_time, rng_stream(1, "trips"))[:trips]
+        blocked = sum(planner.plan(f.origin, f.dest, 10) is None for f in flights)
+        out.append(f"| {grid.layer_center_z(layers[0]):.0f} to {grid.layer_center_z(layers[-1]):.0f} | {share(blocked, len(flights))} |")
+    return out
+
+
+SUMMARY = (("Intrusions", "intrusions"), ("/1,000 fh", "intrusions_per_1000fh"), ("Pair collisions", "collisions_pair"),
+           ("In buildings", "collisions_static"), ("Mean airborne", "mean_airborne"), ("Flights spawned", "flights_spawned"),
+           ("Completed", "flights_completed"), ("Given up", "flights_rejected"), ("Ground delay (s)", "ground_delay_mean_s"))
+
+
+def number(v) -> str:
+    return "–" if v is None else f"{v:,.0f}" if abs(v) >= 100 or v == int(v) else f"{v:,.1f}"
+
+
+def summary_table(groups) -> list[str]:
+    out = ["| Scenario | Condition | " + " | ".join(t for t, _ in SUMMARY) + " |", "|---|---|" + "---:|" * len(SUMMARY)]
+    for (scenario, condition), runs in groups.items():
+        values = [[metrics(r)[key] for r in runs] for _, key in SUMMARY]
+        out.append(f"| {scenario} | {condition} | " + " | ".join(
+            number(None if None in v else sum(v) / len(v)) for v in values) + " |")
+    return out
+
+
+# ---- M5
+def match_table(stub: Path, isaac: Path) -> list[str]:
+    """`nyc_small_high_E_<seed>` run with StubWorld and with IsaacWorld."""
+    pairs = [(stub / p.name, p) for p in sorted(isaac.glob("nyc_small_high_E_[0-9]"))]
+    keys = ("flights_spawned", "flights_completed", "flights_rejected", "intrusions", "collisions", "delay_mean_s", "delay_p95_s",
+            "ground_delay_mean_s", "claims_decided", "claims_rejected", "holds", "mean_airborne", "peak_intervals")
+    out = ["| Metric | " + " | ".join(f"Seed {a.name[-1]}: StubWorld | IsaacWorld" for a, _ in pairs) + " |",
+           "|---|" + "---:|" * 2 * len(pairs)]
+    for key in keys:
+        out.append(f"| {key} | " + " | ".join(f"{metrics(a)[key]:,.10g} | {metrics(b)[key]:,.10g}" for a, b in pairs) + " |")
+    same = [metrics(a) == metrics(b) for a, b in pairs]
+    events = [(a / "events.jsonl").read_bytes() == (b / "events.jsonl").read_bytes() for a, b in pairs]
+    out.append("| every metric equal | " + " | ".join(f"| {'yes' if x else 'NO'}" for x in same) + " |")
+    out.append("| `events.jsonl` equal, byte for byte | " + " | ".join(f"| {'yes' if x else 'NO'}" for x in events) + " |")
+    return out
+
+
+def bench_table(path: Path) -> list[str]:
+    out = ["| Drones | Frames per second | Frame, median (ms) | Frame, 95 % (ms) | Write of all positions (ms) | Pictures read back per second |",
+           "|---:|---:|---:|---:|---:|---:|"]
+    for r in json.loads(path.read_text()):
+        out.append(f"| {r['instances']:,} | {r['fps']:.1f} | {r['frame_ms_median']:.1f} | {r['frame_ms_p95']:.1f} | "
+                   f"{r['write_ms_median']:.1f} | {r['pictures_per_s']:.1f} |")
+    return out
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("runs", nargs="+", type=Path)
+    p.add_argument("runs", nargs="+", type=Path, help="the first one holds the NYC runs")
+    p.add_argument("--m5", type=Path, default=Path("runs/m5"))
     args = p.parse_args()
-    b_and_d, d = runs_of(args.runs, "BDE"), runs_of(args.runs, "DE")
-    for title, rows in (("City", city_table(d)), ("Cruise layer flown", layer_table(b_and_d)),
-                        ("Flights by how they ended", given_up_table(b_and_d)), ("Refused requests by cause", refusal_table(d))):
-        print(f"## {title}\n", *rows, "", sep="\n")
+    b_and_d, d = runs_of(args.runs, "BD"), runs_of(args.runs, "D")
+    text = (Path(__file__).with_name("nyc_report.md")).read_text()
+    tables = {
+        "city": city_table(d), "heights": height_table("nyc_s1k_high"), "summary": summary_table(runs_of(args.runs, "ABCDE")),
+        "layers": layer_table(b_and_d), "ends": given_up_table(b_and_d), "refusals": refusal_table(d),
+        "match": match_table(args.runs[0], args.m5), "fps": bench_table(args.m5 / "bench/bench.json"),
+    }
+    for name, rows in tables.items():
+        text = text.replace("{{" + name + "}}", "\n".join(rows))
+    print(text, end="")
     return 0
 
 

@@ -18,8 +18,9 @@ import numpy as np
 from spatialos.config import grid_of, load_config, rng_stream
 
 
-def bench(cfg, city, counts: list[int], frames: int, warmup: int) -> list[dict]:
-    """Every frame moves every instance and renders one picture of the city. Wall time of the write and of the frame."""
+def bench(cfg, city, counts: list[int], frames: int, warmup: int = 60, pictures: int = 60) -> list[dict]:
+    """Every frame moves every instance and renders one 1920 x 1080 picture of the city: wall time of the write and of
+    the frame, then the rate of pictures that are also read back."""
     from spatialos.isaac.bridge import DRONES, Instancer, drone_mesh
     from spatialos.isaac.overlay import DRONE_RGB
 
@@ -27,7 +28,7 @@ def bench(cfg, city, counts: list[int], frames: int, warmup: int) -> list[dict]:
     size = np.array(grid.size_m)
     low = grid.cruise_layers[0] * grid.sz
     drones = Instancer(city, DRONES, DRONE_RGB, drone_mesh(), emissive=float(cfg["isaac"]["drone_emissive"]))
-    city.attach()                                    # a 1920 x 1080 picture is rendered in every frame
+    city.capture()
     rng = rng_stream(int(cfg["seed"]), "bench")
     rows = []
     for n in [0, *counts]:
@@ -35,20 +36,27 @@ def bench(cfg, city, counts: list[int], frames: int, warmup: int) -> list[dict]:
         angle = rng.random(n) * 2 * np.pi
         step = np.column_stack([np.cos(angle), np.sin(angle), np.zeros(n)]) * 15.0 / 30.0
         color = np.zeros(n, dtype=np.int32)
+        def move() -> None:
+            pos[:, :2] = (pos[:, :2] + step[:, :2]) % size[:2]
+            drones.set(pos, angle, color, 1.0)
+
         write, total = [], []
         for i in range(warmup + frames):
-            pos[:, :2] = (pos[:, :2] + step[:, :2]) % size[:2]
             t0 = time.perf_counter()
-            drones.set(pos, angle, color, 1.0)
+            move()
             t1 = time.perf_counter()
             city.frames(1)
-            t2 = time.perf_counter()
             if i >= warmup:
                 write.append(1e3 * (t1 - t0))
-                total.append(1e3 * (t2 - t0))
+                total.append(1e3 * (time.perf_counter() - t0))
+        t0 = time.perf_counter()
+        for _ in range(pictures):
+            move()
+            city.capture(0)
+        read = time.perf_counter() - t0
         rows.append({"instances": n, "frames": frames, "fps": round(1e3 * frames / sum(total), 2),
                      "frame_ms_median": round(float(np.median(total)), 2), "frame_ms_p95": round(float(np.percentile(total, 95)), 2),
-                     "write_ms_median": round(float(np.median(write)), 2)})
+                     "write_ms_median": round(float(np.median(write)), 2), "pictures_per_s": round(pictures / read, 2)})
         print(json.dumps(rows[-1]), flush=True)
     return rows
 
@@ -87,7 +95,7 @@ def main(argv=None) -> int:
     target = args.target or (0.5 * sx, 0.45 * sy, 0.45 * sz)
     city.set_camera(eye, target, args.fov)
     if args.bench:
-        rows = bench(cfg, city, args.bench, args.frames, warmup=60)
+        rows = bench(cfg, city, args.bench, args.frames)
         args.out.mkdir(parents=True, exist_ok=True)
         (args.out / "bench.json").write_text(json.dumps(rows, indent=1) + "\n")
         city.close()
@@ -105,6 +113,8 @@ def main(argv=None) -> int:
         for _ in range(ticks):
             sim.step_tick()
             now = sim.kernel.now
+            if now % 300 == 0 or now in (1, 10, 50):
+                log(f"seed {seed}: tick {now}, {time.perf_counter() - t0:.0f} s")
             if args.pictures and args.pictures[0] <= now <= args.pictures[1]:
                 from PIL import Image
 
@@ -118,6 +128,16 @@ def main(argv=None) -> int:
                 Image.fromarray(city.capture()[0]).save(out / "pictures" / f"{now:05d}.png")
         result = sim.finish()
         m = result["metrics"]
+        if run_cfg["isaac"]["radar"] == "stub_los":
+            n, seen = np.array(sim.world.radar_log).sum(axis=0).tolist()
+            log(f"line of sight: {seen} of {n} stub detections kept")
+            (out / "radar.json").write_text(json.dumps({"detections": n, "in_sight": seen}) + "\n")
+        elif sim.world.radar_log:
+            n, seen, false, stub_seen, stub_false = np.array(sim.world.radar_log).sum(axis=0).tolist()
+            radar = {"ticks": ticks, "drone_ticks": n, "rtx_seen": seen / n, "rtx_false_per_tick": false / ticks,
+                     "stub_seen": stub_seen / n, "stub_false_per_tick": stub_false / ticks}
+            (out / "radar.json").write_text(json.dumps(radar, indent=1) + "\n")
+            log("radar", json.dumps(radar))
         log(f"seed {seed}: {ticks} ticks in {time.perf_counter() - t0:.0f} s, {sim.world.pushes} pushes; "
             f"completed {m['flights_completed']} given up {m['flights_rejected']} intrusions {m['intrusions']} collisions {m['collisions']}")
     city.close()

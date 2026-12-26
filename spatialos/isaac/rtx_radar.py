@@ -24,7 +24,7 @@ APP_SETTINGS = {"/renderer/raytracingMotion/enabled": True,
                 "/renderer/raytracingMotion/enabledForHydraEngines": "'0,1,2,3,4'"}
 
 
-def write_profile(radar_cfg) -> None:
+def write_profile(radar_cfg, name: str) -> None:
     """The tower profile beside the shipped ones: the plugin reads no other folder."""
     import omni.kit.app
 
@@ -32,11 +32,12 @@ def write_profile(radar_cfg) -> None:
     ext = next(e for e in manager.get_extensions() if e["id"].startswith("omni.sensors.nv.common"))
     folder = Path(ext["path"]) / "data/radar/wpm_dmat_approx"
     profile = json.loads((folder / "Example.json").read_text())
-    profile["name"] = PROFILE
+    profile["name"] = name
     scan = dict(profile["profile"]["ScanCfgs"][0])
-    scan.update({k: v for k, v in radar_cfg["profile"].items()})
+    scan.update(radar_cfg["profile"])
+    profile["profile"]["TraceTreeDepth"] = int(radar_cfg["bounces"])
     profile["profile"]["ScanCfgs"] = [scan]
-    (folder / f"{PROFILE}.json").write_text(json.dumps(profile, indent=1))
+    (folder / f"{name}.json").write_text(json.dumps(profile, indent=1))
 
 
 def detections(points: np.ndarray, radial: np.ndarray, static: np.ndarray, grid, clear_m: float, cell_m: float,
@@ -77,7 +78,10 @@ class RtxRadars:
         self.frames, self.cell = int(r["frames"]), float(r["cluster_m"])
         self.clear, self.ground = float(r["clutter_m"]), float(cfg["separation"]["ground_exclusion_m"])
         self.ids = np.array([t[0] for t in towers])
-        write_profile(r)
+        profile = r.get("name", PROFILE)
+        write_profile(r, profile)
+        self.on_returns = None                            # called with every frame's raw returns (grid metres) when set
+        self._prims = []
         self.units = []                                   # (tower id, position, rotation radar -> grid, annotator)
         sectors = int(r["sectors"])
         for tower_id, at, _ in towers:
@@ -86,14 +90,20 @@ class RtxRadars:
                 axes = np.array([(math.cos(yaw), math.sin(yaw), 0.0), (-math.sin(yaw), math.cos(yaw), 0.0), (0.0, 0.0, 1.0)])
                 m = Gf.Matrix3d(*city.frame.vector(axes).reshape(-1).tolist())        # rows: the radar's x, y, z
                 _, sensor = omni.kit.commands.execute(
-                    "IsaacSensorCreateRtxRadar", path=f"/Spatialos/Radar_{tower_id}_{k}", parent=None, config=PROFILE,
+                    "IsaacSensorCreateRtxRadar", path=f"/Spatialos/Radar_{tower_id}_{k}", parent=None, config=profile,
                     translation=Gf.Vec3d(*city.frame.point(at).tolist()), orientation=m.ExtractRotation().GetQuat())
                 product = rep.create.render_product(sensor.GetPath().pathString, resolution=[1, 1])
                 cloud = rep.AnnotatorRegistry.get_annotator(ANNOTATOR)
                 cloud.attach([product.path])
                 self.units.append((tower_id, np.asarray(at, float), axes, cloud))
+                self._prims.append((sensor.GetPath(), product))
         self.timeline = omni.timeline.get_timeline_interface()
-        self.dt = 1.0 / float(self.timeline.get_time_codes_per_seconds())
+        self.timeline.play()                              # seconds Kit advances per frame, as the radar sees it
+        city.frames(2)
+        t0 = self.timeline.get_current_time()
+        city.frames(1)
+        self.dt = float(self.timeline.get_current_time() - t0)
+        self.timeline.pause()
 
     def sweep(self, show) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """show(seconds before now) places the drones. Detections as World.radar_detections."""
@@ -102,9 +112,11 @@ class RtxRadars:
         for i in range(self.frames):
             show((self.frames - 1 - i) * self.dt)
             self.city.app.update()
-            for k, (_, _, _, cloud) in enumerate(self.units):
+            for k, (_, at, axes, cloud) in enumerate(self.units):
                 data = cloud.get_data()
                 p = np.asarray(data["data"], float).reshape(-1, 3)
+                if self.on_returns:
+                    self.on_returns(p @ axes + at)
                 if len(p):
                     clouds[k].append(np.column_stack([p, np.asarray(data["info"]["radialVelocity"], float).reshape(-1)[:len(p)]]))
         self.timeline.pause()
@@ -120,3 +132,10 @@ class RtxRadars:
         if not out:
             return np.empty((0, 3)), np.empty(0), np.empty(0, dtype=np.int64)
         return tuple(np.concatenate(c) for c in zip(*out))
+
+    def close(self) -> None:
+        for (_, _, _, cloud), (path, product) in zip(self.units, self._prims):
+            cloud.detach()
+            product.destroy()
+            self.city.stage.RemovePrim(path)
+        self.units = []

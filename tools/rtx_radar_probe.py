@@ -1,7 +1,7 @@
-"""Does the RTX radar of Isaac Sim 4.5 see our drones? One radar on a tower, a row of drones flying across its axis at
-known distances, everything else empty. Prints the returns near each drone. docs/spatialos/nyc.md has the result.
+"""Does an RTX radar of Isaac Sim 4.5 see our drones over the city? One radar 235 m over Central Park looks east at a
+fan of drones at known distances; prints what each profile returns. docs/spatialos/nyc.md has the result.
 
-    ISAAC_ARGS= tools/isaac.sh -m tools.rtx_radar_probe
+    tools/isaac.sh -m tools.rtx_radar_probe
 """
 from __future__ import annotations
 
@@ -9,46 +9,58 @@ import json
 
 import numpy as np
 
-SETTINGS = {"/renderer/raytracingMotion/enabled": True,            # motion BVH: the radar needs it for Doppler
-            "/renderer/raytracingMotion/enableHydraEngineMasking": True,
-            "/renderer/raytracingMotion/enabledForHydraEngines": "'0,1,2,3,4'"}
+from spatialos.config import load_config
+
+AT = np.array([420.0, 985.0, 235.0])
+DISTANCE = np.array([30.0, 60.0, 90.0, 130.0, 180.0, 240.0, 320.0, 420.0])
+ANGLE = np.radians([-7.0, 5.0, -4.0, 3.0, -2.0, 6.0, -6.0, 1.0])       # apart, so that none hides another
+SPEED = 15.0
+# changes to the first scan of the shipped profile "Example"
+VARIANTS = {
+    "shipped": {},
+    "range 500 m": {"MaxRangeM": 500, "RangeResM": 2.0},
+    "range 500 m, 90 x 120 degrees": {"MaxRangeM": 500, "RangeResM": 2.0, "MaxAzAngDeg": 45, "MaxElAngDeg": 60, "RaysPerDeg": 4.0},
+    "the same, full elevation": {"MaxRangeM": 500, "RangeResM": 2.0, "MaxAzAngDeg": 45, "MaxElAngDeg": 60, "RaysPerDeg": 4.0,
+                                 "ElevMode": "FULL_EL", "BoreElResDeg": 5.0, "BoreAzResDeg": 5.0},
+    "90 x 40 degrees, no RCS or CFAR floor": {"MaxRangeM": 500, "RangeResM": 2.0, "MaxAzAngDeg": 45, "MaxElAngDeg": 20,
+                                              "RaysPerDeg": 10.0, "CfarMinVal": 0.0, "RcsTuningCoefficients": [-60, 100.0, 0]},
+}
 
 
-def probe(app, stage, frame, instancer, config: str, distances, scale: float, frames: int = 40) -> dict:
-    """Radar at the frame's origin + 100 m looking east (+x)."""
-    import omni.kit.commands
-    import omni.replicator.core as rep
-    import omni.timeline
-    from pxr import Gf
+def main() -> int:
+    from spatialos.isaac import rtx_radar
+    from spatialos.isaac.bridge import DRONES, Instancer, KitCity, drone_mesh, log
+    from spatialos.isaac.overlay import DRONE_RGB
+    from spatialos.world.city import load_or_generate_city
 
-    at = np.array([0.0, 0.0, 100.0])
-    p = frame.point(at)
-    _, sensor = omni.kit.commands.execute("IsaacSensorCreateRtxRadar", path="/ProbeRadar", parent=None, config=config,
-                                          translation=Gf.Vec3d(*map(float, p)), orientation=Gf.Quatd(1, 0, 0, 0))
-    product = rep.create.render_product(sensor.GetPath().pathString, resolution=[1, 1])
-    cloud = rep.AnnotatorRegistry.get_annotator("RtxSensorCpuIsaacComputeRTXRadarPointCloud")
-    cloud.attach([product.path])
-    timeline = omni.timeline.get_timeline_interface()
-    timeline.play()
-    d = np.asarray(distances, float)
-    seen = np.zeros(len(d), int)
-    returns, sample = [], None
-    for i in range(frames):
-        pos = np.column_stack([d + 10.0 * i / 60.0, np.linspace(-0.05, 0.05, len(d)) * d, np.full(len(d), 100.0)])
-        instancer.set(pos, np.zeros(len(d)), np.zeros(len(d), int), scale)
-        app.update()
-        data = cloud.get_data()
-        info = data["info"]
-        r = np.asarray(info["radialDistance"], float).reshape(-1)
-        returns.append(len(r))
-        if len(r):
-            sample = {k: np.asarray(info[k], float).reshape(-1)[:5].round(3).tolist() for k in ("radialDistance", "azimuth", "elevation", "radialVelocity", "rcs")}
-            true = np.linalg.norm(pos - at, axis=1)
-            seen += (np.abs(r[None] - true[:, None]) < 5.0).any(axis=1)
-    timeline.stop()
-    cloud.detach()
-    product.destroy()
-    stage.RemovePrim(sensor.GetPath())
-    return {"config": config, "drone_scale": scale, "frames": frames, "returns_per_frame_max": max(returns),
-            "frames_with_returns": sum(n > 0 for n in returns), "distance_m": d.tolist(),
-            "frames_seen": seen.tolist(), "sample": sample}
+    base = load_config("nyc_small_high")
+    city = KitCity(base, settings=rtx_radar.APP_SETTINGS)
+    city.open()
+    from spatialos.config import grid_of
+
+    grid = grid_of(base)
+    static = load_or_generate_city(base, grid, None)
+    drones = Instancer(city, DRONES, DRONE_RGB, drone_mesh(), emissive=0.0)
+    pos = AT + np.column_stack([DISTANCE * np.cos(ANGLE), DISTANCE * np.sin(ANGLE), np.zeros(len(DISTANCE))])
+    n = len(pos)
+    for name, profile in VARIANTS.items():
+        cfg = load_config("nyc_small_high", {"isaac": {"rtx_radar": {"towers": 1, "sectors": 1, "frames": 30}}})
+        cfg["isaac"]["rtx_radar"]["profile"] = profile
+        cfg["isaac"]["rtx_radar"]["name"] = "Probe" + str(list(VARIANTS).index(name))
+        radars = rtx_radar.RtxRadars(city, cfg, grid, static, [(0, tuple(AT), 500.0)])
+        raw = []
+        radars.on_returns = lambda points: raw.append(points)
+        show = lambda ago: drones.set(pos - np.array([0.0, SPEED, 0.0]) * ago, np.zeros(n), np.zeros(n, int), 1.0)
+        found, _, _ = radars.sweep(show)
+        counts = [len(p) for p in raw]
+        points = np.concatenate(raw) if raw else np.empty((0, 3))
+        near = [int((np.linalg.norm(points - p, axis=1) < 15.0).sum()) for p in pos] if len(points) else [0] * n
+        log(json.dumps({"profile": name, "returns_per_frame": round(float(np.mean(counts or [0])), 1), "after_clutter": len(found),
+                        "returns_within_15_m_of_drone": dict(zip(DISTANCE.astype(int).tolist(), near))}))
+        radars.close()
+    city.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

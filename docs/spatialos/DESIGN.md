@@ -179,6 +179,16 @@ class RoutePlanner:
 | W6 | `city.py`: `generate_city(cfg, grid, rng) -> static bool [NX, NY, NZ]` (random boxes, heights `height_min_m..height_max_m`, footprint sides `box_min_m..box_max_m`, added until `coverage` of ground voxels is under a building; a voxel is static if a building occupies any part of it); `place_pads(cfg, grid, static, rng) -> (P, 3) float` pad positions at **voxel centres** of free ground voxels (`z = 0`), pairwise ≥ `pad_min_sep_m` apart, raises if it cannot place `n_pads`; `load_or_generate_city(cfg, grid, rng)` honours `city.static_occupancy`. `static_occupancy.npz` round trip via `spatialos.grid.save/load_static_occupancy`. |
 | W7 | `faults.py`: `FaultInjector(cfg, world, rng)`, stepped once per tick by the runner **before** actors: `step(now, airborne_fids) -> None`; `link_lost(fid) -> bool` (the runner skips stepping that actor); `force_lost_link(fid)`, `force_drift(fid)` for tests; `events` = list of `(tick, kind, fid)`. Lost link: the drone keeps its last setpoint for `coast_s`, then brakes and hovers: the vehicle's own position loop (gain `actor.track_gain`) keeps it at the point where it stopped, or the wind would carry it hundreds of metres over a run; with `autoland_after_s` set it then descends there at column speed and is removed at the ground. Drift: `set_bias` with a random horizontal direction, `bias_mps`, for `duration_s`. Rates are per airborne flight-hour, Bernoulli per drone per tick. A drone gets at most one fault of each kind. |
 
+### 6.1 NYC and Isaac Sim (`spatialos.isaac`, spec M5)
+
+| # | Rule |
+|---|---|
+| I1 | `static_occupancy.npz` made from USD has the spec's keys (`origin` = grid corner in ENU metres of the stage) and `top_m`, `land`, `pad_ok`. When the city file has `pad_ok`, `place_pads` uses only those cells. |
+| I2 | `Sim(cfg, out_dir, make_world=StubWorld)`: `make_world(cfg, grid, static)` is the only thing that differs between a run with StubWorld and one with IsaacWorld. |
+| I3 | `IsaacWorld(StubWorld)`: same motion, wind, own state and random streams. `radar_detections()`, which the runner calls once per tick after the last substep, is the lockstep point: push positions, step Kit `isaac.frames_per_tick` frames, read the sensors. |
+| I4 | Kit modules are imported inside functions. Everything that does not draw (voxeliser, overlay selection, radar clustering, frames) runs and is tested without Isaac Sim. |
+| I5 | `isaac.radar: rtx`: towers `0 … isaac.rtx_radar.towers − 1` carry RTX radars; their stub detections are dropped. Returns at the known map are dropped, the rest is clustered on a 5 m grid. |
+
 ## 7. Actors (`spatialos.actors`) and runner (`spatialos.run`)
 
 ```python

@@ -9,7 +9,7 @@ from pxr import Usd, UsdGeom  # noqa: E402
 from spatialos.config import load_config  # noqa: E402
 from spatialos.grid import Grid  # noqa: E402
 from spatialos.isaac.bridge import DRONES, Frame  # noqa: E402
-from spatialos.isaac.isaac_world import IsaacWorld  # noqa: E402
+from spatialos.isaac.isaac_world import IsaacWorld, in_sight  # noqa: E402
 from spatialos.isaac.rtx_radar import detections  # noqa: E402
 from spatialos.isaac.overlay import CLOSED, VALID_LATER, VALID_NOW, claimed_voxels  # noqa: E402
 from spatialos.kernel.calls import ActorState  # noqa: E402
@@ -100,3 +100,16 @@ def test_radar_returns_of_the_city_are_dropped_and_the_rest_is_clustered():
     assert np.allclose(pos[order], [drone_a, drone_b])
     assert radial[order].tolist() == [5.0, -3.0]
     assert [len(a) for a in detections(np.empty((0, 3)), np.empty(0), static, grid, 3.0, 5.0, 2.0)] == [0, 0]
+
+
+def test_a_building_between_tower_and_drone_hides_the_drone():
+    grid = Grid(20, 5, 12, 20.0, 20.0, 10.0)
+    static = np.zeros(grid.shape, dtype=bool)
+    static[10, :, :6] = True                                                 # a wall 60 m high at x 200 to 220
+    static[1, 2, :2] = True                                                  # the building the tower stands on
+    tower = (30.0, 50.0, 15.0)
+    targets = np.array([(190.0, 50.0, 15.0),                                 # before the wall
+                        (390.0, 50.0, 15.0),                                 # behind it
+                        (390.0, 50.0, 115.0),                                # high enough to be seen over it
+                        (210.0, 50.0, 55.0)])                                # noise put it into the wall itself
+    assert in_sight(np.tile(tower, (4, 1)), targets, static, grid, 5.0).tolist() == [True, False, True, True]

@@ -166,9 +166,9 @@ class NycFilm(Film):
         n = self.n
         share = " / ".join(f"{n[k + '_given_up_pct']:.0f}" for k in SCALES)
         return (
-            ("Intrusions, 4 × 4 km", [(f"{n['B_intrusions']:,.0f}", RED), ("→", DIM), (f"{n['D_intrusions']:,.0f}", CYAN)],
+            ("Intrusions, 4 × 4 km, over the roofs", [(f"{n['B_intrusions']:,.0f}", RED), ("→", DIM), (f"{n['D_intrusions']:,.0f}", CYAN)],
              f"without → with claims · airborne {n['B_airborne']:,.0f} → {n['D_airborne']:,.0f}"),
-            ("Flights given up with claims", [(f"{share} %", AMBER)], "1 km / 4 km / 10 km"),
+            ("Flights given up with claims", [(f"{share} %", AMBER)], "1 km / 4 km / 10 km, over the roofs"),
             ("Spec layers, 45 to 105 m", [(f"{n['no_route_pct']:.0f} %", AMBER)], "flights with no route between buildings, 4 × 4 km"),
             ("Isaac Sim, 10,000 drones", [(f"{n['fps_10000']:.0f} fps", WHITE)], "1920 × 1080, RTX 3090"),
         )
