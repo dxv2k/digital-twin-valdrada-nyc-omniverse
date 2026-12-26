@@ -33,9 +33,26 @@ def test_a_fault_sweep_gives_the_report_one_row_per_fault_kind(tmp_path, capsys)
         assert int(row["Intrusions"]) == run["metrics"]["intrusions"]
         assert int(row["Hold cascades"]) == run["metrics"]["hold_cascades"]
     lost, autoland, drift, _ = rows
-    # as in the spec the drone hovers for ever, so its space is never cleared; the landing shows how long it takes
-    assert int(lost["Contingent"]) > 0 and lost["Not cleared"] == lost["Contingent"]
-    assert lost["Time to clear mean (ticks)"] == report.DASH
+    # as in the spec the drone hovers for ever, so the space of a lost actor is never cleared (claims of other
+    # actors that went CONTINGENT around it are resolved by their hold); the landing shows how long it takes
+    def lost_claims(fault):
+        """Claims of lost actors: (those still held at the end, {reason: count} of those cleared)."""
+        made, cleared = set(), {}
+        for line in (out / f"s_small_E_{fault}_1" / "events.jsonl").read_text().splitlines():
+            e = json.loads(line)
+            if e["kind"] == "claim_state" and e["detail"]["to"] == "CONTINGENT" and e["detail"]["reason"] == "actor_lost":
+                made.add(e["claim"])
+            elif e["kind"] == "claim_state" and e["detail"]["to"] == "CLEARED" and e["claim"] in made:
+                cleared[e["claim"]] = e["detail"]["reason"]
+        reasons = {r: list(cleared.values()).count(r) for r in set(cleared.values())}
+        return made - set(cleared), reasons
+
+    held, reasons = lost_claims("lost_link")
+    # the only lost drones whose space is given back are those lost in the ground layer over their pad (K3, K8)
+    assert held and set(reasons) <= {"on_pad"}
+    assert int(lost["Not cleared"]) > 0                 # those that went CONTINGENT in the measured window
+    held, reasons = lost_claims("lost_link_autoland")
+    assert set(reasons) - {"on_pad"}                   # cleared by the radar rule once the drone has landed
     assert float(autoland["Time to clear mean (ticks)"]) > 0 and int(autoland["Time to clear max (ticks)"]) > 0
     assert int(drift["Contingent"]) > 0 and float(drift["Time to clear mean (ticks)"]) >= 0
 

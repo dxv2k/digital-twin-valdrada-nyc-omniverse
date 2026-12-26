@@ -150,7 +150,8 @@ FAULT_COLUMNS = (
     Column("Flights completed", "metrics", "flights_completed", _num(0)),
     Column("Intrusions", "metrics", "intrusions", _count),
     Column("Intrusions /1,000 fh", "metrics", "intrusions_per_1000fh", _num(2)),
-    Column("Collisions", "metrics", "collisions", _count),
+    Column("Collisions pair", "metrics", "collisions_pair", _count),
+    Column("Collisions static", "metrics", "collisions_static", _count),
     Column("Rogue collisions", "metrics", "collisions_rogue", _count),
     Column("Hold cascades", "metrics", "hold_cascades", _count),
     Column("Contingent", "metrics", "contingent_count", _count),
@@ -366,8 +367,9 @@ def _tick_s(run: Run, default: float) -> float:
 
 
 def plot_tick_time(runs: list[Run], path: Path, default_tick_s: float, max_points: int) -> None:
-    """Scatter of kernel tick time against airborne drones: colour = condition, marker = scenario."""
-    data = [(r, *_timeline(r.path / "timeline.csv")) for r in runs]
+    """Scatter of kernel tick time against airborne drones: colour = condition, marker = scenario.
+    Fault-free runs only (as the results table): a fault run jams traffic and is a different regime."""
+    data = [(r, *_timeline(r.path / "timeline.csv")) for r in runs if r.faults == "none"]
     data = [d for d in data if d[1].size]
     stride = max(1, math.ceil(sum(d[1].size for d in data) / max_points))
     conditions = sorted({r.condition for r, _, _ in data})
@@ -390,7 +392,7 @@ def plot_tick_time(runs: list[Run], path: Path, default_tick_s: float, max_point
     ax.set_yscale("log")
     ax.set_xlabel("Airborne drones (count)")
     ax.set_ylabel("Kernel tick wall time (ms, log scale)")
-    ax.set_title("Kernel tick time against airborne drones")
+    ax.set_title("Kernel tick time against airborne drones (fault-free runs, whole run incl. warm-up)")
     ax.legend(loc="center left", bbox_to_anchor=(1.01, 0.5))
     _save(fig, ax, path, not data)
 

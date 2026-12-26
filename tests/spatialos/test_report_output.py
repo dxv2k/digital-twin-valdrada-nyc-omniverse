@@ -124,7 +124,7 @@ def test_fault_runs_get_their_own_table_and_stay_out_of_the_results(tmp_path, ca
     assert lost["Time to clear max (ticks)"] == "130" and lost["Uncovered releases"] == "2"
     assert drift["Time to clear mean (ticks)"] == "–" and drift["Not cleared"] == "0"
     assert rogue["Rogue collisions"] == "1" and rogue["Hold cascades"] == "5"
-    assert rogue["Collisions"] == "0.5"               # seeds with 0 and 1
+    assert rogue["Collisions pair"] == "0.5" and rogue["Collisions static"] == "0"     # seeds with 0 and 1
     e = [r for r in section(md, "Results") if (r["Scenario"], r["Condition"]) == ("s1k", "E")]
     assert [r["n"] for r in e] == ["3"]
 
