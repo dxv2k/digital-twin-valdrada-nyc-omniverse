@@ -22,10 +22,8 @@ def depth_path(folder: Path, name: str) -> Path:
 
 def save_picture(folder: Path, name: str, rgb: np.ndarray, depth: np.ndarray) -> None:
     """The depth file is written last: a picture is complete when it exists."""
-    import cv2                # Kit mixes two versions of Pillow, whose JPEG writer then fails
-
-    cv2.imwrite(str(rgb_path(folder, name)), rgb[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 95, cv2.IMWRITE_JPEG_SAMPLING_FACTOR,
-                                                           cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444])
+    rgb_path(folder, name).parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.ascontiguousarray(rgb)).save(rgb_path(folder, name), quality=95, subsampling=0)
     counts = np.where(np.isfinite(depth), np.rint(np.log(np.clip(depth, 1.0, 5e4)) * _PER_E), _SKY).astype(np.uint16)
     counts[:, 1:] -= counts[:, :-1].copy()                 # differences along a row (mod 2^16) compress better
     part = depth_path(folder, name).with_suffix(".part")

@@ -96,10 +96,10 @@ def clock(t: float) -> str:
 
 # ---- things drawn in more than one scene ---------------------------------------------------------------------------
 def claim_color(drone: int, big: bool) -> np.ndarray:
-    """As in the first film: hues from green to violet for the small drones, by drone; orange ones for the big drones.
+    """As in the first film: hues from cyan to magenta for the small drones, by drone; orange ones for the big drones.
     Red and amber are states."""
     k = (drone * 0.618034) % 1.0
-    hue = 0.045 + 0.035 * k if big else 0.40 + 0.36 * k
+    hue = 0.045 + 0.035 * k if big else 0.52 + 0.34 * k
     return np.array(colorsys.hls_to_rgb(hue, 0.52, 0.86), dtype=np.float32)
 
 
@@ -140,9 +140,9 @@ def paint_drones(f: Frame, highlight: dict | None = None, dim: float = 1.0) -> N
         f.view.rings(pos[i][None], colors[i], 13.0 if marked[i] else 9.0, dim * float(fade[i]))
 
 
-def paint_claim(f: Frame, claim: int, color=None, alpha: float = 1.0, grow: float = 1.0, edge_px: float = 2.0) -> None:
+def paint_claim(f: Frame, claim: int, color=None, alpha: float = 1.0, grow: float = 1.0, edge_px: float = 2.6) -> None:
     """The voxels a claim still holds, the first part `grow` of them along the way."""
-    cells, now, _ = f.tr.cells(claim, f.t)
+    cells, now = f.tr.cells(claim, f.t)
     n = int(np.ceil(np.clip(grow, 0.0, 1.0) * len(cells)))
     if color is None:
         d = f.tr.claim_drone(claim)
@@ -154,7 +154,7 @@ def paint_claims_far(f: Frame, claims, alpha: float = 0.5, color=None) -> None:
     """Many claims from far above: the columns of their voxels, in the colours of their drones."""
     parts, colors = [], []
     for c in claims:
-        cells, _, _ = f.tr.cells(c, f.t)
+        cells, _ = f.tr.cells(c, f.t)
         if not len(cells):
             continue
         _, first = np.unique(cells[:, :2] @ (65536, 1), return_index=True)

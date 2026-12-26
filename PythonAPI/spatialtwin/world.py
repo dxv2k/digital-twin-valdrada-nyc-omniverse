@@ -489,8 +489,9 @@ class World:
     def apply_settings(self, settings: WorldSettings) -> int:
         return self._call("world.apply_settings", synchronous_mode=settings.synchronous_mode, fixed_delta_seconds=settings.fixed_delta_seconds)["frame"]
 
-    def tick(self, seconds: Optional[float] = None, raise_on_sensor_error: bool = False) -> int:
-        """Advance one fixed step (synchronous mode) and wait until every listening sensor has delivered it.
+    def tick(self, seconds: Optional[float] = None, raise_on_sensor_error: bool = False, *, dt: Optional[float] = None) -> int:
+        """Advance one fixed step (synchronous mode), or `dt` seconds if given, and wait until every listening sensor has
+        delivered it. `seconds` is not the step but the longest wait for the answer.
         Returns the frame number; `World.last_tick` keeps the whole answer, including `timing` (where the tick's
         milliseconds went: the step frame, then each sensor group's switch / RGB / label passes).
 
@@ -500,7 +501,7 @@ class World:
         not raise; they stay in `last_tick["timing"]["sensors"]` and the core logs one throttled warning. Pass
         `raise_on_sensor_error=True` to raise for every capture failure of this client's listening sensors. Either
         way, the sensors that were served have delivered their frames by the time the exception is raised."""
-        r = self._client._transport.call("world.tick", {}, timeout=seconds)
+        r = self._client._transport.call("world.tick", {} if dt is None else {"dt": float(dt)}, timeout=seconds)
         self.last_tick = r
         self._raise_sensor_errors(r.get("timing"), raise_on_sensor_error)
         return r["frame"]
@@ -567,6 +568,15 @@ class World:
             return make_actor(self, self._call("world.get_actor", id=actor_id))
         except SpatialTwinError:
             return None
+
+    def set_props(self, rows: Sequence[Sequence]) -> int:
+        """Replace the whole set of props: things whose pose this client owns, such as drones and charging stations.
+
+        A row is (id, model, x, y, z, yaw, pitch, roll, spin): a whole number of your choice, the name of a model in the
+        renderer's folder out/props, the position in metres and the turn in degrees (as a Transform has them), and
+        whether its rotors turn. The set is drawn from the next tick on, together with that tick's cars. Returns the
+        number of props."""
+        return self._call("world.set_props", props=[list(r) for r in rows])["props"]
 
     # ---- buildings (served from the metadata sidecar's per-tile shards: no renderer needed)
     def get_buildings(self, filter: Optional[str] = None, near: Optional[Location] = None, radius: Optional[float] = None, *,

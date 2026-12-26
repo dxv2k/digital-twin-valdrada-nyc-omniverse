@@ -36,7 +36,7 @@ def make(city, out=None, **fleet):
             "warehouses": {"n": 1, "min_sep_m": 500.0, "big": 4, "bays": 1},
             "substations": {"n": 4, "min_sep_m": 500.0, "small": 8, "bays": 3, "stock": 4},
             "classes": {"small": {"charge_s": 60}, "big": {"payload": 8, "charge_s": 60}},
-            "orders": 40, "register_per_tick": 5, **fleet},
+            "orders": 40, "register_per_tick": 5, "station_keep_off": None, **fleet},
     }), out)
 
 

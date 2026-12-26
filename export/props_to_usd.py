@@ -6,7 +6,8 @@ Writes out/props/<model>.usda and out/props/models.json. Every file: default pri
 origin at the centre of the ground contact (pad_roof: centre of its top surface), forward +Z, left +X,
 UsdPreviewSurface materials under <model>/Looks.
 Drone rotors are children Rotor0..n (translate + rotateY, custom float spinDegPerS; no time samples).
-Repeated parts (blades, charging bays) are instanced from class prims inside the same file.
+Repeated parts (blades, charging bays) reference class prims of the same file; not as USD instances: Kit does not draw
+those below a model that is referenced at run time.
 """
 import argparse
 import json
@@ -194,7 +195,6 @@ class Model:
     def instance(self, path, proto, t=(0, 0, 0), yaw=0.0):
         x = UsdGeom.Xform.Define(self.st, path)
         x.GetPrim().GetReferences().AddInternalReference(proto)
-        x.GetPrim().SetInstanceable(True)
         x.AddTranslateOp().Set(Gf.Vec3d(*[float(v) for v in t]))
         if yaw:
             x.AddRotateYOp().Set(float(yaw))
@@ -939,8 +939,8 @@ def main():
         if tris > (4000 if name == "drone_small_parked" else 39999):
             bad.append(f"{name}: {tris} triangles")
         w, h, length = (round(float(v), 3) for v in size)
-        info[name] = {"file": name + ".usda", "description": doc, "size": [w, h, length], "width": w, "height": h,
-                      "length": length, "lowest_y": round(float(lo[1]), 3) + 0.0,
+        info[name] = {"file": name + ".usda", "description": doc, "size": [w, h, length],
+                      "lowest_y": round(float(lo[1]), 3) + 0.0,
                       "bounds": [[round(float(v), 3) + 0.0 for v in lo], [round(float(v), 3) + 0.0 for v in hi]],
                       "triangles": tris, **{k: v for k, v in extra.items() if v is not None}}
         print(f"{name:20s} {w:7.3f} x {h:5.3f} x {length:7.3f} m  lowest {lo[1]:+.4f}  {tris:6d} tris")

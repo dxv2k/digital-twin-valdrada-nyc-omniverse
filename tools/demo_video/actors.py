@@ -16,6 +16,10 @@ from pathlib import Path
 import numpy as np
 
 from tools.demo_video.fleet_data import BIG, SMALL, WAREHOUSE, FleetTrace
+from tools.demo_video.render import REPO
+from tools.demo_video.roofs import tables
+
+ROOFS = REPO / "out/film/roofs.npy"      # written by roofs.py
 
 CART_S = 9.0                 # a ride between pad, charger and rack
 LIFT_S = 4.0                 # a cargo drone comes up through its pad from the hall below, and goes down again
@@ -54,8 +58,13 @@ class Actors:
 
     def roofs(self, target) -> list[list]:
         h = self.tr.houses
-        near = np.nonzero(np.hypot(h[:, 0] - target[0], h[:, 1] - target[1]) < NEAR_ROOF_M)[0]
+        near = np.nonzero((np.hypot(h[:, 0] - target[0], h[:, 1] - target[1]) < NEAR_ROOF_M) & self.tables)[0]
         return [self._row(FIRST_ROOF + i, "pad_roof", h[i, :3], 0.0) for i in near.tolist()]
+
+    @cached_property
+    def tables(self) -> np.ndarray:
+        """The homes whose landing table stands on a roof."""
+        return tables(self.tr.houses, ROOFS)
 
     # ---- drones
     def at(self, t: float, eye, target, reach: float, most: int = 140) -> list[list]:
@@ -237,7 +246,7 @@ class Station:
 
     def __init__(self, pads: np.ndarray, kind: int, info: dict) -> None:
         xy = pads[:, 2:4]
-        self.kind, self.surface = kind, float(info["pad_small"]["surface_height"])
+        self.surface = float(info["pad_small"]["surface_height"])
         lo, hi = xy.min(axis=0), xy.max(axis=0)
         self.middle = (lo + hi) / 2
         self.long = int(hi[1] - lo[1] > hi[0] - lo[0])           # the axis of the long side

@@ -216,12 +216,8 @@ def drone_px(f: Frame, drone: int):
     i = np.nonzero(drones == drone)[0]
     if not len(i):
         return None
-    xy, _ = f.view.project(pos[i] + (0.0, 0.0, 0.5))
+    xy, _ = f.view.project(pos[i] + (0.0, 0.0, 1.9 if f.tr.cls[drone] == BIG else 0.5))
     return tuple(xy[0])
-
-
-def pads_of(tr: FleetTrace, station: int, role: int | None = None) -> np.ndarray:
-    return np.nonzero((tr.pads[:, 0] == station) & ((tr.pads[:, 1] == role) if role is not None else True))[0]
 
 
 # ---- 0 overview ------------------------------------------------------------------------------------------------------
@@ -300,7 +296,8 @@ def registration(film: Film) -> list[Shot]:
     events = [e for e in tr.events if e["kind"] == "registered"]
     mine = [e for e in events if e["class"] == "small" and int(tr.drones[e["drone"], 1]) == station]
     chargers = np.mean(place.bays, axis=0)
-    at_chargers = facing_street(film, chargers + (0, 0, 0.9), 19.0, 17.0)
+    along = 90.0 * (1 - place.long)                         # square to the row of chargers
+    at_chargers = facing_street(film, chargers + (0, 0, 0.9), 14.0, 15.0, sides=[along + d for d in (-35, 35, 145, 215)])
     # the drone in the rack that is nearest to the camera of the scene before
     slots = np.array(place.slots)
     upper = slots[:, 2] > slots[:, 2].mean()
@@ -434,7 +431,7 @@ def asking(film: Film) -> list[Shot]:
     READ = 5.6                                              # the refusal stays on the screen this long
     level = cruise(tr, a_row)
     go = max(level[0], rb + 12.0)
-    ride = with_drone(tr, k["other"], go, min(go + 6.0, level[1]), 15.0, 32.0, below=1.5)
+    ride = with_drone(tr, k["other"], go, min(go + 6.0, level[1]), 9.0, 24.0, below=0.5)
 
     def zoom(film: Film, f: Frame) -> None:
         paint_stations(f, 1.0 - f.fade(2.4, 1.2))
@@ -578,7 +575,7 @@ def supply(film: Film, run: str) -> dict:
         empty = tr.station_state(st, t - 5.0)["stock"] == 0
         for x in delivered:
             home, dt = int(tr.drones[x["drone"], 1]), x["t"] * tr.tick_s - t
-            if home != st or not 45.0 < dt < 200.0:
+            if home != st or not 45.0 < dt < 200.0 or not film.actors(run).tables[x["house"]]:
                 continue
             out = [g for g in legs.get((x["drone"], st), ()) if t + 4.0 < g["t_depart"] * tr.tick_s < x["t"] * tr.tick_s]
             if not out:
@@ -606,14 +603,18 @@ def deliveries(film: Film) -> list[Shot]:
     touch = event(tr, big, "landed", leave)["s"]
     warehouse = int(tr.pads[int(k["request"]["from"].rsplit("/", 1)[1]), 0])
     route = tr.route_points(k["big_row"])
-    yard = facing_street(film, route[0] + (0, 0, 9.0), 48.0, 15.0, aside=0.05)
+    yard = facing_street(film, route[0] + (0, 0, 6.0), 31.0, 13.0, aside=0.05)
     level = cruise(tr, k["big_row"])
     high = min(level[0] + 6.0, level[1] - 10.0)
     along_big = with_drone(tr, big, high, high + 8.0, 17.0, 14.0, side=28.0, below=1.0)
     station, name = k["station"], station_name(tr, k["station"])
-    at_sub = facing_street(film, route[-1] + (0, 0, 5.0), 46.0, 20.0, aside=0.12)
-    middle = np.array([*film.actors(run).layout[station].middle, 1.0])
-    hub_pose = facing_street(film, middle, 62.0, 24.0, aside=0.10)
+    at_sub = facing_street(film, route[-1] + (0, 0, 4.0), 32.0, 18.0, aside=0.12)
+    place = film.actors(run).layout[station]
+    middle = np.array([*place.middle, 1.0])
+    # the chargers in use, and beside them the pad on which the big drone is unloaded
+    chargers = np.mean(place.bays, axis=0)
+    across = float(np.degrees(np.arctan2(*(chargers - route[-1])[1::-1])))
+    hub_pose = facing_street(film, 0.6 * chargers + 0.4 * route[-1] + (0, 0, 0.8), 21.0, 16.0, sides=[across + d for d in (-30, 30, -55, 55)], aside=0.10)
     t_small, t_home = k["small_leg"]["t_depart"] * tr.tick_s, k["delivered"]["t"] * tr.tick_s
     down = event(tr, small, "landed", t_small)["s"]
     mile = cruise(tr, k["small_row"])
@@ -627,7 +628,7 @@ def deliveries(film: Film) -> list[Shot]:
     def near_claims(f: Frame, at, reach: float, alpha: float) -> None:
         """The claims that pass near a place, those of its drones first."""
         for row in flying_claims(f):
-            cells, now, _ = tr.cells(row, f.t)
+            cells, now = tr.cells(row, f.t)
             if now.any() and np.hypot(*((cells[now][:, :2] + 0.5) * tr.voxel[:2] - np.asarray(at)[:2]).T).min() < reach:
                 paint_claim(f, row, alpha=alpha)
 
@@ -768,6 +769,9 @@ def waits_on_roof(film: Film, run: str, t: float) -> tuple[dict, np.ndarray]:
         if not len(i) or not len(j) or np.linalg.norm(pos[i[0]] - later[1][j[0]]) > 1.0:
             continue
         p = pos[i[0]]
+        home = int(np.argmin(np.hypot(*(tr.houses[:, :2] - p[:2]).T)))
+        if not film.actors(run).tables[home]:
+            continue
         ring = p[:2] + 45.0 * np.column_stack([np.cos(a := np.linspace(0, 2 * np.pi, 24)), np.sin(a)])
         score = street_share(film, ring) - p[2] / 60.0
         if best is None or score > best[0]:
@@ -838,7 +842,7 @@ def wind(film: Film) -> list[Shot]:
         given_back = ease((f.t - h_ok) / 0.8)
         if given_back < 1.0:
             a = f.fade(3.0, 0.8) * (1.0 - given_back)
-            cells, now, _ = tr.cells(h_old, min(f.t, h_ok))
+            cells, now = tr.cells(h_old, min(f.t, h_ok))
             closed = ((cells >= lo) & (cells < hi)).all(axis=1) & (told_now > 0.0)
             f.view.claim(cells[~closed], tr.voxel, A if told_now > 0.0 else h_rgb, now[~closed], a, 2.4)
             f.view.claim(cells[closed], tr.voxel, R, np.ones(int(closed.sum()), bool), 0.9 * a, 2.4)

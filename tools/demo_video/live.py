@@ -17,6 +17,7 @@ import argparse
 import json
 import math
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -38,7 +39,7 @@ class World:
 
         self.tw = spatialtwin
         self.client = spatialtwin.Client("127.0.0.1", port)
-        self.client.set_timeout(900.0)
+        self.client.set_timeout(1000.0)         # longer than the core waits for a picture
         print(self.client.wait_for_renderer(timeout=1800), flush=True)
         self.world = self.client.get_world()
         self.world.apply_settings(spatialtwin.WorldSettings(synchronous_mode=True, fixed_delta_seconds=1.0 / FPS))
@@ -121,8 +122,10 @@ def shoot(film: Film, world: World, k: int, folder: Path, log, every: int, warm:
     elif warm:
         world.focus(focus_of(shot, 0.0))
         place(0.0, t)
+        world.world.wait_until_loaded(600)
         for dt in steps(WARM_S):
             world.tick(dt)
+    disk, saved = ThreadPoolExecutor(3), []
     last = t if warm or shot.still else shot.time(0.0) - 1.0 / FPS
     for i in range(0, n, every):
         s = i / FPS
@@ -137,13 +140,15 @@ def shoot(film: Film, world: World, k: int, folder: Path, log, every: int, warm:
             world.tick(dt)
         props = place(s, now)
         rgb, depth, frame = world.picture(shot.camera(s), dts[-1])
-        save_picture(folder, film.name(k, s), rgb, np.where(depth > 49_000.0, np.inf, depth))
+        saved.append(disk.submit(save_picture, folder, film.name(k, s), rgb, np.where(depth > 49_000.0, np.inf, depth)))
         life = world.world.get_ambient_traffic()
         log.write(json.dumps({"shot": shot.name, "picture": film.name(k, s), "run": shot.run, "run_s": round(now, 4), "step_s": round(now - last, 4),
                               "core_step_s": round(sum(dts), 4), "core_frame": frame, "core_s": round(world.time, 4),
                               "cars": life["vehicles_now"], "people": life["walkers_now"], "props": props}) + "\n")
         log.flush()
         last = now
+        while len(saved) > 6 or (i + every >= n and saved):
+            saved.pop(0).result()
     print(f"{shot.name}: {len(range(0, n, every))} pictures in {time.perf_counter() - begin:.0f} s", flush=True)
 
 

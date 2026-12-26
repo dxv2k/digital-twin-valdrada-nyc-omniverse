@@ -5,7 +5,7 @@
 # its own path (VALDRADA_OUT, default the main checkout's out/). ISAAC_GPU selects the card (default 1, the RTX 3090).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-OUT="${VALDRADA_OUT:-/mnt/es3/Nvidia_Omniverse/valdrada/valdrada/out}"
+OUT="${VALDRADA_OUT:-$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/out}"
 NAME=spatialos-isaac
 if pgrep -af '/isaac/bin/python|isaacsim' >/dev/null; then
     echo "isaac.sh: an Isaac Sim is already running:" >&2

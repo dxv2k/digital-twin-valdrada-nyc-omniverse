@@ -29,6 +29,9 @@ Rules (docs: research file `omniverse-streaming-options.md` sections 4 and 6.2; 
   `far_hide_min_near=0` never hides anything (far shells overlap the near buildings).
 * Night: a night weather value sets the variant of every near tile (`<key>_night.usda`: emissive windows and lamp
   lights baked in); a resident tile of the other variant is reloaded in place. Far cells have one variant.
+* Box (`StreamConfig.box`, kit_host --stream-box): the wanted set is fixed instead: every near tile touching the box and
+  every far tile within `far_radius` of it, whatever the cameras do. The host loads it before the renderer says ready;
+  after that nothing loads, nothing unloads and no capture waits.
 * Unknown keys (not in the catalog, or whose prim the adapter refuses) are ignored and never retried.
 * Pending (`render.loaded.pending`): near tiles/reloads and far loads/hides still to do. A tile that is out of the
   target set (past the keep radius, over a cap) is an unload, not a pending load.
@@ -235,6 +238,7 @@ class StreamConfig:
     far_loads: int = FAR_LOADS             # far tiles in per chunk when no near tile loads in it (they cost ~0.2 s each, a chunk's update ~2 s)
     max_unloads: int = MAX_UNLOADS
     far_hide_min_near: int = 1             # 0: never hide a far cell (overlap)
+    box: tuple[float, float, float, float] | None = None       # x0, z0, x1, z1: a fixed set of tiles instead of rings
     night_on: float = NIGHT_ON
     night_off: float = NIGHT_OFF
 
@@ -300,6 +304,7 @@ class TileStream:
         self._cams: list[tuple[float, float]] = []
         self._pins: list[tuple[float, float]] = []
         self._cut_noted: tuple = ()
+        self._box_plan: tuple[int, _Plan] | None = None      # (number of refused tiles it was made with, plan)
         budget = self.cfg.uid_budget or UID_BUDGET       # never the catalog's (districts.json): that is a whole stage's labelled-prim budget
         far_uids = sorted((i.uids for i in catalog.far.values()), reverse=True)[:self.cfg.max_far]
         self._near_uid_budget = budget - sum(far_uids)       # the far tiles' labels are always reserved
@@ -354,7 +359,31 @@ class TileStream:
                     out.append(key)
         return out
 
+    def _plan_box(self) -> _Plan:
+        """The fixed set of `StreamConfig.box`, nearest to its middle first."""
+        if self._box_plan is None or self._box_plan[0] != len(self.dead):
+            x0, z0, x1, z1 = self.cfg.box
+            cx, cz = (x0 + x1) / 2.0, (z0 + z1) / 2.0
+
+            def gap(rect) -> float:
+                return math.hypot(max(rect[0] - x1, 0.0, x0 - rect[2]), max(rect[1] - z1, 0.0, z0 - rect[3]))
+
+            dist = {}
+            for tx in range(math.floor(x0 / TILE), math.ceil(x1 / TILE)):
+                for tz in range(math.floor(z0 / TILE), math.ceil(z1 / TILE)):
+                    key = tile_key(tx, tz)
+                    if key in self.catalog.near and ("near", key) not in self.dead:
+                        dist[key] = math.hypot(tx * TILE + TILE / 2.0 - cx, tz * TILE + TILE / 2.0 - cz)
+            far = {k: gap(far_rect(k, self.cfg.far_size)) for k in self.catalog.far if ("far", k) not in self.dead}
+            far = {k: d for k, d in far.items() if self.cfg.far_radius > 0.0 and d <= self.cfg.far_radius}
+            order = sorted(dist, key=lambda k: (dist[k], k))
+            self._box_plan = len(self.dead), _Plan(order=order, dist=dist, far_order=sorted(far, key=lambda k: (far[k], k)),
+                                                   far_dist=far, protected=set(order), cut_ready=[])
+        return self._box_plan[1]
+
     def _plan(self) -> _Plan:
+        if self.cfg.box is not None:
+            return self._plan_box()
         cfg, cat = self.cfg, self.catalog
         cams = self._cameras()
         dist: dict[str, float] = {}
@@ -475,7 +504,8 @@ class TileStream:
 
     def ready_around(self, x: float, z: float, radius: int = 1) -> bool:
         """True when every known tile in the (2 radius + 1)^2 block round (x, z) is in with the right variant."""
-        return all(self.resident.get(key) == self.night for key in self._block(x, z, radius))
+        keys = self._block(x, z, radius) if self.cfg.box is None else self._plan().order
+        return all(self.resident.get(key) == self.night for key in keys)
 
     def report(self, cells: Iterable[str] = ()) -> dict:
         p = self.pending(cells)

@@ -199,7 +199,7 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("step", choices=["plan", "video", "check"])
     p.add_argument("--runs", type=Path, default=RUNS)
-    p.add_argument("--pictures", type=Path, default=OUT / "pictures", help="what kit_frames wrote")
+    p.add_argument("--pictures", type=Path, default=OUT / "pictures", help="what live.py wrote")
     p.add_argument("--out", type=Path, default=OUT / "spatialos-nyc.mp4")
     p.add_argument("--jobs", type=int, default=3, help="parts of the video encoded at the same time")
     p.add_argument("--frames", type=int, nargs=2, metavar=("FIRST", "LAST"), help="only these frames, as one part")

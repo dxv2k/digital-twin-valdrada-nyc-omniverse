@@ -195,6 +195,7 @@ class VehiclePool:
         self.stage = stage
         self.writer = writer
         self.root_path = str(root_path).rstrip("/")
+        self.types = VEHICLE_TYPES            # the host leaves parked cars to parked.ParkedPool with --no-labels
         self.flash = bool(flash)
         self.batch = max(1, int(batch))
         self.cull_policy = cull
@@ -434,7 +435,7 @@ class VehiclePool:
         if not isinstance(rec, Mapping) or "id" not in rec:
             self.stats["skipped"] += 1
             return
-        if rec.get("type") not in VEHICLE_TYPES:
+        if rec.get("type") not in self.types:
             return                                     # walkers and train cars are other pools
         rid = int(rec["id"])
         if rid in self._by_actor:
@@ -534,6 +535,19 @@ class VehiclePool:
             self._bind_paint_material(path, kind, paint)
         self.writer.remove(path)                  # hidden until an actor takes it
         return path
+
+    def define_static(self, path: str, kind: str, paint: tuple, writer) -> None:
+        """A vehicle that never moves, outside the pool: the model, its paint and glass, lamps off (parked.ParkedPool)."""
+        if self.prototype_for(kind) is None:
+            w, h, l = self.kind_sizes.get(kind, BOX_DEFAULT_SIZE)
+            self.rigid.define_box(path, (w, h, l), 0.5 * h, paint)
+            return
+        writer.create_vehicle(path, kind)
+        if self.glass:
+            self._bind_glass(path, kind)
+        writer.set_displaycolor(path, list(paint))
+        self._bind_paint_material(path, kind, paint)
+        writer.set_lamps(path, 0)
 
     def _bind_glass(self, path: str, kind: str) -> None:
         """Re-bind the prototype's Glass meshes to the opaque dark glossy material (Unreal's M_client_glass), except their

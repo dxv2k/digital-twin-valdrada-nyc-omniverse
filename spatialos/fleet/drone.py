@@ -901,21 +901,25 @@ class FleetDrone(DeliveryActor):
         if route is not None and closed and _cut(route.volumes, closed):
             route = next(iter(self.planner.amend(route, now + 1, now, closed)), None)
         if route is None:
-            if closed and self._in_box():
+            if closed:
                 self._land_in_closed_box(target, depart)
             return
         route = self._with_stay(route, place)
         delay = self._slot(route, now, desk.max_delay)
         if delay is None:
-            if closed and self._in_box():    # it closes round the drone: down before that, whoever has the space
+            if closed:
                 self._land_in_closed_box(target, depart)
         elif not self._ask(self._from_stand(route.shifted(delay, now), now)):
             self._asked(place, "hold", delay)
 
     def _land_in_closed_box(self, target, depart: int) -> None:
-        """An emergency request for the straight way to where the drone was going: to hover in wind above its limit
-        until the notice ends is worse."""
-        place = self.flight.place
+        """The box is closed, or closes before a later request could bring the drone down: an emergency request for the
+        straight way to the roof it was going to, whoever has the space. To hover in wind above its limit is worse. Not
+        to a station: an emergency claim also takes a pad from the drone that stands on it."""
+        desk, place = self.desk, self.flight.place
+        landed = depart + self.planner.unimpeded_time(target, desk.xyz[place]) + self.hold_retry
+        if place < desk.n_pads or desk.notice_at(self.cls, self.grid.voxel_of(*target), self.now, landed) is None:
+            return
         route = self.planner.plan_from(target, self.desk.xyz[place], depart, now=self.now)
         if route is not None and not self._ask(route.held(0, self._wait_at(place)), CLAIM_EMERGENCY):
             self._asked(place, "hold", 0)

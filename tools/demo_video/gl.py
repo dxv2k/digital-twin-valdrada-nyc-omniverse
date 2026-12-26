@@ -538,7 +538,7 @@ class CityView(Renderer):
             self.marks(pos, _rgba(colors, alpha, len(pos)), radius_px, RING)
 
     # ---- claims and places
-    def claim(self, cells, voxel, color, now=None, alpha=1.0, edge_px=2.0, through=0.22) -> None:
+    def claim(self, cells, voxel, color, now=None, alpha=1.0, edge_px=2.6, through=0.22) -> None:
         """The voxels (N, 3) of one claim: see-through outer faces, a line round every cell and a stronger outline, as
         in the first film. `now` (N,): the cells that are the drone's at this moment, denser. Where a building hides
         them, the outline stays visible at `through` of its strength."""
@@ -553,9 +553,12 @@ class CityView(Renderer):
             dense[tuple((cells[np.asarray(now, bool)] - lo).T)] = True
         vox, at = Voxels(grid, voxel), (lo * np.asarray(voxel, float)).astype(np.float32)
         quads, edges = vox.quads + at, vox.edges + at
-        face = _rgba(color, 0.15 * alpha, len(quads))
-        face[dense[tuple(vox.cell.T)], 3] = 0.36 * alpha
+        face = _rgba(color, 0.20 * alpha, len(quads))
+        face[dense[tuple(vox.cell.T)], 3] = 0.30 * alpha
         face[:, :3] *= (0.80 + 0.20 * np.abs(vox.normals[:, 2]) - 0.10 * np.abs(vox.normals[:, 0]))[:, None]
+        size = np.asarray(voxel, float)                    # a near box fills the picture: thinner, so that it does not tint it
+        gap = np.maximum(np.maximum(cells * size - self.cam.eye, self.cam.eye - (cells + 1) * size), 0.0)
+        face[:, 3] *= np.clip(np.linalg.norm(gap, axis=1).min() / 80.0, 0.5, 1.0)
         self.faces(quads, vox.normals, face)
         ink = 0.72 * np.asarray(color, np.float32)
         inner = quads[:, (0, 1, 0, 3)].reshape(-1, 2, 3)
@@ -564,7 +567,10 @@ class CityView(Renderer):
             self.ctx.disable(moderngl.DEPTH_TEST)
             self.lines(edges, _rgba(ink, through * alpha, len(edges)), edge_px)
             self.ctx.enable(moderngl.DEPTH_TEST)
+        self.lines(edges, _rgba((1.0, 1.0, 1.0), 0.55 * alpha, len(edges)), edge_px + 2.5)      # readable on any roof
+        self.ctx.depth_func = "<="
         self.lines(edges, _rgba(ink, 0.95 * alpha, len(edges)), edge_px)
+        self.ctx.depth_func = "<"
 
     def footprints(self, cells, voxel, colors, alpha=0.55) -> None:
         """Claims seen from far above: the top face of every voxel column. `cells` (N, 3), one colour per cell."""

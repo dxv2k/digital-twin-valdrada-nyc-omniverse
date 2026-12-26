@@ -73,6 +73,7 @@ class StateEvent:
     adds: list[dict] = field(default_factory=list)
     removes: list[int] = field(default_factory=list)
     signals: list[dict] | None = None     # the junction list, sent when it changes
+    props: list[list] | None = None       # [id, model, x, y, z, qx, qy, qz, qw, spin] of every prop, sent when the set changes
     blobs: list[bytes] = field(default_factory=list)
     raw: dict = field(default_factory=dict, repr=False, compare=False)
 
@@ -313,6 +314,7 @@ def parse_state(msg: Any) -> StateEvent:
         adds=adds,
         removes=removes,
         signals=list(p["signals"]) if isinstance(p.get("signals"), (list, tuple)) else None,
+        props=list(p["props"]) if isinstance(p.get("props"), (list, tuple)) else None,
         blobs=_blobs(msg),
         raw=_dict(p),
     )

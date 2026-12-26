@@ -148,11 +148,12 @@ class KitCity:
 
     def look(self) -> None:
         """Sky, sun, material tints and render settings (renderer/valdrada_omni/look.py)."""
-        from renderer.valdrada_omni.look import apply_look
+        from renderer.valdrada_omni.look import apply_look, tint_materials
 
         isaac = self.cfg["isaac"]
         apply_look(self.stage, self.settings, isaac["look"], Path(self.cfg["city"]["usd"]["stage"]).parent,
-                   vector=self.frame.vector, scale=self.frame.scale, windows=float(isaac["windows"]) if isaac["night"] else None)
+                   vector=self.frame.vector, scale=self.frame.scale)
+        tint_materials(self.stage.Traverse(), isaac["look"], float(isaac["windows"]) if isaac["night"] else None)
 
     # ---- time and pictures ---------------------------------------------------------------------------
     def frames(self, n: int) -> None:

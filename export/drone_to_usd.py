@@ -253,6 +253,7 @@ def make_material(st, name, rgb_lin, rough=0.5, metal=0.0, coat=None, emissive=N
         sh.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*[float(c) for c in emissive]))
     if opacity is not None:
         sh.CreateInput("opacity", Sdf.ValueTypeNames.Float).Set(float(opacity))
+        sh.CreateInput("ior", Sdf.ValueTypeNames.Float).Set(1.0)   # thin sheets: else Kit bends light as in a solid lens
     sh.CreateOutput("surface", Sdf.ValueTypeNames.Token)
     mat.CreateSurfaceOutput().ConnectToSource(sh.ConnectableAPI(), "surface")
     return mat

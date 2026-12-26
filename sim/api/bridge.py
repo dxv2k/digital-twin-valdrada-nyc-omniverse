@@ -12,6 +12,7 @@ import colorsys
 import heapq
 import inspect
 import math
+import os
 import random
 import re
 import time
@@ -25,6 +26,7 @@ from sim.shared.geo import LAT0, LON0, project, unproject
 from sim.shared.math3d import Color, Euler, Mat4, Quat, Vec3
 from sim.sim.peds import _Ped
 from sim.sim.signals import signal_state, walk_time_left
+from sim.sim.spawn_guard import spawn_guard
 from sim.sim.traffic import _Car
 
 DK04 = get_query("dk04") != "0"
@@ -36,6 +38,10 @@ R2D = 180.0 / math.pi
 _FOOTWAY_RE = re.compile(r"^(sidewalk|curb|grass|path|brick|warn|warnIron)$")
 _TRUCK_RE = re.compile(r"sprinter|ambulance|vwvan|van|truck|firetruck|carlacola|cybertruck", re.I)
 _API_UID_RE = re.compile(r"api(\d+)$")
+# VALDRADA_SPAWN_GUARD=cameras: cars and walkers may appear in view as long as no camera has been listening for 2 s, so that
+# the streets of a picture fill before the first one is taken. Without it they never appear where the view looks.
+GUARD_CAMERAS = os.environ.get("VALDRADA_SPAWN_GUARD") == "cameras"
+_PROP_MODEL_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 SENSORS: dict[str, dict[str, list[str]]] = {
     "sensor.camera.rgb": {"outputs": ["rgb"]},
@@ -79,6 +85,11 @@ def _cam_quat(rot: dict[str, Any]) -> Quat:
     ph = float(rot.get("roll") or 0.0) * D2R
     yc = math.atan2(-math.cos(psi), math.sin(psi))
     return Quat().set_from_euler(Euler(th, yc, -ph, "YXZ"))
+
+
+def _prop_quat(yaw: float, pitch: float, roll: float) -> Quat:
+    """The turn of a model that looks along +z with its left at +x: yaw as everywhere, nose up and right side down positive."""
+    return Quat().set_from_euler(Euler(-pitch * D2R, _yaw_to_h(yaw), roll * D2R, "YXZ"))
 
 
 def _hfov_to_vfov(hfov_deg: float, aspect: float) -> float:
@@ -170,6 +181,10 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
         traffic.apiCount = 0
     if peds is not None:
         peds.apiCount = 0
+
+    seen_at = -math.inf                  # the last time a camera was listening (GUARD_CAMERAS)
+    prop_rows: list[list[Any]] = []      # world.set_props in the tiles' frame: [id, model, x, y, z, qx, qy, qz, qw, spin]
+    prop_rev = 0                         # goes up when the set changes; core/api/render.py sends it to the renderers
 
     PP = make_probe(streamer=streamer, traffic=traffic, peds=peds)
     follow: dict[str, Any] = {"id": 0, "mode": "chase", "cam": None}
@@ -970,6 +985,11 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
     engine.idle_nap = lambda: (settings["idle_nap_ms"] if (settings["synchronous_mode"] and not busy) else 0)
 
     def pre_step(dt: float) -> None:
+        nonlocal seen_at
+        if GUARD_CAMERAS:
+            if any(a["kind"] == "sensor" and a["listening"] for a in actors.values()):
+                seen_at = sim_time
+            spawn_guard.on = sim_time - seen_at < 2.0
         if dt > 0.0:
             for a in actors.values():
                 if a["kind"] == "vehicle" and a["car"].manual:
@@ -1758,6 +1778,27 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
             weather.set(rain_set)
         return {"time_of_day": sky.mode, "rain": rain_set}
 
+    def h_set_props(p: dict[str, Any], _owner: int) -> dict[str, int]:
+        nonlocal prop_rows, prop_rev
+        rows: list[list[Any]] = []
+        for r in p.get("props") or ():
+            _need(isinstance(r, (list, tuple)) and len(r) == 9, "bad_request",
+                  "a prop is [id, model, x, y, z, yaw_deg, pitch_deg, roll_deg, spin]")
+            pid, model = r[0], r[1]
+            _need(isinstance(pid, int) and not isinstance(pid, bool), "bad_request", f"prop id {pid!r} is not a whole number")
+            _need(isinstance(model, str) and _PROP_MODEL_RE.fullmatch(model), "bad_request",
+                  f"prop {pid}: model {model!r} is not a name of letters, digits and _")
+            x, y, z, yaw, pitch, roll = (_num(v, math.nan) for v in r[2:8])
+            _need(math.isfinite(x + y + z + yaw + pitch + roll), "bad_request", f"prop {pid}: the pose is not six finite numbers")
+            q = _prop_quat(yaw, pitch, roll)
+            rows.append([pid, model, round(x, 4), round(z, 4), round(-y, 4),
+                         round(q.x, 7), round(q.y, 7), round(q.z, 7), round(q.w, 7), 1 if r[8] else 0])
+        _need(len({r[0] for r in rows}) == len(rows), "bad_request", "two props have the same id")
+        if rows != prop_rows:
+            prop_rows = rows
+            prop_rev += 1
+        return {"props": len(rows)}
+
     def h_set_transform(p: dict[str, Any], _owner: int) -> dict[str, Any]:
         a = actor_of(p["id"])
         T = p.get("transform") or {}
@@ -2020,6 +2061,7 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
         "world.get_actor": lambda p, _o: describe(actor_of(p["id"])),
         "world.spawn_actor": h_spawn_actor,
         "world.destroy_actor": lambda p, _o: {"destroyed": destroy(p["id"])},
+        "world.set_props": h_set_props,
         "world.set_weather": h_set_weather,
         "world.get_weather": lambda _p, _o: {"time_of_day": sky.mode, "rain": rain_set},
         "world.set_ambient_traffic": lambda p, _o: set_ambient(p.get("vehicles"), p.get("walkers")),
@@ -2131,6 +2173,7 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
         version=API_VERSION,
         clock=lambda: {"frame": frame, "simTime": sim_time},
         cameras=get_cameras,
+        props=lambda: (prop_rev, prop_rows),
         close=close,
     )
 

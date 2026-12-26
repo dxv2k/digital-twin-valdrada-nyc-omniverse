@@ -42,13 +42,13 @@ if str(HERE.parent) not in sys.path:                 # renderer: import valdrada
 
 from valdrada_omni import capture as capture_mod   # noqa: E402
 from valdrada_omni import env as env_mod            # noqa: E402
+from valdrada_omni import look as look_mod          # noqa: E402
 from valdrada_omni import night as night_mod        # noqa: E402
 from valdrada_omni import scene as scene_mod        # noqa: E402
 from valdrada_omni import stream as stream_mod      # noqa: E402
 from valdrada_omni.client import RendererClient     # noqa: E402
 from valdrada_omni.actors import TRAIN_BYTES, VEHICLE_BYTES, WALKER_BYTES   # noqa: E402
 
-SERVED = capture_mod.SERVED              # rgb, semantic, instance, depth, labels (labels.py serves the last two)
 IDLE_UPDATE_S = 0.2          # Kit idle frame period: one discarded render product frame per ~200 ms
 
 # ---------------------------------------------------------------- quality tiers (rows 3, 72; UEClient.cpp:129-176)
@@ -245,7 +245,7 @@ def _log(msg: str) -> None:
 class Host:
     """RendererClient handlers: the capture side, the M0 state bookkeeping and the M1 vehicle pool (when enabled)."""
 
-    def __init__(self, capturer: capture_mod.Capturer, *, pool=None, writer=None, walkers=None, log=_log,
+    def __init__(self, capturer: capture_mod.Capturer, *, pool=None, writer=None, walkers=None, props=None, parked=None, log=_log,
                  state_every: int = 100, env=None, night=None, cull_union: bool = True,
                  status_fn=None, stage_levels=None, streaming_grace_s: float = 2.0,
                  stream=None, stream_update=None, stream_gate_s: float = 60.0, stream_table_recycle: int = 0):
@@ -254,6 +254,8 @@ class Host:
         self.night = night
         self.pool = pool
         self.walkers = walkers
+        self.props = props                         # props.PropPool: the actors whose pose the API's client owns
+        self.parked = parked                       # parked.ParkedPool (--no-labels); without it the vehicle pool draws them
         self.writer = writer if writer is not None else getattr(pool, "writer", None)
         self.log = log
         self.state_every = max(1, int(state_every))
@@ -555,9 +557,13 @@ class Host:
         t_w0 = t_w1 = 0.0
         with Usd.EditContext(self.capturer.stage, self.capturer.stage.GetSessionLayer()):
             drawn = self.pool.on_state(table)
+            if self.parked is not None:
+                self.parked.on_state(table.diff)
             if self.walkers is not None:
                 t_w0 = time.perf_counter()
                 walker_counts = self.walkers.on_state(table)
+            if self.props is not None:
+                self.props.on_state(table)
         t_pool = time.perf_counter()
         sync = getattr(self.writer, "sync", None)
         if sync is not None:
@@ -567,6 +573,8 @@ class Host:
             if wsync is not None:
                 wsync()                              # same build-then-attach rule for the walker fabric writer
             t_w1 = time.perf_counter()
+        if self.props is not None:
+            self.props.sync()
         self.last_table = table
         if self.stream is not None:
             self.guard_uid_table()                   # a burst of adds (a teleport's actors) fills the table between two chunks
@@ -693,6 +701,25 @@ class Host:
             self.log("capture failed:\n" + traceback.format_exc())
             raise
 
+    def _writers(self) -> list:
+        """Everything that writes poses to Fabric."""
+        return [w for w in (self.writer, getattr(self.walkers, "writer", None), self.props) if w is not None]
+
+    def attach_pending(self) -> bool:
+        """New prims are waiting for Fabric."""
+        return any(w.attach_pending() for w in self._writers() if hasattr(w, "attach_pending"))
+
+    def sync(self) -> None:
+        for w in self._writers():
+            if hasattr(w, "sync"):
+                w.sync()
+
+    def rendered(self) -> None:
+        """A frame was rendered: Fabric may now attach the prims that were in it."""
+        for w in self._writers():
+            if hasattr(w, "rendered"):
+                w.rendered()
+
     def _settle_attach(self, request) -> float:
         """Render the just-added prims once and attach Fabric before the capture's own render (F3).
 
@@ -703,8 +730,7 @@ class Host:
         replays every active prim's newest pose (a re-attach creates fresh Fabric attributes). Costs one render only
         while a writer reports a pending new prim.
         """
-        writers = [w for w in (self.writer, getattr(self.walkers, "writer", None)) if w is not None]
-        pending = [w for w in writers if getattr(w, "attach_pending", None) and w.attach_pending()]
+        pending = [w for w in self._writers() if getattr(w, "attach_pending", None) and w.attach_pending()]
         if not pending:
             return 0.0
         t0 = time.perf_counter()
@@ -717,9 +743,7 @@ class Host:
             except Exception as exc:                     # noqa: BLE001 - a settle failure must not lose the capture
                 self.log(f"capture    : settle render failed ({exc!r}); capturing without the pre-attach")
             else:
-                for w in writers:                        # every rendered frame is counted by every writer
-                    if hasattr(w, "rendered"):
-                        w.rendered()
+                self.rendered()                          # every rendered frame is counted by every writer
         for w in pending:
             sync = getattr(w, "sync", None)
             if sync is not None:
@@ -780,10 +804,7 @@ class Host:
             timing_block = reply.params.get("timing")
             if isinstance(timing_block, dict):
                 timing_block["stream_gate_ms"] = round(gate_ms, 1)
-        if self.writer is not None and hasattr(self.writer, "rendered"):
-            self.writer.rendered()                # a capture's step is a render: Fabric may now attach the new prims
-        if self.walkers is not None and hasattr(self.walkers.writer, "rendered"):
-            self.walkers.writer.rendered()
+        self.rendered()
         if self.pool is not None and cull is not None:
             self._log_semantics(request, reply)
             timing = (reply.params or {}).get("timing") or {}
@@ -909,6 +930,16 @@ def parse_args(argv=None) -> argparse.Namespace:
                          "never emptied by an unload; at this fill the render product is recreated, which empties it (~3 s). "
                          "Without it the table overflows after ~50 tile loads and every plane comes back empty; 0 = never "
                          "(default %(default)s)")
+    ap.add_argument("--stream-box", type=float, nargs=4, default=None, metavar=("X0", "Z0", "X1", "Z1"),
+                    help="--stream: load every near tile touching this box (metres, x east, z south) and every far tile within "
+                         "--stream-far-radius of it before the renderer says ready, and never load or unload again. Needs "
+                         "--no-labels: so many tiles overflow Kit's semantic uid table")
+    ap.add_argument("--no-labels", action="store_true",
+                    help="serve rgb and depth only: no semantic or instance annotator, so no uid table, no caps on the tiles and "
+                         "no recycling of the render product. Depth then reaches to the far plane instead of 1,000 m")
+    ap.add_argument("--look", default=None, metavar="FILE.yaml",
+                    help="a fixed daylight look (look.py): the block isaac.look of FILE over the one of configs/defaults.yaml. "
+                         "The environment presets, the exposure control and the night layer are off")
     ap.add_argument("--no-actors", action="store_true",
                     help="M0 behaviour: do not draw the core's vehicles or walkers (no pools, no Fabric writes)")
     ap.add_argument("--stream-walker-slots", type=int, default=240,
@@ -979,6 +1010,16 @@ def parse_args(argv=None) -> argparse.Namespace:
 
 def normalize_args(args: argparse.Namespace) -> argparse.Namespace:
     """rt_subframes is the quality tier's unless --subframes was given (a dev-session reload's flags go through here too)."""
+    if args.stream_box:
+        if not (args.stream and args.no_labels):
+            raise SystemExit("kit_host: --stream-box needs --stream and --no-labels")
+        x0, z0, x1, z1 = args.stream_box
+        if not (x0 < x1 and z0 < z1):
+            raise SystemExit("kit_host: --stream-box X0 Z0 X1 Z1 needs X0 < X1 and Z0 < Z1")
+    if args.no_labels:
+        args.stream_table_recycle = 0
+    if args.look:
+        args.no_env = args.no_night_emission = True
     args.subframes_explicit = args.subframes is not None
     args.subframes = int(args.subframes) if args.subframes is not None else int(quality_settings(args.quality)["subframes"])
     return args
@@ -1043,14 +1084,19 @@ def build_stream(args, stage):
     """(TileStream, StageTiles) over the opened master stage: the catalog is the export's meta of the tiles the stage has."""
     from valdrada_omni import stream_usd
 
-    adapter = stream_usd.StageTiles(stage, log=_log)
+    adapter = stream_usd.StageTiles(stage, log=_log, ground=not args.no_labels, drop_cells=bool(args.stream_box))
     stale = adapter.unload_all()                       # a stage a previous (dev-session) stream left tiles in starts empty
     if stale:
         _log(f"stream     : {stale} payload(s) of an earlier stream were still in the stage: unloaded")
     root = Path(stage.GetRootLayer().realPath).parent
     catalog = stream_mod.TileCatalog.from_export(root).restricted(adapter.near_keys(), adapter.far_keys())
+    caps = {"max_tiles": args.stream_max_tiles, "max_buildings": args.stream_max_buildings, "uid_budget": args.stream_uid_budget}
+    if args.no_labels:                                 # the caps keep Kit's uid table from overflowing: it is not in use
+        caps = dict.fromkeys(caps, sys.maxsize)
+    if args.stream_box:
+        caps["max_far"] = len(catalog.far)
     config = stream_mod.StreamConfig(
-        max_tiles=args.stream_max_tiles, max_buildings=args.stream_max_buildings, uid_budget=args.stream_uid_budget,
+        **caps, box=tuple(args.stream_box) if args.stream_box else None,
         max_loads=max(1, args.stream_loads), max_unloads=max(1, args.stream_unloads),
         far_radius=max(0.0, args.stream_far_radius), far_hide_min_near=args.stream_far_hide_min_near,
         ready_block=bool(getattr(args, "stream_ready_block", False)))
@@ -1062,6 +1108,19 @@ def build_stream(args, stage):
          f"{stream._near_uid_budget}; {config.max_loads} in + {config.max_unloads} out per chunk; "
          f"far radius {config.far_radius:.0f} m; base variant {'night' if adapter.base_night else 'day'}")
     return stream, adapter
+
+
+def preload(stream, simulation_app, quiet: int = 20, timeout_s: float = 1800.0) -> None:
+    """--stream-box: load the whole fixed set, then step Kit until no file has been in flight for `quiet` frames."""
+    t0 = time.perf_counter()
+    while stream.has_work() and stream.step():
+        simulation_app.update()
+    n = 0
+    while n < quiet and time.perf_counter() - t0 < timeout_s:
+        simulation_app.update()
+        n = 0 if kit_load_status()["assets"] else n + 1
+    _log(f"stream     : box {stream.cfg.box}: {len(stream.resident)} near tiles and {len(stream.far_resident)} far tiles "
+         f"loaded in {time.perf_counter() - t0:.1f} s")
 
 
 def night_hook(night, stream):
@@ -1087,7 +1146,24 @@ def build_host(args, simulation_app, stage, cs, aa_op):
 
     repo = scene_mod.repo_root(args.repo)
     stream, stream_adapter = build_stream(args, stage) if getattr(args, "stream", False) else (None, None)
-    scene_mod.setup_look(stage, repo=repo, log=_log, env=not args.no_env)
+    scene_mod.setup_look(stage, repo=repo, log=_log, env=bool(args.look) or not args.no_env)
+    if args.look:
+        from pxr import Usd
+        look = look_mod.load_look(args.look)
+
+        def tint(paths) -> None:
+            with Usd.EditContext(stage, stage.GetSessionLayer()):
+                look_mod.tint_materials((p for path in paths for p in Usd.PrimRange(stage.GetPrimAtPath(path))), look)
+
+        with Usd.EditContext(stage, stage.GetSessionLayer()):
+            look_mod.apply_look(stage, cs, look, Path(stage.GetRootLayer().realPath).parent)
+        if stream_adapter is not None:
+            stream_adapter.after_load = tint
+        else:
+            tint(["/World"])
+        _log(f"look       : {args.look}: no environment presets, no automatic exposure, no night layer")
+    if args.stream_box:
+        preload(stream, simulation_app)
     applier = None
     night = None
     if not args.no_env:
@@ -1103,7 +1179,7 @@ def build_host(args, simulation_app, stage, cs, aa_op):
             applier.night_hook = night_hook(None, stream)
         applier.apply({"time_of_day": "day"}, source="init")   # the warm-up render compiles the day dome
 
-    pool = writer = None
+    pool = writer = parked = None
     if not args.no_actors:
         from pxr import Usd
         from valdrada_omni.pools import CullPolicy, VehiclePool
@@ -1118,6 +1194,10 @@ def build_host(args, simulation_app, stage, cs, aa_op):
             pool = VehiclePool(stage, writer, log=_log, cull=cull, glass=args.glass)
             if getattr(args, "stream", False):
                 writer.park_on_remove = bool(args.park)
+            if args.no_labels:
+                from valdrada_omni.parked import ParkedPool
+                pool.types = ("vehicle",)
+                parked = ParkedPool(stage, pool, log=_log)
         _log(f"pool       : {args.writer} writer, root {pool.root_path}, prototypes {prototypes}; cull "
              f"frustum={cull.frustum} distance={cull.distance_m} m margin={cull.margin_m} m")
     walkers = None
@@ -1142,9 +1222,21 @@ def build_host(args, simulation_app, stage, cs, aa_op):
     elif not args.no_actors:
         _log("walkers    : disabled (--no-walkers)")
 
+    props = None
+    if not args.no_actors:
+        from valdrada_omni.props import PropPool
+        with Usd.EditContext(stage, stage.GetSessionLayer()):
+            props = PropPool(stage, repo / "out" / "props", fabric=args.writer == "fabric", log=_log)
+        _log(f"props      : root {props.root_path}, models {props.props_dir}")
+
     capturer = capture_mod.Capturer(log=_log, rt_subframes=args.subframes, label_source=args.label_source,
                                     amodal_enabled=args.amodal_cuboid, instance_readout=args.instance_readout,
-                                    gpu_index=args.gpu, pt_warmup=args.pt_warmup)
+                                    gpu_index=args.gpu, pt_warmup=args.pt_warmup, plain=args.no_labels)
+    if args.look:
+        capturer.far_m = look_mod.WATER_M
+        capturer.cut_height_share = 0.25
+        capturer.exposure_time = float(cs.get(capture_mod.EXPOSURE_KEY) or env_mod.BASE_EXPOSURE_TIME)
+        _log(f"look       : exposure time {capturer.exposure_time} s, Kit's automatic exposure {cs.get('/rtx/post/histogram/enabled')}")
     capturer.attach_stage(stage)
     if applier is not None:
         capturer.exposure = env_mod.ExposureController(applier, log=_log, k=args.exposure_k)
@@ -1162,7 +1254,7 @@ def build_host(args, simulation_app, stage, cs, aa_op):
          f"dlss execMode={cs.get('/rtx/post/dlss/execMode')}")
 
     parts = SimpleNamespace(args=args, stage=stage, cs=cs, aa_op=aa_op, applier=applier, night=night, pool=pool,
-                            writer=writer, walkers=walkers, capturer=capturer, host=None, client=None,
+                            writer=writer, walkers=walkers, props=props, parked=parked, capturer=capturer, host=None, client=None,
                             simulation_app=simulation_app, stream=stream, stream_adapter=stream_adapter)
     parts.host, parts.client = connect_core(args, parts)
     return parts
@@ -1171,7 +1263,7 @@ def build_host(args, simulation_app, stage, cs, aa_op):
 def connect_core(args, parts):
     """The Host (message handlers) and the not-yet-started RendererClient for the core at args.host:args.port."""
     stream = getattr(parts, "stream", None)
-    host = Host(parts.capturer, pool=parts.pool, writer=parts.writer, walkers=parts.walkers, log=_log,
+    host = Host(parts.capturer, pool=parts.pool, writer=parts.writer, walkers=parts.walkers, props=parts.props, parked=parts.parked, log=_log,
                 state_every=args.state_every, env=parts.applier, night=parts.night, cull_union=args.cull_union,
                 status_fn=kit_load_status, stage_levels=stage_level_count(parts.stage),
                 stream=stream, stream_update=parts.simulation_app.update if stream is not None else None,
@@ -1180,7 +1272,7 @@ def connect_core(args, parts):
     host.aa_op = parts.aa_op
     _log_sim_inventory(parts.stage, pool=parts.pool, walkers=parts.walkers)
     _log(f"load       : {host.stage_levels} stage level(s) open; render.loaded reports Kit's asset/streaming status")
-    client = RendererClient(args.host, args.port, handlers=host, outputs=list(SERVED),
+    client = RendererClient(args.host, args.port, handlers=host, outputs=list(parts.capturer.served),
                             renderer="omniverse", amodal=bool(args.amodal_cuboid), tier=args.quality, log=_log,
                             gpu=capture_mod.gpu_name(args.gpu), load_cameras=stream is not None,
                             coalesce_states=stream is not None)
@@ -1201,6 +1293,10 @@ def main(argv=None) -> int:
     # Fabric transforms are only rendered by the OmniHydra fast scene delegate (S3 pitfall 1); with actors off the
     # renderer stays exactly M0's (the USD scene delegate).
     extra_args = [] if args.no_actors else ["--/omnihydra/useFastSceneDelegate=true"]
+    if args.stream_box:
+        # About 954,000 buffer descriptors, less those kept back for other uses (Kit keeps back 515,000), are what all
+        # meshes together may take. A mesh without one is not drawn.
+        extra_args += ["--/rtx/reservedDescriptors=100000"]
     app_config = {"headless": True, "width": args.width, "height": args.height,
                   "create_new_stage": False, "extra_args": extra_args}
     if args.gpu is not None:
@@ -1229,7 +1325,7 @@ def main(argv=None) -> int:
     if dev is not None:                         # dev session hook 2/4: the stage as a cold start leaves it before the host
         dev.stage_opened(stage)
     b = build_host(args, simulation_app, stage, cs, aa_op)
-    client, host, writer, walkers, capturer = b.client, b.host, b.writer, b.walkers, b.capturer
+    client, host, capturer = b.client, b.host, b.capturer
     if dev is not None:                         # dev session hook 3/4: baseline census, status "ready"
         dev.built(b, time.perf_counter() - t_proc)
     del b                                       # the cold start's parts must not outlive a reload (the loop's locals are swapped)
@@ -1245,7 +1341,7 @@ def main(argv=None) -> int:
     answered = 0
     try:
         client.link.start()
-        _log(f"renderer   : ready, attaching to {args.host}:{args.port} (outputs {', '.join(SERVED)})")
+        _log(f"renderer   : ready, attaching to {args.host}:{args.port} (outputs {', '.join(capturer.served)})")
         last_report = time.monotonic()
         last_update = 0.0
         last_flag_check = 0.0
@@ -1253,8 +1349,7 @@ def main(argv=None) -> int:
             if dev is not None:                  # dev session hook 4/4: a reload / attach request swaps the parts
                 swapped = dev.poll()
                 if swapped is not None:
-                    args, client, host, writer, walkers, capturer = (swapped.args, swapped.client, swapped.host,
-                                                                     swapped.writer, swapped.walkers, swapped.capturer)
+                    args, client, host, capturer = swapped.args, swapped.client, swapped.host, swapped.capturer
             # pump() blocks on the link while the queue is empty, so a capture's step() runs as soon as it arrives.
             # An active render product renders on *every* app.update() (S1), so idle updates are throttled: a frame
             # goes to Kit only when no message was dispatched and the last idle update is older than IDLE_UPDATE_S.
@@ -1266,13 +1361,17 @@ def main(argv=None) -> int:
                 _log("renderer   : handler failed:\n" + traceback.format_exc())
                 raise
             t_pump = time.perf_counter() - t_loop
+            if args.stream_box and n and host.attach_pending():
+                # Until Fabric has the new prims their poses are USD edits, and Hydra pays for each of them at the next
+                # frame (with 353 tiles more than 0.1 s apiece: minutes after a few hundred ticks without a picture).
+                simulation_app.update()
+                host.rendered()
+                host.sync()
+                last_update = time.monotonic()
             now = time.monotonic()
             if n == 0 and now - last_update >= IDLE_UPDATE_S:
                 simulation_app.update()
-                if writer is not None and hasattr(writer, "rendered"):
-                    writer.rendered()
-                if walkers is not None and hasattr(walkers.writer, "rendered"):
-                    walkers.writer.rendered()
+                host.rendered()
                 last_update = time.monotonic()
             elif n == 0 and not client.link.connected:
                 time.sleep(0.05)
@@ -1281,10 +1380,7 @@ def main(argv=None) -> int:
                 t_upd = time.perf_counter()
                 simulation_app.update()
                 t_upd = time.perf_counter() - t_upd
-                if writer is not None and hasattr(writer, "rendered"):
-                    writer.rendered()
-                if walkers is not None and hasattr(walkers.writer, "rendered"):
-                    walkers.writer.rendered()
+                host.rendered()
                 last_update = time.monotonic()
                 total = time.perf_counter() - t_loop
                 if total > 8.0:                        # where a slow loop pass went (a teleport's chunks are 5-8 s; the rest is the stall)
