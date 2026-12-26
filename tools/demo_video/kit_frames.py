@@ -17,7 +17,7 @@ import yaml
 from spatialos.config import load_config
 from tools.demo_video.pictures import depth_path, save_picture
 
-CUT_M = 200.0            # a camera that moves further than this between two pictures is a cut
+CUT = 0.25               # a camera that moves further than this part of its distance to the target makes a cut
 
 
 def main() -> int:
@@ -72,7 +72,7 @@ def render(city, plan: dict, folder: Path, every: int, at, log) -> None:
     last = np.full(3, np.inf)
     for done, k in enumerate(todo):
         city.set_camera(eyes[k], targets[k], float(fov[k]))
-        if not np.linalg.norm(eyes[k] - last) < CUT_M:      # a new view: let its textures arrive and the lighting settle
+        if not np.linalg.norm(eyes[k] - last) < CUT * np.linalg.norm(eyes[k] - targets[k]):      # a new view: let its textures arrive and the lighting settle
             for _ in range(4):
                 city.capture(8)
         last = eyes[k]

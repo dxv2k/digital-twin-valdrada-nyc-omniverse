@@ -82,8 +82,8 @@ def clock(t: float) -> str:
 
 # ---- things drawn in more than one scene ---------------------------------------------------------------------------
 def model_scale(dist: float) -> float:
-    """How many times larger than life a drone is drawn: about 60 pixels at 400 m, fewer from farther away."""
-    pixels = 60.0 * (400.0 / dist) ** 0.6
+    """How many times larger than life a drone is drawn: about 84 pixels at 400 m, fewer from farther away."""
+    pixels = 84.0 * (400.0 / dist) ** 0.6
     return max(pixels * dist * 0.728 / H / 2.2, 1.0)
 
 

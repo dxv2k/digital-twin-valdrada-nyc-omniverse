@@ -156,7 +156,7 @@ def drone_px(f: Frame, drone: int):
     i = np.nonzero(drones == drone)[0]
     if not len(i):
         return None
-    xy, seen = f.view.project(pos[i] + (0.0, 0.0, 0.5 * model_scale(f.pose.dist)))
+    xy, _ = f.view.project(pos[i] + (0.0, 0.0, 1.1 * model_scale(f.pose.dist)))
     return tuple(xy[0])
 
 
@@ -252,7 +252,7 @@ def registration(film: Film) -> list[Shot]:
     kind = cfg.fleet.classes[hero["class"]]
     pad = int(pads_of(tr, station, 1)[0])
     block = tr.pads[pads_of(tr, station), 2:5]
-    close = look_from(film, np.concatenate([block, block + (0, 0, 30)]), 300.0, 34.0, -100.0)
+    close = look_from(film, np.concatenate([tr.pads[pad, 2:5][None], block.mean(axis=0)[None]]), 150.0, 30.0, -100.0, 0.10)
     last = max(e["t"] for e in events) * tr.tick_s
     home = tr.drones[:, 1].astype(int)
     size = np.bincount(home[1:], minlength=len(tr.stations))
@@ -281,7 +281,7 @@ def registration(film: Film) -> list[Shot]:
                                 ("wind limit", f"{kind.max_wind_mps:.0f} m/s"), ("carries", f"{kind.payload} parcel")],
                          progress=f.s / 6.4)
         f.hud.state_strip(32, H - 104, "registered", alpha=f.fade(3.6, 0.5))
-        xy, _ = f.view.project(tr.pads[pad, 2:5][None] + (0.0, 0.0, 1.0 * model_scale(f.pose.dist)))
+        xy, _ = f.view.project(tr.pads[pad, 2:5][None] + (0.0, 0.0, 1.5 * model_scale(f.pose.dist)))
         f.hud.label(tuple(xy[0]), ["small drone", hero["serial"]], BLUE, f.fade(0.2))
         f.hud.legend(W - 32, H - 32, enlarged(f, model_scale(f.pose.dist)))
         f.shown |= {"actor": record["actor"], "registered_event": done}

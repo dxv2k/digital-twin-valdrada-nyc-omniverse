@@ -434,7 +434,7 @@ void main(){
   if (r > 1.0) discard;
   float blur = 0.22 + 0.20 * pow(abs(cos(a - 0.9 * r)), 6.0);
   float rim = smoothstep(0.84, 0.93, r);
-  c = vec4(mix(vec3(0.10, 0.12, 0.15), k * 0.8, rim), mix(blur, 0.85, rim));
+  c = vec4(mix(mix(vec3(1.0), k, 0.6), k, rim), mix(blur + 0.12, 0.95, rim));
 }"""
 _BLOB_VS = """#version 430
 in vec2 corner; in vec3 at; in float radius; in float strength; uniform mat4 vp; out vec2 q; out float k;
@@ -694,7 +694,7 @@ class CityView(Renderer):
         if not low.any():
             return
         r, h = radius[low], np.maximum(height[low], 0.0)
-        data = np.column_stack([pos[low, :2], floor[low] + 0.05, r + 0.05 * h, 0.55 * (1.0 - h / (14.0 * r))])
+        data = np.column_stack([pos[low, :2], floor[low] + 0.05, r + 0.05 * h, 0.38 * (1.0 - h / (14.0 * r))])
         inst = self.ctx.buffer(data.astype(np.float32).tobytes())
         vao = self.ctx.vertex_array(self.blob_prog, [(self.corners, "2f", "corner"),
                                                      (inst, "3f 1f 1f/i", "at", "radius", "strength")])
