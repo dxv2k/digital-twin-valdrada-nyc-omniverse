@@ -105,6 +105,7 @@ class Camera:
     """Orbit camera. `shift` moves the picture by a fraction of the half frame (x right, y up)."""
 
     def __init__(self, target, azimuth, elevation, distance, aspect, fov=26.0, shift=(0.0, 0.0)) -> None:
+        self.target = np.asarray(target, float)
         a, e = math.radians(azimuth), math.radians(elevation)
         self.eye = np.asarray(target, float) + distance * np.array(
             [math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)])

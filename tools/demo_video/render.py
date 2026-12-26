@@ -177,20 +177,26 @@ class View:
 
 
 class Film:
+    """The seven scenes. A film of another scenario (nyc.py) changes the names, the windows and the cameras."""
+    scenario = "s_small"
+    headline, tagline = "Spatial OS kernel PoC", "drones share city airspace through claims"
+    fault_run = FAULT_RUN
+    fault_window = (1178.0, 1230.0)              # simulation time of the lost-link scene
+
     def __init__(self, traces: Path, runs: Path) -> None:
-        cfg = load_config(runs / "s_small_D_1" / "config.yaml")
+        name = self.scenario
+        cfg = load_config(runs / f"{name}_D_1" / "config.yaml")
         self.grid = grid_of(cfg)
         self.voxel = self.grid.voxel_size
         self.pair_rule = f"pair within {cfg.separation.d_h_m:.0f} m × {cfg.separation.d_v_m:.0f} m"
         self.measured = f"whole run, {cfg.scenario.measure_s:,} s"
-        self.numbers = result_numbers(REPO, runs)
+        self.numbers = self.read_numbers(runs)
         self.n = {k: v["value"] for k, v in self.numbers.items()}
-        self.b = Trace(traces / "s_small_B_1", T0, 762.0)
-        self.d = Trace(traces / "s_small_D_1", T0, 762.0)
-        self.f = Trace(traces / FAULT_RUN, 1178.0, 1230.0)
+        self.b = Trace(traces / f"{name}_B_1", T0, 762.0)
+        self.d = Trace(traces / f"{name}_D_1", T0, 762.0)
+        self.f = Trace(traces / self.fault_run, *self.fault_window)
         self.lost_at, self.lost_fid = self.f.faults[0].tolist()
-        ctx = gpu_context(GPU)
-        full, half = (Renderer(ctx, self.d.static, self.voxel, w, H) for w in (W, W // 2))
+        full, half = self.renderers()
         self.full = {k: View(full, t, self.voxel) for k, t in (("b", self.b), ("d", self.d), ("f", self.f))}
         self.half = {k: View(half, t, self.voxel) for k, t in (("b", self.b), ("d", self.d))}
         self.scenes = [("title", 3.0, self.title), ("city", 8.0, self.city), ("without", 20.0, self.without),
@@ -198,6 +204,14 @@ class Film:
                        ("end", 6.0, self.end)]
         self.duration = sum(s[1] for s in self.scenes)
         self.log: dict = {}                       # what the last frame showed, for checking against the files
+
+    def read_numbers(self, runs: Path) -> dict:
+        return result_numbers(REPO, runs)
+
+    def renderers(self) -> list:
+        """One for the whole frame, one for half of it."""
+        ctx = gpu_context(GPU)
+        return [Renderer(ctx, self.d.static, self.voxel, w, H) for w in (W, W // 2)]
 
     def frame(self, time_s: float) -> np.ndarray:
         start = 0.0
@@ -211,25 +225,37 @@ class Film:
             start += length
         raise AssertionError
 
-    @staticmethod
-    def camera(s: float, aspect=W / H, distance=2320.0, shift=(0.0, 0.07)) -> Camera:
-        return Camera(CENTER, -68.0 + 0.45 * s, 41.0, distance, aspect, shift=shift)
+    # ---- cameras
+    def cam_title(self, s: float) -> Camera:
+        return Camera(CENTER, -80 + 1.5 * s, 30, 1750, W / H)
+
+    def cam_city(self, w: float) -> Camera:
+        return Camera((500, 500, 40), -112 + 44 * w, 33 + 8 * w, 2250, W / H, shift=(-0.07, 0.05))
+
+    def camera(self, s: float) -> Camera:
+        return Camera(CENTER, -68.0 + 0.45 * s, 41.0, 2320.0, W / H, shift=(0.0, 0.07))
+
+    def cam_side(self, s: float) -> Camera:
+        return Camera(CENTER, -68.0 + 0.45 * s, 48.0, 3400.0, (W // 2) / H, shift=(0.0, 0.05))
+
+    def cam_fault(self, s: float, t: float) -> Camera:
+        w = smooth((t - 1200) / 12)
+        return Camera((740 - 60 * w, 400 - 10 * w, 50), -75 + 0.4 * s, 40, 1250 + 420 * w, W / H, shift=(-0.06, 0.02))
 
     # ---- 1
     def title(self, s, length) -> np.ndarray:
         r = self.full["d"].r
-        r.begin(Camera(CENTER, -80 + 1.5 * s, 30, 1750, W / H))
+        r.begin(self.cam_title(s))
         h = Hud((r.end() * 0.30).astype(np.uint8))
-        h.text(W / 2, H / 2 - 58, "Spatial OS kernel PoC", 92, 700, WHITE, "mm")
-        h.text(W / 2, H / 2 + 46, "drones share city airspace through claims", 46, 500, CYAN, "mm")
+        h.text(W / 2, H / 2 - 58, self.headline, 92, 700, WHITE, "mm")
+        h.text(W / 2, H / 2 + 46, self.tagline, 46, 500, CYAN, "mm")
         return h.array()
 
     # ---- 2
     def city(self, s, length) -> np.ndarray:
         view, g = self.full["d"], self.grid
         r = view.r
-        cam = Camera((500, 500, 40), -112 + 44 * smooth(s / length), 33 + 8 * smooth(s / length), 2250, W / H,
-                     shift=(-0.07, 0.05))
+        cam = self.cam_city(smooth(s / length))
         r.begin(cam)
         r.lines(view.pad_rings, rgba(C_CYAN, 0.95, len(view.pad_rings)), 2.4)
         sx, sy, _ = g.size_m
@@ -247,7 +273,7 @@ class Film:
             r.lines(np.stack([q[0], np.roll(q[0], -1, axis=0)], axis=1), rgba(color, 0.95 * a, 4), 2.4)
             labels.append((cam.project((sx, 0, z), W, H), f"{z:.0f} m   heading {names[i]}", color, a))
         h = Hud(r.end())
-        h.title(48, 44, "The city", f"s_small · {sx:,.0f} × {sy:,.0f} m · {len(self.d.pads)} pads")
+        h.title(48, 44, "The city", f"{self.scenario} · {sx:,.0f} × {sy:,.0f} m · {len(self.d.pads)} pads")
         for i, ((x, y), text, color, a) in enumerate(labels):
             ly = 560 - 46 * i
             c = tuple(int(255 * v) for v in color)
@@ -268,7 +294,7 @@ class Film:
         cam = self.camera(s)
         info = view.draw(t, cam, False)
         h = Hud(view.r.end())
-        self.header(h, "Without claims", "condition B · s_small · seed 1", t, "2×")
+        self.header(h, "Without claims", f"condition B · {self.scenario} · seed 1", t, "2×")
         for a, b, k0, _ in tr.collisions[(tr.collisions[:, 2] >= T0 * 10)].tolist():
             age = t - k0 * STEP_S
             if 0 <= age < 2.4 and (p := tr.position(a, min(t, k0 * STEP_S + 0.5))) is not None:
@@ -304,7 +330,7 @@ class Film:
         cam = self.camera(s)
         info = view.draw(t, cam, True)
         h = Hud(view.r.end())
-        self.header(h, "With claims", "condition D · s_small · seed 1", t, "2×")
+        self.header(h, "With claims", f"condition D · {self.scenario} · seed 1", t, "2×")
         self.refusal_labels(h, cam, t)
         n_i, n_c = tr.count(tr.intrusions, t), tr.count(tr.collisions, t)
         h.cards(48, H - 172, [("intrusions", str(n_i), CYAN), ("collisions", str(n_c), CYAN),
@@ -320,7 +346,7 @@ class Film:
     def side(self, s, length) -> np.ndarray:
         run = 12.0
         t = T0 + 40.0 + 10.0 * min(s, run)
-        cam = Camera(CENTER, -68.0 + 0.45 * s, 48.0, 3400.0, (W // 2) / H, shift=(0.0, 0.05))
+        cam = self.cam_side(s)
         total = smooth((s - run - 0.2) / 0.4)
         halves = []
         for key, tr, head, sub in (("b", self.b, "Without claims", "condition B"), ("d", self.d, "With claims", "condition D")):
@@ -335,7 +361,7 @@ class Film:
                                   ("airborne", str(info["airborne"]), WHITE)], 216)
             self.log[key] = {"intrusions": n_i, "collisions": n_c, "given_up": n_g, "airborne": info["airborne"]}
             if total > 0:
-                m = {k: self.n[f"s_small_{key.upper()}_1_{k}"]
+                m = {k: self.n[f"{self.scenario}_{key.upper()}_1_{k}"]
                      for k in ("intrusions", "collisions", "flights_rejected", "flights_completed")}
                 h.d.rectangle((0, 0, W // 2, H), fill=(6, 10, 18, int(150 * total)))
                 h.panel(120, 300, 840, 720, (9, 14, 24, int(240 * total)))
@@ -359,8 +385,7 @@ class Film:
     def fault(self, s, length) -> np.ndarray:
         tr, view, fid, off = self.f, self.full["f"], self.lost_fid, self.lost_at
         t = tr.t0 + 2.0 * s
-        w = smooth((t - 1200) / 12)
-        cam = Camera((740 - 60 * w, 400 - 10 * w, 50), -75 + 0.4 * s, 40, 1250 + 420 * w, W / H, shift=(-0.06, 0.02))
+        cam = self.cam_fault(s, t)
         lost = fid if t >= off else 0
         info = view.draw(t, cam, True, dim=0.55, lost=lost)
         region = tr.contingency_of(fid, t)
@@ -368,7 +393,7 @@ class Film:
             ring = circle(region[0], region[1], 1.5, region[2], 96)
             view.r.lines(ring, rgba(C_RED, 0.95, len(ring)), 3.0)
         h = Hud(view.r.end())
-        self.header(h, "Fault: lost link", "condition D · s_small · seed 1", t, "2×")
+        self.header(h, "Fault: lost link", f"condition D · {self.scenario} · seed 1", t, "2×")
         self.fault_log(h, t)
         state = info["state"]
         at = tr.position(fid, t)
@@ -428,12 +453,11 @@ class Film:
         h.block((x, y, W, y + 24 + 36 * len(rows)))
 
     # ---- 7
-    def end(self, s, length) -> np.ndarray:
+    def end_cells(self) -> tuple:
+        """(label, [(text, colour)], line below) of the four cells of the end card."""
         n = self.n
-        h = Hud(np.full((H, W, 3), (8, 12, 20), dtype=np.uint8))
-        h.text(W / 2, 128, "What the PoC measured", 60, 700, WHITE, "mm")
         share = " / ".join(f"{n[k + '_given_up_pct']:.0f}" for k in ("s_small", "s1k", "s10k"))
-        cells = (
+        return (
             ("Intrusions, s1k", [(f"{n['s1k_B_intrusions']:,.0f}", RED), ("→", DIM), (f"{n['s1k_D_intrusions']:,.0f}", CYAN)],
              f"without → with claims · airborne {n['s1k_B_airborne']:,.0f} → {n['s1k_D_airborne']:,.0f}"),
             ("Flights given up with claims", [(f"{share} %", AMBER)],
@@ -441,9 +465,13 @@ class Film:
             ("Real-time factor, s10k", [(f"{n['s10k_rtf']:.1f}×", WHITE)], "condition E · one CPU core"),
             ("Tests", [(f"{n['tests_passed']} pass", WHITE)], "uv run pytest"),
         )
+
+    def end(self, s, length) -> np.ndarray:
+        h = Hud(np.full((H, W, 3), (8, 12, 20), dtype=np.uint8))
+        h.text(W / 2, 128, "What the PoC measured", 60, 700, WHITE, "mm")
         cw, ch, gap = 820, 340, 40
         x0, y0 = (W - 2 * cw - gap) / 2, 236
-        for i, (label, parts, sub) in enumerate(cells):
+        for i, (label, parts, sub) in enumerate(self.end_cells()):
             a = smooth((s - 0.15 * i) / 0.4)
             x, y = x0 + (i % 2) * (cw + gap), y0 + (i // 2) * (ch + gap)
             h.panel(x, y, x + cw, y + ch, (20, 29, 45, int(255 * a)), 18)
@@ -465,6 +493,21 @@ def encoder(path: Path) -> subprocess.Popen:
          "-color_trc", "bt709", "-movflags", "+faststart", str(path)], stdin=subprocess.PIPE)
 
 
+def write_video(film: Film, out: Path) -> None:
+    n, begin = round(film.duration * FPS), perf_counter()
+    enc = encoder(out)
+    with open(out.parent / "frames.jsonl", "w") as log:           # the numbers shown on every frame
+        for i in range(n):
+            enc.stdin.write(film.frame(i / FPS).tobytes())
+            log.write(json.dumps(film.log, default=str) + "\n")
+            if i % 300 == 0:
+                print(f"frame {i}/{n}  {perf_counter() - begin:.0f} s", flush=True)
+    enc.stdin.close()
+    if enc.wait():
+        raise SystemExit("ffmpeg failed")
+    print(out, f"{n} frames, {perf_counter() - begin:.0f} s")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--traces", type=Path, default=REPO / "out/demo/trace")
@@ -480,18 +523,7 @@ def main() -> None:
             Image.fromarray(film.frame(t)).save(args.out.parent / f"preview_{t:06.2f}.png")
             print(json.dumps(film.log, default=str))
         return
-    n, begin = round(film.duration * FPS), perf_counter()
-    enc = encoder(args.out)
-    with open(args.out.parent / "frames.jsonl", "w") as log:      # the numbers shown on every frame
-        for i in range(n):
-            enc.stdin.write(film.frame(i / FPS).tobytes())
-            log.write(json.dumps(film.log, default=str) + "\n")
-            if i % 300 == 0:
-                print(f"frame {i}/{n}  {perf_counter() - begin:.0f} s", flush=True)
-    enc.stdin.close()
-    if enc.wait():
-        raise SystemExit("ffmpeg failed")
-    print(args.out, f"{n} frames, {perf_counter() - begin:.0f} s")
+    write_video(film, args.out)
 
 
 if __name__ == "__main__":

@@ -50,9 +50,10 @@ def fault_names(cfg) -> str:
 
 
 class Sim:
-    """Everything of one run, wired together. `step_tick()` is one pass of the loop of spec 10."""
+    """Everything of one run, wired together. `step_tick()` is one pass of the loop of spec 10.
+    `make_world(cfg, grid, static)` builds the world: StubWorld, or IsaacWorld inside Isaac Sim (spatialos/isaac)."""
 
-    def __init__(self, cfg, out_dir=None) -> None:
+    def __init__(self, cfg, out_dir=None, make_world=StubWorld) -> None:
         self.cfg = cfg
         self.out_dir = None if out_dir is None else Path(out_dir)
         if self.out_dir is not None:
@@ -65,7 +66,7 @@ class Sim:
         self.grid = grid = grid_of(cfg)
         self.static = load_or_generate_city(cfg, grid, rng_stream(seed, "city"))
         self.pads = place_pads(cfg, grid, self.static, rng_stream(seed, "pads"))
-        self.world = StubWorld(cfg, grid, self.static)
+        self.world = make_world(cfg, grid, self.static)
         self.planner = RoutePlanner(grid, self.static, cfg["lib"])
         self.evaluator = Evaluator(cfg, grid, self.static)
 

@@ -1,0 +1,69 @@
+"""Isaac Sim: renders the pictures of a plan (nyc.py) in our NYC city. One raw file per picture: RGB bytes, then the
+depth along the view axis as uint16 counts of `depth_unit` metres.
+
+    tools/isaac.sh -m tools.demo_video.kit_frames out/nyc-demo/plan.npz out/nyc-demo/pictures [--every 30] [--kind full half]
+
+Pictures that exist are skipped, so a stopped job goes on where it was. `--every N` renders every Nth picture only.
+"""
+from __future__ import annotations
+
+import argparse
+import time
+from pathlib import Path
+
+import numpy as np
+
+from spatialos.config import load_config
+
+
+def save(path: Path, rgb: np.ndarray, depth: np.ndarray, unit: float) -> None:
+    d = np.where(np.isfinite(depth), depth / unit, 65535.0)
+    part = path.with_suffix(".part")
+    with open(part, "wb") as f:
+        f.write(rgb.tobytes())
+        f.write(np.clip(np.rint(d), 0, 65535).astype(np.uint16).tobytes())
+    part.rename(path)
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    p.add_argument("plan", type=Path)
+    p.add_argument("out", type=Path)
+    p.add_argument("--scenario", default="nyc_small_high")
+    p.add_argument("--kind", nargs="+", default=["full", "half"], choices=["full", "half"])
+    p.add_argument("--every", type=int, default=1)
+    p.add_argument("--set", nargs="+", action="extend", default=[], metavar="A.B=C")
+    args = p.parse_args()
+
+    from spatialos.isaac.bridge import KitCity, log
+
+    plan = dict(np.load(args.plan))
+    city = KitCity(load_config(args.scenario, args.set))
+    city.open()
+    for kind in args.kind:
+        render_kind(city, plan, kind, args.out / kind, args.every, log)
+    city.close()
+    return 0
+
+
+def render_kind(city, plan: dict, kind: str, folder: Path, every: int, log) -> None:
+    from spatialos.isaac.bridge import DRONES, Instancer, drone_mesh
+
+    folder.mkdir(parents=True, exist_ok=True)
+    drones = Instancer(city, DRONES, plan["palette"], drone_mesh(), emissive=float(city.cfg["isaac"]["drone_emissive"]))
+    city.resize(*plan[f"{kind}_size"].tolist())
+    ids, off, rows = plan[f"{kind}_id"], plan[f"{kind}_off"], plan[f"{kind}_drones"]
+    todo = [k for k in range(0, len(ids), every) if not (folder / f"{ids[k]:05d}.raw").exists()]
+    begin = time.perf_counter()
+    for done, k in enumerate(todo):
+        d = rows[off[k]:off[k + 1]]
+        city.set_camera(plan[f"{kind}_eye"][k], plan[f"{kind}_target"][k], float(plan["fov"]))
+        drones.set(d[:, :3], d[:, 3], d[:, 5].astype(np.int32), d[:, 4])
+        rgb, depth = city.capture()
+        save(folder / f"{ids[k]:05d}.raw", rgb, depth, float(plan["depth_unit"]))
+        if done % 100 == 0:
+            log(f"{kind} {done}/{len(todo)}  {time.perf_counter() - begin:.0f} s")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

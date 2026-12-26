@@ -117,6 +117,34 @@ city:                   # spec 3 "Static obstacles", stage 0 synthetic city
     trees: [/Trees/]
     pad_tree_clear_m: 8.0 # no pad with a tree closer than this to its centre (the claimed tube's radius, lib.r_buf_m)
 
+isaac:                  # M5: spatialos/isaac, Isaac Sim as the city
+  frames_per_tick: 1    # Kit frames stepped after every kernel tick (lockstep)
+  subframes: 2          # extra ray-tracing subframes per captured picture
+  context_m: 512.0      # near tiles are loaded this far around the grid
+  far_tiles: /World/Far
+  far_tile_size_m: 2048.0
+  far_m: 6000.0         # the far skyline is loaded this far around the grid
+  tile_batch: 2         # tile payloads loaded between two Kit frames
+  drone_scale: 1.0      # size of the drawn drone (1 = 2 m across); positions are never scaled
+  drone_emissive: 0.6   # own light of the drone's colour, so that it stays readable in the shade
+  max_voxels: 5000      # claimed voxels drawn, nearest to the camera first (spec M5)
+  look:                 # as renderer/load_scene.py
+    sky: sky/partly_cloudy_clamped.exr   # beside the stage
+    sky_intensity: 1500.0
+    sky_color: [1.0, 0.93, 0.82]
+    sun_intensity: 3.0
+    sun_exposure: 8.3
+    sun_color: [1.0, 0.92, 0.80]
+    settings:
+      /rtx/post/tonemap/op: 6              # ACES
+      /rtx-transient/post/aa/limitedOps: false
+      /rtx/post/dlss/execMode: 0
+      /rtx/post/aa/op: 2                   # FXAA: DLSS and TAA smear moving drones
+      /rtx/post/motionBlur/enabled: false
+      /rtx/ambientOcclusion/enabled: true
+      /rtx/ambientOcclusion/rayLength: 150.0
+      /rtx/fog/enabled: false
+
 faults:                 # spec 9.3; rates are 0 by default and set per scenario / per fault run
   lost_link:
     rate_per_flight_hour: 0.0

@@ -44,9 +44,8 @@ def column_tops(tris: np.ndarray, shape: tuple[int, int], cell: tuple[float, flo
     size = np.array(cell)
     lo = np.floor((tris[:, :, :2].min(1) + EDGE_M) / size).astype(np.int64)
     hi = np.floor((tris[:, :, :2].max(1) - EDGE_M) / size).astype(np.int64)
-    hi = np.maximum(hi, lo)                                      # smaller than EDGE_M: the cell of its low corner
     lo, hi = np.maximum(lo, 0), np.minimum(hi, (nx - 1, ny - 1))
-    keep = (lo <= hi).all(1)
+    keep = (lo <= hi).all(1)                                     # not: outside, or a wall exactly on a cell's side
     tris, lo, hi = tris[keep], lo[keep], hi[keep]
 
     one = (lo == hi).all(1)                                      # wholly inside one cell (most of them)
