@@ -43,10 +43,30 @@ def main() -> int:
     cfg = load_config(args.scenario, yaml.safe_load(args.look.read_text()))
     city = KitCity(cfg)
     city.open()
+    backdrop(city)
     for kind in args.kind:
         render_kind(city, plan, kind, args.out / kind, args.every, args.at, log)
     city.close()
     return 0
+
+
+def backdrop(city) -> None:
+    """A dark plane under the water level: the export has no data for New Jersey and the open sea, and the sky would
+    show through from below the horizon."""
+    from pxr import Gf, UsdGeom, UsdShade, Sdf
+
+    stage, f, r = city.stage, city.frame, 60_000.0
+    mesh = UsdGeom.Mesh.Define(stage, "/Spatialos/Backdrop")
+    mesh.GetPointsAttr().Set([Gf.Vec3f(*f.point(p).tolist()) for p in ((-r, -r, -16.0), (r, -r, -16.0), (r, r, -16.0), (-r, r, -16.0))])
+    mesh.GetFaceVertexCountsAttr().Set([4])
+    mesh.GetFaceVertexIndicesAttr().Set([0, 1, 2, 3])
+    mat = UsdShade.Material.Define(stage, "/Spatialos/BackdropLook")
+    shader = UsdShade.Shader.Define(stage, "/Spatialos/BackdropLook/S")
+    shader.CreateIdAttr("UsdPreviewSurface")
+    shader.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(0.03, 0.04, 0.07))
+    shader.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(0.9)
+    mat.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
+    UsdShade.MaterialBindingAPI.Apply(mesh.GetPrim()).Bind(mat)
 
 
 def render_kind(city, plan: dict, kind: str, folder: Path, every: int, at, log) -> None:

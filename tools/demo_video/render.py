@@ -180,6 +180,7 @@ class Film:
     """The seven scenes. A film of another scenario (nyc.py) changes the names, the windows and the cameras."""
     scenario = "s_small"
     headline, tagline = "Spatial OS kernel PoC", "drones share city airspace through claims"
+    title_light = 0.30                           # brightness of the picture behind the title
     fault_run = FAULT_RUN
     play_from = T0                               # simulation time at which the scenes with and without claims begin
     fault_window = (1178.0, 1230.0)              # simulation time of the lost-link scene
@@ -247,7 +248,7 @@ class Film:
     def title(self, s, length) -> np.ndarray:
         r = self.full["d"].r
         r.begin(self.cam_title(s))
-        h = Hud((r.end() * 0.30).astype(np.uint8))
+        h = Hud((r.end() * self.title_light).astype(np.uint8))
         h.text(W / 2, H / 2 - 58, self.headline, 92, 700, WHITE, "mm")
         h.text(W / 2, H / 2 + 46, self.tagline, 46, 500, CYAN, "mm")
         return h.array()

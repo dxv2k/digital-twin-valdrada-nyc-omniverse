@@ -237,7 +237,7 @@ class Instancer:
         """colors: rgb triples, prototype k has colour k. mesh: (points (P, 3) in grid axes, triangles (T, 3))."""
         from pxr import Gf, Sdf, UsdGeom, UsdShade, Vt
 
-        self.city, stage = city, city.stage
+        self.city, self.colors, stage = city, list(colors), city.stage
         self.pi = pi = UsdGeom.PointInstancer.Define(stage, path)
         points, faces = np.asarray(mesh[0], np.float64), np.asarray(mesh[1], np.int32)
         points = city.frame.vector(points) * city.frame.scale
@@ -268,13 +268,16 @@ class Instancer:
         """positions (N, 3) grid metres, yaw (N,) radians from east to north, colour index (N,), scale: number or (N,)."""
         from pxr import Sdf, Vt
 
-        n = len(positions)
+        n, spare = len(positions), len(self.colors)
+        scale = np.concatenate([np.broadcast_to(np.asarray(scale, dtype=np.float32), n), np.full(spare, 1e-3)])
+        # one speck of every colour far under the ground: Kit logs four warnings a frame for a prototype without instances
+        positions = np.concatenate([np.asarray(positions, dtype=np.float64).reshape(-1, 3), np.tile((0.0, 0.0, -5000.0), (spare, 1))])
+        yaw, color, n = np.append(yaw, np.zeros(spare)), np.append(color, np.arange(spare)), n + spare
         quat = np.zeros((n, 4), dtype=np.float16)                # i, j, k, real
         half = 0.5 * np.asarray(yaw, dtype=np.float64)
         quat[:, 1 if self.city.frame.y_up else 2] = np.sin(half)
         quat[:, 3] = np.cos(half)
-        scales = np.empty((n, 3), dtype=np.float32)
-        scales[:] = np.broadcast_to(np.asarray(scale, dtype=np.float32), n)[:, None]
+        scales = np.repeat(scale[:, None], 3, axis=1).astype(np.float32)
         values = (Vt.IntArray.FromNumpy(np.ascontiguousarray(color, dtype=np.int32)),
                   Vt.Vec3fArray.FromNumpy(self.city.frame.point(positions).astype(np.float32).reshape(-1, 3)),
                   Vt.QuathArray.FromNumpy(quat), Vt.Vec3fArray.FromNumpy(scales))

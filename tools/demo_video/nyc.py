@@ -115,6 +115,7 @@ def read_picture(folder: Path, width: int, height: int, shot: int) -> tuple[np.n
 class NycFilm(Film):
     scenario = "nyc_small_high"
     headline, tagline = "Spatial OS in New York", "drones share Midtown airspace through claims"
+    title_light = 0.55
     play_from = 690.0                             # most collisions happen in the pad columns; the first 90 s have few
     fault_run = "nyc_small_high_D_lost_link_1"
     fault_window = (936.0, 988.0)
@@ -143,23 +144,19 @@ class NycFilm(Film):
         return Camera((500, 500, 190), -118 + 1.5 * s, 17, 2500, W / H, FOV)
 
     def cam_city(self, w: float) -> Camera:
-        return Camera((560, 470, 215), -122 + 44 * w, 24 + 8 * w, 3000, W / H, FOV)
+        return Camera((570, 440, 235), -118 + 40 * w, 25 + 9 * w, 2850, W / H, FOV)
 
     def camera(self, s: float) -> Camera:
-        return Camera((500, 480, 215), -68.0 + 0.45 * s, 36.0, 2900.0, W / H, FOV)
+        return Camera((500, 450, 225), -68.0 + 0.45 * s, 36.0, 2700.0, W / H, FOV)
 
     def cam_side(self, s: float) -> Camera:
-        return Camera((500, 500, 190), -68.0 + 0.45 * s, 44.0, 4300.0, (W // 2) / H, FOV)
+        return Camera((500, 470, 190), -68.0 + 0.45 * s, 42.0, 4300.0, (W // 2) / H, FOV)
 
     def cam_fault(self, s: float, t: float) -> Camera:
-        w = smooth((t - self.lost_at - 17) / 12)
-        x, y = self.lost_xy
-        return Camera((x + (500 - x) * 0.4 * w, y + (480 - y) * 0.4 * w, 330), -75 + 0.4 * s, 34, 1700 + 700 * w, W / H, FOV)
-
-    @property
-    def lost_xy(self) -> tuple[float, float]:
-        x, y, _ = self.f.position(self.lost_fid, self.lost_at + 20.0)      # where the lost drone comes to rest
-        return float(x), float(y)
+        """From the park, looking south: the lost drone stops in front of the towers."""
+        w = smooth((t - self.lost_at - 17) / 14)
+        x, y, z = self.f.position(self.lost_fid, self.lost_at + 24.0)      # where it has come to rest
+        return Camera((x + 90 * w, y - 170 * w, z + 60 + 90 * w), 62 + 0.4 * s, 25 + 5 * w, 1350 + 850 * w, W / H, FOV)
 
     # ---- numbers
     def read_numbers(self, runs: Path) -> dict:

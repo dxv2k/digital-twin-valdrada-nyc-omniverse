@@ -89,7 +89,8 @@ class Trace:
 
     def given_up(self, t: float) -> int:
         end = self.flights[:, 4]
-        return int(np.count_nonzero((self.reasons == "max_ground_delay") & (end >= self.t0) & (end <= t)))
+        gave_up = np.isin(self.reasons, ("max_ground_delay", "no_route"))
+        return int(np.count_nonzero(gave_up & (end >= self.t0) & (end <= t)))
 
     def refusals(self, t: float) -> int:
         return sum(self.t0 <= tick <= t for tick, _ in self.refused)

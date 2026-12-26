@@ -29,7 +29,8 @@ class City:
 
     def frames(self, n: int) -> None:
         pi = UsdGeom.PointInstancer(self.stage.GetPrimAtPath(DRONES))
-        self.shown.append((n, np.array(pi.GetPositionsAttr().Get(), dtype=float).reshape(-1, 3)))
+        size = np.array(pi.GetScalesAttr().Get(), dtype=float).reshape(-1, 3)[:, 0]
+        self.shown.append((n, np.array(pi.GetPositionsAttr().Get(), dtype=float).reshape(-1, 3)[size >= 1.0]))
 
 
 def _cfg(**over):
