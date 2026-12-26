@@ -14,6 +14,27 @@ from typing import Sequence
 
 import numpy as np
 
+from spatialos.grid import Grid
+
+
+class Floor:
+    """The floor height of every grid column (W8, E6): the z of the landing position in it, else 0."""
+
+    def __init__(self, grid: Grid, positions):
+        pos = np.asarray(positions, dtype=np.float64).reshape(-1, 3)
+        idx = grid.voxels_of(pos) + 1
+        self._sx, self._sy = grid.sx, grid.sy
+        # a rim of zero columns around the world: whoever is outside is clipped onto it
+        self._z = np.zeros((grid.nx + 2, grid.ny + 2))
+        self._z[idx[:, 0], idx[:, 1]] = pos[:, 2]
+
+    def under(self, pos: np.ndarray) -> np.ndarray:
+        """(N, >=2) positions -> (N,) floor height of each one's column."""
+        nx, ny = self._z.shape
+        ix = np.minimum(np.maximum(pos[:, 0] / self._sx + 1.0, 0.0), nx - 1).astype(np.int64)
+        iy = np.minimum(np.maximum(pos[:, 1] / self._sy + 1.0, 0.0), ny - 1).astype(np.int64)
+        return self._z[ix, iy]
+
 
 class World(ABC):
     @abstractmethod

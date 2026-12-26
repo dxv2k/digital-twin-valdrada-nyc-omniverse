@@ -4,7 +4,16 @@ Build one with `spatialos.config.kernel_params(cfg)`.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True)
+class DroneClass:
+    """What a registered drone of the class may do (register(), DESIGN 10.3)."""
+    name: str
+    ceiling_m: float
+    max_wind_mps: float
+    payload: int                  # parcels
 
 
 @dataclass(frozen=True)
@@ -34,3 +43,4 @@ class KernelParams:
     event_buffer: int             # event lines buffered before an automatic flush
     ground_layer: int
     free_layers: tuple
+    classes: dict[str, DroneClass] = field(default_factory=dict)   # by name; empty = nobody can register

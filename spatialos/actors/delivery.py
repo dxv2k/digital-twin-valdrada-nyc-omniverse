@@ -44,7 +44,7 @@ class DeliveryActor:
         self.world = world
         self.planner = planner
         self.flight = flight
-        self.fid = flight.fid
+        self.fid = flight.fid          # the drone in the world; the recorder gets the flight's own id
         self.recorder = recorder
         self.claims = claims
         self.reactive = Reactive(cfg) if reactive else None
@@ -62,7 +62,7 @@ class DeliveryActor:
         self.stop_accel = float(vehicle["accel_max"])
         self.lag = float(vehicle["lag_tau_s"])
         self.coast = self.lag * (1.0 - math.exp(-self.tick_s / self.lag))   # carry-over in one tick, m per m/s
-        self.cruise = cruise = float(libcfg["cruise_speed"])
+        self.cruise = cruise = planner.cruise_speed
         self.cap = float(actor["track_speed_factor"]) * cruise
         self.cap_boost = float(actor["conform_speed_factor"]) * cruise
         self.catchup = float(actor["catchup_share"])
@@ -143,10 +143,13 @@ class DeliveryActor:
             else:
                 self._plan_first()
         if self.route is not None and t >= self.route.t_depart:
-            self.state = FLYING
-            self.recorder.flight_departed(self.fid, t * self.tick_s)
-            self.recorder.flight_layer(self.fid, self.route.cruise_iz)
-            self._fly(t)
+            self._depart(t)
+
+    def _depart(self, t: int) -> None:
+        self.state = FLYING
+        self.recorder.flight_departed(self.flight.fid, t * self.tick_s)
+        self.recorder.flight_layer(self.flight.fid, self.route.cruise_iz)
+        self._fly(t)
 
     def _plan_first(self) -> None:
         now, flight = self.now, self.flight
@@ -238,14 +241,15 @@ class DeliveryActor:
         tau = self.tau
         if tau is None or tau > t:
             tau = float(t)
-        if tau >= route.t_arrive and z <= self.tol:
+        end_z = route.end[2]
+        if tau >= route.t_arrive and z - end_z <= self.tol:
             if self._over(route.end):
                 if self.landing:
                     self._finish(EXIT_LANDED, "landed_by_order")
                 else:
                     self._finish(EXIT_ARRIVED, "arrived")
                 return
-        if self.claims and z > 0.0 and not self._column_ours(tau, t):
+        if self.claims and not self._column_ours(tau, t):
             self._start_hold()
             self._hold(t)
             return
@@ -283,9 +287,9 @@ class DeliveryActor:
         if n2 > cap * cap:
             k = cap / math.sqrt(n2)
             sx, sy, sz = sx * k, sy * k, sz * k
-        if sz <= 0.0 and z < self.grid.sz and not self._over(route.end):
+        if sz <= 0.0 and z - end_z < self.grid.sz and not self._over(route.end):
             # Blown off the column: get back over the pad before touching down (a landed drone cannot move).
-            sz = self.tol if z <= 0.0 else 0.0
+            sz = self.tol if z <= end_z else 0.0
         if self.reactive is not None and self.reactive.must_stop(
                 self.lib, x, y, z, ((sx, sy, sz), ahead[3:]), self.now):
             # Stopped: speed along the path is zero, and the plan clock only follows what the drone still travels
@@ -311,6 +315,8 @@ class DeliveryActor:
         phase = route.phase_at(tau)
         if phase != "climb" and phase != "descend":
             return True
+        if self.pos[2] <= (route.end if phase == "descend" else self.flight.origin)[2]:
+            return True                # still, or already, standing on the pad
         v = route.volumes
         now = v[(v[:, 3] <= tau) & (v[:, 4] > tau)]
         if phase == "descend":
@@ -504,9 +510,9 @@ class DeliveryActor:
         self.state = GROUND
         self.ending = (code, reason)
         if code == EXIT_ARRIVED:
-            self.recorder.flight_arrived(self.fid, (self.now + 1) * self.tick_s)
+            self.recorder.flight_arrived(self.flight.fid, (self.now + 1) * self.tick_s)
 
     def _end(self, code: int, reason: str) -> None:
         self.lib.end(code)
         self.done = True
-        self.recorder.flight_ended(self.fid, (self.now + 1) * self.tick_s, code, reason)
+        self.recorder.flight_ended(self.flight.fid, (self.now + 1) * self.tick_s, code, reason)

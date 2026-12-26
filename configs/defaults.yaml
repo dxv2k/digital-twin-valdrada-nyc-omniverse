@@ -201,6 +201,28 @@ sweep:                  # spatialos/sweep.py
   autoland_after_s: 60  # `--faults lost_link_autoland` (NOT in the spec): the lost_link rate, with
                         # faults.lost_link.autoland_after_s set to this
 
+fleet:                  # two-tier delivery (spatialos/fleet, DESIGN.md section 10); used by configs/film_*.yaml only
+  classes:              # what a drone of the class may do; the kernel reads ceiling_m, max_wind_mps and payload
+    small: {layers: [4, 6, 8, 10], ceiling_m: 120.0, max_wind_mps: 10.0, payload: 1, cruise_speed: 15.0, column_speed: 4.0, charge_s: 180}
+    big: {layers: [40, 42, 44, 46], ceiling_m: 480.0, max_wind_mps: 15.0, payload: 30, cruise_speed: 16.0, column_speed: 5.0, charge_s: 240}
+  register_per_tick: 200  # drones that connect and register in one tick
+  warehouses: {n: 8, min_sep_m: 1800.0, big: 50, bays: 25}       # big: drones based there; bays: chargers
+  substations: {n: 100, min_sep_m: 500.0, small: 96, bays: 40, stock: 40}   # stock: parcels there at the start
+  station_block: [5, 3]   # pads of a station: a block of neighbouring open cells
+  big_pads: 2             # pads of a sub-station kept for big drones; the rest is half departures, half arrivals
+  house: {top_min_m: 5.0, top_max_m: 60.0, gap_max_m: 1.5, min_m: 120.0, max_m: 900.0}  # roofs used as landing points:
+                          # height, distance below the next voxel boundary, distance to the sub-station
+  orders: 10000           # parcels, one house each
+  orders_per_s: 0.0       # 0: all orders are there at the start; else they arrive evenly at this rate
+  drop_s: 15              # a small drone on the roof
+  unload_s: 40            # a big drone on the pad of the sub-station
+  load_s: 30              # a big drone on the pad of the warehouse
+  max_delay_s: 300        # a request is moved by at most this much into the future; then it waits retry_s and asks again
+  retry_s: 20
+  weather: null           # {box_m: [x0, y0, z0, x1, y1, z1], notice_s, start_s, end_s, wind_mps, sigma_mps, tau_s, heading_deg, notify}
+                          # notify false: the gusts come but no notice is sent (comparison run)
+  trace_every: 5          # substeps between two recorded positions; 0 = no trace.npz
+
 report:                 # spatialos/report.py
   max_plot_points: 20000  # tick-time scatter: timeline rows are down-sampled to about this many
 

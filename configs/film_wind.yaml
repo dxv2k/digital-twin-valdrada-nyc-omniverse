@@ -1,0 +1,15 @@
+# Film, chapter 4: high wind over a part of the city, with a notice
+grid:                     # 48 layers: small drones in the spec's cruise layers, big ones over the roofs
+  world_size_m: [10000.0, 10000.0, 480.0]
+  column_layers: [1, 2, 3, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]
+  cruise_layers: [4, 6, 8, 10, 40, 42, 44, 46]    # 45, 65, 85, 105 m and 405, 425, 445, 465 m
+  free_layers: [5, 7, 9, 11, 41, 43, 45, 47]
+world:
+  radar: {height_m: 235.0}
+limits: {nr_names: 32768}  # roofs and drones' stations are names; the default table holds 8,192
+city:
+  static_occupancy: configs/nyc/nyc_s10k_high.npz
+  usd: {origin_m: [-4000.0, -8000.0, 3.52]}
+scenario: {name: film_wind, warmup_s: 0, measure_s: 1000}
+fleet:
+  weather: {box_m: [5600.0, 1600.0, 0.0, 8000.0, 4000.0, 440.0], notice_s: 420, start_s: 510, end_s: 900, wind_mps: 18.0, sigma_mps: 4.0, tau_s: 8.0, heading_deg: 60.0, notify: true}

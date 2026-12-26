@@ -20,6 +20,7 @@ class Actor:
         "pos", "obs_vid", "on_ground",
         "calls", "claims_accepted", "claims_rejected", "voxel_seconds", "signals_received",
         "deadline", "irregular", "hold_claim", "queue", "in_heap", "zombies", "down_tick", "reap",
+        "reg", "station",
     )
 
     def __init__(self, aid: int, uid: int, parent: Optional["Actor"], priority: int, counter: int,
@@ -42,7 +43,7 @@ class Actor:
         self.exit_code = 0
         self.pos = None                  # (x, y, z, ...) last known position, report or associated detection
         self.obs_vid = -1                # voxel of `pos`, -1 outside the world
-        self.on_ground = False           # `pos` is in the ground layer of a pad column
+        self.on_ground = False           # `pos` is in the landing layer of a pad column
         self.calls = 0
         self.claims_accepted = 0
         self.claims_rejected = 0
@@ -56,6 +57,8 @@ class Actor:
         self.zombies: dict = {}          # uid -> DOWN child waiting to be collected
         self.down_tick = 0
         self.reap = False                # re-parented to init: collected at the next tick
+        self.reg: Optional[dict] = None  # the receipt of register()
+        self.station = None              # stations.Station where it has a bay or waits for one
 
     def usage(self) -> dict:
         return {"calls": self.calls, "claims_accepted": self.claims_accepted,

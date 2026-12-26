@@ -9,6 +9,7 @@ import numpy as np
 
 from spatialos.eval import metrics
 from spatialos.grid import Grid
+from spatialos.world.base import Floor
 
 # Neighbour columns (dx, dy) searched besides a point's own column: half of the eight, so that each
 # unordered pair of cells is visited once.
@@ -108,6 +109,7 @@ class Evaluator:
 
         self._grid = grid
         self._static = np.ascontiguousarray(static, dtype=bool).reshape(-1)
+        self._floor: Floor | None = None
 
         self._rogues: set[int] = set()
         self._rogue_ids = _NO_KEYS
@@ -130,9 +132,16 @@ class Evaluator:
         self._rogues.add(int(drone_id))
         self._rogue_ids = np.array(sorted(self._rogues), dtype=np.int64)
 
+    def set_landing(self, positions) -> None:
+        """(P, 3) places to land on: in their columns "airborne" is measured from their z (E6)."""
+        self._floor = Floor(self._grid, positions)
+
     def sample(self, t_s: float, ids, positions, velocities) -> None:
         """One substep of ground truth. Keeps no reference to the arrays."""
-        up = positions[:, 2] >= self._ground
+        height = positions[:, 2]
+        if self._floor is not None:
+            height = height - self._floor.under(positions)
+        up = height >= self._ground
         ids = np.asarray(ids, dtype=np.int64)[up]
         pos = positions[up]
         own_ids, own_pos = ids, pos             # without the rogues, which fly through buildings

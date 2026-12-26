@@ -29,7 +29,7 @@ class LibSpace:
         self.handlers: dict[int, Callable[[int], None]] = {}
         self.planner = planner                 # optional spatialos.lib.route.RoutePlanner, for plan_route()
 
-    # ---- the eighteen calls ----------------------------------------------------------------------
+    # ---- the twenty-one calls --------------------------------------------------------------------
     def connect(self, parent_credentials: Any = None) -> int:
         """Not connected yet: `parent_credentials` are init's; this object becomes the new actor.
         Already connected: creates a child of this actor and returns its id (see `spawn_child`)."""
@@ -133,6 +133,23 @@ class LibSpace:
 
     def usage(self):
         res, sig = self._call(self.id, C.SYS_USAGE)
+        self.pending |= sig
+        return res
+
+    def register(self, record: dict):
+        """`record` = {"serial", "class", "home": station name}. -> receipt (dict) or -errno."""
+        res, sig = self._call(self.id, C.SYS_REGISTER, record)
+        self.pending |= sig
+        return res
+
+    def dock(self, station: str) -> int:
+        """-> 0: a charging bay is yours; n > 0: place in the queue, SIG_SLOT comes when the bay is yours."""
+        res, sig = self._call(self.id, C.SYS_DOCK, station)
+        self.pending |= sig
+        return res
+
+    def undock(self) -> int:
+        res, sig = self._call(self.id, C.SYS_UNDOCK)
         self.pending |= sig
         return res
 

@@ -82,3 +82,26 @@ Process note: for about 7 minutes during the sweeps 7 run processes were alive i
 - RTX radar: first run saw nothing; three causes: the shipped floors for weak echoes, too few frames per tick, and the camera's render product beside the radars (issue 32).
 - Kernel timings of the NYC sweep were measured while Isaac Sim and other runs shared the machine: compare them with the synthetic ones with care.
 - Kit's clock set to a fixed step after the first M5 measurements; the 3-seed match and the frame rate were measured again on that code. `uv run pytest`: 315 passed (8 min 58 s). Pull request: #3, stacked on #2.
+
+## Film v2 and two-tier delivery (plan, 2026-12-26)
+
+Owner: daytime; scenario by scenario; each chapter starts from the top. Contracts and state machines: `DESIGN.md` section 10.
+
+| Chapter | Run (`runs/film/`) | Shows |
+|---|---|---|
+| 0 Overview | `delivery` | city from above, warehouses, sub-stations, roofs, two altitude bands |
+| 1 Registration | `register` | `register()` and its receipt; 10,000 drones |
+| 2 Path request | `request` | claim, tube, grant; a refusal and the next free slot |
+| 3 Delivery | `delivery` | big: warehouse to sub-station; small: sub-station to roof; pads, bays, stock, waits |
+| 4 High wind | `wind`, `wind_blind` | notice, affected drones, new tubes; the same gusts without a notice |
+| End card | all | four numbers, each from a run file |
+
+| Work | Files |
+|---|---|
+| Kernel: `register`, `dock`, `undock`, weather notices, pads with a height | `spatialos/kernel/`, `lib/libspace.py` |
+| Route: roofs, class layers, amended routes, next free slot | `spatialos/lib/route.py` |
+| World, evaluator: landing heights, gusts | `spatialos/world/stub.py`, `eval/evaluator.py` |
+| Fleet: stations, dispatcher, drone program, runner, trace | `spatialos/fleet/` |
+| Film: day look, cameras, overlay | `tools/demo_video/` |
+
+Measured before building (city `nyc_s10k_high`): 111 blocks of 4 x 3 open cells fit 500 m apart; 86 % of the roofs of 5 to 60 m have a free straight line at 45 to 105 m from one of the three nearest. So small drones can use the spec's layers on the last mile, although 64 % of random 10 km trips cannot (issue 26 stays open for those).

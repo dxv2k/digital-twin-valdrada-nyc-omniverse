@@ -1,0 +1,21 @@
+# Isaac Sim settings of the NYC film (kit_frames.py --look): clear midday, sun high in the south. Laid over the scenario's config.
+isaac:
+  night: false
+  subframes: 4
+  context_m: 0.0               # near tiles under the whole grid; the far skyline only outside it (its colours are coarse)
+  look:
+    sky: sky/partly_cloudy_clamped.exr
+    sky_intensity: 2600.0
+    sky_color: [0.88, 0.94, 1.0]
+    sun_intensity: 3.0
+    sun_exposure: 8.2
+    sun_color: [1.0, 0.98, 0.95]
+    sun_azimuth_deg: 200.0     # where the sun stands, clockwise from north
+    sun_elevation_deg: 62.0
+    backdrop: [0.045, 0.135, 0.21]   # the water
+    tints:                     # colour scale of materials that are too dark or too bright for daylight
+      G_Terrain: [0.40, 0.46, 0.70]
+      G_Asphalt: [1.15, 1.13, 1.35]
+      R_silver: [0.86, 0.86, 0.85]
+      R_gravel: [0.66, 0.62, 0.57]
+      R_tar: [0.34, 0.34, 0.36]
