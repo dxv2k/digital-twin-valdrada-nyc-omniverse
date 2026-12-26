@@ -9,6 +9,7 @@ import numpy as np
 
 from spatialos.eval import metrics
 from spatialos.grid import Grid
+from spatialos.world.base import Floor
 
 # Neighbour columns (dx, dy) searched besides a point's own column: half of the eight, so that each
 # unordered pair of cells is visited once.
@@ -108,6 +109,7 @@ class Evaluator:
 
         self._grid = grid
         self._static = np.ascontiguousarray(static, dtype=bool).reshape(-1)
+        self._floor: Floor | None = None
 
         self._rogues: set[int] = set()
         self._rogue_ids = _NO_KEYS
@@ -130,22 +132,32 @@ class Evaluator:
         self._rogues.add(int(drone_id))
         self._rogue_ids = np.array(sorted(self._rogues), dtype=np.int64)
 
+    def set_landing(self, positions) -> None:
+        """(P, 3) places to land on: in their columns "airborne" is measured from their z (E6)."""
+        self._floor = Floor(self._grid, positions)
+
     def sample(self, t_s: float, ids, positions, velocities) -> None:
         """One substep of ground truth. Keeps no reference to the arrays."""
-        up = positions[:, 2] >= self._ground
-        ids = np.asarray(ids, dtype=np.int64)[up]
-        pos = positions[up]
-        own_ids, own_pos = ids, pos             # without the rogues, which fly through buildings
-        if self._rogues:
-            own = ~np.isin(ids, self._rogue_ids)
-            own_ids, own_pos = ids[own], pos[own]
-        airborne = len(own_ids)
+        height = positions[:, 2]
+        if self._floor is not None:
+            height = height - self._floor.under(positions)
+        up = height >= self._ground
+        ids = np.asarray(ids, dtype=np.int64)
+        # under the surface of a roof is inside the building, however low over that floor
+        solid = up if self._floor is None else up | (height < 0.0)
+        solid_ids, solid_pos = ids[solid], positions[solid]
+        ids, pos = ids[up], positions[up]
+        airborne = len(ids)
+        if self._rogues:                        # rogues fly through buildings and are not counted
+            own = ~np.isin(solid_ids, self._rogue_ids)
+            solid_ids, solid_pos = solid_ids[own], solid_pos[own]
+            airborne -= int(np.count_nonzero(np.isin(ids, self._rogue_ids)))
         self._airborne_last = airborne
 
         intr, coll = close_pairs(pos, self._d_h, self._d_v, self._collision)
         intr_keys = _pair_keys(ids, intr)
         coll_keys = _pair_keys(ids, coll)
-        inside = self._static_ids(own_ids, own_pos)
+        inside = self._static_ids(solid_ids, solid_pos)
 
         step = round(t_s / self._dt)
         if self._step_start <= step < self._step_end:

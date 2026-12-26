@@ -56,18 +56,20 @@ class StageTiles:
     is not loaded; it is removed again when the cell is shown, so a fully unloaded stage has a clean session layer.
     """
 
-    def __init__(self, stage, *, log=print, ground: bool = True, far_cells_file=None):
+    def __init__(self, stage, *, log=print, ground: bool = True, far_cells_file=None, drop_cells: bool = False):
         from pxr import Sdf
 
         self.stage = stage
         self.log = log
         self.ground = bool(ground)
+        self.drop_cells = bool(drop_cells)        # a hidden far cell is deactivated: it takes no GPU memory or descriptors
         self.near = self._scan(NEAR_ROOT, "tile")
         self.far = self._scan(FAR_ROOT, "farTile")
         layer = stage.GetRootLayer()
         self.base_night = bool((layer.customLayerData or {}).get("night", False))
         real = layer.realPath
         self.tiles_dir = Path(real).parent / "tiles" if real else None
+        self.after_load = None                    # called with the paths of the tiles just loaded, before Kit's next update
         self.loaded: set = set()                  # Sdf.Path of every payload this adapter has in
         self.stats = {"calls": 0, "loads": 0, "unloads": 0, "reloads": 0, "ground_released": 0, "apply_ms_max": 0.0,
                       "apply_ms_total": 0.0, "cells_hidden": 0, "cells_shown": 0}
@@ -141,6 +143,8 @@ class StageTiles:
         self._load_and_unload([p for _, p in loads], pending_unload)
         if pending_unload:
             self._forget([p for t, p in unloads if t.kind == "near"])
+        if self.after_load is not None and loads:
+            self.after_load([path for _, path in loads])
         if self.ground:
             self._release_ground([path for t, path in loads if t.kind == "near"])
         for t in cells:
@@ -188,6 +192,13 @@ class StageTiles:
         """Hide a far cell (`visibility = invisible` in the session layer) or show it again (the opinion removed)."""
         Sdf = self._Sdf
         session = self.stage.GetSessionLayer()
+        if self.drop_cells:
+            if not visible:
+                Sdf.CreatePrimInLayer(session, path).active = False
+            elif (spec := session.GetPrimAtPath(path)) is not None:
+                spec.ClearInfo("active")
+                self._prune(path)
+            return
         attr_path = path.AppendProperty("visibility")
         if not visible:
             spec = Sdf.CreatePrimInLayer(session, path)

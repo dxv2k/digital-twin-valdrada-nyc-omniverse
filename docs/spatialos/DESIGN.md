@@ -76,7 +76,7 @@ k.decision_times: list[float]    # wall seconds per decided claim request
 | 4 | `my_id()` | actor id |
 | 5 | `claim(target, flags=0)` | `cd` (0 … NR_OPEN−1). Immediate errors: `-ENOSYS` (`CLAIM_SHARED`), `-EINVAL` (bad volumes, flag bit outside `CLAIM_USER_FLAGS`, empty, more than `MAX_VOLUMES_PER_CLAIM`, outside the world, `t0 ≥ t1`, `t0 < now`, `t1 > now + MAX_HORIZON`), `-EPERM` (outside geofence), `-ENOENT` (unknown name), `-EAGAIN` (no free descriptor or claim slot). |
 | 6 | `release(cd, from_tick=None)` | 0 or `-EBADF` |
-| 7 | `check(target)` | `0`, or `(-EBUSY, [(vid, t0, t1), …])`, or another `-errno` as for `claim` |
+| 7 | `check(target)` | `0`, or `(-EBUSY, [(vid, t0, t1), …])` with the stored interval that is in the way (static voxel: `t1` = 2³¹ − 1), or another `-errno` as for `claim` |
 | 8 | `query(name_or_cd)` | claim: `{"state", "owner", "n_volumes", "t0", "t1", "flags"}`; name: its record (dict). `-EBADF`, `-ENOENT`. |
 | 9 | `read(name_or_cd, region=None)` | claim: `(state, volumes (N,5) array)`. `/city/tracks`: list of track tuples inside `region` (a box in **metres** `(x0, y0, z0, x1, y1, z1)`, each side ≤ `tracks_region_max_m`, else `-EINVAL`). Other names: the record. |
 | 10 | `report(kind, payload)` | 0. `REPORT_SELF`: `(x, y, z, vx, vy, vz, tick)`. `REPORT_DETECTION`: iterable of `(x, y, z)`. |
@@ -90,7 +90,7 @@ k.decision_times: list[float]    # wall seconds per decided claim request
 | 18 | `usage()` | `{"calls", "claims_accepted", "claims_rejected", "voxel_seconds", "signals"}` |
 
 Track tuple: `(track_id, actor_id, x, y, z, vx, vy, vz, last_tick)`; `actor_id` 0 = unknown track.
-Name records: pad `{"kind": "pad", "id", "position": (x, y, z), "column": (ix, iy)}`; zone `{"kind": "nofly"|"corridor", "id", "box"}`; sensor `{"kind": "sensor", "id", "position", "range"}`.
+Name records: pad `{"kind": "pad", "id", "position": (x, y, z)}`; zone `{"kind": "nofly"|"corridor", "id", "box"}`; sensor `{"kind": "sensor", "id", "position", "range"}`.
 
 ### 4.2 Decisions the spec leaves open (K-rules)
 
@@ -178,6 +178,16 @@ class RoutePlanner:
 | W5 | `set_bias(drone_id, v_xyz)` (fault injection only): constant velocity added to the drone's motion. `freeze_setpoint` is not needed: a lost-link actor simply stops being stepped. |
 | W6 | `city.py`: `generate_city(cfg, grid, rng) -> static bool [NX, NY, NZ]` (random boxes, heights `height_min_m..height_max_m`, footprint sides `box_min_m..box_max_m`, added until `coverage` of ground voxels is under a building; a voxel is static if a building occupies any part of it); `place_pads(cfg, grid, static, rng) -> (P, 3) float` pad positions at **voxel centres** of free ground voxels (`z = 0`), pairwise ≥ `pad_min_sep_m` apart, raises if it cannot place `n_pads`; `load_or_generate_city(cfg, grid, rng)` honours `city.static_occupancy`. `static_occupancy.npz` round trip via `spatialos.grid.save/load_static_occupancy`. |
 | W7 | `faults.py`: `FaultInjector(cfg, world, rng)`, stepped once per tick by the runner **before** actors: `step(now, airborne_fids) -> None`; `link_lost(fid) -> bool` (the runner skips stepping that actor); `force_lost_link(fid)`, `force_drift(fid)` for tests; `events` = list of `(tick, kind, fid)`. Lost link: the drone keeps its last setpoint for `coast_s`, then brakes and hovers: the vehicle's own position loop (gain `actor.track_gain`) keeps it at the point where it stopped, or the wind would carry it hundreds of metres over a run; with `autoland_after_s` set it then descends there at column speed and is removed at the ground. Drift: `set_bias` with a random horizontal direction, `bias_mps`, for `duration_s`. Rates are per airborne flight-hour, Bernoulli per drone per tick. A drone gets at most one fault of each kind. |
+
+### 6.1 NYC and Isaac Sim (`spatialos.isaac`, spec M5)
+
+| # | Rule |
+|---|---|
+| I1 | `static_occupancy.npz` made from USD has the spec's keys (`origin` = grid corner in ENU metres of the stage) and `top_m`, `land`, `pad_ok`. When the city file has `pad_ok`, `place_pads` uses only those cells. |
+| I2 | `Sim(cfg, out_dir, make_world=StubWorld)`: `make_world(cfg, grid, static)` is the only thing that differs between a run with StubWorld and one with IsaacWorld. |
+| I3 | `IsaacWorld(StubWorld)`: same motion, wind, own state and random streams. `radar_detections()`, which the runner calls once per tick after the last substep, is the lockstep point: push positions, step Kit `isaac.frames_per_tick` frames, read the sensors. |
+| I4 | Kit modules are imported inside functions. Everything that does not draw (voxeliser, overlay selection, radar clustering, frames) runs and is tested without Isaac Sim. |
+| I5 | `isaac.radar: rtx`: towers `0 … isaac.rtx_radar.towers − 1` carry RTX radars; their stub detections are dropped. Returns at the known map are dropped, the rest is clustered on a 5 m grid. |
 
 ## 7. Actors (`spatialos.actors`) and runner (`spatialos.run`)
 
@@ -279,3 +289,137 @@ def generate_trips(cfg, pads (P,3), planner_unimpeded: Callable[[origin, dest], 
 #   fault table: per fault type, intrusions, hold cascades, time to clear; two PNG plots:
 #   intrusions_vs_condition.png, tick_time_vs_airborne.png (from timeline.csv: kernel tick time against airborne count).
 ```
+
+## 10. Two-tier delivery (film v2, branch `dxv2k/spatialos-nyc`)
+
+One drone = one kernel actor for the whole run: it registers once and flies many times.
+
+### 10.1 State machines
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  state "drone" as D {
+    [*] --> CONNECTED: connect
+    CONNECTED --> REGISTERED: register
+    REGISTERED --> REQUESTED: claim(route)
+    REQUESTED --> REQUESTED: -EBUSY, ask for the next free slot
+    REQUESTED --> GRANTED: decision 0
+    GRANTED --> FLYING: t_depart
+    FLYING --> AMENDED: SIG_WEATHER, new claim granted
+    AMENDED --> FLYING: old claim released
+    FLYING --> LANDED: on its pad or roof
+    LANDED --> REQUESTED: way back
+    LANDED --> QUEUED: dock, all bays taken
+    LANDED --> CHARGING: dock, bay free
+    QUEUED --> CHARGING: SIG_SLOT
+    CHARGING --> REGISTERED: undock
+  }
+```
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  state "landing pad (a voxel in the space table)" as P {
+    [*] --> FREE
+    FREE --> CLAIMED: a granted route ends here
+    CLAIMED --> OCCUPIED: touchdown
+    OCCUPIED --> FREE: end of the claimed interval
+  }
+  state "charging bay (count per station)" as B {
+    [*] --> EMPTY
+    EMPTY --> TAKEN: dock() = 0
+    TAKEN --> TAKEN: undock(), first of the queue gets SIG_SLOT
+    TAKEN --> EMPTY: undock(), queue empty
+  }
+```
+
+### 10.2 What is new, and why the existing fields do not serve
+
+| Needed by | Checked first | New |
+|---|---|---|
+| Registration panel; class limits when the kernel decides on wind | `Actor` has no identity (`id` is a slot number, reused) | `Actor.reg` (the registered record). The altitude limit of the class is **not** new: it is `Actor.geofence` |
+| Pad slots | the space table already gives a voxel to one owner per tick | nothing: a pad slot is the pad's voxel in the route's claim, kept until the drone is off the pad |
+| Charging queue panel | names table holds records, no counters; claims are space, not bays | `Station.taken`, `Station.queue` beside the station's name record |
+| Landing on a roof | the pad record has `position` with z, and the kernel ignored it | nothing stored: the landing layer is the voxel of the pad's own z |
+| Weather notice | `/city/zones` no-fly zones have no start, end or wind limit | name record `/city/weather/<id>` with `box, t0, t1, wind` |
+
+All of it is memory of one run; no stored data changes.
+
+### 10.3 Kernel: calls 19 to 21, signals 9 and 10
+
+| # | Call | Result |
+|---|---|---|
+| 19 | `register(record)`, a plain `dict` with the plain strings `serial` (1 to 64 characters), `class` (a key of `KernelParams.classes`), `home` (station name) | receipt: `{"id", "serial", "class", "home", "ceiling_m", "max_wind_mps", "payload"}`. `-EINVAL` malformed, unknown class or the caller holds claims, `-ENOENT` unknown station, `-EEXIST` serial in use by a live actor or caller already registered. Sets the caller's geofence to the world below `ceiling_m` (cut with the one it has). |
+| 20 | `dock(station_name)` | `0` a bay is yours; `n > 0` place in the queue (1 = next). `-ENOENT`, `-EPERM` not registered or not last observed on the ground at one of the station's own pads (K18), `-EEXIST` already docked or queued |
+| 21 | `undock()` | `0`; `-EBADF` neither docked nor queued. The first of the queue gets the bay and `SIG_SLOT` |
+
+| Signal | Raised |
+|---|---|
+| `SIG_WEATHER` = 9 | a notice closes space in one of the actor's accepted claims while it is claimed. Raised once per notice |
+| `SIG_SLOT` = 10 | the bay the actor queued for is its own now |
+
+`errno`: `EACCES` 13, `EEXIST` 17. Driver interface: `add_station(station_id, position, bays, pads=()) -> 0 | -errno` (name `/city/stations/<id>`, record `{"kind": "station", "id", "position", "bays", "pads"}`; `pads`: ids of pads added before, else `-ENOENT`; `query` adds `"taken"` and `"queued"`), `add_weather(box, t0, t1, wind) -> notice id > 0 | -errno` (voxel box, ticks, m/s).
+
+| # | Rule |
+|---|---|
+| K17 | **Weather.** From the notice on, a request with a volume in the box during `[t0, t1)` by an actor whose class has `max_wind_mps < wind` (or that is not registered) gets `-EACCES`, from `claim`'s decision and from `check`. `EMERGENCY` requests are exempt. Accepted claims are left alone until `t0` so that their owners can replace them; at `t0` the kernel takes the part still inside the box from every claim of such an actor that is not protected (K4) and raises `SIG_REVOKE`, cause `weather`. If the voxel an airborne owner is in was in that part, the claim gets it back for `[now, now + conform_grace + 1)` before requests are decided. A claim that is protected at `t0` because its owner is `COMMITTED` or because it is `NONCONFORMING`/`CONTINGENT` is remembered and tried again every tick until `t1`; its `SIG_REVOKE` comes then. Kernel, hold and `EMERGENCY` claims are never touched. At `t1` the notice ends and its name goes. |
+| K18 | **Pads with a height.** "On the ground at a pad" = observed in the voxel layer of the pad's own position and, for a pad above layer 0, at most `kernel.on_pad_max_m` from the pad's height. In the column from that layer up but not on the ground, `COMMITTED` as in K11. Claim by name: the column from that layer up. A column has one pad: `add_pad` on a second one is `-EINVAL`. |
+| K19 | **Bays** are given back when the actor ends, is lost or undocks. FIFO. An actor can take one only from the ground at a pad of that station (call 20). |
+
+Events: `register` (actor; `serial, class, home`), `dock` (actor; `station, result`), `undock` (actor; `station, next`), `weather` (`id, phase` ∈ `notice, start, end`, `box, t0, t1, wind, actors`: ids sent `SIG_WEATHER` or, at `start`, `SIG_REVOKE`; a claim cut later than `t0` shows in its `signal` event only).
+
+Open: `class` and `serial` are what the actor says; there is no check against a register of owners.
+
+### 10.4 Route (`spatialos.lib.route`)
+
+| # | Rule |
+|---|---|
+| L9 | `RoutePlanner(grid, static, lib_cfg, layers=None)`: a planner per class with its own cruise layers (heading rule over that list) and speeds (`lib_cfg` with the class's `cruise_speed`, `column_speed`). |
+| L10 | Start and end heights are those of the points given (roofs), not 0. |
+| L11 | `plan_path(points, t_depart, now=None) -> Route \| None`: consecutive vertical or horizontal legs, rest to rest; `None` on a static voxel. The last vertical leg is `descend`, the first `climb`, others `shift`. `route.points` gives them back. |
+| L12 | `amend(route, tau, now, closed, dest=None) -> list[Route]`: the same flight with another end. All candidates share the profile of `route` up to a corner that the drone can still stop at, avoid `closed` (list of `(box, t0, t1)`, voxels and ticks) and buildings, and come sorted by arrival. Ways: straight on in another layer of the class outside the box, around the box to either side, both to `dest` if given. Same `t_depart`: the drone's plan clock runs on. |
+| L13 | `next_slot(lib, route, now, max_delay) -> (delay, first_conflict)`: smallest free delay, found by moving past the end of the claims that `check` names. |
+| L14 | `route.held(first=0, last=0) -> Route`: the same route whose first and last voxel (the pads) are claimed that many ticks longer before departure and after arrival. |
+
+### 10.5 World and evaluator
+
+| # | Rule |
+|---|---|
+| W8 | `StubWorld.set_landing(positions (P, 3))`: the floor in these columns is the position's z. Drones rest there. Everywhere else 0. |
+| W9 | `StubWorld.add_gusts(box_m, t0_s, t1_s, mean_xy, sigma, tau_s)`: more wind for drones inside the box; own random stream `gusts`. The kernel does not see it. |
+| E6 | `Evaluator.set_landing(positions)`: "below `ground_exclusion_m`" is measured from the floor of the column. |
+
+### 10.6 Fleet (`spatialos.fleet`)
+
+`stations.py` places warehouses, sub-stations and houses; `dispatch.py` gives parcels to idle drones and pads to flights; `drone.py` is the drone's program; `sim.py` is `FleetSim(Sim)`; `python -m spatialos.fleet.sim --scenario film_delivery --seed 1 --out runs/film/delivery` writes the files of a run (section 7) plus `fleet.jsonl` and `trace.npz`.
+
+`fleet.jsonl`, one object per line `{"t": tick, "kind", "drone", ...}`:
+
+| kind | more fields |
+|---|---|
+| `registered` | `serial, class, home` |
+| `request` | `claim, from, to` (names), `class, n, t0, delay` |
+| `refused` | `claim, code, offer` (ticks or null) |
+| `granted` | `claim, t_depart, t_arrive, layer, tries` |
+| `departed`, `landed` | `at` (name) |
+| `delivered` | `house, parcels`: small on a roof |
+| `stocked` | `station, parcels, stock`: big at a sub-station |
+| `dock`, `charging`, `charged` | `station, place` |
+| `amended` | `notice, way` ∈ `layer, around, divert, back`, `old, new` (claim ids) |
+| `waits` | `notice, where` ∈ `hold, roof, station` |
+
+`trace.npz`:
+
+| Array | Content |
+|---|---|
+| `t`, `off`, `drone`, `pos` | sample k at `t[k]` seconds: rows `off[k]:off[k + 1]`; drone number, float32 metres |
+| `drones` | row d = drone number d: class (0 small, 1 big), home station (row of `stations`) ; row 0 unused |
+| `serials` | string per drone, same rows |
+| `stations` | kind (0 warehouse, 1 sub-station), x, y, z |
+| `pads` | station, role (0 big, 1 departure, 2 arrival), x, y, z |
+| `houses` | x, y, z, station |
+| `claims` | claim id, drone, tick granted, tick cleared (-1), `va, vb` rows of `volumes`, `pa, pb` rows of `points`, `t_depart`, `t_arrive` (rounded up) |
+| `volumes` | ix, iy, iz, t0, t1 int32 as granted |
+| `points` | corners of the route, metres |
+| `stock` | tick, station, parcels, taken bays, queue length: one row at every change |

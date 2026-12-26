@@ -1,0 +1,11 @@
+# Our NYC city, 4 x 4 km of Midtown, Times Square in the centre. Traffic of s1k.
+# The altitude layers are those of the spec (defaults.yaml).
+grid:
+  world_size_m: [4000.0, 4000.0, 120.0]
+scenario:
+  name: nyc_s1k
+  n_pads: 400
+  airborne_target: 1000
+city:
+  static_occupancy: configs/nyc/nyc_s1k.npz
+  usd: {origin_m: [-3200.0, -4800.0, 3.52]}     # ENU metres of the stage; 3.52 m is the height of the sidewalks

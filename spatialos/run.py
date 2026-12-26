@@ -50,9 +50,10 @@ def fault_names(cfg) -> str:
 
 
 class Sim:
-    """Everything of one run, wired together. `step_tick()` is one pass of the loop of spec 10."""
+    """Everything of one run, wired together. `step_tick()` is one pass of the loop of spec 10.
+    `make_world(cfg, grid, static)` builds the world: StubWorld, or IsaacWorld inside Isaac Sim (spatialos/isaac)."""
 
-    def __init__(self, cfg, out_dir=None) -> None:
+    def __init__(self, cfg, out_dir=None, make_world=StubWorld) -> None:
         self.cfg = cfg
         self.out_dir = None if out_dir is None else Path(out_dir)
         if self.out_dir is not None:
@@ -64,9 +65,8 @@ class Sim:
 
         self.grid = grid = grid_of(cfg)
         self.static = load_or_generate_city(cfg, grid, rng_stream(seed, "city"))
-        self.pads = place_pads(cfg, grid, self.static, rng_stream(seed, "pads"))
-        self.world = StubWorld(cfg, grid, self.static)
-        self.planner = RoutePlanner(grid, self.static, cfg["lib"])
+        self._place()
+        self.world = make_world(cfg, grid, self.static)
         self.evaluator = Evaluator(cfg, grid, self.static)
 
         self.events_path = None if self.out_dir is None else self.out_dir / "events.jsonl"
@@ -74,8 +74,7 @@ class Sim:
             grid, self.static, kernel_params(cfg), limits_of(cfg),
             event_path=None if self.events_path is None else str(self.events_path),
             keep_events=self.events_path is None)
-        for pad_id, position in enumerate(self.pads.tolist()):
-            kernel.add_pad(pad_id, tuple(position))
+        self._name_places()
         for tower_id, position, range_m in self.world.towers():
             kernel.add_sensor(tower_id, position, range_m)
         predict = cfg["modules"]["predict_cv"]
@@ -83,27 +82,42 @@ class Sim:
             kernel.register_module(PredictCV(
                 kernel, radius_m=float(predict["radius_m"]), horizon=int(predict["horizon"])))
 
-        transport = InProc(kernel)
-        layer_rng = rng_stream(seed, "layers")
-        self.operators = [
-            Operator(LibSpace(transport, planner=self.planner), kernel.init_credentials, self.world, self.planner,
-                     cfg, self.evaluator, layer_rng)
-            for _ in range(int(cfg["actor"]["n_operators"]))
-        ]
-        self.flights = generate_trips(cfg, self.pads, self.planner.unimpeded_time, rng_stream(seed, "trips"))
-        self.actors: dict = {}             # fid -> DeliveryActor, spawned and not ended
-        self._next_flight = 0
-        self.faults = FaultInjector(cfg, self.world, rng_stream(seed, "faults"))
-        self.rogue = RogueDriver(cfg, self.world, grid, rng_stream(seed, "rogue"), self.evaluator)
+        self.actors: dict = {}             # drone id -> its actor program, as long as that runs
+        self._make_traffic(InProc(kernel))
 
         self._flush_every = int(cfg["run"]["flush_every"])
         self.rows: list[dict] = []
         self.wall = {"wall_s": 0.0, "world_s": 0.0, "eval_s": 0.0, "actors_s": 0.0, "kernel_s": 0.0}
 
+    # ---- what a scenario is made of ------------------------------------------------------------------
+    def _place(self) -> None:
+        """Pads and route planner."""
+        self.pads = place_pads(self.cfg, self.grid, self.static, rng_stream(int(self.cfg["seed"]), "pads"))
+        self.planner = RoutePlanner(self.grid, self.static, self.cfg["lib"])
+
+    def _name_places(self) -> None:
+        """The city's entries in the kernel's name table."""
+        for pad_id, position in enumerate(self.pads.tolist()):
+            self.kernel.add_pad(pad_id, tuple(position))
+
+    def _make_traffic(self, transport) -> None:
+        """Operators, trips, faults and rogue objects."""
+        cfg, seed = self.cfg, int(self.cfg["seed"])
+        layer_rng = rng_stream(seed, "layers")
+        self.operators = [
+            Operator(LibSpace(transport, planner=self.planner), self.kernel.init_credentials, self.world, self.planner,
+                     cfg, self.evaluator, layer_rng)
+            for _ in range(int(cfg["actor"]["n_operators"]))
+        ]
+        self.flights = generate_trips(cfg, self.pads, self.planner.unimpeded_time, rng_stream(seed, "trips"))
+        self._next_flight = 0
+        self.faults = FaultInjector(cfg, self.world, rng_stream(seed, "faults"))
+        self.rogue = RogueDriver(cfg, self.world, self.grid, rng_stream(seed, "rogue"), self.evaluator)
+
     # ---- the loop ----------------------------------------------------------------------------------
     def step_tick(self) -> dict:
         t_begin = perf_counter()
-        kernel, world, evaluator = self.kernel, self.world, self.evaluator
+        kernel, world = self.kernel, self.world
         now, n = kernel.now, self.substeps
         tick_s = self.tick_s
 
@@ -111,7 +125,7 @@ class Sim:
         for i in range(1, n + 1):
             world.step(tick_s / n)
             t0 = perf_counter()
-            evaluator.sample((now * n + i) / n * tick_s, *world.true_states())
+            self._sample((now * n + i) / n * tick_s, *world.true_states())
             eval_s += perf_counter() - t0
         kernel.push_detections(*world.radar_detections())
         t_world = perf_counter()
@@ -132,7 +146,7 @@ class Sim:
         wall["kernel_s"] += t_end - t_actors
         wall["wall_s"] += t_end - t_begin
         row = {
-            "tick": stats["now"], "airborne": evaluator.airborne_count(), "actors_alive": len(self.actors),
+            "tick": stats["now"], "airborne": self.evaluator.airborne_count(), "actors_alive": len(self.actors),
             "tick_wall_s": stats["wall_s"], "world_wall_s": world_s, "eval_wall_s": eval_s,
             "actors_wall_s": t_actors - t_world,
         }
@@ -140,6 +154,10 @@ class Sim:
             row[key] = stats[key]
         self.rows.append(row)
         return row
+
+    def _sample(self, t_s: float, ids, positions, velocities) -> None:
+        """Ground truth after every substep."""
+        self.evaluator.sample(t_s, ids, positions, velocities)
 
     def _step_actors(self, now: int) -> None:
         actors = self.actors
@@ -189,24 +207,31 @@ class Sim:
 
     def finish(self) -> dict:
         """Closes the event log, computes the metrics and writes the output files."""
+        self.kernel.close()
+        result = self._result()
+        if self.out_dir is not None:
+            self._write(result)
+        return result
+
+    def _result(self) -> dict:
+        """The content of metrics.json."""
         cfg, kernel = self.cfg, self.kernel
-        kernel.close()
         events = kernel.events.records if self.events_path is None else self.events_path
         wall = dict(self.wall, sim_s=len(self.rows) * self.tick_s)
-        result = {
+        return {
             "scenario": cfg["scenario"]["name"], "condition": cfg["condition"], "seed": int(cfg["seed"]),
             "scheduler": cfg["kernel"]["scheduler"], "faults": fault_names(cfg),
             **self.evaluator.finalize(events, self.rows, kernel.decision_times, wall),
         }
-        if self.out_dir is not None:
-            with open(self.out_dir / "timeline.csv", "w", newline="") as f:
-                writer = csv.DictWriter(f, TIMELINE_COLUMNS)
-                writer.writeheader()
-                writer.writerows(self.rows)
-            with open(self.out_dir / "metrics.json", "w") as f:
-                json.dump(result, f, indent=1)
-                f.write("\n")
-        return result
+
+    def _write(self, result: dict) -> None:
+        with open(self.out_dir / "timeline.csv", "w", newline="") as f:
+            writer = csv.DictWriter(f, TIMELINE_COLUMNS)
+            writer.writeheader()
+            writer.writerows(self.rows)
+        with open(self.out_dir / "metrics.json", "w") as f:
+            json.dump(result, f, indent=1)
+            f.write("\n")
 
     def _write_profile(self, profile) -> None:
         text = io.StringIO()

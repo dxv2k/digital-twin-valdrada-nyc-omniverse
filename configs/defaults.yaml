@@ -58,6 +58,8 @@ kernel:
   tracks_region_max_m: 400.0  # read('/city/tracks', region): largest box side
   committed_max_hspeed: 2.0   # m/s; an actor in a pad column above the ground layer and slower than this
                               # horizontally is COMMITTED (see DESIGN.md K11; the spec has no call for it)
+  on_pad_max_m: 2.0     # on the ground at a pad above layer 0 = in the pad's voxel and this close to its height;
+                        # more than actor.arrive_tol_m, at which an actor counts itself as landed (DESIGN.md K18)
   event_buffer: 100000  # event log lines buffered in memory before an automatic flush
 
 modules:
@@ -105,6 +107,68 @@ city:                   # spec 3 "Static obstacles", stage 0 synthetic city
   box_min_m: 20.0       # building footprint side, min and max
   box_max_m: 80.0
   static_occupancy: null  # path to a static_occupancy.npz to load instead of generating
+  usd:                    # spatialos/isaac: where that file comes from. Positions are ENU metres of the USD stage
+    stage: out/usd_full/scene_full.usda   # not in git, docs/how-to/export-usd.md
+    origin_m: null        # the grid's south-west ground corner (x, y, z), set per scenario
+    tiles: /World/Tiles   # parent of the tile prims
+    tile_size_m: 512.0
+    tile_margin_m: 128.0  # tiles this far outside the grid are read too: buildings cross tile borders
+    buildings: [/Buildings/, /RoofClutter/]   # meshes and instancers whose path contains one of these are solid
+    terrain: [/Ground/Terrain]
+    water_below_m: -1.0   # terrain lower than this, relative to origin_m z, is water
+    trees: [/Trees/]
+    pad_tree_clear_m: 8.0 # no pad with a tree closer than this to its centre (the claimed tube's radius, lib.r_buf_m)
+
+isaac:                  # M5: spatialos/isaac, Isaac Sim as the city
+  frames_per_tick: 1    # Kit frames stepped after every kernel tick (lockstep)
+  subframes: 2          # extra ray-tracing subframes per captured picture
+  context_m: 512.0      # near tiles are loaded this far around the grid
+  far_tiles: /World/Far
+  far_tile_size_m: 2048.0
+  far_m: 6000.0         # the far skyline is loaded this far around the grid
+  tile_batch: 2         # tile payloads loaded between two Kit frames
+  radar: stub           # stub | stub_los (with a line-of-sight test) | rtx (RTX radars on the first towers)
+  los_step_m: 5.0       # distance between the points tested along a line of sight
+  rtx_radar:
+    towers: 1           # towers that carry RTX radars, by tower id. One: 0.3 s a tick on an RTX 3090; four: 9 s and ghosts
+    sectors: 4          # radars per tower, side by side around the horizon
+    frames: 8           # rendered frames per kernel tick: motion between frames, and the radar answers a few late
+    cluster_m: 5.0      # returns are clustered on this grid
+    clutter_m: 3.0      # returns this close to a static voxel are the building's
+    bounces: 1
+    profile:            # over the first scan of the shipped profile "Example" (omni.sensors.nv.radar 2.6.1)
+      RaysPerDeg: 4.0         # 8 also see a drone at 420 m, at 3 times the cost
+      ElevMode: FULL_EL
+      MaxRangeM: 500
+      MaxAzAngDeg: 45
+      MaxElAngDeg: 60
+      RangeResM: 2.0
+      VelResMps: 0.5
+      BoreAzResDeg: 5.0       # the cells of range x speed x azimuth x elevation must fit in GPU memory:
+      BoreElResDeg: 5.0       # 16 radars at 1.5 degrees do not fit in 24 GB
+      CfarMinVal: 0.0         # the shipped floors for weak echoes hide a 2 m drone
+      RcsTuningCoefficients: [-60, 100.0, 0]
+  drone_scale: 1.0      # size of the drawn drone (1 = 2 m across); positions are never scaled
+  drone_emissive: 0.6   # own light of the drone's colour, so that it stays readable in the shade
+  max_voxels: 5000      # claimed voxels drawn, nearest to the camera first (spec M5)
+  night: false          # true: the stage with lit windows (scene_full_night.usda)
+  windows: 1.0          # brightness of the lit windows, 1 = as exported
+  look:                 # as renderer/load_scene.py
+    sky: sky/partly_cloudy_clamped.exr   # beside the stage
+    sky_intensity: 1500.0
+    sky_color: [1.0, 0.93, 0.82]
+    sun_intensity: 3.0
+    sun_exposure: 8.3
+    sun_color: [1.0, 0.92, 0.80]
+    settings:
+      /rtx/post/tonemap/op: 6              # ACES
+      /rtx-transient/post/aa/limitedOps: false
+      /rtx/post/dlss/execMode: 0
+      /rtx/post/aa/op: 2                   # FXAA: DLSS and TAA smear moving drones
+      /rtx/post/motionBlur/enabled: false
+      /rtx/ambientOcclusion/enabled: true
+      /rtx/ambientOcclusion/rayLength: 150.0
+      /rtx/fog/enabled: false
 
 faults:                 # spec 9.3; rates are 0 by default and set per scenario / per fault run
   lost_link:
@@ -138,6 +202,29 @@ sweep:                  # spatialos/sweep.py
     rogue: 20.0         # rogue objects per hour
   autoland_after_s: 60  # `--faults lost_link_autoland` (NOT in the spec): the lost_link rate, with
                         # faults.lost_link.autoland_after_s set to this
+
+fleet:                  # two-tier delivery (spatialos/fleet, DESIGN.md section 10); used by configs/film_*.yaml only
+  classes:              # what a drone of the class may do; the kernel reads ceiling_m, max_wind_mps and payload
+    small: {layers: [4, 6, 8, 10], ceiling_m: 120.0, max_wind_mps: 10.0, payload: 1, cruise_speed: 15.0, column_speed: 4.0, charge_s: 180}
+    big: {layers: [40, 42, 44, 46], ceiling_m: 480.0, max_wind_mps: 15.0, payload: 30, cruise_speed: 16.0, column_speed: 5.0, charge_s: 240}
+  register_per_tick: 200  # drones that connect and register in one tick
+  warehouses: {n: 8, min_sep_m: 1800.0, big: 50, bays: 14}       # big: drones based there; bays: chargers
+  substations: {n: 100, min_sep_m: 500.0, small: 96, bays: 16, stock: 40}   # stock: parcels there at the start
+  station_block: [5, 3]   # pads of a station: a block of neighbouring open cells
+  station_keep_off: null  # file with the cells a station must not stand on, key `street` (spatialos/isaac/streets.py)
+  big_pads: 2             # pads of a sub-station kept for big drones; the rest is half departures, half arrivals
+  house: {top_min_m: 5.0, top_max_m: 60.0, gap_max_m: 1.5, min_m: 120.0, max_m: 900.0}  # roofs used as landing points:
+                          # height, distance below the next voxel boundary, distance to the sub-station
+  orders: 10000           # parcels, one house each
+  orders_per_s: 0.0       # 0: all orders are there at the start; else they arrive evenly at this rate
+  drop_s: 15              # a small drone on the roof
+  unload_s: 40            # a big drone on the pad of the sub-station
+  load_s: 30              # a big drone on the pad of the warehouse
+  max_delay_s: 300        # a request is moved by at most this much into the future; then it waits retry_s and asks again
+  retry_s: 20
+  weather: null           # {box_m: [x0, y0, z0, x1, y1, z1], notice_s, start_s, end_s, wind_mps, sigma_mps, tau_s, heading_deg, notify}
+                          # notify false: the gusts come but no notice is sent (comparison run)
+  trace_every: 5          # substeps between two recorded positions; 0 = no trace.npz
 
 report:                 # spatialos/report.py
   max_plot_points: 20000  # tick-time scatter: timeline rows are down-sampled to about this many

@@ -40,8 +40,8 @@ from . import labels as labels_mod
 from .client import CaptureReply
 
 SERVED = ("rgb", "semantic", "instance", "depth", "labels")     # what the hello announces
+PLAIN = ("rgb", "depth")                                        # ... and with --no-labels
 GUIDES = protocol.GUIDE_OUTPUTS                                  # served, not announced (as Unreal's)
-ACCEPTED = SERVED + GUIDES
 GUIDE_ANNOTATORS = {"albedo": "DiffuseAlbedo", "normal": "normals"}
 CLASSES_JSON = Path(__file__).resolve().parent.parent / "semantic_classes.json"
 
@@ -71,6 +71,7 @@ PT_SPP_PER_FRAME = 32        # path-tracer samples one Kit frame adds; further f
 # as the last one does not return the earlier, more converged buffer.
 PT_RESET_KEY = "/rtx-transient/resetPtAccumOnlyWhenExternalFrameCounterChanges"
 PT_COUNTER_KEY = "/rtx/externalFrameCounter"
+EXPOSURE_KEY = "/rtx/post/tonemap/exposureTime"
 MAX_POSE_KEYS = 256          # per-group last poses kept for the cut test
 # GPU memory a render product costs, measured on the RTX 3090 (24 GiB) with the 24-tile block, rgb + depth + semantic
 # annotators attached: 1920x1080 10,271 MiB, 3840x2160 12,410, 4096x4096 15,976 (check_outputs_parity.py); the slope is
@@ -134,14 +135,14 @@ def parse_camera(camera, width: int, height: int, fov_fallback: float | None = N
     return {"pos": pos, "quat": quat, "near": near, "far": far, "fov_y": fov_y, "aspect": aspect}
 
 
-def pose_jump(last, pos, quat) -> bool:
-    """Is this a cut: a camera never seen, moved more than 3 m or turned more than 10 degrees since its last capture?"""
+def pose_jump(last, pos, quat, distance_m: float = CUT_DISTANCE_M) -> bool:
+    """Is this a cut: a camera never seen, moved more than `distance_m` or turned more than 10 degrees since its last capture?"""
     if last is None:
         return True
     lpos, lquat = last
     dist = math.dist(lpos, pos)
     dot = min(1.0, abs(sum(a * b for a, b in zip(lquat, quat))))
-    return dist > CUT_DISTANCE_M or math.degrees(2.0 * math.acos(dot)) > CUT_ANGLE_DEG
+    return dist > distance_m or math.degrees(2.0 * math.acos(dot)) > CUT_ANGLE_DEG
 
 
 def warm_steps(warm_frames: int, rt_subframes: int, done: int = 0) -> int:
@@ -161,10 +162,10 @@ def pt_spp_split(spp: int) -> tuple[int, int, int]:
     return per, frames, per * frames
 
 
-def depth_plane(raw, far: float) -> tuple[np.ndarray, float]:
-    """Metres along the view axis as `<f4`, with `depth_max = min(far, 1000)` for no hit, non-finite and beyond
+def depth_plane(raw, far: float, limit: float = DEPTH_MAX_M) -> tuple[np.ndarray, float]:
+    """Metres along the view axis as `<f4`, with `depth_max = min(far, limit)` for no hit, non-finite and beyond
     (UECapture.cpp:263-285); returns (plane, depth_max)."""
-    depth_max = min(float(far), DEPTH_MAX_M)
+    depth_max = min(float(far), limit)
     dmax = np.float32(depth_max)
     raw = np.asarray(raw, dtype=np.float32)
     hit = np.isfinite(raw)
@@ -367,8 +368,16 @@ class Capturer:
     def __init__(self, *, log=print, rt_subframes: int = 2, class_table: Path | str = CLASSES_JSON,
                  camera_path: str = "/Valdrada/Sensors/CaptureCam",
                  label_source: str = "instance", amodal_enabled: bool = False, instance_readout: str = "fast",
-                 gpu_index: int | None = None, pt_warmup: bool = False):
+                 gpu_index: int | None = None, pt_warmup: bool = False, plain: bool = False):
         self.log = log
+        # `plain` (kit_host --no-labels): rgb and depth only. No semantic or instance annotator is ever attached, so
+        # omni.syntheticdata's uid table is not in use; depth reaches to the camera's far plane.
+        self.plain = bool(plain)
+        self.served = PLAIN if self.plain else SERVED
+        self.depth_limit = math.inf if self.plain else DEPTH_MAX_M
+        self.far_m = 0.0                        # a camera sees at least this far (kit_host --look: the water's horizon)
+        self.exposure_time: float | None = None  # kit_host --look: Kit's fixed exposure, times 2 ^ a camera's compensation
+        self.cut_height_share = 0.0             # a cut is also at least this share of the camera's height above 0
         self.rt_subframes = int(rt_subframes)
         self.camera_path = camera_path
         self._raster_mode: str | None = None    # /rtx/rendermode before the first path-traced capture, restored after each
@@ -447,10 +456,11 @@ class Capturer:
         self.rp_path = getattr(rp, "path", None) or str(rp)
         rgb = rep.AnnotatorRegistry.get_annotator("rgb")
         depth = rep.AnnotatorRegistry.get_annotator("distance_to_image_plane")
-        semantic_types = ["class"] + (["valdrada_key"] if self.label_source == "semantic" else [])
-        semantic = rep.AnnotatorRegistry.get_annotator(
-            "semantic_segmentation", init_params={"colorize": False, "semanticTypes": semantic_types})
-        self.annotators = {"rgb": rgb, "depth": depth, "semantic": semantic}
+        self.annotators = {"rgb": rgb, "depth": depth}
+        if not self.plain:
+            semantic_types = ["class"] + (["valdrada_key"] if self.label_source == "semantic" else [])
+            self.annotators["semantic"] = rep.AnnotatorRegistry.get_annotator(
+                "semantic_segmentation", init_params={"colorize": False, "semanticTypes": semantic_types})
         for ann in self.annotators.values():
             ann.attach(rp)
         self.new_product = True
@@ -602,7 +612,7 @@ class Capturer:
         product every cycle; a stage re-open resets it too). `numInstances`, the other counter of that node, reads 100,000s
         with a full ring and is not the limited one. Reading the counter is one attribute get.
         """
-        if self.rp is None:
+        if self.rp is None or self.plain:
             return None
         try:
             node = self._uid_node
@@ -1069,7 +1079,7 @@ class Capturer:
         frames0 = self._frames
         first = self._open_product(tw, th, need_instance, guides)
         self._tile_product_at = time.monotonic()
-        depth_max = min(cam["far"], DEPTH_MAX_M)
+        depth_max = min(cam["far"], self.depth_limit)
         full: dict = {}
         step_ms = read_ms = convert_ms = depth_ms = semantic_ms = albedo_ms = normal_ms = instance_ms = 0.0
         unmapped_total = 0
@@ -1097,7 +1107,7 @@ class Capturer:
                     if "depth" in names:
                         t = time.perf_counter()
                         tile_depth, depth_max = depth_plane(
-                            np.asarray(data["depth"], dtype=np.float32).reshape(th, tw), far)
+                            np.asarray(data["depth"], dtype=np.float32).reshape(th, tw), far, self.depth_limit)
                         depth_ms += by.get("depth", 0.0) + (time.perf_counter() - t) * 1000.0
                     tile = {}
                     if "depth" in outs:
@@ -1199,10 +1209,11 @@ class Capturer:
             cam = parse_camera(request.camera, width, height, request.fov)
         except BadRequest as exc:
             return self._reject(request, "bad_request", str(exc))
-        unsupported = [o for o in outs if o not in ACCEPTED]
+        cam["far"] = max(cam["far"], self.far_m)
+        unsupported = [o for o in outs if o not in self.served + GUIDES]
         if unsupported:
             return self._reject(request, "unsupported_output",
-                                f"this renderer serves {', '.join(SERVED)} and the guides {', '.join(GUIDES)}; "
+                                f"this renderer serves {', '.join(self.served)} and the guides {', '.join(GUIDES)}; "
                                 f"asked for {', '.join(unsupported)}")
         grid = tile_grid(width, height, request_tile_side(request))
         if grid is not None:
@@ -1230,12 +1241,17 @@ class Capturer:
         near, far, fov_y, aspect, focal = self._apply_camera(cam)
         t_pose = time.perf_counter()
         key = (tuple(request.sensors), width, height, "pathtrace" if pathtrace else "raster")
-        cut = pose_jump(self._last_pose.get(key), cam["pos"], cam["quat"])
+        cut = pose_jump(self._last_pose.get(key), cam["pos"], cam["quat"],
+                        max(CUT_DISTANCE_M, self.cut_height_share * cam["pos"][1]))
         if raster_rgb and self._raster_dirty:           # the first raster RGB frame after a path-traced capture
             cut, self._raster_dirty = True, False
         exposure_block = None
         prepare_ms = 0.0
         warm_passes = 0
+        if self.exposure_time is not None:
+            import carb.settings
+            ev = float((request.exposure or {}).get("compensation") or 0.0)
+            carb.settings.get_settings().set(EXPOSURE_KEY, self.exposure_time * 2.0 ** ev)
         if self.exposure is not None:
             # the group's camera EV is written before the step, from the previous readback's meter
             exposure_block = self.exposure.prepare(request)
@@ -1270,7 +1286,7 @@ class Capturer:
                 self._step()
         t_apply = time.perf_counter()
         warm_ms = (t_apply - t_pose) * 1000.0 - prepare_ms
-        depth_max = min(far, DEPTH_MAX_M)
+        depth_max = min(far, self.depth_limit)
         # One re-render retry: Kit's semantic label table occasionally fails an internal lookup on a single frame
         # (measured: 4 of 200 frames, IndexError) and the same frame renders clean on the next step. A failed
         # capture means the core gets no sensor data for that tick, so retrying here is what keeps the frame
@@ -1301,7 +1317,7 @@ class Capturer:
                 if "depth" in names:
                     t = time.perf_counter()
                     depth_cur, depth_max = depth_plane(
-                        np.asarray(data["depth"], dtype=np.float32).reshape(self.height, self.width), far)
+                        np.asarray(data["depth"], dtype=np.float32).reshape(self.height, self.width), far, self.depth_limit)
                     depth_out = depth_cur
                     if self.stale_depth_debug:
                         prev, self._prev_depth = self._prev_depth, depth_cur.copy()

@@ -15,7 +15,7 @@ import yaml
 
 from spatialos.grid import Grid
 from spatialos.kernel.limits import Limits
-from spatialos.kernel.params import KernelParams
+from spatialos.kernel.params import DroneClass, KernelParams
 
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "configs"
 
@@ -119,6 +119,7 @@ def kernel_params(cfg: Mapping) -> KernelParams:
     """The kernel's tunables, gathered from the config sections that hold them."""
     k = cfg["kernel"]
     g = cfg["grid"]
+    classes = (cfg.get("fleet") or {}).get("classes") or {}
     return KernelParams(
         tick_s=float(cfg["time"]["tick_s"]),
         scheduler=str(k["scheduler"]),
@@ -142,9 +143,11 @@ def kernel_params(cfg: Mapping) -> KernelParams:
         max_conflicts_reported=int(k["max_conflicts_reported"]),
         tracks_region_max_m=float(k["tracks_region_max_m"]),
         committed_max_hspeed=float(k["committed_max_hspeed"]),
+        on_pad_max_m=float(k["on_pad_max_m"]),
         event_buffer=int(k["event_buffer"]),
-        ground_layer=int(g["ground_layer"]),
         free_layers=tuple(int(v) for v in g["free_layers"]),
+        classes={n: DroneClass(float(c["ceiling_m"]), float(c["max_wind_mps"]), int(c["payload"]))
+                 for n, c in classes.items()},
     )
 
 

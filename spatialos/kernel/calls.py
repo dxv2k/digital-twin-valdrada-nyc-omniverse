@@ -24,7 +24,10 @@ SYS_ON_SIGNAL = 15
 SYS_ALARM = 16
 SYS_TIME = 17
 SYS_USAGE = 18
-NR_CALLS = 18
+SYS_REGISTER = 19
+SYS_DOCK = 20
+SYS_UNDOCK = 21
+NR_CALLS = 21
 
 # ---- claim flags (spec 4.2). `claim(target, flags)`.
 CLAIM_EMERGENCY = 0x01    # served first, may take space from ordinary claims
@@ -44,6 +47,8 @@ NAME_PADS = "/city/pads/"
 NAME_ZONES = "/city/zones/"
 NAME_SENSORS = "/city/sensors/"
 NAME_TRACKS = "/city/tracks"
+NAME_STATIONS = "/city/stations/"
+NAME_WEATHER = "/city/weather/"
 
 
 class ActorState(IntEnum):
@@ -88,3 +93,7 @@ EV_TRACK_DROP = "track_drop"
 EV_KEEPOUT = "keepout"
 EV_UNCOVERED_RELEASE = "uncovered_release"
 EV_TABLE_FULL = "table_full"
+EV_REGISTER = "register"
+EV_DOCK = "dock"
+EV_UNDOCK = "undock"
+EV_WEATHER = "weather"
