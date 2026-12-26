@@ -1,0 +1,7 @@
+# spec 9.4: tests and debugging
+grid:
+  world_size_m: [1000.0, 1000.0, 120.0]
+scenario:
+  name: s_small
+  n_pads: 40
+  airborne_target: 50

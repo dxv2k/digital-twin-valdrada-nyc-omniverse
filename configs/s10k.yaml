@@ -1,0 +1,7 @@
+# spec 9.4: second scale
+grid:
+  world_size_m: [10000.0, 10000.0, 120.0]
+scenario:
+  name: s10k
+  n_pads: 2500
+  airborne_target: 10000

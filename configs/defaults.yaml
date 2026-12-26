@@ -1,0 +1,147 @@
+# Spatial OS proof of concept: every tunable number of docs/spatialos/poc-spec-v0.1.md.
+# Load order: defaults.yaml <- <scenario>.yaml <- command-line overrides (spatialos/config.py).
+# Table sizes (NR_ACTORS ...) are constants in spatialos/kernel/limits.py (spec section 4); an optional
+# `limits:` mapping here overrides them for one run.
+
+seed: 1
+condition: D            # A..E, spec 9.5
+
+conditions:             # spec 9.5
+  A: {routes: direct_random_layer, claims: false, reactive: false}
+  B: {routes: layers_by_heading,   claims: false, reactive: false}
+  C: {routes: layers_by_heading,   claims: false, reactive: true}
+  D: {routes: layers_by_heading,   claims: true,  reactive: false}
+  E: {routes: layers_by_heading,   claims: true,  reactive: true}
+
+grid:                   # spec 3
+  voxel_size_m: [20.0, 20.0, 10.0]
+  world_size_m: [1000.0, 1000.0, 120.0]   # x east, y north, z up; NZ = 12
+  ground_layer: 0
+  column_layers: [1, 2, 3]
+  cruise_layers: [4, 6, 8, 10]   # heading sector 0-90, 90-180, 180-270, 270-360 deg, clockwise from north
+  free_layers: [5, 7, 9, 11]     # hold and contingency only
+
+time:
+  tick_s: 1.0           # TICK_S
+  substeps: 10          # world integration step = tick_s / substeps = 0.1 s
+
+vehicle:                # spec 9.2, shared by the world (dynamics) and the kernel (contingency radius)
+  v_max: 20.0           # m/s
+  accel_max: 5.0        # m/s^2
+  lag_tau_s: 0.5        # first-order lag of velocity behind its setpoint
+
+separation:             # spec 9.6
+  d_h_m: 10.0
+  d_v_m: 5.0
+  collision_m: 1.5
+  ground_exclusion_m: 2.0   # drones below this height are on a pad: excluded from pair checks
+
+kernel:
+  scheduler: counter    # counter | fcfs (spec 7)
+  priority: 15          # default actor priority
+  counter: 15           # default actor counter
+  link_timeout: 5       # LINK_TIMEOUT, ticks without a call -> LOST
+  conform_grace: 5      # CONFORM_GRACE, ticks
+  clear_ticks: 10       # CLEAR_TICKS
+  uncovered_timeout: 120  # UNCOVERED_TIMEOUT, ticks
+  reap_ttl: 60          # REAP_TTL, ticks
+  assoc_gate_m: 15.0    # ASSOC_GATE
+  track_ttl: 5          # TRACK_TTL, ticks
+  hold_ttl: 30          # HOLD_TTL, ticks
+  hold_release_after: 3 # hold(): previous claim released from now + this many ticks onward (spec 5.3)
+  contingency_r0_m: 20.0      # R = r0 + v_max * tick_s * (now - last_seen)
+  contingency_r_max_m: 300.0  # R_MAX
+  contingency_horizon: 60     # contingency volume valid now .. now + this
+  claims_per_tick: 2000 # CLAIMS_PER_TICK
+  claim_budget_s: 0.5   # CLAIM_BUDGET_S, wall time
+  max_conflicts_reported: 16
+  tracks_region_max_m: 400.0  # read('/city/tracks', region): largest box side
+  committed_max_hspeed: 2.0   # m/s; an actor in a pad column above the ground layer and slower than this
+                              # horizontally is COMMITTED (see DESIGN.md K11; the spec has no call for it)
+  event_buffer: 100000  # event log lines buffered in memory before an automatic flush
+
+modules:
+  predict_cv:           # spec 4.8
+    enabled: true
+    radius_m: 30.0
+    horizon: 10         # ticks
+
+lib:                    # spec 8.1
+  cruise_speed: 15.0    # m/s
+  column_speed: 3.0     # m/s
+  r_buf_m: 8.0          # R_BUF
+  t_buf: 5              # T_BUF, ticks
+  plan_accel: 2.5       # m/s^2 used for the speed ramps of the planned time profile (see DESIGN.md L2)
+
+actor:                  # spec 8.2, 8.3
+  max_ground_delay: 600 # MAX_GROUND_DELAY, ticks
+  retry_first_delay: 5  # retry departure delays 5, 10, 20, 40 ... ticks
+  conform_speed_factor: 1.3   # speed cap toward the planned point after SIG_CONFORM, x cruise speed
+  track_speed_factor: 1.1     # normal speed cap of the setpoint, x planned speed (DESIGN.md A5)
+  catchup_share: 1.0          # a drone behind its plan runs its plan clock faster by this share of the speed
+                              # margin (cap / cruise speed - 1), following the same path (DESIGN.md A5)
+  hold_retry_ticks: 5
+  track_gain: 1.0       # 1/s, position-error gain of the velocity setpoint toward the planned point
+  arrive_tol_m: 1.0     # tolerance of the actor's own position tests: landed when this close to the ground
+                        # inside the pad's voxel; back on the plan (after SIG_CONFORM) when this close to it
+  reactive_range_m: 100.0
+  reactive_lookahead_s: 10.0
+  n_operators: 4        # fleet operators; flights are dealt to them round-robin
+
+world:                  # spec 9.2
+  wind_sigma: 0.5       # WIND_SIGMA, m/s; 0 disables
+  wind_tau_s: 30.0      # correlation time of the slowly varying wind
+  radar:
+    spacing_m: 600.0
+    height_m: 30.0
+    range_m: 500.0
+    p_detect: 0.95
+    pos_sigma_m: 2.0
+
+city:                   # spec 3 "Static obstacles", stage 0 synthetic city
+  coverage: 0.25        # fraction of ground voxels under a building
+  height_min_m: 10.0
+  height_max_m: 90.0
+  box_min_m: 20.0       # building footprint side, min and max
+  box_max_m: 80.0
+  static_occupancy: null  # path to a static_occupancy.npz to load instead of generating
+
+faults:                 # spec 9.3; rates are 0 by default and set per scenario / per fault run
+  lost_link:
+    rate_per_flight_hour: 0.0
+    coast_s: 20.0       # keeps flying its last setpoint this long, then hovers
+    autoland_after_s: null  # NOT in the spec: if set, the hovering drone descends and is removed after this
+                            # many seconds of hover. null = hovers for the rest of the run, as the spec says.
+  drift:
+    rate_per_flight_hour: 0.0
+    bias_mps: 3.0       # constant lateral bias
+    duration_s: 30.0
+  rogue:
+    rate_per_hour: 0.0  # rogue objects entering the world per hour
+    speed: 15.0         # m/s
+    layer: null         # cruise layer index (iz) of the rogue; null = random cruise layer
+
+scenario:               # spec 9.4; overridden by s_small.yaml, s1k.yaml, s10k.yaml
+  name: s_small
+  n_pads: 40
+  airborne_target: 50
+  pad_min_sep_m: 100.0
+  trip_min_m: 500.0
+  warmup_s: 600
+  measure_s: 1800
+  duration_sample: 2000 # random valid pad pairs used to estimate the mean trip duration (arrival rate)
+
+sweep:                  # spatialos/sweep.py
+  fault_rates:          # rate switched on in the runs of --faults (units as in faults.*); --fault-rate overrides
+    lost_link: 0.1      # per airborne flight-hour
+    drift: 0.2          # per airborne flight-hour
+    rogue: 20.0         # rogue objects per hour
+  autoland_after_s: 60  # `--faults lost_link_autoland` (NOT in the spec): the lost_link rate, with
+                        # faults.lost_link.autoland_after_s set to this
+
+report:                 # spatialos/report.py
+  max_plot_points: 20000  # tick-time scatter: timeline rows are down-sampled to about this many
+
+run:
+  flush_every: 60       # ticks between event-log flushes
+  profile: false        # cProfile the whole loop, write profile.txt
