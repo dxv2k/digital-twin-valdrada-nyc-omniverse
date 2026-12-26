@@ -33,6 +33,7 @@ class Shot:
     to: Pose | None = None                          # the camera's one move ends here
     move: tuple[float, float] = (0.0, 0.0)          # seconds of the shot in which it moves
     show_clock: bool = True
+    size: float = 1.0                               # of the drone models, against model_scale
 
     def camera(self, s: float) -> Pose:
         if self.to is None:
@@ -68,6 +69,11 @@ class Frame:
         return a if end is None else a * (1.0 - ease((self.s - end) / length))
 
     @property
+    def scale(self) -> float:
+        """How many times larger than life the drone models are drawn."""
+        return max(self.shot.size * model_scale(self.pose.dist), 1.0)
+
+    @property
     def left(self) -> float:
         return self.shot.seconds - self.s
 
@@ -96,15 +102,11 @@ def paint_stations(f: Frame, alpha: float = 1.0, kinds=(0, 1), radius=(9.0, 5.5)
         f.view.dots(st[rows, 1:4], color, radius[kind], outline="dark", alpha=alpha, on_top=True)
 
 
-def paint_traffic(f: Frame, highlight: dict | None = None, dim: float = 1.0, hide: set | None = None) -> float:
-    """Every drone of the run at this moment, off its rack: dots from far, models from near. `highlight`: drone -> rgb.
-    Returns the factor by which the models are enlarged (0 for dots)."""
+def paint_traffic(f: Frame, highlight: dict | None = None, dim: float = 1.0) -> None:
+    """Every drone of the run at this moment, off its rack: dots from far, models from near. `highlight`: drone -> rgb."""
     drones, pos, head = f.tr.at(f.t)
     if not len(drones):
-        return 0.0
-    if hide:
-        keep = ~np.isin(drones, list(hide))
-        drones, pos, head = drones[keep], pos[keep], head[keep]
+        return
     cls = f.tr.cls[drones].astype(int)
     colors = TIER[cls].copy()
     marked = np.zeros(len(drones), bool)
@@ -115,14 +117,13 @@ def paint_traffic(f: Frame, highlight: dict | None = None, dim: float = 1.0, hid
     far = f.pose.dist
     if far > FAR_M:
         near = min((14000.0 / far) ** 0.35, 2.0)
-        radius = np.where(cls == BIG, 5.2, 2.9) * near
-        order = np.argsort(marked + 0.5 * (cls == BIG), kind="stable")
-        radius = np.where(marked, radius * 1.35, radius)
-        f.view.dots(pos[order], colors[order], radius[order], outline="white", alpha=dim)
-        return 0.0
-    scale = model_scale(far)
-    f.view.drones(pos + (0.0, 0.0, 0.3 * scale), head, colors, scale, cls)
-    return scale
+        radius = np.where(cls == BIG, 5.2, 3.3) * near * np.where(marked, 1.35, 1.0)
+        for few, outline in ((False, None), (True, "white")):      # an outline would drown the thousands of small ones
+            i = (marked | (cls == BIG)) == few
+            if i.any():
+                f.view.dots(pos[i], colors[i], radius[i], outline=outline, alpha=dim)
+        return
+    f.view.drones(pos + (0.0, 0.0, 0.3 * f.scale), head, colors, f.scale, cls)
 
 
 def paint_route(f: Frame, claim: int, color, alpha=1.0, width_px=5.0, grow: float = 1.0, radius_m=None) -> None:

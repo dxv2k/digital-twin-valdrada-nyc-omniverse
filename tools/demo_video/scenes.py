@@ -12,9 +12,10 @@ import numpy as np
 from spatialos.config import load_config
 from tools.demo_video.camera_path import Pose, ease
 from tools.demo_video.fleet_data import BIG, SMALL, FleetTrace
+from tools.demo_video.gl import Camera
 from tools.demo_video.hud import BLUE, GREEN, GREY, INK, ORANGE, REFUSED, VIOLET, WARN
 from tools.demo_video.render import H, W
-from tools.demo_video.shots import (PALE, TIER, TOP, A, B, Frame, G, O, R, Shot, V, clock, model_scale, number, paint_lines, paint_route,
+from tools.demo_video.shots import (PALE, TIER, TOP, A, B, Frame, G, O, R, Shot, V, clock, number, paint_lines, paint_route,
                                     paint_stations, paint_traffic, tier_counts)
 
 if TYPE_CHECKING:
@@ -80,9 +81,11 @@ def heights(folder: Path) -> np.ndarray:
     return np.load(config(folder).city.static_occupancy)["top_m"]
 
 
-def look_from(film: Film, points: np.ndarray, dist: float, elevation: float, prefer: float, aside: float = 0.13) -> Pose:
+def look_from(film: Film, points: np.ndarray, dist: float, elevation: float, prefer: float, aside: float = 0.13,
+              fit: bool = False) -> Pose:
     """A pose toward the points from the side on which fewest of them are behind a building; of equals the nearest to
-    `prefer` degrees. `aside`: the points stand this part of the picture's width right of the middle, beside the cards."""
+    `prefer` degrees. `aside`: the points stand this part of the picture's width right of the middle, beside the cards.
+    `fit`: from farther away than `dist` if they do not all fit into the free part of the picture; near poses first."""
     top = heights(film.runs / "register")
     points = np.asarray(points, float).reshape(-1, 3)
     middle = points.mean(axis=0)
@@ -91,16 +94,23 @@ def look_from(film: Film, points: np.ndarray, dist: float, elevation: float, pre
     for turn in range(0, 360, 10):
         a = np.radians(prefer + turn)
         left = np.array([np.sin(a), -np.cos(a), 0.0])
-        pose = Pose(tuple((middle + aside * dist * WIDTH * left).tolist()), dist, prefer + turn, elevation)
+        for d in dist * 1.08 ** np.arange(20 if fit else 1):
+            pose = Pose(tuple((middle + aside * d * WIDTH * left).tolist()), float(d), prefer + turn, elevation)
+            if not fit:
+                break
+            cam = Camera.from_eye_target(pose.eye(), pose.target, pose.fov)
+            x, y = np.array([cam.project(q, W, H) for q in points]).T
+            if x.min() > 0.36 * W and x.max() < 0.95 * W and y.min() > 0.14 * H and y.max() < 0.86 * H:
+                break
         ray = points[None] + u * (pose.eye() - points)[None]
         cell = np.clip((ray[..., :2] / 20.0).astype(int), 0, len(top) - 1)
         hidden = (top[cell[..., 0], cell[..., 1]] > ray[..., 2]).any(axis=0).mean()
-        off = min(turn, 360 - turn)
-        score = (round(hidden, 2) * 10.0 + off / 180.0, turn)
+        score = 10.0 * round(hidden, 2) + min(turn, 360 - turn) / 180.0 + 3.0 * np.log(d / dist), turn
         if best is None or score < best[0]:
             best = score, pose
-    az = (best[1].azimuth + 180.0) % 360.0 - 180.0
-    return Pose(best[1].target, dist, az if az <= 90.0 else az - 360.0, elevation)
+    pose = best[1]
+    az = (pose.azimuth + 180.0) % 360.0 - 180.0
+    return Pose(pose.target, pose.dist, az if az <= 90.0 else az - 360.0, elevation)
 
 
 def along(points: np.ndarray, n: int = 24) -> np.ndarray:
@@ -108,12 +118,6 @@ def along(points: np.ndarray, n: int = 24) -> np.ndarray:
     leg = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))])
     s = np.linspace(0.0, leg[-1], n)
     return np.column_stack([np.interp(s, leg, points[:, k]) for k in range(3)])
-
-
-def frame_route(film: Film, tr: FleetTrace, claim: int, prefer: float, elevation: float = 42.0, room: float = 1.25) -> Pose:
-    p = along(tr.route_points(claim))
-    size = float(np.linalg.norm(np.ptp(p[:, :2], axis=0)))
-    return look_from(film, p, max(room * size, 430.0), elevation, prefer)
 
 
 # ---- blocks that several scenes use ----------------------------------------------------------------------------------
@@ -156,14 +160,14 @@ def drone_px(f: Frame, drone: int):
     i = np.nonzero(drones == drone)[0]
     if not len(i):
         return None
-    xy, _ = f.view.project(pos[i] + (0.0, 0.0, 1.1 * model_scale(f.pose.dist)))
+    xy, _ = f.view.project(pos[i] + (0.0, 0.0, 1.1 * f.scale))
     return tuple(xy[0])
 
 
 def home_model(f: Frame, drone: int, pad: int, scale: float | None = None) -> None:
     """A drone that is in its rack, drawn on a pad of its station: the rack is not part of the simulated world."""
     c = int(f.tr.cls[drone])
-    scale = model_scale(f.pose.dist) if scale is None else scale
+    scale = f.scale if scale is None else scale
     p = f.tr.pads[pad, 2:5]
     f.view.drones([p + (0.0, 0.0, 0.5 * scale)], [2.2], TIER[c][None], scale, [c], shadow_z=float(p[2]))
 
@@ -281,9 +285,9 @@ def registration(film: Film) -> list[Shot]:
                                 ("wind limit", f"{kind.max_wind_mps:.0f} m/s"), ("carries", f"{kind.payload} parcel")],
                          progress=f.s / 6.4)
         f.hud.state_strip(32, H - 104, "registered", alpha=f.fade(3.6, 0.5))
-        xy, _ = f.view.project(tr.pads[pad, 2:5][None] + (0.0, 0.0, 1.5 * model_scale(f.pose.dist)))
+        xy, _ = f.view.project(tr.pads[pad, 2:5][None] + (0.0, 0.0, 1.5 * f.scale))
         f.hud.label(tuple(xy[0]), ["small drone", hero["serial"]], BLUE, f.fade(0.2))
-        f.hud.legend(W - 32, H - 32, enlarged(f, model_scale(f.pose.dist)))
+        f.hud.legend(W - 32, H - 32, enlarged(f, f.scale))
         f.shown |= {"actor": record["actor"], "registered_event": done}
 
     def fleet(film: Film, f: Frame) -> None:
@@ -367,8 +371,7 @@ def asking(film: Film) -> list[Shot]:
     station, name = k["station"], station_name(tr, k["station"])
     a_row, b_row = k["other_row"], tr.claim_row(k["granted"]["claim"])
     both = np.concatenate([along(tr.route_points(a_row)), along(tr.route_points(b_row))])
-    span = float(np.linalg.norm(np.ptp(both[:, :2], axis=0)))
-    pose = look_from(film, both, max(1.12 * span, 480.0), 44.0, -100.0)
+    pose = look_from(film, both, 300.0, 44.0, -100.0, fit=True)
     ra, ga, rb = k["other_request"]["s"], k["other_granted"]["s"], k["request"]["s"]
     rg, end = k["granted"]["s"], float(tr.t[-1])
     corner = (k["box"] * tr.voxel)
@@ -411,7 +414,7 @@ def asking(film: Film) -> list[Shot]:
         mid = along(tr.route_points(a_row), 9)[5]
         xy, _ = f.view.project(mid[None])
         f.hud.label(tuple(xy[0]), ["its own path", "nobody else may enter"], GREEN, f.fade(5.6, 0.5), dx=120)
-        f.hud.legend(W - 32, H - 32, enlarged(f, model_scale(f.pose.dist)))
+        f.hud.legend(W - 32, H - 32, enlarged(f, f.scale))
 
     def refuse(film: Film, f: Frame) -> None:
         paint_pads(f, station)
@@ -482,37 +485,43 @@ def tube_radius(f: Frame) -> float:
 
 # ---- 3 deliveries ----------------------------------------------------------------------------------------------------
 def supply(film: Film, run: str) -> dict:
-    """A big drone that brings parcels to a sub-station where small drones are busy, and a small drone that starts
-    there soon after and delivers."""
+    """A big drone that brings parcels to a sub-station that has run out of them, and a small drone that starts there
+    soon after and delivers."""
     tr = film.trace(run)
-    rides, best = {}, []
+    pad_station = lambda name: int(tr.pads[int(name.rsplit("/", 1)[1]), 0]) if int(name.rsplit("/", 1)[1]) < len(tr.pads) else -1
+    requests = {e["claim"]: e for e in tr.events if e["kind"] == "request" and e["from"] != "hold"}
+    changed = {e["new"] for e in tr.events if e["kind"] == "amended"}
+    legs: dict[tuple[int, int], list[dict]] = {}           # (drone, station it leaves) -> granted flights
     for e in tr.events:
-        d = e["drone"]
-        if tr.cls[d] == BIG and e["kind"] in ("request", "granted", "departed", "landed"):
-            rides.setdefault(d, {})[e["kind"]] = e
-        elif tr.cls[d] == BIG and e["kind"] == "stocked" and "departed" in rides.get(d, {}):
-            r = dict(rides[d])
-            t = e["t"] * tr.tick_s
-            if 300.0 <= t <= 900.0 and e["parcels"] >= 20:
-                best.append((e, r))
+        if e["kind"] == "granted" and e["claim"] in requests and e["claim"] not in changed:
+            legs.setdefault((e["drone"], pad_station(requests[e["claim"]]["from"])), []).append(e)
+    delivered = [e for e in tr.events if e["kind"] == "delivered"]
     found = []
-    for e, r in best:
-        st, t = e["station"], e["t"] * tr.tick_s
-        row = tr.claim_row(r["granted"]["claim"])
-        length = float(np.linalg.norm(np.ptp(tr.route_points(row)[:, :2], axis=0)))
-        homes = [x for x in tr.events if x["kind"] == "delivered" and int(tr.drones[x["drone"], 1]) == st
-                 and t + 55.0 < x["t"] * tr.tick_s < t + 260.0]
-        for x in homes:
-            legs = [g for g in tr.story(x["drone"], x["t"] * tr.tick_s - 300.0, x["t"] * tr.tick_s) if g["kind"] == "granted"]
-            if not legs or legs[-1]["t_depart"] * tr.tick_s < t + 25.0:
+    for e in tr.events:
+        t = e["t"] * tr.tick_s
+        if e["kind"] != "stocked" or e["parcels"] < 20 or not 300.0 <= t <= 900.0:
+            continue
+        big, st = e["drone"], e["station"]
+        ride = [g for (d, s), gs in legs.items() if d == big and tr.stations[s, 0] == 0 for g in gs
+                if g["t_arrive"] * tr.tick_s <= t and pad_station(requests[g["claim"]]["to"]) == st]
+        if not ride:
+            continue
+        ride = max(ride, key=lambda g: g["t_arrive"])
+        length = float(np.linalg.norm(np.ptp(tr.route_points(tr.claim_row(ride["claim"]))[:, :2], axis=0)))
+        empty = tr.station_state(st, t - 5.0)["stock"] == 0
+        for x in delivered:
+            home, dt = int(tr.drones[x["drone"], 1]), x["t"] * tr.tick_s - t
+            if home != st or not 45.0 < dt < 200.0:
                 continue
-            c = tr.claim_row(legs[-1]["claim"])
-            reach = float(np.linalg.norm(np.ptp(tr.route_points(c)[:, :2], axis=0)))
-            xy = tr.stations[st, 1:3]
-            far = min(np.hypot(*(xy - np.array(w))) for w in WHERE.values())
-            found.append((far / 1500.0 + abs(length - 3500.0) / 3000.0 + abs(reach - 450.0) / 400.0,
-                          dict(stocked=e, ride=r, big=e["drone"], station=st, big_row=row, small=x["drone"], delivered=x, small_row=c,
-                               small_leg=legs[-1])))
+            out = [g for g in legs.get((x["drone"], st), ()) if t + 4.0 < g["t_depart"] * tr.tick_s < x["t"] * tr.tick_s]
+            if not out:
+                continue
+            row = tr.claim_row(out[-1]["claim"])
+            reach = float(np.linalg.norm(np.ptp(tr.route_points(row)[:, :2], axis=0)))
+            far = min(np.hypot(*(tr.stations[st, 1:3] - np.array(w))) for w in WHERE.values())
+            found.append((far / 1500.0 + abs(length - 3500.0) / 3000.0 + abs(reach - 420.0) / 300.0 + 2.0 * (not empty),
+                          dict(stocked=e, ride=ride, request=requests[ride["claim"]], big=big, station=st, big_row=tr.claim_row(ride["claim"]),
+                               small=x["drone"], delivered=x, small_row=row, small_leg=out[-1], small_request=requests[out[-1]["claim"]])))
     if not found:
         raise SystemExit(f"{run}: no big flight that fits the scene")
     return min(found, key=lambda q: q[0])[1]
@@ -523,9 +532,9 @@ def deliveries(film: Film) -> list[Shot]:
     tr = film.trace(run)
     k = supply(film, run)
     big, small = k["big"], k["small"]
-    leave, ts = k["ride"]["departed"]["t"] * tr.tick_s, k["stocked"]["t"] * tr.tick_s
-    touch = k["ride"]["landed"]["t"] * tr.tick_s
-    warehouse = int(tr.pads[int(k["ride"]["request"]["from"].rsplit("/", 1)[1]), 0])
+    leave, ts = k["ride"]["t_depart"] * tr.tick_s, k["stocked"]["t"] * tr.tick_s
+    touch = event(tr, big, "landed", leave)["s"]
+    warehouse = int(tr.pads[int(k["request"]["from"].rsplit("/", 1)[1]), 0])
     route = tr.route_points(k["big_row"])
     yard = tr.pads[pads_of(tr, warehouse), 2:5]
     at_ware = look_from(film, np.concatenate([yard, route[0] + np.array([[0, 0, z] for z in (30.0, 60.0, 90.0)])]), 420.0, 30.0, -110.0)
@@ -533,7 +542,7 @@ def deliveries(film: Film) -> list[Shot]:
     station, name = k["station"], station_name(tr, k["station"])
     block = tr.pads[pads_of(tr, station), 2:5]
     at_sub = look_from(film, np.concatenate([block, block + (0, 0, 40)]), 330.0, 36.0, -100.0)
-    home = frame_route(film, tr, k["small_row"], -100.0)
+    home = look_from(film, along(tr.route_points(k["small_row"]), 12), 300.0, 42.0, -100.0, fit=True)
     t_small, t_home = k["small_leg"]["t_depart"] * tr.tick_s, k["delivered"]["t"] * tr.tick_s
     end = float(tr.t[-1])
     parcels = k["stocked"]["parcels"]
@@ -557,7 +566,7 @@ def deliveries(film: Film) -> list[Shot]:
         paint_traffic(f)
         drones, pos, head = tr.at(f.t)
         i = np.nonzero(drones == big)[0]
-        f.view.drones(pos[i], head[i], O[None], model_scale(f.pose.dist) * 1.3, [BIG])
+        f.view.drones(pos[i], head[i], O[None], f.scale * 1.3, [BIG])
 
     def ride_text(film: Film, f: Frame) -> None:
         at = drone_px(f, big)
@@ -583,7 +592,7 @@ def deliveries(film: Film) -> list[Shot]:
         if at:
             f.hud.label(at, ["big drone", f"+{parcels} parcels" if f.t >= ts else f"{parcels} parcels"], ORANGE)
         f.hud.legend(W - 32, H - 32, [("ring", ORANGE, "pad for big drones"), ("ring", BLUE, "pad for small drones")]
-                     + enlarged(f, model_scale(f.pose.dist)))
+                     + enlarged(f, f.scale))
 
     def last_mile(film: Film, f: Frame) -> None:
         paint_pads(f, station)
@@ -594,20 +603,19 @@ def deliveries(film: Film) -> list[Shot]:
         paint_traffic(f, {small: G} if done else None)
 
     def last_text(film: Film, f: Frame) -> None:
-        leg = k["small_leg"]
-        request = next(e for e in tr.story(small, t_small - 400.0) if e["kind"] == "request" and e["claim"] == leg["claim"])
-        f.hud.state_strip(32, H - 104, state_of(tr, small, request, f.t))
+        request = k["small_request"]
+        f.hud.state_strip(32, H - 104, state_of(tr, small, request | {"s": request["t"] * tr.tick_s}, f.t))
         at, done = drone_px(f, small), f.t >= t_home
         if at:
             f.hud.label(at, [str(tr.serials[small]), "delivered" if done else "1 parcel"], GREEN if done else BLUE)
         roof = tr.route_points(k["small_row"])[-1]
         xy, _ = f.view.project(roof[None])
         f.hud.label(tuple(xy[0]), ["home", f"roof, {roof[2]:.0f} m high"], (26, 140, 115), f.fade(0.3, 0.4, 9.0), dx=170, dy=-20)
-        f.hud.legend(W - 32, H - 32, enlarged(f, model_scale(f.pose.dist)))
+        f.hud.legend(W - 32, H - 32, enlarged(f, f.scale))
 
     def city(film: Film, f: Frame) -> None:
-        state = [tr.station_state(s, f.t)["queue"] for s in range(len(tr.stations))]
-        fill = np.where((np.array(state) > 0)[:, None], A, np.where((tr.stations[:, 0] == 0)[:, None], O, 1.0))
+        queue = np.array([tr.station_state(s, f.t)["queue"] for s in range(len(tr.stations))])
+        fill = np.where((queue > 0)[:, None], A, np.where((tr.stations[:, 0] == 0)[:, None], O, 1.0))
         paint_stations(f, f.fade(1.6, 1.0), fill=fill.astype(np.float32))
         paint_traffic(f)
 
@@ -618,7 +626,7 @@ def deliveries(film: Film) -> list[Shot]:
                     [("in the air", "airborne"), ("parcels brought", "stocked"), ("charging", "charging"), ("wait to charge", "queued"),
                      ("later slot", "granted_offered")], alpha=a)
         f.hud.legend(W - 32, H - 32, [("disc", BLUE, "small drone"), ("disc", ORANGE, "big drone"),
-                                      ("ring", INK, "sub-station"), ("disc", WARN, "sub-station, drones wait to charge")], alpha=a)
+                                      ("ring", INK, "sub-station"), ("disc", WARN, "station, drones wait for a charger")], alpha=a)
 
     return [
         title(3, run),

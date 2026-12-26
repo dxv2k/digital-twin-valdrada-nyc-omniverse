@@ -58,6 +58,8 @@ kernel:
   tracks_region_max_m: 400.0  # read('/city/tracks', region): largest box side
   committed_max_hspeed: 2.0   # m/s; an actor in a pad column above the ground layer and slower than this
                               # horizontally is COMMITTED (see DESIGN.md K11; the spec has no call for it)
+  on_pad_max_m: 2.0     # on the ground at a pad above layer 0 = in the pad's voxel and this close to its height;
+                        # more than actor.arrive_tol_m, at which an actor counts itself as landed (DESIGN.md K18)
   event_buffer: 100000  # event log lines buffered in memory before an automatic flush
 
 modules:
@@ -206,8 +208,8 @@ fleet:                  # two-tier delivery (spatialos/fleet, DESIGN.md section 
     small: {layers: [4, 6, 8, 10], ceiling_m: 120.0, max_wind_mps: 10.0, payload: 1, cruise_speed: 15.0, column_speed: 4.0, charge_s: 180}
     big: {layers: [40, 42, 44, 46], ceiling_m: 480.0, max_wind_mps: 15.0, payload: 30, cruise_speed: 16.0, column_speed: 5.0, charge_s: 240}
   register_per_tick: 200  # drones that connect and register in one tick
-  warehouses: {n: 8, min_sep_m: 1800.0, big: 50, bays: 25}       # big: drones based there; bays: chargers
-  substations: {n: 100, min_sep_m: 500.0, small: 96, bays: 40, stock: 40}   # stock: parcels there at the start
+  warehouses: {n: 8, min_sep_m: 1800.0, big: 50, bays: 14}       # big: drones based there; bays: chargers
+  substations: {n: 100, min_sep_m: 500.0, small: 96, bays: 16, stock: 40}   # stock: parcels there at the start
   station_block: [5, 3]   # pads of a station: a block of neighbouring open cells
   big_pads: 2             # pads of a sub-station kept for big drones; the rest is half departures, half arrivals
   house: {top_min_m: 5.0, top_max_m: 60.0, gap_max_m: 1.5, min_m: 120.0, max_m: 900.0}  # roofs used as landing points:
