@@ -39,6 +39,7 @@ Each entry: spec section, what conflicts or is missing, the options, and the opt
 | 29 | §9.2 radar | Towers of 30 m with 500 m range do not reach layers at 405 to 465 m between two towers. Nor is there a free site for a mast on every point of the 600 m grid. | (a) 30 m; (b) higher in the high variant. | (b): 235 m, which covers the ground to 480 m. No line of sight is tested by the stub radar (spec), so a tower may stand inside a building's outline. |
 | 30 | §9.4 warm-up | With the high layers a trip takes 345 s (`nyc_small_high`), 436 s (`nyc_s1k_high`) or 632 s (`nyc_s10k_high`) on average, of which 290 s are the two columns. The warm-up is 600 s, and by Little's law fewer flights are needed for the same number in the air. | — | Spec values kept. Flight counts of the high variant are therefore not comparable with the others, rates per flight-hour are. |
 | 31 | §M5 acceptance | "Same metrics, within noise, as stage 0": motion still comes from `StubWorld` (spec), so the result is equal bit for bit by construction once lockstep and random streams are right. | — | Checked as equality of `metrics` and of `events.jsonl`, 3 seeds. It proves the lockstep, not the physics; physics is M6. |
+| 32 | §M5 radar | The RTX radar of Isaac Sim 4.5 is a car radar model. With its floors for weak echoes removed it sees our drones, but one tower (4 radars) takes about 1 s per tick, 4 towers with 16 radars 5.5 s, and it returns ghosts. The kernel makes a keep-out around every unknown object, so ghosts would stop traffic. | (a) RTX radar on all towers; (b) stub with line of sight; (c) stub. | (c) for all results, (b) and one tower of (a) measured beside it (`reports/nyc.md`, Radar). |
 
 ## Results (final sweep, 2026-12-26)
 
@@ -65,3 +66,18 @@ Process note: for about 7 minutes during the sweeps 7 run processes were alive i
 - Review of the whole diff against the spec by a separate agent: 1 blocker (frozen claims did not keep their voxels past their planned end), 3 major, 10 minor. Fixed or listed above; D, E and all fault runs redone after the fixes.
 - Final sweep, report, appendix. `uv run pytest`: 304 passed (8 min 50 s). Same seed re-run on the final code: `s1k` A, C and D give identical `metrics`.
 - PR into `develop` (not merged): https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse/pull/2
+
+## NYC and M5 (branch `dxv2k/spatialos-nyc`)
+
+| Item | Result |
+|---|---|
+| Stage 1 | `static_occupancy.npz` from the USD city for 1 × 1, 4 × 4 and 10 × 10 km, each for the spec's layers and the high variant (`configs/nyc/`) |
+| Sweep | 138 runs in `runs/nyc` (not in git): 6 scenarios × A–E × 3 seeds, 48 fault runs at the small scale. No intrusion and no collision in any fault-free run with claims |
+| M5 | `IsaacWorld` equals `StubWorld` bit for bit, 3 seeds; 13.7 frames per second with 10,000 drones; picture sequence of `nyc_s1k_high`; demo video |
+| Kernel | no file in `spatialos/kernel`, `lib`, `actors`, `eval` or `modules` changed |
+
+- 2026-12-26: the voxeliser clips triangles exactly to the grid cells (test against dense sampling). 40 pads do not fit at Times Square: small area moved (issue 27).
+- First spec-layer runs: 95 % of the flights have no route. Height table made, high variant added (issue 26).
+- Isaac Sim starts took 12 to 17 min: its shader cache was inside the container. Kept in a volume now: under 1 min.
+- RTX radar: first run saw nothing; the shipped floors for weak echoes were the cause (issue 32).
+- Kernel timings of the NYC sweep were measured while Isaac Sim and other runs shared the machine: compare them with the synthetic ones with care.

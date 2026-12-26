@@ -57,3 +57,14 @@ Requests refused by the kernel (`-EBUSY`) in the measured window, by the first c
 
 {{fps}}
 
+![nyc_s1k_high in Isaac Sim, tick 700: drones and the 5,000 claimed voxels nearest to the camera](nyc_isaac_s1k.jpg)
+
+*`nyc_s1k_high`, condition E, tick 700, drawn by Isaac Sim during the run: drones (7.5 times their size) and the 5,000 claimed voxels nearest to the camera, bright where valid now.*
+
+{{radar}}
+
+## Demo video
+
+![Side by side, video time 59 s](nyc_video_side.jpg)
+
+`out/nyc-demo/spatialos-nyc.mp4` (not in git), 98 s, 1920 × 1080, 30 fps: [`../demo-video.md`](../demo-video.md). The airborne and given-up counters were compared with `timeline.csv` and `events.jsonl` at all 610 whole-second readings: no difference.

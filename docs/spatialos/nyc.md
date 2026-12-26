@@ -58,10 +58,22 @@ tools/isaac.sh -m spatialos.isaac.run_isaac --scenario nyc_s1k_high --out runs/m
 | `isaac/bridge.py` | Starts Isaac Sim, opens the city with nothing loaded, loads the tiles around the grid, camera, pictures. All drones are one `PointInstancer`: a tick is one write of four arrays, whatever their number. |
 | `isaac/isaac_world.py` | `IsaacWorld` = `StubWorld` motion, wind and radar plus the scene. Once per tick, after the last substep: positions to the instancer, N Kit frames, then the sensors. Kit never advances by itself. |
 | `isaac/overlay.py` | Drone colour by actor state; at most 5,000 claimed voxels nearest to the camera. |
-| `isaac/rtx_radar.py` | `isaac.radar=rtx`: RTX radars on the towers instead of the stub radar. |
+| `isaac/rtx_radar.py` | `isaac.radar=rtx`: RTX radars on the first towers instead of their stub radar. |
 
 | Verified in Isaac Sim 4.5 (Kit 106.5) | Result |
 |---|---|
 | Fastest supported way to move many instances | `PointInstancer` arrays through USD, default scene delegate. The fast Fabric delegate does not draw instancer instances (`docs/reports/s3_report.md`) |
 | Kit's own viewport | Must be switched off: it renders the city a second time and made a frame take 1.8 s |
 | Start-up time | Kit writes compiled shaders into its package folder inside the container, so every start compiled them again (12 to 17 min). `tools/isaac.sh` keeps them in the volume `spatialos-kit-cache`: 25 s without tiles, about 1 min with 25 tiles |
+| RTX radar | `IsaacSensorCreateRtxRadar` with `RtxSensorCpuIsaacComputeRTXRadarPointCloud`; motion BVH must be set at start (`/renderer/raytracingMotion/enabled`). It measures Doppler from the motion between two frames, so the drones are moved along their velocity over a few frames per tick |
+| Its profiles | JSON files inside the extension `omni.sensors.nv.common`, read from nowhere else: `rtx_radar.py` writes its own beside them at start. The shipped ones drop echoes as weak as a drone's (`RcsTuningCoefficients`, `CfarMinVal`) |
+
+### Which radar is used
+
+| `isaac.radar` | Use |
+|---|---|
+| `stub` (default) | Every result in `reports/nyc.md` unless it says otherwise. The acceptance test needs it |
+| `stub_los` | The spec's fallback: the stub radar with a line-of-sight test against the voxels of the city. As fast as `stub` |
+| `rtx` | Works, sees drones to 420 m, and is slower than real time with more than one tower; it also reports objects that are not there. For tests of single towers |
+
+`tools/rtx_radar_probe.py` repeats the test of the profiles. Numbers: `reports/nyc.md`, Radar.

@@ -14,16 +14,18 @@ from spatialos.config import load_config
 AT = np.array([420.0, 985.0, 235.0])
 DISTANCE = np.array([30.0, 60.0, 90.0, 130.0, 180.0, 240.0, 320.0, 420.0])
 ANGLE = np.radians([-7.0, 5.0, -4.0, 3.0, -2.0, 6.0, -6.0, 1.0])       # apart, so that none hides another
+HEIGHT = np.array([0.0, 10.0, 30.0, 60.0, 100.0, 150.0, 200.0, 220.0])      # above the radar
 SPEED = 15.0
 # changes to the first scan of the shipped profile "Example"
+WIDE = {"MaxRangeM": 500, "RangeResM": 2.0, "MaxAzAngDeg": 45, "MaxElAngDeg": 60, "ElevMode": "FULL_EL", "BoreAzResDeg": 5.0,
+        "BoreElResDeg": 5.0}
+OPEN = {"CfarMinVal": 0.0, "RcsTuningCoefficients": [-60, 100.0, 0]}       # no floor for weak echoes: a drone is small
 VARIANTS = {
     "shipped": {},
-    "range 500 m": {"MaxRangeM": 500, "RangeResM": 2.0},
-    "range 500 m, 90 x 120 degrees": {"MaxRangeM": 500, "RangeResM": 2.0, "MaxAzAngDeg": 45, "MaxElAngDeg": 60, "RaysPerDeg": 4.0},
-    "the same, full elevation": {"MaxRangeM": 500, "RangeResM": 2.0, "MaxAzAngDeg": 45, "MaxElAngDeg": 60, "RaysPerDeg": 4.0,
-                                 "ElevMode": "FULL_EL", "BoreElResDeg": 5.0, "BoreAzResDeg": 5.0},
-    "90 x 40 degrees, no RCS or CFAR floor": {"MaxRangeM": 500, "RangeResM": 2.0, "MaxAzAngDeg": 45, "MaxElAngDeg": 20,
-                                              "RaysPerDeg": 10.0, "CfarMinVal": 0.0, "RcsTuningCoefficients": [-60, 100.0, 0]},
+    "500 m, 90 x 120 degrees, 4 rays per degree": {**WIDE, "RaysPerDeg": 4.0},
+    "the same, no floor": {**WIDE, **OPEN, "RaysPerDeg": 4.0},
+    "the same, no floor, 8 rays per degree": {**WIDE, **OPEN, "RaysPerDeg": 8.0},
+    "the same, no floor, 8 rays, 3 degree cells": {**WIDE, **OPEN, "RaysPerDeg": 8.0, "BoreAzResDeg": 3.0, "BoreElResDeg": 3.0},
 }
 
 
@@ -41,7 +43,7 @@ def main() -> int:
     grid = grid_of(base)
     static = load_or_generate_city(base, grid, None)
     drones = Instancer(city, DRONES, DRONE_RGB, drone_mesh(), emissive=0.0)
-    pos = AT + np.column_stack([DISTANCE * np.cos(ANGLE), DISTANCE * np.sin(ANGLE), np.zeros(len(DISTANCE))])
+    pos = AT + np.column_stack([DISTANCE * np.cos(ANGLE), DISTANCE * np.sin(ANGLE), HEIGHT])
     n = len(pos)
     for name, profile in VARIANTS.items():
         cfg = load_config("nyc_small_high", {"isaac": {"rtx_radar": {"towers": 1, "sectors": 1, "frames": 30}}})
@@ -55,7 +57,9 @@ def main() -> int:
         counts = [len(p) for p in raw]
         points = np.concatenate(raw) if raw else np.empty((0, 3))
         near = [int((np.linalg.norm(points - p, axis=1) < 15.0).sum()) for p in pos] if len(points) else [0] * n
-        log(json.dumps({"profile": name, "returns_per_frame": round(float(np.mean(counts or [0])), 1), "after_clutter": len(found),
+        error = [round(float(np.median(np.linalg.norm(points[np.linalg.norm(points - p, axis=1) < 40.0] - p, axis=1))), 1)
+                 if len(points) and (np.linalg.norm(points - p, axis=1) < 40.0).any() else None for p in pos]
+        log(json.dumps({"profile": name, "median_error_m_within_40_m": error, "returns_per_frame": round(float(np.mean(counts or [0])), 1), "after_clutter": len(found),
                         "returns_within_15_m_of_drone": dict(zip(DISTANCE.astype(int).tolist(), near))}))
         radars.close()
     city.close()

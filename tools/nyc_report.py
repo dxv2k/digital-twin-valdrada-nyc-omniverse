@@ -182,6 +182,29 @@ def bench_table(path: Path) -> list[str]:
     return out
 
 
+def radar_section(stub: Path, m5: Path) -> list[str]:
+    los = [json.loads((p / "radar.json").read_text()) for p in sorted(m5.glob("los_E_[0-9]"))]
+    kept = sum(r["in_sight"] for r in los) / sum(r["detections"] for r in los)
+    same = all(metrics(p) == metrics(stub / p.name.replace("los_E", "nyc_small_high_E")) for p in m5.glob("los_E_[0-9]"))
+    rtx = json.loads((m5 / "rtx_1tower/radar.json").read_text())
+    probe = [json.loads(line.split(" ", 1)[1]) for line in open(m5 / "rtx_probe2.log") if line.startswith("[isaac] {")]
+    out = ["## Radar", "", "The runs above use the stub radar, as the acceptance test asks. The other two were tried on `nyc_small_high`, condition E.", "",
+           "| Radar | Result |", "|---|---|",
+           f"| Stub with a line-of-sight test (`isaac.radar=stub_los`), 3 whole runs | {100 * kept:.0f} % of the detections stay, the others "
+           f"have a building in the way. Metrics {'equal to' if same else 'different from'} those without the test: without faults the actors' own reports are enough |",
+           f"| RTX radar (`isaac.radar=rtx`), 4 radars on one tower, {rtx['ticks']} ticks | Sees {100 * rtx['rtx_seen']:.0f} % of the airborne drones, the stub "
+           f"radar of the same tower {100 * rtx['stub_seen']:.0f} %. {rtx['rtx_false_per_tick']:.1f} detections a tick belong to no drone (stub: {rtx['stub_false_per_tick']:.1f}). "
+           f"{rtx['wall_s'] / rtx['ticks']:.1f} s of computing per tick |", "",
+           "RTX radar over Central Park, eight drones 30 to 420 m away and up to 220 m higher, 30 frames. The shipped profiles are car radars and miss a 2 m drone.", "",
+           "| Profile | Drones seen (of 8) | Farthest (m) | Position error, median (m) | Detections left after the map is removed |", "|---|---:|---:|---:|---:|"]
+    for r in probe:
+        hits = {int(d): n for d, n in r["returns_within_15_m_of_drone"].items()}
+        error = [e for e, n in zip(r["median_error_m_within_40_m"], hits.values()) if n and e is not None and e <= 15]
+        out.append(f"| {r['profile']} | {sum(n > 0 for n in hits.values())} | {max((d for d, n in hits.items() if n), default='–')} | "
+                   f"{f'{np.median(error):.1f}' if error else '–'} | {r['after_clutter']} |")
+    return out
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("runs", nargs="+", type=Path, help="the first one holds the NYC runs")
@@ -193,6 +216,7 @@ def main() -> int:
         "city": city_table(d), "heights": height_table("nyc_s1k_high"), "summary": summary_table(runs_of(args.runs, "ABCDE")),
         "layers": layer_table(b_and_d), "ends": given_up_table(b_and_d), "refusals": refusal_table(d),
         "match": match_table(args.runs[0], args.m5), "fps": bench_table(args.m5 / "bench/bench.json"),
+        "radar": radar_section(args.runs[0], args.m5),
     }
     for name, rows in tables.items():
         text = text.replace("{{" + name + "}}", "\n".join(rows))

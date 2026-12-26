@@ -128,13 +128,14 @@ isaac:                  # M5: spatialos/isaac, Isaac Sim as the city
   radar: stub           # stub | stub_los (with a line-of-sight test) | rtx (RTX radars on the first towers)
   los_step_m: 5.0       # distance between the points tested along a line of sight
   rtx_radar:
-    towers: 4           # towers that carry RTX radars, by tower id
+    towers: 1           # towers that carry RTX radars, by tower id. Slow: about 1 s a tick per tower on an RTX 3090
     sectors: 4          # radars per tower, side by side around the horizon
-    frames: 4           # rendered frames per kernel tick: the radar needs motion between frames
+    frames: 3           # rendered frames per kernel tick: the radar needs motion between frames
     cluster_m: 5.0      # returns are clustered on this grid
     clutter_m: 3.0      # returns this close to a static voxel are the building's
+    bounces: 1
     profile:            # over the first scan of the shipped profile "Example" (omni.sensors.nv.radar 2.6.1)
-      RaysPerDeg: 4.0
+      RaysPerDeg: 4.0         # 8 see a drone at 420 m as well, at 3 times the cost
       ElevMode: FULL_EL
       MaxRangeM: 500
       MaxAzAngDeg: 45
@@ -143,7 +144,8 @@ isaac:                  # M5: spatialos/isaac, Isaac Sim as the city
       VelResMps: 0.5
       BoreAzResDeg: 5.0       # the cells of range x speed x azimuth x elevation must fit in GPU memory:
       BoreElResDeg: 5.0       # 16 radars at 1.5 degrees do not fit in 24 GB
-    bounces: 1
+      CfarMinVal: 0.0         # the shipped floors for weak echoes hide a 2 m drone
+      RcsTuningCoefficients: [-60, 100.0, 0]
   drone_scale: 1.0      # size of the drawn drone (1 = 2 m across); positions are never scaled
   drone_emissive: 0.6   # own light of the drone's colour, so that it stays readable in the shade
   max_voxels: 5000      # claimed voxels drawn, nearest to the camera first (spec M5)

@@ -134,7 +134,7 @@ def main(argv=None) -> int:
             (out / "radar.json").write_text(json.dumps({"detections": n, "in_sight": seen}) + "\n")
         elif sim.world.radar_log:
             n, seen, false, stub_seen, stub_false = np.array(sim.world.radar_log).sum(axis=0).tolist()
-            radar = {"ticks": ticks, "drone_ticks": n, "rtx_seen": seen / n, "rtx_false_per_tick": false / ticks,
+            radar = {"ticks": ticks, "wall_s": round(time.perf_counter() - t0, 1), "drone_ticks": n, "rtx_seen": seen / n, "rtx_false_per_tick": false / ticks,
                      "stub_seen": stub_seen / n, "stub_false_per_tick": stub_false / ticks}
             (out / "radar.json").write_text(json.dumps(radar, indent=1) + "\n")
             log("radar", json.dumps(radar))
