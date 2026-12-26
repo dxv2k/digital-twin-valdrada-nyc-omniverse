@@ -7,11 +7,12 @@ from spatialos.kernel.actors import Actor
 
 
 class Station:
-    __slots__ = ("name", "bays", "taken", "queue")
+    __slots__ = ("name", "bays", "pad_vids", "taken", "queue")
 
-    def __init__(self, name: str, bays: int) -> None:
+    def __init__(self, name: str, bays: int, pad_vids: frozenset[int]) -> None:
         self.name = name
         self.bays = bays
+        self.pad_vids = pad_vids                 # voxels of its pads: from there an actor may dock
         self.taken = 0
         self.queue: deque[Actor] = deque()       # waiting for a bay, first come first served
 

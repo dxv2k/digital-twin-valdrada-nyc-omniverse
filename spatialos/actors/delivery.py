@@ -315,8 +315,10 @@ class DeliveryActor:
         phase = route.phase_at(tau)
         if phase != "climb" and phase != "descend":
             return True
-        if self.pos[2] <= (route.end if phase == "descend" else self.flight.origin)[2]:
-            return True                # still, or already, standing on the pad
+        # Still, or already, standing on the pad. A route that starts in the air (after a hold) has none to leave.
+        pad = route.end if phase == "descend" else route.start if route.start == self.flight.origin else None
+        if pad is not None and self.pos[2] <= pad[2]:
+            return True
         v = route.volumes
         now = v[(v[:, 3] <= tau) & (v[:, 4] > tau)]
         if phase == "descend":

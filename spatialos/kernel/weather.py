@@ -9,7 +9,7 @@ from spatialos.kernel.actors import Actor
 
 
 class Notice:
-    __slots__ = ("id", "name", "box", "t0", "t1", "wind", "started")
+    __slots__ = ("id", "name", "box", "t0", "t1", "wind", "started", "spared")
 
     def __init__(self, nid: int, name: str, box: tuple, t0: int, t1: int, wind: float) -> None:
         self.id = nid
@@ -19,6 +19,7 @@ class Notice:
         self.t1 = t1
         self.wind = wind
         self.started = False
+        self.spared: list[int] = []      # ids of claims that were protected so far: tried again every tick
 
     def closed_to(self, a: Actor) -> bool:
         return a.reg is None or a.reg["max_wind_mps"] < self.wind

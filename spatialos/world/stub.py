@@ -205,10 +205,13 @@ class StubWorld(World):
             ground_v[:, :2] += wind
         if self._gusts:
             self._blow(dt, t, pos, ground_v)
-        # a drone resting on the ground (or on a roof, the floor of its column) and not climbing stays where it is: wind, bias and horizontal
+        # a drone resting on the ground (or on a roof) and not climbing stays where it is: wind, bias and horizontal
         # setpoints act on airborne drones only (a drone waiting on its pad must not drift off it)
         floor = self._floor
-        height = 0.0 if floor is None else floor.under(pos)
+        height = 0.0
+        if floor is not None:
+            z_before = pos[:, 2].copy()
+            height = floor.landing(pos, z_before)
         resting = np.nonzero((pos[:, 2] <= height) & (ground_v[:, 2] <= 0.0))[0]
         if resting.size:
             ground_v[resting] = 0.0
@@ -216,7 +219,7 @@ class StubWorld(World):
         pos += ground_v * dt
 
         if floor is not None:
-            height = floor.under(pos)
+            height = floor.landing(pos, z_before)
         grounded = np.nonzero(pos[:, 2] <= height)[0]
         if grounded.size:
             pos[grounded, 2] = 0.0 if floor is None else height[grounded]

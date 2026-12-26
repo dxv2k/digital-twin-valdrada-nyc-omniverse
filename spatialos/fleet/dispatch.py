@@ -97,7 +97,7 @@ class Dispatcher:
         self.active: dict[int, object] = {}            # drone number -> the drones to step every tick
         self.alarms: dict[int, list] = {}              # tick -> drones to wake
         self.notices: dict[int, dict] = {}             # the weather notices read so far that are not over
-        self._next_notice = 1
+        self.notices_read = 0                          # their ids count from 1
         self.closed: list[list[tuple]] = [[], []]      # per class: [(box, t0, t1)], as RoutePlanner.amend takes it
         self.gusts = None                              # (box in metres, t0, t1): the wind itself, for the statistics
 
@@ -178,9 +178,9 @@ class Dispatcher:
     # ---- weather ----------------------------------------------------------------------------------------------
     def read_weather(self, lib) -> None:
         """Reads the notices that nobody of the fleet has read yet."""
-        while isinstance(rec := lib.read(f"{NAME_WEATHER}{self._next_notice}"), dict):
-            self.notices[self._next_notice] = rec
-            self._next_notice += 1
+        while isinstance(rec := lib.read(f"{NAME_WEATHER}{self.notices_read + 1}"), dict):
+            self.notices_read += 1
+            self.notices[self.notices_read] = rec
         self._set_closed()
 
     def _set_closed(self) -> None:

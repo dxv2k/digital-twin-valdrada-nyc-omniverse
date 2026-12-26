@@ -18,16 +18,17 @@ from spatialos.lib.transport import InProc
 
 CFG = load_config()
 GRID = grid_of(CFG)                                  # 50 x 50 x 12
-CLASSES = {"small": DroneClass("small", 65.0, 10.0, 1), "big": DroneClass("big", 1000.0, 15.0, 30)}
+CLASSES = {"small": DroneClass(65.0, 10.0, 1), "big": DroneClass(1000.0, 15.0, 30)}
 PARAMS = replace(kernel_params(CFG), classes=CLASSES)
-DEPOT = "/city/stations/7"
+DEPOT, PAD = "/city/stations/7", (30.0, 30.0, 0.0)
 BOX, T0, T1, WIND = (10, 0, 0, 20, 50, 12), 20, 40, 12.0      # between the limits of the two classes
 
 
 class Rig:
     def __init__(self, static=None, bays=1):
         self.k = Kernel(GRID, static, PARAMS, keep_events=True)
-        assert self.k.add_station(7, (30.0, 30.0, 0.0), bays, pads=(1, 2)) == 0
+        assert self.k.add_pad(101, PAD) == self.k.add_pad(102, (70.0, 30.0, 0.0)) == 0
+        assert self.k.add_station(7, (30.0, 30.0, 0.0), bays, pads=(101, 102)) == 0
         self.libs, self.got, self.pos = [], {}, {}
 
     def connect(self, cls=None, parent=None):
@@ -44,6 +45,10 @@ class Rig:
         if cls is not None:
             assert isinstance(lib.register(rec(f"{cls}-{lib.id}", cls)), dict)
         return lib
+
+    def dock(self, lib, at=PAD):
+        lib.report(C.REPORT_SELF, (*at, 0.0, 0.0, 0.0, self.k.now))
+        return lib.dock(DEPOT)
 
     def tick(self, n=1):
         """Every live actor calls, and reports its position if it has one."""
@@ -114,14 +119,39 @@ def test_register_cuts_the_geofence_the_actor_has():
 
 
 @pytest.mark.parametrize("record,err", [
-    (None, EINVAL), ({}, EINVAL), (rec(serial=7), EINVAL), (rec(serial=""), EINVAL), (rec(cls="huge"), EINVAL),
+    (None, EINVAL), ({}, EINVAL), (rec(serial=7), EINVAL), (rec(serial=""), EINVAL), (rec(serial="x" * 65), EINVAL),
+    (rec(cls="huge"), EINVAL),
     (rec(cls=[]), EINVAL), (rec(home=7), EINVAL), (rec(home="/city/stations/8"), ENOENT), (rec(home="7"), ENOENT)])
 def test_register_refuses_a_bad_record_and_changes_nothing(record, err):
     r = Rig()
     a = r.connect()
     assert a.register(record) == -err
-    assert a.check([(1, 1, 11, 5, 9)]) == (0, []) and a.dock(DEPOT) == -EPERM
+    assert a.check([(1, 1, 11, 5, 9)]) == (0, []) and r.dock(a) == -EPERM
     assert isinstance(a.register(rec()), dict)
+
+
+def test_register_comes_before_the_first_claim():
+    r = Rig()
+    a = r.connect()
+    cd = a.claim([(1, 1, 11, 5, 9)])
+    assert a.register(rec()) == -EINVAL
+    a.release(cd)
+    assert isinstance(a.register(rec()), dict)
+
+
+def test_only_plain_types_get_into_the_kernel():
+    class Text(str):
+        pass
+
+    class Record(dict):
+        def get(self, *_):
+            raise RuntimeError
+
+    r = Rig()
+    a = r.connect()
+    assert a.register(Record(rec())) == a.register(rec(Text("A-1"))) == a.register(rec(home=Text(DEPOT))) == -EINVAL
+    a.register(rec())
+    assert a.dock(Text(DEPOT)) == -EINVAL
 
 
 def test_a_serial_belongs_to_one_live_actor():
@@ -138,27 +168,38 @@ def test_a_serial_belongs_to_one_live_actor():
 def test_dock_errors():
     r = Rig()
     stranger, a = r.connect(), r.connect("small")
-    assert stranger.dock(DEPOT) == -EPERM
+    assert r.dock(stranger) == -EPERM
     assert a.dock("/city/stations/8") == -ENOENT and a.dock(3) == -EINVAL and a.undock() == -EBADF
-    assert a.dock(DEPOT) == 0 and a.dock(DEPOT) == -EEXIST
+    assert r.dock(a) == 0 and r.dock(a) == -EEXIST
     b = r.connect("small")
-    assert b.dock(DEPOT) == 1 and b.dock(DEPOT) == -EEXIST
+    assert r.dock(b) == 1 and r.dock(b) == -EEXIST
     assert r.k.add_station(7, (30.0, 30.0, 0.0), 1) == -EINVAL
+
+
+def test_dock_only_from_a_pad_of_the_station():
+    r = Rig()
+    r.k.add_pad(1, (410.0, 410.0, 30.0))
+    a = r.connect("small")
+    assert a.dock(DEPOT) == -EPERM                            # never seen
+    for elsewhere in ((30.0, 30.0, 45.0), (410.0, 410.0, 30.0), (50.0, 30.0, 0.0)):
+        assert r.dock(a, elsewhere) == -EPERM                 # over the pad, on another's, beside it
+    assert r.dock(a, (70.0, 30.0, 0.0)) == 0
+    assert r.k.add_station(8, (30.0, 30.0, 0.0), 1, pads=(103,)) == -ENOENT
 
 
 def test_bays_go_to_the_queue_in_order():
     r = Rig(bays=2)
     a, b, c, d, e = (r.connect("small") for _ in range(5))
-    assert [x.dock(DEPOT) for x in (a, b, c, d, e)] == [0, 0, 1, 2, 3]
+    assert [r.dock(x) for x in (a, b, c, d, e)] == [0, 0, 1, 2, 3]
     q = a.query(DEPOT)
-    assert q == {"kind": "station", "id": 7, "position": (30.0, 30.0, 0.0), "bays": 2, "pads": (1, 2),
+    assert q == {"kind": "station", "id": 7, "position": (30.0, 30.0, 0.0), "bays": 2, "pads": (101, 102),
                  "taken": 2, "queued": 3}
     assert d.undock() == 0                                    # gives up its place
     assert b.undock() == 0
     r.tick()
     assert r.got[c.id] == [SIG_SLOT] and r.got[e.id] == [] and r.got[d.id] == []
     assert (a.query(DEPOT)["taken"], a.query(DEPOT)["queued"]) == (2, 1)
-    assert b.dock(DEPOT) == 2                                 # at the end again
+    assert r.dock(b) == 2                                 # at the end again
     for x in (a, c, e, b):
         assert x.undock() == 0
     assert (a.query(DEPOT)["taken"], a.query(DEPOT)["queued"]) == (0, 0)
@@ -171,7 +212,7 @@ def test_bays_go_to_the_queue_in_order():
 def test_a_bay_comes_back_when_its_actor_is_gone(how):
     r = Rig()
     a, gone, b = (r.connect("small") for _ in range(3))
-    assert [x.dock(DEPOT) for x in (a, gone, b)] == [0, 1, 2]
+    assert [r.dock(x) for x in (a, gone, b)] == [0, 1, 2]
     for x in (gone, a):                                       # the one in the queue first, then the one in the bay
         if how == "end":
             x.end()
@@ -184,7 +225,7 @@ def test_a_bay_comes_back_when_its_actor_is_gone(how):
     assert r.got[b.id] == [SIG_SLOT]
     assert (b.query(DEPOT)["taken"], b.query(DEPOT)["queued"]) == (1, 0)
     if how == "lost":                                         # back again: without the bay, still registered
-        assert a.undock() == -EBADF and a.dock(DEPOT) == 1
+        assert a.undock() == -EBADF and r.dock(a) == 1
 
 
 # ---- pads with a height
@@ -210,6 +251,23 @@ def test_a_roof_pad_is_the_ground_at_its_own_layer():
     assert r.k.claim_state(cid) is ClaimState.ACTIVATED
     a.end()
     assert r.k.claim_state(cid) is ClaimState.CLEARED and r.k.space.size() == 0
+
+
+def test_passing_low_over_a_roof_pad_is_not_landing():
+    r = Rig()
+    assert r.k.add_pad(1, (410.0, 410.0, 30.0)) == 0
+    assert r.k.add_pad(2, (415.0, 405.0, 0.0)) == -EINVAL     # one pad in a column
+    a = r.connect()
+    r.pos[a.id] = (390.0, 410.0, 35.0)
+    cid = r.k.claim_id_of(a.id, r.claim(a, [(19, 20, 3, 0, 99)]))
+    r.pos[a.id] = (410.0, 410.0, 38.5)                        # in the pad's voxel, outside its own claim
+    r.tick()
+    assert r.k.claim_state(cid) is ClaimState.NONCONFORMING
+    r.tick(PARAMS.conform_grace)
+    assert r.k.claim_state(cid) is ClaimState.CONTINGENT
+    r.pos[a.id] = (410.0, 410.0, 31.0)
+    r.tick()
+    assert r.k.claim_state(cid) is ClaimState.CLEARED
 
 
 def test_over_a_roof_pad_the_ending_drone_is_in_the_air():
@@ -306,12 +364,60 @@ def test_at_t0_committed_and_holding_drones_keep_their_space():
     r.until(T0)
     assert landing.query(column)["n_volumes"] == 5
     assert holding.query(hold)["n_volumes"] == 2
-    # in the air with nothing left: non-conforming, so that nobody else gets the voxel it is in
-    assert r.k.claim_state(cid) is ClaimState.NONCONFORMING
-    assert r.k.space.occupied_at(GRID.vid(15, 15, 4), T0) == cid
+    assert flying.read(route)[1].tolist() == [[15, 15, 4, r.k.now, T0 + PARAMS.conform_grace + 1]]
     r.tick()
-    assert r.got[flying.id] == [SIG_WEATHER, SIG_CONFORM, SIG_REVOKE]
+    assert r.got[flying.id] == [SIG_WEATHER, SIG_REVOKE]
+    r.tick(PARAMS.conform_grace)                              # it did not leave: the space is still not free
+    assert r.k.claim_state(cid) is ClaimState.NONCONFORMING
+    assert r.k.space.occupied_at(GRID.vid(15, 15, 4), r.k.now) == cid
     assert SIG_REVOKE not in r.got[holding.id] and r.got[landing.id] == []
+
+
+def test_the_cut_leaves_the_voxel_a_drone_is_in_to_it():
+    r = Rig()
+    small, big = r.connect("small"), r.connect("big")
+    r.pos[small.id] = (310.0, 110.0, 45.0)
+    cd = r.claim(small, [(x, 5, 4, r.k.now, 60) for x in range(14, 22)])
+    r.k.add_weather(BOX, T0, T1, WIND)
+    r.until(T0 - 1)
+    here, next_one = big.claim([(15, 5, 4, T0, 30)]), big.claim([(16, 5, 4, T0, 30)])
+    r.tick()                                                  # the cut and the decisions are in the same tick
+    assert big.query(here) == -EBUSY and big.query(next_one)["state"] is ClaimState.ACCEPTED
+    until = T0 + PARAMS.conform_grace + 1
+    inside = [v for v in small.read(cd)[1].tolist() if v[0] < 20 and v[3] < T1]
+    assert [v[:3] + v[4:] for v in inside] == [[15, 5, 4, until]]
+
+    outside = Rig()                                           # not in the box: nothing is added to its claim
+    a = outside.connect("small")
+    outside.pos[a.id] = (190.0, 110.0, 45.0)
+    cd = outside.claim(a, [(9, 5, 4, 1, T0 + 2), (10, 5, 4, 1, T0 + 2)])
+    outside.k.add_weather(BOX, T0, T1, WIND)
+    outside.until(T0)
+    assert a.read(cd)[1].tolist() == [[9, 5, 4, 1, T0 + 2]]
+
+
+def test_a_claim_spared_at_t0_is_cut_when_nothing_protects_it_any_more():
+    r = Rig()
+    r.k.add_pad(1, (110.0, 110.0, 0.0))
+    climbing, strayed = r.connect("small"), r.connect("small")
+    r.pos[climbing.id] = (110.0, 110.0, 25.0)                 # both west of the box, with a way into it
+    r.pos[strayed.id] = (110.0, 210.0, 45.0)
+    up = climbing.claim([(5, 5, z, 1, 60) for z in range(5)] + [(x, 5, 4, 1, 60) for x in range(6, 15)])
+    way = r.claim(strayed, [(x, 10, 4, 1, 60) for x in range(5, 15)])
+    r.k.add_weather(BOX, T0, T1, WIND)
+    r.until(T0 - 1)
+    r.pos[strayed.id] = (110.0, 250.0, 45.0)
+    r.tick(2)
+    assert r.k.actor_state(climbing.id) is ActorState.COMMITTED
+    assert r.k.claim_state(r.k.claim_id_of(strayed.id, way)) is ClaimState.NONCONFORMING
+    r.pos[climbing.id], r.pos[strayed.id] = (130.0, 110.0, 45.0), (110.0, 210.0, 45.0)
+    r.tick()
+    for lib, cd in ((climbing, up), (strayed, way)):
+        assert not [v for v in lib.read(cd)[1].tolist() if v[0] >= 10 and v[3] < T1]
+        assert max(v[0] for v in lib.read(cd)[1].tolist() if v[3] >= T1) == 14
+    r.tick(3)
+    assert sorted(r.got[climbing.id]) == [SIG_REVOKE, SIG_WEATHER]      # both kept back while COMMITTED
+    assert r.got[strayed.id] == [SIG_WEATHER, SIG_CONFORM, SIG_REVOKE]
 
 
 def test_a_notice_that_is_already_in_force_cuts_at_the_next_tick():

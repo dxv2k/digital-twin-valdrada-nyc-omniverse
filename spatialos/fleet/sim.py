@@ -1,6 +1,7 @@
 """The runner of a two-tier delivery run (DESIGN 10.6).
 
-    python -m spatialos.fleet.sim --scenario film_delivery --seed 1 --out runs/film/delivery [--ticks N] [--set a.b=c ...]
+    python -m spatialos.fleet.sim --scenario film_delivery --seed 1 --out runs/film/delivery [--ticks N]
+        [--set a.b=c ...]
 
 Writes the files of every run (spatialos.run) plus fleet.jsonl and trace.npz.
 """
@@ -19,9 +20,10 @@ from spatialos.fleet.dispatch import BIG, CLASSES, SMALL, ClassSpec, Dispatcher,
 from spatialos.fleet.drone import FleetDrone
 from spatialos.fleet.stations import WAREHOUSE, build_layout
 from spatialos.fleet.trace import Trace
-from spatialos.kernel.calls import EV_WEATHER
+from spatialos.kernel.calls import EV_SIGNAL
+from spatialos.kernel.signals import SIG_REVOKE
 from spatialos.lib.libspace import LibSpace
-from spatialos.run import Sim
+from spatialos.run import Sim, fault_names
 
 SERIAL = ("NYC-S-{:05d}", "NYC-B-{:04d}")
 
@@ -46,6 +48,8 @@ class FleetSim(Sim):
 
     def _make_traffic(self, transport) -> None:
         cfg, fleet, lay = self.cfg, self.cfg["fleet"], self.layout
+        if fault_names(cfg) != "none":
+            raise ValueError("a fleet run injects no faults: set the rates under `faults` to 0")
         every = int(fleet["trace_every"])
         self.trace = Trace(self.kernel, lay, every) if every else None
         self.desk = Dispatcher(cfg, self.grid, lay, self.classes, self.kernel, self.trace)
@@ -158,14 +162,14 @@ class FleetSim(Sim):
         }
 
     def _claims_cut(self) -> int:
-        """Drones whose claim the kernel cut when a notice started."""
+        """Drones that lost a part of a claim to weather, when a notice started or, held back, a little later."""
         if self.events_path is None:
-            events = [e for e in self.kernel.events.records if e["kind"] == EV_WEATHER]
+            events = self.kernel.events.records
         else:
             with open(self.events_path) as f:
-                events = [json.loads(line) for line in f if f'"{EV_WEATHER}"' in line]
-        return sum(len(e["detail"]["actors"]) for e in events
-                   if e["kind"] == EV_WEATHER and e["detail"]["phase"] == "start")
+                events = [json.loads(line) for line in f if '"weather"' in line]
+        return len({e["actor"] for e in events if e["kind"] == EV_SIGNAL and e["detail"]["sig"] == SIG_REVOKE
+                    and e["detail"]["cause"] == "weather"})
 
     def _write(self, result: dict) -> None:
         super()._write(result)

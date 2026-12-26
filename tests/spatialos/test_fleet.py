@@ -9,7 +9,7 @@ from spatialos.fleet.sim import FleetSim
 from spatialos.fleet.stations import ARRIVAL, BIG, SUBSTATION, WAREHOUSE
 
 TICKS = 700
-BOX = [800.0, 0.0, 0.0, 2000.0, 2000.0, 300.0]          # the eastern part, under the layers of the big drones
+BOX = [800.0, 0.0, 0.0, 2000.0, 2000.0, 430.0]          # the eastern part, up to the third layer of the big drones
 
 
 @pytest.fixture(scope="module")

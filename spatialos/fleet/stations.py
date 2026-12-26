@@ -5,6 +5,7 @@ Everything is read from the city file (`occ`, `top_m`, `pad_ok`) and is the same
 from __future__ import annotations
 
 from dataclasses import dataclass
+from heapq import heappop, heappush
 
 import numpy as np
 
@@ -180,8 +181,9 @@ def _pick_warehouses(spec, blocks, centres, sub: list[int], layers: np.ndarray, 
 
 def _pick_houses(n: int, roofs, reach, subs, n_ware: int, pads, pad_station, pad_role, planner,
                  rng) -> tuple[np.ndarray, np.ndarray]:
-    """`n` roofs, shared out as evenly over the sub-stations as the roofs in their reach allow, in random order.
-    A sub-station takes the nearest roofs first: short flights leave the most air for the others."""
+    """`n` roofs in random order. A sub-station takes the nearest ones first, and every sub-station gets the same
+    distance to fly, not the same number of roofs: what limits them is the air around them, and those with their
+    roofs far off to one side get fewer flights through it."""
     if n == 0:
         return np.empty((0, 3)), np.empty(0, dtype=np.int64)
     d = np.hypot(subs[:, None, 0] - roofs[None, :, 0], subs[:, None, 1] - roofs[None, :, 1])
@@ -193,17 +195,20 @@ def _pick_houses(n: int, roofs, reach, subs, n_ware: int, pads, pad_station, pad
         ends.append([pads[np.flatnonzero(here & (pad_role == role))].tolist() for role in (DEPARTURE, ARRIVAL)])
     free = [True] * len(roofs)
     taken: list[tuple[int, int]] = []        # (roof, station)
-    while len(taken) < n:                    # one more each, as long as they have roofs
-        if not any(queues):
+    turns = [(0.0, k) for k in range(len(subs))]       # (metres so far, sub-station)
+    while len(taken) < n:
+        if not turns:
             raise ValueError(f"only {len(taken)} of {n} houses can be reached")
-        for k, queue in enumerate(queues):
-            while queue:
-                roof = queue.pop()
-                if free[roof] and _both_ways(planner, *ends[k], roofs[roof].tolist()):
-                    free[roof] = False
-                    taken.append((roof, k + n_ware))
-                    break
-    order = rng.permutation(len(taken))[:n]
+        metres, k = heappop(turns)
+        queue = queues[k]
+        while queue:
+            roof = queue.pop()
+            if free[roof] and _both_ways(planner, *ends[k], roofs[roof].tolist()):
+                free[roof] = False
+                taken.append((roof, k + n_ware))
+                heappush(turns, (metres + float(d[k, roof]), k))
+                break
+    order = rng.permutation(n)
     roof, station = np.array(taken).T
     return roofs[roof[order]], station[order]
 

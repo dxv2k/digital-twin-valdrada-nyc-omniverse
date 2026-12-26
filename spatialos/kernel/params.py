@@ -10,7 +10,6 @@ from dataclasses import dataclass, field
 @dataclass(frozen=True)
 class DroneClass:
     """What a registered drone of the class may do (register(), DESIGN 10.3)."""
-    name: str
     ceiling_m: float
     max_wind_mps: float
     payload: int                  # parcels
@@ -40,7 +39,7 @@ class KernelParams:
     max_conflicts_reported: int   # conflicts() returns the first this-many
     tracks_region_max_m: float    # read('/city/tracks', region): largest box side
     committed_max_hspeed: float   # COMMITTED inference threshold, m/s
+    on_pad_max_m: float           # on a pad above layer 0: at most this far from the pad's own height
     event_buffer: int             # event lines buffered before an automatic flush
-    ground_layer: int
     free_layers: tuple
     classes: dict[str, DroneClass] = field(default_factory=dict)   # by name; empty = nobody can register

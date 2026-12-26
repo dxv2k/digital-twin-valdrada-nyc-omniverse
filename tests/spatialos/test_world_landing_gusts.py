@@ -102,3 +102,22 @@ def test_gust_state_follows_its_drone_when_the_pool_reorders():
     w.remove(0)
     w.step(DT)
     assert np.allclose(w.own_state(69)[3:5], kept, atol=1e-3)
+
+
+def test_a_drone_blown_into_a_building_below_its_roof_hits_it_and_does_not_jump_up():
+    w = make_world(load_config("s_small", ["world.wind_sigma=0"]))
+    static = np.zeros(GRID.shape, dtype=bool)
+    ix, iy, _ = GRID.voxel_of(*ROOF)
+    static[ix, iy, :GRID.voxel_of(*ROOF)[2]] = True  # the building under the roof
+    ev = Evaluator(CFG, GRID, static)
+    w.set_landing([ROOF])
+    ev.set_landing([ROOF])
+    w.spawn(1, (ix * GRID.sx - 2.0, ROOF[1], ROOF[2] - 15.0))
+    w.spawn(2, ROOF)  # resting on the roof is not a collision
+    w.set_velocity_setpoint(1, (4.0, 0.0, 0.0))
+    for step in range(20):
+        w.step(DT)
+        ev.sample(CFG["scenario"]["warmup_s"] + step * DT, *w.true_states())
+    assert w.own_state(1)[0] > ix * GRID.sx
+    assert w.own_state(1)[2] == ROOF[2] - 15.0
+    assert ev.finalize([], [], [], {})["metrics"]["collisions_static"] == 1

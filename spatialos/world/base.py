@@ -35,6 +35,13 @@ class Floor:
         iy = np.minimum(np.maximum(pos[:, 1] / self._sy + 1.0, 0.0), ny - 1).astype(np.int64)
         return self._z[ix, iy]
 
+    def landing(self, pos: np.ndarray, z_before: np.ndarray) -> np.ndarray:
+        """The floor that holds each drone up: its column's, unless it came in from below it (blown
+        sideways into the building), where only the ground does."""
+        floor = self.under(pos)
+        floor[z_before < floor] = 0.0
+        return floor
+
 
 class World(ABC):
     @abstractmethod

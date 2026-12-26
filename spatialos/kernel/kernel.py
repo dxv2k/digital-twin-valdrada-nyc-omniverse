@@ -27,7 +27,7 @@ from spatialos.kernel.claims import (PROTECTED_FLAGS, Claim, ClaimTable, Everyth
 from spatialos.kernel.errno import (EACCES, EAGAIN, EBADF, EBUSY, ECHILD, EEXIST, EINVAL, ENOENT, ENOSYS, EPERM,
                                     errname)
 from spatialos.kernel.eventlog import EventLog
-from spatialos.kernel.limits import INIT, STATIC, Limits
+from spatialos.kernel.limits import INIT, MAX_SERIAL, STATIC, Limits
 from spatialos.kernel.names import NameTable
 from spatialos.kernel.params import KernelParams
 from spatialos.kernel.scheduler import make_scheduler
@@ -85,7 +85,9 @@ class Kernel:
         self._n_actor_detections = 0
         self._emptied: list[Claim] = []                         # claims that lost their last interval
         self._modules: list = []
-        self._landing = np.full(grid.nx * grid.ny, grid.nz, dtype=np.int64)   # layer of the pad (K18), nz = no pad
+        # K18, per column: layer of the pad (nz = no pad) and its height
+        self._landing = np.full(grid.nx * grid.ny, grid.nz, dtype=np.int64)
+        self._landing_z = np.zeros(grid.nx * grid.ny)
         self._stations: dict[str, Station] = {}
         self._serials: dict[str, Actor] = {}                    # registered and not DOWN
         self._notices: list[Notice] = []
@@ -459,10 +461,11 @@ class Kernel:
         return a.usage()
 
     def _sys_register(self, a: Actor, record):
-        if not isinstance(record, dict):
+        # Exact types: a subclass would run the actor's code in here, and in every later look-up of the serial.
+        if type(record) is not dict:
             return -EINVAL
         serial, name, home = record.get("serial"), record.get("class"), record.get("home")
-        if not (isinstance(serial, str) and serial and isinstance(name, str) and isinstance(home, str)):
+        if not (type(serial) is type(name) is type(home) is str and 0 < len(serial) <= MAX_SERIAL):
             return -EINVAL
         cls = self.params.classes.get(name)
         if cls is None:
@@ -471,6 +474,8 @@ class Kernel:
             return -ENOENT
         if a.reg is not None or serial in self._serials:
             return -EEXIST
+        if a.claims:                                    # they may be above the ceiling
+            return -EINVAL
         g = self.grid
         top = min(int(cls.ceiling_m // g.sz), g.nz)     # only voxels wholly below the ceiling
         f = a.geofence or (0, 0, 0, *g.shape)
@@ -482,7 +487,7 @@ class Kernel:
         return dict(a.reg)
 
     def _sys_dock(self, a: Actor, station) -> int:
-        if not isinstance(station, str):
+        if type(station) is not str:
             return -EINVAL
         if a.reg is None:
             return -EPERM
@@ -491,6 +496,9 @@ class Kernel:
             return -ENOENT
         if a.station is not None:
             return -EEXIST
+        self._absorb(a)
+        if not a.on_ground or a.obs_vid not in st.pad_vids:
+            return -EPERM
         res = st.dock(a)
         self.log(EV_DOCK, a.id, 0, {"station": station, "result": res})
         return res
@@ -519,23 +527,31 @@ class Kernel:
     def add_pad(self, pad_id: int, position) -> int:
         x, y, z = (float(v) for v in position)
         ix, iy, iz = self.grid.voxel_of(x, y, z)
-        if not self.grid.in_bounds(ix, iy, iz):
+        col = ix * self.grid.ny + iy
+        if not self.grid.in_bounds(ix, iy, iz) or self._landing[col] < self.grid.nz:    # one pad per column
             return -EINVAL
-        r = self._add_name(f"{NAME_PADS}{pad_id}", {"kind": "pad", "id": pad_id, "position": (x, y, z),
-                                                    "column": (ix, iy)})
+        r = self._add_name(f"{NAME_PADS}{pad_id}", {"kind": "pad", "id": pad_id, "position": (x, y, z)})
         if r == 0:
-            self._landing[ix * self.grid.ny + iy] = iz
+            self._landing[col] = iz
+            self._landing_z[col] = z
         return r
 
     def add_station(self, station_id, position, bays: int, pads=()) -> int:
+        """`pads`: ids of pads added before."""
+        g = self.grid
         x, y, z = (float(v) for v in position)
-        if not self.grid.in_bounds(*self.grid.voxel_of(x, y, z)) or not _is_int(bays) or bays < 1:
+        if not g.in_bounds(*g.voxel_of(x, y, z)) or not _is_int(bays) or bays < 1:
             return -EINVAL
+        pads = tuple(pads)
+        recs = [self.names.get(f"{NAME_PADS}{p}") for p in pads]
+        if None in recs:
+            return -ENOENT
         name = f"{NAME_STATIONS}{station_id}"
         r = self._add_name(name, {"kind": "station", "id": station_id, "position": (x, y, z), "bays": int(bays),
-                                  "pads": tuple(pads)})
+                                  "pads": pads})
         if r == 0:
-            self._stations[name] = Station(name, int(bays))
+            vids = frozenset(g.vid(*g.voxel_of(*rec["position"])) for rec in recs)
+            self._stations[name] = Station(name, int(bays), vids)
         return r
 
     def add_weather(self, box, t0: int, t1: int, wind: float) -> int:
@@ -743,14 +759,15 @@ class Kernel:
         return observed
 
     def _locate(self, pos: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """(voxel id or -1 outside the world, in the landing layer of a pad, in that layer or above it)."""
+        """(voxel id or -1 outside the world, on the ground at a pad, in its landing layer or above it) (K18)."""
         g = self.grid
         idx = np.floor(pos[:, :3] / np.array(g.voxel_size))
         ok = ((idx >= 0) & (idx < np.array(g.shape))).all(axis=1)
         i = np.where(ok[:, None], idx, 0).astype(np.int64)
         col = i[:, 0] * g.ny + i[:, 1]
         layer = self._landing[col]
-        return np.where(ok, col * g.nz + i[:, 2], -1), ok & (i[:, 2] == layer), ok & (i[:, 2] >= layer)
+        low = (layer == 0) | (np.abs(pos[:, 2] - self._landing_z[col]) <= self.params.on_pad_max_m)
+        return np.where(ok, col * g.nz + i[:, 2], -1), ok & (i[:, 2] == layer) & low, ok & (i[:, 2] >= layer)
 
     def vids_of_points(self, pos: np.ndarray) -> list[int]:
         """Voxels with a detection in them, for the clear rule. An object above the world or, by measurement
@@ -928,22 +945,40 @@ class Kernel:
                 self._notices.remove(w)
                 self.names.remove(w.name)
                 self._log_weather(w, "end", {})
-            elif now >= w.t0 and not w.started:
+            elif w.started:
+                if w.spared:
+                    self._cut_weather(w, w.spared)
+            elif now >= w.t0:
                 w.started = True
-                revoked: dict[int, Actor] = {}
-                for c in list(self.claims.by_id.values()):
-                    a = c.owner
-                    # What is stored now ends after `now`, so everything in the box before t1 is in [t0, t1).
-                    if c.state is REQUESTED or c.protected() or not w.closed_to(a) \
-                            or not self.space.remove_until(c.id, w.box, w.t1):
-                        continue
-                    if self.space.count_of(c.id) == 0:
-                        self._emptied.append(c)
-                    if a.state is not DOWN and a.state is not A_FREE:
-                        revoked[a.uid] = a
-                self._log_weather(w, "start", revoked)
-                for a in revoked.values():
-                    self.raise_signal(a, SIG_REVOKE, "weather")
+                self._log_weather(w, "start", self._cut_weather(w, list(self.claims.by_id)))
+
+    def _cut_weather(self, w: Notice, cids: list[int]) -> dict[int, Actor]:
+        """Takes the box from these claims until the end of the notice. Returns the owners sent SIG_REVOKE."""
+        space = self.space
+        revoked: dict[int, Actor] = {}
+        w.spared = []
+        for cid in cids:
+            c = self.claims.by_id.get(cid)
+            if c is None or c.state is REQUESTED or c.flags & PROTECTED_FLAGS or not w.closed_to(c.owner):
+                continue
+            if c.protected():
+                w.spared.append(cid)
+                continue
+            a = c.owner
+            here = a.obs_vid if a.pos is not None and not a.on_ground and self._occupies(a, c) else -1
+            # What is stored now ends after `now`, so everything in the box before t1 is in [t0, t1).
+            if not space.remove_until(cid, w.box, w.t1):
+                continue
+            if here >= 0 and space.occupied_at(here, self.now) == 0:      # it cannot leave its voxel at once
+                until = self.now + self.params.conform_grace + 1
+                space.take(cid, np.array([(*self.grid.unvid(here), self.now, until)], dtype=np.int32), Everything())
+            if space.count_of(cid) == 0:
+                self._emptied.append(c)
+            if a.state is not DOWN and a.state is not A_FREE:
+                revoked[a.uid] = a
+        for a in revoked.values():
+            self.raise_signal(a, SIG_REVOKE, "weather")
+        return revoked
 
     def _log_weather(self, w: Notice, phase: str, signalled: dict[int, Actor]) -> None:
         self.log(EV_WEATHER, 0, 0, {"id": w.id, "phase": phase, "box": w.box, "t0": w.t0, "t1": w.t1,

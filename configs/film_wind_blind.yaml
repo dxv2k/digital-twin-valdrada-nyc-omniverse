@@ -10,6 +10,6 @@ limits: {nr_names: 32768}  # roofs and drones' stations are names; the default t
 city:
   static_occupancy: configs/nyc/nyc_s10k_high.npz
   usd: {origin_m: [-4000.0, -8000.0, 3.52]}
-scenario: {name: film_wind_blind, warmup_s: 0, measure_s: 1000}
+scenario: {name: film_wind_blind, warmup_s: 0, measure_s: 1200}
 fleet:
-  weather: {box_m: [5600.0, 1600.0, 0.0, 8000.0, 4000.0, 440.0], notice_s: 420, start_s: 510, end_s: 900, wind_mps: 18.0, sigma_mps: 4.0, tau_s: 8.0, heading_deg: 60.0, notify: false}
+  weather: {box_m: [4600.0, 7400.0, 0.0, 7000.0, 9800.0, 430.0], notice_s: 540, start_s: 600, end_s: 900, wind_mps: 18.0, sigma_mps: 4.0, tau_s: 8.0, heading_deg: 60.0, notify: false}

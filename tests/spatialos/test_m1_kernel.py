@@ -337,7 +337,7 @@ def test_names_and_claims_by_name():
     k.add_zone("c", (20, 20, 4, 22, 21, 5), "corridor")
     k.add_sensor(3, (300, 300, 30), 500)
     a = connect(k)
-    pad = {"kind": "pad", "id": 7, "position": (30.0, 50.0, 0.0), "column": (1, 2)}
+    pad = {"kind": "pad", "id": 7, "position": (30.0, 50.0, 0.0)}
     assert call(k, a, C.SYS_QUERY, "/city/pads/7") == pad == call(k, a, C.SYS_READ, "/city/pads/7")
     assert call(k, a, C.SYS_QUERY, "/city/zones/z") == {"kind": "nofly", "id": "z", "box": (10, 10, 0, 12, 12, 12)}
     assert call(k, a, C.SYS_QUERY, "/city/sensors/3")["range"] == 500

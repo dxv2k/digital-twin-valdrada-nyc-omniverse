@@ -16,6 +16,7 @@ import numpy as np
 
 from spatialos.actors.delivery import (EXIT_ARRIVED, FLYING, GROUND, HOLDING, REQUESTED, DeliveryActor)
 from spatialos.fleet.dispatch import BIG, SMALL
+from spatialos.fleet.stations import SUBSTATION
 from spatialos.kernel.calls import REPORT_SELF
 from spatialos.kernel.errno import EACCES, EBUSY
 from spatialos.kernel.signals import SIG_SLOT, SIG_WEATHER
@@ -52,8 +53,9 @@ class Leg:
 
 class FleetDrone(DeliveryActor):
     __slots__ = ("spec", "cls", "desk", "at", "stage", "wake_tick", "order", "load", "target", "busy_until",
-                 "want", "back", "back_route", "back_cd",
-                 "stand_cd", "stand_until", "amending", "req_place", "req_id", "stay_cd", "waits", "new_fid")
+                 "want", "back", "back_route", "back_cd", "roof_cds",
+                 "stand_cd", "stand_until", "amending", "req_place", "req_id", "stay_cd", "waits",
+                 "notices_seen", "new_fid", "perch")
 
     def __init__(self, num: int, spec, lib, world, home: int, desk, cfg, recorder, new_fid) -> None:
         rack = tuple(desk.layout.stations[home].tolist())
@@ -73,12 +75,15 @@ class FleetDrone(DeliveryActor):
         self.want = None                     # the leg a slot is looked for: `flight` or `back`
         self.back = None                     # the way back while the drone is on its way out,
         self.back_route = self.back_cd = None    # and its claim once granted
+        self.roof_cds = []                   # what is left of ways back that were given up: the landing place
         self.stand_cd = None                 # the claim that covers the drone standing on its pad or roof
         self.stand_until = 0
         self.stay_cd = None                  # a request to stand there longer
         self.amending = False                # a notice closes space on the way: find another one
         self.req_place = None                # the place the queued request goes to
         self.req_id = 0                      # and its claim id
+        self.notices_seen = 0
+        self.perch = False                   # `route` ends in the air, above a box that closes: hold there
         self.waits = None                    # (notice, where) logged last
         lib.on_signal(SIG_WEATHER, True, self._on_weather)
         lib.on_signal(SIG_SLOT, True, self._on_slot)
@@ -107,7 +112,7 @@ class FleetDrone(DeliveryActor):
         elif self.stage == CHARGING:
             self._charged()
 
-    # ---- called by the dispatcher ----------------------------------------------------------------------------
+    # ---- called by the dispatcher --------------------------------------------------------------------------
     def deliver(self, order: int, pad: int, now: int) -> None:
         """Small: one parcel to the roof of `order`."""
         desk = self.desk
@@ -132,7 +137,7 @@ class FleetDrone(DeliveryActor):
         self.next_try = self.now
         self.desk.active[self.fid] = self
 
-    # ---- a slot for the leg that is wanted --------------------------------------------------------------------
+    # ---- a slot for the leg that is wanted -----------------------------------------------------------------
     def _seek(self, t: int) -> None:
         if self.req_cd is not None:
             res = self._poll(t)
@@ -251,6 +256,11 @@ class FleetDrone(DeliveryActor):
         ways = [(*way, None) for way in self._ways(leg)]
         while ways:
             for start, place, layer in ways:
+                # A pad with claims until after the best slot so far has at most a gap to offer: not worth a search.
+                if best is not None and layer is None and (
+                        place < desk.n_pads and desk.booked[place] > best[0].t_arrive + best[1]
+                        or start != leg.start and desk.booked[start] > limit):
+                    continue
                 route = self._plan(leg, start, place, layer)
                 if route is None:
                     continue
@@ -297,7 +307,7 @@ class FleetDrone(DeliveryActor):
         if leg.start < desk.n_pads:
             desk.asking[leg.start] = False
         if leg is self.back:
-            self.back_route, self.back_cd = self.req_route, self.req_cd
+            self.back_route, self.back_cd = self.req_route, self._own(self.req_cd)
             self.req_cd = self.req_route = None
             if self.stage == BOOKED:
                 del desk.active[self.fid]    # nothing to do until it has to be on its pad
@@ -323,10 +333,13 @@ class FleetDrone(DeliveryActor):
         if desk.trace is not None:
             desk.trace.granted(self.req_id, self.fid, route, self.now)
 
-    # ---- the way back, while the drone is on its way out ----------------------------------------------------------
-    def _plan_back(self) -> None:
+    # ---- the way back, while the drone is on its way out ---------------------------------------------------
+    def _plan_back(self, landing_stays: bool = False) -> None:
         """Looks for a way back that fits the arrival of `route`. The one there was does not any more."""
-        self._drop_back()
+        self._drop_back(landing_stays)
+        if not landing_stays:                # the new claim of the way out has its own landing place
+            while self.roof_cds:
+                self._give_back(self.roof_cds.pop())
         leg = self.flight
         if not self._wait_at(leg.place):     # it ends in the rack there
             if self.back is not None:
@@ -340,14 +353,20 @@ class FleetDrone(DeliveryActor):
         self.next_try = self.now
         self.desk.active[self.fid] = self
 
-    def _drop_back(self) -> None:
+    def _drop_back(self, landing_stays: bool = False) -> None:
+        """`landing_stays`: the way out goes on as it is, and the way back had taken the landing place over from it,
+        from the arrival on. That row, its first, is kept."""
         if self.back is None:
             return
         if self.want is self.back:
             self._cancel_request()
             self.want = None
         if self.back_cd is not None:
-            self.lib.release(self.back_cd)
+            if landing_stays:
+                self._give_back(self.back_cd, int(self.back_route.volumes[0, 3]) + 1)
+                self.roof_cds.append(self.back_cd)
+            else:
+                self._give_back(self.back_cd)
             self.back_route = self.back_cd = None
 
     def _handling(self) -> int:
@@ -360,12 +379,21 @@ class FleetDrone(DeliveryActor):
         if self.hold_cd is not None:
             self.lib.release(self.hold_cd)
             self.hold_cd = None
-        for cd in (self.stand_cd, self.stay_cd):
-            if cd is not None:
-                self.lib.release(cd)
+        for own in (self.stand_cd, self.stay_cd, *self.roof_cds):
+            self._give_back(own)
         self.stand_cd = self.stay_cd = None
+        self.roof_cds.clear()
 
-    # ---- in the world, on a pad or a roof ---------------------------------------------------------------------
+    def _own(self, cd: int) -> tuple[int, int]:
+        """A descriptor to be given back later, with its claim's id: when a claim is used up or replaced by a newer
+        one of the drone's own, the kernel gives its descriptor out again."""
+        return cd, self.desk.kernel.claim_id_of(self.lib.id, cd)
+
+    def _give_back(self, own: tuple[int, int] | None, from_tick: int | None = None) -> None:
+        if own is not None and self._own(own[0]) == own:
+            self.lib.release(own[0], from_tick)
+
+    # ---- in the world, on a pad or a roof ------------------------------------------------------------------
     def _appear(self) -> None:
         self.stage = OUT
         self.state = GROUND
@@ -395,8 +423,8 @@ class FleetDrone(DeliveryActor):
         lib, now, desk = self.lib, self.now, self.desk
         voxel = self.grid.voxel_of(*self.flight.origin)
         if self.stay_cd is not None:
-            res = lib.query(self.stay_cd)
-            if isinstance(res, int):
+            res = lib.query(self.stay_cd[0])
+            if isinstance(res, int) or not res["n_volumes"]:     # refused, or weather took it at once
                 self.stay_cd = None
             elif res["state"] == REQUESTED:
                 return
@@ -405,7 +433,7 @@ class FleetDrone(DeliveryActor):
                 self._leave_stand()
                 self.stand_cd, self.stand_until = cd, res["t1"]
                 if desk.trace is not None:
-                    desk.trace.claim(desk.kernel.claim_id_of(lib.id, cd), self.fid, lib.read(cd)[1], now)
+                    desk.trace.claim(cd[1], self.fid, lib.read(cd[0])[1], now)
                 return
         until = now + desk.retry + 2 * self.t_buf
         code = -EBUSY
@@ -416,10 +444,9 @@ class FleetDrone(DeliveryActor):
         if code == 0:
             cd = lib.claim([(*voxel, now, until)])
             if cd >= 0:
-                self.stay_cd = cd
+                self.stay_cd = self._own(cd)
                 return
         self._cancel_request()               # hold() would
-        # Given back now: once its time is over the kernel may give its descriptor to the next claim.
         self._leave_stand()
         cd = lib.hold()
         self.hold_cd = cd if cd >= 0 else None
@@ -468,12 +495,13 @@ class FleetDrone(DeliveryActor):
             self.next_try = here[1]
             leg.ready = max(leg.ready, here[1])
             if leg is self.flight:
-                self._log_wait("roof" if leg.start >= desk.n_pads else "station")
+                self._log_wait_here()
 
     def _shelve(self, shut) -> None:
         """A job that cannot start: the parcels stay here and the drone is free for another order."""
         desk, leg, now = self.desk, self.flight, self.now
-        self._log_wait("station")
+        if shut is not None:
+            self._log_wait("station")
         if leg.asked is not None:
             self.recorder.flight_ended(leg.fid, (now + 1) * self.tick_s, EXIT_CLOSED, "closed")
         if leg.start < desk.n_pads:
@@ -493,6 +521,9 @@ class FleetDrone(DeliveryActor):
         self.stage = IDLE
         desk.idle[self.at].append(self)
 
+    def _log_wait_here(self) -> None:
+        self._log_wait("roof" if self.flight.start >= self.desk.n_pads else "station")
+
     def _log_wait(self, where: str) -> None:
         desk = self.desk
         notice = next(iter(desk.notices), None)
@@ -501,10 +532,14 @@ class FleetDrone(DeliveryActor):
             desk.log("waits", self.fid, notice=notice, where=where)
             desk.counts["waits_" + where] += 1
 
-    # ---- the end of a leg ----------------------------------------------------------------------------------------
+    # ---- the end of a leg ----------------------------------------------------------------------------------
     def _finish(self, code: int, reason: str) -> None:
         if code != EXIT_ARRIVED:             # SIG_END
             super()._finish(code, reason)
+            return
+        if self.perch:
+            self._start_hold()
+            self._hold(self.now + 1)
             return
         desk, leg, now, t = self.desk, self.flight, self.now, self.now + 1
         self.recorder.flight_arrived(leg.fid, t * self.tick_s)
@@ -521,12 +556,16 @@ class FleetDrone(DeliveryActor):
         if self.order is not None:           # turned away from its roof: the parcel is in the stock here now
             desk.add_stock(self.at, self.load)
             desk.reopen(self.order, now)
-            self.order, self.load = None, 0
+            self.order = None
+        elif self.load:                      # big, turned back to a warehouse
+            desk.incoming[self.target] -= self.load
+            self.target = None
+        self.load = 0
         self.stage = DOCKING
 
     def _stand(self, t: int) -> None:
         """Landed on the roof, or on the pad with the load. The way back is granted, or still looked for."""
-        leg, here = self.flight, self.cd
+        leg, here = self.flight, self._own(self.cd)
         self.world.set_velocity_setpoint(self.fid, (0.0, 0.0, -self.tol))
         stand_until = self.desk.pad_end(self.route, leg.dest)
         if self.load:
@@ -536,12 +575,15 @@ class FleetDrone(DeliveryActor):
             self.next_try = self.now
         self.flight, self.back = self.back, None
         self.route, self.back_route = self.back_route, None
-        self.cd, self.back_cd = self.back_cd, None
+        self.cd, self.back_cd = None if self.back_cd is None else self.back_cd[0], None
         self.tau = self.plan_pos = None
         if self.route is None:
             self.stand_cd, self.stand_until = here, stand_until
+            if self.next_try > self.now and self.desk.closed_pad(self.cls, leg.place, self.now, self.next_try):
+                self._log_wait_here()        # known since before it landed
         else:                                # its claim covers the drone here too
-            self.lib.release(here)
+            self._give_back(here)
+            self._leave_stand()
 
     def _leave_world(self) -> None:
         """Into the rack. The last report keeps the radar echo of this tick from being an unknown object."""
@@ -553,7 +595,7 @@ class FleetDrone(DeliveryActor):
         self.route = self.cd = None
         self.world.remove(self.fid)
 
-    # ---- bays -----------------------------------------------------------------------------------------------------
+    # ---- bays ----------------------------------------------------------------------------------------------
     def _dock(self) -> None:
         desk = self.desk
         place = self.lib.dock(desk.station_name(self.at))
@@ -577,23 +619,25 @@ class FleetDrone(DeliveryActor):
 
     def _charged(self) -> None:
         desk = self.desk
-        self.lib.undock()
+        if self.lib.undock() < 0:            # the kernel took the bay back while the link was lost
+            self.stage = DOCKING
+            desk.active[self.fid] = self
+            return
         desk.log("charged", self.fid, station=self.at, place=desk.bays_changed(self.at, self.lib))
         self.stage = IDLE
         desk.idle[self.at].append(self)
 
-    # ---- signals ----------------------------------------------------------------------------------------------------
+    # ---- signals -------------------------------------------------------------------------------------------
     def _on_hold(self, sig: int) -> None:
         """Space was taken from a claim: of the way back, or of the flight. In the air the latter means a hold;
         standing somewhere, another slot, and a hold for the voxel the drone is in."""
         if self.stage not in (ASKING, BOOKED, OUT):
             return
         if self.state != HOLDING and self.back_route is not None and self._taken(self.back_route):
-            self._plan_back()
-            if not self._taken(self.route):
-                return
+            self._plan_back(landing_stays=True)
         if self.stage == OUT and self.state != GROUND:
-            super()._on_hold(sig)
+            if self.state == HOLDING or self._taken(self.route):
+                super()._on_hold(sig)
         elif self.route is not None and self._taken(self.route):
             self._drop_route()
         elif self.stage == OUT and self.route is None:
@@ -621,11 +665,14 @@ class FleetDrone(DeliveryActor):
         self.next_try = self.now
 
     def _on_weather(self, sig: int) -> None:
-        desk = self.desk
-        desk.read_weather(self.lib)
-        desk.counts["notified"] += 1
+        self.desk.read_weather(self.lib)
+        self.desk.counts["notified"] += 1
+        self._look_at_weather()
+
+    def _look_at_weather(self) -> None:
+        self.notices_seen = self.desk.notices_read
         if self.back_route is not None and self._shut(self.back_route):
-            self._plan_back()
+            self._plan_back(landing_stays=True)
         if self.route is None or not self._shut(self.route):
             return
         if self.state == FLYING and self.stage == OUT:
@@ -639,8 +686,12 @@ class FleetDrone(DeliveryActor):
         if self.desk.in_gusts(self.pos, self.now + 1):
             self.desk.counts["nonconforming_in_box"] += 1
 
-    # ---- weather in the air ---------------------------------------------------------------------------------------------
+    # ---- weather in the air --------------------------------------------------------------------------------
     def _fly(self, t: int) -> None:
+        if self.notices_seen != self.desk.notices_read:
+            # The kernel keeps SIG_WEATHER back while the drone is in a take-off column (COMMITTED). By the time it
+            # is up it may be too late to go elsewhere, so it looks for itself, as in `_column_ours`.
+            self._look_at_weather()
         if self.amending:
             self._amend(t)
             if self.state != FLYING:
@@ -663,6 +714,7 @@ class FleetDrone(DeliveryActor):
                 return
             desk.log("refused", self.fid, claim=self.req_id, code=res, offer=None)
             self.req_cd = self.req_route = None
+            self.perch = False
             self.next_try = now
         shut = self._shut(self.route)
         if not shut:
@@ -673,13 +725,20 @@ class FleetDrone(DeliveryActor):
         if now >= self.next_try:
             for route, place in self._other_ends(desk.closed[self.cls]):
                 if self.lib.check(route.volumes)[0] == 0 and not self._ask(route):
-                    self._asked(place, desk.pad_name(self.flight.start), 0)
+                    leg = self.flight
+                    self._asked(leg.place if place is None else place, desk.pad_name(leg.start), 0)
+                    self.perch = place is None
                     break
             else:
                 self.next_try = now + self.hold_retry
-        # Last moment to stop outside the box: braking distance plus the time margin of the claim.
-        if self.req_cd is None and t + ceil(self.cruise / self.accel) + self.t_buf >= shut                 and not self._in_box():
-            self._start_hold()
+                if self._better_down(t):
+                    self._start_hold()       # and then back to where it came from
+                    return
+        # Last moment to stop outside the box: before it closes, and before the drone is in it with no way out.
+        if self.req_cd is None and not self._in_box():
+            enters = _cut(self.route.volumes, [(box, now, t1) for box, _, t1 in desk.closed[self.cls]])
+            if t + ceil(self.cruise / self.accel) >= min(shut - self.t_buf, enters):
+                self._start_hold()
 
     def _shut(self, route) -> int:
         """First tick in which a notice closes `route` to a drone still on its way; 0 if none does. What is
@@ -693,8 +752,8 @@ class FleetDrone(DeliveryActor):
         return _cut(v, closed)
 
     def _other_ends(self, closed: list):
-        """(route, place it ends at): to the same end if that stays open; else, or if the drone is in the box and
-        cannot get out that way in time, to a station."""
+        """(route, place it ends at, None in the air): to the same end if that stays open; else, or if the drone is
+        in the box and cannot get out that way in time, to a station; else back or up to where it is out of it."""
         desk, leg, route = self.desk, self.flight, self.route
         tau = float(self.now + 1) if self.tau is None else self.tau
         amend, now = self.planner.amend, self.now
@@ -713,6 +772,37 @@ class FleetDrone(DeliveryActor):
             for found in amend(route, tau, now, closed, leg.origin):
                 if found.end == leg.origin:
                     yield found, leg.start
+        if inside and self._climbs():                 # up and out, and wait above the box
+            x, y, _ = leg.origin
+            for h in map(self.grid.layer_center_z, self.planner.layers):
+                low = self.grid.voxel_of(x, y, h - self.planner.r_buf)
+                if desk.notice_at(self.cls, low, now, math.inf) is not None:
+                    continue
+                for found in amend(route, tau, now, closed, (x, y, h)):
+                    if found.end == (x, y, h):
+                        yield found, None
+
+    def _climbs(self) -> bool:
+        """Still in the column over the place it left."""
+        route = self.route
+        return route.start == self.flight.origin \
+            and route.phase_at(self.now + 1 if self.tau is None else self.tau) == "climb"
+
+    def _better_down(self, t: int) -> bool:
+        """Still over the place it left, inside a box that closes before the drone is out of it, and there is time
+        to go down again."""
+        if not self._climbs():
+            return False
+        route, speed = self.route, self.planner.column_speed
+        # Until it stands still (about a layer higher), until the way down is granted and starts, the way, and the
+        # end of its claim.
+        height = self.pos[2] + self.grid.sz - route.start[2]
+        down = t + 3 * (self.t_buf + 1) + height / speed + speed / self.accel
+        for (x0, y0, z0, x1, y1, z1), start, _ in self.desk.closed[self.cls]:
+            ix, iy, iz = self.grid.voxel_of(*route.state_at(start)[:3])
+            if x0 <= ix < x1 and y0 <= iy < y1 and z0 <= iz < z1 and down < start:
+                return True
+        return False
 
     def _in_box(self) -> bool:
         """In a box that is or will be closed."""
@@ -732,21 +822,27 @@ class FleetDrone(DeliveryActor):
                 yield pad
 
     def _wait_at(self, place: int) -> int:
-        """Ticks on the ground after landing: a small drone on a roof, a loaded big one on any pad. Others go into
-        the rack at once."""
+        """Ticks on the ground after landing: a small drone on a roof, a big one at a sub-station. In a station of its
+        own kind a drone goes into the rack at once."""
         desk = self.desk
         if place >= desk.n_pads:
             return desk.drop + desk.retry
-        return desk.unload + desk.retry if self.cls == BIG and self.load else 0
+        at_substation = desk.kind[desk.pad_station[place]] == SUBSTATION
+        return desk.unload + desk.retry if self.cls == BIG and at_substation else 0
 
     def _switch(self) -> None:
         """The new claim is granted and agrees with the old one up to here: fly it on the same clock."""
         desk, leg = self.desk, self.flight
-        old, old_route, old_id = self.cd, self.route, desk.kernel.claim_id_of(self.lib.id, self.cd)
+        old, old_route = self._own(self.cd), self.route
+        tau = self.now + 1 if self.tau is None else self.tau
+        if math.dist(old_route.state_at(tau)[:3], self.req_route.state_at(tau)[:3]) > self.tol:
+            self._cancel_request()           # answered too late: the drone is past the corner by now
+            self.perch = False
+            self.next_try = self.now
+            return
         self.cd, self.route = self.req_cd, self.req_route
         self.req_cd = self.req_route = None
-        if old != self.cd:                   # else it was used up, and its descriptor given out again
-            self.lib.release(old)
+        self._give_back(old)
         self.amending = False
         place = self.req_place
         if place != leg.place:
@@ -755,23 +851,30 @@ class FleetDrone(DeliveryActor):
         else:                                # a way around has more corners in plan view than the old one
             way = "around" if _corners(self.route) > _corners(old_route) else "layer"
         self._note_grant(self.route, 1)
-        self._plan_back()
-        desk.book(self.route, place)
-        desk.counts["amended_" + way] += 1
+        if self.perch:
+            self._drop_back()
+        else:
+            self._plan_back()
+            desk.book(self.route, place)
         self.recorder.flight_layer(leg.fid, self.route.cruise_iz)
-        desk.log("amended", self.fid, notice=next(iter(desk.notices), 0), way=way, old=old_id, new=self.req_id)
+        self._log_amended(way, old[1])
+
+    def _log_amended(self, way: str, old: int) -> None:
+        desk = self.desk
+        desk.counts["amended_" + way] += 1
+        desk.log("amended", self.fid, notice=next(iter(desk.notices), 0), way=way, old=old, new=self.req_id)
 
     def _turn_to(self, place: int) -> None:
         leg = self.flight
         leg.place, leg.dest = place, self.desk.xyz[place]
 
-    # ---- hold ------------------------------------------------------------------------------------------------------------
+    # ---- hold ----------------------------------------------------------------------------------------------
     def _start_hold(self) -> None:
+        if self.amending or self.perch or self.route is not None and self._shut(self.route):
+            self._log_wait("hold")
         self._drop_back()                    # the arrival is not known any more
         super()._start_hold()
-        if self.amending or self.desk.closed[self.cls]:
-            self._log_wait("hold")
-        self.amending = False
+        self.amending = self.perch = False
 
     def _ask_from_hold(self) -> None:
         desk, leg, now, target = self.desk, self.flight, self.now, self.hold_target
@@ -779,6 +882,11 @@ class FleetDrone(DeliveryActor):
         closed = desk.closed[self.cls]
         place = leg.place
         depart = now + 1 + self.t_buf
+        if closed and self._in_box() and self._over(leg.origin):
+            route = self.planner.plan_path([target, leg.origin], depart, now=now)
+            if route is not None and not self._shut(route) and not self._ask(self._from_stand(route, now)):
+                self._asked(leg.start, "hold", 0)
+                return
         if closed:
             here = desk.notice_at(self.cls, self.grid.voxel_of(*target), now, depart)
             if here is not None:             # nothing but the hold is allowed in here
@@ -808,6 +916,8 @@ class FleetDrone(DeliveryActor):
     def _resume(self) -> None:
         super()._resume()
         self.amending = self._shut(self.route) > 0           # a notice may have come before the answer
+        if self.req_place == self.flight.start:
+            self._log_amended("back", 0)
         self._turn_to(self.req_place)
         self._note_grant(self.route, 1)
         self._plan_back()

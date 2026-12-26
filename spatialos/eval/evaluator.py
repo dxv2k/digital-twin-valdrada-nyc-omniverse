@@ -142,19 +142,22 @@ class Evaluator:
         if self._floor is not None:
             height = height - self._floor.under(positions)
         up = height >= self._ground
-        ids = np.asarray(ids, dtype=np.int64)[up]
-        pos = positions[up]
-        own_ids, own_pos = ids, pos             # without the rogues, which fly through buildings
-        if self._rogues:
-            own = ~np.isin(ids, self._rogue_ids)
-            own_ids, own_pos = ids[own], pos[own]
-        airborne = len(own_ids)
+        ids = np.asarray(ids, dtype=np.int64)
+        # under the surface of a roof is inside the building, however low over that floor
+        solid = up if self._floor is None else up | (height < 0.0)
+        solid_ids, solid_pos = ids[solid], positions[solid]
+        ids, pos = ids[up], positions[up]
+        airborne = len(ids)
+        if self._rogues:                        # rogues fly through buildings and are not counted
+            own = ~np.isin(solid_ids, self._rogue_ids)
+            solid_ids, solid_pos = solid_ids[own], solid_pos[own]
+            airborne -= int(np.count_nonzero(np.isin(ids, self._rogue_ids)))
         self._airborne_last = airborne
 
         intr, coll = close_pairs(pos, self._d_h, self._d_v, self._collision)
         intr_keys = _pair_keys(ids, intr)
         coll_keys = _pair_keys(ids, coll)
-        inside = self._static_ids(own_ids, own_pos)
+        inside = self._static_ids(solid_ids, solid_pos)
 
         step = round(t_s / self._dt)
         if self._step_start <= step < self._step_end:
