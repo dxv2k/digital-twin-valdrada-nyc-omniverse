@@ -1,12 +1,13 @@
 """The film of 10,000 delivery drones over New York: four scenarios, each with its own run, each from the whole city down
 to one drone and back up. Storyboard: docs/spatialos/demo-video.md.
 
-    uv run --with moderngl==5.12.0 python -m tools.demo_video.film plan                    # cameras: out/film/plan.npz
-    tools/isaac.sh -m tools.demo_video.kit_frames out/film/plan.npz out/film/pictures      # Isaac Sim: city and depth
+    uv run --with moderngl==5.12.0 python -m tools.demo_video.film plan                    # the shots: out/film/shots.json
+    uv run --with moderngl==5.12.0 --with-editable PythonAPI python -m tools.demo_video.live      # pictures of the live simulation
     uv run --with moderngl==5.12.0 python -m tools.demo_video.film video [--still 20 84]   # out/film/spatialos-nyc.mp4
     uv run --with moderngl==5.12.0 python -m tools.demo_video.film check                   # shown numbers against the files
 
-Isaac Sim draws the city only. Everything else on a frame is drawn here from the files of a run at one simulation time.
+The pictures come from the Valdrada simulation (live.py): city, cars, people, drones and stations at one moment. Claims,
+marks and text are drawn over them here, from the files of the kernel run at the same second.
 """
 from __future__ import annotations
 
@@ -29,17 +30,19 @@ from tools.demo_video.gl import Camera, CityView, gpu_context
 from tools.demo_video.hud import DayHud
 from tools.demo_video.pictures import depth_path, read_picture
 from tools.demo_video.render import FPS, GPU, REPO, H, W, encoder
-from tools.demo_video.shots import Frame, Shot
+from tools.demo_video.shots import DISSOLVE, Frame, Shot
+from tools.demo_video.actors import Actors
 
 OUT = REPO / "out/film"
 RUNS = REPO / "runs/film"
-DISSOLVE = 0.4                                      # seconds between two shots with different cameras
+MODELS = REPO / "out/props"
 
 
 class Film:
     def __init__(self, runs: Path, pictures: Path | None) -> None:
         self.runs, self.pictures = runs, pictures
         self._traces: dict[str, FleetTrace] = {}
+        self._actors: dict[str, Actors] = {}
         self.chapters = scenes.CHAPTERS
         self.shots: list[Shot] = scenes.build(self)
         self.starts = np.cumsum([0.0] + [s.seconds for s in self.shots])
@@ -51,35 +54,48 @@ class Film:
             self._traces[run] = FleetTrace(self.runs / run)
         return self._traces[run]
 
+    def actors(self, run: str) -> Actors:
+        """The drones and stations of a run as props of the simulation."""
+        if run not in self._actors:
+            tr = self.trace(run)
+            self._actors[run] = Actors(tr, scenes.config(tr.folder)["city"]["usd"]["origin_m"], MODELS)
+        return self._actors[run]
+
     @cached_property
     def view(self) -> CityView:
         return CityView(gpu_context(GPU), W, H)
 
-    # ---- pictures: one per different camera
-    def frame_cameras(self) -> list[tuple[Pose, Pose | None]]:
-        """Per video frame: the camera, and the one it dissolves from."""
-        out = []
-        for i in range(round(self.duration * FPS)):
-            k, s = self.locate(i / FPS)
-            out.append((self.shots[k].camera(s), self.shots[k - 1].camera(1e9) if self.dissolves(k, s) else None))
-        return out
+    # ---- pictures: one per frame, one per shot whose camera is too high for the street life
+    def frames_of(self, k: int) -> int:
+        """Pictures of shot k: its frames, and those of the dissolve into the next shot."""
+        shot = self.shots[k]
+        if shot.still:
+            return 1
+        ends = k + 1 < len(self.shots) and self.shots[k + 1].camera(0.0) != shot.camera(shot.seconds)
+        return round((shot.seconds + (DISSOLVE if ends else 0.0)) * FPS)
+
+    def name(self, k: int, s: float) -> str:
+        shot = self.shots[k]
+        return shot.pose.key() if shot.still else f"{shot.slug}/{min(round(s * FPS), self.frames_of(k) - 1):04d}"
+
+    def goes_on(self, k: int) -> bool:
+        """Shot k starts where and when the one before it ended: the simulation runs through."""
+        if k == 0 or self.shots[k].still or self.shots[k - 1].still:
+            return False
+        a, b = self.shots[k - 1], self.shots[k]
+        return a.run == b.run and abs(a.time(a.seconds) - b.time(0.0)) < 0.05 and a.camera(a.seconds) == b.camera(0.0)
 
     def dissolves(self, k: int, s: float) -> bool:
-        return k > 0 and s < DISSOLVE and self.shots[k].camera(0.0) != self.shots[k - 1].camera(1e9)
-
-    @cached_property
-    def poses(self) -> list[Pose]:
-        """Every different camera, in the order of the film."""
-        return list(dict.fromkeys(p for pair in self.frame_cameras() for p in reversed(pair) if p is not None))
+        return k > 0 and s < DISSOLVE and self.shots[k].camera(0.0) != self.shots[k - 1].camera(self.shots[k - 1].seconds)
 
     def locate(self, time_s: float) -> tuple[int, float]:
         k = min(int(np.searchsorted(self.starts, time_s + 1e-6, side="right")) - 1, len(self.shots) - 1)
         return k, time_s - float(self.starts[k])
 
-    def picture(self, pose: Pose) -> tuple[np.ndarray, np.ndarray]:
+    def picture(self, k: int, s: float) -> tuple[np.ndarray, np.ndarray]:
         if self.pictures is None:
-            return draft_picture(pose, self.runs / "register")
-        name = pose.key()
+            return draft_picture(self.shots[k].camera(s), self.runs / "register")
+        name = self.name(k, s)
         if getattr(self, "_last_picture", (None,))[0] != name:
             self._last_picture = name, *read_picture(self.pictures, name)
         return self._last_picture[1:]
@@ -101,7 +117,7 @@ class Film:
         pose, t = shot.camera(s), shot.time(s)
         f = Frame(shot, s, t, self.trace(shot.run), pose, self.view)
         cam = Camera.from_eye_target(pose.eye(), pose.target, pose.fov)
-        self.view.begin(cam, *self.picture(pose))
+        self.view.begin(cam, *self.picture(k, s))
         shot.paint(self, f)
         f.hud = DayHud(self.view.end())
         shot.write(self, f)
@@ -135,12 +151,10 @@ def draft_picture(pose: Pose, run: Path) -> tuple[np.ndarray, np.ndarray]:
 
 # ---- steps ---------------------------------------------------------------------------------------------------------
 def write_plan(film: Film, out: Path) -> None:
-    poses = film.poses
-    np.savez(out, size=(W, H), name=[p.key() for p in poses], eye=[p.eye() for p in poses], target=[p.target for p in poses], fov=[p.fov for p in poses])
-    shots = [{"start_s": round(float(a), 2), "seconds": s.seconds, "chapter": s.chapter, "shot": s.name, "run": s.run,
-              "simulation_s": [round(t, 1) for _, t in s.clock]} for a, s in zip(film.starts, film.shots)]
-    (out.parent / "shots.json").write_text(json.dumps(shots, indent=1) + "\n")
-    print(f"{out}: {film.duration:.1f} s, {round(film.duration * FPS)} frames, {len(poses)} pictures")
+    shots = [{"start_s": round(float(a), 2), "seconds": s.seconds, "chapter": s.chapter, "shot": s.name, "run": s.run, "pictures": film.frames_of(k),
+              "simulation_s": [round(t, 1) for _, t in s.clock]} for k, (a, s) in enumerate(zip(film.starts, film.shots))]
+    out.write_text(json.dumps(shots, indent=1) + "\n")
+    print(f"{out}: {film.duration:.1f} s, {round(film.duration * FPS)} frames, {sum(s['pictures'] for s in shots)} pictures")
 
 
 def write_part(film: Film, out: Path, first: int, last: int) -> None:
@@ -197,10 +211,12 @@ def main() -> int:
         return check(args.runs, args.out.parent / "frames.jsonl")
     film = Film(args.runs, None if args.draft else args.pictures)
     if args.step == "plan":
-        write_plan(film, args.out.parent / "plan.npz")
+        write_plan(film, args.out.parent / "shots.json")
     elif args.still:
         for t in args.still:
-            if not args.draft and not all(depth_path(args.pictures, c.key()).exists() for c in film.frame_cameras()[round(t * FPS)] if c):
+            k, s = film.locate(t)
+            need = [film.name(k, s)] + ([film.name(k - 1, film.shots[k - 1].seconds + s)] if film.dissolves(k, s) else [])
+            if not args.draft and not all(depth_path(args.pictures, name).exists() for name in need):
                 print(f"{t}: no picture yet")
                 continue
             Image.fromarray(film.frame(t)).save(args.out.parent / f"preview_{t:06.2f}.png")

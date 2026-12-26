@@ -1,4 +1,4 @@
-"""Files between Isaac Sim (kit_frames.py) and the film: one JPEG and one compressed depth map per picture."""
+"""Files between the live simulation (live.py) and the film: one JPEG and one compressed depth map per picture."""
 from __future__ import annotations
 
 import zlib

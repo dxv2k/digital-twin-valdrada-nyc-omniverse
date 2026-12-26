@@ -12,4 +12,7 @@ city:
   usd: {origin_m: [-4000.0, -8000.0, 3.52]}
 scenario: {name: film_wind, warmup_s: 0, measure_s: 1200}
 fleet:
+  station_keep_off: configs/nyc/nyc_s10k_streets.npz   # cars and people are there
+  substations: {n: 96, min_sep_m: 300.0, small: 100}
+  warehouses: {min_sep_m: 1500.0}
   weather: {box_m: [4600.0, 7400.0, 0.0, 7000.0, 9800.0, 430.0], notice_s: 540, start_s: 600, end_s: 900, wind_mps: 18.0, sigma_mps: 4.0, tau_s: 8.0, heading_deg: 60.0, notify: true}

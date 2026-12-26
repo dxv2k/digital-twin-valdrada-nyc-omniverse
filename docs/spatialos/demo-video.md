@@ -36,76 +36,63 @@ Checks: `out/demo/numbers.json` lists every number of the totals and end card wi
 
 Counters start at 600 s, the start of the measured window (1178 s in the lost-link scene). A drone that collides flies on: the simulation counts collisions and does not remove drones.
 
-## The film in our NYC city: 10,000 delivery drones
+## The film in our NYC city: 10,000 delivery drones (v3)
 
-`out/film/spatialos-nyc.mp4`, 1920 × 1080, 30 fps. Daylight. Four scenarios, one chapter each, each with its own run. Every chapter opens over the whole city, goes down to one drone, and comes back up to the result for the city.
+`out/film/spatialos-nyc.mp4`, 1920 × 1080, 30 fps, daylight. Four scenarios, one chapter each, each with its own run of the kernel. Every chapter opens straight down over the whole city, goes down to one place, and comes back up to the result for the city.
 
-![Stills in the order of the film](reports/nyc_film.jpg)
+New against v2: the pictures come from the running Valdrada simulation (cars, traffic lights, people), the drones and stations are actors of that simulation at true size, and claims are drawn as the voxels the kernel holds.
+
+```mermaid
+flowchart LR
+  R["runs/film/*<br/>kernel run: positions, claims, events"] -->|"drones and stations at second t"| L["tools/demo_video/live.py"]
+  L -->|"world.set_props, world.tick(dt)<br/>same step for cars, people, drones"| C["Valdrada core<br/>traffic, signals, walkers"]
+  C -->|"render.state"| K["Valdrada renderer<br/>valdrada_omni in Isaac Sim"]
+  K -->|"picture + depth"| L
+  L --> F["film.py: voxels, labels, panels"]
+  R --> F
+```
 
 ### Storyboard
 
-Camera: `T` straight down over the 10 × 10 km, `Z` one eased move down, `C` close and still, `P` one eased move back up. A still camera does not move at all. `×` is simulation speed; panels are read while the clock runs slowly or stands. Exact seconds: `out/film/shots.json`.
+Camera: `T` straight down over the 10 × 10 km, `Z` one eased move down, `C` close and still, `F` flies along with one drone at a fixed distance, `P` one eased move back up. `×` is the speed of drones, cars and people together. Close pictures run at 1×, nothing stands still. Exact seconds: `out/film/shots.json`.
 
-| # | Beat | Film (s) | Camera | On screen | Run, simulation time (s) |
-|---|---|---:|---|---|---|
-| **0** | **Overview** | **0–26** | | | |
-| 0.1 | Title | 4 | T | "Spatial OS" | – |
-| 0.2 | Who is where | 10 | T | 8 warehouses, 100 sub-stations, 10,000 homes, one kind after another | `delivery` 0 |
-| 0.3 | Two altitude bands | 12 | T to 15° | small drones 45–105 m, big drones over the roofs 405–465 m | `delivery` 400–424 |
-| **1** | **Registration** | **26–58** | | | |
-| 1.1 | Title card | 3 | T | | – |
-| 1.2 | To one sub-station | 6 | Z | "Sub-station 44, home of one drone" | `register` 0–2 |
-| 1.3 | One drone registers | 10 | C | `register`: serial, class, home. Answer: drone id, height and wind limit, load | `register` 2 |
-| 1.4 | The fleet | 13 | P, T | stations fill as their drones register: 9,600 small and 400 big | `register` 2–51 |
-| **2** | **Asking for a path** | **58–105** | | | |
-| 2.1 | Title card | 3 | T | | – |
-| 2.2 | To the sub-station | 5 | Z | | `request` 245–255 |
-| 2.3 | Request, path, granted | 11 | C | `claim`: from, to, height, air blocks. The path as a tube. Granted | `request` 255–260 |
-| 2.4 | A second drone is refused | 15 | C | the block that is taken and by whom; next free slot +11 s; asked again, granted | `request` 261–287 |
-| 2.5 | The city | 13 | P, T | all paths; granted at once and at the next free slot | `request` 287–420 |
-| **3** | **10,000 deliveries** | **105–185** | | | |
-| 3.1 | Title card | 3 | T | | – |
-| 3.2 | A big drone leaves the warehouse | 11 | Z, C | 30 parcels, straight up through its own tube | `delivery` 151–197 |
-| 3.2b | Over the roofs | 9 | C | the whole way from warehouse to sub-station | `delivery` 215–520 |
-| 3.3 | The sub-station | 16 | C | pads, chargers, queue, stock: 0 parcels, the big drone lands, +30, small ones leave | `delivery` 542–625 |
-| 3.4 | The last mile | 13 | C | one small drone to one roof: delivered | `delivery` 691–784 |
-| 3.5 | Back up | 6 | P | | `delivery` 784–840 |
-| 3.6 | The whole run | 22 | T | 25 minutes in 19 s, both tiers counted | `delivery` 0–1,500 |
-| **4** | **High wind** | **185–252** | | | |
-| 4.1 | Title card | 3 | T | | – |
-| 4.2 | The notice | 11 | T | wind, time, area, who may not fly there; drones with a path through it turn amber | `wind` 534–540 |
-| 4.3 | One drone changes its path | 17 | Z, C | `SIG_WEATHER` to the drone; it claims a path around the wind; granted, old path given back | `wind` 540–581 |
-| 4.4 | All changed paths, the wind arrives | 14 | C | 30 paths by kind; then who flies in the area | `wind` 560–636 |
-| 4.5 | The same wind, no notice | 9 | C | drones blown out of their paths, red | `wind_blind` 596–641 |
-| 4.6 | The city | 13 | P, T | paths changed, parcels, crashes with and without the notice | `wind` 636–1,200 |
-| **5** | **End card** | **252–260** | T | four numbers, `out/film/numbers.json` names the file of each | |
+| # | Beat | s | Camera | Voxels and text | Cars and people | Models |
+|---|---|---:|---|---|---|---|
+| **0** | **Overview** | | | | | |
+| 0.1 | Title | 4 | T | "Spatial OS" | – (a car is 0.3 pixel) | |
+| 0.2 | Who is where | 9 | T | 8 warehouses, 96 sub-stations, 10,000 homes | – | |
+| 0.3 | Two altitude bands | 12 | T to 15° | 45–105 m and 405–465 m; claimed voxels of all drones | – | |
+| **1** | **Registration** | | | | | |
+| 1.1 | Title card | 3 | T | | | |
+| 1.2 | Down to one sub-station | 6 | Z | name of the station | the street beside it, from about 600 m down | whole station |
+| 1.3 | The charging bay | 6 | C, 15 m away | "16 chargers", "100 drones live here" | street behind it | chargers, rack, shelter |
+| 1.4 | One drone registers | 10 | C | `register`: serial, class, home; answer: id, height and wind limit, load | street behind it | small drone, rack |
+| 1.5 | The fleet | 13 | P, T | stations fill: 9,600 small, 400 big | until about 600 m up | |
+| **2** | **Asking for a path** | | | | | |
+| 2.1 | Title card | 3 | T | | | |
+| 2.2 | Down to the sub-station | 6 | Z | | street beside it | |
+| 2.3 | Request, path, granted | 12 | C | `claim`: from, to, height, air blocks; its voxels appear along the way, then get their colour | street under the path | pad, small drone |
+| 2.4 | A second drone is refused | 14 | C | red voxels = taken; next free slot; asked again, granted | street under the path | |
+| 2.5 | Through its own voxels | 8 | F | the drone inside its claimed voxels; boxes behind it are given back | street under the drone | small drone, rotors turning |
+| 2.6 | The city | 12 | P, T | all claims; granted at once, at the next free slot | | |
+| **3** | **10,000 deliveries** | | | | | |
+| 3.1 | Title card | 3 | T | | | |
+| 3.2 | A cargo drone leaves the warehouse | 11 | Z, C | 30 parcels; column of voxels | street at the yard | cargo drone, big pads, cartons |
+| 3.3 | Over the roofs | 9 | F | its voxels at 405 to 465 m | avenues far below | cargo drone |
+| 3.4 | It lands at the sub-station | 9 | C | pads, chargers, queue, stock | street beside it | both drones: size against cars |
+| 3.5 | Unloaded, small ones leave | 9 | C | +30 parcels | street beside it | chargers in use |
+| 3.6 | The last mile over the street | 8 | F | small drone, 1 parcel | cars and people right below | small drone with parcel |
+| 3.7 | On the roof | 8 | C | delivered | street beside the house | |
+| 3.8 | Back up | 6 | P | | | |
+| 3.9 | The whole run | 20 | T | 25 minutes; both tiers counted | – | |
+| **4** | **High wind** | | | | | |
+| 4.1 | Title card | 3 | T | | | |
+| 4.2 | The notice | 10 | T | wind, time, area, limits; paths through it turn amber | – | |
+| 4.3 | One drone changes its path | 15 | Z, C | `SIG_WEATHER`; old voxels inside the area red, the rest given back; new voxels granted | streets under the path | |
+| 4.4 | In the street while it blows | 8 | C | the drone waits on its roof or lands at another station | cars and people go on | |
+| 4.5 | All changed paths | 12 | C | paths by kind, then who still flies in the area | – (4.6 km away) | |
+| 4.6 | The same wind, no notice | 8 | C | drones out of their voxels, red | – | |
+| 4.7 | The city | 12 | P, T | paths changed, parcels, crashes with and without the notice | – | |
+| **5** | **End card** | 8 | T | four numbers, `out/film/numbers.json` names the file of each | | |
 
-Which station, drone and moment a scene shows is looked up in the run by a rule (`scenes.py`: `refusal`, `supply`, `changed_path`), so the film follows when the runs are made again.
-
-![The old look at dusk and the daylight look](reports/nyc_film_day.jpg)
-
-### Shown as it is, and what is not
-
-| | |
-|---|---|
-| Positions, routes, claims, refusals, slots, stock, chargers, wind notice | from the files of the run, at that tick |
-| Panels | arguments and answer from the event logs and the configuration of the run, in plain words |
-| Drones | enlarged; the factor is on screen. From above a drone is a dot. In chapter 1 the drone is drawn on a pad: racks are not part of the simulated world |
-| Buildings, light | our USD city in Isaac Sim (RTX), midday |
-| Small drones | straight lines at 45, 65, 85 or 105 m from a sub-station to roofs of 5 to 60 m; roofs without such a line are not served (86 % of them have one) |
-| Big drones | over the roofs, 405 to 465 m. Flying between the towers of Midtown is an open decision (WORKLOG issue 26) |
-
-### Make it
-
-```bash
-# 1. the five runs (runs/film/*, each with trace.npz and fleet.jsonl)
-for s in register request delivery wind wind_blind; do uv run python -m spatialos.fleet.sim --scenario film_$s --seed 1 --out runs/film/$s; done
-# 2. cameras of every picture: out/film/plan.npz (add --draft to `video` to look at the overlay over a flat map first)
-uv run --with moderngl==5.12.0 python -m tools.demo_video.film plan
-# 3. Isaac Sim, RTX 3090: a picture for every different camera (still cameras need one): 1,177 pictures, 2.3 GB, 25 min
-tools/isaac.sh -m tools.demo_video.kit_frames out/film/plan.npz out/film/pictures
-# 4. the film, or single frames
-uv run --with moderngl==5.12.0 python -m tools.demo_video.film video [--still 20 84]
-# 5. every counter of every second against the files
-uv run --with moderngl==5.12.0 python -m tools.demo_video.film check
-```
+Which station, drone and moment a scene shows is looked up in the run by a rule (`scenes.py`), so the film follows when the runs are made again.

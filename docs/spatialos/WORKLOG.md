@@ -135,3 +135,25 @@ Wind: 212 drones were told; 30 changed their path in the air (2 other height, 4 
 - Isaac Sim holds the whole 10 × 10 km (353 near tiles): 200 s to load, 140 s to the first picture, then 0.8 s a picture. Drones and routes are drawn over its pictures, so a changed run needs no new pictures unless a camera moves.
 - The root disk of the machine was full during the work (not by this work). Pictures and runs were kept in `/dev/shm`; the event logs of `runs/nyc` are gzipped (`gunzip runs/nyc/*/events.jsonl.gz` before `tools/nyc_report.py`).
 - `uv run pytest`: 382 passed (9 min 3 s). Film check: every counter of all five runs at every second, 398 numbers on 261 seconds of film, none different. Pull request: #3, not merged.
+
+## Film v3: the live simulation under the film (plan, 2026-12-26)
+
+Owner after v2: use the original voxel look, add models for the drone and the charging bay, the scale looks odd, and the film did not use the Valdrada simulation. All three are right: v2 was a second Isaac Sim with the city tiles only, and drew drones up to 10 times too large.
+
+| What | Before (v2) | Now (v3) |
+|---|---|---|
+| Pictures | `KitCity`, city tiles only | core (`core/serve.py`) + renderer (`renderer/valdrada_omni`), cars, signals, people |
+| Drones, stations | meshes drawn over the picture, 1 to 10 times life size | props of the core, moved in the same tick as the cars, true size, own shadows |
+| Clock | slowed or stopped while a panel is read | 1× in every close picture; `dt` of the core = `dt` of the kernel run |
+| Claims | ribbons | the voxels of the grid (20 × 20 × 10 m) with edges, colours as in the first film |
+| Stations | on any open ground, 24 % of the pads on a road | off streets and sidewalks (`station_keep_off`) |
+
+| Slice | Files |
+|---|---|
+| Props in core and renderer, all tiles resident, look | `sim/api/bridge.py`, `core/api/render.py`, `renderer/valdrada_omni/`, `tools/live_city.sh` |
+| Models | `export/props_to_usd.py` → `out/props/` |
+| Stations off the streets | `spatialos/isaac/streets.py`, `spatialos/fleet/stations.py`, `configs/film_*.yaml` |
+| Driver and overlay | `tools/demo_video/live.py`, `gl.py`, `shots.py`, `scenes.py`, `film.py` |
+
+New data, and why the existing fields do not serve (owner's rule): `configs/nyc/nyc_s10k_streets.npz`, key `street`, read by `build_layout` only. The city file has `pad_ok` (no building, no tree), `land` (no water), `occ` and `top_m` (buildings); none says where cars drive, and with traffic in the picture they drove through the landing pads. The old city file is not changed; without `fleet.station_keep_off` (default) every older run places its pads as before. Undo: remove the three `fleet` lines from `configs/film_*.yaml` and the file.
+

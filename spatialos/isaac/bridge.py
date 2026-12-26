@@ -147,47 +147,12 @@ class KitCity:
             n = 0 if loading or total else n + 1
 
     def look(self) -> None:
-        """Sky, sun and render settings (renderer/load_scene.py; the usd-core dome is ignored by Kit's renderer)."""
-        import omni.kit.commands
-        from pxr import Gf, Sdf, UsdGeom, UsdLux
+        """Sky, sun, material tints and render settings (renderer/valdrada_omni/look.py)."""
+        from renderer.valdrada_omni.look import apply_look
 
-        stage, look = self.stage, self.cfg["isaac"]["look"]
-        if stage.GetPrimAtPath("/Sky"):
-            stage.GetPrimAtPath("/Sky").SetActive(False)
-        if not stage.GetPrimAtPath("/Env"):
-            omni.kit.commands.execute("CreatePrim", prim_type="DomeLight", prim_path="/Env", attributes={})
-        dome = UsdLux.DomeLight(stage.GetPrimAtPath("/Env"))
-        dome.GetTextureFileAttr().Set(Sdf.AssetPath(str(Path(self.cfg["city"]["usd"]["stage"]).parent / look["sky"])))
-        dome.GetTextureFormatAttr().Set("latlong")
-        dome.GetIntensityAttr().Set(float(look["sky_intensity"]))
-        dome.GetColorAttr().Set(Gf.Vec3f(*look["sky_color"]))
-        sun = UsdLux.DistantLight(stage.GetPrimAtPath("/Sun"))
-        if sun:
-            sun.GetIntensityAttr().Set(float(look["sun_intensity"]))
-            sun.GetExposureAttr().Set(float(look["sun_exposure"]))
-            sun.GetAngleAttr().Set(1.2)
-            sun.GetColorAttr().Set(Gf.Vec3f(*look["sun_color"]))
-            if "sun_elevation_deg" in look:
-                az, el = math.radians(look["sun_azimuth_deg"]), math.radians(look["sun_elevation_deg"])
-                toward = (math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el))
-                ray = Gf.Vec3d(*(-self.frame.vector(toward)).tolist())        # a distant light shines along its -z
-                xf = UsdGeom.Xformable(sun)
-                xf.ClearXformOpOrder()
-                xf.AddTransformOp(opSuffix="look").Set(Gf.Matrix4d().SetRotate(Gf.Rotation(Gf.Vec3d(0, 0, -1), ray)))
-        if self.cfg["isaac"]["night"]:
-            n = float(self.cfg["isaac"]["windows"])
-            with Sdf.ChangeBlock():
-                for prim in stage.Traverse():
-                    if prim.GetName() == "Emissive":             # export/night_windows.py: one per facade material
-                        prim.GetAttribute("inputs:scale").Set(Gf.Vec4f(n, n, n, 1.0))
-        tints = look.get("tints", {})                            # material name -> scale of its colour texture
-        if tints:
-            with Sdf.ChangeBlock():
-                for prim in stage.Traverse():
-                    if prim.GetName() == "Albedo" and (tint := tints.get(prim.GetParent().GetName())):
-                        prim.GetAttribute("inputs:scale").Set(Gf.Vec4f(*tint, 1.0))
-        for key, value in look["settings"].items():
-            self.settings.set(key, value)
+        isaac = self.cfg["isaac"]
+        apply_look(self.stage, self.settings, isaac["look"], Path(self.cfg["city"]["usd"]["stage"]).parent,
+                   vector=self.frame.vector, scale=self.frame.scale, windows=float(isaac["windows"]) if isaac["night"] else None)
 
     # ---- time and pictures ---------------------------------------------------------------------------
     def frames(self, n: int) -> None:

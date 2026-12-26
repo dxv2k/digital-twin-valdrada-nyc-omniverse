@@ -37,7 +37,11 @@ def build_layout(cfg, grid: Grid, static: np.ndarray, planner, rng: np.random.Ge
     layers = static.sum(axis=2)              # buildings have no holes: the number of static layers is the height
     heights = _Heights(grid, layers, planner)
 
-    blocks = _open_blocks(pad_ok & (layers == 0), fleet["station_block"])
+    open_cells = pad_ok & (layers == 0)
+    if fleet["station_keep_off"]:            # streets and sidewalks (spatialos/isaac/streets.py)
+        with np.load(fleet["station_keep_off"]) as f:
+            open_cells &= ~f["street"]
+    blocks = _open_blocks(open_cells, fleet["station_block"])
     centres = blocks.mean(axis=1) * (grid.sx, grid.sy) + (0.5 * grid.sx, 0.5 * grid.sy)
     roof_xyz = _roofs(fleet["house"], grid, layers, top_m)
     near, far = float(fleet["house"]["min_m"]), float(fleet["house"]["max_m"])

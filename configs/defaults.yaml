@@ -108,7 +108,7 @@ city:                   # spec 3 "Static obstacles", stage 0 synthetic city
   box_max_m: 80.0
   static_occupancy: null  # path to a static_occupancy.npz to load instead of generating
   usd:                    # spatialos/isaac: where that file comes from. Positions are ENU metres of the USD stage
-    stage: /media/ubuntu_data/self-project/valdrada/out/usd_full/scene_full.usda   # not in git, docs/how-to/export-usd.md
+    stage: /mnt/es3/Nvidia_Omniverse/valdrada/valdrada/out/usd_full/scene_full.usda   # not in git, docs/how-to/export-usd.md
     origin_m: null        # the grid's south-west ground corner (x, y, z), set per scenario
     tiles: /World/Tiles   # parent of the tile prims
     tile_size_m: 512.0
@@ -211,6 +211,7 @@ fleet:                  # two-tier delivery (spatialos/fleet, DESIGN.md section 
   warehouses: {n: 8, min_sep_m: 1800.0, big: 50, bays: 14}       # big: drones based there; bays: chargers
   substations: {n: 100, min_sep_m: 500.0, small: 96, bays: 16, stock: 40}   # stock: parcels there at the start
   station_block: [5, 3]   # pads of a station: a block of neighbouring open cells
+  station_keep_off: null  # file with the cells a station must not stand on, key `street` (spatialos/isaac/streets.py)
   big_pads: 2             # pads of a sub-station kept for big drones; the rest is half departures, half arrivals
   house: {top_min_m: 5.0, top_max_m: 60.0, gap_max_m: 1.5, min_m: 120.0, max_m: 900.0}  # roofs used as landing points:
                           # height, distance below the next voxel boundary, distance to the sub-station

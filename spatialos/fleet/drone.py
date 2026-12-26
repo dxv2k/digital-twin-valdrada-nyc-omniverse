@@ -17,7 +17,7 @@ import numpy as np
 from spatialos.actors.delivery import (EXIT_ARRIVED, FLYING, GROUND, HOLDING, REQUESTED, DeliveryActor)
 from spatialos.fleet.dispatch import BIG, SMALL
 from spatialos.fleet.stations import SUBSTATION
-from spatialos.kernel.calls import REPORT_SELF
+from spatialos.kernel.calls import CLAIM_EMERGENCY, REPORT_SELF
 from spatialos.kernel.errno import EACCES, EBUSY
 from spatialos.kernel.signals import SIG_SLOT, SIG_WEATHER
 from spatialos.lib.route import next_slot
@@ -889,8 +889,8 @@ class FleetDrone(DeliveryActor):
                 return
         if closed:
             here = desk.notice_at(self.cls, self.grid.voxel_of(*target), now, depart)
-            if here is not None:             # nothing but the hold is allowed in here
-                self.next_try = here[1]
+            if here is not None:             # nothing but the hold and an emergency is allowed in here
+                self._land_in_closed_box(target, depart)
                 return
             arrive = depart + self.planner.unimpeded_time(target, desk.xyz[place])
             if desk.closed_pad(self.cls, place, arrive - self.t_buf, arrive + self.t_buf):
@@ -901,11 +901,24 @@ class FleetDrone(DeliveryActor):
         if route is not None and closed and _cut(route.volumes, closed):
             route = next(iter(self.planner.amend(route, now + 1, now, closed)), None)
         if route is None:
+            if closed and self._in_box():
+                self._land_in_closed_box(target, depart)
             return
         route = self._with_stay(route, place)
         delay = self._slot(route, now, desk.max_delay)
-        if delay is not None and not self._ask(self._from_stand(route.shifted(delay, now), now)):
+        if delay is None:
+            if closed and self._in_box():    # it closes round the drone: down before that, whoever has the space
+                self._land_in_closed_box(target, depart)
+        elif not self._ask(self._from_stand(route.shifted(delay, now), now)):
             self._asked(place, "hold", delay)
+
+    def _land_in_closed_box(self, target, depart: int) -> None:
+        """An emergency request for the straight way to where the drone was going: to hover in wind above its limit
+        until the notice ends is worse."""
+        place = self.flight.place
+        route = self.planner.plan_from(target, self.desk.xyz[place], depart, now=self.now)
+        if route is not None and not self._ask(route.held(0, self._wait_at(place)), CLAIM_EMERGENCY):
+            self._asked(place, "hold", 0)
 
     def _poll(self, t: int) -> int:
         res = super()._poll(t)

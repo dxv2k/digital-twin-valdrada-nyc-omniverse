@@ -237,8 +237,9 @@ def mesh_prim(st, path, P, F, mat, smooth=True, double_sided=False):
     return m
 
 
-def make_material(st, name, rgb_lin, rough=0.5, metal=0.0, coat=None, emissive=None, opacity=None):
-    path = f"/Drone/Looks/{name}"
+def make_material(st, name, rgb_lin, rough=0.5, metal=0.0, coat=None, emissive=None, opacity=None,
+                  looks="/Drone/Looks"):
+    path = f"{looks}/{name}"
     mat = UsdShade.Material.Define(st, path)
     sh = UsdShade.Shader.Define(st, path + "/Surface")
     sh.CreateIdAttr("UsdPreviewSurface")

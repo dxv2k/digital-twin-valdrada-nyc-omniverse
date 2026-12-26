@@ -11,4 +11,9 @@ city:
   static_occupancy: configs/nyc/nyc_s10k_high.npz
   usd: {origin_m: [-4000.0, -8000.0, 3.52]}
 scenario: {name: film_request, warmup_s: 0, measure_s: 420}
-fleet: {orders: 1500, orders_per_s: 5.0}
+fleet:
+  orders: 1500
+  orders_per_s: 5.0
+  station_keep_off: configs/nyc/nyc_s10k_streets.npz   # cars and people are there
+  substations: {n: 96, min_sep_m: 300.0, small: 100}
+  warehouses: {min_sep_m: 1500.0}

@@ -211,14 +211,14 @@ class FleetTrace:
         """Corners (K, 3) of the route in metres; none for a claim that only keeps a pad."""
         return self.points[self.claims[claim, _PA]:self.claims[claim, _PB]]
 
-    def voxels(self, claim: int, t: float) -> tuple[np.ndarray, np.ndarray]:
-        """The voxels still claimed at t: boxes (N, 6) x0, y0, z0, x1, y1, z1 in metres, and which of them are the
-        drone's at this moment."""
+    def cells(self, claim: int, t: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """The voxels still claimed at t, in the order in which the drone gets them: indices (N, 3), which of them are
+        the drone's at this moment, and the seconds at which each one becomes its."""
         v = self.volumes[self.claims[claim, _VA]:self.claims[claim, _VB]]
         tick = t / self.tick_s
         v = v[v[:, 4] > tick]
-        lo = v[:, :3] * self.voxel
-        return np.concatenate([lo, lo + self.voxel], axis=1).astype(np.float32), v[:, 3] <= tick
+        v = v[np.argsort(v[:, 3], kind="stable")]
+        return v[:, :3], v[:, 3] <= tick, v[:, 3] * self.tick_s
 
     # ---- numbers
     def counters(self, t: float) -> dict:
