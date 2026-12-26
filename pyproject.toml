@@ -12,7 +12,10 @@ dependencies = ["numpy", "pyyaml", "pytest", "matplotlib"]
 
 [dependency-groups]
 # hypothesis is used by one test only: the M1 exclusivity property test.
-dev = ["hypothesis"]
+dev = [
+    "hypothesis",
+    "usd-core>=26.8",
+]
 
 [tool.uv]
 package = false

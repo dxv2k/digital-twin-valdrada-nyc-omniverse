@@ -36,10 +36,17 @@ def generate_city(cfg, grid: Grid, rng: np.random.Generator) -> np.ndarray:
 
 def place_pads(cfg, grid: Grid, static: np.ndarray, rng: np.random.Generator) -> np.ndarray:
     """(P, 3) pad positions: voxel centres (z = 0) of free ground voxels, pairwise at least
-    `scenario.pad_min_sep_m` apart. Raises ValueError when `scenario.n_pads` do not fit."""
+    `scenario.pad_min_sep_m` apart. Raises ValueError when `scenario.n_pads` do not fit. A city file made from USD
+    also says which ground cells are open land (`pad_ok`, spatialos/isaac/voxelize_usd.py); the others are not used."""
     n_pads = int(cfg["scenario"]["n_pads"])
     min_sep = float(cfg["scenario"]["pad_min_sep_m"])
-    free = np.argwhere(~static[:, :, grid.ground_layer])
+    open_ground = ~static[:, :, grid.ground_layer]
+    path = cfg["city"]["static_occupancy"]
+    if path:
+        with np.load(path) as f:
+            if "pad_ok" in f:
+                open_ground &= f["pad_ok"]
+    free = np.argwhere(open_ground)
     free = free[rng.permutation(len(free))]
     xy = (free + 0.5) * np.array([grid.sx, grid.sy])
 

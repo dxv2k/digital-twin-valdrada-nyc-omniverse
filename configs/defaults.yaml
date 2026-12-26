@@ -105,6 +105,17 @@ city:                   # spec 3 "Static obstacles", stage 0 synthetic city
   box_min_m: 20.0       # building footprint side, min and max
   box_max_m: 80.0
   static_occupancy: null  # path to a static_occupancy.npz to load instead of generating
+  usd:                    # spatialos/isaac: where that file comes from. Positions are ENU metres of the USD stage
+    stage: /media/ubuntu_data/self-project/valdrada/out/usd_full/scene_full.usda   # not in git, docs/how-to/export-usd.md
+    origin_m: null        # the grid's south-west ground corner (x, y, z), set per scenario
+    tiles: /World/Tiles   # parent of the tile prims
+    tile_size_m: 512.0
+    tile_margin_m: 128.0  # tiles this far outside the grid are read too: buildings cross tile borders
+    buildings: [/Buildings/, /RoofClutter/]   # meshes and instancers whose path contains one of these are solid
+    terrain: [/Ground/Terrain]
+    water_below_m: -1.0   # terrain lower than this, relative to origin_m z, is water
+    trees: [/Trees/]
+    pad_tree_clear_m: 8.0 # no pad with a tree closer than this to its centre (the claimed tube's radius, lib.r_buf_m)
 
 faults:                 # spec 9.3; rates are 0 by default and set per scenario / per fault run
   lost_link:
