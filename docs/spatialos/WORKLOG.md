@@ -57,4 +57,5 @@ Process note: for about 7 minutes during the sweeps 7 run processes were alive i
 - Probes at `s1k` and `s10k`: real time reached without optimisation. Controller fixed: a drone behind its plan follows the path (issue 13).
 - M4 at scenario level; lost-drone and hold fixes.
 - Review of the whole diff against the spec by a separate agent: 1 blocker (frozen claims did not keep their voxels past their planned end), 3 major, 10 minor. Fixed or listed above; D, E and all fault runs redone after the fixes.
-- Final sweep, report, appendix, PR.
+- Final sweep, report, appendix. `uv run pytest`: 304 passed (8 min 50 s). Same seed re-run on the final code: `s1k` A, C and D give identical `metrics`.
+- PR into `develop` (not merged): https://github.com/dxv2k/digital-twin-valdrada-nyc-omniverse/pull/2
