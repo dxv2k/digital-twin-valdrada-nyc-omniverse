@@ -193,7 +193,7 @@ def overview(film: Film) -> list[Shot]:
     busy = 400.0
 
     def card(film: Film, f: Frame) -> None:
-        f.hud.title_card("LIVE FROM THE KERNEL", "Spatial OS", "10,000 delivery drones share the air over New York",
+        f.hud.title_card("A KERNEL FOR CITY AIR", "Spatial OS", "10,000 delivery drones share the air over New York",
                          alpha=f.fade(0.0, 0.5) * ease(f.left / 0.4))
 
     def actors(film: Film, f: Frame) -> None:
@@ -228,7 +228,7 @@ def overview(film: Film) -> list[Shot]:
         for c, x in ((BIG, 2100.0), (SMALL, 2500.0)):
             z = layers[CLASS[c]]
             xy, _ = f.view.project(np.array([[x, 4300.0, sum(z) / len(z)]]))
-            f.hud.label(tuple(xy[0]), [f"{CLASS[c]} drones", f"{z[0]:.0f} to {z[-1]:.0f} m"], HUE[c], a,
+            f.hud.label(tuple(xy[0]), [f"{CLASS[c]} drones", f"{'over the roofs' if c == BIG else 'last mile'}, {z[0]:.0f} to {z[-1]:.0f} m"], HUE[c], a,
                         dy=-70 if c == BIG else 150)
         f.hud.legend(W - 32, H - 32, [("disc", BLUE, "small drone"), ("disc", ORANGE, "big drone")], alpha=a)
 
@@ -430,16 +430,16 @@ def asking(film: Film) -> list[Shot]:
 
     def refuse_text(film: Film, f: Frame) -> None:
         offer = k["refused"]["offer"]
-        first = 1.0 - f.fade(7.6, 0.4)
+        first = 1.0 - f.fade(7.2, 0.4)
         if first > 0:
             panel(f, k["drone"], k["request"], ("REFUSED", REFUSED),
                   [("taken by", str(tr.serials[k["other"]])), ("next free slot", f"+{offer} s")],
                   min(f.s / 3.0, 1.0) * 5.0 / 8.0 + ease((f.s - 3.6) / 1.6) * 3.0 / 8.0, first)
-        if f.s > 7.6:
+        if f.s > 7.65:
             g = k["granted"]
             panel(f, k["drone"], k["again"], ("GRANTED", GREEN),
                   [("leaves", clock(g["t_depart"])), ("lands", clock(g["t_arrive"]))],
-                  min((f.s - 7.6) / 1.0, 1.0) * 5.0 / 8.0 + ease((f.s - 9.0) / 1.0) * 3.0 / 8.0, f.fade(7.6, 0.4))
+                  min((f.s - 7.6) / 1.0, 1.0) * 5.0 / 8.0 + ease((f.s - 9.0) / 1.0) * 3.0 / 8.0, f.fade(7.65, 0.3))
         f.hud.state_strip(32, H - 104, state_of(tr, k["drone"], k["request"], f.t))
         if f.t < rg:
             xy, _ = f.view.project(box.reshape(2, 3).mean(axis=0)[None])
@@ -537,11 +537,11 @@ def deliveries(film: Film) -> list[Shot]:
     warehouse = int(tr.pads[int(k["request"]["from"].rsplit("/", 1)[1]), 0])
     route = tr.route_points(k["big_row"])
     yard = tr.pads[pads_of(tr, warehouse), 2:5]
-    at_ware = look_from(film, np.concatenate([yard, route[0] + np.array([[0, 0, z] for z in (30.0, 60.0, 90.0)])]), 420.0, 30.0, -110.0)
+    at_ware = look_from(film, np.concatenate([yard, route[0] + np.array([[0, 0, z] for z in (30.0, 60.0, 90.0)])]), 340.0, 24.0, -110.0, 0.02)
     wide = look_from(film, along(route, 40), 1.35 * max(float(np.linalg.norm(np.ptp(route[:, :2], axis=0))), 1500.0), 28.0, -110.0)
     station, name = k["station"], station_name(tr, k["station"])
     block = tr.pads[pads_of(tr, station), 2:5]
-    at_sub = look_from(film, np.concatenate([block, block + (0, 0, 40)]), 330.0, 36.0, -100.0)
+    at_sub = look_from(film, np.concatenate([block, block + (0, 0, 30)]), 235.0, 34.0, -100.0)
     home = look_from(film, along(tr.route_points(k["small_row"]), 12), 300.0, 42.0, -100.0, fit=True)
     t_small, t_home = k["small_leg"]["t_depart"] * tr.tick_s, k["delivered"]["t"] * tr.tick_s
     end = float(tr.t[-1])
@@ -580,14 +580,14 @@ def deliveries(film: Film) -> list[Shot]:
         paint_pads(f, station)
         near = [r for r in tr.claims_at(f.t).tolist() if len(tr.route_points(r)) > 1
                 and np.hypot(*(tr.route_points(r)[0, :2] - block.mean(axis=0)[:2])) < 120.0 and tr.claim_times(r)[1] > f.t - 25.0]
-        for r in near:
-            paint_route(f, r, TIER[int(tr.cls[tr.claim_drone(r)])], 0.35, 3.0)
+        if near:
+            paint_lines(f, near, 2.5, 0.75)
         paint_traffic(f)
 
     def hub_text(film: Film, f: Frame) -> None:
         s = tr.station_state(station, f.t)
         f.hud.station_card(32, 120, name, s["pads"], s["taken"], s["bays"], s["queue"], s["stock"], alpha=f.fade(0.2))
-        f.shown |= {key: s[key] for key in ("taken", "bays", "queue", "stock")}
+        f.shown |= {f"station{station}.{key}": s[key] for key in ("taken", "queue", "stock")}
         at = drone_px(f, big)
         if at:
             f.hud.label(at, ["big drone", f"+{parcels} parcels" if f.t >= ts else f"{parcels} parcels"], ORANGE)
@@ -616,27 +616,27 @@ def deliveries(film: Film) -> list[Shot]:
     def city(film: Film, f: Frame) -> None:
         queue = np.array([tr.station_state(s, f.t)["queue"] for s in range(len(tr.stations))])
         fill = np.where((queue > 0)[:, None], A, np.where((tr.stations[:, 0] == 0)[:, None], O, 1.0))
-        paint_stations(f, f.fade(1.6, 1.0), fill=fill.astype(np.float32))
+        paint_stations(f, 1.0 if f.shot.to is None else f.fade(1.6, 1.0), fill=fill.astype(np.float32))
         paint_traffic(f)
 
     def city_text(film: Film, f: Frame) -> None:
-        a = f.fade(3.4, 0.6)
+        a = f.fade(0.2, 0.5)
         tier_counts(f, [("in the air", "airborne"), ("delivered", "delivered"), ("charging", "charging"), ("wait to charge", "queued"),
-                        ("later slot", "granted_offered")],
+                        ("got a later slot", "granted_offered")],
                     [("in the air", "airborne"), ("parcels brought", "stocked"), ("charging", "charging"), ("wait to charge", "queued"),
-                     ("later slot", "granted_offered")], alpha=a)
+                     ("got a later slot", "granted_offered")], alpha=a)
         f.hud.legend(W - 32, H - 32, [("disc", BLUE, "small drone"), ("disc", ORANGE, "big drone"),
                                       ("ring", INK, "sub-station"), ("disc", WARN, "station, drones wait for a charger")], alpha=a)
 
     return [
         title(3, run),
         Shot(3, "3.2 a big drone loads and leaves", 11.0, run, TOP, [(0.0, leave - 24.0), (5.0, leave - 6.0), (11.0, leave + 22.0)], load, load_text,
-             to=at_ware, move=(0.8, 4.8)),
-        Shot(3, "3.2b over the roofs", 9.0, run, wide, [(0.0, leave + 40.0), (9.0, touch - 40.0)], ride, ride_text),
-        Shot(3, "3.3 the sub-station", 16.0, run, at_sub, [(0.0, touch - 22.0), (6.0, touch), (16.0, max(ts + 20.0, touch + 60.0))], hub, hub_text),
+             to=at_ware, move=(0.8, 4.8), size=0.42),
+        Shot(3, "3.2b over the roofs", 9.0, run, wide, [(0.0, leave + 40.0), (9.0, touch - 40.0)], ride, ride_text, size=0.7),
+        Shot(3, "3.3 the sub-station", 16.0, run, at_sub, [(0.0, touch - 18.0), (6.0, touch), (11.0, ts), (16.0, ts + 25.0)], hub, hub_text, size=0.6),
         Shot(3, "3.4 the last mile", 13.0, run, home, [(0.0, t_small - 3.0), (11.0, t_home), (13.0, t_home + 2.0)], last_mile, last_text),
-        Shot(3, "3.5 the city", 24.0, run, home, [(0.0, t_home + 2.0), (4.0, t_home + 42.0), (22.0, end), (24.0, end)], city, city_text,
-             to=TOP, move=(0.0, 4.6)),
+        Shot(3, "3.5 back up", 5.6, run, home, [(0.0, t_home + 2.0), (5.6, t_home + 58.0)], city, nothing, to=TOP, move=(0.0, 4.6)),
+        Shot(3, "3.6 the whole run", 22.0, run, TOP, [(0.0, 0.0), (19.0, end), (22.0, end)], city, city_text),
     ]
 
 
@@ -660,6 +660,27 @@ def off_track(folder: Path) -> dict[int, list[tuple[float, float]]]:
     return out
 
 
+def changed_path(film: Film, run: str, box: np.ndarray) -> tuple[dict, Pose]:
+    """The change that is easiest to see: around the wind if there is one, else at another height; a path that ends
+    where it was going, seen from near."""
+    tr = film.trace(run)
+    best = None
+    for e in tr.events:
+        if e["kind"] != "amended" or not e["old"]:
+            continue
+        old, new = tr.route_points(tr.claim_row(e["old"])), tr.route_points(tr.claim_row(e["new"]))
+        if len(old) < 2 or len(new) < 2:
+            continue
+        length = float(np.linalg.norm(np.diff(new, axis=0), axis=1).sum())
+        score = {"around": 0.0, "layer": 2.0, "divert": 4.0, "back": 6.0}[e["way"]] + length / 4000.0 \
+            + (e["t"] - config(tr.folder).fleet.weather.notice_s) / 10.0
+        if best is None or score < best[0]:
+            best = score, e, np.concatenate([along(old, 12), along(new, 12)])
+    if best is None:
+        raise SystemExit(f"{run}: no path was changed")
+    return best[1], look_from(film, best[2], 900.0, 38.0, -100.0, fit=True)
+
+
 def wind(film: Film) -> list[Shot]:
     run, blind = "wind", "wind_blind"
     tr, tb, folder = film.trace(run), film.trace(blind), film.runs / run
@@ -679,6 +700,11 @@ def wind(film: Film) -> list[Shot]:
     limits = {c: config(folder).fleet.classes[c].max_wind_mps for c in CLASS}
     closed = [c for c in CLASS if limits[c] < w.wind_mps]
     end = float(tr.t[-1])
+    hero, near = changed_path(film, run, box)
+    h, h_old, h_new = hero["drone"], tr.claim_row(hero["old"]), tr.claim_row(hero["new"])
+    h_hue, h_rgb = HUE[int(tr.cls[h])], TIER[int(tr.cls[h])]
+    asked = next(e for e in tr.story(h, t0 - 1.0) if e["kind"] == "request" and e["claim"] == hero["new"])
+    h_ok = tr.claim_times(h_new)[0]
     say = {"layer": "other height", "around": "around the wind", "divert": "to another sub-station", "back": "back"}
 
     def marks(f: Frame) -> dict:
@@ -690,7 +716,7 @@ def wind(film: Film) -> list[Shot]:
     def told_paint(film: Film, f: Frame) -> None:
         paint_stations(f, 0.6)
         if f.t >= t0:
-            area(f, min((f.t - t0) / 4.0, 1.0))
+            area(f, f.fade(3.0, 0.8))
         paint_traffic(f, marks(f))
 
     def card(f: Frame, alpha: float = 1.0) -> None:
@@ -705,14 +731,52 @@ def wind(film: Film) -> list[Shot]:
             card(f, f.fade(3.0, 0.4))
             f.hud.legend(W - 32, H - 32, [("fill", VIOLET, "wind area"), ("disc", WARN, "path goes through it")], f.fade(3.4, 0.4))
 
+    def one(film: Film, f: Frame) -> None:
+        area(f, 1.0 - 0.45 * f.fade(3.0, 1.5))
+        a = f.fade(3.6, 0.8)
+        changed = f.t >= h_ok
+        paint_lines(f, [h_old], 5.0, (0.7 if changed else 0.95) * a, PALE if changed else A)
+        if changed:
+            paint_route(f, h_new, h_rgb, 0.95, radius_m=tube_radius(f))
+        elif f.s > 9.0:
+            paint_route(f, h_new, PALE, 0.9, 5.0, f.fade(9.0, 1.6))
+        paint_traffic(f, marks(f) | ({h: h_rgb} if changed else {}))
+
+    def one_text(film: Film, f: Frame) -> None:
+        card(f, 1.0 - f.fade(4.3, 0.4))
+        first = f.fade(4.8, 0.4, 7.9)
+        if first > 0:
+            f.hud.call_panel(32, 120, f"Spatial OS → drone {tr.serials[h]}", "SIG_WEATHER",
+                             [("wind", f"{w.wind_mps:.0f} m/s"), ("your limit", f"{limits[CLASS[int(tr.cls[h])]]:.0f} m/s"),
+                              ("closed", f"{clock(t1)} to {clock(t2)}"), ("your path", "goes through it")],
+                             progress=(f.s - 4.8) / 1.6, alpha=first, color=VIOLET)
+        if f.s > 8.4:
+            p = tr.route_points(h_new)
+            f.hud.call_panel(32, 120, f"drone {tr.serials[h]} → Spatial OS", "claim(new path)",
+                             [("way", say[hero["way"]]), ("height", f"{max(q[2] for q in p):.0f} m"),
+                              ("air blocks", number(asked["n"])), ("lands", clock(tr.claim_times(h_new)[2]))],
+                             status=("GRANTED", GREEN), reply=[("old path", "given back")],
+                             progress=min((f.s - 8.6) / 1.2, 1.0) * 4.0 / 6.0 + ease((f.s - 11.2) / 0.8) * 2.0 / 6.0, alpha=f.fade(8.4, 0.4), color=h_hue)
+        at = drone_px(f, h)
+        if at:
+            f.hud.label(at, [str(tr.serials[h]), "new path" if f.t >= h_ok else "path goes through the wind"],
+                        h_hue if f.t >= h_ok else WARN, f.fade(3.6, 0.5))
+        f.hud.legend(W - 32, H - 32, [("fill", VIOLET, "wind area"), ("line", WARN, "path through the wind"), ("line", h_hue, "new path")], f.fade(3.8, 0.4))
+
     def new_paths(film: Film, f: Frame) -> None:
         area(f, 1.0)
-        a = f.fade(4.4, 0.8)
+        a = f.fade(0.2, 0.6)
+        old, new = [], []
         for e in amended:
             t = e["t"] * tr.tick_s
             if t <= f.t < tr.claim_times(tr.claim_row(e["new"]))[2]:
-                paint_route(f, tr.claim_row(e["old"]), PALE, 0.55 * a, 2.0)
-                paint_route(f, tr.claim_row(e["new"]), TIER[int(tr.cls[e["drone"]])], 0.95 * a, 4.0)
+                if e["old"]:                              # 0: the old claim was already over
+                    old.append(tr.claim_row(e["old"]))
+                new.append(tr.claim_row(e["new"]))
+        if old:
+            paint_lines(f, old, 2.0, 0.6 * a, PALE)
+        if new:
+            paint_lines(f, new, 4.0, 0.95 * a)
         paint_traffic(f, marks(f))
 
     def counted(f: Frame) -> dict:
@@ -722,7 +786,7 @@ def wind(film: Film) -> list[Shot]:
     def new_text(film: Film, f: Frame) -> None:
         n = counted(f)
         f.shown |= {f"amended.{key}": v for key, v in n.items()}
-        a = f.fade(4.6, 0.5)
+        a = f.fade(0.3, 0.5)
         f.hud.numbers(32, 120, [("paths changed", sum(n.values()), INK), *(
             (say[way], n[way], VIOLET) for way in ("around", "layer", "divert", "back") if way in used)], a)
         shown = 0
@@ -755,8 +819,14 @@ def wind(film: Film) -> list[Shot]:
         bad = off_now(folder, f.t)
         f.shown |= {"in_area_flying": up, "in_area_standing": down, "off_path": bad}
         f.hud.numbers(32, 120, [("fly in the wind area", up, VIOLET), ("wait on a roof or pad there", down, INK),
-                                ("off their path, whole city", bad, GREEN if bad == 0 else REFUSED)], f.fade(0.2))
+                                ("off their path, whole city", bad, GREEN if bad == 0 else REFUSED)])
         f.hud.legend(W - 32, H - 32, [("fill", VIOLET, f"wind {w.wind_mps:.0f} m/s, since {clock(t1)}")])
+
+    def arrive(film: Film, f: Frame) -> None:
+        (new_paths if f.t < t1 else calm)(film, f)
+
+    def arrive_text(film: Film, f: Frame) -> None:
+        (new_text if f.t < t1 else calm_text)(film, f)
 
     def off_now(where: Path, t: float) -> int:
         return sum(any(a <= t < b for a, b in spans) for spans in off_track(where).values())
@@ -785,16 +855,23 @@ def wind(film: Film) -> list[Shot]:
         a = f.fade(3.2, 0.6)
         n = tr.counters(f.t)
         changed = sum(counted(f).values())
-        close = {name: film.trace(name).metrics["metrics"]["intrusions"] for name in (run, blind)}
-        f.shown |= {"paths_changed": changed, "delivered": n["small"]["delivered"], "intrusions": close[run], "intrusions_blind": close[blind]}
-        f.hud.numbers(32, 560, [("paths changed", changed, VIOLET), ("parcels delivered", n["small"]["delivered"], BLUE),
-                                ("times two drones came too close", close[run], GREEN), ("the same without a notice", close[blind], REFUSED)], a)
+        with_, without = (film.trace(name).metrics["metrics"] for name in (run, blind))
+        f.shown |= {"paths_changed": changed, "delivered": n["small"]["delivered"], "intrusions": with_["intrusions"],
+                    "intrusions_blind": without["intrusions"], "collisions": with_["collisions"], "collisions_blind": without["collisions"]}
+        f.hud.numbers(32, 500, [("paths changed", changed, VIOLET), ("parcels delivered", n["small"]["delivered"], BLUE),
+                                ("crashes in the whole run", with_["collisions"], GREEN),
+                                ("crashes without the notice", without["collisions"], REFUSED),
+                                ("pairs too close", with_["intrusions"], GREEN),
+                                ("pairs too close without it", without["intrusions"], REFUSED)], a)
 
     return [
         title(4, run),
-        Shot(4, "4.2 the notice", 11.0, run, TOP, [(0.0, t0 - 3.0), (3.0, t0), (11.0, t0 + 6.0)], told_paint, told_text),
-        Shot(4, "4.3 new paths", 17.0, run, TOP, [(0.0, t0 + 6.0), (5.0, t0 + 12.0), (17.0, t1 - 4.0)], new_paths, new_text, to=pose, move=(0.2, 4.8)),
-        Shot(4, "4.4 the wind is there", 8.0, run, pose, [(0.0, t1 - 4.0), (8.0, t1 + 36.0)], calm, calm_text),
+        Shot(4, "4.2 the notice", 11.0, run, TOP, [(0.0, t0 - 6.0), (3.0, t0), (11.0, t0 + 0.5)], told_paint, told_text),
+        Shot(4, "4.3 one drone changes its path", 17.0, run, TOP,
+             [(0.0, t0 + 0.5), (11.0, h_ok - 0.02), (11.2, h_ok), (17.0, h_ok + 40.0)], one, one_text,
+             to=near, move=(0.2, 4.6), size=0.8),
+        Shot(4, "4.4 all changed paths, the wind arrives", 14.0, run, pose, [(0.0, t0 + 20.0), (7.0, t1 - 2.0), (14.0, t1 + 36.0)],
+             arrive, arrive_text),
         Shot(4, "4.5 the same wind without a notice", 9.0, blind, pose, [(0.0, t1 - 4.0), (9.0, t1 + 41.0)], lost, lost_text),
         Shot(4, "4.6 the city", 13.0, run, pose, [(0.0, t1 + 36.0), (4.0, t1 + 76.0), (12.0, end), (13.0, end)], city, city_text, to=TOP, move=(0.0, 4.6)),
     ]
@@ -833,7 +910,7 @@ def key_numbers(runs: Path) -> list[dict]:
         {"value": delivery["fleet"]["parcels_delivered"], "label": f"parcels delivered\nin {minutes:.0f} minutes",
          "source": "runs/film/delivery/metrics.json: fleet.parcels_delivered; config.yaml: scenario.measure_s"},
         {"value": changed, "label": "paths changed in the air\nfor high wind", "source": "runs/film/wind/metrics.json: fleet.weather.amended (sum)"},
-        {"value": close, "label": f"times two drones came too close\nin {hours:,.0f} flight hours",
+        {"value": close, "label": f"pairs of drones too close\nin {hours:,.0f} flight hours",
          "source": "runs/film/delivery and runs/film/wind, metrics.json: metrics.intrusions, metrics.flight_hours (sums)"},
     ]
 

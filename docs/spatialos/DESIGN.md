@@ -90,7 +90,7 @@ k.decision_times: list[float]    # wall seconds per decided claim request
 | 18 | `usage()` | `{"calls", "claims_accepted", "claims_rejected", "voxel_seconds", "signals"}` |
 
 Track tuple: `(track_id, actor_id, x, y, z, vx, vy, vz, last_tick)`; `actor_id` 0 = unknown track.
-Name records: pad `{"kind": "pad", "id", "position": (x, y, z), "column": (ix, iy)}`; zone `{"kind": "nofly"|"corridor", "id", "box"}`; sensor `{"kind": "sensor", "id", "position", "range"}`.
+Name records: pad `{"kind": "pad", "id", "position": (x, y, z)}`; zone `{"kind": "nofly"|"corridor", "id", "box"}`; sensor `{"kind": "sensor", "id", "position", "range"}`.
 
 ### 4.2 Decisions the spec leaves open (K-rules)
 
@@ -350,8 +350,8 @@ All of it is memory of one run; no stored data changes.
 
 | # | Call | Result |
 |---|---|---|
-| 19 | `register(record)` with `serial` (str), `class` (a key of `KernelParams.classes`), `home` (station name) | receipt: `{"id", "serial", "class", "home", "ceiling_m", "max_wind_mps", "payload"}`. `-EINVAL` malformed or unknown class, `-ENOENT` unknown station, `-EEXIST` serial in use by a live actor or caller already registered. Sets the caller's geofence to the world below `ceiling_m` (cut with the one it has). |
-| 20 | `dock(station_name)` | `0` a bay is yours; `n > 0` place in the queue (1 = next). `-ENOENT`, `-EPERM` not registered, `-EEXIST` already docked or queued |
+| 19 | `register(record)`, a plain `dict` with the plain strings `serial` (1 to 64 characters), `class` (a key of `KernelParams.classes`), `home` (station name) | receipt: `{"id", "serial", "class", "home", "ceiling_m", "max_wind_mps", "payload"}`. `-EINVAL` malformed, unknown class or the caller holds claims, `-ENOENT` unknown station, `-EEXIST` serial in use by a live actor or caller already registered. Sets the caller's geofence to the world below `ceiling_m` (cut with the one it has). |
+| 20 | `dock(station_name)` | `0` a bay is yours; `n > 0` place in the queue (1 = next). `-ENOENT`, `-EPERM` not registered or not last observed on the ground at one of the station's own pads (K18), `-EEXIST` already docked or queued |
 | 21 | `undock()` | `0`; `-EBADF` neither docked nor queued. The first of the queue gets the bay and `SIG_SLOT` |
 
 | Signal | Raised |
@@ -359,15 +359,17 @@ All of it is memory of one run; no stored data changes.
 | `SIG_WEATHER` = 9 | a notice closes space in one of the actor's accepted claims while it is claimed. Raised once per notice |
 | `SIG_SLOT` = 10 | the bay the actor queued for is its own now |
 
-`errno`: `EACCES` 13, `EEXIST` 17. Driver interface: `add_station(station_id, position, bays, pads=()) -> 0 | -errno` (name `/city/stations/<id>`, record `{"kind": "station", "id", "position", "bays", "pads"}`; `query` adds `"taken"` and `"queued"`), `add_weather(box, t0, t1, wind) -> notice id > 0 | -errno` (voxel box, ticks, m/s).
+`errno`: `EACCES` 13, `EEXIST` 17. Driver interface: `add_station(station_id, position, bays, pads=()) -> 0 | -errno` (name `/city/stations/<id>`, record `{"kind": "station", "id", "position", "bays", "pads"}`; `pads`: ids of pads added before, else `-ENOENT`; `query` adds `"taken"` and `"queued"`), `add_weather(box, t0, t1, wind) -> notice id > 0 | -errno` (voxel box, ticks, m/s).
 
 | # | Rule |
 |---|---|
-| K17 | **Weather.** From the notice on, a request with a volume in the box during `[t0, t1)` by an actor whose class has `max_wind_mps < wind` (or that is not registered) gets `-EACCES`, from `claim`'s decision and from `check`. `EMERGENCY` requests are exempt. Accepted claims are left alone until `t0` so that their owners can replace them; at `t0` the kernel takes the part still inside the box from every claim that is not protected (K4) and raises `SIG_REVOKE`, cause `weather`. Kernel and hold claims are never touched. At `t1` the notice ends and its name goes. |
-| K18 | **Pads with a height.** "On the ground at a pad" = observed in the voxel layer of the pad's own position. `COMMITTED` only above it. Claim by name: the column from that layer up. |
-| K19 | **Bays** are given back when the actor ends, is lost or undocks. FIFO. |
+| K17 | **Weather.** From the notice on, a request with a volume in the box during `[t0, t1)` by an actor whose class has `max_wind_mps < wind` (or that is not registered) gets `-EACCES`, from `claim`'s decision and from `check`. `EMERGENCY` requests are exempt. Accepted claims are left alone until `t0` so that their owners can replace them; at `t0` the kernel takes the part still inside the box from every claim of such an actor that is not protected (K4) and raises `SIG_REVOKE`, cause `weather`. If the voxel an airborne owner is in was in that part, the claim gets it back for `[now, now + conform_grace + 1)` before requests are decided. A claim that is protected at `t0` because its owner is `COMMITTED` or because it is `NONCONFORMING`/`CONTINGENT` is remembered and tried again every tick until `t1`; its `SIG_REVOKE` comes then. Kernel, hold and `EMERGENCY` claims are never touched. At `t1` the notice ends and its name goes. |
+| K18 | **Pads with a height.** "On the ground at a pad" = observed in the voxel layer of the pad's own position and, for a pad above layer 0, at most `kernel.on_pad_max_m` from the pad's height. In the column from that layer up but not on the ground, `COMMITTED` as in K11. Claim by name: the column from that layer up. A column has one pad: `add_pad` on a second one is `-EINVAL`. |
+| K19 | **Bays** are given back when the actor ends, is lost or undocks. FIFO. An actor can take one only from the ground at a pad of that station (call 20). |
 
-Events: `register` (actor; `serial, class, home`), `dock` (actor; `station, result`), `undock` (actor; `station, next`), `weather` (`id, phase` ∈ `notice, start, end`, `box, t0, t1, wind, actors`: ids sent `SIG_WEATHER` or, at `start`, `SIG_REVOKE`).
+Events: `register` (actor; `serial, class, home`), `dock` (actor; `station, result`), `undock` (actor; `station, next`), `weather` (`id, phase` ∈ `notice, start, end`, `box, t0, t1, wind, actors`: ids sent `SIG_WEATHER` or, at `start`, `SIG_REVOKE`; a claim cut later than `t0` shows in its `signal` event only).
+
+Open: `class` and `serial` are what the actor says; there is no check against a register of owners.
 
 ### 10.4 Route (`spatialos.lib.route`)
 

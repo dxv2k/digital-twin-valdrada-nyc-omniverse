@@ -177,7 +177,7 @@ class View:
 
 
 class Film:
-    """The seven scenes. A film of another scenario (nyc.py) changes the names, the windows and the cameras."""
+    """The seven scenes."""
     scenario = "s_small"
     headline, tagline = "Spatial OS kernel PoC", "drones share city airspace through claims"
     title_light = 0.30                           # brightness of the picture behind the title
@@ -487,11 +487,11 @@ class Film:
         return h.array()
 
 
-def encoder(path: Path) -> subprocess.Popen:
+def encoder(path: Path, crf: int = 18) -> subprocess.Popen:
     return subprocess.Popen(
         ["ffmpeg", "-y", "-loglevel", "error", "-threads", "2", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
          "-r", str(FPS), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264",
-         "-threads", "2", "-preset", "medium", "-crf", "18", "-colorspace", "bt709", "-color_primaries", "bt709",
+         "-threads", "2", "-preset", "medium", "-crf", str(crf), "-colorspace", "bt709", "-color_primaries", "bt709",
          "-color_trc", "bt709", "-movflags", "+faststart", str(path)], stdin=subprocess.PIPE)
 
 

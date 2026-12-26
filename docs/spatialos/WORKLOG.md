@@ -40,6 +40,12 @@ Each entry: spec section, what conflicts or is missing, the options, and the opt
 | 30 | §9.4 warm-up | With the high layers a trip takes 345 s (`nyc_small_high`), 436 s (`nyc_s1k_high`) or 632 s (`nyc_s10k_high`) on average, of which 290 s are the two columns. The warm-up is 600 s, and by Little's law fewer flights are needed for the same number in the air. | — | Spec values kept. Flight counts of the high variant are therefore not comparable with the others, rates per flight-hour are. |
 | 31 | §M5 acceptance | "Same metrics, within noise, as stage 0": motion still comes from `StubWorld` (spec), so the result is equal bit for bit by construction once lockstep and random streams are right. | — | Checked as equality of `metrics` and of `events.jsonl`, 3 seeds. It proves the lockstep, not the physics; physics is M6. |
 | 32 | §M5 radar | The RTX radar of Isaac Sim 4.5 is a car radar model. With its floors for weak echoes removed it returns drones up to 320 m away, but one tower sees a third as many as the stub radar of that tower, and four towers take 9 s per tick and return 22 objects with no drone in the air. The kernel makes a keep-out around every unknown object, so ghosts would stop traffic. | (a) RTX radar on all towers; (b) stub with line of sight; (c) stub. | (c) for all results, (b) and one tower of (a) measured beside it (`reports/nyc.md`, Radar). |
+| 33 | film v2, issue 28 | Landing on roofs. | (a) ground only; (b) a landing height per pad. | (b) for the film's scenarios: a pad's own z is its landing layer (DESIGN K18, L10, W8, E6). Only roofs whose top is at most 1.5 m under a voxel boundary are used, so that the drone stands on the boundary and not in a static voxel. Pads at z = 0 behave as before, byte for byte. |
+| 34 | film v2 | A drone says its own class and serial at `register`. Nobody checks them, so a small drone can call itself big and get the higher wind limit. | (a) trust; (b) a list of owners and serials given by the authority. | (a). (b) needs a decision about who keeps that list. |
+| 35 | film v2 | The wind limit of a class is a number in the configuration (small 10 m/s, big 15 m/s). Measured in the simulation: the controller of the small drone starts to leave its 8 m tube at 6 to 8 m/s of steady wind. | (a) keep 10; (b) lower the limit; (c) wider tubes in wind. | (a): no notice between 6 and 10 m/s is sent in the film. A real limit must come from the drone. |
+| 36 | film v2 | A notice 60 s ahead is shorter than a big drone's climb (81 s to 405 m). | (a) longer warning; (b) the drone finds a way out. | (b): up and out over the area, or back down if there is time. One small drone was in its last 5 m to the ground when the wind began; the kernel took its claim at that moment (K17) and it landed 10 s later without one, with nobody near. |
+| 37 | film v2 | About 1,500 of the 10,000 drones are in the air at the same time, not 10,000. The air over the sub-stations is the limit: 54 % of the requests are refused at first and get a later slot (78 s later on average). | – | Said as "10,000 drones registered" in the film, with the number in the air beside it. |
+| 38 | film v2 | "Open ground" for pads means land without a building or a tree near the centre (as in the runs before). Streets count as open, so some sub-stations lie partly on a road. | (a) as is; (b) leave the road surface out in the voxeliser. | (a). (b) moves every pad of every NYC run. |
 
 ## Results (final sweep, 2026-12-26)
 
@@ -105,3 +111,27 @@ Owner: daytime; scenario by scenario; each chapter starts from the top. Contract
 | Film: day look, cameras, overlay | `tools/demo_video/` |
 
 Measured before building (city `nyc_s10k_high`): 111 blocks of 4 x 3 open cells fit 500 m apart; 86 % of the roofs of 5 to 60 m have a free straight line at 45 to 105 m from one of the three nearest. So small drones can use the spec's layers on the last mile, although 64 % of random 10 km trips cannot (issue 26 stays open for those).
+
+### Results (seed 1, `runs/film/*/metrics.json`, not in git)
+
+| | register | request | delivery | wind | wind_blind |
+|---|---:|---:|---:|---:|---:|
+| Simulated (s) | 90 | 420 | 1,500 | 1,200 | 1,200 |
+| Drones registered, small + big | 9,600 + 400 | 9,600 + 400 | 9,600 + 400 | 9,600 + 400 | 9,600 + 400 |
+| Parcels delivered | – | 1,464 of 1,500 | 9,814 of 10,000 | 8,438 | 8,597 |
+| Most in the air, small + big | 0 | 569 + 0 | 1,275 + 258 | 1,275 + 258 | 1,275 + 258 |
+| Flight hours | 0 | 44 | 407 | 356 | 389 |
+| Flights granted at once / at an offered slot / after waiting | – | 1,287 / 1,713 / 0 | 3,911 / 15,851 / 817 | 3,858 / 15,144 / 1,130 | 4,031 / 16,632 / 923 |
+| Pairs closer than 10 m and 5 m in height | 0 | 0 | 0 | 0 | 30 |
+| Collisions: pairs + buildings | 0 | 0 | 0 | 0 | 3 + 151 |
+| Out of their claim (events) | 0 | 0 | 0 | 0 | 3,884 |
+
+Wind: 212 drones were told; 30 changed their path in the air (2 other height, 4 around, 16 to another sub-station, 8 back), 137 waited (12 in the air, 14 on a roof, 111 at a station).
+
+- 2026-12-26: contracts and state machines in DESIGN section 10, then kernel, route, world, fleet and overlay in parallel by subagents. One review of the diff: 3 high, 6 medium, 6 low; all fixed except issue 34. The two that mattered: the kernel took a drone 10 m above a roof for landed, and a drone that gave back its way home also gave back the roof it was flying to.
+- The first full delivery run had 30 intrusions and 146 collisions: the drone program released a claim by a descriptor that the kernel had given to a newer claim. Fixed; 0 since.
+- `check` returns the stored interval in the way (until when it is taken) instead of the requested row; the next free slot is found with 5 times fewer calls. Decisions and event logs of the old scenarios are unchanged.
+- The wind area was moved twice so that flights in the air had to change their path; the first two places showed almost only drones that waited.
+- Isaac Sim holds the whole 10 × 10 km (353 near tiles): 200 s to load, 140 s to the first picture, then 0.8 s a picture. Drones and routes are drawn over its pictures, so a changed run needs no new pictures unless a camera moves.
+- The root disk of the machine was full during the work (not by this work). Pictures and runs were kept in `/dev/shm`; the event logs of `runs/nyc` are gzipped (`gunzip runs/nyc/*/events.jsonl.gz` before `tools/nyc_report.py`).
+- `uv run pytest`: 382 passed (9 min 3 s). Film check: every counter of all five runs at every second, 398 numbers on 261 seconds of film, none different. Pull request: #3, not merged.

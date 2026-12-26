@@ -1,5 +1,5 @@
-"""2D overlay on a rendered frame: text, counter cards, callouts (Pillow). `Hud` is the night design of render.py and
-nyc.py, `DayHud` the daylight one of the two-tier film."""
+"""2D overlay on a rendered frame: text, counter cards, callouts (Pillow). `Hud` is the night design of render.py,
+`DayHud` the daylight one of film.py."""
 from __future__ import annotations
 
 from functools import lru_cache
@@ -233,11 +233,11 @@ class DayHud(Hud):
     def clock(self, right, y, t, speed, alpha=1.0) -> tuple:
         """Simulation time (seconds since the start, shown as h:mm:ss) and playback speed, right aligned."""
         s = int(t)
-        c = Card(318, 60, 14)
+        c = Card(346, 60, 14)
         c.text(22, 30, "time", 22, 500, GREY, "lm")
         c.text(82, 30, f"{s // 3600}:{s // 60 % 60:02d}:{s % 60:02d}", 30, 700, INK, "lm")
         c.line(226, 14, 226, 46)
-        c.text(296, 30, speed, 28, 700, BLUE, "rm")
+        c.text(324, 30, speed, 28, 700, BLUE, "rm")
         return self._put(c, right - c.w, y, alpha)
 
     def call_panel(self, x, y, title: str, call: str, rows, status=None, reply=(), progress=1.0, alpha=1.0,

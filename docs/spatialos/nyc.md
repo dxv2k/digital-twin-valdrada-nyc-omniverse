@@ -10,7 +10,7 @@ flowchart LR
   U -->|"tiles as payloads"| I
   R --> T["reports/nyc.md"]
   I --> T
-  R -->|trace| F["tools/demo_video/nyc.py"]
+  R -->|trace| F["tools/demo_video/film.py"]
   U --> F
 ```
 

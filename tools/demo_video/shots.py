@@ -117,7 +117,7 @@ def paint_traffic(f: Frame, highlight: dict | None = None, dim: float = 1.0) -> 
     far = f.pose.dist
     if far > FAR_M:
         near = min((14000.0 / far) ** 0.35, 2.0)
-        radius = np.where(cls == BIG, 5.2, 3.3) * near * np.where(marked, 1.35, 1.0)
+        radius = np.where(cls == BIG, 5.6, 3.9) * near * np.where(marked, 1.35, 1.0)
         for few, outline in ((False, None), (True, "white")):      # an outline would drown the thousands of small ones
             i = (marked | (cls == BIG)) == few
             if i.any():
@@ -144,12 +144,13 @@ def paint_route(f: Frame, claim: int, color, alpha=1.0, width_px=5.0, grow: floa
         f.view.tube([p], np.asarray(color)[None], radius_m=radius_m, alpha=alpha)
 
 
-def paint_lines(f: Frame, claims: list[int], width_px: float, alpha: float) -> None:
-    """Many routes as thin lines in the colours of the tiers."""
+def paint_lines(f: Frame, claims: list[int], width_px: float, alpha: float, color=None) -> None:
+    """Many routes as thin lines, in the colours of the tiers if no colour is given."""
     routes = [f.tr.route_points(c) for c in claims]
     segments = np.concatenate([np.stack([p[:-1], p[1:]], axis=1) for p in routes])
     colors = np.empty((len(segments), 4), np.float32)
-    colors[:, :3] = np.repeat(TIER[[int(f.tr.cls[f.tr.claim_drone(c)]) for c in claims]], [len(p) - 1 for p in routes], axis=0)
+    colors[:, :3] = color if color is not None else np.repeat(
+        TIER[[int(f.tr.cls[f.tr.claim_drone(c)]) for c in claims]], [len(p) - 1 for p in routes], axis=0)
     colors[:, 3] = alpha
     f.view.lines(segments, colors, width_px)
 
