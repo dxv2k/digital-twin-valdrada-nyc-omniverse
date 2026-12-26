@@ -101,7 +101,8 @@ def main(argv=None) -> int:
         city.close()
         return 0
 
-    city.attach()                                     # every tick renders the camera's picture
+    if cfg["isaac"]["radar"] != "rtx":                # beside a camera's render product the RTX radars return nothing
+        city.attach()                                 # every tick renders the camera's picture
     voxels = None
     for seed in args.seed:
         out = args.out if len(args.seed) == 1 else args.out.with_name(f"{args.out.name}_{seed}")
@@ -114,7 +115,7 @@ def main(argv=None) -> int:
             sim.step_tick()
             now = sim.kernel.now
             if now % 300 == 0 or now in (1, 10, 50):
-                log(f"seed {seed}: tick {now}, {time.perf_counter() - t0:.0f} s")
+                log(f"seed {seed}: tick {now}, {time.perf_counter() - t0:.0f} s", *sim.world.radar_log[-1:])
             if args.pictures and args.pictures[0] <= now <= args.pictures[1]:
                 from PIL import Image
 

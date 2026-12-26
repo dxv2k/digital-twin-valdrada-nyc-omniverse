@@ -4,8 +4,8 @@ Runs only inside Isaac Sim's Python (4.5, Kit 106.5; docs/spatialos/nyc.md). Kit
 functions, so the module can be read anywhere. Positions here are the simulation's: ENU metres from the grid's corner;
 `Frame` turns them into stage coordinates.
 
-Lockstep. Kit runs only when `KitCity.frames(n)` or `capture()` is called: the timeline never plays, and the app loop is
-stepped by the caller. Nothing moves between two calls.
+Lockstep. Kit runs only when `KitCity.frames(n)` or `capture()` is called, and its clock advances FRAME_S per frame
+whatever the wall clock does. Nothing moves between two calls.
 """
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ import numpy as np
 
 DRONES = "/Spatialos/Drones"
 CAMERA = "/Spatialos/Camera"
+FRAME_S = 1.0 / 60.0          # time Kit advances per frame
 
 
 def log(*args) -> None:
@@ -63,6 +64,12 @@ class KitCity:
         import omni.usd
 
         self.settings = carb.settings.get_settings()
+        # Kit's clock: a fixed step per frame. By default it follows the wall clock, which is no lockstep.
+        import omni.kit.loop._loop as kit_loop
+
+        loop = kit_loop.acquire_loop_interface()
+        loop.set_manual_step_size(FRAME_S)
+        loop.set_manual_mode(True)
         from omni.kit.viewport.utility import get_active_viewport
 
         viewport = get_active_viewport()

@@ -128,14 +128,14 @@ isaac:                  # M5: spatialos/isaac, Isaac Sim as the city
   radar: stub           # stub | stub_los (with a line-of-sight test) | rtx (RTX radars on the first towers)
   los_step_m: 5.0       # distance between the points tested along a line of sight
   rtx_radar:
-    towers: 1           # towers that carry RTX radars, by tower id. Slow: about 1 s a tick per tower on an RTX 3090
+    towers: 1           # towers that carry RTX radars, by tower id. One: 0.3 s a tick on an RTX 3090; four: 9 s and ghosts
     sectors: 4          # radars per tower, side by side around the horizon
-    frames: 3           # rendered frames per kernel tick: the radar needs motion between frames
+    frames: 8           # rendered frames per kernel tick: motion between frames, and the radar answers a few late
     cluster_m: 5.0      # returns are clustered on this grid
     clutter_m: 3.0      # returns this close to a static voxel are the building's
     bounces: 1
     profile:            # over the first scan of the shipped profile "Example" (omni.sensors.nv.radar 2.6.1)
-      RaysPerDeg: 4.0         # 8 see a drone at 420 m as well, at 3 times the cost
+      RaysPerDeg: 4.0         # 8 also see a drone at 420 m, at 3 times the cost
       ElevMode: FULL_EL
       MaxRangeM: 500
       MaxAzAngDeg: 45

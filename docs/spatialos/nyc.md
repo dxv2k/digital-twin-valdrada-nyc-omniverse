@@ -65,7 +65,8 @@ tools/isaac.sh -m spatialos.isaac.run_isaac --scenario nyc_s1k_high --out runs/m
 | Fastest supported way to move many instances | `PointInstancer` arrays through USD, default scene delegate. The fast Fabric delegate does not draw instancer instances (`docs/reports/s3_report.md`) |
 | Kit's own viewport | Must be switched off: it renders the city a second time and made a frame take 1.8 s |
 | Start-up time | Kit writes compiled shaders into its package folder inside the container, so every start compiled them again (12 to 17 min). `tools/isaac.sh` keeps them in the volume `spatialos-kit-cache`: 25 s without tiles, about 1 min with 25 tiles |
-| RTX radar | `IsaacSensorCreateRtxRadar` with `RtxSensorCpuIsaacComputeRTXRadarPointCloud`; motion BVH must be set at start (`/renderer/raytracingMotion/enabled`). It measures Doppler from the motion between two frames, so the drones are moved along their velocity over a few frames per tick |
+| RTX radar | `IsaacSensorCreateRtxRadar` with `RtxSensorCpuIsaacComputeRTXRadarPointCloud`; motion BVH must be set at start (`/renderer/raytracingMotion/enabled`). It measures Doppler from the motion between two frames, so the drones are moved along their velocity over 8 frames per tick. The answer comes some frames late: with 3 frames per tick the kernel got no detection at all |
+| Kit's clock | Follows the wall clock by default. `bridge.py` sets a fixed step of 1/60 s per frame |
 | Its profiles | JSON files inside the extension `omni.sensors.nv.common`, read from nowhere else: `rtx_radar.py` writes its own beside them at start. The shipped ones drop echoes as weak as a drone's (`RcsTuningCoefficients`, `CfarMinVal`) |
 
 ### Which radar is used
@@ -74,6 +75,6 @@ tools/isaac.sh -m spatialos.isaac.run_isaac --scenario nyc_s1k_high --out runs/m
 |---|---|
 | `stub` (default) | Every result in `reports/nyc.md` unless it says otherwise. The acceptance test needs it |
 | `stub_los` | The spec's fallback: the stub radar with a line-of-sight test against the voxels of the city. As fast as `stub` |
-| `rtx` | Works, sees drones to 420 m, and is slower than real time with more than one tower; it also reports objects that are not there. For tests of single towers |
+| `rtx` | An experiment, not a sensor to rely on. One tower sees a third as many drones as its stub radar; four towers take 9 s per tick and report 22 objects with no drone in the air. Runs without the camera's picture: beside a camera the RTX radars return nothing |
 
 `tools/rtx_radar_probe.py` repeats the test of the profiles. Numbers: `reports/nyc.md`, Radar.

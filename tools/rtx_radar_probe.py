@@ -57,9 +57,7 @@ def main() -> int:
         counts = [len(p) for p in raw]
         points = np.concatenate(raw) if raw else np.empty((0, 3))
         near = [int((np.linalg.norm(points - p, axis=1) < 15.0).sum()) for p in pos] if len(points) else [0] * n
-        error = [round(float(np.median(np.linalg.norm(points[np.linalg.norm(points - p, axis=1) < 40.0] - p, axis=1))), 1)
-                 if len(points) and (np.linalg.norm(points - p, axis=1) < 40.0).any() else None for p in pos]
-        log(json.dumps({"profile": name, "median_error_m_within_40_m": error, "returns_per_frame": round(float(np.mean(counts or [0])), 1), "after_clutter": len(found),
+        log(json.dumps({"profile": name, "returns_per_frame": round(float(np.mean(counts or [0])), 1), "after_clutter": len(found),
                         "returns_within_15_m_of_drone": dict(zip(DISTANCE.astype(int).tolist(), near))}))
         radars.close()
     city.close()

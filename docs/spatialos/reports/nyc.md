@@ -184,8 +184,39 @@ Requests refused by the kernel (`-EBUSY`) in the measured window, by the first c
 
 | Drones | Frames per second | Frame, median (ms) | Frame, 95 % (ms) | Write of all positions (ms) | Pictures read back per second |
 |---:|---:|---:|---:|---:|---:|
-| 0 | 15.7 | 63.8 | 68.3 | 0.6 | 3.0 |
-| 1,000 | 14.5 | 69.0 | 77.0 | 1.7 | 2.9 |
-| 5,000 | 14.0 | 70.9 | 80.1 | 2.2 | 2.8 |
-| 10,000 | 13.7 | 73.1 | 82.0 | 3.2 | 2.8 |
+| 0 | 15.6 | 64.1 | 68.5 | 0.7 | 3.0 |
+| 1,000 | 14.6 | 68.7 | 76.8 | 1.3 | 2.9 |
+| 5,000 | 14.1 | 70.7 | 78.8 | 2.2 | 2.9 |
+| 10,000 | 13.8 | 72.6 | 81.2 | 3.2 | 2.8 |
 
+![nyc_s1k_high in Isaac Sim, tick 700: drones and the 5,000 claimed voxels nearest to the camera](nyc_isaac_s1k.jpg)
+
+*`nyc_s1k_high`, condition E, tick 700, drawn by Isaac Sim during the run: drones (7.5 times their size) and the 5,000 claimed voxels nearest to the camera, bright where valid now.*
+
+## Radar
+
+The runs above use the stub radar, as the acceptance test asks. The other two were tried on `nyc_small_high`, condition E.
+
+| Radar | Result |
+|---|---|
+| Stub with a line-of-sight test (`isaac.radar=stub_los`), 3 whole runs | 64 % of the detections stay, the others have a building in the way. Metrics equal to those without the test: without faults the actors' own reports are enough |
+| RTX radar (`isaac.radar=rtx`), 4 radars on one tower, 300 ticks | Sees 16 % of the airborne drones, the stub radar of the same tower 50 %. 0.0 detections a tick belong to no drone (stub: 1.2). 0.3 s of computing per tick |
+| RTX radar, 16 radars on four towers, stopped after 10 ticks | 22 detections a tick with 0 drones in the air: ghosts. 9 s of computing per tick |
+
+One RTX radar over Central Park, eight drones 30 to 420 m away and up to 220 m higher, 30 frames. Seen = a return within 15 m of the drone.
+
+| Profile, in the order of the test | Drones seen (of 8) | Farthest (m) |
+|---|---:|---:|
+| shipped | 0 | – |
+| 500 m, 90 x 120 degrees, 4 rays per degree | 0 | – |
+| the same, no floor | 7 | 320 |
+| the same, no floor, 8 rays per degree | 0 | – |
+| the same, no floor, 8 rays, 3 degree cells | 8 | 420 |
+
+The shipped profile is a car radar and drops echoes as weak as a 2 m drone's. In the test before this one the profile with 8 rays and 5 degree cells saw all 8 drones; here it returned nothing. The cause is not known.
+
+## Demo video
+
+![Side by side, video time 59 s](nyc_video_side.jpg)
+
+`out/nyc-demo/spatialos-nyc.mp4` (not in git), 98 s, 1920 × 1080, 30 fps: [`../demo-video.md`](../demo-video.md). The airborne and given-up counters were compared with `timeline.csv` and `events.jsonl` at all 610 whole-second readings: no difference.

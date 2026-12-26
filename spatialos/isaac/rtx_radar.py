@@ -6,7 +6,9 @@ side by side. What they return is a point cloud of everything that reflects: the
 that lies at the known map (a static voxel or the ground) is dropped, the rest is clustered on a grid (spec: 5 m).
 
 The radar sees motion between two rendered frames, and the simulation moves the drones in steps of 0.1 s: `sweep`
-renders a few frames that carry the drones along their velocity up to the present position.
+renders a few frames that carry the drones along their velocity up to the present position. Its answer comes some frames
+later, so only the last frame with returns is used and a sweep must be longer than that delay. The timeline keeps playing
+between sweeps (a pause empties the radar); time still passes only when the caller steps Isaac Sim.
 """
 from __future__ import annotations
 
@@ -15,6 +17,8 @@ import math
 from pathlib import Path
 
 import numpy as np
+
+from spatialos.isaac.bridge import FRAME_S
 
 PROFILE = "Spatialos"
 ANNOTATOR = "RtxSensorCpuIsaacComputeRTXRadarPointCloud"
@@ -98,19 +102,13 @@ class RtxRadars:
                 self.units.append((tower_id, np.asarray(at, float), axes, cloud))
                 self._prims.append((sensor.GetPath(), product))
         self.timeline = omni.timeline.get_timeline_interface()
-        self.timeline.play()                              # seconds Kit advances per frame, as the radar sees it
-        city.frames(2)
-        t0 = self.timeline.get_current_time()
-        city.frames(1)
-        self.dt = float(self.timeline.get_current_time() - t0)
-        self.timeline.pause()
+        self.timeline.play()
 
     def sweep(self, show) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """show(seconds before now) places the drones. Detections as World.radar_detections."""
         clouds = [[] for _ in self.units]
-        self.timeline.play()
         for i in range(self.frames):
-            show((self.frames - 1 - i) * self.dt)
+            show((self.frames - 1 - i) * FRAME_S)
             self.city.app.update()
             for k, (_, at, axes, cloud) in enumerate(self.units):
                 data = cloud.get_data()
@@ -119,7 +117,6 @@ class RtxRadars:
                     self.on_returns(p @ axes + at)
                 if len(p):
                     clouds[k].append(np.column_stack([p, np.asarray(data["info"]["radialVelocity"], float).reshape(-1)[:len(p)]]))
-        self.timeline.pause()
         out = []
         for tower_id in self.ids:
             rows = [np.column_stack([c[:, :3] @ axes + at, c[:, 3]])
@@ -134,6 +131,8 @@ class RtxRadars:
         return tuple(np.concatenate(c) for c in zip(*out))
 
     def close(self) -> None:
+        """For probes with one radar: Isaac Sim 4.5 crashes when the annotators of several are detached."""
+        self.timeline.stop()
         for (_, _, _, cloud), (path, product) in zip(self.units, self._prims):
             cloud.detach()
             product.destroy()
