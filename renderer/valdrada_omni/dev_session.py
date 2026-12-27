@@ -1183,8 +1183,6 @@ class DevSession:
         """Hand every drawn actor back to the pools, as the old core's removes would; the next core's adds start from nothing."""
         released = {}
         pool, walkers = parts.pool, parts.walkers
-        from pxr import Usd
-
         if pool is not None:
             ids = list(getattr(pool, "_by_actor", ()))
             for rid in ids:
@@ -1210,14 +1208,17 @@ class DevSession:
             sync = getattr(writer, "sync", None)
             if sync is not None:
                 sync()
-        stage = parts.capturer.stage
-        with Usd.EditContext(stage, stage.GetSessionLayer()):
-            if parts.props is not None:
-                released["props"] = parts.props.active_count
-                parts.props.clear()
-            if parts.parked is not None:
-                released["parked"] = parts.parked.count
-                parts.parked.clear()
+        if parts.props is not None or parts.parked is not None:
+            from pxr import Usd
+
+            stage = parts.capturer.stage
+            with Usd.EditContext(stage, stage.GetSessionLayer()):
+                if parts.props is not None:
+                    released["props"] = parts.props.active_count
+                    parts.props.clear()
+                if parts.parked is not None:
+                    released["parked"] = parts.parked.count
+                    parts.parked.clear()
         return released
 
     @staticmethod

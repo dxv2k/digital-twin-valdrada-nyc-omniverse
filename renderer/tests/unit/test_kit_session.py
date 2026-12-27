@@ -496,7 +496,7 @@ def build_host(args, simulation_app, stage, cs, aa_op):
     cap = capture_mod.Capturer(log=_log)
     cap.attach_stage(stage)
     parts = SimpleNamespace(args=args, stage=stage, cs=cs, aa_op=aa_op, applier=None, night=None, pool=None, writer=None,
-                            walkers=None, capturer=cap, host=None, client=None)
+                            walkers=None, props=None, parked=None, capturer=cap, host=None, client=None)
     parts.host, parts.client = connect_core(args, parts)
     return parts
 
