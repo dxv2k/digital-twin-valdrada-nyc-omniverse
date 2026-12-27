@@ -91,7 +91,7 @@ def look_from(film: Film, points: np.ndarray, dist: float, elevation: float, pre
     middle = points.mean(axis=0)
     u = np.linspace(0.02, 1.0, 160)[:, None, None]
     best = None
-    for turn in range(0, 360, 10):
+    for turn in (*range(0, 61, 10), *range(300, 360, 10)):     # the camera comes from above: no spin on the way down
         a = np.radians(prefer + turn)
         left = np.array([np.sin(a), -np.cos(a), 0.0])
         for d in dist * 1.08 ** np.arange(20 if fit else 1):
@@ -296,8 +296,8 @@ def registration(film: Film) -> list[Shot]:
     events = [e for e in tr.events if e["kind"] == "registered"]
     mine = [e for e in events if e["class"] == "small" and int(tr.drones[e["drone"], 1]) == station]
     chargers = np.mean(place.bays, axis=0)
-    along = 90.0 * (1 - place.long)                         # square to the row of chargers
-    at_chargers = facing_street(film, chargers + (0, 0, 0.9), 14.0, 15.0, sides=[along + d for d in (-35, 35, 145, 215)])
+    along = place.long == 0                                 # the row of chargers goes east; seen from the south, as from above
+    at_chargers = facing_street(film, chargers + (0, 0, 0.9), 14.0, 15.0, sides=(-125, -55) if along else (-145, -35))
     # the drone in the rack that is nearest to the camera of the scene before
     slots = np.array(place.slots)
     upper = slots[:, 2] > slots[:, 2].mean()
@@ -506,11 +506,7 @@ def asking(film: Film) -> list[Shot]:
         f.shown |= {"offer": offer}
 
     def inside(film: Film, f: Frame) -> None:
-        paint_claim(f, a_row, alpha=0.9, edge_px=2.6)
-        for row in flying_claims(f):
-            p = tr.route_points(row)
-            if row != a_row and np.hypot(*(p[:, :2] - np.array(f.pose.target)[:2]).T).min() < 700.0:
-                paint_claim(f, row, alpha=0.6)
+        paint_claim(f, a_row, edge_px=6.0)                  # only its own: the others are in the way of the eye here
         paint_drones(f)
 
     def inside_text(film: Film, f: Frame) -> None:
@@ -575,7 +571,7 @@ def supply(film: Film, run: str) -> dict:
         empty = tr.station_state(st, t - 5.0)["stock"] == 0
         for x in delivered:
             home, dt = int(tr.drones[x["drone"], 1]), x["t"] * tr.tick_s - t
-            if home != st or not 45.0 < dt < 200.0 or not film.actors(run).tables[x["house"]]:
+            if home != st or not 45.0 < dt < 200.0 or film.actors(run).legs[x["house"]] < 4:
                 continue
             out = [g for g in legs.get((x["drone"], st), ()) if t + 4.0 < g["t_depart"] * tr.tick_s < x["t"] * tr.tick_s]
             if not out:
@@ -770,7 +766,7 @@ def waits_on_roof(film: Film, run: str, t: float) -> tuple[dict, np.ndarray]:
             continue
         p = pos[i[0]]
         home = int(np.argmin(np.hypot(*(tr.houses[:, :2] - p[:2]).T)))
-        if not film.actors(run).tables[home]:
+        if film.actors(run).legs[home] < 3:
             continue
         ring = p[:2] + 45.0 * np.column_stack([np.cos(a := np.linspace(0, 2 * np.pi, 24)), np.sin(a)])
         score = street_share(film, ring) - p[2] / 60.0

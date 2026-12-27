@@ -96,3 +96,28 @@ Camera: `T` straight down over the 10 × 10 km, `Z` one eased move down, `C` clo
 | **5** | **End card** | 8 | T | four numbers, `out/film/numbers.json` names the file of each | | |
 
 Which station, drone and moment a scene shows is looked up in the run by a rule (`scenes.py`), so the film follows when the runs are made again.
+
+### Make it again
+
+```bash
+uv run --with usd-core --with numpy python export/props_to_usd.py                 # models: out/props/
+for r in register request delivery wind wind_blind; do uv run python -m spatialos.fleet.sim --scenario film_$r --seed 1 --out runs/film/$r; done
+uv run --with usd-core --with moderngl==5.12.0 python -m tools.demo_video.roofs   # which homes have a roof under the table
+tools/live_city.sh start --lat 40.7831 --lon -73.9712                             # core + Isaac Sim, 9 minutes
+uv run --with moderngl==5.12.0 --with-editable PythonAPI python -m tools.demo_video.live
+tools/live_city.sh stop
+uv run --with moderngl==5.12.0 python -m tools.demo_video.film video
+uv run --with moderngl==5.12.0 python -m tools.demo_video.film check
+```
+
+| Model (made in code, `export/props_to_usd.py`, no foreign asset) | Size, width × height × length |
+|---|---|
+| drone_small | 0.95 × 0.41 × 0.89 m |
+| drone_cargo | 2.80 × 1.28 × 2.80 m |
+| pad_small | 6.00 × 0.15 × 6.00 m |
+| pad_big | 12.00 × 0.15 × 12.00 m |
+| charger_small | 13.00 × 2.80 × 5.00 m |
+| charger_big | 26.60 × 2.80 × 3.60 m |
+| rack_small | 26.00 × 2.20 × 2.40 m |
+| shelter | 6.00 × 3.00 × 3.00 m |
+| pad_roof | 2.60 × 3.22 × 2.60 m |

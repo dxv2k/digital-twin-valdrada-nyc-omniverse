@@ -45,7 +45,7 @@ Each entry: spec section, what conflicts or is missing, the options, and the opt
 | 35 | film v2 | The wind limit of a class is a number in the configuration (small 10 m/s, big 15 m/s). Measured in the simulation: the controller of the small drone starts to leave its 8 m tube at 6 to 8 m/s of steady wind. | (a) keep 10; (b) lower the limit; (c) wider tubes in wind. | (a): no notice between 6 and 10 m/s is sent in the film. A real limit must come from the drone. |
 | 36 | film v2 | A notice 60 s ahead is shorter than a big drone's climb (81 s to 405 m). | (a) longer warning; (b) the drone finds a way out. | (b): up and out over the area, or back down if there is time. One small drone was in its last 5 m to the ground when the wind began; the kernel took its claim at that moment (K17) and it landed 10 s later without one, with nobody near. |
 | 37 | film v2 | About 1,500 of the 10,000 drones are in the air at the same time, not 10,000. The air over the sub-stations is the limit: 54 % of the requests are refused at first and get a later slot (78 s later on average). | – | Said as "10,000 drones registered" in the film, with the number in the air beside it. |
-| 38 | film v2 | "Open ground" for pads means land without a building or a tree near the centre (as in the runs before). Streets count as open, so some sub-stations lie partly on a road. | (a) as is; (b) leave the road surface out in the voxeliser. | (a). (b) moves every pad of every NYC run. |
+| 38 | film v2, solved in v3 | "Open ground" for pads means land without a building or a tree near the centre (as in the runs before). Streets count as open, so some sub-stations lie partly on a road. | (a) as is; (b) leave the road surface out in the voxeliser. | (a). (b) moves every pad of every NYC run. |
 
 ## Results (final sweep, 2026-12-26)
 
@@ -157,3 +157,37 @@ Owner after v2: use the original voxel look, add models for the drone and the ch
 
 New data, and why the existing fields do not serve (owner's rule): `configs/nyc/nyc_s10k_streets.npz`, key `street`, read by `build_layout` only. The city file has `pad_ok` (no building, no tree), `land` (no water), `occ` and `top_m` (buildings); none says where cars drive, and with traffic in the picture they drove through the landing pads. The old city file is not changed; without `fleet.station_keep_off` (default) every older run places its pads as before. Undo: remove the three `fleet` lines from `configs/film_*.yaml` and the file.
 
+### Results v3 (seed 1, `runs/film/*/metrics.json`, not in git)
+
+| | register | request | delivery | wind | wind_blind |
+|---|---:|---:|---:|---:|---:|
+| Parcels delivered | – | 1,463 of 1,500 | 9,251 of 10,000 | 7,569 | 7,761 |
+| Most in the air, small + big | 0 | 595 + 0 | 1,195 + 242 | 1,195 + 242 | 1,195 + 242 |
+| Flight hours | 0 | 45 | 415 | 344 | 373 |
+| Flights granted at once / at an offered slot / after waiting | – | 1,226 / 1,774 / 0 | 3,867 / 15,287 / 1,404 | 3,567 / 13,888 / 1,674 | 3,672 / 15,464 / 1,408 |
+| Pairs closer than 10 m and 5 m in height | 0 | 0 | 0 | 0 | 23 |
+| Collisions: pairs + buildings | 0 | 0 | 0 | 0 | 3 + 159 |
+| Out of their claim (events) | 0 | 0 | 0 | 36, by 3 drones | 3,322 |
+
+Fewer parcels than in v2 (9,814): the stations moved off the streets, so some are farther from the homes.
+
+What had to change in core and renderer, and what it fixed:
+
+| Problem | Change |
+|---|---|
+| The core had no actor whose pose a client owns | `World.set_props`, `props` in `render.state`, `renderer/valdrada_omni/props.py` |
+| `World.tick` could not take the step of another clock | `World.tick(dt=...)` |
+| Tiles are loaded round one camera; the film sees 10 × 10 km | `--stream-box`: 353 near and 84 far tiles stay loaded; `--no-labels` |
+| 7,600 parked cars as separate prims: 520 million triangles | `parked.py`: 99 models in 32 instancers |
+| First picture never came (over 180 s) | new prims go to Fabric at once, not at the first picture |
+| No daylight look like the film's | `--look`, `look.py`, shared with `KitCity` |
+| Parts referenced as USD instances are not drawn below a prop | `props_to_usd.py` writes plain references |
+
+- 0.7 to 1.2 s a picture (1080p, colour and depth), 8 to 9 minutes to start, 23 of 24 GB of the RTX 3090 used.
+- With the stations at new places, the notice left 3 drones that hit buildings: they hovered above a roof when the box closed, and every request was refused. They now ask with emergency priority to land on that roof (`_land_in_closed_box`); never on a station pad, because an emergency claim takes the pad from a drone that stands on it.
+- A home of the kernel is the middle of a 20 m cell with a roof in it; the roof itself is under the landing table at 31 % of them (three of four legs). The film draws tables, and shows landings close up, only there (`roofs.py`). The runs are not changed.
+- People: the 240 nearest are drawn. Moving cars live within about 950 m of the place that is filmed, people within 330 m; pictures from higher than about 1 km show no street life because a car is smaller than a pixel.
+- Review of the whole change (Opus): 3 high, 2 medium, 5 low; all fixed.
+- `uv run pytest`: 382 tests; 5 of `test_fleet.py` failed in the full run because the small test city read the street file, fixed and passed. Film check: 397 numbers on 289 seconds of film, none different.
+- Size check in one picture (`3.7/0250`, from its depth): small drone 1.14 m across the rotors, car 2.0 m wide, person 1.7 m tall.
+- Everything of the project is on the ES.3 drive since 2026-12-26; pictures are in `out/film/pictures` (not in git).

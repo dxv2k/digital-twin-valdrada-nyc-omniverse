@@ -3,8 +3,9 @@
     uv run --with usd-core python -m tools.demo_video.roofs          # writes out/film/roofs.npy
 
 A home of the kernel is the middle of a 20 m cell whose highest point is a roof; the roof itself need not reach the
-middle. The film draws a landing table, and shows a delivery close up, only where it does. One value per home: the height
-of the roof under the four legs of the table (grid metres, the lowest of them), NaN where a leg would stand in the air.
+middle. The film draws a landing table only where the roof is under three of its four legs, and shows a delivery close up
+only where it is under all four. The file has one row per home: x, y and the height of the roof under each leg (grid
+metres, NaN: nothing there).
 """
 from __future__ import annotations
 
@@ -54,16 +55,14 @@ def roof_heights(houses: np.ndarray, usd) -> np.ndarray:
                         height[h, k] = max(height[h, k], float(z[inside].max()))
         tile.Unload()
     height[~np.isfinite(height)] = np.nan
-    low = height.min(axis=1)                               # NaN when one leg has nothing under it
-    return np.where(height.max(axis=1) - low < 0.5, low, np.nan)
+    return height
 
 
-def tables(houses: np.ndarray, path: Path) -> np.ndarray:
-    """(homes,) bool: the landing table of the home stands on a roof (the table is 1.6 m high)."""
-    z = np.load(path)
-    roof = {(x, y): h for x, y, h in z.tolist()}
-    under = houses[:, 2] - np.array([roof[(float(x), float(y))] for x, y in houses[:, :2]])
-    return np.abs(under - 1.6) < 0.6
+def legs_on_roof(houses: np.ndarray, path: Path) -> np.ndarray:
+    """(homes,) int: how many of the four legs of the home's landing table stand on its roof (they are 3.2 m long)."""
+    roof = {(x, y): h for x, y, *h in np.load(path).tolist()}
+    under = houses[:, 2:3] - np.array([roof[(float(x), float(y))] for x, y in houses[:, :2]])
+    return ((under > 0.6) & (under < 3.2)).sum(axis=1)
 
 
 def main() -> int:
@@ -72,9 +71,9 @@ def main() -> int:
     from tools.demo_video.film_check import RUNS as names
 
     homes = np.unique(np.concatenate([FleetTrace(RUNS / n).houses[:, :3] for n in names]).astype(float), axis=0)
-    z = roof_heights(homes, load_config(RUNS / "delivery" / "config.yaml")["city"]["usd"])
-    np.save(OUT / "roofs.npy", np.column_stack([homes[:, :2], z]))
-    print(f"{np.isfinite(z).mean():.0%} of {len(z)} homes have a roof under all four legs of a table")
+    legs = roof_heights(homes, load_config(RUNS / "delivery" / "config.yaml")["city"]["usd"])
+    np.save(OUT / "roofs.npy", np.column_stack([homes[:, :2], legs]))
+    print(f"{np.isfinite(legs).all(axis=1).mean():.0%} of {len(legs)} homes have a building under all four legs of a table")
     return 0
 
 

@@ -125,7 +125,7 @@ class Film:
             f.hud.chapter_tag(32, 32, shot.chapter, self.chapters[shot.chapter][0])
         if shot.show_clock:
             f.hud.clock(W - 32, 32, t, shot.speed(s))
-        self.log = {"shot": shot.name, "run": shot.run, "t": round(t, 3), "shown": f.shown}
+        self.log = {"shot": shot.name, "run": shot.run, "t": t, "shown": f.shown}
         return f.hud.array()
 
 

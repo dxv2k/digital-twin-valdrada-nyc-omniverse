@@ -644,8 +644,9 @@ def charger_big(m):
 
 
 def pad_roof(m):
-    """Landing table for house roofs. Origin at the centre of the top surface; legs reach 1.6 m down."""
-    size, half, drop = 2.6, 1.3, 1.6
+    """Landing table for house roofs. Origin at the centre of the top surface; legs reach 3.2 m down, so that they
+    end in the roof where it is lower than the landing height."""
+    size, half, drop = 2.6, 1.3, 3.2
     mark = 0.004
     m.add("deck_base", slab(size - 0.02, -0.06, -0.012, size - 0.02))
     step = (size - 0.06) / 3
@@ -903,7 +904,7 @@ MODELS = {
     "cartons": ("Pallet of parcels", cartons, (1.2, None, 0.8)),
     "cart_small": ("Self-driving cart for a small drone", lambda m: cart(m, 1.1, 0.9, 0.30, 0.09), (0.9, None, 1.1)),
     "cart_big": ("Self-driving cart for a cargo drone", lambda m: cart(m, 2.6, 2.0, 0.35, 0.15), (2.0, None, 2.6)),
-    "pad_roof": ("Roof landing table 2.6 m", pad_roof, (2.6, 1.622, 2.6)),
+    "pad_roof": ("Roof landing table 2.6 m", pad_roof, (2.6, 3.222, 2.6)),
     "fence_10m": ("Steel railing", fence, (10.0, 1.1, None)),
 }
 
@@ -934,7 +935,7 @@ def main():
         for axis, want in enumerate(expect):
             if want is not None and abs(size[axis] - want) > 0.002:
                 bad.append(f"{name}: size {'xyz'[axis]} is {size[axis]:.4f}, expected {want}")
-        if abs(lo[1] - (-1.6 if name == "pad_roof" else 0.0)) > 0.001:    # the roof table hangs below its top
+        if abs(lo[1] - (-3.2 if name == "pad_roof" else 0.0)) > 0.001:    # the roof table hangs below its top
             bad.append(f"{name}: lowest point is y = {lo[1]:.4f}")
         if tris > (4000 if name == "drone_small_parked" else 39999):
             bad.append(f"{name}: {tris} triangles")

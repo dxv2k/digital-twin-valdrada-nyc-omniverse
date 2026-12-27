@@ -17,7 +17,7 @@ import numpy as np
 
 from tools.demo_video.fleet_data import BIG, SMALL, WAREHOUSE, FleetTrace
 from tools.demo_video.render import REPO
-from tools.demo_video.roofs import tables
+from tools.demo_video.roofs import legs_on_roof
 
 ROOFS = REPO / "out/film/roofs.npy"      # written by roofs.py
 
@@ -58,13 +58,13 @@ class Actors:
 
     def roofs(self, target) -> list[list]:
         h = self.tr.houses
-        near = np.nonzero((np.hypot(h[:, 0] - target[0], h[:, 1] - target[1]) < NEAR_ROOF_M) & self.tables)[0]
+        near = np.nonzero((np.hypot(h[:, 0] - target[0], h[:, 1] - target[1]) < NEAR_ROOF_M) & (self.legs >= 3))[0]
         return [self._row(FIRST_ROOF + i, "pad_roof", h[i, :3], 0.0) for i in near.tolist()]
 
     @cached_property
-    def tables(self) -> np.ndarray:
-        """The homes whose landing table stands on a roof."""
-        return tables(self.tr.houses, ROOFS)
+    def legs(self) -> np.ndarray:
+        """Per home: the legs of its landing table that stand on the roof, 0 to 4."""
+        return legs_on_roof(self.tr.houses, ROOFS)
 
     # ---- drones
     def at(self, t: float, eye, target, reach: float, most: int = 140) -> list[list]:

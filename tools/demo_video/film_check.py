@@ -30,9 +30,14 @@ KIND = {"registered": "registered", "requests": "request", "refused": "refused",
 PARCELS = {"delivered": "delivered", "stocked": "stocked"}
 
 
+def bays_of(run: dict, station: int) -> int:
+    fleet = run["config"].fleet
+    return int(fleet["warehouses" if station < int(fleet.warehouses.n) else "substations"].bays)
+
+
 def bay_state(run: dict, station: int, t: float) -> tuple[int, int]:
     """(bays taken, drones in the queue) of a station from the kernel's own log of dock and undock calls."""
-    bays = int(run["config"].fleet["warehouses" if station < int(run["config"].fleet.warehouses.n) else "substations"].bays)
+    bays = bays_of(run, station)
     n = 0
     for e in run["bays"]:
         if e["t"] <= t and e["detail"]["station"] == f"/city/stations/{station}":
@@ -85,6 +90,8 @@ def count(run: dict, key: str, t: float):
         station = int(tier.removeprefix("station"))
         if name == "stock":
             return None
+        if name == "bays":
+            return bays_of(run, station)
         return bay_state(run, station, t)[name == "queue"]
     if name in ("intrusions", "collisions"):
         return run["metrics"][name]
