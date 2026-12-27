@@ -1,0 +1,46 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{c/.style={box,font=\scriptsize,minimum height=7.2mm,inner sep=1.6pt,text width=#1mm,line width=0.9pt},
+  I/.style={draw=cIntro,fill=cIntro!14},A/.style={draw=cAdapt,fill=cAdapt!10},R/.style={draw=cReuse,fill=cReuse!7},
+  P/.style={draw=cReuse,dashed,fill=white},
+  e/.style={flow,line width=0.5pt,draw=cInk!75},g/.style={font=\scriptsize\bfseries,anchor=north west,inner sep=1pt,text=cInk!80}}
+\newcommand\band[4]{\begin{scope}[on background layer]\fill[cSoft!32,rounded corners=2pt] (0,#1) rectangle (142,#2);\end{scope}
+  \node[g] at (1,#2-0.6) {#3};\node[g,font=\tiny,anchor=north east] at (141,#2-0.6) {#4};}
+% bands
+\band{52}{66.5}{Interface: how a program asks}{}
+\band{32}{50}{Resource: space over time}{}
+\band{-3}{30}{A body is in the space}{}
+\tikzset{l/.style={font=\fontsize{6.6}{7}\selectfont,inner sep=1pt,text=cInk!90,align=center}}
+% interface
+\node[c=26,I] (sys) at (47,57) {C5 system calls\\for airspace};
+\node[c=24,A] (sig) at (80,57) {C6 signals on the\\next call};
+\node[c=26,A] (ref) at (119,57) {C7 refusal names\\the blocker};
+% resource
+\node[c=22,R] (vox) at (15,39) {C1 space-time\\voxel};
+\node[c=22,A] (clm) at (47,39) {C2 claim: set of\\4D volumes};
+\node[c=22,R] (tab) at (83,39) {C3 one owner per\\voxel and tick};
+\node[c=26,R] (all) at (119,39) {C4 all or nothing,\\with an end};
+% body
+\node[c=22,A] (wea) at (15,20) {C15 weather:\\replace, then cut};
+\node[c=22,A] (con) at (47,20) {C8 life cycle,\\conformance};
+\node[c=22,A] (end) at (83,20) {C9 ended is\\not free};
+\node[c=26,A] (pro) at (119,20) {C11 protection\\by presence};
+\node[c=22,A] (kee) at (15,5) {C14 keep-out for\\unknown objects};
+\node[c=22,I] (clk) at (47,5) {C10 two clocks};
+\node[c=22,I] (hol) at (83,5) {C13 \texttt{hold()},\\hold cascade};
+\node[c=26,I] (com) at (119,5) {C12 inferred\\take-off, landing};
+% links
+\draw[e] (vox)--node[l,above]{forms}(clm); \draw[e] (clm)--node[l,above,pos=0.3]{held in}(tab);
+\draw[e] (tab)--node[l,above]{decides}(all);
+\draw[e] (sys)--node[l,right,pos=0.3]{\texttt{claim}}(clm); \draw[e] (all)--node[l,right,pos=0.3]{\texttt{-EBUSY}}(ref);
+\draw[e] (clm)--node[l,right]{watched}(con); \draw[e] (con)--node[l,right]{silent drone}(clk);
+\draw[e] (clk.north east)--node[l,above,sloped]{closed volume}(end.south west);
+\draw[e] (end)--node[l,right]{frees}(tab);
+\draw[e] (end)--node[l,above]{frozen}(pro); \draw[e] (hol.north east)--(pro.south west);
+\draw[e] (com)--(pro); \draw[e] (pro)--node[l,right]{who can be cut}(all);
+\draw[e] (24,23.6)--node[l,above,sloped,pos=0.55]{swap}(38,35.4);
+\draw[e] (kee.south) -- (15,-1.2) -| node[l,above,pos=0.3]{owners it cuts call \texttt{hold}} (hol.south);
+\draw[e] (69,30)--node[l,left,pos=0.96]{raised by\\C8, C13--C15}(69,46)--(69,49.6)-|(sig.south);
+% legend
+\foreach \x/\s/\t in {4/I/introduced here,40/A/{re-used, changed},78/R/re-used} {\node[c=4,\s,minimum height=3mm,inner sep=0.6pt] at (\x,-7) {};\node[lab,anchor=west] at (\x+4,-7) {\t};}
+\draw[e] (104,-7)--(110,-7);\node[lab,anchor=west] at (111,-7) {acts on, as labelled};
+\end{tikzpicture}\end{document}

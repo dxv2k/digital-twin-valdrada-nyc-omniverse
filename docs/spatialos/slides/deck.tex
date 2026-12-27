@@ -1,0 +1,588 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\input{figs/figstyle}
+\usepackage{booktabs,array,tabularx,longtable,xurl}
+\usepackage[backend=bibtex,style=authoryear,maxcitenames=2,maxbibnames=4,giveninits=true,doi=false,isbn=false,dashed=false]{biblatex}
+\addbibresource{refs.bib}
+\input{common}
+
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=7mm,text margin right=7mm}
+\setbeamercolor{normal text}{fg=cInk,bg=white}
+\setbeamercolor{structure}{fg=cInk}
+\setbeamercolor{frametitle}{fg=cInk,bg=white}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamertemplate{frametitle}{\vspace{2.6mm}\insertframetitle\par\vspace{0.6mm}{\color{cSoft}\hrule height 0.6pt}\vspace{1.5mm}}
+\setbeamertemplate{footline}{\hspace{7mm}{\tiny\color{cReuse}Spatial OS: concepts and evidence\hfill\insertframenumber\hspace{7mm}}\vspace{2mm}}
+\setbeamertemplate{itemize item}{\textbullet}
+\setbeamertemplate{itemize subitem}{--}
+\setlength{\leftmargini}{3.6mm}
+\setbeamerfont{caption}{size=\scriptsize}
+\setbeamercolor{caption name}{fg=cReuse}
+\setbeamertemplate{caption}[numbered]
+\setlength{\abovecaptionskip}{1.5mm}
+\setlength{\belowcaptionskip}{0mm}
+\setbeamertemplate{bibliography item}{}
+\setbeamerfont{bibliography entry author}{size=\tiny}
+\setbeamerfont{bibliography entry title}{size=\tiny}
+\setbeamerfont{bibliography entry location}{size=\tiny}
+\setbeamerfont{bibliography entry note}{size=\tiny}
+\setbeamercolor{bibliography entry author}{fg=cInk}
+\renewcommand*{\bibfont}{\tiny}
+\setlength{\bibitemsep}{0.7mm}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\field}[1]{{\scriptsize\bfseries\color{cReuse}#1}\\[0.2mm]}
+\newcommand{\lead}[1]{{\bfseries\color{cReuse}#1.} }
+\hyphenpenalty=800\emergencystretch=3em
+
+% concept slide: #1 number and title, #2 label, #3 definition, #4 origin, #5 how, #6 evidence, #7 figure, #8 caption
+\newcommand{\conceptslide}[8]{%
+\begin{frame}[t]{#1\hfill{\normalsize#2}}
+\begin{columns}[T,onlytextwidth]
+\column{71mm}\footnotesize\setlength{\parskip}{1.5mm}\raggedright
+\field{Definition}#3\par
+\field{Origin}#4\par
+\field{In our system}#5\par
+\field{Evidence}#6
+\column{73mm}
+\begin{figure}\centering\includegraphics{figs/#7}\caption{#8}\end{figure}
+\end{columns}
+\end{frame}}
+% the same with a wide figure under the text
+\newcommand{\conceptwide}[8]{%
+\begin{frame}[t]{#1\hfill{\normalsize#2}}
+\scriptsize\setlength{\parskip}{1mm}
+\begin{columns}[T,onlytextwidth]
+\column{71mm}\raggedright\lead{Definition}#3\par\lead{In our system}#5\par\lead{Evidence}#6
+\column{70mm}\raggedright\lead{Origin}#4
+\end{columns}
+\vspace{-2.8mm}
+\begin{figure}\centering\includegraphics[height=\wideh]{figs/#7}\caption{#8}\end{figure}
+\end{frame}}
+\newcommand{\wideh}{46mm}
+% small concept slide of the appendix
+\newcommand{\smallconcept}[6]{%
+\begin{minipage}[t]{70mm}\scriptsize\raggedright\textbf{\footnotesize#1}\hfill#2\\[0.8mm]
+#3\\[0.6mm]\lead{Origin}#4\\[0.6mm]\lead{In our system}#5\\[0.6mm]\lead{Evidence}#6\end{minipage}}
+
+\title{Spatial OS}
+\begin{document}
+%%BODY
+%-------------------------------------------------------------------------------------------------- 1
+\begin{frame}[plain]
+\vspace{14mm}
+{\LARGE\bfseries Spatial OS: handing out city airspace\\[1mm]the way a kernel hands out memory\par}
+\vspace{5mm}
+{\large Which concepts we introduce, which we re-use, and what the runs show\par}
+\vspace{9mm}
+{\small Technical report for review, 27 December 2026\\[1mm]
+Research prototype, simulation only. Companion report: \file{spatialos-report.pdf}\par}
+\vspace{9mm}
+{\footnotesize\color{cReuse} Code: branch \code{dxv2k/spatialos-nyc}, folder \file{spatialos/}. Every number on these slides is read from a file in the repository; the list is in the appendix.\\
+``SpatialOS'' is also the name of an unrelated simulation product \parencite{russell2015spatialos}. Ours is a working title.\par}
+\end{frame}
+
+%-------------------------------------------------------------------------------------------------- 2
+\begin{frame}[t]{The question: manage the space, not the flights}
+\begin{columns}[T,onlytextwidth]
+\column{71mm}\small\setlength{\parskip}{2mm}\raggedright
+\textbf{The object we manage is a box of air for one second.} A flight is only a program that asks for some of them.
+
+\textbf{Claim we test.} If one kernel owns the air and hands it out like a scarce resource, many drones can share it without coming too close, and the kernel keeps up with real time.
+
+\textbf{What must be shown, not drawn}
+\begin{itemize}\footnotesize
+\item the rule: at no tick do two drones own the same voxel
+\item the effect: too-close events with and without the rule
+\item the price: flights that are not flown because of it
+\end{itemize}
+\column{69mm}
+\begin{figure}\centering\includegraphics[width=68mm]{img/refused.jpg}
+\caption{A route as claimed voxels (blue). One voxel (red) is taken by another drone, so the whole request is refused. Simulation picture, run \file{film/request}.}\end{figure}
+\end{columns}
+\end{frame}
+
+%-------------------------------------------------------------------------------------------------- 3
+\begin{frame}[t]{First bricks: four definitions and one invariant}
+\begin{columns}[T,onlytextwidth]
+\column{76mm}\footnotesize\setlength{\parskip}{1.8mm}\raggedright
+\begin{tabular}{@{}L{17mm}L{56mm}@{}}\toprule
+\textbf{Voxel} $v$ & box of air of \N{p.voxel}\,m\\
+\textbf{Tick} $t$ & \N{p.tick}\,s; the kernel decides once per tick\\
+\textbf{Volume} & $(v,[t_0,t_1))$: one voxel for a time\\
+\textbf{Claim} $C_i$ & set of volumes held by drone $i$\\\bottomrule
+\end{tabular}
+
+\textbf{Invariant (one owner).} For all drones $i\neq j$:
+\[ \{(v,t)\in C_i\}\cap\{(v,t)\in C_j\}=\emptyset \]
+
+\textbf{Why separation follows, and when.} A claim covers the ball of $r=\N{p.rbuf}$\,m around the planned point, at every tick. Disjoint claims mean disjoint balls, so two \emph{planned} points are at least $2r=\N{d.sep}$\,m apart. An intrusion needs the two drones to be off their plans by more than \N{d.err}\,m together. A hover volume (C13) has no such margin.
+
+Being inside one's own voxels is weaker: two drones can both conform and still meet at a common face.
+\column{62mm}\footnotesize\raggedright
+\textbf{How origins are labelled}\\[2mm]
+\tagI\ our search found no source with this rule. The parts are known.\\[2mm]
+\tagA\ a source has the principle; the slide says what we changed.\\[2mm]
+\tagR\ taken as it is.\\[3mm]
+{\scriptsize\color{cReuse}``Not found'' depends on the search. The queries are in \file{concepts.md}. ASTM F3548-21 is sold by ASTM; we read its open interface definition and a preview copy.}\\[3mm]
+\textbf{Not claimed as new:} exclusive 4D cells handed out by a central service \parencite{blomberg2019drone,butler2020drone,dai2021airmatrix}, accept or reject of a whole space-time request \parencite{dresner2008multiagent}, the phrase ``operating system for airspace'' \parencite{li2024building,flyward2026sky}.
+\end{columns}
+\end{frame}
+
+%-------------------------------------------------------------------------------------------------- 4
+\begin{frame}[t]{One request through the kernel}
+\begin{figure}\centering\includegraphics{figs/callpath}
+\caption{The path of one \code{claim}. The kernel is one single-threaded program with fixed tables (\file{spatialos/kernel/}). It imports nothing from the simulated world.}\end{figure}
+\vspace{-2mm}\scriptsize
+Three rules follow from the picture. The kernel never moves a drone: it grants, refuses and signals. It knows the world only through radar and the drones' own reports. The drone program is not trusted: what it says is compared with what is observed.
+\end{frame}
+
+%================================================================================================== concepts
+\conceptslide{C1\quad Space-time voxel}{\tagR}
+{A fixed box of air for one tick is the smallest thing that can be owned.}
+{Airspace blocks of AirMatrix \parencite{dai2021airmatrix}; air parcels \parencite{foina2015airparcel}. A page frame \parencite{kilburn1962onelevel} is a loose analogy only: a fixed unit with one owner, but no address translation and no swapping.}
+{Voxel \N{p.voxel}\,m, tick \N{p.tick}\,s. Buildings are voxels that nobody can own. \file{spatialos/grid.py}}
+{The size sets a trade: larger voxels waste air, smaller ones fill the table. We ran one size only. \emph{Effect of voxel size: not yet measured.}}
+{tube}{Side view of a route. Shaded: voxels that the route claims, because the \N{p.rbuf}\,m tube touches them. The tube also takes the layers above and below.}
+
+\conceptslide{C2\quad Claim: a set of 4D volumes}{\tagA}
+{All voxels and times that one drone needs for one flight, held under one small number.}
+{Operational intent \parencite{astm2021f3548}, 4D trajectory \parencite{icao2005gatmoc}, file descriptor \parencite{ritchie1974unix}.\\ \textbf{Changed:} rows of voxels, not polygons; and a claim is exclusive. In NASA's model a volume is \emph{not} a reservation \parencite{johnson2020conflict}.}
+{Rows $(i_x,i_y,i_z,t_0,t_1)$, at most \N{l.vols} per claim. \code{Claim} in \file{kernel/claims.py}; made by \code{RoutePlanner.\_tube} in \file{lib/route.py}.}
+{Time margin \N{p.tbuf} $\rightarrow$ \N{tbuf.val} ticks: \N{D.s1k.air} $\rightarrow$ \N{tbuf.s1k.airborne} drones in the air, still \N{tbuf.s1k.intr} intrusions (\code{s1k}). The margin costs capacity.}
+{spacetime}{Two claims in space and time. Boxes are claimed intervals, lines are the drones. Boxes may touch, never overlap.}
+
+\conceptslide{C3\quad One owner per voxel and tick}{\tagR}
+{The table of who holds what. A request that overlaps a stored interval, or a building, is in conflict.}
+{Reservation table \parencite{silver2005cooperative}; reservation tiles of an intersection \parencite{dresner2008multiagent}; at most one occupant per cell and time \parencite{dai2021airmatrix}; exclusive locks on 4D cells \parencite{blomberg2019drone}.}
+{For each voxel a list of intervals sorted by start; overlap test by bisection. \code{DictSpaceTable} in \file{kernel/space\_table.py}. A property test tries random claims and releases against the invariant.}
+{\N{D.s10k.intr} intrusions in \N{d.fh10} flight-hours with claims (\code{s10k}, D). Up to \N{D.s10k.ivals} intervals stored. The overlap test takes \N{hot.conf}\,\% of the run time at \code{s10k}.}
+{matched}{Same traffic, with and without the rule: B has layers by heading only, C adds avoidance in the drone, D has claims.}
+
+\conceptslide{C4\quad All or nothing, with an end}{\tagR}
+{A request is granted whole or refused whole. Every granted volume has an end time and expires.}
+{Collective request against deadlock \parencite{havender1968avoiding}; lease \parencite{gray1989leases}; flight authorisation only if free of 4D intersection \parencite{eu2021uspace}.}
+{\code{Kernel.\_decide\_one}, \code{SpaceTable.expire}. A refused request does not wait, so requests cannot deadlock in the kernel. Drones that hover and ask again can still block each other.}
+{\textbf{The price of the rule.} At \code{s1k}, \N{D.s1k.rej} of the requests are refused and \N{D.s1k.given}\,\% of the flights never leave the ground.}
+{cost}{Flights that were completed or given up, as a share of both. B: no claims. D: claims. The drone asks for \N{tries} fixed departure times, then gives up.}
+
+\conceptslide{C5\quad System calls for airspace}{\tagI}
+{A drone program gets, checks, gives back and gives up airspace by numbered calls, with error codes, as a process does with files.}
+{Parts: system calls \parencite{ritchie1974unix,torvalds1991linux}. Nearest: a request and release protocol for 4D volumes \parencite{hsieh2020skytrakx}; a design note, not built, for a ``spatial-exclusion kernel'' \parencite{chaudhary2026deconflict}. We found no built system with this interface.}
+{\N{k.calls} calls in \file{kernel/calls.py}; \code{Kernel.syscall} returns \code{(result, signals)}. The boundary is a function call in one process: no hardware protection.}
+{A claim is decided in \N{D.s1k.dec}\,$\mu$s (median, \code{s1k}). \emph{Whether the interface makes drone programs simpler or safer: not yet measured.}}
+{syscalls}{The calls by what they do, with the UNIX call each one was copied from. A dash: no UNIX counterpart.}
+
+\conceptslide{C6\quad Signals, delivered on the next call}{\tagA}
+{One bit per event. A drone learns of it with the result of its next call, so a drone that never calls learns nothing. That silence is itself detected (C10).}
+{UNIX signals, checked on return from a system call \parencite{ritchie1974unix,manpages2026signal}.\\ \textbf{Changed:} the meanings; and a drone without a handler for \code{SIG\_HOLD} or \code{SIG\_REVOKE} has \N{p.grace} ticks to call \code{hold}, then its claim is treated as non-conforming.}
+{\N{k.signals} signals in \file{kernel/signals.py}; raised by \code{raise\_signal}, handed over by \code{syscall}.}
+{With lost links at \code{s1k}, holds alone raise \N{lost.D.s1k.casc} \code{SIG\_REVOKE} per run. \emph{Time from signal to reaction: not yet measured.} Known hole: a drone that registers a handler and does nothing meets no deadline.}
+{signals}{Signals of the kernel, what raises them, and what the kernel does if the drone has no handler.}
+
+\conceptslide{C7\quad A refusal names what is in the way}{\tagA}
+{``Taken'' comes with the voxel and the time until which it is taken, so the client can compute the next free departure.}
+{Conflict response with references to the other intents \parencite{interuss2021utmapi}; safe intervals \parencite{phillips2011sipp}; ground delay \parencite{odoni1987flow}.\\ \textbf{Changed:} the blocking intervals come in the same answer, per voxel; the search is in the client library, not in the kernel.}
+{\code{check} (\code{\_sys\_check}) and \code{next\_slot} in \file{lib/route.py}: move the departure past every named interval, ask again.}
+{In the delivery run \N{d.offpc}\,\% of the flights left at such an offered slot (\N{delivery.offered} flights, one seed). The runs of A--E do not use it: there a drone tries fixed delays.}
+{nextslot}{Three questions instead of a blind search. $v$, $w$: voxels of the route.}
+
+\conceptwide{C8\quad Claim life cycle and conformance}{\tagA}
+{A claim has a state that follows what is \emph{observed} of the drone, not only what was granted.}
+{States of ASTM F3548-21 \parencite{astm2021f3548}; conformance monitoring \parencite{eu2021uspace}. \textbf{Changed:} one arbiter instead of several service suppliers; \code{REQUESTED} and \code{CLEARED} added; a non-conforming claim is frozen: its space does not expire.}
+{\code{check} and \code{grace} in \file{kernel/conformance.py}: outside its own volumes for more than \N{p.grace} ticks means \code{CONTINGENT}.}
+{Gusts without a notice: \N{windblind.nonconf} non-conformances. The planned drift fault (\N{p.driftbias}\,m/s) caused none, because the flight controller absorbs it: it does not test this rule.}
+{claimstates}{Life cycle of a claim. The dashed frame groups the states from which a lost drone goes to \code{CONTINGENT}.}
+
+\conceptslide{C9\quad Ended is not free}{\tagA}
+{Memory of a dead process is free at once. Air with a dead drone in it is not. It is freed on evidence that it is empty.}
+{Track circuit: a rail block opens when the circuit shows no train \parencite{robinson1872signaling,cfr2025signal}. Drone cells released when ``confirmed vacant'' \parencite{zahed2026resilient}, published this month. Delayed re-use in memory \parencite{mckenney1998rcu}.\\ \textbf{Changed:} the proof is \N{p.clear} ticks in a row without a radar object; air that no radar covers has its own rule, logged.}
+{\code{clear\_rule} in \file{kernel/conformance.py}.}
+{Lost drones that land after \N{p.autoland}\,s: \N{auto.D.s1k.clear} ticks to clear on average, \N{auto.D.s1k.clearmax} at most (\code{s1k}). The rule without radar never fired: \N{auto.D.s1k.unc} cases.}
+{endednotfree}{From lost link to free space (example). One late detection starts the count again.}
+
+\conceptslide{C10\quad Two clocks for a silent drone}{\tagI}
+{\code{last\_call} (is the program alive?) decides \emph{whether} the drone is lost. \code{last\_seen} (where is the body?) decides \emph{how much} air is closed.}
+{Parts: heartbeat \parencite{chandra1996unreliable}, off-nominal volumes \parencite{astm2021f3548}, reachable sets \parencite{mitchell2005reachable}. F3548 uses missing position data for both decisions. We found no source that separates them.}
+{Lost after more than \N{p.link} ticks without a call. $R=r_0+v_{\max}(t-\text{\code{last\_seen}})$, at most \N{p.rmax}\,m. \code{Kernel.tick}, \code{update\_volumes}.}
+{\N{lost.D.s1k.cont} contingent claims per run, \N{lost.D.s1k.coll} pair collisions (\code{s1k}, lost links). \emph{Two clocks against one: not yet measured.} Weak point: the cap ends the worst-case bound after \N{d.capt} ticks unseen.}
+{twoclocks}{The two clocks. Here radar still sees the drone for two ticks after it is declared lost, so the closed volume stays small.}
+
+\conceptwide{C11\quad Protection by presence}{\tagA}
+{An emergency takes \emph{future} space from others, never space where a body is or may be.}
+{``Occupied cells remain protected'' \parencite{zahed2026resilient}; approach and route locking \parencite{cfr2025signal}; resources that cannot be pre-empted \parencite{coffman1971deadlocks}. \textbf{Changed:} ``may be there'' also covers hover volumes, frozen claims and take-off and landing columns.}
+{\code{Claim.protected} and three rule sets in \file{kernel/claims.py}; applied by \code{SpaceTable.take}.}
+{\N{lost.D.s1k.coll} pair collisions in all fault runs with claims. \emph{Without the rule: not yet measured.}}
+{protection}{Who may take a voxel from whom.}
+
+\conceptslide{C12\quad Inferred take-off and landing}{\tagI}
+{The kernel sees that a drone is in a pad column and sets \code{COMMITTED}. In this state signals wait and its claim cannot be cut.}
+{Parts: uninterruptible sleep \parencite{torvalds1991linux,bell1975v6slp}; activation on detected movement \parencite{astm2021f3548}; collision advisories inhibited near the ground \parencite{eurocontrol2025acas}. We found no source that joins inference, deferral and protection.}
+{In the column, above the pad, slower than \N{p.commit}\,m/s sideways. \code{Kernel.\_ingest} sets it, \code{syscall} holds the signals back. Only \code{SIG\_END} passes.}
+{\emph{Not yet measured by itself.} Known cost: a drone in this state cannot be told to leave the way of an unknown object.}
+{committed}{States of an actor. \code{COMMITTED} is entered and left by observation, never by a call.}
+
+\conceptslide{C13\quad hold() and the hold cascade}{\tagI}
+{One call swaps the route for a hover volume: own voxel and the free one above. Drones whose claim it cuts must react; we count them: the \emph{hold cascade}.}
+{Parts: off-nominal volumes may overlap others \parencite{astm2021f3548}; holding as an update of an authorisation \parencite{easa2022uspace}; domino effect \parencite{hoekstra2002freeflight,sedov2017decentralized}. We found neither the single call nor the count.}
+{\code{\_sys\_hold}, \code{\_revoke\_for\_hold}. The rest of the route is free after \N{p.holdrel} ticks.}
+{Lost links at \code{s1k}: \N{lost.D.s1k.casc} cascades per run, flights completed \N{D.s1k.done} $\rightarrow$ \N{lost.D.s1k.done}. Design fault found: the drone needs \N{hold.stop}\,m to stop, the voxel is \N{p.voxx}\,m long; \N{hold.found} of \N{hold.all} holds ended outside their volume.}
+{hold}{Before and after \code{hold()}, side view. The follower's claim is cut in the voxel where the drone hovers.}
+
+\conceptslide{C14\quad Keep-out around an unknown object}{\tagA}
+{A radar object that belongs to no drone gets a closed volume along its predicted path. Everyone in the way is signalled.}
+{Moving geofence \parencite{zhu2016geofencing}; policy apart from mechanism \parencite{levin1975policy}; security hooks \parencite{wright2002lsm}.\\ \textbf{Changed:} the prediction is a module that can be replaced; the kernel only inserts the volume and signals.}
+{\file{modules/predict\_cv.py}: \N{p.predr}\,m around a straight path, \N{p.predh} ticks ahead. \code{\_update\_keepouts} in the kernel.}
+{\N{rogue.D.s1k.rcoll} collisions with unknown objects over \N{rogue.seeds} seeds (\code{s\_small}, E) and in all runs at \code{s1k}; flights completed \N{D.s1k.done} $\rightarrow$ \N{rogue.D.s1k.done}. Safety is bought with traffic.}
+{faults}{Faults at \code{s1k}, condition D: hold cascades and flights completed.}
+
+\conceptwide{C15\quad Weather notice: replace first, cut later}{\tagA}
+{A notice closes a box of air for some time. Until it starts, owners keep their claim and may swap it for a new one.}
+{Dynamic restriction \parencite{eu2021uspace,easa2022uspace}; make-before-break \parencite{awduche2001rsvpte}; NOTAM \parencite{faa2026notam}. \textbf{Changed:} the kernel itself cuts what is left at the closing time; who is affected depends on the wind limit of the drone's class.}
+{\code{\_update\_weather}, \code{\_cut\_weather} in the kernel; \code{amend} in \file{lib/route.py} finds the new route.}
+{Same wind, one seed, notice against no notice: intrusions \N{wind.intr} against \N{windblind.intr}, collisions \N{d.windcoll} against \N{d.windblindcoll}. \N{wind.told} drones told, \N{d.amended} changed their path in the air.}
+{amend}{A weather notice in time. The new claim is held before the old one is given back.}
+
+%================================================================================================== synthesis
+\begin{frame}[t]{How the concepts connect}
+\vspace{-3mm}\begin{figure}\centering\includegraphics[height=66mm]{figs/conceptmap}
+\caption{Concept map. Most of what we introduce is in the lower band: the owner of the space is a body that can fail, drift or hover.}\end{figure}
+\end{frame}
+
+\begin{frame}[t]{Introduced and re-used: the main concepts}
+\scriptsize\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}l L{43mm} L{24mm} L{58mm}@{}}\toprule
+& \textbf{Concept} & \textbf{Origin} & \textbf{Source, or nearest prior work}\\\midrule
+C1 & Space-time voxel & \tagR & AirMatrix, air parcels\\
+C2 & Claim: set of 4D volumes & \tagA & ASTM F3548 operational intent; file descriptor\\
+C3 & One owner per voxel and tick & \tagR & reservation tables; AirMatrix; IBM patents\\
+C4 & All or nothing, with an end & \tagR & Havender; leases; EU 2021/664\\
+C5 & System calls for airspace & \tagI & parts: UNIX; nearest: SkyTrakx protocol\\
+C6 & Signals on the next call & \tagA & UNIX signals\\
+C7 & Refusal names the blocker & \tagA & InterUSS conflict response; safe intervals\\
+C8 & Life cycle and conformance & \tagA & ASTM F3548 states\\
+C9 & Ended is not free & \tagA & railway track circuit; Zahed and Rastgoftar\\
+C10 & Two clocks for a silent drone & \tagI & parts: heartbeat, off-nominal volumes\\
+C11 & Protection by presence & \tagA & Zahed and Rastgoftar; route locking\\
+C12 & Inferred take-off and landing & \tagI & parts: uninterruptible sleep, automatic activation\\
+C13 & \code{hold()} and hold cascade & \tagI & parts: off-nominal volumes, domino effect\\
+C14 & Keep-out by a module & \tagA & moving geofence; kernel hooks\\
+C15 & Weather: replace, then cut & \tagA & U-space restriction; make-before-break\\\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}[t]{Introduced and re-used: supporting concepts, and the balance}
+\begin{columns}[T,onlytextwidth]
+\column{98mm}\scriptsize\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}l L{33mm} L{22mm} L{24mm}@{}}\toprule
+& \textbf{Concept (appendix)} & \textbf{Origin} & \textbf{Source}\\\midrule
+C16 & Actor table, reaper & \tagA & UNIX, POSIX\\
+C17 & Counter scheduler & \tagA & Linux 0.01\\
+C18 & Layers by heading & \tagR & ICAO; Metropolis\\
+C19 & Ground delay in the client & \tagR & ground holding\\
+C20 & Pads and charging bays & \tagR & semaphore\\
+C21 & Shrinking geofence & \tagR & \code{chroot}\\
+C22 & Names & \tagR & UNIX\\
+C23 & Fixed tables & \tagR & Linux 0.01\\
+C24 & Voxel-seconds & \tagR & Carrami\~nana et al.\\
+C25 & Event log & \tagR & append-only trace\\
+C26 & Avoidance in the drone & \tagR & conflict detection\\
+C27 & Observations only & \tagR & surveillance\\\bottomrule
+\end{tabular}
+\column{44mm}\footnotesize\raggedright\setlength{\parskip}{2mm}
+\textbf{Balance}
+
+\N{n.intro} of \N{n.concepts} concepts are ours.
+
+What is re-used is the \emph{resource model}: exclusive space-time cells are old.
+
+What is ours is the \emph{interface}, and three rules for an owner that has a body: two clocks, inferred commitment, hold with its cascade.
+
+None of the four has been tested alone, by switching it off. That is the first gap to close.
+\end{columns}
+\end{frame}
+
+%================================================================================================== results
+\begin{frame}[t]{Experiment: the same trips under five conditions}
+\begin{columns}[T,onlytextwidth]
+\column{73mm}\footnotesize\raggedright
+\begin{tabular}{@{}lL{30mm}cc@{}}\toprule
+& \textbf{Routes} & \textbf{Claims} & \textbf{Avoidance}\\\midrule
+A & direct, random layer & -- & --\\
+B & layers by heading & -- & --\\
+C & layers by heading & -- & yes\\
+D & layers by heading & yes & --\\
+E & layers by heading & yes & yes\\\bottomrule
+\end{tabular}\\[3mm]
+\textbf{Scales.} \code{s\_small}: \N{km.ssmall}\,km, target \N{spec.small} in the air. \code{s1k}: \N{km.s1k}\,km, \N{spec.target}. \code{s10k}: \N{km.s10k}\,km, \N{spec.target10}.
+Synthetic city, and New York at the same sizes.\\[2mm]
+\textbf{Runs.} \N{seeds} seeds each, \N{p.warm}\,s warm-up, \N{p.meas}\,s measured. \N{runs.all} runs in all.
+\column{65mm}\footnotesize\raggedright
+\textbf{What is measured, from the simulated truth}\\[1mm]
+\begin{tabular}{@{}L{17mm}L{42mm}@{}}\toprule
+Intrusion & two drones closer than \N{p.dh}\,m sideways and \N{p.dv}\,m in height; one episode counts once\\
+Collision & closer than \N{p.coll}\,m, or a drone in a building\\
+Given up & no free departure in the \N{tries} tried\\
+Rate & events per 1,000 flight-hours\\\bottomrule
+\end{tabular}\\[3mm]
+\textbf{What the comparison can say.} D against B at the same demand gives safety \emph{and} lost traffic. Fewer drones in the air are also safer without any rule. So B and C were repeated at the traffic that D really flies.\\[2mm]
+\end{columns}
+\end{frame}
+
+\begin{frame}[t]{Result 1: no intrusion with claims, also at equal traffic}
+\vspace{-2.5mm}\begin{figure}\centering\includegraphics{figs/safety}
+\caption{Intrusions per 1,000 flight-hours, mean of three seeds, logarithmic axis. D and E are zero in every fault-free run.}\end{figure}
+\vspace{-1.5mm}\scriptsize
+\begin{itemize}\setlength{\itemsep}{0mm}
+\item \textbf{Not only an effect of fewer drones.} With \N{eqB.s1k.airborne} drones in the air, B still has \N{eqB.s1k.intr} intrusions per run; D has \N{D.s1k.intr} with \N{D.s1k.air} (\code{s1k}; figure on slide C3).
+\item \textbf{Zero is not proof.} \N{d.fh10} flight-hours without an event at \code{s10k} allow a true rate of up to \N{d.bound} per 1,000 hours (95\,\% bound, independent events assumed).
+\item \textbf{Avoidance alone does not do it.} C has more pair collisions than B at \code{s1k}: \N{C.s1k.coll} against \N{B.s1k.coll}. With claims it changes almost nothing in fault-free runs.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[t]{Result 2: the price is traffic}
+\begin{columns}[T,onlytextwidth]
+\column{70mm}\footnotesize\raggedright
+\begin{tabular}{@{}lrrr@{}}\toprule
+& \code{s\_small} & \code{s1k} & \code{s10k}\\\midrule
+In the air, B & \N{B.ssmall.air} & \N{B.s1k.air} & \N{B.s10k.air}\\
+In the air, D & \N{D.ssmall.air} & \N{D.s1k.air} & \N{D.s10k.air}\\
+Requests refused, D & \N{D.ssmall.rej} & \N{D.s1k.rej} & \N{D.s10k.rej}\\
+Flights given up, D & \N{D.ssmall.given}\,\% & \N{D.s1k.given}\,\% & \N{D.s10k.given}\,\%\\
+Ground delay, D (s) & \N{D.ssmall.gdelay} & \N{D.s1k.gdelay} & \N{D.s10k.gdelay}\\\bottomrule
+\end{tabular}\\[3mm]
+\textbf{The target of \N{spec.target} drones in the air is not reached with claims.}\\[2mm]
+\textbf{Why, as far as measured}
+\begin{itemize}
+\item one shared pad column: first conflict in \N{D.s1k.pad}\,\% of the refusals at \code{s1k}
+\item buildings push \N{B.s1k.top}\,\% of the flights into the top layer
+\item time margins; a low city and short margins together give \N{both.s1k.airborne} instead of \N{D.s1k.air}
+\item only \N{tries} departure times are tried
+\end{itemize}
+\column{73mm}
+\begin{figure}\centering\includegraphics{figs/refusals}\caption{Refused requests by the first voxel in conflict, condition D, all nine scenarios.}\end{figure}
+\end{columns}
+\end{frame}
+
+\begin{frame}[t]{Result 3: speed of the kernel, and a real city}
+\begin{columns}[T,onlytextwidth]
+\column{72mm}
+\begin{figure}\centering\includegraphics{figs/ticktime}\caption{Time of one tick (synthetic city). The kernel has \N{p.tick}\,s.}\end{figure}
+\vspace{-1mm}\scriptsize\raggedright
+At \code{s10k} with claims the median tick takes \N{D.s10k.tick}\,ms, the longest \N{D.s10k.max}\,ms; the whole simulation runs \N{D.s10k.rtf} times faster than real time. In \N{budgetruns} runs the time limit left requests waiting, so these runs do not repeat bit for bit.
+\column{72mm}
+\begin{figure}\centering\includegraphics{figs/heights}\caption{New York, \N{km.s1k}\,km area: trips for which every straight line hits a building, by height of the layers.}\end{figure}
+\vspace{-1mm}\scriptsize\raggedright
+Planned layers (\N{lay.spec}\,m) close Midtown: \N{noroute.spec}\,\% of the trips have no straight route. Above the roofs (\N{lay.high}\,m) claims behave as in the synthetic city: intrusions \N{B.nycs1khigh.intr} $\rightarrow$ \N{D.nycs1khigh.intr}, drones in the air \N{B.nycs1khigh.air} $\rightarrow$ \N{D.nycs1khigh.air}, \N{D.nycs1khigh.givenup}\,\% given up.
+\end{columns}
+\end{frame}
+
+\begin{frame}[t]{Related work: bend all paths, or hand out space}
+\begin{columns}[T,onlytextwidth]
+\column{93mm}\scriptsize\renewcommand{\arraystretch}{1.18}\raggedright
+\begin{tabular}{@{}L{17mm}L{33mm}L{33mm}@{}}\toprule
+& \textbf{Contact-based planning} \parencite{kamm2026contact} & \textbf{Spatial OS}\\\midrule
+View & trajectories as tubes in space-time & claims as volumes in space-time\\
+Decision & one centre bends all paths together & kernel grants, refuses or holds one request at a time\\
+Known before & all starts, goals and one common horizon & only the requests that have arrived\\
+Motion & double integrator; limits tested with \N{sci.box} robots & point mass with lag, wind and speed limits\\
+Obstacles, faults & none; obstacles named as an extension & buildings, lost links, drift, unknown objects\\
+Scale & \N{sci.n} robots in \N{sci.t}\,s, one batch, in the plane & \N{D.s10k.air} in the air at \code{s10k} (D), 3D, online\\
+Conflict costs & a small detour & a refusal\\\bottomrule
+\end{tabular}
+\column{48mm}\footnotesize\raggedright\setlength{\parskip}{2mm}
+Our main cost is refused flights: \N{D.nycsmallhigh.givenup}\,\% (\code{nyc\_small\_high}) to \N{D.s10k.given}\,\% (\code{s10k}) are given up.
+
+Their result suggests that many of these conflicts could be solved by a small bend.
+
+\textbf{Future work, not built:} a planner of this kind inside the client library \code{libspace}, which bends a path \emph{before} it is claimed. The kernel would stay as it is.
+
+{\scriptsize\color{cReuse}The scales are not comparable: a batch solved once against a stream of requests.}
+\end{columns}
+\end{frame}
+
+%================================================================================================== limits
+\begin{frame}[t]{Limits and threats to validity}
+\footnotesize
+\begin{columns}[T,onlytextwidth]
+\column{71mm}\raggedright
+\textbf{The world is simple}
+\begin{itemize}
+\item simulation only; one synthetic city model and one New York tile set
+\item a drone is a point with lag; wind is slow random drift (\N{p.wind}\,m/s) plus gusts in one scenario; no aerodynamics, no battery
+\item collisions are counted, not simulated: drones fly on
+\item radar is a random detector (\N{p.pdet} chance, no line of sight). A physical radar model on one tower saw \N{rtx.sees}\,\% of the drones where the simple one saw \N{rtx.stub}\,\%
+\item drones report their true position: no navigation error
+\end{itemize}
+\textbf{The drones are ours}
+\begin{itemize}
+\item scripted programs that obey signals; no hostile or faulty program was tested
+\item class and serial number are what the drone says
+\end{itemize}
+\column{70mm}\raggedright
+\textbf{The statistics are thin}
+\begin{itemize}
+\item \N{seeds} seeds; delivery and wind runs have one
+\item raw logs are not in git; reports and metrics of the cited runs are
+\end{itemize}
+\textbf{The rules have known holes}
+\begin{itemize}
+\item with links lost for good, closed air never opens again: \N{lost.D.s1k.not} claims per run stay closed, \N{d.lostfrac}\,\% fewer flights (\code{s1k})
+\item fault runs with claims are not free of intrusions: \N{lost.D.s1k.intr} per run (lost links, \code{s1k})
+\item lost drones that drift or land on buildings: \N{auto.D.s1k.static} building collisions per run (landing after \N{p.autoland}\,s)
+\item a refused drone may ask for ever; no fairness between fleets
+\item one program, one computer: no fail-over, no second kernel
+\item no concept was switched off alone (ablation)
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[t]{Planned, not built: the value of a cubic metre}
+\begin{columns}[T,onlytextwidth]
+\column{72mm}\footnotesize\raggedright\setlength{\parskip}{2mm}
+\textbf{The question (professor, 21 December):} every cubic metre will have a price. How many objects can pass, how many people look at it, and must every route cross it, as ships must cross the Singapore Strait?
+
+\textbf{State today: no code, no data, no result.} The kernel only knows free or taken. It treats a voxel over an avenue like one over a yard.
+
+\textbf{Where it would attach:} the hook \code{on\_claim\_request} is called for every request and can refuse it. A price would be computed outside the kernel.
+
+\textbf{What the runs hint at:} scarcity is very uneven. A few pad columns cause \N{D.ssmall.pad}\,\% of first conflicts at \code{s\_small}. A count of refusals per voxel would be a first map of scarcity; it was not made.
+\column{67mm}\scriptsize\raggedright\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}L{16mm}L{26mm}L{16mm}@{}}\toprule
+\textbf{Term} & \textbf{Known tool} & \textbf{Gap}\\\midrule
+Flow & corridor capacity \parencite{stuive2024network} & per voxel\\
+Position in the network & betweenness \parencite{freeman1977betweenness} & on a voxel graph with buildings\\
+Attention & isovist \parencite{benedikt1979isovist}; billboard audience \parencite{zhang2018billboard} & 4D, moving viewers\\\midrule
+Price by bids & auctions \parencite{leet2024safe,seuken2022market} & value comes from bidders\\
+Cost without bids & cost per cell \parencite{carraminana2025fair} & closest prior work\\\bottomrule
+\end{tabular}\\[2mm]
+A value per cell without bids is \textbf{not new}. We found no work that puts attention into a 4D voxel value, but the search was short, and studies of visual pollution by drones are close.
+\end{columns}
+\end{frame}
+
+\begin{frame}[t]{Open questions for the discussion}
+\small
+\begin{enumerate}
+\item \textbf{Which brick is worth a paper?} The interface (C5), or the rules for an owner that has a body (C9--C13)? The resource model alone is known.
+\item \textbf{What would convince you?} We propose to switch off C10, C11, C12 and C13 one at a time under the same faults. Is there a stronger test?
+\item \textbf{Refuse or bend?} Should the next step reduce refusals with a planner in front of the kernel, or first explain where scarcity comes from?
+\item \textbf{Value.} Is value a property of the voxel (flow, attention, position), or only of the voxel given today's demand? The first can be mapped without any traffic.
+\item \textbf{Does value belong in the kernel?} A kernel that knows prices decides policy. Ours only keeps the invariant and lets a module decide.
+\item \textbf{Air without radar.} We free it after \N{p.unc} ticks. Is any time limit defensible, or must such air stay closed?
+\end{enumerate}
+\end{frame}
+
+%================================================================================================== appendix
+\appendix
+\begin{frame}[t]{Appendix A: supporting concepts (1)}
+\smallconcept{C16 Actor table and reaper}{\tagA}
+{One record per drone, child of its operator. An ended record stays until the parent collects it.}
+{fork, exit, wait \parencite{ritchie1974unix,ieee2024posix}. \textbf{Changed:} also collected if the parent stays silent for \N{p.reap} ticks. In Linux 0.01, as we read its code, a child that is a zombie when its parent ends is never freed \parencite{torvalds1991linux}.}
+{\N{l.actors} slots. \file{kernel/actors.py}, \code{Kernel.\_reaper}.}{unit test only.}\hfill
+\smallconcept{C17 Counter scheduler}{\tagA}
+{Order in which waiting requests are decided: largest counter first; when all are zero, \code{counter = counter/2 + priority}.}
+{The rule of Linux 0.01 \parencite{torvalds1991linux}; feedback scheduling \parencite{corbato1962ctss}. \textbf{Changed:} the counter falls per decided request, not per clock tick.}
+{\code{CounterScheduler} in \file{kernel/scheduler.py}. Up to \N{p.cpt} requests or \N{p.budget}\,s per tick.}{used in all runs; against arrival order: not yet measured.}
+\vspace{4mm}
+
+\smallconcept{C18 Layers by heading}{\tagR}
+{Four cruise layers, one per quarter of the compass; the layers between stay empty for holds.}
+{Semicircular rule \parencite{icao1990annex2}; Metropolis layers \parencite{sunil2016structure}.}
+{\code{cruise\_layer\_for\_heading} in \file{grid.py}.}{collapses in a high city: \N{B.s1k.top}\,\% of the flights in the top layer (\code{s1k}, B).}\hfill
+\smallconcept{C19 Planning and ground delay in the client}{\tagR}
+{The kernel does not plan. The client library builds the route and moves the departure.}
+{Ground holding \parencite{odoni1987flow}; first free departure \parencite{sacharny2019lane,bertram2021fastmdp}.}
+{\file{lib/route.py}, \file{actors/delivery.py}.}{mean ground delay \N{D.s1k.gdelay}\,s (\code{s1k}, D).}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: supporting concepts (2)}
+\smallconcept{C20 Pads and charging bays}{\tagR}
+{A pad is a voxel like any other. Bays are a count with a first-come queue.}
+{Counting semaphore \parencite{dijkstra1968cooperating}; vertiport capacity \parencite{vascik2019vertiport,guerreiro2020vertiport}.}
+{\code{Station} in \file{kernel/stations.py}; \code{SIG\_SLOT} instead of waking a sleeper.}{pad columns are the first conflict in \N{D.nycsmallhigh.pad}\,\% of the refusals (\code{nyc\_small\_high}).}\hfill
+\smallconcept{C21 Shrinking geofence}{\tagR}
+{A box outside which a drone cannot claim. It can only get smaller; children inherit it.}
+{\code{chroot} \parencite{bell1979v7chroot}; geofences for drones \parencite{stevens2015geofencing}.}
+{\code{\_sys\_geofence}; also carries the height limit of a drone class.}{unit test only.}
+\vspace{4mm}
+
+\smallconcept{C22 Names}{\tagR}
+{Pads, zones, sensors and stations have path-like names, for example \code{/city/pads/12}.}
+{File names \parencite{ritchie1974unix,pike1992namespaces}. Ours is one flat table without a hierarchy.}
+{\file{kernel/names.py}, at most \N{l.names}.}{none needed.}\hfill
+\smallconcept{C23 Fixed tables}{\tagR}
+{Every table has a fixed size. A full table returns an error; the kernel does not grow or stop.}
+{Linux 0.01 \parencite{torvalds1991linux}.}
+{\file{kernel/limits.py}.}{peak \N{D.s10k.ivals} of \N{l.ivals} intervals (\code{s10k}). Straight routes over about \N{long.route}\,km need too many volumes and are refused.}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: supporting concepts (3)}
+\smallconcept{C24 Voxel-seconds}{\tagR}
+{Use of space per drone: number of voxels times seconds reserved.}
+{Volume times time as a unit \parencite{carraminana2025fair}; process accounting \parencite{ieee2024posix}.}
+{\code{voxel\_seconds} in \file{kernel/actors.py}, read by \code{usage()}.}{counted per drone, not in our reports: not yet measured.}\hfill
+\smallconcept{C25 Event log}{\tagR}
+{Every state change and decision, one line each.}
+{Append-only trace. Not a write-ahead log \parencite{mohan1992aries}: the kernel cannot be restored from it.}
+{\file{kernel/eventlog.py}.}{source of all kernel counts in this deck.}
+\vspace{4mm}
+
+\smallconcept{C26 Avoidance in the drone}{\tagR}
+{The drone with the higher number stops when a miss under \N{p.dh}\,m is predicted within \N{p.look}\,s.}
+{Conflict detection by closest approach \parencite{kuchar2000review}; TCAS \parencite{kuchar2007tcas}.}
+{\file{actors/reactive.py}, conditions C and E.}{pair collisions at \code{s1k}: C \N{C.s1k.coll}, B \N{B.s1k.coll}. Both drones on one pad column cannot be helped by stopping.}\hfill
+\smallconcept{C27 Observations only}{\tagR}
+{The kernel sees reports and radar. A separate evaluator sees the truth and counts.}
+{Surveillance and conformance monitoring \parencite{astm2021f3548,eu2021uspace}.}
+{\file{kernel/tracks.py}, \file{eval/evaluator.py}.}{with a line-of-sight test only \N{los.stay}\,\% of the radar detections remain; no metric changed in three fault-free runs.}
+\end{frame}
+
+\begin{frame}[t]{Appendix B: one tick, and the main parameters}
+\begin{figure}\centering\includegraphics{figs/tick}\caption{The ten steps of \code{Kernel.tick}. All other calls are answered at once, between two ticks.}\end{figure}
+\vspace{-2mm}\scriptsize
+\begin{tabular}{@{}lllllll@{}}\toprule
+Voxel & Tick & Tube radius & Time margin & Cruise speed & Link timeout & Grace\\
+\N{p.voxel}\,m & \N{p.tick}\,s & \N{p.rbuf}\,m & \N{p.tbuf} ticks & \N{p.speed}\,m/s & \N{p.link} ticks & \N{p.grace} ticks\\\midrule
+Clear rule & No radar & Hold volume & Claims per actor & Horizon & Radar range & Radar noise\\
+\N{p.clear} ticks & \N{p.unc} ticks & \N{p.holdttl} ticks & \N{l.open} & \N{l.hor} ticks & \N{p.range}\,m & \N{p.psig}\,m\\\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}[t]{Appendix C: faults}
+\footnotesize
+\begin{tabular}{@{}lrrrrrr@{}}\toprule
+Condition D, \code{s1k}, mean of three seeds & none & lost link & + landing & drift & unknown object\\\midrule
+Rate & -- & \N{p.lostrate} /fh & \N{p.lostrate} /fh & \N{p.driftrate} /fh & \N{p.roguerate} /h\\
+Flights completed & \N{D.s1k.done} & \N{lost.D.s1k.done} & \N{auto.D.s1k.done} & \N{drift.D.s1k.done} & \N{rogue.D.s1k.done}\\
+Intrusions & \N{D.s1k.intr} & \N{lost.D.s1k.intr} & \N{auto.D.s1k.intr} & \N{drift.D.s1k.intr} & \N{rogue.D.s1k.intr}\\
+Pair collisions & \N{D.s1k.coll} & \N{lost.D.s1k.coll} & \N{auto.D.s1k.coll} & \N{drift.D.s1k.coll} & \N{rogue.D.s1k.coll}\\
+Building collisions & \N{D.s1k.static} & \N{lost.D.s1k.static} & \N{auto.D.s1k.static} & \N{drift.D.s1k.static} & \N{rogue.D.s1k.static}\\
+Hold cascades & \N{D.s1k.cascades} & \N{lost.D.s1k.casc} & \N{auto.D.s1k.casc} & \N{drift.D.s1k.casc} & \N{rogue.D.s1k.casc}\\
+Contingent claims & -- & \N{lost.D.s1k.cont} & \N{auto.D.s1k.cont} & \N{drift.D.s1k.cont} & \N{rogue.D.s1k.cont}\\
+Ticks to clear, mean & -- & \N{lost.D.s1k.clear} & \N{auto.D.s1k.clear} & \N{drift.D.s1k.clear} & \N{rogue.D.s1k.clear}\\
+Never cleared & -- & \N{lost.D.s1k.not} & \N{auto.D.s1k.not} & \N{drift.D.s1k.not} & \N{rogue.D.s1k.not}\\\bottomrule
+\end{tabular}
+
+\vspace{3mm}
+\textbf{How to read it.} ``Lost link'' hovers for the rest of the run; ``+ landing'' comes down after \N{p.autoland}\,s (our addition).
+The short clearing time in the first column is an artefact: many contingent claims there belong to drones that overshot their hold and were resolved by calling \code{hold()} again; the claims of drones that are really lost are in ``never cleared''.
+\end{frame}
+
+\begin{frame}[t]{Appendix D: the wind experiment (one seed)}
+\begin{columns}[T,onlytextwidth]
+\column{72mm}\begin{figure}\centering\includegraphics{figs/wind}\caption{The same gusts with and without a notice, New York.}\end{figure}
+\column{69mm}\begin{figure}\centering\includegraphics[width=66mm]{img/newpath.jpg}\caption{A drone gets \code{SIG\_WEATHER}, claims a path to another station, then gives the old one back. Run \file{film/wind}.}\end{figure}
+\scriptsize\raggedright
+Told: \N{wind.told} drones. Paths changed in the air: \N{d.amended} (other height \N{wind.layer}, around \N{wind.around}, other station \N{wind.divert}, back \N{wind.back}). Parcels delivered: \N{wind.parcels} with the notice, \N{windblind.parcels} without.
+\end{columns}
+\end{frame}
+
+\begin{frame}[t,allowframebreaks]{Appendix E: numbers and their files}
+\tiny Files: \file{report.md}, \file{nyc.md}, \file{nyc-runs.md}, \file{appendix-variations.md} in \file{docs/spatialos/reports/}; \file{WORKLOG.md} in \file{docs/spatialos/}; \file{slides/data/} holds the metrics of the delivery and wind runs. The values are read by \file{slides/numbers.py}, not typed.\par
+\input{numbers-frames}
+\end{frame}
+
+\begin{frame}[t,allowframebreaks]{References}
+\printbibliography[heading=none]
+\end{frame}
+\end{document}

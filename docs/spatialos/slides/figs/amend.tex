@@ -1,0 +1,25 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\def\tn{10}\def\tg{50}\def\tr{60}\def\ta{92}\def\tb{122}
+\fill[cBad!14] (\ta,-3) rectangle (\tb,31);
+\node[lab,cBad] at (\ta/2+\tb/2,28.5) {box closed};
+\newcommand\tbar[4]{\filldraw[fill=#4,draw=cInk,line width=0.4pt] (#1,#3-2.5) rectangle (#2,#3+2.5);}
+\tbar{0}{\tr}{20}{cA!30}
+\tbar{\tg}{134}{12}{cB!30}
+\tbar{0}{\ta}{2}{cA!12}
+\draw[cBad,line width=1.4pt] (\ta,-1) -- (\ta,5);
+\node[lab] at (25,20) {old claim};
+\node[lab] at (77,12) {new claim (new route)};
+\node[lab] at (30,2) {old claim, not replaced};
+\node[lab,anchor=west,cBad,align=left] at (\ta+1,2) {kernel cuts what is\\in the box: \texttt{SIG\_REVOKE}};
+\foreach \t in {\tn,\tg,\tr} \draw[dashed,line width=0.5pt] (\t,-6) -- (\t,24);
+\node[lab,anchor=south] at (\tn+4,24) {weather notice:\\\texttt{SIG\_WEATHER}};
+\node[lab,anchor=south east] at (\tg+1,24) {new claim\\granted};
+\node[lab,anchor=south west] at (\tr-1,24) {old claim\\released};
+\draw[decorate,decoration={brace,amplitude=1mm}] (\tg,15.2) -- (\tr,15.2);
+\node[lab,anchor=south west] at (\tr+1,15) {both held};
+\draw[axis] (0,-6) -- (138,-6);
+\foreach \t/\s in {\tn/tN,\ta/t0,\tb/t1} \draw (\t,-6) -- (\t,-7) node[lab,below] {\s};
+\node[lab,anchor=north] at (\tb,-10) {box opens};
+\node[lab,anchor=north] at (41,-7) {old claim stays valid until t0: new space first,\\old space back afterwards};
+\node[lab,anchor=north west] at (0,-15) {Applies to drone classes whose wind limit is below the forecast; their new requests into the closed box get \texttt{-EACCES}.};
+\end{tikzpicture}\end{document}

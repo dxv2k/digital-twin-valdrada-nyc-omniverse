@@ -1,0 +1,12 @@
+% Shared by deck.tex and report.tex.
+\input{numbers.tex}
+\makeatletter
+\newcommand{\N}[1]{\ifcsname num@#1\endcsname\csname num@#1\endcsname\else\errmessage{unknown number #1}\fi}
+\makeatother
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\file}[1]{\texttt{#1}}
+% origin labels
+\newcommand{\pill}[2]{\tikz[baseline=(p.base)]\node[rounded corners=1.5pt,fill=#1,text=white,inner xsep=3pt,inner ysep=1.6pt,font=\sffamily\scriptsize\bfseries,line width=0pt](p){#2};}
+\newcommand{\tagI}{\pill{cIntro}{Introduced}}
+\newcommand{\tagA}{\pill{cAdapt}{Re-used, changed}}
+\newcommand{\tagR}{\pill{cReuse}{Re-used}}

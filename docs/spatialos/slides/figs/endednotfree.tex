@@ -1,0 +1,24 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\def\p{2.05}
+\def\X#1{({(#1+3)*\p}}
+\foreach \y/\s in {30/actor,23/claim,16/radar,9/count} \node[lab,anchor=east] at (-1,\y) {\s};
+\newcommand\tbar[5]{\filldraw[fill=#4,draw=cInk,line width=0.4pt] ({(#1+3)*\p},#3-2.4) rectangle ({(#2+3)*\p},#3+2.4);
+  \node[lab] at ({((#1+#2)/2+3)*\p},#3) {#5};}
+\tbar{-3}{6}{30}{cA!25}{FLYING}
+\tbar{6}{26}{30}{cBad!18}{LOST}
+\tbar{-3}{6}{23}{cA!25}{ACTIVATED}
+\tbar{6}{23}{23}{cWarn!30}{CONTINGENT}
+\foreach \t in {-2,...,9,13} \fill ({(\t+3)*\p},16) circle (0.65);
+\foreach \t/\n in {7/0,8/0,9/0,10/1,11/2,12/3,13/0,14/1,15/2,16/3,17/4,18/5,19/6,20/7,21/8,22/9}
+  \node[lab,inner sep=0pt] at ({(\t+3)*\p},9) {\n};
+\node[lab,inner sep=0pt,font=\scriptsize\bfseries] at ({(23.25+3)*\p},9) {10};
+\node[lab,anchor=south west] at ({(6+3)*\p-1},33) {declared at tick 6};
+\node[lab,anchor=south] at ({(13+3)*\p+5},16.8) {late detection};
+\node[lab,anchor=north] at ({(6+3)*\p},14.3) {object gone after tick 9};
+\draw[dashed,line width=0.5pt] ({(23+3)*\p},11.5) -- ({(23+3)*\p},27.4);
+\node[lab,anchor=north east] at ({(26+3)*\p},6.8) {consecutive ticks with no object;\\at 10: space freed, \texttt{CLEARED}};
+\draw[axis] ({0},-1) -- ({(26.5+3)*\p},-1);
+\foreach \t in {0,5,10,15,20,25} \draw ({(\t+3)*\p},-1) -- ++(0,-1) node[lab,below] {\t};
+\node[lab,anchor=east] at (-1,-3.5) {tick};
+\node[lab,anchor=north] at (26,-7.5) {voxels that no radar covers:\\freed after 120 ticks, and logged};
+\end{tikzpicture}\end{document}

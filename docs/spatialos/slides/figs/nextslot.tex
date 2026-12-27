@@ -1,0 +1,20 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\def\p{2}
+\newcommand\blk[4]{\filldraw[fill=#4,draw=#4,line width=0.4pt] (#1*\p,#3-1.6) rectangle (#2*\p,#3+1.6);}
+\newcommand\want[4]{\draw[#4,line width=1pt] (#1*\p,#3-1.2) rectangle (#2*\p,#3+1.2);}
+\foreach \Y/\s in {33/{try 1: delay 0},19/{try 2: delay 8},5/{try 3: delay 15, free}} {
+  \node[lab,anchor=south west] at (-7,\Y+2) {\s};
+  \blk{0}{10}{\Y}{cBad!25}\blk{13}{20}{\Y-4}{cBad!25}
+  \node[lab,anchor=east] at (-1,\Y) {$v$};
+  \node[lab,anchor=east] at (-1,\Y-4) {$w$};
+}
+\want{2}{8}{33}{cBad}\want{5}{11}{29}{cA}
+\want{10}{16}{19}{cA}\want{13}{19}{15}{cBad}
+\want{17}{23}{5}{cA}\want{20}{26}{1}{cA}
+\draw[dashed,line width=0.5pt] (10*\p,15.5) -- (10*\p,35);
+\node[lab,anchor=south] at (10*\p,35) {$t_1$};
+\node[lab,anchor=west,align=left] at (13*\p,33) {\texttt{check} returns $(v,t_0,t_1)$};
+\draw[axis] (0,-3) -- (29*\p,-3);
+\node[lab,anchor=north east] at (29*\p,-3.5) {time (ticks)};
+\node[lab,anchor=north west] at (-7,-7) {\textcolor{cBad}{filled}: taken\quad outline: route's interval\\delay $= \max(t_1 - t_{\mathrm{enter}})$, $t_{\mathrm{enter}}$ at delay 0};
+\end{tikzpicture}\end{document}

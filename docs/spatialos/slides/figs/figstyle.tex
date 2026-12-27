@@ -1,0 +1,26 @@
+% Shared style of every diagram. Used by figs/*.tex (standalone) and by the deck and the report.
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.misc,fit,calc,backgrounds,patterns,decorations.pathreplacing}
+% origin of a concept
+\definecolor{cIntro}{HTML}{0B5FA5}   % introduced here
+\definecolor{cAdapt}{HTML}{B85C00}   % re-used, changed
+\definecolor{cReuse}{HTML}{5F6368}   % re-used as it is
+% roles in the diagrams
+\definecolor{cA}{HTML}{2F6DB5}       % first drone / granted space
+\definecolor{cB}{HTML}{2A8C6E}       % second drone
+\definecolor{cBad}{HTML}{B3261E}     % refused, taken, revoked
+\definecolor{cWarn}{HTML}{C98A00}    % contingency, warning
+\definecolor{cInk}{HTML}{202124}
+\definecolor{cSoft}{HTML}{DADCE0}
+\tikzset{
+  every picture/.style={font=\footnotesize, color=cInk, line width=0.6pt},
+  box/.style={draw=cInk, fill=white, rounded corners=1.5pt, align=center, inner sep=3.5pt, minimum height=5.5mm},
+  state/.style={box, minimum width=17mm},
+  flow/.style={-{Stealth[length=2mm,width=1.6mm]}, draw=cInk},
+  lab/.style={font=\scriptsize, align=center, inner sep=1.5pt},
+  axis/.style={-{Stealth[length=2mm,width=1.6mm]}, draw=cInk},
+}

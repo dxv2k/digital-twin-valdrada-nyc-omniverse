@@ -1,0 +1,31 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=0.99mm,y=1mm]
+\def\H{9.5}
+\tikzset{c/.style={lab,inner sep=0pt}}
+% columns: left edges
+\newcommand\cell[5]{\filldraw[fill=#4,draw=white,line width=1pt] (#1,#2) rectangle (#1+#3,#2-\H);
+  \node[c] at (#1+#3/2,#2-\H/2) {#5};}
+\def\G{cA!18}\def\T{cWarn!28}\def\R{cBad!18}\def\A{cSoft!70}
+\def\rh{26}
+\node[c,anchor=west,align=left] at (0,6) {who asks\\(rows) / who\\holds (columns)};
+\foreach \x/\w/\s in {26/16/free, 42/21/{ordinary claim\\(future use)}, 63/24/{claim of a\\\texttt{COMMITTED} owner\\(take-off, landing)},
+   87/18/hold volume, 105/22/{frozen claim\\(\texttt{NONCONF.},\\\texttt{CONTINGENT})}, 127/15/building}
+  \node[c] at (\x+\w/2,6) {\s};
+\draw (0,0.5) -- (142,0.5);
+\foreach \y/\s in {0/ordinary claim, -9.5/{\texttt{EMERGENCY}\\claim of an actor}, -19/{\texttt{hold()} of\\a drone}, -28.5/{kernel volume\\(keep-out,\\contingency)}}
+  \node[c,anchor=west,align=left] at (0,\y-\H/2) {\s};
+\foreach \y in {0,-9.5,-19,-28.5} {\cell{26}{\y}{16}{\G}{granted}}
+\foreach \x/\w in {42/21,63/24,87/18,105/22,127/15} {\cell{\x}{0}{\w}{\R}{refused\\\texttt{-EBUSY}}}
+\cell{42}{-9.5}{21}{\T}{takes it;\\\texttt{SIG\_REVOKE}}
+\foreach \x/\w in {63/24,87/18,105/22,127/15} {\cell{\x}{-9.5}{\w}{\R}{refused\\\texttt{-EBUSY}}}
+\cell{42}{-19}{21}{\T}{takes it;\\\texttt{SIG\_REVOKE}}
+\cell{63}{-19}{24}{\A}{goes around it$^{a}$}
+\cell{87}{-19}{18}{\A}{goes\\around it}
+\cell{105}{-19}{22}{\A}{goes around it}
+\cell{127}{-19}{15}{\A}{goes\\around it}
+\cell{42}{-28.5}{21}{\T}{takes it;\\\texttt{SIG\_HOLD},\\\texttt{SIG\_REVOKE}}
+\cell{63}{-28.5}{24}{\A}{goes around it;\\\texttt{SIG\_HOLD}}
+\cell{87}{-28.5}{18}{\A}{goes around;\\\texttt{SIG\_HOLD}}
+\cell{105}{-28.5}{22}{\A}{goes around it;\\\texttt{SIG\_HOLD}$^{b}$}
+\cell{127}{-28.5}{15}{\A}{goes\\around it}
+\node[lab,anchor=north west,align=left] at (0,-39) {$^{a}$ except the voxel the holder is in: it takes that one, \texttt{SIG\_REVOKE}.\quad $^{b}$ not sent to the actor the volume is about.};
+\end{tikzpicture}\end{document}

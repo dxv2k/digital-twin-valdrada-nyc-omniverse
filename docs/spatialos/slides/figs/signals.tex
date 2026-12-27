@@ -1,0 +1,14 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\usepackage{booktabs,array}\begin{document}\scriptsize\setlength{\tabcolsep}{2.5pt}\renewcommand{\arraystretch}{1.05}%
+\begin{tabular}{@{}l l l@{}}\toprule
+signal & raised when & if not handled\\\midrule
+\texttt{SIG\_HOLD} & claim meets a closed volume & claim frozen\\
+\texttt{SIG\_REVOKE} & part of the claim was taken & claim frozen\\
+\texttt{SIG\_LAND} & order of the authority & claim frozen\\
+\texttt{SIG\_END} & order of the authority & ended at once\\
+\texttt{SIG\_CONFORM} & seen outside its claim & grace time runs\\
+\texttt{SIG\_WEATHER} & notice closes part of a claim & cut at the start\\
+\texttt{SIG\_RESUME} & cause of a hold is gone & nothing\\
+\texttt{SIG\_CHILD} & a child ended & nothing\\
+\texttt{SIG\_ALARM} & time is up & nothing\\
+\texttt{SIG\_SLOT} & a charging bay is free & nothing\\\bottomrule
+\end{tabular}\end{document}

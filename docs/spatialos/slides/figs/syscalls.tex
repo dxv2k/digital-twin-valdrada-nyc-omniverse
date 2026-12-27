@@ -1,0 +1,18 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\usepackage{booktabs,array}\begin{document}\scriptsize\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.02}%
+\begin{tabular}{@{}>{\bfseries}l l l@{\hspace{5mm}}l l@{}}\toprule
+ & call & UNIX & call & UNIX\\\midrule
+Space & \texttt{claim} & open & \texttt{release} & close\\
+ & \texttt{check} & access & \texttt{hold} & pause\\
+ & \texttt{geofence} & chroot & & \\\midrule
+Life & \texttt{connect} & fork & \texttt{end} & exit\\
+ & \texttt{collect} & waitpid & \texttt{my\_id} & getpid\\
+ & \texttt{register} & -- & & \\\midrule
+Data & \texttt{query} & stat & \texttt{read} & read\\
+ & \texttt{report} & write & \texttt{time} & time\\
+ & \texttt{usage} & times & \texttt{flush} & sync\\\midrule
+Events & \texttt{signal} & kill & \texttt{on\_signal} & signal\\
+ & \texttt{alarm} & alarm & & \\\midrule
+Bays & \texttt{dock} & -- & \texttt{undock} & --\\\midrule
+Errors & \multicolumn{4}{l}{\texttt{-EBUSY} space taken \enspace \texttt{-EACCES} closed by weather}\\
+ & \multicolumn{4}{l}{\texttt{-EPERM} outside geofence \enspace \texttt{-EAGAIN} table full}\\\bottomrule
+\end{tabular}\end{document}
