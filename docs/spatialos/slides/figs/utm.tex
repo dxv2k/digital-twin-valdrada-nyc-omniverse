@@ -4,10 +4,10 @@
 \node[b] (ob) at (0,-24) {operator B};
 \node[b] (sa) at (46,0) {service supplier A};
 \node[b] (sb) at (46,-24) {service supplier B};
-\node[b,minimum height=14mm] (dss) at (98,-12) {discovery service:\\which intents exist where};
+\node[b,minimum height=14mm] (dss) at (98,-12) {discovery service:\\where intents exist};
 \draw[flow] (oa) -- node[lab,above] {flight plan} (sa);
 \draw[flow] (ob) -- node[lab,above] {flight plan} (sb);
-\draw[flow,{Stealth[length=2mm,width=1.6mm]}-{Stealth[length=2mm,width=1.6mm]}] (sa) -- node[lab,right] {operational intents\\(4D volumes per flight)} (sb);
+\draw[flow,{Stealth[length=2mm,width=1.6mm]}-{Stealth[length=2mm,width=1.6mm]}] (sa) -- node[lab,right] {operational intents\\of the flights} (sb);
 \draw[flow] (sa.east) -- (dss.north west);
 \draw[flow] (sb.east) -- (dss.south west);
 \end{tikzpicture}\end{document}

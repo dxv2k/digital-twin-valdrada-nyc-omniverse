@@ -9,13 +9,13 @@
 \draw[cA,line width=1.1pt] (0,5*\th) -- (6*\cw,23*\th);
 \draw[cB,line width=1.1pt] (8*\cw,27*\th) -- (3*\cw,42*\th);
 \draw[cInk,dashed] (5*\cw,0) rectangle (6*\cw,48*\th);
-\node[lab,anchor=south] (m) at (4*\cw,48*\th+1.2) {one voxel, two owners, never at the same tick};
+\node[lab,anchor=south] (m) at (4*\cw,48*\th+1.2) {one cell, two reservations, disjoint time intervals};
 \draw[axis] (0,0) -- (8*\cw+3,0);
 \draw[axis] (0,0) -- (0,51*\th);
 \foreach \t in {0,10,20,30,40} \draw (0,\t*\th) -- (-1,\t*\th) node[lab,left] {\t};
-\node[lab,rotate=90,anchor=south] at (-5.5,24*\th) {time (ticks)};
-\node[lab,anchor=north] at (4*\cw,-0.8) {voxels along a corridor};
+\node[lab,rotate=90,anchor=south] at (-5.5,24*\th) {time steps};
+\node[lab,anchor=north] at (4*\cw,-0.8) {airspace cells along a corridor};
 \node[lab,cA,fill=white] at (7*\cw,11*\th) {drone 1};
 \node[lab,cB,fill=white,anchor=north] at (7.5*\cw-0.5,20*\th) {drone 2};
-\node[lab,anchor=west,align=left,fill=white] at (0.6,37*\th) {box: claimed\\$[t_0,t_1)$\\line: transit};
+\node[lab,anchor=west,align=left,fill=white] at (0.6,37*\th) {rectangle: reserved\\interval $[t_0,t_1)$\\line: flight path};
 \end{tikzpicture}\end{document}

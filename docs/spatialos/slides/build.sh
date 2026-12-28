@@ -12,3 +12,4 @@ fi
 for f in deck report; do "$T/tectonic" "$f.tex"; done
 mv deck.pdf spatialos-slides.pdf
 mv report.pdf spatialos-report.pdf
+(cd ../../.. && uv run python docs/spatialos/slides/terms.py)

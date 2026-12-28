@@ -12,7 +12,7 @@
 \foreach \i in {0,...,3} {\flw{\i}}
 \drone{2}{0.6*\ch}{cA}\drone{0}{0.6*\ch}{cB}
 \node[lab,anchor=south west] at (0,2*\ch+0.3) {before};
-\node[lab,anchor=south] at (5*\cw,2*\ch+0.3) {claimed voxels ahead};
+\node[lab,anchor=south] at (5*\cw,2*\ch+0.3) {reserved cells ahead};
 \end{scope}
 \fill[cA!30] (3*\cw,0) rectangle (4*\cw,\ch);
 \fill[cWarn!45] (2*\cw,0) rectangle (3*\cw,2*\ch);
@@ -22,9 +22,9 @@
 \draw[cBad,line width=0.9pt] (2.3*\cw,0.3) -- (2.7*\cw,1.7) (2.3*\cw,1.7) -- (2.7*\cw,0.3);
 \drone{2}{1.5*\ch}{cA}\drone{0}{0.6*\ch}{cB}
 \draw[flow] (2.5*\cw,0.55*\ch) -- (2.5*\cw,1.2*\ch);
-\node[lab,anchor=south west] at (0,2*\ch+0.3) {after \texttt{hold()}};
-\node[lab,anchor=south] at (4.7*\cw,2*\ch+0.3) {\textcolor{cWarn}{hold volume: 2 voxels}};
-\node[lab,anchor=north,cA] at (6*\cw,-0.5) {released from\\now + 3 ticks};
-\node[lab,anchor=north,cBad] at (2.2*\cw,-0.5) {follower's claim cut:\\it gets \texttt{SIG\_REVOKE}};
-\node[lab,anchor=north west,align=left] at (0,-8.3) {bars: \textcolor{cB}{follower}'s claim (other ticks)};
+\node[lab,anchor=south west] at (0,2*\ch+0.3) {after the hold};
+\node[lab,anchor=south] at (4.7*\cw,2*\ch+0.3) {\textcolor{cWarn}{hold: 2 cells}};
+\node[lab,anchor=north,cA] at (6*\cw,-0.5) {released from\\now + 3 time steps};
+\node[lab,anchor=north,cBad] at (2.2*\cw,-0.5) {reservation of the follower\\withdrawn in this cell};
+\node[lab,anchor=north west,align=left] at (0,-8.3) {bars: reservation of the \textcolor{cB}{follower} (other time steps)};
 \end{tikzpicture}\end{document}

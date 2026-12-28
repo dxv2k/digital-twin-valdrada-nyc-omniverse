@@ -1,0 +1,14 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{b/.style={box,text width=31mm,minimum height=13mm},lab/.append style={font=\footnotesize,inner sep=2.6pt}}
+\node[b] (d) at (0,0) {drones\\(route planning on board)};
+\node[b,draw=cIntro,fill=cIntro!10,line width=1pt,text width=36mm,minimum height=16mm] (s) at (66,0) {\textbf{reservation service}\\decides once\\per time step};
+\node[b] (t) at (124,0) {reservation table\\(cell, interval, flight)};
+\node[b] (r) at (66,-32) {radar};
+\node[b] (e) at (0,-32) {evaluator};
+\draw[flow] ([yshift=3mm]d.east) -- node[lab,above] {requests, reports} ([yshift=3mm]s.west);
+\draw[flow] ([yshift=-3mm]s.west) -- node[lab,below] {results, notifications} ([yshift=-3mm]d.east);
+\draw[flow,{Stealth[length=2mm,width=1.6mm]}-{Stealth[length=2mm,width=1.6mm]}] (s) -- (t);
+\draw[flow] (r) -- node[lab,right] {observations} (s);
+\draw[flow,dashed] (d) -- node[lab,left] {true positions} (e);
+\draw[flow] (d.south east) -- node[lab,above right,pos=0.55] {detection} (r.north west);
+\end{tikzpicture}\end{document}

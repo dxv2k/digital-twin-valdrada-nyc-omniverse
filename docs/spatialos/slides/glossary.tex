@@ -1,0 +1,23 @@
+% Terms of the deck and the report: input by both.
+Airspace cell & cuboid of airspace of \N{p.voxel}\,m & \cite{dai2021airmatrix}\\
+Time step & $\Delta t=\N{p.tick}$\,s; requests are decided once per time step & \cite{silver2005cooperative}\\
+Reservation & airspace cells with time intervals held by one flight & \cite{dresner2008multiagent}\\
+Operational intent & volumes of airspace and time planned for one flight; not always exclusive & \cite{astm2021f3548}\\
+Reservation service & component that decides all requests; ``kernel'' in operating systems & \cite{dresner2008multiagent}\\
+Strategic deconfliction & removal of conflicts between flights before departure & \cite{astm2021f3548}\\
+Drone; flight & unmanned aircraft; one trip of a drone & \cite{eu2021uspace}\\
+Report; notification & message from a drone; message from the reservation service & this study\\
+Observation & position of a drone known from a report or from radar & this study\\
+Loss of separation & horizontal distance below \N{p.dh}\,m and vertical distance below \N{p.dv}\,m & this study\\
+Avoidance & a drone stops when it predicts a loss of separation & \cite{kuchar2000review}\\
+Collision & two drones closer than \N{p.coll}\,m, or a drone inside a building & this study\\
+Nominal; non-conforming & flight observed inside; outside its reservation & \cite{astm2021f3548}\\
+Contingent & flight with a lost link or non-conforming for more than \N{p.grace} time steps & \cite{astm2021f3548}\\
+Lost link & no report for more than \N{p.link} time steps & \cite{eu2021uspace}\\
+Unknown object & radar detection that belongs to no known drone & this study\\
+Contingency volume & airspace closed around a contingent flight or an unknown object & \cite{astm2021f3548}\\
+Vacancy & no object observed in the cells for \N{p.clear} time steps & \cite{zahed2026resilient}\\
+Hold & hovering with a reservation at the present position & \cite{easa2022uspace}\\
+Withdrawal & removal of cells from a granted reservation by the service & \cite{butler2020drone}\\
+Blocking interval & interval in which a requested cell is already reserved & \cite{phillips2011sipp}\\
+Rejected; abandoned & request not granted; flight not started after \N{tries} rejected requests & this study\\

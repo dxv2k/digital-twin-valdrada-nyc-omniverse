@@ -1,16 +1,15 @@
 \documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
-\tikzset{h/.style={box,text width=31mm,minimum height=12mm},u/.style={box,draw=cReuse,fill=cReuse!7,text width=31mm,minimum height=11mm},
-  e/.style={lab,text width=33mm,anchor=north,font=\scriptsize}}
-\node[box,minimum height=8mm] (r) at (55.5,24) {Allocation of a shared resource to moving bodies or programs};
-\foreach \i/\t/\m/\x in {0/{\textbf{Flight-centric}\\deconfliction}/{one flight and its\\4D volumes}/{ASTM F3548, U-space, pre-departure scheduling},
-  1/{\textbf{Airspace} as a\\reservable resource}/{a cell of space\\over time}/{air parcels, 4D cell locks, AirMatrix, intersection tiles},
-  2/{\textbf{Path finding},\\trajectory planning}/{the trajectories\\of all agents}/{reservation tables, safe intervals, contact-based planning},
-  3/{\textbf{Operating-system}\\resource management}/{memory, files,\\processes}/{system calls, signals, leases, deferred reclamation}} {
-  \node[h] (h\i) at (\i*37,6) {\t};
-  \node[u] (u\i) at (\i*37,-12) {\m};
-  \node[e] at (\i*37,-19.5) {\x};
+\tikzset{h/.style={box,text width=41mm,minimum height=9mm},u/.style={box,draw=cReuse,fill=cReuse!7,text width=41mm,minimum height=9mm},
+  e/.style={lab,text width=45mm,anchor=north,font=\footnotesize}}
+\node[box,minimum height=8mm] (r) at (49,24) {Separation of many vehicles in a shared space};
+\foreach \i/\t/\m/\x in {0/{\textbf{Flight-centric deconfliction}}/{one flight}/{ASTM F3548, U-space,\\pre-departure scheduling},
+  1/{\textbf{Reservation of airspace}}/{airspace cell over time}/{air parcels, exclusive cells,\\intersection reservation},
+  2/{\textbf{Path and trajectory planning}}/{paths of all vehicles}/{reservation tables, safe intervals,\\contact-based planning}} {
+  \node[h] (h\i) at (\i*49,8) {\t};
+  \node[u] (u\i) at (\i*49,-8) {\m};
+  \node[e] at (\i*49,-14.5) {\x};
   \draw[flow] (r.south) -- ++(0,-3) -| (h\i.north);
   \draw[flow] (h\i) -- (u\i);}
-\node[lab,anchor=east,rotate=90,anchor=south] at (-18,-12) {unit managed};
-\node[lab,rotate=90,anchor=south] at (-18,6) {family};
+\node[lab,anchor=east] at (-23.5,8) {family};
+\node[lab,anchor=east] at (-23.5,-8) {managed\\unit};
 \end{tikzpicture}\end{document}

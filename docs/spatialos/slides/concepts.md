@@ -2,6 +2,22 @@
 
 This table lists every concept of the slide deck (`spatialos-slides.pdf`) and of the report (`spatialos-report.pdf`). Literature checked on 27 and 28 Dec 2026. Citation keys are those of `refs.bib`.
 
+## Terms
+
+The deck and the report use the terms of `glossary.tex`; this file and the code use the older names.
+
+| Term in the deck and the report | Name here and in the code |
+|---|---|
+| airspace cell; time step | voxel; tick |
+| reservation; reservation service | claim; kernel |
+| request, rejected request, withdrawal | `claim`, `-EBUSY`, `SIG_REVOKE` |
+| notification | signal |
+| loss of separation | intrusion |
+| lost link; take-off or landing | `LOST`; `COMMITTED` |
+| contingency volume (contingent flight, unknown object) | contingency volume, keep-out |
+| withdrawals caused by a hold | hold cascade |
+| scenarios S, M, L | `s_small`, `s1k`, `s10k` |
+
 ## How a label is given
 
 | Label | Rule |

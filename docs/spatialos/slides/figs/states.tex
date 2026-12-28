@@ -1,0 +1,19 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{s/.style={box,minimum width=27mm,minimum height=9mm},lab/.append style={font=\footnotesize,inner sep=2.8pt}}
+\node[s] (n) at (0,0) {nominal};
+\node[s] (l) at (68,0) {take-off or landing};
+\node[s] (c) at (0,-31) {non-conforming};
+\node[s,draw=cWarn,fill=cWarn!14] (k) at (68,-31) {contingent};
+\node[s] (e) at (68,-52) {ended};
+\draw[flow] ([yshift=1.5mm]n.east) -- node[lab,above] {observed above a landing site} ([yshift=1.5mm]l.west);
+\draw[flow] ([yshift=-1.5mm]l.west) -- node[lab,below] {observed elsewhere} ([yshift=-1.5mm]n.east);
+\draw[flow] ([xshift=-3mm]n.south) -- node[lab,left] {observed outside\\its reservation} ([xshift=-3mm]c.north);
+\draw[flow] ([xshift=3mm]c.north) -- node[lab,right] {inside\\again} ([xshift=3mm]n.south);
+\draw[flow] (c) -- node[lab,below] {longer than\\5 time steps} (k);
+\draw[flow] (l) -- node[lab,right] {lost link} (k);
+\draw[flow] ([xshift=-3mm]n.south east) -- node[lab,below left,pos=0.62,inner sep=0.5pt] {lost link} ([yshift=-1.5mm]k.north west);
+\draw[flow] ([xshift=4mm]k.north west) -- node[lab,above right,pos=0.55,inner sep=0.5pt] {hold, after\\reports resume} ([yshift=1.5mm]n.south east);
+\draw[flow] (k) -- node[lab,left] {landed, or\\vacancy confirmed} (e);
+\draw[flow] (l.east) -- ++(9,0) |- (e.east);
+\node[lab,anchor=west] at (91.5,-28) {landed};
+\end{tikzpicture}\end{document}
