@@ -5,34 +5,19 @@
 \rt{The state store is the single source of truth; clients never negotiate space with each other. Build limit: operator and agents also share memory. The parts mirror a computer OS \parencite{ritchie1974unix,mei2025aios}.}
 \end{frame}
 
-\begin{frame}[t]{Connection: each client holds a session that its calls keep alive}
-% src: kernel.py syscall (every call sets last_call; signals returned with the reply), tick step 3, _lost, _given_up
-% src: DESIGN.md (init_credentials, connect creates a child session); lib/transport.py (InProc only; socket out of scope)
-% src: interuss2021utmapi utm.yaml: subscriptions notify of changes and expire at end time unless refreshed
-\begin{figure}\centering\includegraphics[width=\linewidth,height=40mm,keepaspectratio]{figs/m-approach-session}\caption{Dashed: designed. Blue: from the OS.}\end{figure}
-\rt{Contact is a lease \parencite{gray1989leases}; reservations outlive it until vacancy is observed. A timeout only suspects a failure \parencite{chandra1996unreliable}. Notifications arrive only with the reply to a call, unlike Linux signals \parencite{manpages2026signal}. Designed: two-way connection \parencite{fette2011websocket}.}
+\begin{frame}[t]{Roles: agent as user, operator as admin, tower as observer}
+% src: kernel.py _ingest (a report sets the position; radar sets it for agents without a report), tick (lost link: calls only),
+% conformance.py check, clear_rule; tracks.py (a detection far from every report becomes unknown); modules/predict_cv.py
+% src: kernel.py _sys_read, _sys_check, _sys_collect, _sys_signal; push_detections (radar is not a call)
+% src: khawaja2022survey Sec. I (radar: buildings obstruct the view; intent is hard to learn)
+\begin{figure}\centering\includegraphics[width=\linewidth,height=52mm,keepaspectratio]{figs/m-approach-roles}\end{figure}
+\rt{Orange: designed. Least privilege \parencite{saltzer1975protection}. Radar has no identity \parencite{khawaja2022survey}: a report far from what radar sees creates an unknown object, but does not flag the agent.}
 \end{frame}
 
-\begin{frame}[t]{Visibility: what each client contributes, sees and cannot see}
-% src: kernel.py _sys_read (tracks carry the agent number), _sys_check (cells and times only), _sys_collect, _sys_signal
-% src: world/stub.py radar_detections (range, probability, noise; no line-of-sight test); khawaja2022survey: buildings obstruct the view (Sec. I); intent is sometimes hard to learn (Sec. I)
-% src: faa2021remoteid: broadcast at least 1 message per second
-\begingroup\scriptsize\renewcommand{\arraystretch}{1.25}\setlength{\tabcolsep}{1.0mm}%
-\begin{tabular}{@{}L{18mm}L{28mm}L{33mm}L{30mm}L{26mm}@{}}\toprule
-\textbf{Client} & \textbf{Contributes} & \textbf{Sees} & \textbf{Does not see} & \textbf{Limits}\\\midrule
-\textbf{Agent} & reports each step (Remote ID: $\geq$1 per second \cite{faa2021remoteid}); check, request, hold, release
- & own reservations and notifications; closed areas; nearby tracks; \dz{occupancy along its route}
- & others' reservations and routes; \dz{others' session numbers (tracks show them today)}
- & lost link after \N{p.link} steps without a call; region read is size-limited\\\midrule
-\textbf{Operator} & opens sessions and assigns trips to its agents; collects ended ones; \dz{own credentials}
- & usage of each ended agent; \dz{live state of its agents; load per area; score and budget}
- & other operators' agents: it can collect and signal only its own
- & \dz{budget limits what its agents may reserve}\\\midrule
-\textbf{Observation} & object positions each step, also of objects that never report
- & nothing: it only writes
- & identity; intent is only estimated \cite{khawaja2022survey}; reservations
- & range \N{p.range}\,m; line of sight \cite{khawaja2022survey} (not simulated by the simple radar)\\\bottomrule
-\end{tabular}\par\endgroup
-\vspace{1mm}{\scriptsize\color{cAdapt}$\dagger$ designed, not built.}
-\rt{Each client gets only what its task needs \parencite{saltzer1975protection}. A report names its agent but relies on its honesty; radar checks without names.}
+\begin{frame}[t]{Operator: a journal when all is well, manual action in exceptions}
+% src: eventlog.py, run.py events.jsonl; kernel.py _lost, make_contingent, _sys_signal, _sys_release (own reservations only)
+% src: actors/operator.py: the built operator only connects and collects; no code informs an operator or a person
+% src: parasuraman2000model Table I, level 7: executes automatically, then necessarily informs the human
+\begin{figure}\centering\includegraphics[width=\linewidth,height=55mm,keepaspectratio]{figs/m-approach-modes}\end{figure}
+\rt{Dashed or orange: designed. The OS acts, then informs \parencite{parasuraman2000model}. Built calls for hold, land and end exist; the fixed-rule operator does not use them.}
 \end{frame}

@@ -22,6 +22,10 @@ LABELS = r"""SIG_\w+|-?E(?:BUSY|ACCES|AGAIN|PERM)|\w+\(\)|\bC\d{1,2}\b|introduce
     |novel\w*|powerful|simply|COMMITTED|LOST|s_small|s1k|s10k|!"""
 
 
+# proper names of venues and repositories, not terms of this study
+VENUES = r"Drones \(MDPI\)|dos-kernel"
+
+
 def pages(pdf: str) -> list[str]:
     out = subprocess.run(["pdftotext", str(HERE / pdf), "-"], capture_output=True, text=True, check=True).stdout
     return [re.sub(r"\s+", " ", p) for p in out.split("\f")]
@@ -63,7 +67,7 @@ def main() -> None:
     for n, (src, page) in enumerate(zip(frames, text), 1):
         title = re.match(r"\[[^]]*\]\{(.*)\}", src)
         title = title[1] if title else "Title"
-        page_hits = [] if title in ("Title", "Glossary") else hits(page)
+        page_hits = [] if title in ("Title", "Glossary") else hits(re.sub(VENUES, "", page))
         k = sum(words(a) for a in macro_args(src, "\\rt"))
         if n > 1:
             counts.append(k)

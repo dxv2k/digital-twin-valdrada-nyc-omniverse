@@ -1,0 +1,32 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% src: spatialos/kernel/kernel.py (_ingest: report first, radar for agents without a report; tick: lost link by calls;
+% _update_keepouts + modules/predict_cv.py: unknown objects), conformance.py (check, clear_rule), tracks.py; orange = designed
+\newcommand{\dz}[1]{\textcolor{cAdapt}{#1}}
+\tikzset{card/.style={box,text width=37mm,align=left,inner sep=1.8mm},w/.style={flow,line width=0.9pt},r/.style={flow,line width=0.9pt,draw=cIntro},
+  lab/.append style={font=\footnotesize}}
+\node[card,draw=cA,line width=1pt,anchor=north west] (ag) at (0,53) {\textbf{agent = user, application}\\[1mm]
+  \textbf{writes} position, requests\\[0.6mm]\textbf{reads} own reservations, notifications, nearby positions\\[0.6mm]
+  \textbf{not allowed} others' reservations; \dz{their session numbers}};
+\node[card,draw=cB,line width=1pt,anchor=north east] (op) at (146,53) {\textbf{operator = admin}\\[1mm]
+  \textbf{writes} agent sessions, trips, signals to its agents\\[0.6mm]\textbf{reads} ``agent ended'' and its usage; \dz{live state, score}\\[0.6mm]
+  \textbf{not allowed} other operators' agents};
+\node[box,draw=cIntro,fill=cIntro!8,line width=1.2pt,minimum width=51mm,minimum height=37mm] (st) at (73,34.5) {};
+\node[anchor=north] at (73,52.5) {\textbf{OS state: the single truth}};
+\node[anchor=north,inner sep=0pt] at (73,47) {\renewcommand{\arraystretch}{1.25}\setlength{\tabcolsep}{1mm}%
+  \begin{tabular}{@{}ll@{}}
+  \textbf{question} & \textbf{decided by}\\\hline
+  who may be where? & OS only\\
+  where is an agent? & report, else radar\\
+  link lost? & no calls in time\\
+  off its plan? & outside reservation\\
+  space free again? & radar (or timeout)\\
+  unknown object? & radar\\
+  \end{tabular}};
+\node[card,draw=cWarn,line width=1pt,text width=96mm,align=center,anchor=south] (tw) at (73,0) {\textbf{tower = observer}\quad \textbf{writes} radar detections\quad \textbf{reads} nothing\\
+  \textbf{cannot see} identity, intent, hidden objects \quad \dz{own session}};
+\draw[w] ([yshift=5mm]ag.east) -- node[lab,above] {writes} ([yshift=5mm]ag.east -| st.west);
+\draw[r] ([yshift=-5mm]ag.east -| st.west) -- node[lab,below] {reads} ([yshift=-5mm]ag.east);
+\draw[w] ([yshift=5mm]op.west) -- node[lab,above] {writes} ([yshift=5mm]op.west -| st.east);
+\draw[r] ([yshift=-5mm]op.west -| st.east) -- node[lab,below] {reads} ([yshift=-5mm]op.west);
+\draw[w] (tw.north) -- node[lab,right] {writes (separate input)} (tw.north |- st.south);
+\end{tikzpicture}\end{document}
