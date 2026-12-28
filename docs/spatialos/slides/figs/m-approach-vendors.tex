@@ -1,0 +1,28 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% src: kernel/scheduler.py CounterScheduler: emergencies first, then fewest recent decisions, counted per agent
+% (configs/defaults.yaml: every agent priority 15) -> if all keep asking, turns follow the number of agents: 1:10:2.
+% Weights 200:100:100 are an example. Linux: cgroup-v2 cpu.weight, cpu.max; sched(7) real-time, autogroup. orange = designed
+\definecolor{cC}{HTML}{6B4C9A}
+\newcommand{\seg}[5]{\fill[#4!25] (#1,#3) rectangle (#2,#3+8); \draw[#4,line width=0.8pt] (#1,#3) rectangle (#2,#3+8); \node at ({(#1+#2)/2},#3+4) {#5};}
+\node[anchor=west,inner sep=0pt] at (0,52) {\textbf{``How much space can you give me?''} A: 1,000 \ B: 10,000 \ C: 2,000 agents};
+% today
+\node[anchor=west,inner sep=0pt] at (0,45) {\textbf{today}: turns per agent; if all keep asking, the biggest fleet gets most};
+\seg{0}{7}{33}{cA}{A} \seg{7}{76}{33}{cB}{B 77\,\%} \seg{76}{90}{33}{cC}{C}
+% designed
+\node[anchor=west,inner sep=0pt,text=cAdapt] at (0,27) {\textbf{designed}: shares per vendor, by weight};
+\seg{0}{45}{15}{cA}{A 50\,\% (weight 200)} \seg{45}{67.5}{15}{cB}{B 25\,\%} \seg{67.5}{90}{15}{cC}{C 25\,\%}
+\node[box,dashed,draw=cAdapt,text width=88mm,minimum height=8mm] at (45,6) {score $\rightarrow$ weight (share when crowded) and budget (upper limit)};
+\draw[flow,draw=cAdapt] (45,10.2) -- (45,14.5);
+% mapping
+\node[anchor=north west,inner sep=0pt] at (95,55) {\renewcommand{\arraystretch}{1.45}\setlength{\tabcolsep}{1.2mm}%
+\begin{tabular}{@{}ll@{}}
+\textbf{Linux} & \textbf{this OS}\\\hline
+process & agent\\
+control group & \textcolor{cAdapt}{vendor}\\
+CPU time & space cells $\times$ time\\
+\texttt{cpu.weight} & \textcolor{cAdapt}{share by score}\\
+\texttt{cpu.max} & \textcolor{cAdapt}{budget}\\
+real-time first & emergencies first\\
+fair turns & fewest turns next\\
+\end{tabular}};
+\end{tikzpicture}\end{document}

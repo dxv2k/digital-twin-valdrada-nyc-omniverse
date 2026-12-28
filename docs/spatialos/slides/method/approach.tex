@@ -1,8 +1,23 @@
-\begin{frame}[t]{Approach: clients share one server state through one call interface}
-% src: spatialos/kernel/kernel.py (calls, step order, push_detections), conformance.py, scheduler.py; score and budget: no code
-% src: fleet/dispatch.py, fleet/drone.py: trips are assigned by direct calls; the drone reads the dispatcher's booked/closed state and claim ids
-\begin{figure}\centering\includegraphics[width=\linewidth,height=51mm,keepaspectratio]{figs/overview}\end{figure}
-\rt{The state store is the single source of truth; clients never negotiate space with each other. Build limit: operator and agents also share memory. The parts mirror a computer OS \parencite{ritchie1974unix,mei2025aios}.}
+\begin{frame}[t]{One city, many vendors: one operating system shares the space}
+% src: the goal picture; vendor fleet sizes are an example, not a run; built runs: simulated UAVs, 4 fleet operators (configs/defaults.yaml)
+\begin{figure}\centering\includegraphics[width=\linewidth,height=53mm,keepaspectratio]{figs/m-approach-city}\end{figure}
+\rt{The OS shares a city's space among vendors, as a computer OS shares CPU and memory among applications \parencite{ritchie1974unix}. Orange: designed. Fleet sizes are an example.}
+\end{frame}
+
+\begin{frame}[t]{Agent's view: I move on my own; the OS steps in only on a fault}
+% src: kernel.py _sys_claim, _decide, _sys_report, tick; conformance.py; space_table.py DictSpaceTable.conflicts (looks up only the requested cells)
+% src: numbers: eval/evaluation.tex scheduling slide (scenario L, condition D)
+\begin{figure}\centering\includegraphics[width=\linewidth,height=49mm,keepaspectratio]{figs/m-approach-agent}\end{figure}
+\rt{More agents, same loop; a check reads only the cells asked for. Tested: \N{r.timeL.air} airborne UAVs, median \N{r.timeL.median}\,ms per step, but \N{r.timeL.over} of \N{b.steps} steps over \N{p.tick}\,s. 10,000: not tested.}
+\end{frame}
+
+\begin{frame}[t]{Vendor's view: how much space in this city can I get?}
+% src: kernel/scheduler.py CounterScheduler, FcfsScheduler.add (emergencies first); counters are per agent, not per vendor
+% src: docs.kernel.org cgroup-v2: cpu.weight shares CPU among active groups in proportion; cpu.max limits a group per period
+% src: man7 sched(7): real-time policies run before normal ones; autogroup gives each session one share, however many processes it has
+% src: docs.kernel.org sched-eevdf: equal CPU time among runnable tasks of the same priority (Linux 6.6 onwards)
+\begin{figure}\centering\includegraphics[width=\linewidth,height=52mm,keepaspectratio]{figs/m-approach-vendors}\end{figure}
+\rt{Linux shares by weight and group, not by who came first \parencite{linux2026sched,linux2026eevdf,heo2015cgroup}. Unlike CPU time, granted cells are normally not taken back. Orange: designed.}
 \end{frame}
 
 \begin{frame}[t]{Roles: agent as user, operator as admin, tower as observer}
