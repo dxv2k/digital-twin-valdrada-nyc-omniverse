@@ -23,150 +23,166 @@
 \begin{document}
 %%BODY
 \begin{center}
-{\LARGE\bfseries Spatial OS: handing out city airspace\\[0.5mm] the way a kernel hands out memory\par}
-\vspace{2mm}{\large Technical report on concepts, origins and evidence\par}
-\vspace{1mm}{\small 27 December 2026. Research prototype, simulation only. To be read before the slides (\file{spatialos-slides.pdf}).\par}
+{\LARGE\bfseries Spatial OS: kernel-based allocation of urban airspace\\[0.5mm] to drones in space and time\par}
+\vspace{2mm}{\large \DJ inh Xu\^an V\~u\par}
+\vspace{1mm}{\small Technical report for review, 28 December 2026. Simulation study. Companion slides: \file{spatialos-slides.pdf}.\par}
 \end{center}
 
 \begin{quote}\small
-\textbf{Abstract.} We treat a box of air during one second as the thing to be managed, and a flight as a program that asks for such boxes. One kernel owns the air, grants or refuses each request as a whole, and reacts when a drone falls silent, leaves its space, stops, or when an unknown object appears. The resource model, exclusive ownership of space-time cells, is known. What we add is a system-call interface to it and three rules for an owner that has a body. In simulation, with \N{seeds} seeds per case, drones with claims had \N{D.s10k.intr} intrusions in \N{d.fh10} flight-hours at the largest scale; without claims, at equal traffic, there were \N{eqB.s10k.intr} per run. The price is high: \N{D.ssmall.given} to \N{D.s10k.given}\,\% of the flights were given up on the ground. No rule has been tested alone yet, and the value of a cubic metre, the question behind this work, is planned and not built.
+\textbf{Abstract.} Current concepts for drone traffic in cities manage flights: each flight is checked against the others before departure. We manage the space instead. The managed object is a box of air during one second, and a flight is a program that requests such boxes from one kernel. Exclusive cells in space and time are known from earlier work. We study the case in which the owner of a cell is a body that can fail, drift or stop reporting. We introduce a system-call interface and three rules: separate timers for liveness and position, an inferred take-off and landing state, and an atomic hold request with a count of the claims it cuts. In simulation, with \N{seeds} seeds per case, drones with claims had \N{D.s10k.intr} intrusions in \N{d.fh10} flight-hours at the largest scale; without claims, at similar traffic, there were \N{eqB.s10k.intr} per run. With claims, \N{D.ssmall.given} to \N{D.s10k.given}\,\% of the flights were given up before departure. The introduced rules have not been tested in isolation.
 \end{quote}
 
-\section{Question and method}
-The guiding idea is to manage the space, not the flights. We ask: \emph{if one kernel hands out the air like a scarce resource, can many drones share it without coming too close, and does the kernel keep up with real time?} The answer must come from a rule that can be stated, its effect, and its price.
+\section{Introduction}
+A forecast for Paris in 2035 gives \N{lit.paris} delivery drones in the airspace of the city in its middle scenario \parencite{doole2018density}. The standard ASTM F3548 and the European U-space regulation describe how such traffic is to be separated before departure: a service supplier compares the 4D volumes of a planned flight with the volumes of the flights already accepted \parencite{astm2021f3548,eu2021uspace}. The unit of record is the flight.
 
-Each concept below has one of three labels. \tagI\ means that a literature search found no source with the same rule; its parts are known. \tagA\ means that a source has the principle and the text says what we changed. \tagR\ means taken as it is. ``Not found'' depends on the search; the queries are listed in \file{concepts.md}. ASTM F3548-21 is sold by ASTM; we read its open interface definition and a preview copy. ``SpatialOS'' is also the name of an unrelated product \parencite{russell2015spatialos}; ours is a working title.
+This report takes the space as the unit of record. One kernel stores the owner of every cell of air at every second and decides each request against this record. The report follows this order: related work (section~\ref{sec:related}), the gap (section~\ref{sec:gap}), the re-used concepts and our view (section~\ref{sec:view}), the problem statement (section~\ref{sec:problem}), the primitives (section~\ref{sec:prim}), the evaluation (section~\ref{sec:eval}), the limits (section~\ref{sec:limits}) and open questions (section~\ref{sec:open}). ``SpatialOS'' is also the name of an unrelated product \parencite{russell2015spatialos}; our name is provisional. The phrase ``operating system for airspace'' is in use elsewhere \parencite{altitudeangel2018guardian,li2024building,flyward2026sky}.
 
-\section{First bricks}
-A \emph{voxel} is a box of \N{p.voxel}\,m. A \emph{tick} is \N{p.tick}\,s; the kernel decides once per tick. A \emph{volume} is one voxel for the ticks $[t_0,t_1)$. A \emph{claim} $C_i$ is the set of volumes held by drone $i$. The kernel keeps one invariant: for $i\neq j$, no pair $(v,t)$ is in both $C_i$ and $C_j$.
+\section{Related work}\label{sec:related}
+We group the literature by the unit that is managed (figure~\ref{fig:tax}).
 
-\textbf{Why separation follows, and when.} The route library claims every voxel that touches a ball of radius $r=\N{p.rbuf}$\,m around the planned point, with a margin of \N{p.tbuf} ticks before and after. If two claims are disjoint, the two balls are disjoint at every tick, so the planned points are at least $2r=\N{d.sep}$\,m apart. We count an intrusion when two drones are closer than \N{p.dh}\,m sideways and \N{p.dv}\,m in height, which means less than $\sqrt{\N{p.dh}^2+\N{p.dv}^2}$\,m in space. So an intrusion needs the two drones to be off their plans by more than \N{d.err}\,m together. This holds for routes. A hover volume (C13) has no such margin, and being inside one's own voxels is weaker than being near one's plan: two drones can both conform and meet at a common face.
+\begin{figure}[H]\centering\includegraphics[width=138mm]{figs/taxonomy}
+\caption{Four families of related work.}\label{fig:tax}\end{figure}
 
-\begin{figure}[H]\centering\includegraphics{figs/callpath}
-\caption{The path of one request. The kernel is one single-threaded program with fixed tables. It never moves a drone and never sees the simulated truth; only the evaluator does.}\label{fig:path}\end{figure}
+\textbf{Flight-centric deconfliction.} In ASTM F3548 the unit is the operational intent, a set of 4D volumes for one flight. Suppliers exchange these intents through an open interface \parencite{interuss2021utmapi}. Where the regulator forbids conflicts within a priority level, the flight planned first has priority. A flight that leaves its volumes becomes nonconforming or contingent, and the suppliers of nearby flights are notified. In NASA's conflict management model a volume is not a reservation \parencite{johnson2020conflict}. \textcite{bertram2021fastmdp} schedule new flights against \N{lit.mdp} known plans, first come first served. \textcite{sabet2026tactical} reports from simulation that brief nonconformance can trigger cascades of replanning; we read the abstract only.
 
-\section{Concepts}
-Figure~\ref{fig:map} shows how the main concepts connect and table~\ref{tab:all} lists all \N{n.concepts}. File names are relative to \file{spatialos/}.
+\textbf{Airspace as a reservable resource.} \textcite{foina2015airparcel} divide low airspace into air parcels whose owners permit or refuse overflight. Two IBM patents place exclusive locks on 4D cells; after a report of a drone out of control, the locks in the affected area are overridden and the affected flights are rerouted \parencite{blomberg2019drone,butler2020drone}. AirMatrix divides city air into blocks and plans conflict-free 4D paths for \N{lit.dai} flights \parencite{dai2021airmatrix}. \textcite{dresner2008multiagent} reserve tiles of a road intersection; after a crash the intersection manager rejects all further requests. \textcite{zahed2026resilient} reserve cells of fixed skyroads, model a failed drone as a keep-out region and release cells that are confirmed vacant; their tests use up to \N{lit.zahed} requests. SkyTrakx is a request and release protocol for 4D volumes, proved safe as long as no drone leaves its volume and tested with up to \N{lit.hsieh} drones \parencite{hsieh2020skytrakx}.
 
-\begin{figure}[H]\centering\includegraphics{figs/conceptmap}
-\caption{Concept map. Most of what we introduce is in the lower band, where the owner of the space is a body that can fail, drift or hover.}\label{fig:map}\end{figure}
+\textbf{Path finding and trajectory planning.} Reservation tables store which agent occupies a grid cell at a time step \parencite{silver2005cooperative}. Safe intervals reduce the search among moving obstacles \parencite{phillips2011sipp}. \textcite{ma2017delay} plan for agents with random delays, but not for agents that fail. \textcite{kamm2026contact} compute collision-free trajectories for \N{sci.n} robots in \N{sci.t}\,s. Their planner solves one batch in which all starts, goals and a common time horizon are known; obstacles are named as an extension. Our kernel decides requests as they arrive and does not change a path. The two scales are therefore not comparable.
 
-\subsection{The resource: space over time}
-\concept{C1 Space-time voxel.}{\tagR} The smallest thing that can be owned. AirMatrix \parencite{dai2021airmatrix} and air parcels \parencite{foina2015airparcel} divide city air in the same way. A page frame \parencite{kilburn1962onelevel} is a loose analogy only: a fixed unit with one owner, but no address translation and no swapping. We ran one voxel size; its effect is not yet measured.
+\textbf{Operating systems.} A kernel owns memory and files, and programs reach them only through system calls \parencite{ritchie1974unix}. Signals inform a program of an event \parencite{manpages2026signal}. A lease ends by itself when its holder fails \parencite{gray1989leases}. Deferred reclamation delays the re-use of memory that a reader may still hold \parencite{mckenney1998rcu}. When a process ends, its resources can be freed at once, because the process does not occupy space.
 
-\concept{C2 Claim.}{\tagA} All volumes one flight needs, held under a small number like a file descriptor \parencite{ritchie1974unix}. The model is the operational intent of UTM \parencite{astm2021f3548}. We changed two things: rows of voxels instead of polygons, and a claim is exclusive, while in NASA's model a volume is not a reservation \parencite{johnson2020conflict}. (\code{Claim} in \file{kernel/claims.py}; \code{RoutePlanner.\_tube} in \file{lib/route.py}.) Reducing the time margin from \N{p.tbuf} to \N{tbuf.val} ticks raised the drones in the air from \N{D.s1k.air} to \N{tbuf.s1k.airborne}, still with \N{tbuf.s1k.intr} intrusions.
+\section{Research gap}\label{sec:gap}
+Table~\ref{tab:gap} compares the schemes by five properties. Each of the first two is present in several schemes, and release on vacancy is present in \textcite{zahed2026resilient} and in railway signalling \parencite{robinson1872signaling,cfr2025signal}. Among the surveyed schemes we found none that combines all five and reports the cost in traffic. In particular, we found no allocation scheme in which the closed volume follows from the time since the body was last observed. The statement depends on our search; the queries are listed in \file{concepts.md}.
 
-\concept{C3 One owner per voxel and tick.}{\tagR} Known from reservation tables in path finding \parencite{silver2005cooperative}, from intersection control \parencite{dresner2008multiagent}, from AirMatrix, and as exclusive locks on 4D cells in two IBM patents \parencite{blomberg2019drone,butler2020drone}. Ours is a sorted list of intervals per voxel (\code{DictSpaceTable}, \file{kernel/space\_table.py}), with up to \N{D.s10k.ivals} intervals in the runs.
+\begin{table}[H]\centering\footnotesize
+\caption{Properties of the surveyed schemes. A dash: a document without experiments of this kind.}\label{tab:gap}
+\begin{tabular}{@{}L{40mm}ccccc@{}}\toprule
+& Exclusive & Response to & Closure grows with & Release on & Fault tests\\
+& cells & a failed body & time unobserved & vacancy & reported\\\midrule
+ASTM F3548, U-space & partly & yes & not specified & no & --\\
+4D cell locks (patents) & yes & yes & no & no & --\\
+AirMatrix & yes & monitoring & no & no & no\\
+Intersection tiles & yes & yes & no & no & yes\\
+\cite{zahed2026resilient} & yes & yes & partly & yes & yes\\
+Path finding, planning & varies & delays only & no & no & delays only\\
+Operating systems & yes & yes & no & no & --\\\bottomrule
+\end{tabular}\end{table}
 
-\concept{C4 All or nothing, with an end.}{\tagR} A request is granted whole or refused whole \parencite{havender1968avoiding}, and every volume expires like a lease \parencite{gray1989leases}. EU rules accept a flight only if it is free of intersection in space and time \parencite{eu2021uspace}. A refused request does not wait, so requests cannot deadlock in the kernel; hovering drones can still block each other. (\code{Kernel.\_decide\_one}.)
-
-\begin{figure}[H]\centering
-\begin{minipage}[t]{75mm}\centering\includegraphics{figs/spacetime}\caption{Two claims in space and time (C2, C3).}\end{minipage}\hfill
-\begin{minipage}[t]{75mm}\centering\includegraphics{figs/nextslot}\caption{A refusal names the blocking interval; the client moves its departure past it (C7).}\end{minipage}\end{figure}
-
-\subsection{The interface: how a program asks}
-\concept{C5 System calls for airspace.}{\tagI} \N{k.calls} numbered calls with error codes and a process-like actor table: \code{claim}, \code{release}, \code{check}, \code{hold} and others (\code{Kernel.syscall}, \file{kernel/calls.py}). System calls are from UNIX and Linux \parencite{ritchie1974unix,torvalds1991linux}. The phrase ``operating system for airspace'' is in use \parencite{li2024building,flyward2026sky,altitudeangel2018guardian}. The nearest work is a request and release protocol for 4D volumes \parencite{hsieh2020skytrakx} and a design note, not built, for a ``spatial-exclusion kernel'' \parencite{chaudhary2026deconflict}. We found no built system with this interface. The boundary is a function call in one process, not hardware protection. Whether the interface makes drone programs simpler or safer is not yet measured.
-
-\concept{C6 Signals on the next call.}{\tagA} One bit per event, handed over with the result of the drone's next call, as UNIX does on return from a system call \parencite{manpages2026signal}. We changed the meanings, and a drone without a handler for \code{SIG\_HOLD} or \code{SIG\_REVOKE} has \N{p.grace} ticks to call \code{hold}, after which its claim is treated as non-conforming. A drone that registers a handler and does nothing meets no deadline; this hole is open.
-
-\concept{C7 A refusal names the blocker.}{\tagA} The answer of \code{check} carries the voxel and the time until which it is taken. The client computes the next free departure (\code{next\_slot} in \file{lib/route.py}). The UTM interface returns references to conflicting intents \parencite{interuss2021utmapi}; safe intervals are known in planning \parencite{phillips2011sipp}, and delay on the ground in air traffic \parencite{odoni1987flow}. In the delivery run \N{d.offpc}\,\% of the flights left at an offered slot.
-
-\subsection{The difference from memory: a body is in the space}
-\concept{C8 Life cycle and conformance.}{\tagA} The states are those of ASTM F3548 (figure~\ref{fig:states}); we have one arbiter instead of several service suppliers, add \code{REQUESTED} and \code{CLEARED}, and freeze a non-conforming claim so that its space does not expire (\file{kernel/conformance.py}). The planned drift fault of \N{p.driftbias}\,m/s caused no non-conformance, because the flight controller absorbs it, so it does not test this rule. Gusts without a notice caused \N{windblind.nonconf}.
-
-\begin{figure}[H]\centering\includegraphics{figs/claimstates}
-\caption{Life cycle of a claim (C8, C9).}\label{fig:states}\end{figure}
-
-\concept{C9 Ended is not free.}{\tagA} Memory of a dead process is free at once; air with a dead drone in it is not. Railways have used this since the track circuit \parencite{robinson1872signaling,cfr2025signal}, and \textcite{zahed2026resilient} release drone cells when they are ``confirmed vacant''. Our proof is \N{p.clear} ticks in a row without a radar object; air without radar cover is freed after \N{p.unc} ticks and logged (\code{clear\_rule}). With lost drones that land after \N{p.autoland}\,s, clearing took \N{auto.D.s1k.clear} ticks on average and \N{auto.D.s1k.clearmax} at most. The rule without radar never fired, so it is untested in the runs.
-
-\concept{C10 Two clocks for a silent drone.}{\tagI} \code{last\_call} (is the program alive?) decides whether the drone is lost: more than \N{p.link} ticks without a call. \code{last\_seen} (where is the body?) decides how much air is closed: a radius of $\N{p.r0}+\N{p.vmax}\,(t-\text{\code{last\_seen}})$ metres, at most \N{p.rmax}. Heartbeats \parencite{chandra1996unreliable}, off-nominal volumes and reachable sets \parencite{mitchell2005reachable} are known; F3548 uses missing position data for both decisions. The benefit of two clocks over one is not yet measured. The cap ends the worst-case bound after \N{d.capt} unseen ticks.
-
-\begin{figure}[H]\centering
-\begin{minipage}[t]{75mm}\centering\includegraphics{figs/twoclocks}\caption{Two clocks (C10), example.}\end{minipage}\hfill
-\begin{minipage}[t]{75mm}\centering\includegraphics{figs/endednotfree}\caption{From lost link to free space (C9), example.}\end{minipage}\end{figure}
-
-\concept{C11 Protection by presence.}{\tagA} An emergency request takes future space from others, never space where a body is or may be (figure~\ref{fig:prot}). \textcite{zahed2026resilient} protect occupied cells, and railways lock an approached route \parencite{cfr2025signal}. We extend ``may be there'' to hover volumes, frozen claims and take-off and landing columns (\code{Claim.protected}). All fault runs with claims had \N{lost.D.s1k.coll} pair collisions; the rule was not switched off for comparison.
-
-\begin{figure}[H]\centering\includegraphics{figs/protection}
-\caption{Who may take a voxel from whom (C11).}\label{fig:prot}\end{figure}
-
-\concept{C12 Inferred take-off and landing.}{\tagI} The kernel sees that a drone is in a pad column and slower than \N{p.commit}\,m/s sideways, and sets \code{COMMITTED}. In this state signals wait and the claim cannot be cut. Uninterruptible sleep \parencite{torvalds1991linux}, activation on detected movement \parencite{astm2021f3548} and advisories inhibited near the ground \parencite{eurocontrol2025acas} are known; we found no source that joins inference, deferral and protection. Not yet measured by itself.
-
-\concept{C13 \code{hold()} and the hold cascade.}{\tagI} One call swaps the route for a hover volume, the drone's own voxel and the free one above, and signals every owner whose claim it cuts. We count these owners as the hold cascade. Off-nominal volumes may overlap others in F3548, holding is a known update of an authorisation \parencite{easa2022uspace}, and the domino effect is known \parencite{hoekstra2002freeflight,sedov2017decentralized}. With lost links at \code{s1k} there are \N{lost.D.s1k.casc} cascades per run. The runs also show a design fault: a drone needs about \N{hold.stop}\,m to stop but its voxel is \N{p.voxx}\,m long, and \N{hold.found} of \N{hold.all} holds in one run ended outside their volume.
-
-\concept{C14 Keep-out around an unknown object.}{\tagA} A radar object that belongs to no drone gets a closed volume along its predicted path \parencite{zhu2016geofencing}. The prediction is a replaceable module (\file{modules/predict\_cv.py}), policy apart from mechanism \parencite{levin1975policy}. There were \N{rogue.D.s1k.rcoll} collisions with unknown objects over \N{rogue.seeds} seeds at \code{s\_small} and in all runs at \code{s1k}, while flights completed fell from \N{D.s1k.done} to \N{rogue.D.s1k.done}.
-
-\concept{C15 Weather: replace first, cut later.}{\tagA} A notice closes a box of air for the drone classes that cannot take the wind. Until it starts, owners keep their claim and may swap it, new space first \parencite{awduche2001rsvpte}; then the kernel cuts what is left. Dynamic restrictions exist in U-space \parencite{eu2021uspace,easa2022uspace}. With the same wind and one seed, the notice changed intrusions from \N{windblind.intr} to \N{wind.intr} and collisions from \N{d.windblindcoll} to \N{d.windcoll}; \N{d.amended} drones changed their path in the air.
+\section{Concepts and view}\label{sec:view}
+The system has \N{n.concepts} concepts (table~\ref{tab:all}). Each has one of three labels. \tagI\ means that our search found no source with the same rule; its parts are known. \tagA\ means that a source has the principle and we changed it. \tagR\ means taken without change. \N{n.intro} concepts are introduced: C5, C10, C12 and C13. The resource model itself, exclusive ownership of cells in space and time, is known.
 
 \begin{table}[H]\centering\footnotesize\renewcommand{\arraystretch}{1.02}
 \caption{All concepts by origin. Sources for C16 to C27 are on the appendix slides and in \file{concepts.md}.}\label{tab:all}
 \begin{tabular}{@{}l L{42mm} L{22mm} @{\hspace{5mm}} l L{38mm} L{22mm}@{}}\toprule
-C1 & Space-time voxel & \tagR & C15 & Weather: replace, then cut & \tagA\\
+C1 & Space-time voxel & \tagR & C15 & Weather restriction & \tagA\\
 C2 & Claim: set of 4D volumes & \tagA & C16 & Actor table, reaper & \tagA\\
 C3 & One owner per voxel and tick & \tagR & C17 & Counter scheduler & \tagA\\
-C4 & All or nothing, with an end & \tagR & C18 & Layers by heading & \tagR\\
-C5 & System calls for airspace & \tagI & C19 & Ground delay in the client & \tagR\\
-C6 & Signals on the next call & \tagA & C20 & Pads and charging bays & \tagR\\
-C7 & Refusal names the blocker & \tagA & C21 & Shrinking geofence & \tagR\\
+C4 & Atomic request with expiry & \tagR & C18 & Layers by heading & \tagR\\
+C5 & System-call interface & \tagI & C19 & Ground delay in the client & \tagR\\
+C6 & Signals with call results & \tagA & C20 & Pads and charging bays & \tagR\\
+C7 & Conflict response, interval & \tagA & C21 & Shrinking geofence & \tagR\\
 C8 & Life cycle and conformance & \tagA & C22 & Names & \tagR\\
-C9 & Ended is not free & \tagA & C23 & Fixed tables & \tagR\\
-C10 & Two clocks for a silent drone & \tagI & C24 & Voxel-seconds & \tagR\\
-C11 & Protection by presence & \tagA & C25 & Event log & \tagR\\
-C12 & Inferred take-off and landing & \tagI & C26 & Avoidance in the drone & \tagR\\
-C13 & \code{hold()} and hold cascade & \tagI & C27 & Observations only & \tagR\\
-C14 & Keep-out by a module & \tagA & & &\\\bottomrule
+C9 & Release on vacancy & \tagA & C23 & Fixed tables & \tagR\\
+C10 & Separate timers & \tagI & C24 & Voxel-seconds & \tagR\\
+C11 & Occupancy-based protection & \tagA & C25 & Event log & \tagR\\
+C12 & Inferred take-off, landing & \tagI & C26 & Avoidance in the drone & \tagR\\
+C13 & Atomic hold, hold cascade & \tagI & C27 & Observations only & \tagR\\
+C14 & Keep-out, unknown object & \tagA & & &\\\bottomrule
 \end{tabular}\end{table}
 
-\section{Experiment}
-The same trips are flown under five conditions: A direct flight in a random layer; B layers by heading; C as B, and the drone stops when it predicts a miss; D as B, with claims; E as C, with claims. There are three scales: \code{s\_small} (\N{km.ssmall}\,km, target \N{spec.small} drones in the air), \code{s1k} (\N{km.s1k}\,km, \N{spec.target}) and \code{s10k} (\N{km.s10k}\,km, \N{spec.target10}), in a synthetic city and in New York. Each case has \N{seeds} seeds, \N{p.warm}\,s of warm-up and \N{p.meas}\,s measured; \N{runs.all} runs in all. An evaluator outside the kernel counts intrusions, collisions (closer than \N{p.coll}\,m, or a drone in a building) and flights given up. D flies less traffic than B at the same demand, and fewer drones are safer without any rule. So B and C were repeated at the traffic D really flies.
 
-\section{Results}
-\textbf{Safety.} D and E had no intrusion in any fault-free run (figure~\ref{fig:safety}). This is not only an effect of fewer drones: at equal traffic B still has \N{eqB.s1k.intr} intrusions per run at \code{s1k} and \N{eqB.s10k.intr} at \code{s10k}. Zero events in \N{d.fh10} flight-hours allow a true rate of up to \N{d.bound} per 1,000 hours (95\,\% bound, independent events assumed). Avoidance in the drone alone does not do it: at \code{s1k}, C has \N{C.s1k.coll} pair collisions per run and B \N{B.s1k.coll}.
+Our view is that the space is managed, not the flights (figure~\ref{fig:view}). The state of the system is one owner per cell and tick. A request is granted only if all its cells are free.
 
-\begin{figure}[H]\centering\includegraphics{figs/safety}
-\caption{Intrusions per 1,000 flight-hours, mean of \N{seeds} seeds, logarithmic axis. D and E are zero.}\label{fig:safety}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=112mm]{figs/view}
+\caption{Left: the managed object is the flight. Right: the managed object is the cell of space.}\label{fig:view}\end{figure}
 
-\textbf{Price.} At \code{s1k}, \N{D.s1k.rej} of the requests are refused, \N{D.s1k.given}\,\% of the flights are given up, and \N{D.s1k.air} drones are in the air instead of \N{B.s1k.air} (figure~\ref{fig:cost}). The target of \N{spec.target} is not reached. Measured causes: shared pad columns are the first conflict in \N{D.s1k.pad}\,\% of the refusals; buildings push \N{B.s1k.top}\,\% of the flights into the top layer; and time margins. A low city and short margins together give \N{both.s1k.airborne} drones. A drone also tries only \N{tries} departure times.
+\section{Problem statement}\label{sec:problem}
+\textbf{Given} are a set of drones $D$, a set of voxels $V$ and ticks $T$ of length $\Delta t$. Requests $Q\subset V\times T$ arrive online. Let $C_i(t)\subset V\times T$ be the claim held by drone $i$ at tick $t$, and $s_i$ the last tick at which drone $i$ was observed.
+
+\textbf{Required} are three guarantees:
+\begin{enumerate}[label=(\roman*)]
+\item \emph{One owner:} $C_i(t)\cap C_j(t)=\emptyset$ for all $i\neq j$ and all $t$, with and without faults.
+\item \emph{Bounded closure:} the volume closed for a drone that is not observed has a horizontal radius of at most $\min\{r_0+v_{\max}(t-s_i),\,R_{\max}\}$.
+\item \emph{Real time:} all decisions of a tick take less than $\Delta t$.
+\end{enumerate}
+
+\textbf{Assumptions.} The speed of a drone is at most $v_{\max}$. Drones are observed by radar or by their own reports. Drone programs obey signals. The kernel does not fail. \textbf{Faults} considered are a lost link, drift and an unknown object. \textbf{Out of scope} are optimal routes, prices, fairness between fleets, hostile programs and aerodynamics. The number of refused flights is measured, not minimised. Guarantee (ii) bounds the size of the closed volume, not its duration.
+
+\section{Primitives}\label{sec:prim}
+\subsection{Voxel, tick, claim and invariant}
+A \emph{voxel} is a box of \N{p.voxel}\,m. A \emph{tick} is \N{p.tick}\,s; the kernel decides once per tick. A \emph{volume} is one voxel for the ticks $[t_0,t_1)$. A \emph{claim} is the set of volumes held by one drone (C1, C2). The invariant is guarantee (i) (C3). It is stored as a sorted list of intervals per voxel (\code{DictSpaceTable}, \file{kernel/space\_table.py}; file names are relative to \file{spatialos/}). A request is granted or refused as a whole \parencite{havender1968avoiding}, and every volume expires (C4).
+
+\textbf{Separation.} The route library claims every voxel that touches a ball of radius $r=\N{p.rbuf}$\,m around the planned point, with a margin of \N{p.tbuf} ticks before and after. If two claims are disjoint, the two balls are disjoint at every tick, so the planned points are at least $2r=\N{d.sep}$\,m apart. An intrusion is counted when two drones are closer than \N{p.dh}\,m horizontally and \N{p.dv}\,m vertically, that is, less than $\sqrt{\N{p.dh}^2+\N{p.dv}^2}$\,m in space. It therefore requires that the two drones deviate from their plans by more than \N{d.err}\,m together. A hover volume (C13) has no such margin, and two drones that are inside their own voxels can still meet at a common face.
 
 \begin{figure}[H]\centering
-\begin{minipage}[t]{75mm}\centering\includegraphics{figs/matched}\caption{Equal traffic, with (D) and without claims (B, C).}\end{minipage}\hfill
-\begin{minipage}[t]{75mm}\centering\includegraphics{figs/cost}\caption{Flights completed and given up, B and D.}\label{fig:cost}\end{minipage}\end{figure}
+\begin{minipage}[t]{75mm}\centering\includegraphics{figs/spacetime}\caption{Two claims in space and time (C2, C3).}\end{minipage}\hfill
+\begin{minipage}[t]{75mm}\centering\includegraphics[width=70mm]{figs/interface}\caption{Position of the system-call interface (C5).}\end{minipage}\end{figure}
 
-\textbf{Speed.} At \code{s10k} with claims the median tick takes \N{D.s10k.tick}\,ms and the longest \N{D.s10k.max}\,ms, against \N{p.tick}\,s available. In \N{budgetruns} synthetic runs the time limit of a tick left requests waiting; these runs do not repeat bit for bit.
+\subsection{System-call interface}
+\concept{C5 System-call interface for airspace.}{\tagI} \N{k.calls} numbered calls with error codes and a process-like actor table: \code{claim}, \code{release}, \code{check}, \code{hold} and others (\code{Kernel.syscall}, \file{kernel/calls.py}). System calls are from UNIX and Linux \parencite{ritchie1974unix,torvalds1991linux}. The nearest work is the protocol of \textcite{hsieh2020skytrakx} and a design note, not built, for a ``spatial-exclusion kernel'' \parencite{chaudhary2026deconflict}. Our search found no built system with this interface. The boundary is a function call in one process, not hardware protection. The benefit for programmers is not measured.
 
-\textbf{New York.} At the planned heights (\N{lay.spec}\,m) \N{noroute.spec}\,\% of the trips in the \N{km.s1k}\,km area have no straight route between the buildings. With the layers above the roofs (\N{lay.high}\,m), claims reduce intrusions from \N{B.nycs1khigh.intr} to \N{D.nycs1khigh.intr} per run and drones in the air from \N{B.nycs1khigh.air} to \N{D.nycs1khigh.air}.
+\concept{Re-used parts of the interface.}{} Signals are delivered with the result of the next call (C6, \tagA). A drone without a handler for \code{SIG\_HOLD} or \code{SIG\_REVOKE} has \N{p.grace} ticks to call \code{hold}. A refusal contains the blocking interval, from which the client computes the next free departure (C7, \tagA) \parencite{phillips2011sipp,odoni1987flow}. In the delivery run \N{d.offpc}\,\% of the flights left at such a slot.
 
-\textbf{Faults.} With lost links that hover for the rest of the run, closed air does not open again: \N{lost.D.s1k.not} claims per run stay closed and \N{d.lostfrac}\,\% fewer flights are completed. There are \N{lost.D.s1k.intr} intrusions per run, so claims under faults are not free of them.
+\subsection{Introduced rules for an owner with a body}
+\concept{C10 Separate timers for liveness and position.}{\tagI} \code{last\_call} decides whether a drone is lost: more than \N{p.link} ticks without a call. \code{last\_seen} sets the closed volume: a radius of $\N{p.r0}+\N{p.vmax}\,(t-\text{\code{last\_seen}})$ metres, at most \N{p.rmax} (figure~\ref{fig:timers}). Heartbeats \parencite{chandra1996unreliable}, off-nominal volumes and reachable sets \parencite{mitchell2005reachable} are known; F3548 uses missing position data for both decisions. Our search found no source that separates them. The comparison with one timer is not measured. The cap ends the worst-case bound after \N{d.capt} unobserved ticks.
 
-\section{Related work: bend all paths, or hand out space}
-\textcite{kamm2026contact} plan collision-free motion for \N{sci.n} robots in \N{sci.t}\,s. They start from the free trajectories, find where two robots come too close, insert a contact there and solve for all contacts together. We share the view: they draw trajectories as tubes in space-time, and our claims are volumes in space-time. The problem is different. Their planner is central and solves one batch, with all starts, goals and a common time horizon known; motion is a double integrator; obstacles are named as an extension; limits on speed and acceleration were tested with \N{sci.box} robots. Our kernel decides requests as they arrive, does not bend a path, and must deal with lost links, drift and unknown objects. The scales are therefore not comparable.
+\begin{figure}[H]\centering
+\begin{minipage}[t]{75mm}\centering\includegraphics{figs/twoclocks}\caption{Radius of the closed volume after the last call (C10), example.}\label{fig:timers}\end{minipage}\hfill
+\begin{minipage}[t]{75mm}\centering\includegraphics{figs/committed}\caption{States of a drone in the kernel (C12).}\label{fig:committed}\end{minipage}\end{figure}
 
-Their result matters for our main cost. We give up \N{D.nycsmallhigh.givenup}\,\% (\code{nyc\_small\_high}) to \N{D.s10k.given}\,\% (\code{s10k}) of the flights, and a small bend may solve many of these conflicts. A planner of this kind inside the client library, before the claim, is future work; nothing of it is built. The kernel would not change.
+\concept{C12 Inferred take-off and landing state.}{\tagI} The kernel observes that a drone is in a pad column and slower than \N{p.commit}\,m/s sideways, and sets \code{COMMITTED} (figure~\ref{fig:committed}). In this state signals wait and the claim cannot be cut. Uninterruptible sleep \parencite{torvalds1991linux}, activation on detected movement \parencite{astm2021f3548} and advisories inhibited near the ground \parencite{eurocontrol2025acas} are known. Our search found no source that joins inference, deferral and protection. The isolated effect is not measured.
 
-\section{Limits and threats to validity}
+\concept{C13 Atomic hold request and hold cascade.}{\tagI} One call replaces the route by a hover volume, the drone's own voxel and the free one above, and signals every owner whose claim it cuts (figure~\ref{fig:hold}). The number of these cuts is the hold cascade. Known parts are holding as an update of an authorisation \parencite{easa2022uspace} and the domino effect \parencite{hoekstra2002freeflight,sedov2017decentralized}. The nearest work overrides locks and reroutes the affected flights \parencite{butler2020drone}, or counts the flights interrupted by an emergency \parencite{zahed2026resilient}. Our search found no source for the single call with this count. With lost links at \code{s1k} there are \N{lost.D.s1k.casc} cuts per run. A drone needs about \N{hold.stop}\,m to stop but its voxel is \N{p.voxx}\,m long; \N{hold.found} of \N{hold.all} holds in one run ended outside their volume.
+
+\begin{figure}[H]\centering\includegraphics{figs/hold}
+\caption{Claims before and after \code{hold()}, side view (C13).}\label{fig:hold}\end{figure}
+
+\subsection{Re-used rules}
+\concept{C8 Life cycle and conformance.}{\tagA} The states are those of ASTM F3548. We have one arbiter instead of several suppliers, add \code{REQUESTED} and \code{CLEARED}, and freeze a nonconforming claim so that its space does not expire.
+\concept{C9 Release on confirmed vacancy.}{\tagA} The end of a claim does not free its space. The space is released after \N{p.clear} ticks in a row without a radar object; air without radar cover is released after \N{p.unc} ticks and logged. With lost drones that land after \N{p.autoland}\,s, clearing took \N{auto.D.s1k.clear} ticks on average and \N{auto.D.s1k.clearmax} at most. The rule for air without radar was not exercised in the runs.
+\concept{C11 Occupancy-based protection.}{\tagA} An emergency request takes future space from others, but not space where a body is or may be \parencite{zahed2026resilient,cfr2025signal}. We extend this to hover volumes, frozen claims and take-off and landing columns.
+\concept{C14 Keep-out volume for an unknown object.}{\tagA} A radar object that belongs to no drone gets a closed volume along its predicted path \parencite{zhu2016geofencing}. The prediction is a replaceable module \parencite{levin1975policy}.
+\concept{C15 Weather restriction with replacement period.}{\tagA} A notice closes a box of air for the drone classes that cannot take the wind. Until it starts, owners may replace their claim, new space first \parencite{awduche2001rsvpte}; then the kernel cuts the remaining claims. Details of all concepts are in appendix A of the slides.
+
+\section{Evaluation}\label{sec:eval}
+\subsection{Setup}
+The same trips are flown under five conditions: A direct flight in a random layer; B layers by heading; C as B, with avoidance in the drone; D as B, with claims; E as C, with claims. There are three scales: \code{s\_small} (\N{km.ssmall}\,km, target \N{spec.small} drones in the air), \code{s1k} (\N{km.s1k}\,km, \N{spec.target}) and \code{s10k} (\N{km.s10k}\,km, \N{spec.target10}), in a synthetic city and in New York. Each case has \N{seeds} seeds, \N{p.warm}\,s of warm-up and \N{p.meas}\,s measured; \N{runs.all} runs in all. An evaluator outside the kernel counts intrusions, collisions (closer than \N{p.coll}\,m, or a drone in a building) and flights given up. D flies less traffic than B at the same demand. B and C were therefore repeated at the traffic that D flies.
+
+\subsection{Results}
+\textbf{Separation.} D and E had no intrusion in any fault-free run. At similar traffic B still has \N{eqB.s1k.intr} intrusions per run at \code{s1k} and \N{eqB.s10k.intr} at \code{s10k} (figure~\ref{fig:matched}). Zero events in \N{d.fh10} flight-hours allow a true rate of up to \N{d.bound} per 1,000 hours (95\,\% bound, independent events assumed). Avoidance alone is not sufficient: at \code{s1k} and equal demand, C has \N{C.s1k.coll} pair collisions per run and B \N{B.s1k.coll}.
+
+\begin{figure}[H]\centering
+\begin{minipage}[t]{75mm}\centering\includegraphics{figs/matched}\caption{Intrusion rate at similar traffic, with (D) and without claims (B, C).}\label{fig:matched}\end{minipage}\hfill
+\begin{minipage}[t]{78mm}\centering\includegraphics[width=78mm]{figs/traffic}\caption{Completed flights at \code{s1k}, without and with faults.}\label{fig:traffic}\end{minipage}\end{figure}
+
+\textbf{Traffic.} At \code{s1k}, \N{D.s1k.rej} of the requests are refused, \N{D.s1k.given}\,\% of the flights are given up, and \N{D.s1k.air} drones are in the air instead of \N{B.s1k.air} (figure~\ref{fig:traffic}). The target of \N{spec.target} is not reached. Shared pad columns are the first conflict in \N{D.s1k.pad}\,\% of the refusals; buildings force \N{B.s1k.top}\,\% of the flights into the top layer. Reducing the time margin from \N{p.tbuf} to \N{tbuf.val} ticks gives \N{tbuf.s1k.airborne} drones in the air, with \N{tbuf.s1k.intr} intrusions; a low city and the short margin together give \N{both.s1k.airborne}. A drone tries \N{tries} departure times.
+
+\textbf{Faults.} With lost links that hover for the rest of the run, \N{lost.D.s1k.not} claims per run are never cleared, \N{d.lostfrac}\,\% fewer flights are completed than without faults, and \N{lost.D.s1k.intr} intrusions per run remain. Pair collisions were \N{lost.D.s1k.coll} in all fault runs with condition D. With unknown objects, completed flights fell from \N{D.s1k.done} to \N{rogue.D.s1k.done} per run, with \N{rogue.D.s1k.rcoll} collisions with these objects. The drift fault of \N{p.driftbias}\,m/s stayed inside the claims, because the flight controller compensates it; it does not test the conformance rule. Gusts without a notice caused \N{windblind.nonconf} nonconformances. In the same wind (one seed) a notice changed intrusions from \N{windblind.intr} to \N{wind.intr} and collisions from \N{d.windblindcoll} to \N{d.windcoll}.
+
+\textbf{Computing time.} At \code{s10k} with claims the median tick takes \N{D.s10k.tick}\,ms and the longest \N{D.s10k.max}\,ms, against a limit of \N{p.tick}\,s; \N{D.s10k.over} ticks per run exceeded the limit. In the fault-free runs guarantee (iii) is therefore met at \code{s\_small} and \code{s1k} and missed in single ticks at \code{s10k}. Guarantee (i) is checked by a property test with random claims and releases. Guarantee (ii) follows from the rule of C10 and was not measured separately. In \N{budgetruns} synthetic runs the time limit left requests waiting; these runs do not repeat bit for bit.
+
+\textbf{New York.} At the planned heights (\N{lay.spec}\,m) \N{noroute.spec}\,\% of the trips in the \N{km.s1k}\,km area have no straight route between the buildings. With the layers above the roofs (\N{lay.high}\,m), intrusions per run are \N{B.nycs1khigh.intr} without claims and \N{D.nycs1khigh.intr} with claims, and drones in the air \N{B.nycs1khigh.air} and \N{D.nycs1khigh.air}.
+
+\section{Limits and threats to validity}\label{sec:limits}
 \begin{itemize}
 \item Simulation only, one synthetic city model and one New York tile set. A drone is a point with lag; wind is slow random drift, plus gusts in one scenario; no aerodynamics and no battery. Collisions are counted, not simulated: drones fly on.
 \item Radar is a random detector without line of sight. A physical radar model on one tower saw \N{rtx.sees}\,\% of the drones where the simple one saw \N{rtx.stub}\,\%. Drones report their true position.
-\item The drone programs are ours and obey signals. No hostile or faulty program was tested, and a drone's class is what it says.
+\item The drone programs were written by us and obey signals. No hostile or defective program was tested, and the class of a drone is not verified. A drone that registers a handler and does not react meets no deadline.
 \item \N{seeds} seeds; the delivery and wind runs have one. Raw logs are not in git.
 \item No concept was switched off alone, so the results support the system as a whole, not each rule.
 \item One program on one computer: no fail-over, no fairness between fleets.
 \end{itemize}
 
-\section{Planned, not built: the value of a cubic metre}
-The question behind this work is what each cubic metre is worth: how many objects can pass, how many people look at it, and whether every route must cross it, as ships must cross the Singapore Strait. \textbf{There is no code, no data and no result for this yet.} The kernel knows only free or taken. Tools exist for each term: corridor networks with congestion \parencite{stuive2024network}, betweenness \parencite{freeman1977betweenness}, isovists \parencite{benedikt1979isovist} and billboard audiences \parencite{zhang2018billboard}. Prices by auction are known \parencite{leet2024safe,seuken2022market,skorup2019auctioning}, and a cost per airspace cell without bids exists \parencite{carraminana2025fair}, so the idea of a value per cell is not new. We found no work that puts attention into a 4D voxel value, but that search was short. In our design a price would be computed in a module at the hook \code{on\_claim\_request}, outside the kernel.
-
-\section{Questions for the review}
+\section{Open questions and next steps}\label{sec:open}
 \begin{enumerate}
-\item Which brick is worth a paper: the interface (C5), or the rules for an owner that has a body (C9 to C13)?
-\item We propose to switch off C10, C11, C12 and C13 one at a time under the same faults. Is there a stronger test?
-\item Should the next step reduce refusals with a planner in front of the kernel, or first explain where scarcity comes from?
-\item Is value a property of the voxel, or only of the voxel given today's demand?
-\item Does value belong in the kernel, or in a module as now?
-\item Air without radar is freed after \N{p.unc} ticks. Is any time limit defensible?
+\item \textbf{Ablation.} We plan to switch off C10, C11, C12 and C13 one at a time under the same faults.
+\item \textbf{Refused flights.} \N{D.nycsmallhigh.givenup}\,\% (\code{nyc\_small\_high}) to \N{D.s10k.given}\,\% (\code{s10k}) of the flights are given up. A planner such as that of \textcite{kamm2026contact} in the client library could adjust a path before it is claimed. It is not built, and the kernel would not change.
+\item \textbf{Unobserved air.} Air without radar cover is released after \N{p.unc} ticks. The justification of any time limit is open.
+\item \textbf{Value of a cubic metre (planned, not built).} The question is how many objects can pass a voxel, how many people observe it, and whether every route must cross it. There is no code, no data and no result. Tools exist for each term: corridor networks with congestion \parencite{stuive2024network}, betweenness \parencite{freeman1977betweenness}, isovists \parencite{benedikt1979isovist} and billboard audiences \parencite{zhang2018billboard}. Prices by auction \parencite{leet2024safe,seuken2022market,skorup2019auctioning} and a cost per airspace cell without bids \parencite{carraminana2025fair} are known. A short search found no work that includes attention in a 4D voxel value.
+\item \textbf{Place of the value.} A price could be part of the kernel or, as planned, be computed in a module at the hook \code{on\_claim\_request}.
 \end{enumerate}
 
-{\small\textbf{Sources of the numbers.} Every number is read by \file{slides/numbers.py} from \file{report.md}, \file{nyc.md}, \file{nyc-runs.md} and \file{appendix-variations.md} in \file{docs/spatialos/reports/}, \file{WORKLOG.md}, the metrics in \file{slides/data/}, \file{configs/defaults.yaml} and \file{spatialos/kernel/}. The list per number is appendix E of the slides. Code: branch \code{dxv2k/spatialos-nyc}.\par}
+{\small\textbf{Sources of the numbers.} Every number is read by \file{slides/numbers.py} from \file{report.md}, \file{nyc.md}, \file{nyc-runs.md} and \file{appendix-variations.md} in \file{docs/spatialos/reports/}, \file{WORKLOG.md}, the metrics in \file{slides/data/}, \file{configs/defaults.yaml} and \file{spatialos/kernel/}; numbers of other authors are listed there with the place in the source. The list per number is appendix C of the slides. Code: branch \code{dxv2k/spatialos-nyc}.\par}
 
 \printbibliography
 \end{document}

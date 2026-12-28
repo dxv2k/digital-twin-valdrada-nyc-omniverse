@@ -1,0 +1,12 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{b/.style={box,text width=33mm,minimum height=9mm},n/.style={b,draw=cIntro,fill=cIntro!12,line width=1pt}}
+\node[font=\footnotesize\bfseries] at (0,46) {UNIX};
+\node[font=\footnotesize\bfseries] at (48,46) {this work};
+\foreach \y/\s/\t in {37/process/drone program,0/{memory, files}/{voxels over time}} {\node[b] (l\y) at (0,\y) {\s};\node[b] (r\y) at (48,\y) {\t};}
+\node[b,minimum height=11mm] (lc) at (0,24) {\texttt{open, access,}\\\texttt{close, pause}};
+\node[n,minimum height=11mm] (rc) at (48,24) {\texttt{claim, check,}\\\texttt{release, hold}};
+\node[b] (lk) at (0,12) {kernel};\node[b] (rk) at (48,12) {kernel};
+\foreach \s in {l,r} {\draw[flow] (\s37) -- (\s c);\draw[flow] (\s c) -- (\s k);\draw[flow] (\s k) -- (\s0);}
+\draw[dashed] (-19,31) -- (67,31);
+\draw[flow] (rk.east) -- ++(4,0) |- node[lab,pos=0.25,rotate=90,above=0.2mm] {result, signals} (r37.east);
+\end{tikzpicture}\end{document}

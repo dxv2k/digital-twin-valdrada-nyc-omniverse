@@ -24,7 +24,7 @@ RUNS = "docs/spatialos/reports/nyc-runs.md"
 LOG = "docs/spatialos/WORKLOG.md"
 CONF = "configs/defaults.yaml"
 LIMITS = "spatialos/kernel/limits.py"
-TEXS = ("deck.tex", "report.tex")
+TEXS = ("deck.tex", "appendix.tex", "report.tex")
 
 _text: dict[str, str] = {}
 
@@ -231,6 +231,17 @@ def build() -> None:
     for key, v, where in (("sci.n", "one million", "abstract"), ("sci.t", "525.4", "Experiment 1"),
                           ("sci.t1k", "0.124", "Experiment 1"), ("sci.box", "3 to 12", "Experiment 7")):
         add(key, v, f"Kamm et al. 2026, arXiv:2610.41548, {where}")
+    # ---- numbers of other sources (not ours), read in the documents
+    for key, v, where in (("lit.paris", "87,260", "Doole et al. 2018, Table 8, 2035, realistic scenario"),
+                          ("lit.mdp", "2,000 to 3,000", "Bertram et al. 2021, abstract"),
+                          ("lit.dai", "300", "Dai et al. 2021, section 4"),
+                          ("lit.lanes", "6", "Dresner and Stone 2008, section 5.3"),
+                          ("lit.zahed", "100", "Zahed and Rastgoftar 2026, section III-B"),
+                          ("lit.hsieh", "10", "Hsieh et al. 2020, Table I"),
+                          ("lit.silver", "100", "Silver 2005, results"),
+                          ("lit.sipp", "200", "Phillips and Likhachev 2011, experiments"),
+                          ("lit.ma", "150", "Ma et al. 2017, Table 3, largest solved")):
+        add(key, v, where)
 
     # ---- parameters
     for key, p in (("p.tick", "time.tick_s"), ("p.vmax", "vehicle.v_max"), ("p.dh", "separation.d_h_m"),
@@ -306,7 +317,7 @@ PLAIN = re.compile(r"""
         (?:\s*\*)?(?:\[[^\]]*\])*(?:\{[^{}]*\})*(?:\[[^\]]*\])*(?:\{[^{}]*\})*
   | \\\\\[[^\]]*\]
 """, re.X)
-ALLOWED = re.compile(r"""\\begin\{tabular\}.*?\\toprule|\\(?:field|arraystretch\}\{[\d.]+)|(?:21|27)\ December|[trv]_\{?[01]|
+ALLOWED = re.compile(r"""\\begin\{tabular\}.*?\\toprule|\\(?:field|arraystretch\}\{[\d.]+)|(?:21|27|28)\ December|[trv]_\{?[01]|
     1,000\ (?:flight-)?hours|95\\,\\%\ bound|/\ ?2\ ?\+|2r|\^2|F3548(?:-21)?|2021/66\d|Linux\ 0\.01|Doc\ \d+|DO-\d+|SHA|C\d+|K\d+[a-d]?|D\d|Q\d|s\\_small|s1k|s10k|
     \b4D\b|\b3D\b|\bRTX\ \d+|\bPart\ \d+|\b(?:19|20)\d\d\b|USD|iz\ \d+|\bM\d|\bL\d+|\b[0-9]\.[0-9]?\ (?=\\)""", re.X)
 
@@ -339,10 +350,9 @@ def check() -> None:
     head = "\\begin{tabular}{@{}L{92mm}L{48mm}@{}}\\toprule\n"
     (HERE / "numbers-frames.tex").write_text("\n\\framebreak\n".join(
         head + "\n".join(rows[i:i + 24]) + "\n\\bottomrule\\end{tabular}" for i in range(0, len(rows), 24)) + "\n")
-    deck = HERE / "deck.tex"
-    nd = len(re.findall(r"\\N\{", deck.read_text())) if deck.exists() else 0
+    nd = sum(len(re.findall(r"\\N\{", (HERE / t).read_text())) for t in ("deck.tex", "appendix.tex"))
     files = {re.sub(r"^derived: .*\((.*?)\)$", r"\1", N[k][1]).split(",")[0] for k in used}
-    print(f"{len(used)} different numbers used; {nd} uses in deck.tex; {len(files)} source files: {sorted(files)}")
+    print(f"{len(used)} different numbers used; {nd} uses in deck.tex and appendix.tex; {len(files)} source files: {sorted(files)}")
     print(f"numbers without a source: {len(bad)}")
     for b in bad:
         print("  ", b)

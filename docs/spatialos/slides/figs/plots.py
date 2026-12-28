@@ -396,5 +396,31 @@ def faults():
     save(fig, "faults")
 
 
-for make in (safety, matched, cost, ticktime, refusals, heights, wind, faults):
+def traffic():
+    """Flights completed at s1k: the cost of claims, and of claims under faults."""
+    rows = table(REPORT, "Faults")
+    bars = [("no claims (B)", num(result("B", "s1k")["Flights completed"]), CONDITION["B"]),
+            ("claims (D), no fault", num(result("D", "s1k")["Flights completed"]), BLUE)]
+    for fault, name in (("drift", "D, drift"), ("rogue", "D, unknown object"),
+                        ("lost_link + autoland 60 s (not in spec)", "D, lost link, lands"),
+                        ("lost_link", "D, lost link, hovers")):
+        bars.append((name, num(find(rows, Fault=fault, Condition="D", Scenario="s1k")["Flights completed"]), BLUE))
+    fig, ax = figure(84, 56)
+    y = np.arange(len(bars))
+    ax.barh(y, [v for _, v, _ in bars], 0.66, color=[c for _, _, c in bars])
+    for i, (name, value, _) in enumerate(bars):
+        show("traffic", name, value)
+        ax.annotate(thousands(value), (value, i), (2, 0), textcoords="offset points", va="center", fontsize=8)
+    ax.set_yticks(y, [name for name, _, _ in bars], fontsize=8)
+    ax.set_ylim(len(bars) - 0.45, -0.55)
+    ax.set_xlim(0, 10_500)
+    ax.set_xticks([0, 2500, 5000, 7500, 10_000])
+    ax.xaxis.set_major_formatter(FuncFormatter(thousands))
+    ax.set_xlabel("flights completed per run, s1k, mean of three seeds")
+    ax.tick_params(axis="y", length=0)
+    ax.grid(axis="x")
+    save(fig, "traffic")
+
+
+for make in (safety, matched, cost, ticktime, refusals, heights, wind, faults, traffic):
     make()
