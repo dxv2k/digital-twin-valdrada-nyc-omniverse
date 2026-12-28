@@ -51,6 +51,44 @@ Report & position and velocity & observation stored & invalid data\\\bottomrule
 \end{tabular}
 \end{frame}
 
+\begin{frame}[t]{Appendix A: taxonomy with sources}
+\label{taxsources}
+\vspace{-3.5mm}{\fontsize{6.6}{7.7}\selectfont\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{0.98}
+\begin{tabular}{@{}L{36mm}L{17.5mm}L{21mm}L{21.5mm}L{20mm}L{17.5mm}@{}}\toprule
+\textbf{Approach} & \textbf{Primitives} & \textbf{State} & \textbf{Failure handling} & \textbf{Scheduling, admission} & \textbf{Operator, prices}\\
+\midrule
+4D volumes per flight \parencite{astm2021f3548,liu2024capacity} & 4D volume & exchanged between suppliers & contingent flight; volume size open & first planned, first served & suppliers act for operators\\
+Airspace cells \parencite{dai2021airmatrix,zahed2026resilient} & exclusive cell & one central server & closed region, local replanning & order of arrival & --\\
+Lanes \parencite{sacharny2022lane} & slot in a lane & lane schedule & speed changes only & departure times & --\\
+Prices \parencite{carraminana2025fair,he2024pricing} & 4D volume, route & central token service & -- & priority classes, tokens & cost of airspace by place and time\\
+Paths of many agents \parencite{silver2005cooperative,ma2017delay} & position and time step & reservation table & random delays & one agent after another & --\\
+Reachable sets \parencite{chen2019robust} & space-time & plans of higher priority & disturbance, one intruder & fixed priority & --\\
+Computer OS \parencite{ritchie1974unix,gray1989leases} & file, process & tables of the system & reservation expires & processes take turns & --\\
+OS for airspace \parencite{hsieh2020skytrakx} & 4D volume & one airspace manager & violation reported only & each request on arrival & --\\\midrule
+\textbf{This study} & exclusive cell per time step & one state, from reports and towers & off-nominal volume, hold & once per time step, whole request & price of a cell, for operator AIs\\\bottomrule
+\end{tabular}\par}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: components with sources}
+\label{sumsources}
+\vspace{-1.5mm}\begingroup\centering\scriptsize\setlength{\tabcolsep}{1.1mm}\renewcommand{\arraystretch}{1.04}
+\begin{tabular}{@{}L{24mm}L{46mm}L{35mm}L{20mm}L{11.5mm}@{}}\toprule
+\textbf{Component} & \textbf{Mechanism} & \textbf{Source} & \textbf{Evaluated by} & \textbf{Status}\\\midrule
+\multicolumn{5}{@{}l}{\textit{Client: agent. Agents request, release, hold and report.}}\\
+Primitives (RQ1) & cells reserved for one agent; margins \N{p.rbuf}\,m and \N{p.tbuf} time steps & \cite{dai2021airmatrix}; \cite{dresner2008multiagent} & losses of separation & built\\
+Operations (RQ1) & check, request, release, hold, query, report & parts: \cite{ritchie1974unix}; set: none found & not separately & built\\
+State (RQ2) & one state from reports and tower observations & \cite{silver2005cooperative}; \cite{astm2021f3548} & holds outside cells & built\\
+Propagation (RQ2) & notification with the answer to the next operation & \cite{ritchie1974unix}, changed & closed area in gusts & built\\
+Failure handling (RQ3) & contingent agent; volume grows with the time since the last observation; hold; release after vacancy & \cite{astm2021f3548}; \cite{mitchell2005reachable}; \cite{zahed2026resilient} & withdrawals, collisions & built\\
+Scheduling (RQ4) & once per time step, fewest recent decisions first & \cite{corbato1962ctss} & computing time & built\\
+Admission (RQ5) & whole request or nothing; later departure & \cite{havender1968avoiding}; \cite{odoni1987flow} & demand served & built\\\midrule
+\multicolumn{5}{@{}l}{\textit{Client: operator. It plans the trips of many agents.}}\\
+Fixed-rule operator (RQ6) & connects, starts agents, assigns parcels & -- & delivery run & built\\
+Operator AI, prices (RQ6) & price of a path from collision risk and congestion; weights open & \cite{carraminana2025fair}; \cite{pang2020risk} & not evaluated & designed\\\bottomrule
+\end{tabular}\par\endgroup
+{\scriptsize\vspace{0.6mm}None found: our search found no source.\par}
+\end{frame}
+
 \begin{frame}[t]{Appendix A: nearest works by component}
 \vspace{-1mm}\renewcommand{\compfont}{\footnotesize\renewcommand{\arraystretch}{1.08}}
 \begin{comptable}{Source}

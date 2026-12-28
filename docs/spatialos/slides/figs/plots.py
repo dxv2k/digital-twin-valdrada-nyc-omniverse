@@ -278,7 +278,7 @@ def wind():
             ax.annotate(thousands(value), (x, value), (0, 1.5), textcoords="offset points",
                         ha="center", va="bottom", fontsize=7)
         ax.set_title(title, pad=4, fontsize=7.5, linespacing=1.0, y=1.0)
-        ax.set_xticks([0, 1], ["notified", "not\nnotified"], fontsize=7)
+        ax.set_xticks([0, 1], ["with", "without"], fontsize=7)
         ax.tick_params(axis="x", length=0)
         ax.tick_params(axis="y", labelsize=7)
         ax.set_xlim(-0.55, 1.55)

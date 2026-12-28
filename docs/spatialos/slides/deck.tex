@@ -69,7 +69,7 @@
 \begin{frame}[t]{Urban UAV traffic today}
 \begin{figure}\centering\includegraphics[width=116mm]{figs/utm}
 \caption{Per-flight strategic deconfliction, simplified from \textcite{astm2021f3548}. Service suppliers act for operators; the discovery service lists the operational intents of an area.}\end{figure}
-\rt{A realistic scenario for Paris in 2035 gives \N{lit.paris} airborne UAVs \parencite{doole2018density}. Under ASTM F3548 and EU 2021/664, suppliers check each flight before departure. This study designs one operating system (OS) for UAVs and, later, other robots.}
+\rt{Paris in 2035: \N{lit.paris} airborne UAVs in a realistic scenario \parencite{doole2018density}. Suppliers check each flight before departure. This study designs one operating system (OS) for physical agents: UAVs, wheeled and humanoid robots. UAVs are the first case tested.}
 \end{frame}
 
 \begin{frame}[t]{Problem statement: intuitive version}
@@ -96,12 +96,12 @@ $C_i(t)\subset\mathcal{A}\times\mathcal{T}$ & off-nominal volume of agent or unk
 \par\footnotesize\renewcommand{\arraystretch}{1.27}
 \begin{tabular}{@{}L{8mm}L{26mm}L{64mm}L{37mm}@{}}\toprule
 & \textbf{Component} & \textbf{Design question} & \textbf{Evaluated by}\\\midrule
-RQ1 & Primitives, operations & What unit does the OS allocate, and which operations does it offer? & losses of separation\\
-RQ2 & State & How does the OS keep a single source of truth, and propagate changes to the agents? & effect of notifications\\
+RQ1 & Primitives, operations & What unit does the OS allocate, and which operations does it offer? & losses of separation (primitives only)\\
+RQ2 & State & How does the OS keep a single source of truth, and propagate changes to the agents? & closed area with notification\\
 RQ3 & Failure handling & What does the OS do with an agent that it cannot hear, or an unknown object? & withdrawals, collisions\\
 RQ4 & Scheduling & In which order, and how fast, are requests decided? & computing time\\
 RQ5 & Admission & How much of the demand can exclusive reservation admit? & share of the demand served\\\midrule
-RQ6 & Operator AIs, prices & How does the OS give its state, and a price of space, to operator AIs? & not evaluated: designed, not built\\\bottomrule
+RQ6 & Operator, prices & How does the OS give its state, and a price of space, to an operator? & fixed-rule operator: built; operator AI and prices: designed\\\bottomrule
 \end{tabular}
 \rt{\textbf{Assumptions:} speed at most $v_{\max}=\N{p.vmax}$\,m/s; agents follow notifications while the link works; the OS does not fail. \textbf{Out of scope:} optimal routes, fairness, hostile agents.}
 \end{frame}
@@ -118,24 +118,25 @@ Further terms: Appendix A, slides \pageref{terms:method} and \pageref{terms:eval
 %================================================================================================== part 2
 \setcounter{deckpart}{2}
 \begin{frame}[t]{Approaches to shared space}
-\begin{figure}\centering\includegraphics[width=139mm]{figs/landscape}\caption{Taxonomy tree of the reviewed approaches, with examples. The last three treat the problem as the management of a resource.}\end{figure}
+\vspace{-2.5mm}\begin{figure}\centering\includegraphics{figs/landscape}\caption{Taxonomy tree of the reviewed approaches, one example each. All sources: slide \pageref{taxsources}.}\end{figure}
 \end{frame}
 
 \begin{frame}[t]{Taxonomy: approaches by component of the operating system}
-\vspace{-3.5mm}{\scriptsize\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{0.98}
-\begin{tabular}{@{}L{36mm}L{17.5mm}L{21mm}L{21.5mm}L{20mm}L{17.5mm}@{}}\toprule
-\textbf{Approach} & \textbf{Primitives} & \textbf{State} & \textbf{Failure handling} & \textbf{Scheduling, admission} & \textbf{Operator, prices}\\
-\textit{in this study:} & \textit{built} & \textit{built} & \textit{built} & \textit{built} & \textit{designed}\\\midrule
-4D volumes per flight \parencite{astm2021f3548,liu2024capacity} & 4D volume & exchanged between suppliers & contingent flight; volume size open & first planned, first served & suppliers act for operators\\
-Airspace cells \parencite{dai2021airmatrix,zahed2026resilient} & exclusive cell & one central server & closed region, local replanning & order of arrival & --\\
-Lanes \parencite{sacharny2022lane} & slot in a lane & lane schedule & speed changes only & departure times & --\\
-Prices \parencite{carraminana2025fair,he2024pricing} & 4D volume, route & central token service & -- & priority classes, tokens & cost of airspace by place and time\\
-Paths of many agents \parencite{silver2005cooperative,ma2017delay} & position and time step & reservation table & random delays & one agent after another & --\\
-Reachable sets \parencite{chen2019robust} & space-time & plans of higher priority & disturbance, one intruder & fixed priority & --\\
-Computer OS \parencite{ritchie1974unix,gray1989leases} & file, process & tables of the system & reservation expires & processes take turns & --\\
-OS for airspace \parencite{hsieh2020skytrakx} & 4D volume & one airspace manager & violation reported & each request on arrival & --\\\midrule
-\textbf{This study} & exclusive cell per time step & one state, from reports and towers & off-nominal volume, hold & once per time step, whole request & price of a cell, for operator AIs\\\bottomrule
+\vspace{-2.5mm}{\normalsize\setlength{\tabcolsep}{0.6mm}\renewcommand{\arraystretch}{1.03}
+\begin{tabular}{@{}L{33.5mm}L{21.5mm}L{22.5mm}L{25.5mm}L{22mm}L{14.5mm}@{}}\toprule
+\textbf{Approach} & \textbf{Primitive} & \textbf{State} & \textbf{Failure handling} & \textbf{Scheduling, admission} & \textbf{Prices}\\\midrule
+4D volumes per flight & 4D volume & many suppliers & contingent flight & first planned & --\\
+Airspace cells & exclusive cell & central server & closed region & order of arrival & --\\
+Lanes & lane slot & lane schedule & speed changes & departure time & --\\
+Paths of many agents & place, time & reserved paths & random delays & one by one & --\\
+Reachable sets & space-time & earlier plans & one intruder & fixed priority & --\\
+Computer OS & file, process & system tables & expiry & in turns & --\\
+OS for airspace & 4D volume & one manager & violation only & on arrival & --\\
+Prices & 4D volume & token service & -- & by priority & per place\\\midrule
+\textbf{This study} & cell, time step & one state & volume, hold & each time step & per cell\\
+\textit{status} & \textit{built} & \textit{built} & \textit{built} & \textit{built} & \textit{designed}\\\bottomrule
 \end{tabular}\par}
+\rt{Fixed-rule operator: built; operator AI and prices: designed. Sources: slide \pageref{taxsources}. --: not reported.}
 \end{frame}
 
 \begin{frame}[t]{Research gap}
@@ -146,9 +147,9 @@ OS for airspace \parencite{hsieh2020skytrakx} & 4D volume & one airspace manager
 \cite{bertram2021fastmdp} & no & no & -- & yes & --\\
 \cite{pradeep2026contingent} & no & no & contingent flight & -- & yes\\
 \cite{kuo2024safety} & no & yes & contingent flight & -- & --\\
-\cite{hsieh2020skytrakx} & no & yes & -- & yes & --\\
-\cite{sacharny2022lane} & no, lanes & yes & -- & yes & yes\\
-\cite{chen2019robust} & no & yes & one intruder & -- & --\\
+\cite{hsieh2020skytrakx} & no & yes & violation only & yes & yes\\
+\cite{sacharny2022lane} & no, lanes & yes & speed changes only & yes & yes\\
+\cite{chen2019robust} & no & yes & one intruder & -- & yes\\
 \cite{dai2021airmatrix} & yes & no & -- & yes & yes\\
 \cite{zahed2026resilient} & yes & yes & failed UAV & -- & yes\\\midrule
 This study & yes & yes & lost link & yes & yes\\\bottomrule
@@ -159,8 +160,8 @@ This study & yes & yes & lost link & yes & yes\\\bottomrule
 %================================================================================================== part 3
 \setcounter{deckpart}{3}
 \begin{frame}[t]{Approach: one operating system with two kinds of clients}
-\begin{figure}\centering\includegraphics[height=47mm]{figs/overview}\caption{Agents and observation towers update the state; the OS propagates changes back. Dashed: designed, not built.}\end{figure}
-\rt{The OS is the single source of truth: each decision uses its state only. It grants space and notifies; it does not steer. It knows reports and observations, not true positions.}
+\begin{figure}\centering\includegraphics[height=47mm]{figs/overview}\caption{Dashed: designed. Fixed-rule operator: built; operator AI and prices: designed.}\end{figure}
+\rt{The OS is the single source of truth: every update goes into its state, and changes are propagated back to the agents. It does not steer. It knows reports and observations, not true positions.}
 \end{frame}
 
 \begin{frame}[t]{Primitives and the reasons for them (RQ1)}
@@ -233,15 +234,15 @@ $\rho_{\max}$ & maximum radius, \N{p.rmax}\,m\end{tabular}\par}
 \rt{\textbf{Admission:} all cells free, or rejected. Agents try \N{tries} fixed departure times, then abandon the trip.}
 \end{frame}
 
-\begin{frame}[t]{Operator AIs: prices and chokepoints (RQ6; designed, not built)}
+\begin{frame}[t]{Operator: prices and chokepoints (RQ6)}
 \begin{columns}[T,onlytextwidth]
 \column{52mm}
 {\small\[P(\pi)=\sum_{(a,t)\in\pi}p(a,t)\]}
 {\footnotesize\renewcommand{\arraystretch}{1.15}\begin{tabular}{@{}lL{40mm}@{}}
 $P(\pi)$ & price of path $\pi$\\
-$p(a,t)$ & price of cell $a$ at time $t$: collision risk and congestion\end{tabular}\par}
-\rt{It moves trips away from a \textbf{chokepoint}, as in shipping \parencite{verschuur2025chokepoints}. Costs of airspace by place and time are known \parencite{carraminana2025fair}.}
-\rt{\textbf{Built:} an operator with fixed rules, without prices.}
+$p(a,t)$ & price of cell $a$ at time $t$: collision risk and congestion; weights are open\end{tabular}\par}
+\rt{\textbf{Intended effect:} fewer trips through a \textbf{chokepoint}, a place many trips must pass, like a strait in shipping \parencite{verschuur2025chokepoints}.}
+\rt{Fixed-rule operator: built; operator AI and prices: designed.}
 \column{90mm}
 \begin{figure}\centering\includegraphics[width=89mm]{figs/city}\caption{Example, not a result: two paths from the warehouses to a residential area.}\end{figure}
 \end{columns}
@@ -249,22 +250,22 @@ $p(a,t)$ & price of cell $a$ at time $t$: collision risk and congestion\end{tabu
 
 \begin{frame}[t]{Summary of the method}
 \label{summary}
-\vspace{-1.5mm}\begingroup\centering\scriptsize\setlength{\tabcolsep}{1.1mm}\renewcommand{\arraystretch}{1.04}
-\begin{tabular}{@{}L{24mm}L{46mm}L{35mm}L{20mm}L{11.5mm}@{}}\toprule
-\textbf{Component} & \textbf{Mechanism} & \textbf{Source} & \textbf{Evaluated by} & \textbf{Status}\\\midrule
-\multicolumn{5}{@{}l}{\textit{Client: agent. Agents request, release, hold and report.}}\\
-Primitives (RQ1) & cells reserved for one agent; margins \N{p.rbuf}\,m and \N{p.tbuf} time steps & \cite{dai2021airmatrix}; \cite{dresner2008multiagent} & losses of separation & measured\\
-Operations (RQ1) & check, request, release, hold, query, report & parts: \cite{ritchie1974unix}; set: none found & -- & built\\
-State (RQ2) & one state from reports and tower observations & \cite{silver2005cooperative}; \cite{astm2021f3548} & holds outside their cells & measured\\
-Propagation (RQ2) & notification with the answer to the next operation & \cite{ritchie1974unix}, changed & notification of gusts & measured\\
-Failure handling (RQ3) & contingent agent; volume grows with the time since the last observation; hold; release after vacancy & \cite{astm2021f3548}; \cite{mitchell2005reachable}; \cite{zahed2026resilient} & withdrawals, collisions & measured\\
-Scheduling (RQ4) & once per time step, fewest recent decisions first & \cite{corbato1962ctss} & computing time & measured\\
-Admission (RQ5) & whole request or nothing; later departure & \cite{havender1968avoiding}; \cite{odoni1987flow} & demand served & measured\\\midrule
-\multicolumn{5}{@{}l}{\textit{Client: operator AI. Operator AIs read the state and plan the trips of many agents.}}\\
-Operator (RQ6) & connects, starts agents; fixed rules & -- & delivery run & built\\
-Prices (RQ6) & price of a path from collision risk and congestion & \cite{carraminana2025fair}; \cite{pang2020risk} & planned & designed\\\bottomrule
+\vspace{-2.5mm}\begingroup\centering\normalsize\setlength{\tabcolsep}{1mm}\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{@{}L{43mm}L{47mm}L{36mm}L{14.5mm}@{}}\toprule
+\textbf{Component} & \textbf{Mechanism} & \textbf{Evaluated by} & \textbf{Status}\\\midrule
+\multicolumn{4}{@{}l}{\textit{Client: agent}}\\
+Primitives (RQ1) & exclusive cells per time step & losses of separation & built\\
+Operations (RQ1) & six, with defined errors & not separately & built\\
+State (RQ2) & from reports and towers & holds outside cells & built\\
+Propagation (RQ2) & notification with next answer & closed area in gusts & built\\
+Failure handling (RQ3) & off-nominal volume, hold & withdrawals, collisions & built\\
+Scheduling (RQ4) & fewest recent decisions first & computing time & built\\
+Admission (RQ5) & whole request or nothing & demand served & built\\\midrule
+\multicolumn{4}{@{}l}{\textit{Client: operator}}\\
+Fixed-rule operator (RQ6) & starts agents, assigns parcels & delivery run & built\\
+Operator AI, prices (RQ6) & price of a path, weights open & not evaluated & designed\\\bottomrule
 \end{tabular}\par\endgroup
-{\scriptsize\vspace{0.6mm}Measured: built and measured. Designed: not built. None found: our search found no source.\par}
+\vspace{1mm}{\small Sources: slide \pageref{sumsources}.\par}
 \end{frame}
 
 \begin{frame}[t]{Contribution}
@@ -321,13 +322,13 @@ drift of \N{p.driftbias}\,m/s, \N{p.driftrate} per flight-hour & \N{seeds}\\\bot
 \end{columns}
 \end{frame}
 
-\begin{frame}[t]{State: effect of propagation to the UAVs (RQ2)}
+\begin{frame}[t]{State: closed area with notification (RQ2)}
 \begin{columns}[T,onlytextwidth]
 \column{58mm}
-\rt{Equal gusts, one seed. With notification, \N{wind.told} UAVs learn of the closed area before it starts.}
-\rt{\textbf{Limits:} \N{hold.found} of \N{hold.all} holds in another run ended outside their cells. Agreement of the state with true positions was not measured.}
+\rt{Equal gusts, one seed. With: the OS closes the area and notifies \N{wind.told} UAVs. Without: neither.}
+\rt{\textbf{Limits:} the effect of the notification is not separated from that of the area closure. Error against true positions not measured.}
 \column{82mm}
-\begin{figure}\centering\includegraphics[width=80mm]{figs/wind}\caption{Condition D (reservation of cells), New York: gusts with and without a notification from the OS.}\end{figure}
+\begin{figure}\centering\includegraphics[width=80mm]{figs/wind}\caption{Condition D (reservation of cells), New York: gusts with and without closure and notification of the area.}\end{figure}
 \end{columns}
 \end{frame}
 
@@ -409,12 +410,12 @@ Agents & UAVs only, one cell size; own software, no hostile agent; the four elem
 \begingroup\centering\footnotesize\renewcommand{\arraystretch}{1.17}
 \begin{tabular}{@{}L{8mm}L{27mm}L{101mm}@{}}\toprule
 & \textbf{Component} & \textbf{Answer}\\\midrule
-RQ1 & Primitives, operations & exclusive cells per time step, for UAVs: no loss of separation without faults, by construction; \N{eqB.s1k.rate} per 1,000 flight-hours without reservations (M)\\
-RQ2 & State & one state from reports and towers; with notification of gusts, losses of separation fall from \N{windblind.intr} to \N{wind.intr} (one seed)\\
+RQ1 & Primitives, operations & exclusive cells per time step, for UAVs: no loss of separation without faults, by construction; \N{eqB.s1k.rate} per 1,000 flight-hours without reservations (M); operations: built, not evaluated separately\\
+RQ2 & State & one state from reports and towers; with closure and notification of the gust area, losses of separation \N{windblind.intr} $\to$ \N{wind.intr} (one pair of runs, one seed)\\
 RQ3 & Failure handling & holds follow holds; served flights fall from \N{r.Dnone.served} to \N{r.Dhovers.served}--\N{r.Drogue.served} per run; \N{b.lossll} losses in \N{b.fhll} flight-hours with lost links; \N{r.Dlands.bld} building collisions, \N{r.Dlands.pair} contacts of one pair\\
 RQ4 & Scheduling & median from \N{r.timeS.median} to \N{r.timeL.median}\,ms between \N{r.timeS.air} and \N{r.timeL.air} airborne UAVs; time limit exceeded in L, and in M with lost links\\
 RQ5 & Admission & \N{b.servlo} to \N{b.servhi}\,\% of the demand served\\
-RQ6 & Operator AIs, prices & designed, not built: a price per cell and time, summed over a path\\\bottomrule
+RQ6 & Operator, prices & fixed-rule operator: built; operator AI and prices: designed\\\bottomrule
 \end{tabular}\par\vspace{1mm}\endgroup
 \rt{\textbf{Future work:} prices and operator AIs; city benchmarks; other agents; rule for a hold without a free cell; more fault seeds; per-flight 4D volumes as baseline; ablation; larger drift.}
 \end{frame}

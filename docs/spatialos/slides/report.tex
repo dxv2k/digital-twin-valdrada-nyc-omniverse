@@ -33,7 +33,7 @@
 \end{center}
 
 \begin{quote}\small
-\textbf{Abstract.} This study designs an operating system (OS) for shared urban space. It has two kinds of clients: agents, which are UAVs or other robots, and operator AIs, which plan the trips of many agents. The OS allocates cells of space per time step to one agent at a time. It holds a single source of truth, which agents and observation towers update, and propagates changes back to the agents. Five components are built and were evaluated in simulation with UAVs only: primitives and operations, state, failure handling, scheduling, and admission. The sixth, prices of space for operator AIs, is designed and not built. The primitives are known; the contribution is one design that joins the components, and the joint evaluation. Without faults no loss of separation occurred, almost by construction, and no reservation was withdrawn. In runs with lost links or unknown objects, UAVs held several thousand times per run, mostly after a withdrawal by the hold of another UAV, and served flights fell from \N{r.Dnone.served} to between \N{r.Dhovers.served} and \N{r.Drogue.served} per run. With lost links, \N{b.lossll} losses of separation occurred in \N{b.fhll} flight-hours. When UAVs land after a lost link, \N{r.Dlands.bld} collisions with buildings occurred in \N{r.Dlands.runs} runs, and one pair of UAVs had \N{r.Dlands.pair} contacts. The median computing time per time step grew from \N{r.timeS.median} to \N{r.timeL.median}\,ms between \N{r.timeS.air} and \N{r.timeL.air} airborne UAVs. The time limit of one second was exceeded in single time steps of the largest scenario and, with lost links, of the medium scenario. Between \N{b.servlo} and \N{b.servhi}\,\% of the demand was served.
+\textbf{Abstract.} This study designs an operating system (OS) for shared urban space. It has two kinds of clients: agents, which are UAVs or other robots, and operators, which plan the trips of many agents. The OS allocates cells of space per time step to one agent at a time. It holds a single source of truth, which agents and observation towers update, and propagates changes back to the agents. Five components are built and were evaluated in simulation with UAVs only: primitives and operations, state, failure handling, scheduling, and admission. The operations were not evaluated separately. For the sixth component, a fixed-rule operator is built; operator AI and prices are designed. The primitives are known; the contribution is one design that joins the components, and the joint evaluation. Without faults no loss of separation occurred, almost by construction, and no reservation was withdrawn. In runs with lost links or unknown objects, UAVs held several thousand times per run, mostly after a withdrawal by the hold of another UAV, and served flights fell from \N{r.Dnone.served} to between \N{r.Dhovers.served} and \N{r.Drogue.served} per run. With lost links, \N{b.lossll} losses of separation occurred in \N{b.fhll} flight-hours. When UAVs land after a lost link, \N{r.Dlands.bld} collisions with buildings occurred in \N{r.Dlands.runs} runs, and one pair of UAVs had \N{r.Dlands.pair} contacts. The median computing time per time step grew from \N{r.timeS.median} to \N{r.timeL.median}\,ms between \N{r.timeS.air} and \N{r.timeL.air} airborne UAVs. The time limit of one second was exceeded in single time steps of the largest scenario and, with lost links, of the medium scenario. Between \N{b.servlo} and \N{b.servhi}\,\% of the demand was served.
 \end{quote}
 
 \section{Problem statement}\label{sec:problem}
@@ -55,17 +55,17 @@ Given are agents $\mathcal{N}$, cells $\mathcal{A}$, time steps $\mathcal{T}$ of
 The served demand is measured, not maximised.
 
 \subsection{Research questions}
-Each question designs one component of the OS; RQ1 to RQ5 are built and measured, RQ6 is designed and not built (table~\ref{tab:rq}). Losses of separation, collisions and the demand served are the measurements that evaluate the components.
+Each question designs one component of the OS (table~\ref{tab:rq}). The components of RQ1 to RQ5 are built and were evaluated, except that the operations were not evaluated separately. For RQ6, a fixed-rule operator is built; operator AI and prices are designed. Losses of separation, collisions and the demand served are the measurements that evaluate the components.
 \begin{table}[H]\centering\footnotesize\renewcommand{\arraystretch}{1.12}
 \caption{Research questions.}\label{tab:rq}
 \begin{tabular}{@{}L{8mm}L{26mm}L{64mm}L{37mm}@{}}\toprule
 & \textbf{Component} & \textbf{Design question} & \textbf{Evaluated by}\\\midrule
-RQ1 & Primitives, operations & What unit does the OS allocate, and which operations does it offer? & losses of separation\\
-RQ2 & State & How does the OS keep a single source of truth, and propagate changes to the agents? & effect of notifications\\
+RQ1 & Primitives, operations & What unit does the OS allocate, and which operations does it offer? & losses of separation (primitives only)\\
+RQ2 & State & How does the OS keep a single source of truth, and propagate changes to the agents? & closed area with notification\\
 RQ3 & Failure handling & What does the OS do with an agent that it cannot hear, or an unknown object? & withdrawals, collisions\\
 RQ4 & Scheduling & In which order, and how fast, are requests decided? & computing time\\
 RQ5 & Admission & How much of the demand can exclusive reservation admit? & share of the demand served\\\midrule
-RQ6 & Operator AIs, prices & How does the OS give its state, and a price of space, to operator AIs? & not evaluated: designed, not built\\\bottomrule
+RQ6 & Operator, prices & How does the OS give its state, and a price of space, to an operator? & fixed-rule operator: built; operator AI and prices: designed\\\bottomrule
 \end{tabular}\end{table}
 \textbf{Assumptions.} The speed of an agent is at most $v_{\max}=\N{p.vmax}$\,m/s; agents follow notifications while the link works; the OS does not fail. \textbf{Out of scope} are optimal routes, fairness, hostile agents and aerodynamics.
 
@@ -88,9 +88,9 @@ Figure~\ref{fig:landscape} orders the approaches. Table~\ref{tab:tax} states wha
 \begin{figure}[H]\centering\includegraphics[width=140mm]{figs/landscape}
 \caption{Taxonomy tree of the reviewed approaches, with examples.}\label{fig:landscape}\end{figure}
 \begin{table}[H]\caption{Taxonomy: approaches by component of the operating system.}\label{tab:tax}
-\centering\scriptsize\renewcommand{\arraystretch}{1.08}\begin{tabular}{@{}L{34mm}L{19mm}L{22mm}L{23mm}L{21mm}L{18mm}@{}}\toprule
+\centering\scriptsize\renewcommand{\arraystretch}{1.08}\begin{tabular}{@{}L{36mm}L{17.5mm}L{21mm}L{21.5mm}L{20mm}L{17.5mm}@{}}\toprule
 \textbf{Approach} & \textbf{Primitives} & \textbf{State} & \textbf{Failure handling} & \textbf{Scheduling, admission} & \textbf{Operator, prices}\\
-\textit{in this study:} & \textit{built} & \textit{built} & \textit{built} & \textit{built} & \textit{designed}\\\midrule
+\midrule
 4D volumes per flight \parencite{astm2021f3548,liu2024capacity} & 4D volume & exchanged between suppliers & contingent flight; volume size open & first planned, first served & suppliers act for operators\\
 Airspace cells \parencite{dai2021airmatrix,zahed2026resilient} & exclusive cell & one central server & closed region, local replanning & order of arrival & --\\
 Lanes \parencite{sacharny2022lane} & slot in a lane & lane schedule & speed changes only & departure times & --\\
@@ -98,7 +98,7 @@ Prices \parencite{carraminana2025fair,he2024pricing} & 4D volume, route & centra
 Paths of many agents \parencite{silver2005cooperative,ma2017delay} & position and time step & reservation table & random delays & one agent after another & --\\
 Reachable sets \parencite{chen2019robust} & space-time & plans of higher priority & disturbance, one intruder & fixed priority & --\\
 Computer OS \parencite{ritchie1974unix,gray1989leases} & file, process & tables of the system & reservation expires & processes take turns & --\\
-OS for airspace \parencite{hsieh2020skytrakx} & 4D volume & one airspace manager & violation reported & each request on arrival & --\\\midrule
+OS for airspace \parencite{hsieh2020skytrakx} & 4D volume & one airspace manager & violation reported only & each request on arrival & --\\\midrule
 \textbf{This study} & exclusive cell per time step & one state, from reports and towers & off-nominal volume, hold & once per time step, whole request & price of a cell, for operator AIs\\\bottomrule
 \end{tabular}\end{table}
 \begin{table}[H]\caption{Nearest works by component.}\label{tab:near}
@@ -134,9 +134,9 @@ OS for airspace \parencite{hsieh2020skytrakx} & 4D volume & one airspace manager
 \cite{bertram2021fastmdp} & no & no & -- & yes & --\\
 \cite{pradeep2026contingent} & no & no & contingent flight & -- & yes\\
 \cite{kuo2024safety} & no & yes & contingent flight & -- & --\\
-\cite{hsieh2020skytrakx} & no & yes & -- & yes & --\\
-\cite{sacharny2022lane} & no, lanes & yes & -- & yes & yes\\
-\cite{chen2019robust} & no & yes & one intruder & -- & --\\
+\cite{hsieh2020skytrakx} & no & yes & violation only & yes & yes\\
+\cite{sacharny2022lane} & no, lanes & yes & speed changes only & yes & yes\\
+\cite{chen2019robust} & no & yes & one intruder & -- & yes\\
 \cite{dai2021airmatrix} & yes & no & -- & yes & yes\\
 \cite{zahed2026resilient} & yes & yes & failed UAV & -- & yes\\\midrule
 This study & yes & yes & lost link & yes & yes\\\bottomrule
@@ -144,10 +144,10 @@ This study & yes & yes & lost link & yes & yes\\\bottomrule
 
 \section{Method}\label{sec:method}
 \subsection{Approach}
-The method is the design of an operating system for shared space (figure~\ref{fig:overview}). The OS has two kinds of clients. Agents request, release, hold and report. Operator AIs, which are designed and not built, read the state and plan the trips of many agents. Agents send reports to the OS, and observation towers with a radar send observations. The OS is the single source of truth: every update goes into its state, every decision uses this state only, and changes are propagated back to the agents. The OS grants space and notifies agents; it does not steer them, and agents plan their routes on board. It never knows true positions; a separate evaluator uses them. The following sections add the components one by one, and table~\ref{tab:summary} summarises the method.
+The method is the design of an operating system for shared space (figure~\ref{fig:overview}). The OS has two kinds of clients. Agents request, release, hold and report. Operators plan the trips of many agents. Fixed-rule operator: built; operator AI and prices: designed. Agents send reports to the OS, and observation towers with a radar send observations. The OS is the single source of truth: every update goes into its state, every decision uses this state only, and changes are propagated back to the agents. The OS grants space and notifies agents; it does not steer them, and agents plan their routes on board. It never knows true positions; a separate evaluator uses them. The following sections add the components one by one, and table~\ref{tab:summary} summarises the method.
 
 \begin{figure}[H]\centering\includegraphics[width=124mm]{figs/overview}
-\caption{Components and clients of the operating system. Dashed: designed, not built.}\label{fig:overview}\end{figure}
+\caption{Components and clients of the operating system. Dashed: designed. Fixed-rule operator: built; operator AI and prices: designed.}\label{fig:overview}\end{figure}
 
 \subsection{Primitives (RQ1)}
 The OS allocates one unit: a cell of \N{p.voxel}\,m for a time step of \N{p.tick}\,s. The \emph{cell} is chosen because a conflict is then one lookup in a table, for any shape of route. The \emph{time step} is chosen because all requests of a step are decided on the same state. The \emph{reservation}, a set of cells with time intervals $[t_0,t_1)$, is exclusive because separation then follows from the plan: one holder per cell and time. The primitives are known \parencite{dai2021airmatrix,dresner2008multiagent,blomberg2019drone}. The size is chosen for UAVs. Wheeled and humanoid robots need smaller cells near the ground; other cell sizes were not built or measured.
@@ -215,10 +215,11 @@ A request is granted or rejected as a whole \parencite{havender1968avoiding}, an
 \begin{figure}[H]\centering\includegraphics[width=139mm]{figs/tick}
 \caption{One time step of the OS.}\label{fig:tick}\end{figure}
 
-\subsection{Operator AIs and prices (RQ6): designed, not built}
+\subsection{Operator and prices (RQ6)}
+Fixed-rule operator: built; operator AI and prices: designed.
 An operator plans the trips of many agents. In the delivery run an operator with fixed rules exists: it connects to the OS, starts UAVs and assigns parcels. It uses no prices and no learning.
 
-The design adds a price $p(a,t)$ for cell $a$ at time $t$, which grows with the expected collision risk and the congestion of the cell. The price of a path $\pi$ is $P(\pi)=\sum_{(a,t)\in\pi}p(a,t)$. The OS computes the prices from its state and gives them to operator AIs, which compare paths and move trips away from chokepoints (figure~\ref{fig:city}). A chokepoint is a place that a large share of the trips must pass, like a strait in shipping. The weights of risk and congestion are open. A later extension is the value of each cubic metre of space for other uses. No code, data or result exists for prices.
+The design adds a price $p(a,t)$ for cell $a$ at time $t$, which grows with the expected collision risk and the congestion of the cell. The price of a path $\pi$ is $P(\pi)=\sum_{(a,t)\in\pi}p(a,t)$. The OS computes the prices from its state and gives them to operator AIs, which compare paths. The intended effect is fewer trips through chokepoints (figure~\ref{fig:city}). A chokepoint is a place that a large share of the trips must pass, like a strait in shipping. The weights of risk and congestion are open. A later extension is the value of each cubic metre of space for other uses. No code, data or result exists for prices.
 
 \begin{figure}[H]\centering\includegraphics[width=92mm]{figs/city}
 \caption{Example, not a result: two paths from the warehouses to a residential area.}\label{fig:city}\end{figure}
@@ -226,20 +227,20 @@ The design adds a price $p(a,t)$ for cell $a$ at time $t$, which grows with the 
 \subsection{Summary of the method}
 Table~\ref{tab:summary} gives mechanism, source and evaluation of each component. A list of all elements with source, change and evidence is in appendix A of the slides.
 \begin{table}[H]\centering\scriptsize\renewcommand{\arraystretch}{1.15}
-\caption{Summary of the method. Measured: built and measured. Designed: not built. None found: our search found no source.}\label{tab:summary}
-\begin{tabular}{@{}L{25mm}L{54mm}L{38mm}L{22mm}L{13mm}@{}}\toprule
+\caption{Summary of the method. Built: exists in the software. Designed: no code yet. None found: our search found no source.}\label{tab:summary}
+\begin{tabular}{@{}L{24mm}L{46mm}L{35mm}L{20mm}L{11.5mm}@{}}\toprule
 \textbf{Component} & \textbf{Mechanism} & \textbf{Source} & \textbf{Evaluated by} & \textbf{Status}\\\midrule
 \multicolumn{5}{@{}l}{\textit{Client: agent. Agents request, release, hold and report.}}\\
-Primitives (RQ1) & cells reserved for one agent; margins \N{p.rbuf}\,m and \N{p.tbuf} time steps & \cite{dai2021airmatrix}; \cite{dresner2008multiagent} & losses of separation & measured\\
-Operations (RQ1) & check, request, release, hold, query, report & parts: \cite{ritchie1974unix}; set: none found & -- & built\\
-State (RQ2) & one state from reports and tower observations & \cite{silver2005cooperative}; \cite{astm2021f3548} & holds outside their cells & measured\\
-Propagation (RQ2) & notification with the answer to the next operation & \cite{ritchie1974unix}, changed & notification of gusts & measured\\
-Failure handling (RQ3) & contingent agent; volume grows with the time since the last observation; hold; release after vacancy & \cite{astm2021f3548}; \cite{mitchell2005reachable}; \cite{zahed2026resilient} & withdrawals, collisions & measured\\
-Scheduling (RQ4) & once per time step, fewest recent decisions first & \cite{corbato1962ctss} & computing time & measured\\
-Admission (RQ5) & whole request or nothing; later departure & \cite{havender1968avoiding}; \cite{odoni1987flow} & demand served & measured\\\midrule
-\multicolumn{5}{@{}l}{\textit{Client: operator AI. Operator AIs read the state and plan the trips of many agents.}}\\
-Operator (RQ6) & connects, starts agents; fixed rules & -- & delivery run & built\\
-Prices (RQ6) & price of a path from collision risk and congestion & \cite{carraminana2025fair}; \cite{pang2020risk} & planned & designed\\\bottomrule
+Primitives (RQ1) & cells reserved for one agent; margins \N{p.rbuf}\,m and \N{p.tbuf} time steps & \cite{dai2021airmatrix}; \cite{dresner2008multiagent} & losses of separation & built\\
+Operations (RQ1) & check, request, release, hold, query, report & parts: \cite{ritchie1974unix}; set: none found & not separately & built\\
+State (RQ2) & one state from reports and tower observations & \cite{silver2005cooperative}; \cite{astm2021f3548} & holds outside cells & built\\
+Propagation (RQ2) & notification with the answer to the next operation & \cite{ritchie1974unix}, changed & closed area in gusts & built\\
+Failure handling (RQ3) & contingent agent; volume grows with the time since the last observation; hold; release after vacancy & \cite{astm2021f3548}; \cite{mitchell2005reachable}; \cite{zahed2026resilient} & withdrawals, collisions & built\\
+Scheduling (RQ4) & once per time step, fewest recent decisions first & \cite{corbato1962ctss} & computing time & built\\
+Admission (RQ5) & whole request or nothing; later departure & \cite{havender1968avoiding}; \cite{odoni1987flow} & demand served & built\\\midrule
+\multicolumn{5}{@{}l}{\textit{Client: operator. It plans the trips of many agents.}}\\
+Fixed-rule operator (RQ6) & connects, starts agents, assigns parcels & -- & delivery run & built\\
+Operator AI, prices (RQ6) & price of a path from collision risk and congestion; weights open & \cite{carraminana2025fair}; \cite{pang2020risk} & not evaluated & designed\\\bottomrule
 \end{tabular}\end{table}
 
 \section{Evaluation}\label{sec:eval}
@@ -255,12 +256,12 @@ At a similar number of airborne UAVs (\N{b.morelo} to \N{b.morehi}\,\% more than
 \caption{Loss of separation at a similar number of airborne UAVs, mean of three seeds. B: no reservation; C: avoidance only; D: reservation of cells.}\label{fig:rq1}\end{figure}
 
 \subsection{RQ2: state and propagation}
-The effect of propagation was measured for a weather restriction, with equal gusts and one seed each (figure~\ref{fig:wind}). With a notification, \N{wind.told} UAVs learned of the closed area before it started, and \N{d.amended} changed their route in flight. Losses of separation changed from \N{windblind.intr} without to \N{wind.intr} with the notification, collisions from \N{d.windblindcoll} to \N{d.windcoll}, and non-conformances from \N{windblind.nonconf} to \N{wind.nonconf}. The result shows that the change reached the UAVs in time; it does not separate the notification from the closure of the area.
+A closed area with notification was measured in one pair of runs with equal gusts and one seed (figure~\ref{fig:wind}). In one run the OS closed the gust area and notified the UAVs; in the other it did neither. In the first run \N{wind.told} UAVs learned of the closed area before it started, and \N{d.amended} changed their route in flight. Losses of separation changed from \N{windblind.intr} without to \N{wind.intr} with closure and notification, collisions from \N{d.windblindcoll} to \N{d.windcoll}, and non-conformances from \N{windblind.nonconf} to \N{wind.nonconf}. The effect of the notification is not separated from that of the area closure.
 
 The state can differ from reality. In one run with lost links, \N{hold.found} of \N{hold.all} holds ended outside the cells that the state recorded. The error between the state and the true positions was not measured. The propagation of withdrawals after a fault is part of section~\ref{sec:rq2}.
 
 \begin{figure}[H]\centering\includegraphics{figs/wind}
-\caption{Gusts with and without a notification from the OS, condition D (reservation of cells), New York, one seed.}\label{fig:wind}\end{figure}
+\caption{Gusts with and without closure and notification of the area, condition D (reservation of cells), New York, one seed.}\label{fig:wind}\end{figure}
 
 \subsection{RQ3: failure handling}\label{sec:rq2}
 Figure~\ref{fig:rq2} shows condition D in scenario M. With lost links, \N{r.Dhovers.loss} losses of separation occurred in \N{r.Dhovers.fh} flight-hours when the UAV hovers (\N{r.Dhovers.lossrate} per 1,000 flight-hours, 95\,\% interval \N{r.Dhovers.losslo} to \N{r.Dhovers.losshi}) and \N{r.Dlands.loss} in \N{r.Dlands.fh} flight-hours when it lands (\N{r.Dlands.lossrate}, \N{r.Dlands.losslo} to \N{r.Dlands.losshi}). The intervals are nominal: they assume independent events, but the losses cluster. They occurred in \N{b.lossruns} of \N{r.Dhovers.runs} and in \N{b.lossrunsl} of \N{r.Dlands.runs} runs, and \N{b.hovermax} of the \N{r.Dhovers.loss} in one run. Flight-hours include UAVs that hover, so rates per flight-hour are lower than rates per served flight would be. The data are therefore too few to compare the fault types. No loss occurred with unknown objects in \N{r.Drogue.fh} flight-hours; the upper limit of \N{r.Drogue.losshi} does not show that they are less severe.
@@ -340,7 +341,7 @@ UAVs, wheeled and humanoid robots together & losses of separation by kind of age
 \end{itemize}
 
 \subsection{Conclusion and future work}
-The primitives gave no loss of separation without faults, by construction (RQ1). One state, updated by reports and towers, was propagated to the UAVs; a notification of gusts removed the losses of separation in the one pair of runs (RQ2). With faults, served flights fell from \N{r.Dnone.served} to between \N{r.Dhovers.served} and \N{r.Drogue.served} per run, mainly through holds that follow other holds; \N{b.lossll} losses of separation occurred in \N{b.fhll} flight-hours with lost links and \N{r.Drogue.loss} in \N{r.Drogue.fh} with unknown objects. Collisions with buildings follow from the landing rule, and the contacts between UAVs from a hold that got no cell (RQ3). The median computing time grew faster than the number of airborne UAVs; the time limit was exceeded in single time steps of scenario L and, with lost links, of scenario M (RQ4). Between \N{b.servlo} and \N{b.servhi}\,\% of the demand was served (RQ5). Future work is more seeds for the fault cases, per-flight 4D volumes as a baseline on the same demand, an ablation of the four elements, larger drift and navigation error, and a rule for a hold without a free cell. The next part of the design is the price of space for operator AIs (RQ6), evaluated with the benchmarks of table~\ref{tab:bench}.
+The primitives gave no loss of separation without faults, by construction (RQ1). One state, updated by reports and towers, was propagated to the UAVs; with closure and notification of the gust area, losses of separation fell from \N{windblind.intr} to \N{wind.intr} in one pair of runs with one seed (RQ2). With faults, served flights fell from \N{r.Dnone.served} to between \N{r.Dhovers.served} and \N{r.Drogue.served} per run, mainly through holds that follow other holds; \N{b.lossll} losses of separation occurred in \N{b.fhll} flight-hours with lost links and \N{r.Drogue.loss} in \N{r.Drogue.fh} with unknown objects. Collisions with buildings follow from the landing rule, and the contacts between UAVs from a hold that got no cell (RQ3). The median computing time grew faster than the number of airborne UAVs; the time limit was exceeded in single time steps of scenario L and, with lost links, of scenario M (RQ4). Between \N{b.servlo} and \N{b.servhi}\,\% of the demand was served (RQ5). Future work is more seeds for the fault cases, per-flight 4D volumes as a baseline on the same demand, an ablation of the four elements, larger drift and navigation error, and a rule for a hold without a free cell. For RQ6, a fixed-rule operator is built; operator AI and prices are designed. The next step is to build them, evaluated with the benchmarks of table~\ref{tab:bench}.
 
 {\small\textbf{Sources of the numbers.} Every number is read by \file{slides/numbers.py} from files in the repository, branch \code{dxv2k/spatialos-nyc}; numbers of other authors are listed there with the place in the source. The list per number is appendix C of the slides.\par}
 
