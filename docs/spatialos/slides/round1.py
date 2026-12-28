@@ -36,8 +36,9 @@ METRICS = ("flight_hours", "intrusions", "collisions_pair", "collisions_static",
            "contingent_mean", "queue_len_max", "ground_delay_mean_s")
 WALL = ("tick_ms_median", "tick_ms_p99", "tick_ms_max", "tick_overruns", "decision_us_median")
 SUMS = ("flight_hours", "intrusions", "collisions_pair", "collisions_static", "collisions_static_lost",
-        "collisions_rogue", "lost", "contingent_lost", "contingent_other", "volume_notices",
-        "holds", "hold_cascades")
+        "collisions_rogue", "lost", "contingent_lost", "contingent_other", "volume_notifications",
+        "holds", "holds_after_hold", "holds_after_volume", "hold_cascades")
+TRIGGER_STEPS = 6       # a hold belongs to a notification at most this many time steps before it
 
 
 def poisson_limits(n: int, tail: float = 0.025) -> tuple[float, float]:
@@ -58,9 +59,36 @@ def events(d: Path):
     opened = open(path) if path.exists() else gzip.open(d / "events.jsonl.gz", "rt")
     with opened as f:
         for line in f:
-            if '"to":"LOST"' in line or '"to":"CONTINGENT"' in line \
-                    or '"cause":"contingency"' in line or '"kind":"track_new"' in line:
+            if '"to":"LOST"' in line or '"to":"CONTINGENT"' in line or '"kind":"track_new"' in line \
+                    or '"kind":"hold"' in line or '"kind":"signal"' in line and '"cause":"child"' not in line:
                 yield json.loads(line)
+
+
+def count_events(d: Path) -> dict:
+    """What the event log adds: faults, contingent flights, notifications, and what preceded each hold."""
+    n = dict.fromkeys(("lost", "contingent_lost", "contingent_other", "volume_notifications", "objects",
+                       "holds_after_hold", "holds_after_volume"), 0)
+    last: dict[int, tuple[int, str]] = {}       # drone -> time step and cause of its last notification
+    for e in events(d):
+        t, kind, detail, measured = e["t"], e["kind"], e["detail"], 600 <= e["t"] < 2400
+        if kind == "signal":
+            cause = detail["cause"]
+            if cause in ("hold", "contingency", "keepout"):
+                last[e["actor"]] = (t, cause)
+                n["volume_notifications"] += measured and cause != "hold"
+        elif not measured:
+            continue
+        elif kind == "hold":
+            when, cause = last.get(e["actor"], (-TRIGGER_STEPS - 1, ""))
+            if t - when <= TRIGGER_STEPS:
+                n["holds_after_hold" if cause == "hold" else "holds_after_volume"] += 1
+        elif kind == "track_new":
+            n["objects"] += 1
+        elif detail["to"] == "LOST":
+            n["lost"] += 1
+        else:
+            n["contingent_lost" if detail["reason"] == "actor_lost" else "contingent_other"] += 1
+    return n
 
 
 def row(d: Path, case: str) -> dict:
@@ -69,24 +97,13 @@ def row(d: Path, case: str) -> dict:
     out = {"seed": data["seed"], **{k: m.get(k) for k in METRICS}, **{k: data["wall"][k] for k in WALL}}
     out["collisions_static_lost"] = data.get("collisions_static_lost")
     if case[0] == "D":
-        n = {"lost": 0, "contingent_lost": 0, "contingent_other": 0, "volume_notices": 0, "objects": 0}
-        for e in events(d):
-            if 600 <= e["t"] < 2400:
-                if e["kind"] == "track_new":
-                    n["objects"] += case == "D_rogue"
-                elif e["kind"] == "signal":
-                    n["volume_notices"] += 1
-                elif e["detail"]["to"] == "LOST":
-                    n["lost"] += 1
-                else:
-                    n["contingent_lost" if e["detail"]["reason"] == "actor_lost" else "contingent_other"] += 1
-        out.update(n)
+        out.update(count_events(d))
+        if case != "D_rogue":       # there the new radar tracks are drones with a lost link, not objects
+            out["objects"] = 0
     if case.startswith("time"):
         with open(d / "timeline.csv") as f:
             steps = [r for r in csv.DictReader(f) if 600 <= int(r["tick"]) < 2400]
-        decided = sum(int(r["decided"]) for r in steps)
-        queue = sum(int(r["queue_len"]) for r in steps)
-        out.update(requests_per_step=decided / len(steps), mean_wait_steps=queue / decided,
+        out.update(requests_per_step=sum(int(r["decided"]) for r in steps) / len(steps),
                    steps_with_queue=sum(int(r["queue_len"]) > 0 for r in steps))
     return out
 
@@ -101,7 +118,7 @@ def main() -> None:
             continue
         rows = [row(d, case) for d in have]
         total = {k: sum(r[k] for r in rows) for k in SUMS if all(r.get(k) is not None for r in rows)}
-        limits = {k: poisson_limits(total[k]) for k in ("intrusions", "collisions_static") if k in total}
+        limits = {k: poisson_limits(total[k]) for k in ("intrusions", "collisions_static", "collisions_pair")}
         result[case] = {"runs": len(rows), "total": total, "poisson95": limits, "rows": rows}
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(json.dumps(result, indent=1) + "\n")

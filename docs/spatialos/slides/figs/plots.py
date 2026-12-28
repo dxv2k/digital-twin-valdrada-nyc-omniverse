@@ -278,7 +278,7 @@ def wind():
             ax.annotate(thousands(value), (x, value), (0, 1.5), textcoords="offset points",
                         ha="center", va="bottom", fontsize=7)
         ax.set_title(title, pad=4, fontsize=7.5, linespacing=1.0, y=1.0)
-        ax.set_xticks([0, 1], ["notice", "no\nnotice"], fontsize=7)
+        ax.set_xticks([0, 1], ["notified", "not\nnotified"], fontsize=7)
         ax.tick_params(axis="x", length=0)
         ax.tick_params(axis="y", labelsize=7)
         ax.set_xlim(-0.55, 1.55)
@@ -297,30 +297,32 @@ ROUND1 = json.loads((DATA / "round1.json").read_text())
 
 
 def rq2():
-    """Losses of separation and collisions with buildings per 1,000 flight-hours, with 95 % Poisson intervals."""
+    """Losses and collisions per 1,000 flight-hours, with nominal 95 % Poisson intervals; labels: counts."""
     cases = (("D_none", "no fault"), ("D_hovers", "lost link, hovers"), ("D_lands", "lost link, lands"),
              ("D_rogue", "unknown object"))
     y = np.arange(4.0)
-    names = [f"{name}\n({ROUND1[case]['runs']} seeds)" for case, name in cases]
-    fig, axes = figure(142, 48, 1, 2, sharey=True)
-    for ax, key, title in zip(axes, ("intrusions", "collisions_static"),
-                              ("losses of separation", "collisions with buildings")):
-        top = max(1000 * ROUND1[c]["poisson95"][key][1] / ROUND1[c]["total"]["flight_hours"] for c, _ in cases)
+    names = [f"{name}\n{ROUND1[c]['runs']} runs, {ROUND1[c]['total']['flight_hours']:,.0f} h" for c, name in cases]
+    fig, axes = figure(160, 45, 1, 3, sharey=True)
+    fig.get_layout_engine().set(wspace=0.09)
+    for ax, key, title in zip(axes, ("intrusions", "collisions_static", "collisions_pair"),
+                              ("losses of separation", "collisions with buildings", "collisions between drones")):
         for yi, (case, _) in zip(y, cases):
             r = ROUND1[case]
             count, hours = r["total"][key], r["total"]["flight_hours"]
+            hit = sum(x[key] > 0 for x in r["rows"])
             rate, lo, hi = (1000 * v / hours for v in (count, *r["poisson95"][key]))
-            show("rq2", key, case, f"{count} in {hours:.0f} h: {rate:.2f} [{lo:.2f}, {hi:.2f}]")
-            ax.plot([lo, hi], [yi, yi], color=BLUE, lw=1.6, solid_capstyle="butt")
+            show("rq2", key, case, f"{count} in {hours:.0f} h: {rate:.2f} [{lo:.2f}, {hi:.2f}], {hit} runs")
+            ax.plot([lo, hi], [yi, yi], color=BLUE, lw=2, solid_capstyle="butt")
             ax.plot(rate, yi, "o", color=BLUE, ms=4.5, clip_on=False, zorder=3)
-            ax.annotate(f"{count:,} in {hours:,.0f} h", (1.0, yi), (0, 0), xycoords=("axes fraction", "data"),
-                        textcoords="offset points", ha="right", va="center", fontsize=8)
-        ax.set_xlim(0, 1.85 * top)
-        ax.set_xlabel(f"{title} per 1,000 flight-hours", fontsize=8)
+            ax.annotate(f"{count} in {hit} run{'s' if hit > 1 else ''}" if count else "0", (1.0, yi),
+                        xycoords=("axes fraction", "data"), ha="right", va="center", fontsize=8.5)
+        ax.set_xlim(0, 36)
+        ax.set_xticks([0, 10, 20])
+        ax.set_title(title, fontsize=8.5, loc="left", pad=3)
+        ax.set_xlabel("per 1,000 flight-hours", fontsize=8.5)
         ax.grid(axis="x")
         ax.tick_params(axis="y", length=0)
-        ax.locator_params(axis="x", nbins=6)
-    axes[0].set_yticks(y, names, fontsize=8)
+    axes[0].set_yticks(y, names, fontsize=8.5)
     axes[0].set_ylim(y[-1] + 0.6, -0.6)
     save(fig, "rq2")
 
@@ -329,7 +331,7 @@ def rq3():
     """Computing time per time step against the number of airborne drones."""
     fig, ax = figure(96, 56)
     line = ("time_S", "time_M", "time_L")
-    fault = ("time_M_lands", "time_M_hovers")
+    fault = (("time_M_hovers", INK), ("time_M_lands", COLOUR["cAdapt"]))
 
     def value(case, key):
         rows = [r[key] for r in ROUND1[case]["rows"]]
@@ -340,11 +342,11 @@ def rq3():
         x, v = [value(c, "mean_airborne") for c in line], [value(c, key) for c in line]
         show("rq3", name, list(zip(x, v)))
         ax.plot(x, v, ls=style, marker=marker, ms=4.5, lw=1.1, color=BLUE, label=name)
-        x, v = [value(c, "mean_airborne") for c in fault], [value(c, key) for c in fault]
-        show("rq3", name, "lost links", list(zip(x, v)))
-        ax.plot(x, v, ls="", marker=marker, ms=5, mfc="white", mec=INK)
+        for c, colour in fault:
+            show("rq3", name, c, value(c, "mean_airborne"), value(c, key))
+            ax.plot(value(c, "mean_airborne"), value(c, key), ls="", marker=marker, ms=5, mfc="white", mec=colour)
     ax.axhline(1000, color=INK, lw=0.9, dashes=(5, 2))
-    ax.annotate("limit: one time step", (0.02, 1000), (0, 2), xycoords=("axes fraction", "data"),
+    ax.annotate("time limit", (0.02, 1000), (0, 2), xycoords=("axes fraction", "data"),
                 textcoords="offset points", fontsize=8, va="bottom")
     ax.set_xscale("log")
     ax.set_yscale("log")
@@ -355,11 +357,15 @@ def rq3():
         axis.set_minor_locator(NullLocator())
     ax.set_xticks([20, 50, 100, 200, 500, 1000])
     ax.grid(axis="y")
+    for c, name in zip(line, "SML"):
+        ax.annotate(name, (value(c, "mean_airborne"), value(c, "tick_ms_median")), (4, -3), textcoords="offset points",
+                    ha="left", va="top" if name != "S" else "center", fontsize=8.5, color=BLUE)
     ax.set_xlabel("mean number of airborne drones", fontsize=8)
     ax.set_ylabel("computing time per time step (ms)", fontsize=8)
     handles, _ = ax.get_legend_handles_labels()
-    handles.append(Line2D([], [], ls="", marker="o", ms=5, mfc="white", mec=INK, label="M with lost links"))
-    top_legend(fig, handles, 4)
+    handles += [Line2D([], [], ls="", marker="o", ms=5, mfc="white", mec=colour, label=name)
+                for name, (_, colour) in zip(("M, lost link, hovers", "M, lost link, lands"), fault)]
+    top_legend(fig, handles, 3)
     save(fig, "rq3")
 
 

@@ -1,19 +1,23 @@
-% The other terms. Input by the appendix of the deck and by the report.
-Abandoned; served flight & flight not started after \N{tries} rejected requests; completed flight & this study\\
+% Terms of the method. Input by the appendix of the deck and by the report.
+Abandoned flight & flight not started after \N{tries} rejected requests & this study\\
 Avoidance & a drone stops when it predicts a loss of separation & \cite{kuchar2000review}\\
-Collision & two drones closer than \N{p.coll}\,m, or a drone inside a building & this study\\
 Collision interval & interval in which a requested cell is already reserved & \cite{phillips2011sipp}\\
-Drone & unmanned aircraft & this study\\
-Flight & one trip of a drone & this study\\
+Drone; flight & unmanned aircraft; one trip of a drone & this study\\
+Evaluator & component that counts events from the true positions & this study\\
+Exclusive & held by one flight only at any time & this study\\
 Landing site & place of take-off and landing & this study\\
+Layers by heading & cruise height chosen by the direction of flight & \cite{sunil2016structure}\\
 Lost link & no report for more than \N{p.link} time steps & this study\\
+Maximum radius & largest radius of an off-nominal volume, \N{p.rmax}\,m & this study\\
 Nominal; non-conforming & flight observed inside; outside its reservation & \cite{astm2021f3548}\\
-Per-flight strategic deconfliction & removal of conflicts between the 4D volumes of flights before departure & \cite{astm2021f3548}\\
+Observation & position of a drone known from a report or from radar & this study\\
+Online & decided when the request arrives, without later requests known & this study\\
 Rejected request & request that is not granted & \cite{dresner2008multiagent}\\
 Report; notification & message from a drone; message from the reservation service & this study\\
-Reservation service & component that decides all requests & after ``intersection manager'', \cite{dresner2008multiagent}\\
-Take-off or landing & state of a flight observed above a landing site with a horizontal speed below \N{p.commit}\,m/s & this study\\
-Target number & number of simultaneously airborne drones that the demand would give without rejected requests & this study\\
-Time step & $\Delta t=\N{p.tick}$\,s; requests are decided once per time step & \cite{silver2005cooperative}\\
+Route; planned path & cells and intervals of a request; positions over time planned by the drone & this study\\
+Take-off or landing & state observed above a landing site, horizontal speed below \N{p.commit}\,m/s & this study\\
+Time limit & computing time allowed per time step, $\Delta t$ & this study\\
+Time margin & time steps reserved before and after passage, \N{p.tbuf} & this study\\
 Unknown object & radar detection that belongs to no known drone & this study\\
 Vacancy & no object observed in the cells for \N{p.clear} time steps & \cite{zahed2026resilient}\\
+Waiting request & request not decided in the time step in which it arrives & this study\\

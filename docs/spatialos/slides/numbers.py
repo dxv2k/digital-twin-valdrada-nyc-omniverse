@@ -24,7 +24,7 @@ RUNS = "docs/spatialos/reports/nyc-runs.md"
 LOG = "docs/spatialos/WORKLOG.md"
 CONF = "configs/defaults.yaml"
 LIMITS = "spatialos/kernel/limits.py"
-TEXS = ("deck.tex", "glossary.tex", "glossary-more.tex", "appendix.tex", "report.tex")
+TEXS = ("deck.tex", "glossary.tex", "glossary-more.tex", "glossary-eval.tex", "appendix.tex", "report.tex")
 
 _text: dict[str, str] = {}
 
@@ -89,8 +89,8 @@ def num(s) -> float:
 
 def fmt(x) -> str:
     """12345.0 -> 12,345 ; 0.25 -> 0.25"""
-    if isinstance(x, str):
-        return x
+    if isinstance(x, str):          # the mean count of three seeds has no meaningful decimal above 1,000
+        return f"{float(x.replace(',', '')):,.0f}" if re.fullmatch(r"\d+,\d{3}\.\d+", x) else x
     if float(x).is_integer():
         return f"{int(x):,}"
     return f"{x:,.10g}"
@@ -244,7 +244,7 @@ def build() -> None:
                 add(f"{k}.{short}{name}", f"{1000 * v / total['flight_hours']:.1f}", src)
         add(f"{k}.pair", total["collisions_pair"], src)
         add(f"{k}.objcoll", total["collisions_rogue"], src)
-        for short, key in (("lost", "lost"), ("notices", "volume_notices"), ("holds", "holds"), ("objects", "objects"),
+        for short, key in (("lost", "lost"), ("volnotif", "volume_notifications"), ("holds", "holds"), ("objects", "objects"),
                            ("withdr", "hold_cascades"), ("served", "flights_completed"), ("air", "mean_airborne"),
                            ("contcells", "offnominal_mean"), ("contmean", "contingent_mean")):
             if all(r.get(key) is not None for r in rows):
@@ -252,6 +252,9 @@ def build() -> None:
         if "contingent_other" in total:
             add(f"{k}.cont", round(mean("contingent_lost") + mean("contingent_other")), src)
             add(f"{k}.contother", round(mean("contingent_other")), src)
+            if total["holds"]:
+                add(f"{k}.afterhold", f"{100 * total['holds_after_hold'] / total['holds']:.0f}", src)
+                add(f"{k}.aftervol", f"{100 * total['holds_after_volume'] / total['holds']:.0f}", src)
         add(f"{k}.servedpc", f"{100 * mean('flights_completed') / mean('flights_spawned'):.0f}", src)
         if mean("claims_decided"):
             add(f"{k}.rejpc", f"{100 * mean('claims_rejected') / mean('claims_decided'):.0f}", src)
@@ -263,7 +266,6 @@ def build() -> None:
             add(f"{k}.req", round(mean("requests_per_step")), src)
             add(f"{k}.queuesteps", sum(r["steps_with_queue"] for r in rows), src)
             add(f"{k}.queuemax", max(r["queue_len_max"] for r in rows), src)
-            add(f"{k}.waitms", f"{1000 * mean('mean_wait_steps'):.1f}", src)
     add("b.steps", 3 * conf("scenario.measure_s"), "derived: 3 seeds x scenario.measure_s (configs/defaults.yaml)")
     first = [cases[c]["total"]["collisions_pair"] for c in ("D_none", "D_hovers", "D_rogue")]
     worst = max(cases["D_lands"]["rows"], key=lambda r: r["collisions_pair"])
@@ -277,6 +279,27 @@ def build() -> None:
         raise SystemExit("round1.json: a drone with a link collided with a building")
     add("b.bldknown", len(known), "slides/data/round1.json, D_lands: runs that record the drone")
     add("b.over1", round(3 * num(N["D.s10k.over"][0])), "derived: 3 seeds x tick overruns of D at s10k (report.md)")
+    m, l = cases["time_M"]["rows"], cases["time_L"]["rows"]
+    for key, col in (("b.growair", "mean_airborne"), ("b.growreq", "requests_per_step"), ("b.growtime", "tick_ms_median")):
+        add(key, f"{sum(r[col] for r in l) / sum(r[col] for r in m):.1f}", "derived: time_L over time_M (slides/data/round1.json)")
+    for s, sc, target in (("S", "ssmall", "spec.small"), ("M", "s1k", "spec.target"), ("L", "s10k", "spec.target10")):
+        add(f"b.dens{s}", round(num(N[target][0]) / num(N[f"km.{sc}"][0]) ** 2, 1), "derived: target number / area (configs/)")
+    add("b.areaL", num(N["km.s10k"][0]) ** 2, "derived: area of scenario L (poc-spec-v0.1.md)")
+    more = [100 * (num(N[f"eqB.{sc}.airborne"][0]) / num(N[f"D.{sc}.air"][0]) - 1) for sc in ("s1k", "s10k")]
+    add("b.morelo", round(min(more)), "derived: airborne B over D at similar traffic (appendix-variations.md)")
+    add("b.morehi", round(max(more)) , "derived: airborne C or B over D at similar traffic (appendix-variations.md)")
+    lost = [cases[c]["total"] for c in ("D_hovers", "D_lands")]
+    add("b.lossll", sum(t["intrusions"] for t in lost), "derived: D_hovers + D_lands (slides/data/round1.json)")
+    add("b.fhll", round(sum(t["flight_hours"] for t in lost)), "derived: D_hovers + D_lands (slides/data/round1.json)")
+    add("b.lossruns", sum(r["intrusions"] > 0 for r in cases["D_hovers"]["rows"]), "slides/data/round1.json, D_hovers")
+    add("b.lossrunsl", sum(r["intrusions"] > 0 for r in cases["D_lands"]["rows"]), "slides/data/round1.json, D_lands")
+    searches = text("docs/spatialos/slides/concepts.md").split("## Searches behind", 1)[1].split("Not opened", 1)[0]
+    queries = [len(cells(ln)[1].split("·")) for ln in searches.split("\n") if re.match(r"\| C\d", ln)]
+    add("n.queries", sum(queries), "slides/concepts.md, searches")
+    for label, count in zip(("ops", "times", "takeoff", "hold"), queries):
+        add(f"n.q{label}", count, "slides/concepts.md, searches")
+    # traced in the event log of runs/round1/D_lands_18 (not in git), WORKLOG.md
+    add("b.pairsteps", rx(LOG, r"for the last (\d+) time steps of the run"), "WORKLOG.md, issue on seed 18")
     for key, sc in (("b.servlo", "s10k"), ("b.servhi", "ssmall")):
         add(key, f"{100 * num(N[f'D.{sc}.done'][0]) / num(N[f'D.{sc}.spawned'][0]):.0f}",
             f"derived: flights completed / spawned, D {sc} (report.md)")
@@ -299,6 +322,7 @@ def build() -> None:
                           ("lit.evans", "1 h 45 min", "Evans et al. 2020, conclusion"),
                           ("lit.evansrate", "250", "Evans et al. 2020, results"),
                           ("lit.liuhi", "60", "Liu et al. 2024, section 4.4, launch window 10 min"),
+                          ("lit.liuwin", "10", "Liu et al. 2024, section 4.4"),
                           ("lit.liulo", "20", "Liu et al. 2024, section 4.4, launch window 10 min"),
                           ("lit.fcfs", "41.5", "Liu et al. 2025, section I"),
                           ("lit.batch", "49.8", "Liu et al. 2025, section I"),
@@ -391,8 +415,8 @@ PLAIN = re.compile(r"""
         (?:\s*\*)?(?:\[[^\]]*\])*(?:\{[^{}]*\})*(?:\[[^\]]*\])*(?:\{[^{}]*\})*
   | \\\\\[[^\]]*\]
 """, re.X)
-ALLOWED = re.compile(r"""\\begin\{tabular\}.*?\\toprule|\\(?:field|arraystretch\}\{[\d.]+)|(?:21|27|28)\ December|(?:[trv]|\\rho)_\{?[01]|
-    1,000\ (?:flight-)?hours|\d,000\ \(95|95\\,\\%\ (?:bound|Poisson|interval)|99th\ percentile|\\multicolumn\{\d\}|/\ ?2\ ?\+|2r|\^2|F3548(?:-21)?|2021/66\d|Linux\ 0\.01|Doc\ \d+|DO-\d+|SHA|C\d+|K\d+[a-d]?|D\d|Q\d|s\\_small|s1k|s10k|
+ALLOWED = re.compile(r"""\\begin\{tabular\}.*?\\toprule|\\(?:field|arraystretch\}\{[\d.]+)|27\ and\ 28\ December|(?:21|27|28)\ December|(?:[trv]|\\rho)_\{?[01]|
+    1,000\ (?:flight-)?hours|\d,000\ \(95|km\$\^2|95\\,\\%\ (?:bound|Poisson|interval)|95\\,\\%,\ one|99\ of\ 100|99th\ percentile|\\multicolumn\{\d\}|/\ ?2\ ?\+|2r|\^2|F3548(?:-21)?|2021/66\d|Linux\ 0\.01|Doc\ \d+|DO-\d+|SHA|C\d+|K\d+[a-d]?|D\d|Q\d|s\\_small|s1k|s10k|
     \b4D\b|\b3D\b|\bRTX\ \d+|\bPart\ \d+|\b(?:19|20)\d\d\b|USD|iz\ \d+|\bM\d|\bL\d+|\b[0-9]\.[0-9]?\ (?=\\)""", re.X)
 
 

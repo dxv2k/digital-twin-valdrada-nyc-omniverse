@@ -1,11 +1,14 @@
-% The ten terms that the main slides need. Input by the deck and the report; glossary-more.tex has the others.
-Airspace cell & cuboid of airspace of \N{p.voxel}\,m & after \cite{dai2021airmatrix}, height changed from \N{lit.daiheight}\,m\\
-Operational intent & 4D volumes (airspace and time) planned for one flight & \cite{astm2021f3548}\\
+% The terms that the main slides need most. Input by the deck and the report; glossary-more.tex and glossary-eval.tex have the others.
+Airspace cell; time step & cuboid of \N{p.voxel}\,m; $\Delta t=\N{p.tick}$\,s & \cite{dai2021airmatrix}, changed; \cite{silver2005cooperative}\\
 Reservation & airspace cells with time intervals held by one flight alone & \cite{dresner2008multiagent}\\
-Withdrawal & removal of cells from a granted reservation, also in flight & \cite{easa2022uspace}, before activation only\\
-Observation & position of a drone known from a report or from radar & this study\\
-Loss of separation & horizontal distance below \N{p.dh}\,m and vertical distance below \N{p.dv}\,m & ``separation minima'', \cite{icao2005gatmoc}; values: this study\\
-Fault & lost link, drift of a drone, or unknown object & this study\\
-Contingent flight & flight with a lost link, or outside its reservation for more than \N{p.grace} time steps & \cite{astm2021f3548}, changed\\
+Reservation service & component that decides all requests & after \cite{dresner2008multiagent}\\
+Hold & reservation of the present position, in which the drone hovers & \cite{easa2022uspace}\\
+Withdrawal & removal of cells from a granted reservation, also in flight & \cite{easa2022uspace}, changed\\
+Operational intent & 4D volumes (airspace and time) planned for one flight & \cite{astm2021f3548}\\
+Loss of separation & distance below \N{p.dh}\,m horizontally and \N{p.dv}\,m vertically & \cite{icao2005gatmoc}; values: this study\\
+Collision & two drones closer than \N{p.coll}\,m, or a drone inside a building & this study\\
+Fault & lost link, unknown object, or drift of a drone & this study\\
+Contingent flight & flight with lost link, or over \N{p.grace} time steps outside its reservation & \cite{astm2021f3548}, changed\\
 Off-nominal volume & airspace closed around a contingent flight or an unknown object & \cite{astm2021f3548}\\
-Hold & hovering with a reservation at the present position & \cite{easa2022uspace}\\
+Airborne drones & drones above the ground at one time, mean over the run & this study\\
+Demand; served flight & flights to be flown in a run; completed flight & this study\\

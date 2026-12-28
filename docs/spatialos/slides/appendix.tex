@@ -5,12 +5,36 @@
 \begin{tabular}{@{}L{30mm}L{33mm}L{36mm}L{38mm}@{}}\toprule
 \textbf{Element} & \textbf{Source} & \textbf{Change} & \textbf{Evidence}\\\midrule}{\bottomrule\end{tabular}}
 
-\begin{frame}[t]{Appendix A: further terms}
-\vspace{-2mm}\scriptsize\setlength{\tabcolsep}{1.4mm}\renewcommand{\arraystretch}{0.92}
-\begin{tabular}{@{}L{37mm}L{66mm}L{36mm}@{}}\toprule
+\begin{frame}[t]{Appendix A: further terms of the method}
+\label{terms:method}
+\vspace{-2mm}\scriptsize\setlength{\tabcolsep}{1.4mm}\renewcommand{\arraystretch}{0.9}
+\begin{tabular}{@{}L{37mm}L{70mm}L{32mm}@{}}\toprule
 \textbf{Term} & \textbf{Definition} & \textbf{Source of the term}\\\midrule
 \tableinput{glossary-more.tex}\bottomrule
 \end{tabular}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: further terms of the literature and the evaluation}
+\label{terms:eval}
+\vspace{-2mm}\scriptsize\setlength{\tabcolsep}{1.4mm}\renewcommand{\arraystretch}{0.9}
+\begin{tabular}{@{}L{37mm}L{70mm}L{32mm}@{}}\toprule
+\textbf{Term} & \textbf{Definition} & \textbf{Source of the term}\\\midrule
+\tableinput{glossary-eval.tex}\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: search for sources of the four elements}
+\label{search}
+\vspace{1mm}\small\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{70mm}rL{56mm}@{}}\toprule
+\textbf{Element} & \textbf{Queries} & \textbf{Examples of search terms}\\\midrule
+One set of operations with defined errors & \N{n.qops} & airspace operating system; volume reservation system call\\
+Separate use of report time and observation time & \N{n.qtimes} & uncertainty region since last position; heartbeat and position timeout\\
+Take-off or landing inferred from observation & \N{n.qtakeoff} & alert inhibition near the ground\\
+Hold as one operation with count & \N{n.qhold} & hover replaces reservation; cascading holds\\\bottomrule
+\end{tabular}
+\par\vspace{3mm}
+General web search, with arXiv papers and patents among the results, in English and in part in Chinese, 27 and 28 December 2026. No systematic search in Scopus or IEEE Xplore. All queries: \file{concepts.md}. A source may exist that the search did not find.
 \end{frame}
 
 \begin{frame}[t]{Appendix A: re-used elements}
@@ -45,7 +69,7 @@ Collision interval in the answer & \cite{interuss2021utmapi}; \cite{phillips2011
 
 \begin{frame}[t]{Appendix A: elements of fault handling}
 \begin{elements}
-Flight states, conformance & \cite{astm2021f3548}; \cite{eu2021uspace} & one service instead of several suppliers & \N{windblind.nonconf} non-conformances in gusts without notice; drift of \N{p.driftbias}\,m/s caused none\\
+Flight states, conformance & \cite{astm2021f3548}; \cite{eu2021uspace} & one service instead of several suppliers & \N{windblind.nonconf} non-conformances in gusts without notification; drift of \N{p.driftbias}\,m/s caused none\\
 Release after confirmed vacancy & \cite{robinson1872signaling}; \cite{cfr2025signal}; \cite{zahed2026resilient} & \N{p.clear} time steps without radar detection; \N{p.unc} without radar cover & \N{auto.D.s1k.clear} time steps on average, \N{auto.D.s1k.clearmax} at most (M, drone lands)\\
 Separate use of report and observation times & parts: \cite{chandra1996unreliable}; \cite{mitchell2005reachable} & our search found no source & comparison with one time not measured\\
 Protection of occupied cells & \cite{zahed2026resilient}; \cite{cfr2025signal}; \cite{coffman1971deadlocks} & also for holds, contingent flights, take-off and landing & \N{r.Dlands.pair} collisions between drones in one run with lost links; not tested alone\\
@@ -57,7 +81,7 @@ Protection of occupied cells & \cite{zahed2026resilient}; \cite{cfr2025signal}; 
 Take-off or landing inferred from observation & parts: \cite{bell1975v6slp}; \cite{astm2021f3548}; \cite{eurocontrol2025acas} & our search found no source & not measured alone\\
 Hold with count of withdrawals & parts: \cite{easa2022uspace}; \cite{hoekstra2002freeflight}; \cite{sedov2017decentralized}; nearest: \cite{butler2020drone}, \cite{zahed2026resilient}, \cite{sabet2026tactical} & our search found no source & \N{r.Dhovers.withdr} withdrawals per run with lost links (M)\\
 Off-nominal volume of an unknown object & \cite{zhu2016geofencing}; \cite{levin1975policy}; \cite{wright2002lsm} & prediction in a separate module & \N{rogue.D.s1k.rcoll} collisions with unknown objects over \N{rogue.seeds} seeds (S, E)\\
-Weather restriction & \cite{eu2021uspace}; \cite{awduche2001rsvpte}; \cite{faa2026notam} & withdrawal at the start time; wind limit per drone class & losses of separation \N{windblind.intr} without notice, \N{wind.intr} with notice (one seed)\\
+Weather restriction & \cite{eu2021uspace}; \cite{awduche2001rsvpte}; \cite{faa2026notam} & withdrawal at the start time; wind limit per drone class & losses of separation \N{windblind.intr} without notification, \N{wind.intr} with notification (one seed)\\
 \end{elements}
 \end{frame}
 
@@ -129,7 +153,7 @@ Vacancy & No radar cover & Hold & Reservations per drone & Horizon & Radar range
 \figslide{Appendix A: search for a departure time}{nextslot}{Collision intervals of two cells $v$ and $w$, and three requests of one flight.}{The drone delays its departure beyond every collision interval and requests again. This search was used in the delivery run; the runs A to E use fixed delays.}
 \figslide{Appendix A: radius of the off-nominal volume}{twoclocks}{Example: radar observes the drone for two time steps after the lost link is detected.}{The volume covers all layers above the area with radius $\rho$.}
 \figslide{Appendix A: release after confirmed vacancy}{endednotfree}{Example of a lost link. One late detection restarts the count.}{In scenario M, drones that land after \N{p.autoland}\,s had their cells released after \N{auto.D.s1k.clear} time steps on average. The rule for cells without radar cover was not exercised (\N{auto.D.s1k.unc} cases).}
-\figslide{Appendix A: hold}{hold}{Side view before and after a hold.}{The remaining route is released after \N{p.holdrel} time steps. \N{hold.found} of \N{hold.all} holds ended outside the reserved cells, because the stopping distance is longer than a cell.}
+\figslide{Appendix A: hold}{hold}{Side view before and after a hold.}{The remaining route is released after \N{p.holdrel} time steps. \N{hold.found} of \N{hold.all} holds in one run (lost link, hovers) ended outside the reserved cells, because the stopping distance is longer than a cell.}
 \figslide{Appendix A: weather restriction}{amend}{Replacement of a reservation before the start of a restriction.}{The new reservation is granted before the old one is released.}
 
 \begin{frame}[t]{Appendix A: priority between reservations}
@@ -185,12 +209,11 @@ Requests per time step & \N{r.timeS.req} & \N{r.timeM.req} & \N{r.timeL.req} & \
 Computing time, median (ms) & \N{r.timeS.median} & \N{r.timeM.median} & \N{r.timeL.median} & \N{r.timeMhovers.median} & \N{r.timeMlands.median}\\
 99th percentile (ms) & \N{r.timeS.p99} & \N{r.timeM.p99} & \N{r.timeL.p99} & \N{r.timeMhovers.p99} & \N{r.timeMlands.p99}\\
 Maximum (ms) & \N{r.timeS.max} & \N{r.timeM.max} & \N{r.timeL.max} & \N{r.timeMhovers.max} & \N{r.timeMlands.max}\\
-Time steps over the limit, all runs & \N{r.timeS.over} & \N{r.timeM.over} & \N{r.timeL.over} & \N{r.timeMhovers.over} & \N{r.timeMlands.over}\\
+Time steps over the time limit, all runs & \N{r.timeS.over} & \N{r.timeM.over} & \N{r.timeL.over} & \N{r.timeMhovers.over} & \N{r.timeMlands.over}\\
 Time steps with waiting requests, all runs & \N{r.timeS.queuesteps} & \N{r.timeM.queuesteps} & \N{r.timeL.queuesteps} & \N{r.timeMhovers.queuesteps} & \N{r.timeMlands.queuesteps}\\
-Waiting requests, maximum & \N{r.timeS.queuemax} & \N{r.timeM.queuemax} & \N{r.timeL.queuemax} & \N{r.timeMhovers.queuemax} & \N{r.timeMlands.queuemax}\\
-Waiting time per request, mean (ms) & \N{r.timeS.waitms} & \N{r.timeM.waitms} & \N{r.timeL.waitms} & \N{r.timeMhovers.waitms} & \N{r.timeMlands.waitms}\\\bottomrule
+Waiting requests, maximum & \N{r.timeS.queuemax} & \N{r.timeM.queuemax} & \N{r.timeL.queuemax} & \N{r.timeMhovers.queuemax} & \N{r.timeMlands.queuemax}\\\bottomrule
 \end{tabular}\par\vspace{3mm}
-Four runs at a time on an AMD Ryzen 5 2600 (six cores), one thread per run, Python 3.13. Decisions stop after \N{p.budget}\,s in a time step; the remaining requests wait for the next. In an earlier sweep of the same runs, L had a median of \N{D.s10k.tick}\,ms, a maximum of \N{D.s10k.max}\,ms and \N{b.over1} time step over the limit. %plain
+Four runs at a time on an AMD Ryzen 5 2600 (six cores), one thread per run, Python 3.13. Decisions stop after \N{p.budget}\,s in a time step; the remaining requests wait for the next. In an earlier sweep of the same runs, L had a median of \N{D.s10k.tick}\,ms, a maximum of \N{D.s10k.max}\,ms and \N{b.over1} time step over the time limit. The lost-link columns use three seeds, fewer than the results with faults. %plain
 \end{frame}
 
 \begin{frame}[t]{Appendix B: runs in New York}
@@ -210,7 +233,7 @@ Flights abandoned & 0\,\% & \N{D.nycs1khigh.givenup}\,\%\\\bottomrule %plain
 \end{frame}
 
 \begin{frame}[t]{Appendix B: results with faults}
-\vspace{1mm}\footnotesize\renewcommand{\arraystretch}{1.15}
+\vspace{1mm}\footnotesize\renewcommand{\arraystretch}{1}
 \begin{tabular}{@{}lrrrr@{}}\toprule
 Condition D, scenario M & no fault & lost link, & lost link, & unknown\\
 & & hovers & lands & object\\\midrule
@@ -227,14 +250,14 @@ Served flights per run & \N{r.Dnone.served} & \N{r.Dhovers.served} & \N{r.Dlands
 Airborne drones, mean & \N{r.Dnone.air} & \N{r.Dhovers.air} & \N{r.Dlands.air} & \N{r.Drogue.air}\\\bottomrule
 \end{tabular}
 
-\vspace{2mm}\footnotesize
-D: reservation of cells. Counts are sums over all seeds. The \N{r.Dlands.pair} collisions between drones are repeated contacts in one run with \N{b.pairloss} losses of separation. All collisions with buildings in \N{b.bldknown} of the \N{r.Dlands.runs} runs are drones with a lost link; the other runs do not record the drone. A drift of \N{p.driftbias}\,m/s (\N{seeds} seeds) is compensated by the flight controller: no non-conformance, \N{drift.D.s1k.done} served flights per run.
+\vspace{1mm}\scriptsize
+D: reservation of cells. Counts are sums over all seeds. The \N{r.Dlands.pair} collisions between drones are repeated contacts of one pair in one run with \N{b.pairloss} losses of separation (inferred from the event log). All collisions with buildings in \N{b.bldknown} of the \N{r.Dlands.runs} runs are drones with a lost link; the other runs do not record the drone. A drift of \N{p.driftbias}\,m/s (\N{seeds} seeds) is compensated by the flight controller: no non-conformance, \N{drift.D.s1k.done} served flights per run.
 \end{frame}
 
 \begin{frame}[t]{Appendix B: weather restriction (one seed)}
-\begin{figure}\centering\includegraphics{figs/wind}\caption{Equal gusts with and without a notice, New York.}\end{figure}
+\begin{figure}\centering\includegraphics{figs/wind}\caption{Equal gusts with and without a notification, New York.}\end{figure}
 \footnotesize
-\N{wind.told} drones were notified; \N{d.amended} changed their route in flight. Parcels delivered: \N{wind.parcels} with the notice, \N{windblind.parcels} without.
+\N{wind.told} drones were notified; \N{d.amended} changed their route in flight. Parcels delivered: \N{wind.parcels} with the notification, \N{windblind.parcels} without.
 \end{frame}
 
 \begin{frame}[t]{Appendix B: comparison with contact-based planning}
