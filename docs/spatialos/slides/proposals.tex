@@ -23,10 +23,10 @@
 \setlength{\abovecaptionskip}{1.5mm}
 \setlength{\belowcaptionskip}{0mm}
 \setbeamertemplate{bibliography item}{}
-\setbeamerfont{bibliography entry author}{size=\fontsize{7}{8}\selectfont}
-\setbeamerfont{bibliography entry title}{size=\fontsize{7}{8}\selectfont}
-\setbeamerfont{bibliography entry location}{size=\fontsize{7}{8}\selectfont}
-\setbeamerfont{bibliography entry note}{size=\fontsize{7}{8}\selectfont}
+\setbeamerfont{bibliography entry author}{size=\fontsize{7}{7.6}\selectfont}
+\setbeamerfont{bibliography entry title}{size=\fontsize{7}{7.6}\selectfont}
+\setbeamerfont{bibliography entry location}{size=\fontsize{7}{7.6}\selectfont}
+\setbeamerfont{bibliography entry note}{size=\fontsize{7}{7.6}\selectfont}
 \setbeamercolor{bibliography entry author}{fg=cInk}
 \renewcommand*{\bibfont}{\fontsize{7}{8}\selectfont}
 \setlength{\bibitemsep}{0.7mm}
@@ -59,7 +59,7 @@
 \begin{frame}[plain]
 \vspace{18mm}
 {\LARGE\bfseries Spatial OS: proposals after the review\\of 28 December 2026\par}
-\vspace{3mm}{\large What is a block of city space worth? Attention first, then traffic\par}
+\vspace{3mm}{\large Scoring blocks of city space: attention first, then traffic\par}
 \vspace{12mm}
 {\large \DJ inh Xu\^an V\~u\par}
 \vspace{10mm}
@@ -72,26 +72,27 @@ Block: a cube of city space with an address, an edge length and a time.\par}
 \footnotesize\renewcommand{\arraystretch}{1.2}
 \begin{tabular}{@{}L{44mm}L{52mm}L{41mm}@{}}\toprule
 \textbf{Point of the review} & \textbf{Our reading} & \textbf{Answer in this deck}\\\midrule
-Price is one limit; distance and safety are others & One value function with income and four kinds of cost & Value of a block (slides 3, 4)\\
+Price is one limit; distance and safety are others & One score from several criteria, with weights for each use & Score of a block (slides 3, 4)\\
 Fix the block size first & The size follows from the question asked & Grid with several sizes (5)\\
 Block = node, distance = edge & Two flows per node: looked at, passed through & Graph (6)\\
-Attention first, on our own buildings & Price one building from simulated views & \textbf{Proposal A} (7--10)\\
-100,000 delivery flights: how many pass, at what lowest fee? & Fee at which demand fits the capacity & \textbf{Proposal B} (11)\\
-Build the path first, others pay & Choose and connect blocks of high value & \textbf{Proposal C} (12)\\
+Attention first, on our own buildings & Score one building from simulated views & \textbf{Proposal A} (7--10)\\
+100,000 delivery flights: how many pass, at what lowest fee? & Score what passes against capacity; a fee is one later use & \textbf{Proposal B} (11)\\
+Build the path first, others pay to pass & Choose and connect blocks with a high score & \textbf{Proposal C} (12)\\
 Ask a question, the AI simulates; a camera calibrates & Simulation gives an answer with an interval; a measurement corrects it & Question to answer (13)\\\bottomrule
 \end{tabular}
 \end{frame}
 
-\begin{frame}[t]{Value of a block: seen, passed through, minus costs}
+\begin{frame}[t]{Score of a block: several terms, one number from 0 to 1}
 \fig{p-value}
-{\small\abovedisplayskip=1mm\belowdisplayskip=0mm\[V(b)=\under{r_a\,a(b)}{to be seen}+\under{r_p\,p(b)}{to pass through}-\under{\bigl(c_{\text{move}}+c_{\text{keep}}+c_{\text{fee}}+c_{\text{risk}}\bigr)(b)}{costs}\qquad\text{in \$ per hour}\]}
-\rt{\prop. Rates: $r_a$ per view, $r_p$ per trip. The fee is a cost for the traveller and an income for the owner, so $V$ is computed for one party at a time.}
+{\small\abovedisplayskip=1.5mm\belowdisplayskip=0mm\[S(b)=\sum_{k}w_k\,x_k(b),\quad\sum_k w_k=1,\qquad x_k=\frac{z_k-\min z_k}{\max z_k-\min z_k}\;\text{(more is better)},\quad 1-x_k\;\text{for a cost or risk}\]}
+\rt{\prop, example numbers. $\min$, $\max$: over the area. Weights: set per use by pairwise comparison \parencite{saaty1990decision}. A weighted sum lets one term hide another \parencite{oecd2008handbook}, so unsafe blocks are removed first.}
 \end{frame}
 
 % src: eia2024redsea, eia2024cape, kamali2024redsea (Suez trade volume -50 % y/y, Cape +74 %, Jan-Feb 2024)
-\begin{frame}[t]{Price, distance and safety decide together: a strait}
+\begin{frame}[t]{Several criteria decide a route, not one: a strait}
 \fig{p-strait}
-\rt{Take the long way when $\text{fee}+\rho L>c\,\Delta t$ (loss probability $\rho$, value lost $L$, cost per day $c$, extra days $\Delta t$). Suez trade fell by 50\,\% in early 2024. \parencite{eia2024redsea,eia2024cape,kamali2024redsea}}
+\rt{Each criterion: better route 1, worse route 0, equal routes 1. From 2023 to 2024 only the safety term changes, and the best score moves to the long route. Many ships did the same, at nearly twice the time.}
+\vspace{0.5mm}{\fontsize{7}{8}\selectfont\color{cReuse}Weights: example, chosen by us. 2024: January to August. Days and oil: \textcite{eia2024times,eia2024redsea}. Canal fee, about \$300,000 per passage: \textcite{itf2024redsea}. Suez trade fell by 50\,\% in early 2024: \textcite{kamali2024redsea}.\par}
 \end{frame}
 
 % computed: N = X*Y*Z/s^3; X=Y=1 km or 10 km, Z=150 m. 1 km: 1.5e8 m3; 10 km: 1.5e10 m3.
@@ -121,13 +122,13 @@ Several: $1.5\cdot10^{8}/10^3+3.58\cdot10^{6}/0.1^2$; wall area (3.58\,km$^2$) f
 \begin{frame}[t]{Blocks form a graph with two flows per node}
 \fig{p-graph}
 {\small\begin{tabular}{@{}L{62mm}L{76mm}@{}}
-\lead{Near term} price every node:\newline $a(b),\,p(b)\;\rightarrow\;V(b)$ &
+\lead{Near term} score every node:\newline $a(b),\,p(b),\,$costs$\;\rightarrow\;S(b)$ &
 \lead{Long term} lowest-cost travel:\newline $\min_{x\ge 0}\sum_{e}c_e\,x_e$\; with flow conserved and $p(b)\le C_b$
 \end{tabular}}
-\rt{\prop. One trip is a shortest path \parencite{dijkstra1959note}; many trips that share capacity $C_b$ are a minimum-cost flow \parencite{ahuja1993network}. $c_e$: distance, fee, risk.}
+\rt{\prop. One trip is a shortest path \parencite{dijkstra1959note}; many trips that share capacity $C_b$ are a minimum-cost flow \parencite{ahuja1993network}. $c_e$ grows with distance and falls with the score of the next block.}
 \end{frame}
 
-\begin{frame}[t]{Proposal A: price blocks by attention, on one building}
+\begin{frame}[t]{Proposal A: score blocks by attention, on one building}
 \fig{p-pipeline}
 \rt{Crowd: social forces \parencite{helbing1995social}. Gaze: displays get short glances, often from far away \parencite{dalton2015display}. The advertising industry also models who notices a board from size, angle and dwell time \parencite{geopath2023visibility}.}
 \end{frame}
@@ -135,14 +136,15 @@ Several: $1.5\cdot10^{8}/10^3+3.58\cdot10^{6}/0.1^2$; wall area (3.58\,km$^2$) f
 % counts: tsa2026november, 17 count places; 8 of 17 with line of sight to the north face at 15 m and higher (figs/p-site.tex, los.py)
 \begin{frame}[t]{Proposal A, site: One Times Square, first line-of-sight test}
 \fig{p-site}
-\rt{\built: geometry only, no gaze. Circles: count places, sized by people per day \parencite{tsa2026november}; blue = north face visible (8 of 17). From 15 to 95\,m the area hardly changes: gaze must separate these blocks.}
+\rt{\built: geometry only, no gaze. Circles: count places, sized by people per day \parencite{tsa2026november}; blue = north face visible (8 of 17). From 15 to 95\,m the area hardly changes: gaze must separate their scores.}
 \end{frame}
 
 % n = 1.96^2 (1-s)/(s 0.1^2) = 3.8416*0.99/(0.01*0.01) = 38,032; /10,161 per h = 3.74 h. sd of the mean of 100 runs = 10.03/10 = 1.0
-\begin{frame}[t]{Proposal A: from views to a price, and what to measure first}
-\fig{p-price}
-\rt{$243{,}870/24=10{,}161$; $\pm\sqrt{Ns(1-s)}=10$ per run. More runs do not correct a wrong look share $s$; a camera does. For $s\pm10\,\%$: $n=1.96^2(1-s)/(0.1^2 s)\approx38{,}000$ people, 3.7\,h. \prop.}
-\vspace{0.5mm}{\fontsize{7}{8}\selectfont\color{cReuse}Upper bound: every visitor passes the block once. Phones: \textcite{nycdot2019distraction}; $^{*}$\textcite{basch2014distracted}, any device, headphones included. Industry: billboards and digital place-based media, \textcite{solomon2025cpm}.\par}
+\begin{frame}[t]{Proposal A: from views to an attention score, and what to measure first}
+\fig{p-attention}
+\rt{\prop. The camera must measure \emph{where} people look, not only how many: to tell look shares of 1.0\,\% and 0.8\,\% apart it needs about 35,000 people, 3.4\,h.}
+\vspace{0.5mm}{\fontsize{7}{8}\selectfont\color{cReuse}$243{,}870/24=10{,}161$, every visitor passes once; $\sqrt{Ns(1-s)}=10$; $n=(1.96+0.84)^2\,[s_1(1-s_1)+s_2(1-s_2)]/(s_1-s_2)^2$. Same phone share at all places assumed. Phones: \textcite{nycdot2019distraction}; $^{*}$\textcite{basch2014distracted}, any device, headphones included.\par
+\vspace{0.5mm}Optional, from score to price: \$0.10 per view (review) = \$100 per 1,000 views; outdoor advertising: \$3--16 per 1,000 impressions \parencite{solomon2025cpm}.\par}
 \end{frame}
 
 \begin{frame}[t]{Proposal A: three-week plan and measure of success}
@@ -152,23 +154,24 @@ Several: $1.5\cdot10^{8}/10^3+3.58\cdot10^{6}/0.1^2$; wall area (3.58\,km$^2$) f
  & \textbf{Result} & \textbf{Success (targets set here)}\\\midrule
 M1 & crowd fitted on 12 count places & median error $\le20\,\%$ on the 5 places left out\\
 M2 & views per block and hour, 100 runs & 95\,\% interval of the mean within $\pm5\,\%$\\
-M3 & price map of the building, sensitivity table & names the parameter that moves the price most\\\bottomrule
+M3 & score map of the building & top 10 blocks: 8 stay when a weight moves by 25\,\%\\\bottomrule
 \end{tabular}}
 \rt{All \prop. The plan assumes one person, the 3D city we have and public counts. Real gaze is not tested before a camera is on site.}
 \end{frame}
 
 % nyc.md: nyc_s10k_high, condition D, mean of 3 seeds: 28,533 trips spawned, 5,030 completed, 23,402 given up (82.0 %); wall 872.9 s (runs/nyc, seed 1)
 % 100,000/28,533*873 s = 3,060 s = 51 min
-\begin{frame}[t]{Proposal B: price blocks by traffic}
+\begin{frame}[t]{Proposal B: score blocks by traffic}
 \fig{p-traffic}
-\rt{\built: 28,533 trips over 10\,$\times$\,10\,km, no fee; 82\,\% gave up, 15 minutes of computing. \prop: 100,000 trips ($\approx$\,51 minutes per run, scaled) and a fee per block, as in congestion pricing \parencite{vickrey1969congestion,kelly1998rate}.}
-\vspace{0.5mm}{\fontsize{7}{8}\selectfont\color{cReuse}Capacity: $3600/(20/15+5+5+1)=292$ per hour: 20\,m at 15\,m/s, 5\,s margin before and after, 1\,s time step. Prices for UAV airspace: \textcite{carraminana2025fair,he2024pricing}. Own run: \file{reports/nyc.md}.\par}
+\rt{\built: 28,533 trips over 10\,$\times$\,10\,km; 82\,\% gave up, 15 minutes of computing. \prop: 100,000 trips ($\approx$\,51 minutes per run, scaled) and a passage score per block.}
+\vspace{0.5mm}{\fontsize{7}{8}\selectfont\color{cReuse}Capacity: $3600/(20/15+5+5+1)=292$ per hour: 20\,m at 15\,m/s, 5\,s margin before and after, 1\,s time step. Loads: example. Own run: \file{reports/nyc.md}.\par
+\vspace{0.5mm}Possible later use: a fee where more trips are wanted than fit \parencite{vickrey1969congestion,kelly1998rate,he2024pricing,carraminana2025fair}.\par}
 \end{frame}
 
-\begin{frame}[t]{Proposal C (long term): build the path first, others pay to pass}
+\begin{frame}[t]{Proposal C (long term): build the best-scored path first, others use it}
 \fig{p-canal}
-{\small\abovedisplayskip=1mm\belowdisplayskip=0mm\[\max_{S}\;\sum_{b\in S}V(b)\,T-K(S)\qquad\text{$S$ connected,}\quad p(b)\le C_b,\qquad\text{payback time}=K(S)\Big/\sum_{b\in S}V(b)\]}
-\rt{\prop. A block can earn from views and passages at once. The canal is the review's analogy; sea trade also depends on a few narrow passages \parencite{verschuur2025chokepoints}. $T$: time horizon.}
+{\small\abovedisplayskip=1mm\belowdisplayskip=0mm\[\max_{P}\;\sum_{b\in P}S(b)\qquad\text{$P$ connected,}\qquad K(P)\le B\ \text{(budget),}\qquad p(b)\le C_b\]}
+\rt{\prop. Attention and passage count together in $S(b)$. The canal is the review's analogy; sea trade also depends on a few narrow passages \parencite{verschuur2025chokepoints}. Charging for passage is one option, decided later.}
 \end{frame}
 
 \begin{frame}[t]{The OS as a system that answers questions by simulation}
@@ -180,27 +183,27 @@ M3 & price map of the building, sensitivity table & names the parameter that mov
 \footnotesize\renewcommand{\arraystretch}{1.2}
 \begin{tabular}{@{}L{21mm}L{37mm}L{40mm}L{36mm}@{}}\toprule
  & \textbf{A\enspace Attention} (3 weeks) & \textbf{B\enspace Traffic} (after A) & \textbf{C\enspace Both} (long term)\\\midrule
-Data & visitor counts; look share & delivery demand by hour & prices from A and B\\
+Data & visitor counts; where people look & delivery demand by hour & scores from A and B; weights\\
 Computing & CPU; GPU for pictures & CPU, about 51 min per run & solver on the block graph\\
-People$^{*}$ & 1, plus access to a site & 1 & 2, with an economist\\
-Main risk & look share is wrong & demand is assumed; most trips get no space & no buyer for a path\\
-Measure first & look share, by camera & trips wanted per hour & cost $K$ of a path\\\bottomrule
+People$^{*}$ & 1, plus access to a site & 1 & 2, one for the weights\\
+Main risk & gaze by height is wrong & demand is assumed; most trips get no space & users disagree on weights\\
+Measure first & where people look, by camera & trips wanted per hour & weights, by asking users\\\bottomrule
 \end{tabular}\par\vspace{0.8mm}
 All \prop. $^{*}$Our assumption.\par\vspace{2.5mm}
 \begin{columns}[T]
 \begin{column}{70mm}\lead{Questions for Duong}
 \begin{itemize}\item Which site can we film: Times Square or Hanoi?
 \item Can we get counts per hour, not per day?
-\item Is the price per look or per person passing?\end{itemize}\end{column}
+\item Which use first: advertising or delivery?\end{itemize}\end{column}
 \begin{column}{70mm}\lead{Questions for Vu}
 \begin{itemize}\item Start A now and pause new traffic work?
 \item Is one building enough for the first result?
-\item Who would pay for the first price map?\end{itemize}\end{column}
+\item Who sets the weights, and who uses the map?\end{itemize}\end{column}
 \end{columns}
 \end{frame}
 
 \begin{frame}[t,allowframebreaks=1,noframenumbering]{References}
-\setlength{\bibitemsep}{0.2mm}
+\setlength{\bibitemsep}{0.1mm}\renewcommand*{\bibfont}{\fontsize{7}{7.6}\selectfont}\vspace{-4mm}
 \printbibliography[heading=none]
 \end{frame}
 \end{document}

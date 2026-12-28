@@ -8,7 +8,7 @@
 \newcommand{\person}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\draw[#3,line width=0.9pt,fill=white] (0,7.4) circle (1); \draw[#3,line width=1pt] (0,6.4)--(0,3.2) (0,3.2)--(-1.3,0) (0,3.2)--(1.3,0) (0,5.7)--(-1.8,3.7) (0,5.7)--(1.8,3.7);\end{scope}}
 \begin{document}\begin{tikzpicture}[x=1mm,y=0.72mm]
 \foreach \i/\t in {0/week 1,1/week 2,2/week 3}{\fill[cSoft!35] ({44+\i*34},0) rectangle ({44+\i*34+33},46);\node[lab,anchor=south] at ({44+\i*34+16.5},46) {\textbf{\t}};}
-\foreach \y/\t/\a/\b in {41/{3D site, 1\,m and 10\,cm grid}/0/0.8,33.5/{crowd from real counts}/0.5/1.3,26/{gaze model, line of sight}/1/1.8,18.5/{100 runs, views per block}/1.6/2.4,11/{price map, sensitivity}/2.2/2.9,3.5/{camera protocol}/2/2.9}{\node[lab,anchor=east] at (43,\y) {\t};\fill[cAdapt!65] ({44+\a*34},\y-2.6) rectangle ({44+\b*34},\y+2.6);}
+\foreach \y/\t/\a/\b in {41/{3D site, 1\,m and 10\,cm grid}/0/0.8,33.5/{crowd from real counts}/0.5/1.3,26/{gaze model, line of sight}/1/1.8,18.5/{100 runs, views per block}/1.6/2.4,11/{score map, sensitivity}/2.2/2.9,3.5/{camera protocol}/2/2.9}{\node[lab,anchor=east] at (43,\y) {\t};\fill[cAdapt!65] ({44+\a*34},\y-2.6) rectangle ({44+\b*34},\y+2.6);}
 \foreach \x/\y/\n in {88.2/33.5/M1,125.6/18.5/M2,142.6/11/M3}{\node[diamond,fill=cInk,inner sep=1.1pt] at (\x,\y) {};}
 \node[lab,anchor=west] at (90,33.5) {M1};\node[lab,anchor=west] at (127.4,18.5) {M2};\node[lab,anchor=south] at (142.6,13.4) {M3};
 \end{tikzpicture}\end{document}

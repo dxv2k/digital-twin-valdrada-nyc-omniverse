@@ -1,4 +1,4 @@
-% Proposal B. Capacity: 20 m / 15 m/s + 5 + 5 + 1 s = 12.33 s, 3600/12.33 = 292 per h (configs/defaults.yaml voxel_size_m, cruise_speed, t_buf, tick_s; route.py pads by t_buf). Curve: example shape, not data.
+% Proposal B. Capacity: 20 m / 15 m/s + 5 + 5 + 1 s = 12.33 s, 3600/12.33 = 292 per h (configs/defaults.yaml voxel_size_m, cruise_speed, t_buf, tick_s; route.py pads by t_buf). Loads 60, 180, 420, 120, 240 are an example; score = min(load, 292)/292, worst block 0.
 \documentclass[border=0.5mm]{standalone}\input{figstyle}
 \tikzset{every node/.append style={font=\footnotesize},lab/.append style={font=\footnotesize},
   built/.style={box,draw=cB,fill=cB!10,line width=0.9pt}, prop/.style={box,draw=cAdapt,fill=cAdapt!8,dashed,line width=0.9pt},
@@ -11,11 +11,13 @@
 \foreach \x/\h in {0/10,9/15,20/8,29/18,39/11,49/14}{\fill[cReuse!30] (\x,0) rectangle (\x+7,\h);}\draw (0,0)--(58,0);
 \fill[cA!30] (25,27) rectangle (33,33);\draw[cA,line width=1pt] (25,27) rectangle (33,33);\node[lab,text=cA] at (29,36.6) {block $b$};
 \foreach \a/\b/\c/\d in {3/10/54/14,12/15/42/11,23/8/52/14,3/10/42/11}{\draw[cB,line width=0.9pt,-{Stealth[length=1.8mm]}] (\a,\b) .. controls (\a+2,30) and (20,30) .. (29,30) .. controls (40,30) and (\c,30) .. (\c,\d);}
-\begin{scope}[shift={(76,5)}]
-\node[lab,anchor=south west] at (-8,39) {\textbf{2\enspace raise the fee until demand fits} (proposed)};
-\draw[axis] (0,0)--(66,0) node[lab,anchor=north east,yshift=-1mm] {trips per hour that want $b$};\draw[axis] (0,0)--(0,37);\node[lab,rotate=90,anchor=south] at (0,18) {fee};
-\draw[cInk,line width=1.2pt] (4,34) .. controls (14,14) and (30,8) .. (62,3);
-\draw[cBad,line width=1pt,dashed] (23,0)--(23,34);\node[lab,text=cBad,anchor=west,align=left] at (24,31) {capacity: at most 292 per hour\\(20\,m block, one lane)};
-\draw[cAdapt,line width=1pt] (0,12.4)--(23,12.4);\fill[cAdapt] (23,12.4) circle (1.1);\node[lab,text=cAdapt,anchor=west,align=left] at (25,16) {lowest fee at which demand fits\\= shadow price $\lambda_b$};
-\node[lab,anchor=west] at (42,10.2) {example shape};\end{scope}
+\begin{scope}[shift={(82,5)}]
+\node[lab,anchor=south west] at (-14,39) {\textbf{2\enspace score what passes, against capacity} (proposed)};
+\draw[axis] (0,0)--(0,36);\draw (0,0)--(62,0);\node[lab,rotate=90,anchor=south] at (-1,16) {trips per hour};
+\foreach \i/\n/\w/\p/\s in {0/b_1/60/60/0.21,1/b_2/180/180/0.62,2/b_3/420/292/1.00,3/b_4/120/120/0.41,4/b_5/240/240/0.82}{
+\ifnum\w>292\relax\draw[cBad,dashed,fill=cBad!10] ({3+\i*12},{292*0.08}) rectangle ({11+\i*12},{\w*0.08});\fi
+\fill[cB!70] ({3+\i*12},0) rectangle ({11+\i*12},{\p*0.08});\node[lab,anchor=north] at ({7+\i*12},0) {$\n$};\node[lab,anchor=north,text=cAdapt] at ({7+\i*12},-4) {\textbf{\s}};}
+\node[lab,anchor=north east,text=cAdapt] at (1,-4) {\textbf{score}};
+\draw[cReuse,line width=1pt,dashed] (0,{292*0.08})--(62,{292*0.08});\node[lab,text=cReuse,anchor=south west,align=left] at (37.5,{292*0.08}) {capacity: at most\\292 per hour};
+\node[lab,text=cBad,anchor=south east,align=right] at (26,26) {wanted,\\no space};\end{scope}
 \end{tikzpicture}\end{document}

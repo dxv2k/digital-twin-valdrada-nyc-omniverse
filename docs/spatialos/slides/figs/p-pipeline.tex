@@ -14,7 +14,7 @@
 \node[prop,st] (l) at (130,38) {\textbf{4\enspace Line of sight}\\ray from eye to block;\\first test done};
 \node[prop,st] (m) at (130,12) {\textbf{5\enspace Many runs}\\Monte Carlo,\\new crowd each run};
 \node[prop,st] (v) at (92,12) {\textbf{6\enspace Views}\\per block and hour,\\with interval};
-\node[prop,st] (p) at (54,12) {\textbf{7\enspace Price}\\views $\times$ rate};
+\node[prop,st] (p) at (54,12) {\textbf{7\enspace Attention score}\\worst block 0,\\best block 1};
 \node[prop,st] (k) at (16,12) {\textbf{8\enspace Camera on site}\\counts heads turned\\to the block};
 \foreach \i/\j in {c/f,f/g,g/l,l/m,m/v,v/p}\draw[flow] (\i)--(\j);
 \draw[flow] (p)--(k);

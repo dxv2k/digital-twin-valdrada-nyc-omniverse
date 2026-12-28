@@ -1,4 +1,4 @@
-% Proposal C: a path of blocks built first, others pay to pass. Concept picture.
+% Proposal C: a path of blocks built first, others use it. Concept picture.
 \documentclass[border=0.5mm]{standalone}\input{figstyle}
 \tikzset{every node/.append style={font=\footnotesize},lab/.append style={font=\footnotesize},
   built/.style={box,draw=cB,fill=cB!10,line width=0.9pt}, prop/.style={box,draw=cAdapt,fill=cAdapt!8,dashed,line width=0.9pt},
@@ -12,11 +12,11 @@
 \foreach \x/\y in {20/42,40/42,58/42}{\draw[flow,draw=cB,line width=1pt] (\x,\y)--(\x,23.2);}
 \foreach \x/\y in {20/-3,40/-3,58/-3}{\draw[flow,draw=cB,line width=1pt] (\x,15.4)--(\x,\y);}
 \draw[flow,draw=cB,line width=1.6pt] (-6,19.2)--(84,19.2);
-\node[lab,anchor=south] at (39,42) {others join and pay per block};
+\node[lab,anchor=south] at (39,42) {others join the path};
 \begin{scope}[shift={(94,0)}]
-\node[prop,anchor=west,minimum width=45mm] at (0,37) {\textbf{1}\enspace find blocks with high $V(b)$};
-\node[prop,anchor=west,minimum width=45mm] at (0,26) {\textbf{2}\enspace connect them into a path $S$};
-\node[prop,anchor=west,minimum width=45mm] at (0,15) {\textbf{3}\enspace build $S$ once: cost $K(S)$};
-\node[prop,anchor=west,minimum width=45mm] at (0,4) {\textbf{4}\enspace earn per pass and per view};
+\node[prop,anchor=west,minimum width=45mm] at (0,37) {\textbf{1}\enspace find blocks with a high score};
+\node[prop,anchor=west,minimum width=45mm] at (0,26) {\textbf{2}\enspace connect them into a path $P$};
+\node[prop,anchor=west,minimum width=45mm] at (0,15) {\textbf{3}\enspace build $P$ once: cost $K(P)$};
+\node[prop,anchor=west,minimum width=45mm] at (0,4) {\textbf{4}\enspace open it to other users};
 \foreach \y in {33.5,22.5,11.5}\draw[flow] (24,\y)--(24,\y-4);\end{scope}
 \end{tikzpicture}\end{document}

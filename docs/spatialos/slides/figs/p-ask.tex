@@ -1,4 +1,4 @@
-% The OS as a system that answers questions by simulation. Built: city, live simulation, reservation kernel. Example answer: numbers of p-price.
+% The OS as a system that answers questions by simulation. Built: city, live simulation, reservation kernel. Example answer: numbers of p-attention.
 \documentclass[border=0.5mm]{standalone}\input{figstyle}
 \tikzset{every node/.append style={font=\footnotesize},lab/.append style={font=\footnotesize},
   built/.style={box,draw=cB,fill=cB!10,line width=0.9pt}, prop/.style={box,draw=cAdapt,fill=cAdapt!8,dashed,line width=0.9pt},
@@ -11,7 +11,7 @@
 \node[box,st] (q) at (15.5,30) {\textbf{Question}\\``How many people\\look at this wall,\\Tuesday 19--20\,h?''};
 \node[prop,st] (s) at (53.5,30) {\textbf{AI builds}\\\textbf{the scenario}\\place, crowd,\\sensors};
 \node[prop,st] (r) at (92,30) {\textbf{$R$ runs}\\new crowd and\\parameters\\each run};
-\node[prop,st] (a) at (130.5,30) {\textbf{Answer}\\``102 views per hour,\\$\pm$ 10 per run''\\(example)};
+\node[prop,st] (a) at (130.5,30) {\textbf{Answer}\\``score 0.68: 102 views\\per hour, $\pm$ 10 per run''\\(example)};
 \node[built] (e) at (72.5,8) {3D city, cars and walkers, reservation of space};
 \node[prop] (c) at (130.5,8) {camera at the site};
 \draw[flow] (q)--(s);\draw[flow] (s)--(r);\draw[flow] (r)--(a);
