@@ -1,0 +1,23 @@
+% Proposal A, steps. Built: USD city, pedestrians of the live simulation, line-of-sight test (p-site). Rest: proposed.
+\documentclass[border=0.5mm]{standalone}\input{figstyle}
+\tikzset{every node/.append style={font=\footnotesize},lab/.append style={font=\footnotesize},
+  built/.style={box,draw=cB,fill=cB!10,line width=0.9pt}, prop/.style={box,draw=cAdapt,fill=cAdapt!8,dashed,line width=0.9pt},
+  key/.style={minimum width=4mm,minimum height=3mm,inner sep=0pt}}
+\newcommand{\keys}[2]{\node[built,key] at (#1,#2) {};\node[lab,anchor=west] at (#1+2.5,#2) {built today};\node[prop,key] at (#1+24,#2) {};\node[lab,anchor=west] at (#1+26.5,#2) {proposed};}
+\newcommand{\uav}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\foreach \x in {-2.6,2.6}{\draw[#3,line width=0.9pt] (0,0)--(\x,1.4); \draw[#3,line width=0.9pt] (\x-1.9,1.9)--(\x+1.9,1.9);}\fill[#3] (-1.4,-0.8) rectangle (1.4,0.8);\end{scope}}
+\newcommand{\person}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\draw[#3,line width=0.9pt,fill=white] (0,7.4) circle (1); \draw[#3,line width=1pt] (0,6.4)--(0,3.2) (0,3.2)--(-1.3,0) (0,3.2)--(1.3,0) (0,5.7)--(-1.8,3.7) (0,5.7)--(1.8,3.7);\end{scope}}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{st/.style={minimum width=31mm,minimum height=15mm}}
+\node[built,st] (c) at (16,38) {\textbf{1\enspace 3D city}\\NYC model in USD};
+\node[prop,st] (f) at (54,38) {\textbf{2\enspace Crowd flow}\\walkers built;\\real counts to add};
+\node[prop,st] (g) at (92,38) {\textbf{3\enspace Gaze}\\phone, ahead,\\or around};
+\node[prop,st] (l) at (130,38) {\textbf{4\enspace Line of sight}\\ray from eye to block;\\first test done};
+\node[prop,st] (m) at (130,12) {\textbf{5\enspace Many runs}\\Monte Carlo,\\new crowd each run};
+\node[prop,st] (v) at (92,12) {\textbf{6\enspace Views}\\per block and hour,\\with interval};
+\node[prop,st] (p) at (54,12) {\textbf{7\enspace Price}\\views $\times$ rate};
+\node[prop,st] (k) at (16,12) {\textbf{8\enspace Camera on site}\\counts heads turned\\to the block};
+\foreach \i/\j in {c/f,f/g,g/l,l/m,m/v,v/p}\draw[flow] (\i)--(\j);
+\draw[flow] (p)--(k);
+\draw[flow,draw=cAdapt,dashed] (k.north) -- ++(0,5.4) -| node[lab,pos=0.25,fill=white] {calibrate the gaze parameters} (g.south);
+\keys{50}{-0.5}
+\end{tikzpicture}\end{document}

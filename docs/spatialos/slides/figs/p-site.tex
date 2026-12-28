@@ -1,0 +1,106 @@
+% Proposal A, the site. Left: frame of our simulator, Seventh Avenue looking south (docs/assets/figures/cosmos_tsq.jpg, top left).
+% Middle: p-map.pdf. Right: open ground within 300 m that has a line of sight to the point 1 m in front of the north face
+% (below 103 m) or over the roof centre (above), eye height 1.6 m. The scripts of both are after \end{document}.
+\documentclass[border=0.5mm]{standalone}\input{figstyle}
+\tikzset{lab/.append style={font=\footnotesize}}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\begin{scope}\clip (0,25) rectangle (46,56);\node[anchor=north west,inner sep=0pt] at (-11.7,56.2) {\includegraphics[width=141.3mm]{../../../assets/figures/cosmos_tsq.jpg}};\end{scope}
+\draw[cAdapt,line width=1pt] (17.8,39) rectangle (22.4,51.6);
+\node[lab,anchor=north west,align=left] at (-1,24) {Our simulator, 7th Avenue,\\view south. Orange: One\\Times Square, 103\,m high\\in our model.};
+\node[anchor=south west,inner sep=0pt] at (49,0) {\includegraphics{p-map.pdf}};
+\begin{scope}[shift={(111,0)}]
+\node[lab,anchor=south west,align=left] at (-9,45.5) {\textbf{ground in line of sight},\\m$^2$ within 300\,m, by\\height of the block};
+\draw (1,1)--(1,45);\draw[cReuse,dashed] (-8,33.7)--(34,33.7);
+\node[lab,text=cReuse,anchor=south east] at (35,33.4) {roof: 103\,m};
+\node[lab,anchor=east] at (0,4.0) {5\,m};\fill[cA!70] (1,2.2) rectangle (4.08,5.8);\node[lab,anchor=west] at (4.08,4.0) {2,608};
+\node[lab,anchor=east] at (0,9.4) {15\,m};\fill[cA!70] (1,7.6) rectangle (16.86,11.2);\node[lab,anchor=west] at (16.86,9.4) {13,420};
+\node[lab,anchor=east] at (0,14.8) {35\,m};\fill[cA!70] (1,13.0) rectangle (17.27,16.6);\node[lab,anchor=west] at (17.27,14.8) {13,764};
+\node[lab,anchor=east] at (0,20.2) {55\,m};\fill[cA!70] (1,18.4) rectangle (17.35,22.0);\node[lab,anchor=west] at (17.35,20.2) {13,836};
+\node[lab,anchor=east] at (0,25.6) {75\,m};\fill[cA!70] (1,23.8) rectangle (17.37,27.4);\node[lab,anchor=west] at (17.37,25.6) {13,852};
+\node[lab,anchor=east] at (0,31.0) {95\,m};\fill[cA!70] (1,29.2) rectangle (17.39,32.8);\node[lab,anchor=west] at (17.39,31.0) {13,868};
+\node[lab,anchor=east] at (0,36.4) {115\,m};\fill[cIntro!70] (1,34.6) rectangle (5.42,38.2);\node[lab,anchor=west] at (5.42,36.4) {3,744};
+\node[lab,anchor=east] at (0,41.8) {135\,m};\fill[cIntro!70] (1,40.0) rectangle (21.00,43.6);\node[lab,anchor=west] at (21.00,41.8) {16,924};
+\end{scope}
+\end{tikzpicture}\end{document}
+
+Scripts, run from the repository root (PYTHONPATH=. uv run python FILE), outputs in /tmp/p.
+==== hm.py: height map of 1 x 1 km, 2 m cells, street frame ====
+import sys, numpy as np, time
+from concurrent.futures import ProcessPoolExecutor
+from spatialos.isaac.voxelize_usd import *
+from spatialos.config import load_config
+from sim.shared.geo import project
+S='out/usd_full/scene_full.usda'
+cfg=load_config('nyc_s1k')['city']['usd']
+x,z=project(-73.9855,40.7580); C=np.array([x,-z]); A=np.deg2rad(29.0)
+# street frame: u = across (east-south-east), v = up the avenues
+R=np.array([[np.cos(A),-np.sin(A)],[np.sin(A),np.cos(A)]])   # rows: u,v axes in ENU
+CELL=2.0;N=500
+def tile(p):
+    from pxr import Usd,UsdGeom
+    st=Usd.Stage.OpenMasked(S,Usd.StagePopulationMask([p])); root=st.GetPrimAtPath(p)
+    t=enu(triangles_under(root,cfg['buildings']),UsdGeom.GetStageMetersPerUnit(st),UsdGeom.GetStageUpAxis(st))
+    uv=(t[...,:2]-C)@R.T+N*CELL/2
+    t=np.concatenate([uv,t[...,2:]-3.52],-1)
+    return column_tops(t,(N,N),(CELL,CELL))
+if __name__=='__main__':
+    g=type('G',(),{'size_m':(1500,1500)}); u=dict(cfg); u['origin_m']=[C[0]-750,C[1]-750,0]
+    ts=tiles_of(S,u,g); print(C,len(ts),ts,flush=True)
+    top=np.full((N,N),-np.inf)
+    with ProcessPoolExecutor(3) as ex:
+        for r in ex.map(tile,ts): top=np.maximum(top,r)
+    top[~np.isfinite(top)]=0; top=np.maximum(top,0); np.save('/tmp/p/top.npy',top); print(top.max(),(top>2).mean())
+
+==== los.py: line of sight ====
+import numpy as np
+t=np.load('/tmp/p/top.npy'); EYE=1.6
+def surf(u,v): return t[np.clip((u/2).astype(int),0,499),np.clip((v/2).astype(int),0,499)]
+# One Times Square: north face row
+i0=slice(505//2,560//2); 
+b=np.argwhere(t[250:270,120:165]>90)+[250,120]; print('footprint cells',b.min(0)*2,b.max(0)*2+2,len(b)*4,'m2')
+vN=b[:,1].max()*2+2; row=b[b[:,1]==b[:,1].max()]; uc=row[:,0].mean()*2+1; print('north face',uc,vN,'width',len(row)*2)
+def los(U,V,tu,tv,tz,step=1.0):
+    d=np.hypot(U-tu,V-tv); ok=np.ones(U.shape,bool); n=int(d.max()/step)
+    for k in range(1,n):
+        s=k*step; m=ok&(s<d-1.5)&(s>0)
+        f=s/d[m]; h=surf(tu+(U[m]-tu)*f,tv+(V[m]-tv)*f); z=tz+(EYE-tz)*f
+        ok[np.flatnonzero(m) if ok.ndim==1 else m]&=(h<=z)
+    return ok
+c=np.arange(500)*2+1.; UU,VV=np.meshgrid(c,c,indexing='ij'); og=t<=2
+g=np.flatnonzero(og); U=UU.ravel()[g];V=VV.ravel()[g]
+# TSA map pixel -> street frame: 8th Ave px270=u223, 7th px565=u499; 42nd px980=v251, 49th px367=v812
+P=[(508,406,13963),(526,495,31779),(552,495,24006),(529,583,52221),(580,583,19568),(544,670,38884),(580,669,36297),(551,759,27085),(578,759,47594),(556,845,38484),(605,837,56257),(290,932,34639),(387,970,32231),(387,990,35295),(549,934,54998),(575,951,8148),(619,930,47724)]
+pu=np.array([223+(x-270)*276/295 for x,y,n in P]); pv=np.array([251+(980-y)*561/613 for x,y,n in P]); pn=np.array([n for *_,n in P])
+G=np.argwhere(t<=2)*2+1.
+for k in range(len(P)):
+    q=G[np.argmin(np.hypot(G[:,0]-pu[k],G[:,1]-pv[k]))]; print('snap',round(np.hypot(q[0]-pu[k],q[1]-pv[k])),end=' '); pu[k],pv[k]=q
+print(len(P),pn.sum(),[ (round(a),round(b_),int(surf(np.array([a]),np.array([b_]))[0])) for a,b_ in zip(pu,pv)])
+out={}
+for z in [5,15,25,35,45,55,65,75,85,95,115,135]:
+    if z<103: tu,tv=uc,vN+1.0
+    else: tu,tv=b[:,0].mean()*2+1,b[:,1].mean()*2+1
+    ok=los(U,V,tu,tv,z)&((V>vN) if z<103 else True); d=np.hypot(U-tu,V-tv)
+    okp=los(pu,pv,tu,tv,z)&((pv>vN) if z<103 else True)
+    m=np.zeros(250000,bool); m[g]=ok; out[z]=m.reshape(500,500)
+    print(z,'area all',ok.sum()*4,'<=300m',(ok&(d<300)).sum()*4,'points',okp.sum(),pn[okp].sum())
+np.savez_compressed('/tmp/p/los.npz',**{str(k):v for k,v in out.items()},pu=pu,pv=pv,pn=pn)
+
+==== map.py: p-map.pdf ====
+import numpy as np, matplotlib; matplotlib.use('pdf'); import matplotlib.pyplot as plt
+from matplotlib.colors import ListedColormap, LinearSegmentedColormap
+plt.rcParams.update({'font.family':'sans-serif','font.sans-serif':['Liberation Sans'],'font.size':8,'pdf.fonttype':42})
+t=np.load('/tmp/p/top.npy'); z=np.load('/tmp/p/los.npz'); m=z['55']; pu,pv,pn=z['pu'],z['pv'],z['pn']
+W,H=50,56; fig=plt.figure(figsize=(W/25.4,H/25.4)); a=fig.add_axes([0,0,1,1])
+g=LinearSegmentedColormap.from_list('g',['#D5D8DC','#5F6368']); b=np.where(t>2,np.minimum(t,200),np.nan)
+a.imshow(b.T,origin='lower',extent=(0,1000,0,1000),cmap=g,interpolation='nearest')
+a.imshow(np.where(m,1.,np.nan).T,origin='lower',extent=(0,1000,0,1000),cmap=ListedColormap(['#6FA8E8']),interpolation='nearest')
+vis=np.array([m[int(u/2),int(v/2)] for u,v in zip(pu,pv)]); print(vis.sum(),pn[vis].sum())
+a.scatter(pu,pv,s=pn/1500,c=np.where(vis,'#0B5FA5','white'),edgecolors='#202124',linewidths=.6,zorder=4)
+a.add_patch(plt.Rectangle((512,264),20,44,fc='#B85C00',ec='#202124',lw=.6,zorder=5))
+a.annotate('One Times\nSquare',(531,280),(765,300),color='#B85C00',ha='right',va='center',fontweight='bold',zorder=7,bbox=dict(fc='white',ec='none',pad=1.0),arrowprops=dict(arrowstyle='-',color='#B85C00',lw=.8))
+lb=dict(fc='white',ec='none',pad=.8)
+for s,u,v in (('42nd St',472,251),('45th St',765,495),('47th St',765,655)): a.text(u,v,s,va='center',ha='right',bbox=lb,zorder=6)
+a.text(224,560,'8th Ave',rotation=90,ha='center',va='center',bbox=lb,zorder=6); a.text(440,196,'7th Ave',ha='center',va='center',bbox=lb,zorder=6)
+a.plot([240,340],[184,184],color='#202124',lw=1.2,zorder=6); a.text(290,190,'100 m',ha='center',va='bottom',bbox=lb,zorder=6)
+a.set_xlim(210,770); a.set_ylim(170,170+560*H/W); a.set_aspect('auto'); a.axis('off')
+fig.savefig('docs/spatialos/slides/figs/p-map.pdf',dpi=600)

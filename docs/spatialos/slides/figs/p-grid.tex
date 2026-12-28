@@ -1,0 +1,20 @@
+% Hierarchical grid: 10 m blocks in the air, 1 m near walls, 10 cm on the wall. Concept picture.
+\documentclass[border=0.5mm]{standalone}\input{figstyle}
+\tikzset{every node/.append style={font=\footnotesize},lab/.append style={font=\footnotesize},
+  built/.style={box,draw=cB,fill=cB!10,line width=0.9pt}, prop/.style={box,draw=cAdapt,fill=cAdapt!8,dashed,line width=0.9pt},
+  key/.style={minimum width=4mm,minimum height=3mm,inner sep=0pt}}
+\newcommand{\keys}[2]{\node[built,key] at (#1,#2) {};\node[lab,anchor=west] at (#1+2.5,#2) {built today};\node[prop,key] at (#1+24,#2) {};\node[lab,anchor=west] at (#1+26.5,#2) {proposed};}
+\newcommand{\uav}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\foreach \x in {-2.6,2.6}{\draw[#3,line width=0.9pt] (0,0)--(\x,1.4); \draw[#3,line width=0.9pt] (\x-1.9,1.9)--(\x+1.9,1.9);}\fill[#3] (-1.4,-0.8) rectangle (1.4,0.8);\end{scope}}
+\newcommand{\person}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\draw[#3,line width=0.9pt,fill=white] (0,7.4) circle (1); \draw[#3,line width=1pt] (0,6.4)--(0,3.2) (0,3.2)--(-1.3,0) (0,3.2)--(1.3,0) (0,5.7)--(-1.8,3.7) (0,5.7)--(1.8,3.7);\end{scope}}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\fill[cReuse!35] (44,0) rectangle (64,33);
+\draw[cSoft!80!cReuse,line width=0.5pt] (0,0) grid[step=11] (44,44) (44,33) grid[step=11] (66,44);
+\draw[cA!60,line width=0.35pt] (33,0) grid[step=2.75] (44,33);
+\foreach \y in {0,0.6875,...,33}\draw[cAdapt,line width=0.3pt] (41.25,\y)--(44,\y);
+\foreach \x in {41.25,41.9375,42.625,43.3125,44}\draw[cAdapt,line width=0.3pt] (\x,0)--(\x,33);
+\draw[line width=0.8pt] (0,0)--(66,0);
+\uav{16.5}{27.5}{cB}{0.9}\draw[flow,draw=cB] (20.5,27.5)--(31,27.5);
+\person{8}{0}{cInk}{0.75}\draw[flow,draw=cAdapt] (9.2,5.6)--(41,14);
+\node[lab,text=white] at (54,17) {\textbf{building}};
+\node[lab,anchor=north,align=center] at (13,-1) {air: 10\,m\\traffic};\node[lab,anchor=north,text=cA,align=center] at (33,-1) {near walls:\\1\,m};\node[lab,anchor=north,text=cAdapt,align=center] at (54,-1) {on the wall: 10\,cm\\attention};
+\end{tikzpicture}\end{document}

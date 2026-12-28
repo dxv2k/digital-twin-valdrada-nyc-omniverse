@@ -1,0 +1,206 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\input{figs/figstyle}
+\usepackage{booktabs,array,tabularx,longtable,xurl}
+\usepackage[backend=bibtex,style=authoryear,maxcitenames=2,maxbibnames=4,giveninits=true,doi=false,isbn=false,dashed=false]{biblatex}
+\addbibresource{refs.bib}
+\input{common}
+
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=7mm,text margin right=7mm}
+\setbeamercolor{normal text}{fg=cInk,bg=white}
+\setbeamercolor{structure}{fg=cInk}
+\setbeamercolor{frametitle}{fg=cInk,bg=white}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamertemplate{frametitle}{\vspace{1.8mm}\insertframetitle\par\vspace{0.6mm}{\color{cSoft}\hrule height 0.6pt}\vspace{1.5mm}}
+\setbeamertemplate{footline}{\hspace{7mm}{\fontsize{7}{8}\selectfont\color{cReuse}Spatial OS: proposals after the review of 28 December 2026\hfill\insertframenumber\hspace{7mm}}\vspace{2mm}}
+\setbeamertemplate{itemize item}{\textbullet}
+\setbeamertemplate{itemize subitem}{--}
+\setlength{\leftmargini}{3.6mm}
+\setbeamerfont{caption}{size=\footnotesize}
+\setbeamercolor{caption name}{fg=cReuse}
+\setbeamertemplate{caption}[numbered]
+\setlength{\abovecaptionskip}{1.5mm}
+\setlength{\belowcaptionskip}{0mm}
+\setbeamertemplate{bibliography item}{}
+\setbeamerfont{bibliography entry author}{size=\fontsize{7}{8}\selectfont}
+\setbeamerfont{bibliography entry title}{size=\fontsize{7}{8}\selectfont}
+\setbeamerfont{bibliography entry location}{size=\fontsize{7}{8}\selectfont}
+\setbeamerfont{bibliography entry note}{size=\fontsize{7}{8}\selectfont}
+\setbeamercolor{bibliography entry author}{fg=cInk}
+\renewcommand*{\bibfont}{\fontsize{7}{8}\selectfont}
+\setlength{\bibitemsep}{0.7mm}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\field}[1]{{\scriptsize\bfseries\color{cReuse}#1}\\[0.2mm]}
+\newcommand{\lead}[1]{{\bfseries\color{cReuse}#1.} }
+% literature slides (lit/*.tex): family path above the content; one-row component table of a reviewed work
+\newcommand{\litpath}[1]{\vspace{-1mm}{\scriptsize\color{cReuse}#1\par}\vspace{0.8mm}}
+% a designed (not built) item inside a table
+\newcommand{\dz}[1]{\textcolor{cAdapt}{#1$^{\dagger}$}}
+\hyphenpenalty=800\emergencystretch=3em
+
+% running text of a main slide; terms.py counts its words (limit 40)
+\newcommand{\rt}[1]{\par\vspace{2.2mm}{\small\raggedright #1\par}}
+% tables whose columns are the five components of the operating system
+\newcommand{\compfont}{\scriptsize\renewcommand{\arraystretch}{1.12}}
+\newenvironment{comptable}[1]{\par\begingroup\centering\compfont\setlength{\tabcolsep}{1.2mm}%
+\begin{tabular}{@{}L{33mm}L{20mm}L{21.5mm}L{23mm}L{18mm}L{17.5mm}@{}}\toprule
+\textbf{#1} & \textbf{Primitive (RQ1)} & \textbf{State (RQ2)} & \textbf{Failure handling (RQ3)} & \textbf{Scheduling (RQ4)} & \textbf{Admission (RQ5)}\\\midrule}{\bottomrule\end{tabular}\par\endgroup}
+
+% status of an item: built today / proposed
+\newcommand{\built}{\textcolor{cB!80!black}{\textbf{built}}}
+\newcommand{\prop}{\textcolor{cAdapt}{\textbf{proposed}}}
+\DeclareMathSizes{10}{10}{7.5}{7}\DeclareMathSizes{9}{9}{7}{7}\DeclareMathSizes{8}{8}{7}{7}
+\newcommand{\under}[2]{\underbrace{#1}_{\text{\fontsize{8}{9}\selectfont #2}}}
+\newcommand{\fig}[1]{\par\vspace{-2.5mm}\centering\includegraphics{figs/#1}\par\raggedright}
+
+\title{Spatial OS: proposals after the review of 28 December 2026}
+\begin{document}
+\begin{frame}[plain]
+\vspace{18mm}
+{\LARGE\bfseries Spatial OS: proposals after the review\\of 28 December 2026\par}
+\vspace{3mm}{\large What is a block of city space worth? Attention first, then traffic\par}
+\vspace{12mm}
+{\large \DJ inh Xu\^an V\~u\par}
+\vspace{10mm}
+{\small Status of each item: \built{} = runs today; \prop{} = planned in this deck.\\
+Block: a cube of city space with an address, an edge length and a time.\par}
+\end{frame}
+
+% src: decisions/2026-12-28-professor-feedback-value-first.md, items 1-11
+\begin{frame}[t]{What the review asked}
+\footnotesize\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}L{44mm}L{52mm}L{41mm}@{}}\toprule
+\textbf{Point of the review} & \textbf{Our reading} & \textbf{Answer in this deck}\\\midrule
+Price is one limit; distance and safety are others & One value function with income and four kinds of cost & Value of a block (slides 3, 4)\\
+Fix the block size first & The size follows from the question asked & Grid with several sizes (5)\\
+Block = node, distance = edge & Two flows per node: looked at, passed through & Graph (6)\\
+Attention first, on our own buildings & Price one building from simulated views & \textbf{Proposal A} (7--10)\\
+100,000 delivery flights: how many pass, at what lowest fee? & Fee at which demand fits the capacity & \textbf{Proposal B} (11)\\
+Build the path first, others pay & Choose and connect blocks of high value & \textbf{Proposal C} (12)\\
+Ask a question, the AI simulates; a camera calibrates & Simulation gives an answer with an interval; a measurement corrects it & Question to answer (13)\\\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}[t]{Value of a block: seen, passed through, minus costs}
+\fig{p-value}
+{\small\abovedisplayskip=1mm\belowdisplayskip=0mm\[V(b)=\under{r_a\,a(b)}{to be seen}+\under{r_p\,p(b)}{to pass through}-\under{\bigl(c_{\text{move}}+c_{\text{keep}}+c_{\text{fee}}+c_{\text{risk}}\bigr)(b)}{costs}\qquad\text{in \$ per hour}\]}
+\rt{\prop. Rates: $r_a$ per view, $r_p$ per trip. The fee is a cost for the traveller and an income for the owner, so $V$ is computed for one party at a time.}
+\end{frame}
+
+% src: eia2024redsea, eia2024cape, kamali2024redsea (Suez trade volume -50 % y/y, Cape +74 %, Jan-Feb 2024)
+\begin{frame}[t]{Price, distance and safety decide together: a strait}
+\fig{p-strait}
+\rt{Take the long way when $\text{fee}+\rho L>c\,\Delta t$ (loss probability $\rho$, value lost $L$, cost per day $c$, extra days $\Delta t$). Suez trade fell by 50\,\% in early 2024. \parencite{eia2024redsea,eia2024cape,kamali2024redsea}}
+\end{frame}
+
+% computed: N = X*Y*Z/s^3; X=Y=1 km or 10 km, Z=150 m. 1 km: 1.5e8 m3; 10 km: 1.5e10 m3.
+% wall area 3.58e6 m2: sum of height steps > 1 m between 2 m cells, heights cut at 150 m, 1 km2 centred on 40.7580 N 73.9855 W (figs/p-site.tex, hm.py)
+% tree: 1.5e8/10^3 = 1.5e5 air blocks + 3.58e6/0.1^2 = 3.58e8 wall blocks; 1.5e11/3.58e8 = 419
+% eye: 1 arcmin = 2.909e-4 rad; 0.1/2.909e-4 = 344 m; 0.01/2.909e-4 = 34 m
+\begin{frame}[t]{Block size: fine where people look, coarse where agents fly}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{75mm}\footnotesize\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}L{12mm}L{14mm}L{14mm}L{29mm}@{}}\toprule
+\textbf{Edge} $s$ & \textbf{Times Sq.}\newline 1\,km$^2$ & \textbf{City}\newline 100\,km$^2$ & \textbf{Seen by}\\\midrule
+1\,m & $1.5\cdot10^{8}$ & $1.5\cdot10^{10}$ & satellite\\
+0.5\,m & $1.2\cdot10^{9}$ & $1.2\cdot10^{11}$ & satellite (best: 0.3\,m)\\
+10\,cm & $1.5\cdot10^{11}$ & $1.5\cdot10^{13}$ & eye, up to 344\,m\\
+1\,cm & $1.5\cdot10^{14}$ & $1.5\cdot10^{16}$ & eye, up to 34\,m\\\midrule
+several & $3.6\cdot10^{8}$ & $3.6\cdot10^{10}$ & 10\,m air, 10\,cm wall\\\bottomrule
+\end{tabular}\par\vspace{1.5mm}
+$N=XYZ/s^3$, height $Z=150$\,m; eye: distance $s/\tan 1'$.\\[0.5mm]
+Several: $1.5\cdot10^{8}/10^3+3.58\cdot10^{6}/0.1^2$; wall area (3.58\,km$^2$) from our 3D model; city = 100 $\times$ Times Sq.
+\end{column}
+\begin{column}{70mm}\fig{p-grid}\end{column}
+\end{columns}
+\rt{\prop: a tree of blocks \parencite{meagher1982octree,museth2013vdb} with a ground index such as H3 \parencite{uber2026h3}; 419 times fewer nodes than 10\,cm everywhere. 1\,cm only on request. \built: 20\,$\times$\,20\,$\times$\,10\,m cells.}
+\vspace{0.5mm}{\fontsize{7}{8}\selectfont\color{cReuse}Satellites: \textcite{cantrell2023pleiadesneo,esa2026worldview3,esa2026pleiades}. Eye, one minute of arc: \textcite{kalloniatis2007acuity}.\par}
+\end{frame}
+
+\begin{frame}[t]{Blocks form a graph with two flows per node}
+\fig{p-graph}
+{\small\begin{tabular}{@{}L{62mm}L{76mm}@{}}
+\lead{Near term} price every node:\newline $a(b),\,p(b)\;\rightarrow\;V(b)$ &
+\lead{Long term} lowest-cost travel:\newline $\min_{x\ge 0}\sum_{e}c_e\,x_e$\; with flow conserved and $p(b)\le C_b$
+\end{tabular}}
+\rt{\prop. One trip is a shortest path \parencite{dijkstra1959note}; many trips that share capacity $C_b$ are a minimum-cost flow \parencite{ahuja1993network}. $c_e$: distance, fee, risk.}
+\end{frame}
+
+\begin{frame}[t]{Proposal A: price blocks by attention, on one building}
+\fig{p-pipeline}
+\rt{Crowd: social forces \parencite{helbing1995social}. Gaze: displays get short glances, often from far away \parencite{dalton2015display}. The advertising industry also models who notices a board from size, angle and dwell time \parencite{geopath2023visibility}.}
+\end{frame}
+
+% counts: tsa2026november, 17 count places; 8 of 17 with line of sight to the north face at 15 m and higher (figs/p-site.tex, los.py)
+\begin{frame}[t]{Proposal A, site: One Times Square, first line-of-sight test}
+\fig{p-site}
+\rt{\built: geometry only, no gaze. Circles: count places, sized by people per day \parencite{tsa2026november}; blue = north face visible (8 of 17). From 15 to 95\,m the area hardly changes: gaze must separate these blocks.}
+\end{frame}
+
+% n = 1.96^2 (1-s)/(s 0.1^2) = 3.8416*0.99/(0.01*0.01) = 38,032; /10,161 per h = 3.74 h. sd of the mean of 100 runs = 10.03/10 = 1.0
+\begin{frame}[t]{Proposal A: from views to a price, and what to measure first}
+\fig{p-price}
+\rt{$243{,}870/24=10{,}161$; $\pm\sqrt{Ns(1-s)}=10$ per run. More runs do not correct a wrong look share $s$; a camera does. For $s\pm10\,\%$: $n=1.96^2(1-s)/(0.1^2 s)\approx38{,}000$ people, 3.7\,h. \prop.}
+\vspace{0.5mm}{\fontsize{7}{8}\selectfont\color{cReuse}Upper bound: every visitor passes the block once. Phones: \textcite{nycdot2019distraction}; $^{*}$\textcite{basch2014distracted}, any device, headphones included. Industry: billboards and digital place-based media, \textcite{solomon2025cpm}.\par}
+\end{frame}
+
+\begin{frame}[t]{Proposal A: three-week plan and measure of success}
+\fig{p-plan}
+\vspace{1.5mm}
+{\footnotesize\renewcommand{\arraystretch}{1.1}\begin{tabular}{@{}L{8mm}L{64mm}L{66mm}@{}}\toprule
+ & \textbf{Result} & \textbf{Success (targets set here)}\\\midrule
+M1 & crowd fitted on 12 count places & median error $\le20\,\%$ on the 5 places left out\\
+M2 & views per block and hour, 100 runs & 95\,\% interval of the mean within $\pm5\,\%$\\
+M3 & price map of the building, sensitivity table & names the parameter that moves the price most\\\bottomrule
+\end{tabular}}
+\rt{All \prop. The plan assumes one person, the 3D city we have and public counts. Real gaze is not tested before a camera is on site.}
+\end{frame}
+
+% nyc.md: nyc_s10k_high, condition D, mean of 3 seeds: 28,533 trips spawned, 5,030 completed, 23,402 given up (82.0 %); wall 872.9 s (runs/nyc, seed 1)
+% 100,000/28,533*873 s = 3,060 s = 51 min
+\begin{frame}[t]{Proposal B: price blocks by traffic}
+\fig{p-traffic}
+\rt{\built: 28,533 trips over 10\,$\times$\,10\,km, no fee; 82\,\% gave up, 15 minutes of computing. \prop: 100,000 trips ($\approx$\,51 minutes per run, scaled) and a fee per block, as in congestion pricing \parencite{vickrey1969congestion,kelly1998rate}.}
+\vspace{0.5mm}{\fontsize{7}{8}\selectfont\color{cReuse}Capacity: $3600/(20/15+5+5+1)=292$ per hour: 20\,m at 15\,m/s, 5\,s margin before and after, 1\,s time step. Prices for UAV airspace: \textcite{carraminana2025fair,he2024pricing}. Own run: \file{reports/nyc.md}.\par}
+\end{frame}
+
+\begin{frame}[t]{Proposal C (long term): build the path first, others pay to pass}
+\fig{p-canal}
+{\small\abovedisplayskip=1mm\belowdisplayskip=0mm\[\max_{S}\;\sum_{b\in S}V(b)\,T-K(S)\qquad\text{$S$ connected,}\quad p(b)\le C_b,\qquad\text{payback time}=K(S)\Big/\sum_{b\in S}V(b)\]}
+\rt{\prop. A block can earn from views and passages at once. The canal is the review's analogy; sea trade also depends on a few narrow passages \parencite{verschuur2025chokepoints}. $T$: time horizon.}
+\end{frame}
+
+\begin{frame}[t]{The OS as a system that answers questions by simulation}
+\fig{p-ask}
+\rt{A digital twin is a model kept close to the real place \parencite{batty2018digital}. Fitting it to measurements is known as calibration \parencite{kennedy2001calibration} and simulation-based inference \parencite{cranmer2020frontier}. \prop: the question sets up the scenario.}
+\end{frame}
+
+\begin{frame}[t]{Decision: A, then B, then C}
+\footnotesize\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}L{21mm}L{37mm}L{40mm}L{36mm}@{}}\toprule
+ & \textbf{A\enspace Attention} (3 weeks) & \textbf{B\enspace Traffic} (after A) & \textbf{C\enspace Both} (long term)\\\midrule
+Data & visitor counts; look share & delivery demand by hour & prices from A and B\\
+Computing & CPU; GPU for pictures & CPU, about 51 min per run & solver on the block graph\\
+People$^{*}$ & 1, plus access to a site & 1 & 2, with an economist\\
+Main risk & look share is wrong & demand is assumed; most trips get no space & no buyer for a path\\
+Measure first & look share, by camera & trips wanted per hour & cost $K$ of a path\\\bottomrule
+\end{tabular}\par\vspace{0.8mm}
+All \prop. $^{*}$Our assumption.\par\vspace{2.5mm}
+\begin{columns}[T]
+\begin{column}{70mm}\lead{Questions for Duong}
+\begin{itemize}\item Which site can we film: Times Square or Hanoi?
+\item Can we get counts per hour, not per day?
+\item Is the price per look or per person passing?\end{itemize}\end{column}
+\begin{column}{70mm}\lead{Questions for Vu}
+\begin{itemize}\item Start A now and pause new traffic work?
+\item Is one building enough for the first result?
+\item Who would pay for the first price map?\end{itemize}\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}[t,allowframebreaks=1,noframenumbering]{References}
+\setlength{\bibitemsep}{0.2mm}
+\printbibliography[heading=none]
+\end{frame}
+\end{document}

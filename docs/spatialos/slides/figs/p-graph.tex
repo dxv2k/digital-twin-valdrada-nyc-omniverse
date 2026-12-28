@@ -1,0 +1,25 @@
+% Blocks as a graph. Concept picture, no data.
+\documentclass[border=0.5mm]{standalone}\input{figstyle}
+\tikzset{every node/.append style={font=\footnotesize},lab/.append style={font=\footnotesize},
+  built/.style={box,draw=cB,fill=cB!10,line width=0.9pt}, prop/.style={box,draw=cAdapt,fill=cAdapt!8,dashed,line width=0.9pt},
+  key/.style={minimum width=4mm,minimum height=3mm,inner sep=0pt}}
+\newcommand{\keys}[2]{\node[built,key] at (#1,#2) {};\node[lab,anchor=west] at (#1+2.5,#2) {built today};\node[prop,key] at (#1+24,#2) {};\node[lab,anchor=west] at (#1+26.5,#2) {proposed};}
+\newcommand{\uav}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\foreach \x in {-2.6,2.6}{\draw[#3,line width=0.9pt] (0,0)--(\x,1.4); \draw[#3,line width=0.9pt] (\x-1.9,1.9)--(\x+1.9,1.9);}\fill[#3] (-1.4,-0.8) rectangle (1.4,0.8);\end{scope}}
+\newcommand{\person}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\draw[#3,line width=0.9pt,fill=white] (0,7.4) circle (1); \draw[#3,line width=1pt] (0,6.4)--(0,3.2) (0,3.2)--(-1.3,0) (0,3.2)--(1.3,0) (0,5.7)--(-1.8,3.7) (0,5.7)--(1.8,3.7);\end{scope}}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\fill[cReuse!22] (34,-4) rectangle (54,16) ; \node[lab,text=cReuse] at (44,6) {building};
+\foreach \x in {0,...,6}\foreach \y in {0,...,3}{\ifnum\x=3\ifnum\y<2\else\coordinate (n\x\y) at (\x*14.5,\y*13);\fi\else\coordinate (n\x\y) at (\x*14.5,\y*13);\fi}
+\foreach \y in {0,...,3}\foreach \x/\z in {0/1,1/2,4/5,5/6}{\draw[cSoft!60!cReuse] (n\x\y)--(n\z\y);}
+\foreach \y in {2,3}{\draw[cSoft!60!cReuse] (n2\y)--(n3\y)--(n4\y);}
+\foreach \x in {0,1,2,4,5,6}\foreach \y/\z in {0/1,1/2,2/3}{\draw[cSoft!60!cReuse] (n\x\y)--(n\x\z);}\draw[cSoft!60!cReuse] (n32)--(n33);
+\draw[cB,line width=2pt,-{Stealth[length=3mm]}] (n00)--(n10)--(n11)--(n21)--(n22)--(n32)--(n42)--(n52)--(n53)--(n63);
+\foreach \x in {0,1,2,4,5,6}\foreach \y in {0,...,3}\draw[fill=white] (n\x\y) circle (1.6);
+\foreach \y in {2,3}\draw[fill=white] (n3\y) circle (1.6);
+\foreach \n/\r in {n20/2.2,n21/3.2,n22/2.8,n40/1.9,n41/2.4,n42/2.6}\draw[fill=cAdapt!65] (\n) circle (\r);
+\node[lab,anchor=north] at (0,-2.5) {start};\node[lab,anchor=south] at (87,41.5) {goal};
+\begin{scope}[shift={(104,0)}]
+\draw[fill=cAdapt!65] (3,36) circle (2.6);\node[lab,anchor=west,align=left] at (8,36) {node: block $b$\\size: look-at flow $a(b)$};
+\draw[cB,line width=2pt] (0,24)--(6,24);\node[lab,anchor=west,align=left] at (8,24) {trips: pass-through\\flow $p(b)$};
+\draw[cSoft!60!cReuse] (0,12)--(6,12);\node[lab,anchor=west,align=left] at (8,12) {edge: neighbours,\\cost = distance};
+\fill[cReuse!22] (0,-2) rectangle (6,2);\node[lab,anchor=west] at (8,0) {closed: no node};\end{scope}
+\end{tikzpicture}\end{document}

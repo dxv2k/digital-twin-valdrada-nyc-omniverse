@@ -1,0 +1,21 @@
+% Value of a block: two flows that earn, four costs. Concept picture, no data.
+\documentclass[border=0.5mm]{standalone}\input{figstyle}
+\tikzset{every node/.append style={font=\footnotesize},lab/.append style={font=\footnotesize},
+  built/.style={box,draw=cB,fill=cB!10,line width=0.9pt}, prop/.style={box,draw=cAdapt,fill=cAdapt!8,dashed,line width=0.9pt},
+  key/.style={minimum width=4mm,minimum height=3mm,inner sep=0pt}}
+\newcommand{\keys}[2]{\node[built,key] at (#1,#2) {};\node[lab,anchor=west] at (#1+2.5,#2) {built today};\node[prop,key] at (#1+24,#2) {};\node[lab,anchor=west] at (#1+26.5,#2) {proposed};}
+\newcommand{\uav}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\foreach \x in {-2.6,2.6}{\draw[#3,line width=0.9pt] (0,0)--(\x,1.4); \draw[#3,line width=0.9pt] (\x-1.9,1.9)--(\x+1.9,1.9);}\fill[#3] (-1.4,-0.8) rectangle (1.4,0.8);\end{scope}}
+\newcommand{\person}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\draw[#3,line width=0.9pt,fill=white] (0,7.4) circle (1); \draw[#3,line width=1pt] (0,6.4)--(0,3.2) (0,3.2)--(-1.3,0) (0,3.2)--(1.3,0) (0,5.7)--(-1.8,3.7) (0,5.7)--(1.8,3.7);\end{scope}}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\fill[cReuse!30] (0,0) rectangle (22,30); \foreach \y in {4,11,18,24}\foreach \x in {3,9,15}{\fill[white] (\x,\y) rectangle (\x+4,\y+3.6);}
+\draw[line width=0.8pt] (0,0)--(146,0);
+\begin{scope}[shift={(60,18)}]\fill[cA!18] (0,0) rectangle (14,14);\fill[cA!30] (0,14)--(5,18)--(19,18)--(14,14);\fill[cA!42] (14,0)--(19,4)--(19,18)--(14,14);
+\draw[cA,line width=1pt] (0,0) rectangle (14,14) (0,14)--(5,18)--(19,18)--(14,14) (14,0)--(19,4)--(19,18);\node[text=cA!70!black] at (7,7) {\textbf{block $b$}};\end{scope}
+\foreach \x/\s in {34/1,40/0.95,46/1.05}{\person{\x}{0}{cInk}{\s}\draw[flow,draw=cAdapt,line width=0.8pt] (\x+1.2,7.8*\s)--(59,24);}
+\node[lab,text=cAdapt,anchor=south west,align=left] at (25,24.5) {\textbf{seen:} look-at flow $a(b)$\\views per hour};
+\uav{56}{40}{cB}{1}\draw[flow,draw=cB,line width=1pt] (62,40) .. controls (76,40) and (72,30) .. (86,30);
+\node[lab,text=cB!80!black,anchor=west,align=left] at (76,42.5) {\textbf{passed through:} flow $p(b)$, trips per hour};
+\node[lab,anchor=south] at (100,32) {\textbf{costs}};
+\foreach \y/\n/\w in {27.5/movement/{energy, time: distance},20/maintenance/{keep the block usable},12.5/passage fee/{traveller pays, owner earns},5/risk/{loss probability $\times$ loss}}{
+\node[box,anchor=west,minimum width=22mm,draw=cBad,fill=cBad!6] at (89,\y) {\n};\node[lab,anchor=west] at (111.5,\y) {\w};}
+\end{tikzpicture}\end{document}
