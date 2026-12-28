@@ -20,7 +20,7 @@ WALL = """tick_ms_median tick_ms_p99 tick_ms_max tick_overruns decision_us_media
  rtf wall_s world_s eval_s actors_s kernel_s""".split()
 
 
-@pytest.mark.parametrize("condition", list("ABCDE"))
+@pytest.mark.parametrize("condition", list("ABCDEF"))
 def test_condition_runs_and_writes_its_outputs(condition, tmp_path, capsys):
     out = tmp_path / "run"
     assert main(["--scenario", "s_small", "--condition", condition, "--scheduler", "fcfs", "--seed", "2",

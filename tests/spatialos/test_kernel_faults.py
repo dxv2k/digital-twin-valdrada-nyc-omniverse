@@ -889,3 +889,14 @@ def test_same_input_gives_the_same_event_log():
     one = run()
     assert one == run()
     assert {"hold", "keepout", "claim_decision", "signal", "track_drop"} <= {e["kind"] for e in one}
+
+
+def test_contingency_clock_report_grows_from_the_last_report_although_radar_sees_the_drone():
+    def cells(by_report):
+        r = Rig(replace(PARAMS, contingency_by_report=by_report), predict=False)
+        a = r.connect(at(25, 25))
+        r.claim(a, lane(25, 0, 100, range(22, 28)))
+        r.objects = [r.pos.pop(a)]
+        r.tick(PARAMS.link_timeout + 4)
+        return r.k.space.count_of(next(c for c in r.k.claims_of(INIT)))
+    assert cells(True) > 10 * cells(False) > 0

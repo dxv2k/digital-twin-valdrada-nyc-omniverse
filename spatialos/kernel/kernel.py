@@ -698,7 +698,10 @@ class Kernel:
         return {"now": now, "wall_s": clock() - start, "decided": decided, "accepted": accepted,
                 "rejected": decided - accepted, "queue_len": len(self.scheduler), "intervals": space.size(),
                 "actors": len(self.actors), "claims": len(self.claims), "tracks": len(self.tracks),
-                "unknown_tracks": len(self.tracks.unknown)}
+                "unknown_tracks": len(self.tracks.unknown),
+                "offnominal": sum(space.count_of(g.volume.id) for g in self.contingencies.values()
+                                  if g.volume is not None),
+                "contingent": len(self.contingencies)}
 
     # ---- step 2
     def _ingest(self) -> list[Actor]:
@@ -718,6 +721,7 @@ class Kernel:
                                          (column & ~ground & slow).tolist()):
                 a.pending_report = None
                 a.pos = r
+                a.reported = (r[0], r[1], now)
                 a.last_seen = now
                 a.obs_vid = vid
                 a.on_ground = g

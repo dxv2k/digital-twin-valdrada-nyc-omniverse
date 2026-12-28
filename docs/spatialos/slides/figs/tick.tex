@@ -1,6 +1,6 @@
 \documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
 \tikzset{s/.style={box,text width=23.5mm,inner sep=1.5pt,minimum height=10mm,font=\scriptsize}}
-\foreach \i/\x/\y/\s in {1/0/0/advance time,2/28.8/0/read\\observations,3/57.6/0/detect\\lost links,4/86.4/0/check\\conformance,5/115.2/0/{update holds and\\contingency volumes},
+\foreach \i/\x/\y/\s in {1/0/0/advance time,2/28.8/0/read\\observations,3/57.6/0/detect\\lost links,4/86.4/0/check\\conformance,5/115.2/0/{update holds and\\off-nominal volumes},
   6/0/-17/{expiry and\\vacancy},7/28.8/-17/timers,8/57.6/-17/optional modules,9/86.4/-17/decide\\requests,10/115.2/-17/write event log}
   \node[s] (n\i) at (\x,\y) {\textbf{\i}\\\s};
 \foreach \a/\b in {1/2,2/3,3/4,4/5,6/7,7/8,8/9,9/10} \draw[flow] (n\a) -- (n\b);

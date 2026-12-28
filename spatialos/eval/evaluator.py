@@ -122,6 +122,7 @@ class Evaluator:
 
         self._intrusions = self._intrusions_rogue = 0
         self._collisions_pair = self._collisions_static = self._collisions_rogue = 0
+        self.static_hits: list[int] = []     # the drone of every collision with a building
         self._samples = 0            # measured samples
         self._airborne_sum = 0       # non-rogue drone-samples in the window
         self._airborne_peak = 0
@@ -171,6 +172,7 @@ class Evaluator:
             self._intrusions += new_intr.size
             self._collisions_pair += new_coll.size
             self._collisions_static += new_static.size
+            self.static_hits += new_static.tolist()
             if self._rogues:
                 self._intrusions_rogue += self._rogue_pairs(new_intr)
                 self._collisions_rogue += self._rogue_pairs(new_coll)

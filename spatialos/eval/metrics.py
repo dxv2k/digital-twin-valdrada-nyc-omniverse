@@ -169,6 +169,9 @@ def table_stats(rows: Sequence[Mapping]) -> dict:
     queue = [int(r["queue_len"]) for r in rows]
     out["queue_len_mean"] = mean(queue)
     out["queue_len_max"] = max(queue, default=None)
+    for name in ("offnominal", "contingent"):
+        values = [int(r.get(name) or 0) for r in rows]
+        out[f"{name}_mean"], out[f"{name}_max"] = mean(values), max(values, default=None)
     return out
 
 

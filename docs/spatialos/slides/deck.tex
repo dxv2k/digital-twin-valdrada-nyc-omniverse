@@ -36,11 +36,11 @@
 \hyphenpenalty=800\emergencystretch=3em
 
 % running text of a main slide; terms.py counts its words (limit 40)
-\newcommand{\rt}[1]{\par\vspace{1.5mm}{\small\raggedright #1\par}}
-% literature table: source, allocated unit, RQ1 to RQ4
-\newenvironment{littable}{\par\vspace{1mm}\footnotesize\setlength{\tabcolsep}{1.5mm}\renewcommand{\arraystretch}{1.25}%
-\begin{tabular}{@{}L{25mm}L{20mm}L{25mm}L{25mm}L{22mm}L{14mm}@{}}\toprule
-\textbf{Source} & \textbf{Managed unit} & \textbf{RQ1: separation} & \textbf{RQ2: faults} & \textbf{RQ3: scale} & \textbf{RQ4: cost}\\\midrule}{\bottomrule\end{tabular}}
+\newcommand{\rt}[1]{\par\vspace{2.2mm}{\small\raggedright #1\par}}
+% literature table: source, RQ1 to RQ4
+\newenvironment{littable}{\par\vspace{1mm}\small\setlength{\tabcolsep}{1.6mm}\renewcommand{\arraystretch}{1.35}%
+\begin{tabular}{@{}L{27mm}L{28mm}L{27mm}L{22mm}L{24mm}@{}}\toprule
+\textbf{Source} & \textbf{RQ1: separation} & \textbf{RQ2: faults} & \textbf{RQ3: scale} & \textbf{RQ4: rejection}\\\midrule}{\bottomrule\end{tabular}}
 
 % progress bar: the four parts, the current one highlighted
 \newcounter{deckpart}
@@ -52,16 +52,14 @@
 \begin{document}
 %%BODY
 \begin{frame}[plain]
-\vspace{14mm}
+\vspace{18mm}
 {\LARGE\bfseries Space-time reservation of urban airspace for drones\\[1mm]under link and position faults: a simulation study\par}
-\vspace{5mm}
-{\normalsize Project Spatial OS\par}
-\vspace{9mm}
+\vspace{14mm}
 {\large \DJ inh Xu\^an V\~u\par}
 \vspace{2mm}
 {\normalsize 28 December 2026\par}
-\vspace{12mm}
-{\footnotesize\color{cReuse}Companion report: \file{spatialos-report.pdf}. The project name is provisional; SpatialOS is also the name of an unrelated product \parencite{russell2015spatialos}.\par}
+\vspace{16mm}
+{\footnotesize\color{cReuse}Companion report: \file{spatialos-report.pdf}\par}
 \end{frame}
 
 %================================================================================================== part 1
@@ -69,77 +67,109 @@
 \begin{frame}[t]{Urban drone traffic and separation assurance}
 \begin{figure}\centering\includegraphics[width=116mm]{figs/utm}
 \caption{Per-flight strategic deconfliction, simplified from \textcite{astm2021f3548}. Service suppliers act for operators; the discovery service lists the operational intents of an area.}\end{figure}
-\rt{A forecast for Paris in 2035 gives \N{lit.paris} airborne delivery drones \parencite{doole2018density}. Today each flight is checked against other flights before departure \parencite{astm2021f3548,eu2021uspace}. \textbf{Question:} can reservation of airspace itself keep drones separated, also under faults?}
+\rt{A realistic scenario for Paris in 2035 gives \N{lit.paris} airborne drones \parencite{doole2018density}. Under ASTM F3548 and EU 2021/664, each flight is checked against others before departure. \textbf{Question:} what separation, computing time and rejection rate does exclusive cell reservation give?}
 \end{frame}
 
-\begin{frame}[t]{Problem statement and research questions}
-\footnotesize\renewcommand{\arraystretch}{1.15}
-\textbf{Given:} drones $\mathcal{D}$, airspace cells $\mathcal{A}$, time steps $\mathcal{T}$ of length $\Delta t$, requests $q_i\subset\mathcal{A}\times\mathcal{T}$ of drones $i\in\mathcal{D}$ that arrive online.\\[0.5mm]
-\textbf{Find:} for each request a decision, granted ($R_i=q_i$) or rejected ($R_i=\emptyset$), with the reservations $R_i$ such that\\[1mm]
-\begin{tabular}{@{}L{68mm}L{69mm}@{}}\toprule
-\textbf{Requirement} & \textbf{Research question}\\\midrule
-(i) $R_i\cap R_j=\emptyset$ for all $i\neq j$ & \textbf{RQ1.} How often does loss of separation occur with and without reservations?\\
-(ii) after a fault, the contingency volume at time $t$ has radius $\min\{\rho_0+v_{\max}(t-s_i),\ \rho_{\max}\}$; $s_i$: last observation, $\rho_0$: initial radius, $\rho_{\max}$: limit & \textbf{RQ2.} What is the effect of lost links, drift and unknown objects?\\
-(iii) all decisions of a time step take less than $\Delta t$ & \textbf{RQ3.} Is this limit met for \N{spec.target10} intended airborne drones?\\
-the number of rejected requests is measured, not minimised & \textbf{RQ4.} How many requests are rejected and how many flights abandoned?\\\bottomrule
+\begin{frame}[t]{Problem statement}
+\small\renewcommand{\arraystretch}{1.35}
+\textbf{Given:} flights $\mathcal{F}$, airspace cells $\mathcal{A}$, time steps $\mathcal{T}$ of length $\Delta t$, and requests $q\subset\mathcal{A}\times\mathcal{T}$ that arrive online.\\[1mm]
+\begin{tabular}{@{}L{42mm}L{97mm}@{}}\toprule
+$R_i(t)\subset\mathcal{A}\times\mathcal{T}$ & reservation of flight $i$ at time $t$\\
+$C_i(t)\subset\mathcal{A}\times\mathcal{T}$ & off-nominal volume of flight $i$; empty without a fault\\
+\textbf{Find:} decision on each request & granted: $R_i(t)=q$; rejected: $R_i(t)$ unchanged\\
+\textbf{Find:} withdrawal & removal of cells from $R_j(t)$ after the grant\\\midrule
+\textbf{Requirement} (i) & $R_i(t)\cap R_j(t)=\emptyset$ for all flights $i\neq j$\\
+\textbf{Requirement} (ii) & after a fault, $C_i(t)$ contains every position that drone $i$ can have reached, and $C_i(t)\cap R_j(t)=\emptyset$ for all $j\neq i$\\
+\textbf{Requirement} (iii) & all decisions of a time step take less than $\Delta t$\\\bottomrule
 \end{tabular}
-\rt{\textbf{Assumptions:} speed at most $v_{\max}$; drones follow notifications; the reservation service does not fail. \textbf{Out of scope:} optimal routes, prices, fairness, hostile drones, aerodynamics.}
+\end{frame}
+
+\begin{frame}[t]{Research questions}
+\par\vspace{1mm}\small\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{@{}L{10mm}L{78mm}L{49mm}@{}}\toprule
+& \textbf{Question} & \textbf{Measured quantity}\\\midrule
+RQ1 & How often does loss of separation occur with and without reservations? & losses of separation per 1,000 flight-hours\\
+RQ2 & What is the effect of lost links, drift and unknown objects? & losses of separation, collisions, contingent flights, withdrawals\\
+RQ3 & How does computing time per time step grow with the number of airborne drones and requests? & computing time, waiting requests\\
+RQ4 & What share of the flights is served? & served flights, rejected requests\\\bottomrule
+\end{tabular}
+\rt{\textbf{Assumptions:} speed at most $v_{\max}=\N{p.vmax}$\,m/s; drones follow notifications; the reservation service does not fail. \textbf{Out of scope:} optimal routes, prices, fairness, hostile drones, aerodynamics.}
 \end{frame}
 
 \begin{frame}[t]{Glossary}
-\vspace{-3.2mm}\fontsize{7.5}{8.05}\selectfont\setlength{\tabcolsep}{1mm}\renewcommand{\arraystretch}{1}
-\begin{tabular}{@{}L{30mm}L{79mm}L{33mm}@{}}\toprule
-\textbf{Term} & \textbf{Definition (numerical values: this study)} & \textbf{Source of the term}\\\midrule
+\par\vspace{-1mm}\footnotesize\setlength{\tabcolsep}{1.4mm}\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}L{28mm}L{72mm}L{38mm}@{}}\toprule
+\textbf{Term} & \textbf{Definition} & \textbf{Source of the term}\\\midrule
 \tableinput{glossary.tex}\bottomrule
 \end{tabular}
 \end{frame}
 
 %================================================================================================== part 2
 \setcounter{deckpart}{2}
-\begin{frame}[t]{Families of related methods}
-\begin{figure}\centering\includegraphics[width=138mm]{figs/taxonomy}
-\caption{Related methods by the unit that they manage. The next three slides compare each family by RQ1 to RQ4.}\end{figure}
+\begin{frame}[t]{Classification of related work}
+\par\vspace{1mm}\small\renewcommand{\arraystretch}{1.45}
+\begin{tabular}{@{}L{25mm}L{56mm}L{55mm}@{}}\toprule
+\textbf{Representation} & \textbf{Decisions before departure} & \textbf{Decisions also in flight}\\\midrule
+4D volume & \cite{astm2021f3548}; \cite{evans2020fairness}; \cite{bertram2021fastmdp}; \cite{liu2024capacity}; \cite{pradeep2026contingent} & \cite{hsieh2020skytrakx}; \cite{kuo2024safety}\\
+Airspace cell & \cite{dai2021airmatrix} & \cite{dresner2008multiagent}; \cite{butler2020drone}; \cite{zahed2026resilient}; \textbf{this study}\\
+Lane & \cite{sacharny2019lane} & \cite{sacharny2022lane}\\
+Trajectory or path & \cite{silver2005cooperative}; \cite{phillips2011sipp}; \cite{kamm2026contact} & \cite{ma2017delay}; \cite{chen2019robust}\\\bottomrule
+\end{tabular}
+\rt{The next slides compare the nearest works by RQ1 to RQ4.}
 \end{frame}
 
-\begin{frame}[t]{Related work: flight-centric deconfliction}
+\begin{frame}[t]{Related work: 4D volumes and lanes}
 \begin{littable}
-\cite{astm2021f3548} & operational intent & no overlap, where the regulator forbids it & non-conforming and contingent states; notification & standard, no test & not applicable\\
-\cite{eu2021uspace} & flight authorisation & no intersection in space and time & alert to nearby operators & regulation, no test & not applicable\\
-\cite{bertram2021fastmdp} & flight plan & conflict-free plans before departure & not treated & \N{lit.mdp} known plans & not reported\\
-\cite{sabet2026tactical}, abstract only & operational intent & measured in simulation & brief non-conformance causes repeated replanning & high-volume simulation & replanning, larger buffers\\
+\cite{astm2021f3548} & no overlap, where the regulator forbids it & contingent state, notification & standard, no test & not applicable\\
+\cite{pradeep2026contingent} & conflicts with airborne flights remain & contingent flights, up to \N{lit.prcont}\,\% & \N{lit.prflights} flights & ground delay\\
+\cite{kuo2024safety} & lower collision probability & contingent flights; volume size left open & up to \N{lit.kuo} flights & not reported\\
+\cite{munoz2026residual} & no collision without faults & wind, navigation, service failure & about \N{lit.munoz} airborne & acceptance, delay\\
+\cite{sacharny2022lane} & headway in lanes & change of speed & \N{lit.sachlaunch} launches per hour & failed flights, delay\\
 \end{littable}
 \end{frame}
 
-\begin{frame}[t]{Related work: reservation of airspace}
+\begin{frame}[t]{Related work: exclusive airspace cells}
 \begin{littable}
-\cite{foina2015airparcel} & airspace above a property & permission and occupancy check & deviation found by inspection & prototype & not reported\\
-\cite{blomberg2019drone}; \cite{butler2020drone} & airspace cell & exclusive reservation & withdrawal near the drone; others rerouted & patents, no test & not applicable\\
-\cite{dai2021airmatrix} & airspace cell & conflict-free plans & not in the algorithm & \N{lit.dai} flights in \N{lit.daisec}\,s & flight delay\\
-\cite{dresner2008multiagent} & cell of a road intersection & exclusive reservation & after a crash, all requests rejected & one intersection & vehicle delay\\
-\cite{hsieh2020skytrakx} & region over time & proved if no drone deviates & deviation reported & \N{lit.hsieh} drones & response time\\
-\cite{zahed2026resilient} & cell of a fixed route & exclusive reservation, not proved & closed region, local replanning & \N{lit.zahed} requests & \N{lit.zahedacc}\,\% accepted\\
+\cite{dai2021airmatrix} & conflict-free plans & not treated & \N{lit.dai} flights in \N{lit.daisec}\,s & flight delay\\
+\cite{dresner2008multiagent} & exclusive cells of a road intersection & after a crash, all requests rejected & one intersection & vehicle delay\\
+\cite{butler2020drone} & exclusive cells & withdrawal, others rerouted & patent, no test & not applicable\\
+\cite{zahed2026resilient} & exclusive cells of fixed routes & closed region, local replanning & \N{lit.zahed} requests & \N{lit.zahedacc}\,\% accepted, about \N{lit.zaheddone}\,\% completed\\
 \end{littable}
 \end{frame}
 
 \begin{frame}[t]{Related work: path and trajectory planning}
 \begin{littable}
-\cite{silver2005cooperative} & path in cells and time steps & no conflict with paths planned earlier & not treated & \N{lit.silver} agents & path length\\
-\cite{phillips2011sipp} & path of one robot & no conflict with known moving obstacles & not treated & \N{lit.sipp} obstacles, \N{lit.sippsec}\,s & path duration\\
-\cite{ma2017delay} & paths of all agents & no conflict under random delays & delays only & \N{lit.ma} agents & travel time\\
-\cite{kamm2026contact} & trajectories of all robots & minimum distance in continuous time & not treated & \N{sci.n} robots in \N{sci.t}\,s, one batch & control effort\\
+\cite{silver2005cooperative} & no conflict with earlier paths & not treated & \N{lit.silver} agents & path length\\
+\cite{ma2017delay} & no conflict under random delays & delays only & \N{lit.ma} agents & travel time\\
+\cite{chen2019robust} & proved, by reserved space-time & disturbance and one intruder & \N{lit.chen} vehicles; cost linear in number & later arrival\\
+\cite{kamm2026contact} & minimum distance in continuous time & not treated & \N{sci.n} robots in \N{sci.t}\,s, offline & control effort\\
 \end{littable}
 \end{frame}
 
+\begin{frame}[t]{Related work: capacity under first-come, first-served decisions}
+\par\vspace{1mm}\small\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{@{}L{43mm}L{94mm}@{}}\toprule
+\textbf{Source} & \textbf{Result}\\\midrule
+\cite{evans2020fairness} & ground delay up to \N{lit.evans} for the operator that files later (\N{lit.evansrate} requests per hour)\\
+\cite{liu2024capacity} & accepted flights fall from about \N{lit.liuhi}\,\% to \N{lit.liulo}\,\% with longer reserved intervals\\
+\cite{liu2025rejection} & about \N{lit.fcfs}\,\% accepted one by one, \N{lit.batch}\,\% in batches\\
+\cite{bulusu2017threshold} & capacity: traffic at which a chosen metric passes a threshold\\\bottomrule
+\end{tabular}
+\rt{The scenarios differ from those of this study. The values are an external reference for RQ4, not a comparison.}
+\end{frame}
+
 \begin{frame}[t]{Research gap}
-\begingroup\centering\vspace{1mm}\small\renewcommand{\arraystretch}{1.35}
-\begin{tabular}{@{}L{23mm}L{36mm}L{35mm}L{36mm}@{}}\toprule
-& \textbf{Flight-centric deconfliction} & \textbf{Reservation of airspace} & \textbf{Path and trajectory planning}\\\midrule
-RQ1: separation & provided where overlap is forbidden & provided by exclusive cells & provided by the plan\\
-RQ2: faults & states and notification; volume size not specified & failed vehicle: \cite{butler2020drone}, \cite{dresner2008multiagent}, \cite{zahed2026resilient} & delays only\\
-RQ3: scale & up to \N{lit.mdpmax} known plans & up to \N{lit.dai} flights & \N{sci.n} robots, offline\\
-RQ4: cost & \cite{sabet2026tactical} & delay or acceptance & path cost, no rejection\\\bottomrule
+\begingroup\centering\vspace{1mm}\small\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{40mm}L{19mm}L{36mm}L{17mm}L{17mm}@{}}\toprule
+\textbf{Measured in} & \textbf{Separation} & \textbf{Faults} & \textbf{Computing time} & \textbf{Rejection or delay}\\\midrule
+\cite{pradeep2026contingent} & yes & contingent flights & -- & yes\\
+\cite{munoz2026residual} & yes & wind, navigation, service & -- & yes\\
+\cite{sacharny2022lane} & yes & change of speed & yes & yes\\
+\cite{dai2021airmatrix} & yes & -- & yes & yes\\
+\cite{zahed2026resilient} & yes & failed drone & -- & yes\\\midrule
+This study & yes & lost link, unknown object & yes & yes\\\bottomrule
 \end{tabular}\par\vspace{2.5mm}\endgroup
-\rt{\textcite{zahed2026resilient} treat RQ1, RQ2 and RQ4 with at most \N{lit.zahed} requests and without computing time. We found no reviewed source that specifies the contingency volume by the time since the last observation.}
+\rt{\textbf{Gap:} no reviewed study measures rejection, computing time and fault effects together for online exclusive cell reservation. \textcite{kuo2024safety} leave the parameters of off-nominal volumes open.}
 \end{frame}
 
 %================================================================================================== part 3
@@ -152,10 +182,11 @@ RQ4: cost & \cite{sabet2026tactical} & delay or acceptance & path cost, no rejec
 
 \begin{frame}[t]{Reservation model (RQ1)}
 \begin{columns}[T,onlytextwidth]
-\column{58mm}
+\column{54mm}
 \rt{A route reserves every cell within \N{p.rbuf}\,m of the planned path, \N{p.tbuf} time steps before and after passage.}
-\rt{Disjoint reservations keep positions \N{d.sep}\,m apart; loss of separation requires less than \N{d.los}\,m. The model is known \parencite{dai2021airmatrix}.}
-\column{82mm}
+\rt{Disjoint reservations keep planned positions \N{d.sep}\,m apart.}
+\rt{The model is known \parencite{dai2021airmatrix}.}
+\column{86mm}
 \begin{figure}\centering\includegraphics[height=54mm]{figs/spacetime}\caption{Two reservations that satisfy requirement (i).}\end{figure}
 \end{columns}
 \end{frame}
@@ -164,122 +195,146 @@ RQ4: cost & \cite{sabet2026tactical} & delay or acceptance & path cost, no rejec
 \begingroup\centering\vspace{1mm}\small\renewcommand{\arraystretch}{1.35}
 \begin{tabular}{@{}L{16mm}L{32mm}L{51mm}L{33mm}@{}}\toprule
 \textbf{Operation} & \textbf{Input} & \textbf{Result} & \textbf{Error}\\\midrule
-Check & cells and intervals & free, or the blocking intervals & area closed (weather)\\
+Check & cells and intervals & free, or the collision intervals & area closed (weather)\\
 Request & cells and intervals & reservation, granted as a whole & rejected; table full\\
 Release & reservation & cells free for other flights & unknown reservation\\
 Hold & none & cell of the drone and cell above; withdrawals & no observed position\\
 Query & reservation & state, start and end & unknown reservation\\
 Report & position and velocity & observation stored & invalid data\\\bottomrule
 \end{tabular}\par\vspace{2.5mm}\endgroup
-\rt{Requests are decided once per time step, for at most \N{p.budget}\,s. After a rejection the drone requests a later departure; after \N{tries} rejections the flight is abandoned.}
+\rt{Requests are decided once per time step, for at most \N{p.budget}\,s; the others wait. After a rejection the drone requests a later departure; after \N{tries} rejections the flight is abandoned.}
 \end{frame}
 
-\begin{frame}[t]{Fault handling (RQ2)}
+\begin{frame}[t]{Fault handling: states of a flight (RQ2)}
+\begin{figure}\centering\includegraphics[width=138mm]{figs/states}\caption{State names after \textcite{astm2021f3548}. The return from contingent to nominal (dashed) is a change made in this study; the interface of the standard ends every contingent flight \parencite{interuss2021utmapi}. Reason: a drone that stopped outside its hold still reports and can be controlled.}\end{figure}
+\end{frame}
+
+\begin{frame}[t]{Fault handling: radius of the off-nominal volume (RQ2)}
 \begin{columns}[T,onlytextwidth]
-\column{52mm}
-\rt{\textbf{Time since the last report} detects a lost link (more than \N{p.link} time steps).}
-\rt{\textbf{Time since the last observation} sets the radius of the contingency volume:}
-{\small\[\rho_i(t)=\min\{\N{p.r0}+\N{p.vmax}\,(t-s_i),\ \N{p.rmax}\}\,\text{m}\]}
-\rt{Cells of a contingent flight are released after \N{p.clear} time steps of vacancy.}
-\column{88mm}
-\begin{figure}\centering\includegraphics[width=86mm]{figs/states}\caption{States of a flight. Non-conforming, contingent and ended after \textcite{astm2021f3548}.}\end{figure}
+\column{55mm}
+\rt{Known bound for a drone of limited speed \parencite{mitchell2005reachable,chen2019robust}:}
+{\small\[\rho_i(t)=\min\{\rho_0+v_{\max}(t-s_i),\,\rho_{\max}\}\]}
+{\footnotesize\renewcommand{\arraystretch}{1.15}\begin{tabular}{@{}ll@{}}
+$s_i$ & time of the last observation\\
+$\rho_0$ & initial radius, \N{p.r0}\,m\\
+$v_{\max}$ & maximum speed, \N{p.vmax}\,m/s\\
+$\rho_{\max}$ & limit, \N{p.rmax}\,m\end{tabular}\par}
+\rt{\textbf{Deviation from requirement (ii):} the limit applies after \N{d.capt}\,s without observation. Release follows \N{p.clear} time steps of vacancy.}
+\column{85mm}
+\begin{figure}\centering\includegraphics[width=76mm]{figs/twoclocks}\caption{Example: radar observes the drone for two time steps after the lost link is detected.}\end{figure}
 \end{columns}
 \end{frame}
 
 \begin{frame}[t]{Contribution}
-\begingroup\centering\vspace{1mm}\footnotesize\renewcommand{\arraystretch}{1.18}
-\begin{tabular}{@{}L{78mm}L{60mm}@{}}\toprule
-\textbf{Re-used element} & \textbf{Source}\\\midrule
-Exclusive reservation of airspace cells over time & \cite{dai2021airmatrix}; \cite{dresner2008multiagent}\\
-Flight states and contingency volume & \cite{astm2021f3548}\\
-Decision on the whole request; expiry & \cite{havender1968avoiding}; \cite{gray1989leases}\\
-Blocking interval and later departure & \cite{phillips2011sipp}; \cite{odoni1987flow}\\
-Release after confirmed vacancy & \cite{zahed2026resilient}\\\midrule
+\rt{The reservation model is known. The contribution is its joint evaluation: separation, faults, computing time and served flights. The four elements below were not tested separately.}
+\begingroup\centering\vspace{2.5mm}\small\renewcommand{\arraystretch}{1.45}
+\begin{tabular}{@{}L{80mm}L{58mm}@{}}\toprule
 \textbf{Element for which our search found no source} & \textbf{Nearest work}\\\midrule
-One set of operations with defined errors for airspace cells & \cite{hsieh2020skytrakx}; \cite{chaudhary2026deconflict}\\
-Separate use of time since last report and last observation & \cite{chandra1996unreliable}; \cite{mitchell2005reachable}\\
+Separate use of time since last report and last observation & \cite{chandra1996unreliable}; \cite{chen2019robust}\\
+Hold as one operation; count of the resulting withdrawals & \cite{butler2020drone}; \cite{zahed2026resilient}\\
 Take-off or landing inferred from observation; no withdrawal & \cite{eurocontrol2025acas}\\
-Hold as one operation; count of the resulting withdrawals & \cite{butler2020drone}; \cite{zahed2026resilient}\\\bottomrule
-\end{tabular}\par\vspace{2.5mm}\endgroup
-\rt{The reservation model is known. Each of the four lower elements combines known parts. None of the four was evaluated separately.}
+One set of operations with defined errors & \cite{hsieh2020skytrakx}; \cite{chaudhary2026deconflict}\\\bottomrule
+\end{tabular}\par\endgroup
 \end{frame}
 
 %================================================================================================== part 4
 \setcounter{deckpart}{4}
 \begin{frame}[t]{Evaluation setup}
 \begin{columns}[T,onlytextwidth]
-\column{72mm}\footnotesize\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{@{}lL{27mm}cc@{}}\toprule
-& \textbf{Routes} & \textbf{Reservation} & \textbf{Avoidance}\\\midrule
+\column{82mm}\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}lL{26mm}L{26mm}c@{}}\toprule
+& \textbf{Routes} & \textbf{Separation} & \textbf{Avoidance}\\\midrule
 A & direct & -- & --\\
 B & layers by heading & -- & --\\
 C & layers by heading & -- & yes\\
-D & layers by heading & yes & --\\
-E & layers by heading & yes & yes\\\bottomrule
+D & layers by heading & cells & --\\
+E & layers by heading & cells & yes\\\bottomrule
 \end{tabular}
-\column{66mm}\footnotesize\renewcommand{\arraystretch}{1.25}
+\column{58mm}\small\renewcommand{\arraystretch}{1.25}
 \begin{tabular}{@{}lrr@{}}\toprule
-\textbf{Scenario} & \textbf{Side (km)} & \textbf{Intended airborne drones}\\\midrule
-S & \N{km.ssmall} & \N{spec.small}\\
-M & \N{km.s1k} & \N{spec.target}\\
-L & \N{km.s10k} & \N{spec.target10}\\\bottomrule
+\textbf{Scenario} & \textbf{Side} & \textbf{Target number}\\\midrule
+S & \N{km.ssmall}\,km & \N{spec.small}\\
+M & \N{km.s1k}\,km & \N{spec.target}\\
+L & \N{km.s10k}\,km & \N{spec.target10}\\\bottomrule
 \end{tabular}
 \end{columns}
-\vspace{2.5mm}
-\footnotesize\renewcommand{\arraystretch}{1.15}
-\begin{tabular}{@{}L{17mm}L{121mm}@{}}\toprule
-\textbf{RQ} & \textbf{Metrics and faults}\\\midrule
-RQ1, RQ2 & losses of separation; collisions; contingent flights whose cells are not released; completed flights\\
-RQ2 & faults: lost link, \N{p.lostrate} per flight-hour, the drone hovers or lands after \N{p.autoland}\,s; drift of \N{p.driftbias}\,m/s, \N{p.driftrate} per flight-hour; unknown objects, \N{p.roguerate} per hour\\
-RQ3, RQ4 & computing time per time step; rejected requests; abandoned flights\\\bottomrule
-\end{tabular}
-\rt{Synthetic city, \N{seeds} seeds, \N{p.meas}\,s measured per run. Results for A and E, and for New York: Appendix B.}
+\rt{Synthetic city, \N{p.meas}\,s measured per run. Faults: lost link (\N{p.lostrate} per flight-hour; the drone hovers, or lands after \N{p.autoland}\,s), drift of \N{p.driftbias}\,m/s (\N{p.driftrate} per flight-hour), unknown objects (\N{p.roguerate} per hour).}
 \end{frame}
 
 \begin{frame}[t]{Loss of separation with and without reservations (RQ1)}
 \begin{columns}[T,onlytextwidth]
-\column{50mm}
-\rt{No loss of separation occurred in fault-free runs with reservations (D, E).}
-\rt{Zero events in \N{d.fh10} flight-hours (scenario L) bound the rate at \N{d.bound} per 1,000 flight-hours (95\,\% bound, independent events assumed).}
-\column{90mm}
-\begin{figure}\centering\includegraphics[height=53mm]{figs/matched}\caption{Similar traffic, mean of three seeds. B: no reservation; C: avoidance; D: reservation.}\end{figure}
+\column{48mm}
+\rt{Zero with reservations follows almost by construction: planned positions \N{d.sep}\,m apart, loss below \N{d.los}\,m, no navigation error.}
+\rt{\N{D.s10k.intr} losses in \N{d.fh10} flight-hours (L): at most \N{d.bound} per 1,000 (95\,\% bound). Not a target level of safety.}
+\column{92mm}
+\begin{figure}\centering\includegraphics[height=54mm]{figs/matched}\caption{Similar traffic, three seeds. B: no reservation; C: avoidance only; D: reservation of cells.}\end{figure}
 \end{columns}
 \end{frame}
 
-\begin{frame}[t]{Effect of faults (RQ2)}
-\begin{figure}\centering\includegraphics[width=124mm]{figs/rq2}
-\caption{Condition D, scenario M, mean of three seeds. Middle: contingent flights whose cells were not released.}\end{figure}
-\rt{Loss of separation remained with lost links. A hovering drone keeps its contingency volume reserved. Drift did not cause non-conformance, so that state was not tested. No collision between drones occurred.}
+\begin{frame}[t]{Losses of separation and collisions under faults (RQ2)}
+\begin{figure}\centering\includegraphics[width=116mm]{figs/rq2}
+\caption{Condition D (reservation of cells, no avoidance), scenario M: events, flight-hours, and 95\,\% Poisson intervals of the rate.}\end{figure}
+\rt{One hover run has \N{b.hovermax} losses: too few independent events to compare fault types. Landing drones descend straight down, also onto buildings. \N{r.Dlands.pair} collisions between drones, in one run; cause not traced. Drift was compensated.}
 \end{frame}
 
-\begin{frame}[t]{Computing time and rejected requests (RQ3, RQ4)}
-\begin{figure}\centering\includegraphics[width=124mm]{figs/rq34}
-\caption{Condition D, fault-free. Left: median and maximum per time step, limit $\Delta t$. Right: RQ4.}\end{figure}
-\rt{In scenario L, \N{D.s10k.over} time steps per run exceeded the limit; some requests waited for the next. Only \N{D.s10k.air} drones were airborne. In scenario M, \N{D.s1k.pad}\,\% of the rejections had their first conflict above a landing site.}
+\begin{frame}[t]{Propagation of faults by withdrawals (RQ2)}
+\begingroup\centering\vspace{1mm}\small\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{52mm}rrr@{}}\toprule
+\textbf{Condition D, scenario M, per run} & \textbf{lost link, hovers} & \textbf{lost link, lands} & \textbf{unknown object}\\\midrule
+Primary faults & \N{r.Dhovers.lost} & \N{r.Dlands.lost} & \N{r.Drogue.objects}\\
+Contingent flights & \N{r.Dhovers.cont} & \N{r.Dlands.cont} & \N{r.Drogue.cont}\\
+Notices from off-nominal volumes & \N{r.Dhovers.notices} & \N{r.Dlands.notices} & \N{r.Drogue.notices}\\
+Holds & \N{r.Dhovers.holds} & \N{r.Dlands.holds} & \N{r.Drogue.holds}\\
+Withdrawals caused by holds & \N{r.Dhovers.withdr} & \N{r.Dlands.withdr} & \N{r.Drogue.withdr}\\
+Served flights (no fault: \N{r.Dnone.served}) & \N{r.Dhovers.served} & \N{r.Dlands.served} & \N{r.Drogue.served}\\\bottomrule
+\end{tabular}\par\vspace{2.5mm}\endgroup
+\rt{Mechanism: a hold takes two cells and withdraws reservations of other flights in them; those flights hold in turn. A drone needs \N{hold.stop}\,m to stop, a cell has \N{p.voxx}\,m; a drone outside its hold becomes contingent.}
+\end{frame}
+
+\begin{frame}[t]{Computing time per time step (RQ3)}
+\begin{columns}[T,onlytextwidth]
+\column{46mm}
+\rt{Limit met at \N{r.timeS.air} and \N{r.timeM.air} airborne drones; exceeded at \N{r.timeL.air} in \N{r.timeL.over} of \N{b.steps} steps (\N{b.over1} in an earlier sweep).}
+\rt{L: \N{r.timeL.req} requests per time step; mean wait \N{r.timeL.waitms}\,ms.}
+\rt{AMD Ryzen 5 2600, Python, one thread per run.} %plain
+\column{94mm}
+\begin{figure}\centering\includegraphics[width=93mm]{figs/rq3}\caption{Condition D (reservation of cells) in scenarios S, M and L, three seeds, four runs at a time. Open markers: scenario M with lost links.}\end{figure}
+\end{columns}
+\end{frame}
+
+\begin{frame}[t]{Share of flights served (RQ4)}
+\begin{columns}[T,onlytextwidth]
+\column{46mm}
+\rt{Demand in L: \N{D.s10k.spawned} flights per run; \N{D.s10k.done} are served.}
+\rt{Shorter time margins and lower buildings increase the share; the cells are not the only limit.}
+\rt{Rejected requests, repeats included: \N{b.rejlo} to \N{b.rejhi}\,\%.}
+\column{94mm}
+\begin{figure}\centering\includegraphics[width=93mm]{figs/rq4}\caption{Condition D (reservation of cells), no faults, mean of three seeds. Outline: demand.}\end{figure}
+\end{columns}
 \end{frame}
 
 \begin{frame}[t]{Threats to validity}
-\begingroup\centering\vspace{1mm}\small\renewcommand{\arraystretch}{1.3}
-\begin{tabular}{@{}L{36mm}L{104mm}@{}}\toprule
-Simulated environment & point masses, simple wind, no aerodynamics, no navigation error, random radar detection\\
-Statistics & \N{seeds} seeds per case\\
-Attribution & the four elements without a source were not tested one at a time\\
-Contingency volume & beyond \N{d.capt} time steps without observation, the limit of \N{p.rmax}\,m no longer covers the worst case\\
-Hold & \N{hold.found} of \N{hold.all} holds ended outside the reserved cells: stopping needs \N{hold.stop}\,m, a cell has \N{p.voxx}\,m\\
-Drones & software written by the author; no hostile or defective drone\\
-Comparison & no published method was run on the same scenarios; faults were tested with reservations only\\\bottomrule
-\end{tabular}\par\vspace{2.5mm}\endgroup
+\begingroup\centering\vspace{1mm}\small\renewcommand{\arraystretch}{1.45}
+\begin{tabular}{@{}L{36mm}L{102mm}@{}}\toprule
+Simulated environment & point masses, slow wind, no navigation error, random radar detection\\
+Statistics & \N{r.Drogue.runs} to \N{r.Dlands.runs} seeds per case; intervals assume independent events, but losses cluster\\
+Off-nominal volume & limit of \N{p.rmax}\,m below the worst case after \N{d.capt}\,s\\
+Hold & \N{hold.found} of \N{hold.all} holds in one run ended outside the reserved cells\\
+Comparison & no run of per-flight strategic deconfliction\\
+Drones & software by the author; no hostile or defective drone\\
+Elements & none of the four tested separately\\\bottomrule
+\end{tabular}\par\endgroup
 \end{frame}
 
 \begin{frame}[t]{Conclusion and future work}
-\begingroup\centering\vspace{1mm}\small\renewcommand{\arraystretch}{1.4}
-\begin{tabular}{@{}L{12mm}L{128mm}@{}}\toprule
-RQ1 & no loss of separation in fault-free runs with reservations, at reduced traffic\\
-RQ2 & \N{lost.D.s1k.intr} to \N{auto.D.s1k.intr} losses of separation per run with lost links; none with unknown objects; non-conformance by drift not tested\\
-RQ3 & limit met in S and M, exceeded in single time steps in L; not answered for \N{spec.target10} airborne drones, because \N{D.s10k.air} were reached\\
-RQ4 & \N{D.ssmall.rej} to \N{D.s10k.rej} of the requests rejected, repeated requests included; \N{D.ssmall.given} to \N{D.s10k.given}\,\% of the flights abandoned\\\bottomrule
+\begingroup\centering\vspace{1mm}\small\renewcommand{\arraystretch}{1.45}
+\begin{tabular}{@{}L{12mm}L{126mm}@{}}\toprule
+RQ1 & no loss of separation without faults, by construction; \N{eqB.s1k.rate} per 1,000 flight-hours without reservations (M)\\
+RQ2 & lost links cause losses of separation, \N{r.Dlands.bld} collisions with buildings and \N{r.Dlands.pair} between drones; drift not tested\\
+RQ3 & limit met at \N{r.timeS.air} and \N{r.timeM.air} airborne drones, exceeded in single time steps at \N{r.timeL.air}\\
+RQ4 & \N{b.servlo} to \N{b.servhi}\,\% of the flights served\\\bottomrule
 \end{tabular}\par\vspace{2.5mm}\endgroup
-\rt{\textbf{Future work.} (a) Test of the four elements one at a time. (b) Path adjustment before a request \parencite{kamm2026contact}. (c) Value of a cubic metre of airspace: planned, not built.}
+\rt{\textbf{Limits and future work:} more fault seeds; per-flight 4D volumes as baseline; ablation of the four elements; drift that causes non-conformance. Outside the RQs: value of a cubic metre of airspace.}
 \end{frame}
 
 \appendix

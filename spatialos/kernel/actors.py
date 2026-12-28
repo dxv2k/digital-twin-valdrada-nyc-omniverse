@@ -17,7 +17,7 @@ class Actor:
     __slots__ = (
         "id", "uid", "parent", "state", "priority", "counter", "signals", "handlers_mask", "alarm", "geofence",
         "cds", "claims", "pending_report", "last_seen", "last_call", "exit_code",
-        "pos", "obs_vid", "on_ground",
+        "pos", "obs_vid", "on_ground", "reported",
         "calls", "claims_accepted", "claims_rejected", "voxel_seconds", "signals_received",
         "deadline", "irregular", "hold_claim", "queue", "in_heap", "zombies", "down_tick", "reap",
         "reg", "station",
@@ -42,6 +42,7 @@ class Actor:
         self.last_call = now
         self.exit_code = 0
         self.pos = None                  # (x, y, z, ...) last known position, report or associated detection
+        self.reported = None             # (x, y, tick) of the last own report
         self.obs_vid = -1                # voxel of `pos`, -1 outside the world
         self.on_ground = False           # `pos` is in the landing layer of a pad column
         self.calls = 0

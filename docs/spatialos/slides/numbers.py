@@ -24,7 +24,7 @@ RUNS = "docs/spatialos/reports/nyc-runs.md"
 LOG = "docs/spatialos/WORKLOG.md"
 CONF = "configs/defaults.yaml"
 LIMITS = "spatialos/kernel/limits.py"
-TEXS = ("deck.tex", "glossary.tex", "appendix.tex", "report.tex")
+TEXS = ("deck.tex", "glossary.tex", "glossary-more.tex", "appendix.tex", "report.tex")
 
 _text: dict[str, str] = {}
 
@@ -227,6 +227,61 @@ def build() -> None:
     own = re.findall(r"\n\| C\d+ \|[^|]*\| ([^|]*) \|", text("docs/spatialos/slides/concepts.md"))
     add("n.concepts", len(own), "slides/concepts.md, rows")
     add("n.intro", sum("Introduced" in x for x in own), "slides/concepts.md, rows")
+    # ---- review round 1: runs/round1, collected by round1.py
+    cases = json.loads(text("docs/spatialos/slides/data/round1.json"))
+    for case, c in cases.items():
+        rows, total, src = c["rows"], c["total"], f"slides/data/round1.json, {case}"
+        k = "r." + case.replace("_", "")
+
+        def mean(key: str) -> float:
+            return sum(r[key] for r in rows) / len(rows)
+
+        add(f"{k}.runs", c["runs"], src)
+        add(f"{k}.fh", round(total["flight_hours"]), src)
+        for short, key in (("loss", "intrusions"), ("bld", "collisions_static")):
+            add(f"{k}.{short}", total[key], src)
+            for name, v in zip(("rate", "lo", "hi"), (total[key], *c["poisson95"][key])):
+                add(f"{k}.{short}{name}", f"{1000 * v / total['flight_hours']:.1f}", src)
+        add(f"{k}.pair", total["collisions_pair"], src)
+        add(f"{k}.objcoll", total["collisions_rogue"], src)
+        for short, key in (("lost", "lost"), ("notices", "volume_notices"), ("holds", "holds"), ("objects", "objects"),
+                           ("withdr", "hold_cascades"), ("served", "flights_completed"), ("air", "mean_airborne"),
+                           ("contcells", "offnominal_mean"), ("contmean", "contingent_mean")):
+            if all(r.get(key) is not None for r in rows):
+                add(f"{k}.{short}", round(mean(key)), src)
+        if "contingent_other" in total:
+            add(f"{k}.cont", round(mean("contingent_lost") + mean("contingent_other")), src)
+            add(f"{k}.contother", round(mean("contingent_other")), src)
+        add(f"{k}.servedpc", f"{100 * mean('flights_completed') / mean('flights_spawned'):.0f}", src)
+        if mean("claims_decided"):
+            add(f"{k}.rejpc", f"{100 * mean('claims_rejected') / mean('claims_decided'):.0f}", src)
+        if case.startswith("time"):
+            add(f"{k}.median", round(mean("tick_ms_median")), src)
+            add(f"{k}.p99", round(mean("tick_ms_p99")), src)
+            add(f"{k}.max", round(max(r["tick_ms_max"] for r in rows)), src)
+            add(f"{k}.over", sum(r["tick_overruns"] for r in rows), src)
+            add(f"{k}.req", round(mean("requests_per_step")), src)
+            add(f"{k}.queuesteps", sum(r["steps_with_queue"] for r in rows), src)
+            add(f"{k}.queuemax", max(r["queue_len_max"] for r in rows), src)
+            add(f"{k}.waitms", f"{1000 * mean('mean_wait_steps'):.1f}", src)
+    add("b.steps", 3 * conf("scenario.measure_s"), "derived: 3 seeds x scenario.measure_s (configs/defaults.yaml)")
+    first = [cases[c]["total"]["collisions_pair"] for c in ("D_none", "D_hovers", "D_rogue")]
+    worst = max(cases["D_lands"]["rows"], key=lambda r: r["collisions_pair"])
+    if sum(first) or worst["collisions_pair"] != cases["D_lands"]["total"]["collisions_pair"]:
+        raise SystemExit("round1.json: collisions between drones are no longer in one run of D_lands only")
+    add("b.pairloss", worst["intrusions"], "slides/data/round1.json, D_lands: losses in the run with collisions")
+    add("b.hovermax", max(r["intrusions"] for r in cases["D_hovers"]["rows"]),
+        "slides/data/round1.json, D_hovers: most losses in one run")
+    known = [r for r in cases["D_lands"]["rows"] if r["collisions_static_lost"] is not None]
+    if any(r["collisions_static_lost"] != r["collisions_static"] for r in known):
+        raise SystemExit("round1.json: a drone with a link collided with a building")
+    add("b.bldknown", len(known), "slides/data/round1.json, D_lands: runs that record the drone")
+    add("b.over1", round(3 * num(N["D.s10k.over"][0])), "derived: 3 seeds x tick overruns of D at s10k (report.md)")
+    for key, sc in (("b.servlo", "s10k"), ("b.servhi", "ssmall")):
+        add(key, f"{100 * num(N[f'D.{sc}.done'][0]) / num(N[f'D.{sc}.spawned'][0]):.0f}",
+            f"derived: flights completed / spawned, D {sc} (report.md)")
+    for key, sc in (("b.rejlo", "ssmall"), ("b.rejhi", "s10k")):
+        add(key, f"{num(N[f'D.{sc}.rej'][0]):.0f}", f"report.md, Results, D {sc}, Rejected ratio")
     # ---- numbers of the related paper (not ours)
     for key, v, where in (("sci.n", "one million", "abstract"), ("sci.t", "525.4", "Experiment 1"),
                           ("sci.t1k", "0.124", "Experiment 1"), ("sci.box", "3 to 12", "Experiment 7")):
@@ -235,6 +290,20 @@ def build() -> None:
     for key, v, where in (("lit.paris", "87,260", "Doole et al. 2018, Table 8, 2035, realistic scenario"),
                           ("lit.mdp", "2,000 to 3,000", "Bertram et al. 2021, abstract"),
                           ("lit.mdpmax", "3,000", "Bertram et al. 2021, abstract"),
+                          ("lit.prcont", "30", "Pradeep et al. 2026, Table 1"),
+                          ("lit.prflights", "100", "Pradeep et al. 2026, section 3.1"),
+                          ("lit.kuo", "6", "Kuo et al. 2024, Table 1"),
+                          ("lit.munoz", "10", "Munoz-Gamarra et al. 2026, abstract"),
+                          ("lit.sachlaunch", "1,000", "Sacharny et al. 2022, section VI"),
+                          ("lit.chen", "4", "Chen et al. 2019, section V"),
+                          ("lit.evans", "1 h 45 min", "Evans et al. 2020, conclusion"),
+                          ("lit.evansrate", "250", "Evans et al. 2020, results"),
+                          ("lit.liuhi", "60", "Liu et al. 2024, section 4.4, launch window 10 min"),
+                          ("lit.liulo", "20", "Liu et al. 2024, section 4.4, launch window 10 min"),
+                          ("lit.fcfs", "41.5", "Liu et al. 2025, section I"),
+                          ("lit.batch", "49.8", "Liu et al. 2025, section I"),
+                          ("lit.zaheddone", "91", "Zahed and Rastgoftar 2026, section III-B"),
+                          ("lit.daiheight", "40", "Dai et al. 2021, block size"),
                           ("lit.dai", "300", "Dai et al. 2021, section 4"),
                           ("lit.daisec", "2,247", "Dai et al. 2021, section 4.3 (2246.63 s, rounded)"),
                           ("lit.zahedacc", "96.6", "Zahed and Rastgoftar 2026, section III-B"),
@@ -323,7 +392,7 @@ PLAIN = re.compile(r"""
   | \\\\\[[^\]]*\]
 """, re.X)
 ALLOWED = re.compile(r"""\\begin\{tabular\}.*?\\toprule|\\(?:field|arraystretch\}\{[\d.]+)|(?:21|27|28)\ December|(?:[trv]|\\rho)_\{?[01]|
-    1,000\ (?:flight-)?hours|95\\,\\%\ bound|/\ ?2\ ?\+|2r|\^2|F3548(?:-21)?|2021/66\d|Linux\ 0\.01|Doc\ \d+|DO-\d+|SHA|C\d+|K\d+[a-d]?|D\d|Q\d|s\\_small|s1k|s10k|
+    1,000\ (?:flight-)?hours|\d,000\ \(95|95\\,\\%\ (?:bound|Poisson|interval)|99th\ percentile|\\multicolumn\{\d\}|/\ ?2\ ?\+|2r|\^2|F3548(?:-21)?|2021/66\d|Linux\ 0\.01|Doc\ \d+|DO-\d+|SHA|C\d+|K\d+[a-d]?|D\d|Q\d|s\\_small|s1k|s10k|
     \b4D\b|\b3D\b|\bRTX\ \d+|\bPart\ \d+|\b(?:19|20)\d\d\b|USD|iz\ \d+|\bM\d|\bL\d+|\b[0-9]\.[0-9]?\ (?=\\)""", re.X)
 
 
@@ -351,11 +420,11 @@ def check() -> None:
         v = N[k][0]
         name = k.split(".")[-1]
         groups.setdefault(N[k][1], []).append(f"{name}~=~{v if '$' in v else tex(v)}")
-    rows = [f"{tex(src)} & {', '.join(vs)} \\\\" for src, vs in groups.items()]
+    rows = [f"{tex(src)} & {', '.join(vs[i:i + 8])} \\\\" for src, vs in groups.items() for i in range(0, len(vs), 8)]
     head = "\\begin{tabular}{@{}L{92mm}L{48mm}@{}}\\toprule\n"
     (HERE / "numbers-frames.tex").write_text("\n\\framebreak\n".join(
-        head + "\n".join(rows[i:i + 24]) + "\n\\bottomrule\\end{tabular}" for i in range(0, len(rows), 24)) + "\n")
-    nd = sum(len(re.findall(r"\\N\{", (HERE / t).read_text())) for t in TEXS[:3])
+        head + "\n".join(rows[i:i + 18]) + "\n\\bottomrule\\end{tabular}" for i in range(0, len(rows), 18)) + "\n")
+    nd = sum(len(re.findall(r"\\N\{", (HERE / t).read_text())) for t in TEXS[:-1])
     files = {re.sub(r"^derived: .*\((.*?)\)$", r"\1", N[k][1]).split(",")[0] for k in used}
     print(f"{len(used)} different numbers used; {nd} uses in the deck; {len(files)} source files: {sorted(files)}")
     print(f"numbers without a source: {len(bad)}")

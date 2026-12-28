@@ -10,14 +10,14 @@
 \node[lab,anchor=east] at (-1.5,42.5) {reports};
 % row 2: R
 \def\Y#1{#1*0.1}
-\draw[axis] (0,0) -- (0,32.5) node[lab,anchor=south west,xshift=-4mm] {radius $\rho$ (m) of the contingency volume};
+\draw[axis] (0,0) -- (0,32.5) node[lab,anchor=south west,xshift=-4mm] {radius $\rho$ (m) of the off-nominal volume};
 \foreach \r in {20,100,200,300} \draw (0,\Y{\r}) -- (-1,\Y{\r}) node[lab,left] {\r};
 \draw[cSoft,dashed] (0,30) -- (24*\p,30);
 \draw[cWarn,line width=1.3pt] (6*\p,2) -- (8*\p,2) -- (22*\p,30) -- (24*\p,30);
 \draw[dashed,line width=0.5pt] (8*\p,0) -- (8*\p,16);
 \node[lab,anchor=south] at (8*\p,16) {last\\observation};
-\node[lab,anchor=west,align=left] at (16*\p+0.5,11) {$\rho = 20 + 20\,(t-s)$\\$s$: last observation};
-\node[lab,anchor=north east] at (18*\p,29.3) {limit 300 m at $t-s = 14$};
+\node[lab,anchor=west,align=left] at (16*\p+0.5,11) {$\rho = 20\,\mathrm{m} + 20\,\mathrm{m/s}\,(t-s)$\\$s$: last observation};
+\node[lab,anchor=north east] at (18*\p,29.3) {limit 300 m at $t-s = 14$ s};
 \draw[axis] (0,0) -- (25.5*\p,0);
 \foreach \t in {0,6,8,12,18,22} \draw (\t*\p,0) -- ++(0,-1) node[lab,below] {\t};
 \node[lab,anchor=north] at (12*\p,-4.3) {time steps since the last report};

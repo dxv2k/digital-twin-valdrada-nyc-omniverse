@@ -15,8 +15,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LIMIT = 40
 SYNONYMS = r"""voxels?|ticks?|claim(?:s|ed)?|bod(?:y|ies)|intrusions?|kernels?|spatial\ os|owners?\ of\ the\ space|owners?
-    |box(?:es)?|blocks?|keep-out|closed\ volumes?|4d\ volumes?|decision\ rounds?|supervisor|given\ up|gave\ up|refus\w+
-    |silent|lost\ drones?|programs?"""
+    |box(?:es)?|blocks?|keep-out|closed\ volumes?|decision\ rounds?|supervisor|given\ up|gave\ up|refus\w+
+    |silent|lost\ drones?|programs?|contingency\ volumes?|blocking\ intervals?|in\ the\ air|pads?|managed\ unit
+    |flight-centric|intended\ airborne|given\ flights?"""
 LABELS = r"""SIG_\w+|-?E(?:BUSY|ACCES|AGAIN|PERM)|\w+\(\)|\bC\d{1,2}\b|introduced|unix|system\ calls?|cascades?|our\ view
     |novel\w*|powerful|simply|COMMITTED|LOST|s_small|s1k|s10k|!"""
 

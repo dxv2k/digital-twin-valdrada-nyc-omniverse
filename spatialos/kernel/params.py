@@ -32,6 +32,7 @@ class KernelParams:
     hold_release_after: int       # hold(): previous claim released from now + this
     contingency_r0_m: float       # R = r0 + v_max * tick_s * (now - last_seen)
     contingency_r_max_m: float    # R_MAX
+    contingency_by_report: bool   # R and its centre from the last own report only, radar left out
     contingency_horizon: int      # contingency volume valid now .. now + this
     v_max: float                  # V_MAX, m/s
     claims_per_tick: int          # CLAIMS_PER_TICK

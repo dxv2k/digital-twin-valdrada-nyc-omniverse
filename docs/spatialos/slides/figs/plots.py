@@ -185,7 +185,7 @@ def matched():
         ax.barh(y, [v for _, v, _ in picks], 0.72, color=[CONDITION[c] for c, _, _ in picks])
         for i, (_, value, _) in enumerate(picks):
             ax.annotate(thousands(value), (value, i), (2, 0), textcoords="offset points", va="center", fontsize=7)
-        ax.set_yticks(y, [f"{c}, {a} in the air" for c, _, a in picks])
+        ax.set_yticks(y, [f"{c}, {a} airborne" for c, _, a in picks])
         ax.set_ylim(2.55, -0.55)
         ax.set_title(f"scenario {SCENARIO_NAME[scenario]}", loc="left", pad=2)
         ax.tick_params(axis="y", length=0)
@@ -204,38 +204,6 @@ def appendix_rows():
     if len(rows) < 3:
         raise SystemExit(f"{path.name}: no table")
     return [dict(zip(rows[0], row, strict=True)) for row in rows[2:]]
-
-
-def ticktime():
-    kernel = table(REPORT, "Kernel")
-    fig, ax = figure(72, 47)
-    stats = (("median", "Tick median (ms)", "-", "o"), ("p99", "Tick p99 (ms)", "--", "s"),
-             ("max", "Tick max (ms)", ":", "^"))
-    for condition in "BD":
-        airborne = [num(result(condition, s)["Mean airborne"]) for s in SCENARIOS]
-        for name, column, style, marker in stats:
-            values = [num(find(kernel, Condition=condition, Scenario=s)[column]) for s in SCENARIOS]
-            show("ticktime", condition, name, list(zip(airborne, values)))
-            ax.plot(airborne, values, ls=style, marker=marker, ms=3.5, lw=0.9, color=CONDITION[condition])
-    ax.axhline(1000, color=INK, lw=0.8, dashes=(6, 2))
-    ax.text(16, 1150, "limit: 1,000 ms", va="bottom", fontsize=7)
-    ax.set_xscale("log")
-    ax.set_yscale("log")
-    ax.set_xlim(14, 16_000)
-    ax.set_ylim(0.4, 3000)
-    for axis in (ax.xaxis, ax.yaxis):
-        axis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}" if v >= 1 else f"{v:g}"))
-        axis.set_minor_locator(NullLocator())
-    ax.set_yticks([1, 10, 100, 1000])
-    ax.grid(axis="y")
-    ax.set_xlabel("mean number of airborne drones")
-    ax.set_ylabel("computing time (ms)")
-    handles = [Line2D([], [], color=CONDITION["B"], lw=2, label="B without reservations"),
-               Line2D([], [], color=CONDITION["D"], lw=2, label="D with reservations"),
-               *[Line2D([], [], color=INK, ls=style, marker=marker, ms=3.5, lw=0.9, label=name)
-                 for name, _, style, marker in stats]]
-    top_legend(fig, handles, 3)
-    save(fig, "ticktime")
 
 
 def refusals():
@@ -258,8 +226,8 @@ def refusals():
     ax.set_xlim(0, 100)
     ax.set_xlabel("rejected requests of D (%)")
     top_legend(fig, [
-        Patch(color=BLUE, label="pad column"),
-        Patch(facecolor=SOFT, edgecolor=INK, hatch="////", linewidth=0, label="cruise space"),
+        Patch(color=BLUE, label="above a landing site"),
+        Patch(facecolor=SOFT, edgecolor=INK, hatch="////", linewidth=0, label="cruise layer"),
     ], 2)
     save(fig, "refusals")
 
@@ -325,78 +293,102 @@ def wind():
     save(fig, "wind")
 
 
+ROUND1 = json.loads((DATA / "round1.json").read_text())
+
+
 def rq2():
-    """Effect of the fault types at s1k, condition D: separation, unreleased reservations, completed flights."""
-    rows = table(REPORT, "Faults")
-    kinds = (("lost_link", "lost link,\nhovers"), ("lost_link + autoland 60 s (not in spec)", "lost link,\nlands"),
-             ("drift", "drift"), ("rogue", "unknown\nobject"))
-    picks = [find(rows, Fault=f, Condition="D", Scenario="s1k") for f, _ in kinds]
-    base = result("D", "s1k")
-    names = ["no fault"] + [n for _, n in kinds]
-    panels = (("losses of separation", "Intrusions", num(base["Intrusions"]), 1.9),
-              ("contingent, not released", "Not cleared", None, 34),
-              ("completed flights", "Flights completed", num(base["Flights completed"]), 2500))
-    fig, axes = figure(142, 50, 1, 3, sharey=True)
-    y = np.arange(len(names))
-    for ax, (label, column, free, limit) in zip(axes, panels):
-        values = [free] + [num(r[column]) for r in picks]
-        show("rq2", label, values)
-        ax.barh(y, [v or 0 for v in values], 0.62, color=[COLOUR["cReuse"]] + [BLUE] * len(kinds))
-        for i, v in enumerate(values):
-            text = "\u2013" if v is None else f"{v:,.0f}" if float(v).is_integer() else f"{v:g}"
-            ax.annotate(text, (v or 0, i), (2, 0), textcoords="offset points", va="center", fontsize=8)
-        ax.set_xlim(0, limit)
-        ax.set_xlabel(label + " per run", fontsize=8)
+    """Losses of separation and collisions with buildings per 1,000 flight-hours, with 95 % Poisson intervals."""
+    cases = (("D_none", "no fault"), ("D_hovers", "lost link, hovers"), ("D_lands", "lost link, lands"),
+             ("D_rogue", "unknown object"))
+    y = np.arange(4.0)
+    names = [f"{name}\n({ROUND1[case]['runs']} seeds)" for case, name in cases]
+    fig, axes = figure(142, 48, 1, 2, sharey=True)
+    for ax, key, title in zip(axes, ("intrusions", "collisions_static"),
+                              ("losses of separation", "collisions with buildings")):
+        top = max(1000 * ROUND1[c]["poisson95"][key][1] / ROUND1[c]["total"]["flight_hours"] for c, _ in cases)
+        for yi, (case, _) in zip(y, cases):
+            r = ROUND1[case]
+            count, hours = r["total"][key], r["total"]["flight_hours"]
+            rate, lo, hi = (1000 * v / hours for v in (count, *r["poisson95"][key]))
+            show("rq2", key, case, f"{count} in {hours:.0f} h: {rate:.2f} [{lo:.2f}, {hi:.2f}]")
+            ax.plot([lo, hi], [yi, yi], color=BLUE, lw=1.6, solid_capstyle="butt")
+            ax.plot(rate, yi, "o", color=BLUE, ms=4.5, clip_on=False, zorder=3)
+            ax.annotate(f"{count:,} in {hours:,.0f} h", (1.0, yi), (0, 0), xycoords=("axes fraction", "data"),
+                        textcoords="offset points", ha="right", va="center", fontsize=8)
+        ax.set_xlim(0, 1.85 * top)
+        ax.set_xlabel(f"{title} per 1,000 flight-hours", fontsize=8)
         ax.grid(axis="x")
         ax.tick_params(axis="y", length=0)
-        ax.locator_params(axis="x", nbins=4)
-        ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,g}"))
+        ax.locator_params(axis="x", nbins=6)
     axes[0].set_yticks(y, names, fontsize=8)
-    axes[0].set_ylim(len(names) - 0.5, -0.5)
+    axes[0].set_ylim(y[-1] + 0.6, -0.6)
     save(fig, "rq2")
 
 
-def abandoned(scenario):
-    m = re.search(rf"- `{scenario}` D: [^.]*?([\d.]+) % of the flights given up", REPORT.read_text())
-    if not m:
-        raise SystemExit(f"report.md: no share of abandoned flights for {scenario}")
-    return float(m.group(1))
+def rq3():
+    """Computing time per time step against the number of airborne drones."""
+    fig, ax = figure(96, 56)
+    line = ("time_S", "time_M", "time_L")
+    fault = ("time_M_lands", "time_M_hovers")
+
+    def value(case, key):
+        rows = [r[key] for r in ROUND1[case]["rows"]]
+        return max(rows) if key.endswith("max") else sum(rows) / len(rows)
+
+    for name, key, marker, style in (("median", "tick_ms_median", "o", "-"), ("99th percentile", "tick_ms_p99", "s", "--"),
+                                     ("maximum", "tick_ms_max", "^", ":")):
+        x, v = [value(c, "mean_airborne") for c in line], [value(c, key) for c in line]
+        show("rq3", name, list(zip(x, v)))
+        ax.plot(x, v, ls=style, marker=marker, ms=4.5, lw=1.1, color=BLUE, label=name)
+        x, v = [value(c, "mean_airborne") for c in fault], [value(c, key) for c in fault]
+        show("rq3", name, "lost links", list(zip(x, v)))
+        ax.plot(x, v, ls="", marker=marker, ms=5, mfc="white", mec=INK)
+    ax.axhline(1000, color=INK, lw=0.9, dashes=(5, 2))
+    ax.annotate("limit: one time step", (0.02, 1000), (0, 2), xycoords=("axes fraction", "data"),
+                textcoords="offset points", fontsize=8, va="bottom")
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlim(15, 1100)
+    ax.set_ylim(1, 4000)
+    for axis in (ax.xaxis, ax.yaxis):
+        axis.set_major_formatter(FuncFormatter(thousands))
+        axis.set_minor_locator(NullLocator())
+    ax.set_xticks([20, 50, 100, 200, 500, 1000])
+    ax.grid(axis="y")
+    ax.set_xlabel("mean number of airborne drones", fontsize=8)
+    ax.set_ylabel("computing time per time step (ms)", fontsize=8)
+    handles, _ = ax.get_legend_handles_labels()
+    handles.append(Line2D([], [], ls="", marker="o", ms=5, mfc="white", mec=INK, label="M with lost links"))
+    top_legend(fig, handles, 4)
+    save(fig, "rq3")
 
 
-def rq34():
-    """Left: computing time per time step against the limit. Right: rejected requests and abandoned flights."""
-    kernel = table(REPORT, "Kernel")
-    fig, (left, right) = figure(142, 50, 1, 2)
-    x = np.arange(3)
-    series = ((left, "median", BLUE, None, [num(find(kernel, Condition="D", Scenario=s)["Tick median (ms)"]) for s in SCENARIOS]),
-              (left, "maximum", INK, None, [num(find(kernel, Condition="D", Scenario=s)["Tick max (ms)"]) for s in SCENARIOS]),
-              (right, "rejected requests", "white", "////", [num(result("D", s)["Rejected ratio"]) for s in SCENARIOS]),
-              (right, "abandoned flights", BLUE, None, [abandoned(s) for s in SCENARIOS]))
-    for k, (ax, name, colour, hatch, values) in enumerate(series):
-        show("rq34", name, values)
-        at = x + 0.38 * (k % 2 - 0.5)
-        ax.bar(at, values, 0.36, color=colour, edgecolor=BLUE if hatch else colour, hatch=hatch, linewidth=0.6, label=name)
-        for xi, v in zip(at, values):
-            ax.annotate(f"{v:,.0f}" if ax is left and v >= 10 else f"{v:.1f}", (xi, v), (0, 1.5),
-                        textcoords="offset points", ha="center", va="bottom", fontsize=8)
-    left.axhline(1000, color=INK, lw=0.8, dashes=(5, 2))
-    left.annotate("limit", (-0.55, 1000), (0, 2), textcoords="offset points", fontsize=8, va="bottom")
-    left.set_yscale("log")
-    left.set_ylim(1, 5000)
-    left.set_xlim(-0.6, 2.6)
-    left.yaxis.set_major_formatter(FuncFormatter(thousands))
-    left.yaxis.set_minor_locator(NullLocator())
-    left.set_ylabel("computing time per time step (ms)")
-    right.set_ylim(0, 112)
-    right.set_yticks(range(0, 101, 25))
-    right.set_ylabel("share (%)")
-    for ax in (left, right):
-        ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncols=2)
-        ax.set_xticks(x, NAMES)
-        ax.tick_params(axis="x", length=0)
-        ax.grid(axis="y")
-    save(fig, "rq34")
+def rq4():
+    """Share of the flights served under condition D: scenarios, and variations of scenario M."""
+    rows = appendix_rows()
+    bars = [(f"{SCENARIO_NAME[s]}", num(result("D", s)["Flights completed"]) / num(result("D", s)["Flights spawned"]),
+             result("D", s)["Mean airborne"]) for s in SCENARIOS]
+    spawned = num(result("D", "s1k")["Flights spawned"])
+    for name, variation in (("M, low city", "`city.height_max_m=30`: buildings below every cruise layer"),
+                            ("M, time margin of 2 steps", "`lib.t_buf=2` (default 5 ticks)"),
+                            ("M, both changes", "`city.height_max_m=30` and `lib.t_buf=2`")):
+        r = find(rows, Scenario="s1k", Condition="D", Variation=variation)
+        bars.append((name, num(r["Flights completed"]) / spawned, r["Mean airborne"]))
+    fig, ax = figure(96, 50)
+    y = np.array([0, 1, 2, 3.4, 4.4, 5.4])
+    ax.barh(y, [100] * 6, 0.68, color="white", edgecolor=SOFT, linewidth=0.8)
+    ax.barh(y, [100 * b[1] for b in bars], 0.68, color=BLUE)
+    for yi, (name, share, airborne) in zip(y, bars):
+        show("rq4", name, f"{100 * share:.1f} %", airborne)
+        ax.annotate(f"{100 * share:.0f} %, {airborne} airborne", (100 * share, yi), (3, 0), textcoords="offset points",
+                    va="center", fontsize=8)
+    ax.set_yticks(y, [b[0] for b in bars], fontsize=8)
+    ax.set_ylim(6.0, -0.6)
+    ax.set_xlim(0, 100)
+    ax.set_xlabel("served flights (% of the demand)", fontsize=8)
+    ax.tick_params(axis="y", length=0)
+    save(fig, "rq4")
 
 
-for make in (safety, matched, ticktime, refusals, heights, wind, rq2, rq34):
+for make in (safety, matched, refusals, heights, wind, rq2, rq3, rq4):
     make()

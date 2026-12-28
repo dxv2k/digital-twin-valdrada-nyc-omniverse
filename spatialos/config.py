@@ -136,6 +136,7 @@ def kernel_params(cfg: Mapping) -> KernelParams:
         hold_release_after=int(k["hold_release_after"]),
         contingency_r0_m=float(k["contingency_r0_m"]),
         contingency_r_max_m=float(k["contingency_r_max_m"]),
+        contingency_by_report={"observation": False, "report": True}[k["contingency_clock"]],
         contingency_horizon=int(k["contingency_horizon"]),
         v_max=float(cfg["vehicle"]["v_max"]),
         claims_per_tick=int(k["claims_per_tick"]),

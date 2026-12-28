@@ -12,6 +12,11 @@ conditions:             # spec 9.5
   C: {routes: layers_by_heading,   claims: false, reactive: true}
   D: {routes: layers_by_heading,   claims: true,  reactive: false}
   E: {routes: layers_by_heading,   claims: true,  reactive: true}
+  # not in the spec: per-flight 4D volumes checked before departure, no kernel claims (spatialos/baseline.py)
+  F: {routes: layers_by_heading,   claims: false, reactive: false, per_flight: true}
+
+baseline:               # condition F
+  segment_s: 30.0       # flight time covered by one 4D volume; null: one volume per leg for the whole flight
 
 grid:                   # spec 3
   voxel_size_m: [20.0, 20.0, 10.0]
@@ -51,6 +56,7 @@ kernel:
   hold_release_after: 3 # hold(): previous claim released from now + this many ticks onward (spec 5.3)
   contingency_r0_m: 20.0      # R = r0 + v_max * tick_s * (now - last_seen)
   contingency_r_max_m: 300.0  # R_MAX
+  contingency_clock: observation  # observation: last_seen, by report or radar; report: last own report only
   contingency_horizon: 60     # contingency volume valid now .. now + this
   claims_per_tick: 2000 # CLAIMS_PER_TICK
   claim_budget_s: 0.5   # CLAIM_BUDGET_S, wall time

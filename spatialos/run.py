@@ -18,6 +18,7 @@ from time import perf_counter
 
 from spatialos.actors.operator import Operator
 from spatialos.actors.rogue import RogueDriver
+from spatialos.baseline import StrategicService
 from spatialos.config import grid_of, kernel_params, limits_of, load_config, rng_stream, save_config
 from spatialos.eval.evaluator import Evaluator
 from spatialos.kernel.kernel import Kernel
@@ -33,6 +34,7 @@ from spatialos.world.stub import StubWorld
 TIMELINE_COLUMNS = (
     "tick", "airborne", "actors_alive", "tick_wall_s", "world_wall_s", "eval_wall_s", "actors_wall_s",
     "decided", "accepted", "rejected", "queue_len", "intervals", "actors", "claims", "tracks", "unknown_tracks",
+    "offnominal", "contingent",      # cells closed by off-nominal volumes; actors that have one
 )
 PROFILE_LINES = 40
 
@@ -52,6 +54,9 @@ def fault_names(cfg) -> str:
 class Sim:
     """Everything of one run, wired together. `step_tick()` is one pass of the loop of spec 10.
     `make_world(cfg, grid, static)` builds the world: StubWorld, or IsaacWorld inside Isaac Sim (spatialos/isaac)."""
+
+    strategic = None                       # condition F: spatialos/baseline.py
+    faults = None                          # a fleet run has none
 
     def __init__(self, cfg, out_dir=None, make_world=StubWorld) -> None:
         self.cfg = cfg
@@ -104,9 +109,11 @@ class Sim:
         """Operators, trips, faults and rogue objects."""
         cfg, seed = self.cfg, int(self.cfg["seed"])
         layer_rng = rng_stream(seed, "layers")
+        per_flight = cfg["conditions"][cfg["condition"]].get("per_flight")
+        self.strategic = StrategicService(cfg) if per_flight else None
         self.operators = [
             Operator(LibSpace(transport, planner=self.planner), self.kernel.init_credentials, self.world, self.planner,
-                     cfg, self.evaluator, layer_rng)
+                     cfg, self.evaluator, layer_rng, self.strategic)
             for _ in range(int(cfg["actor"]["n_operators"]))
         ]
         self.flights = generate_trips(cfg, self.pads, self.planner.unimpeded_time, rng_stream(seed, "trips"))
@@ -164,6 +171,10 @@ class Sim:
         # Flights spawn in fid order, so the dict and everything derived from it is in fid order.
         self.faults.step(now, [fid for fid, a in actors.items() if a.airborne])
         self.rogue.step(now)
+        if self.strategic is not None:
+            timeout, link_lost = self.kernel.params.link_timeout, self.faults.link_lost
+            self.strategic.tick(now, {fid: (a.pos, a.now) for fid, a in actors.items()
+                                      if link_lost(fid) and now - a.now > timeout})
         for op in self.operators:
             op.step(now)
         flights, i = self.flights, self._next_flight
@@ -218,7 +229,15 @@ class Sim:
         cfg, kernel = self.cfg, self.kernel
         events = kernel.events.records if self.events_path is None else self.events_path
         wall = dict(self.wall, sim_s=len(self.rows) * self.tick_s)
+        t0 = round(float(cfg["scenario"]["warmup_s"]) / self.tick_s)
+        t1 = t0 + round(float(cfg["scenario"]["measure_s"]) / self.tick_s)
+        kinds = [kind for t, kind, _ in (self.faults.events if self.faults else ()) if t0 <= t < t1]
+        extra = {"faults_injected": {kind: kinds.count(kind) for kind in ("lost_link", "drift")},
+                 "collisions_static_lost": sum(self.faults.link_lost(fid) for fid in self.evaluator.static_hits) if self.faults else 0}
+        if self.strategic is not None:
+            extra["per_flight"] = self.strategic.result(t0, t1)
         return {
+            **extra,
             "scenario": cfg["scenario"]["name"], "condition": cfg["condition"], "seed": int(cfg["seed"]),
             "scheduler": cfg["kernel"]["scheduler"], "faults": fault_names(cfg),
             **self.evaluator.finalize(events, self.rows, kernel.decision_times, wall),
@@ -251,7 +270,7 @@ def _fmt(value, spec: str) -> str:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="python -m spatialos.run", description="Run one scenario under one condition.")
     p.add_argument("--scenario", default="s_small", help="name in configs/, or a yaml file")
-    p.add_argument("--condition", choices=list("ABCDE"))
+    p.add_argument("--condition", choices=list("ABCDEF"))
     p.add_argument("--scheduler", choices=["counter", "fcfs"])
     p.add_argument("--seed", type=int)
     p.add_argument("--out", type=Path, help="run directory; without it nothing is written")

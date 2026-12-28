@@ -184,8 +184,9 @@ def update_volumes(k) -> None:
     for g in k.contingencies.values():
         a = g.actor
         if a.pos is not None:
-            r = min(p.contingency_r0_m + p.v_max * p.tick_s * (now - a.last_seen), p.contingency_r_max_m)
-            key = (a.pos[0], a.pos[1], r)
+            x, y, seen = a.reported if p.contingency_by_report and a.reported else (a.pos[0], a.pos[1], a.last_seen)
+            r = min(p.contingency_r0_m + p.v_max * p.tick_s * (now - seen), p.contingency_r_max_m)
+            key = (x, y, r)
             todo.append((g, key, g.volume is None or g.dirty or key != g.key))
     if not todo:
         return
