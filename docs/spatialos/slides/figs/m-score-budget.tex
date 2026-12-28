@@ -1,0 +1,33 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{b/.style={box,dashed,inner sep=2pt,font=\scriptsize},hd/.style={font=\scriptsize\bfseries,align=center,inner sep=1pt},
+  dec/.style={box,diamond,aspect=2.2,rounded corners=0pt,inner sep=0.2pt,font=\scriptsize}}
+\node[hd] at (8,5.5) {score}; \node[hd,anchor=west] at (17.5,5.5) {multiplier $m$ (proposed)};
+\foreach \y/\r/\m/\c in {0/800--850/3/cB!75,-6.3/740--799/2/cB!35,-12.6/670--739/1/cSoft,-18.9/580--669/0.5/cWarn!55,-25.2/300--579/0.25/cBad!60} {
+  \node[font=\scriptsize] at (8,\y) {\r};
+  \draw[line width=0.4pt,fill=\c] (18,\y-2.2) rectangle ++(9*\m,4.4);
+  \node[font=\scriptsize,anchor=west] at (18.6+9*\m,\y) {$\times$\m};}
+\draw (18,3)--(18,-28);
+\node[lab,anchor=west] at (35,-12.6) {new operator};
+\node[b,text width=25mm,minimum height=14mm] (B) at (68,-3) {\textbf{budget of the day}\\[0.5mm]\mbox{$B=b\cdot m$}\\cell-hours};
+\draw[flow,dashed] (51,-3) -- (B);
+\node[lab] at (68,-14) {base $b$: equal for all\\operators, value open};
+% example of an account
+\draw[fill=cSoft] (55.5,-25) rectangle (72,-21); \draw[dashed,fill=cA!25] (72,-25) rectangle (77,-21); \draw (55.5,-25) rectangle (81,-21);
+\node[font=\scriptsize] at (63.7,-23) {used $U$}; \node[font=\scriptsize] at (74.5,-23) {$q$};
+\node[lab,anchor=north] at (81,-25.2) {$B$};
+\node[lab,anchor=north] at (66,-25.2) {request $q$ fits};
+% admission
+\draw[cB,fill=cB!5,rounded corners=2pt,line width=0.5pt] (88,-32) rectangle (140,3);
+\node[hd,anchor=south] at (114,3.3) {admission of a request $q$};
+\node[dec,dashed] (d1) at (103.5,-4.5) {\mbox{$U+q\le B$?}};
+\node[dec] (d2) at (103.5,-19.5) {all cells\\free?};
+\draw[flow,dashed] (B.east) -- (85.5,-3) |- (d1.west);
+\node[b,draw=cBad,fill=cBad!10,text width=17mm] (r1) at (129,-4.5) {rejected:\\over budget};
+\node[b,solid,draw=cBad,fill=cBad!10,text width=17mm] (r2) at (129,-14.2) {rejected:\\cells taken};
+\node[b,solid,draw=cB,fill=cB!16,text width=17mm] (g) at (129,-23.6) {reserved};
+\draw[flow,dashed] (d1) -- node[lab,above] {no} (r1);
+\draw[flow,dashed] (d1) -- node[lab,right,inner sep=2.5pt] {yes} (d2);
+\draw[flow] (d2.east) -- ++(1.5,0) |- node[lab,above,pos=0.7,inner sep=0.5pt] {no} (r2.west);
+\draw[flow] (d2.south) |- node[lab,above,pos=0.8,inner sep=0.5pt] {yes} (g.west);
+\node[lab] at (114,-29.6) {emergency requests and holds: no budget check};
+\end{tikzpicture}\end{document}

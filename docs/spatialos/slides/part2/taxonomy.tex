@@ -1,0 +1,56 @@
+\begin{frame}[t]{Taxonomy: approaches by component of the operating system}
+\vspace{-2.5mm}{\scriptsize\setlength{\tabcolsep}{0.6mm}\renewcommand{\arraystretch}{1.0}
+\begin{tabular}{@{}L{33.5mm}L{21.5mm}L{22.5mm}L{25.5mm}L{22mm}L{14.5mm}@{}}\toprule
+\textbf{Approach} & \textbf{Primitive} & \textbf{State} & \textbf{Failure handling} & \textbf{Scheduling, admission} & \textbf{Operator}\\\midrule
+4D volumes per flight & 4D volume & many suppliers & contingent flight & priority or first come & --\\
+Airspace cells & exclusive cell & central or per zone & closed region, lock override & order of arrival & --\\
+Intersection tiles & tile, time step & intersection manager & reject after crash & first come & --\\
+Lanes & lane slot & lane schedule & speed changes & departure time & --\\
+Paths of many agents & place, time & reserved paths or visiting order & random delays & one by one or joint search & --\\
+Reachable sets & space-time & earlier plans & one intruder & fixed priority & --\\
+Computer OS & file, process & system tables & expiry & by priority & --\\
+OS for airspace & 4D volume & one manager & violation only & on arrival & --\\
+OS design, not built & leased 4D region & one arbiter & stall: reclaim & reject if not disjoint & --\\
+Prices & 4D volume & flight records & -- & by priority & per place\\\midrule
+\textbf{This study} & cell, time step & one state & volume, hold & each time step & score, budget\\
+\textit{status} & \textit{built} & \textit{built} & \textit{built} & \textit{built} & \textit{designed}\\\bottomrule
+\end{tabular}\par}
+\rt{Fixed-rule operator: built; operator AI, score and budget: designed. Sources: slide \pageref{taxsources}. --: not reported.}
+\end{frame}
+
+\newenvironment{gaptable}{\par\begingroup\vspace{-2mm}\centering\scriptsize\renewcommand{\arraystretch}{1.05}\setlength{\tabcolsep}{0.75mm}%
+\begin{tabular}{@{}L{27mm}L{13mm}L{18mm}L{20mm}L{16mm}L{16mm}L{13mm}L{12mm}@{}}\toprule
+\textbf{Source} & \textbf{Exclusive cells} & \textbf{Changes in flight} & \textbf{Failed UAV} & \textbf{Lost link (no report)} & \textbf{Vacancy observed} & \textbf{Comput\-ing time} & \textbf{Reject or delay}\\\midrule}{\bottomrule\end{tabular}\par\endgroup}
+
+\begin{frame}[t]{Research gap (1 of 2): volumes, cells and lanes}
+\begin{gaptable}
+\cite{astm2021f3548} & no & contingent only & contingent flight & -- & -- & -- & --\\
+\cite{liu2024capacity} & no & no & no & no & -- & -- & yes\\
+\cite{kuo2024safety} & no & yes & contingent flight & -- & -- & -- & yes (delay)\\
+\cite{pradeep2026contingent} & no & contingent only & contingent flight & -- & -- & -- & yes\\
+\cite{fasmillan2024uspace} & no & yes & new instructions & -- & -- & -- & --\\
+\cite{bertram2021fastmdp} & no & no & -- & -- & -- & yes & yes\\
+\cite{dai2021airmatrix} & yes & monitoring only & no & -- & -- & yes & yes\\
+\cite{zahed2026resilient} & yes & yes & yes & no & assumed & -- & yes\\
+\cite{butler2020drone} & yes & yes & locks overridden & -- & -- & -- & yes\\
+\cite{sacharny2022lane} & no, lanes & monitoring only & speed changes only & no & -- & yes & yes\\
+\end{gaptable}
+\rt{Nearest: \textcite{zahed2026resilient}, no lost link; \textcite{butler2020drone}, cells against congestion, collision avoidance assumed; \textcite{chaudhary2026deconflict}, a design without evaluation. --: not reported.}
+\end{frame}
+
+\begin{frame}[t]{Research gap (2 of 2): other works and this study}
+\begin{gaptable}
+\cite{dresner2008multiagent} & yes & no & later requests rejected & -- & -- & -- & yes\\
+\cite{silver2005cooperative} & yes & windowed replanning & -- & -- & -- & yes & no\\
+\cite{ma2017delay} & yes & no & no & -- & -- & yes & no\\
+\cite{chen2019robust} & no & yes & one intruder & -- & -- & -- & yes\\
+\cite{ritchie1974unix} & no & -- & -- & -- & -- & -- & --\\
+\cite{gray1989leases} & no & -- & -- & lease expires & -- & -- & --\\
+\cite{hsieh2020skytrakx} & no & yes & violation only & -- & agent release & -- & yes\\
+\cite{chaudhary2026deconflict} & yes & -- & stall: reclaim & -- & sensor & -- & yes\\
+\cite{carraminana2025fair} & no & no & no & no & -- & -- & yes\\
+\cite{he2024pricing} & no & no & no & -- & -- & yes & no\\\midrule
+\textbf{This study} & yes & yes & yes & yes & yes, radar & yes & yes\\
+\end{gaptable}
+\rt{\textbf{Gap:} no reviewed work combines exclusive cells, lost-link handling for moving agents and observed vacancy of the closed space. Search limits: slide~\pageref{search}.}
+\end{frame}

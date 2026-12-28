@@ -1,0 +1,17 @@
+\begin{frame}[t]{Score: how well an operator used its space so far (RQ6, designed)}
+% src: events stored now: kernel/kernel.py (conformance and lost-link transitions, decisions, exit codes in the event log), kernel/actors.py (parent = operator). Positions and single reports are kept as current values only, not logged. Sums per operator, features and score: no code
+\vspace{-2mm}\begin{figure}\centering\includegraphics[width=139mm]{figs/m-score-score}\caption{From events to a score. Solid: recorded in the event log; dashed: designed. Range and bands: FICO credit score \parencite{fico2026score}.}\end{figure} % src: range 300-850; bands 580, 670, 740, 800
+\rt{\textbf{Prior idea:} more flight tokens for reliable operators \parencite{carraminana2025fair}; % src: sec. 4.3: tokens "non-uniformly based on an operator's past behavior", "virtue-points system"; their test used the flight share instead (eq. 28)
+reputation points \parencite{fasmillan2024uspace}; % src: sec. 1.2: priorities "associated to criteria like penalties or reputation points"
+lenders set credit limits by past behaviour \parencite{thomas2000survey}. % src: sec. 1 (behavioural scoring: existing customers, credit limit), eq. 3 (weighted sum)
+Repeated misuse of airport slots can lower priority \parencite{wasg2025}. % src: 7.6.2 (continued misuse), 9.4.4.2c (one possible sanction at coordinated airports), 9.2.2 (misuse)
+\textbf{Here, not built:} score from OS events.}
+\end{frame}
+
+\begin{frame}[t]{Budget: how the score limits the space of an operator (RQ6, designed)}
+% src: multipliers: proposal of this study (owner: top 2-3 times, bottom 20-25 percent). "all cells free": kernel/kernel.py _decide_one (built); budget check: no code
+\vspace{-2mm}\begin{figure}\centering\includegraphics[width=138mm]{figs/m-score-budget}\caption{Dashed: designed here, a budget in cell-hours checked at admission. One cell-hour: one cell reserved for one hour. $U$: cell-hours reserved today.}\end{figure}
+\rt{\textbf{Designed, not built.} \textbf{Known:} limits per period in Linux \parencite{heo2015cgroup}; % src: cpu.max "$MAX in each $PERIOD"; pids.max: creation over the limit fails with an error
+daily tokens per operator \parencite{carraminana2025fair}. % src: sec. 3.2 (tokens assigned periodically, consumption by occupation), sec. 3.4 (daily), sec. 4.3 (non-uniform distribution)
+\textbf{Planned evaluation:} demand served and losses of separation per operator, against equal budgets and first come, first served \parencite{carraminana2025fair}.} % src: sec. 4.2 (uniform tokens), sec. 6 (first come, first served baseline)
+\end{frame}

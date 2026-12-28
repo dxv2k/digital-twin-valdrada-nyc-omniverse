@@ -23,50 +23,71 @@
 \end{tabular}
 \end{frame}
 
-\begin{frame}[t]{Appendix A: search for sources of the four elements}
+% families and works: part2/table.tex, one row per work; queries: concepts.md, section on searches
+\begin{frame}[t]{Appendix A: search method and the 23 reviewed works}
 \label{search}
-\vspace{1mm}\small\renewcommand{\arraystretch}{1.35}
-\begin{tabular}{@{}L{70mm}rL{56mm}@{}}\toprule
-\textbf{Element} & \textbf{Queries} & \textbf{Examples of search terms}\\\midrule
-One set of operations with defined errors & \N{n.qops} & airspace operating system; volume reservation system call\\
-Separate use of report time and observation time & \N{n.qtimes} & uncertainty region since last position; heartbeat and position timeout\\
-Take-off or landing inferred from observation & \N{n.qtakeoff} & alert inhibition near the ground\\
-Hold as one operation with count & \N{n.qhold} & hover replaces reservation; cascading holds\\\bottomrule
-\end{tabular}
-\par\vspace{3mm}
-General web search, with arXiv papers and patents among the results, in English and in part in Chinese, 27 and 28 December 2026. No systematic search in Scopus or IEEE Xplore. All queries: \file{concepts.md}. A source may exist that the search did not find.
+\vspace{-1mm}\begingroup\centering\footnotesize\renewcommand{\arraystretch}{1}\setlength{\tabcolsep}{1mm}
+\begin{tabular}{@{}L{38mm}L{105mm}@{}}\toprule
+\textbf{Family} & \textbf{Reviewed works (rows of the framework table)}\\\midrule
+4D volumes per flight (6) & \cite{astm2021f3548}; \cite{liu2024capacity}; \cite{kuo2024safety}; \cite{pradeep2026contingent}; \cite{bertram2021fastmdp}; \cite{fasmillan2024uspace}\\
+Cells, tiles, lanes (5) & \cite{dai2021airmatrix}; \cite{zahed2026resilient}; \cite{butler2020drone}; \cite{dresner2008multiagent}; \cite{sacharny2022lane}\\
+Movement planning (3) & \cite{silver2005cooperative}; \cite{ma2017delay}; \cite{chen2019robust}\\
+Computer systems (4) & \cite{ritchie1974unix}; \cite{gray1989leases}; \cite{mei2025aios}; \cite{stonebraker2007end}\\
+OS for airspace (2) & \cite{hsieh2020skytrakx}; \cite{chaudhary2026deconflict}\\
+Prices and scoring (3) & \cite{carraminana2025fair}; \cite{he2024pricing}; \cite{thomas2000survey}\\\midrule
+\textbf{Element of the design} & \textbf{Further queries (\N{n.queries}), with examples of search terms}\\\midrule
+Set of operations & \N{n.qops}: airspace operating system; volume reservation\\
+Report and observation times & \N{n.qtimes}: uncertainty region since last position; heartbeat and position timeout\\
+Take-off or landing observed & \N{n.qtakeoff}: alert inhibition near the ground\\
+Hold with count of withdrawals & \N{n.qhold}: hover replaces reservation\\\bottomrule
+\end{tabular}\par\endgroup
+\vspace{1.5mm}{\footnotesize\raggedright General web search in English, in part in Chinese, 27 and 28 December 2026; no systematic search in Scopus or IEEE Xplore. ASTM F3548 was read in its open interface and a preview copy. A source may exist that the search did not find.\par}
 \end{frame}
 
 \begin{frame}[t]{Appendix A: operations with inputs and errors}
 \label{operations}
-\vspace{1mm}\small\renewcommand{\arraystretch}{1.35}
-\begin{tabular}{@{}L{16mm}L{32mm}L{51mm}L{33mm}@{}}\toprule
-\textbf{Operation} & \textbf{Input} & \textbf{Result} & \textbf{Error}\\\midrule
-Check & cells and intervals & free, or the collision intervals & area closed (weather)\\
-Request & cells and intervals & reservation, granted as a whole & rejected; table full\\
-Release & reservation & cells free for other agents & unknown reservation\\
-Hold & none & cell of the agent and cell above; withdrawals & no observed position\\
-Query & reservation & state, start and end & unknown reservation\\
-Report & position and velocity & observation stored & invalid data\\\bottomrule
+\vspace{-1mm}\footnotesize\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}L{15mm}L{28mm}L{45mm}L{28mm}L{20mm}@{}}\toprule
+\textbf{Operation} & \textbf{Input} & \textbf{Result} & \textbf{Error} & \textbf{Linux analogue}\\\midrule
+Connect & operator session; own credentials$^\dagger$ & session for an agent of the operator & not connected; table full & fork\\
+Check & cells and intervals & free, or the intervals in conflict & cell taken; area closed & fcntl: test a lock\\
+Request & cells and intervals & reservation, granted as a whole & cell taken; area closed; table full & fcntl: lock a byte range\\
+Release & reservation & future cells freed; none if the agent is outside them & unknown reservation & fcntl: unlock\\
+Hold & none & present cell and cell above reserved; route dropped; other agents' reservations may be withdrawn & no observed position & none\\
+Report & position and velocity & position and time of last contact updated & invalid data & watchdog timer\\
+Query & reservation & state, start and end & unknown reservation & fstat\\\bottomrule
 \end{tabular}
+\par\vspace{1.5mm}$\dagger$ designed, not built. Further calls: Read (closed areas, own cells) and End (closes a session).
 \end{frame}
 
-\begin{frame}[t]{Appendix A: taxonomy with sources}
+% cells of the works: lit/*.tex, lit/rows/*.tex (sources there)
+\newenvironment{taxsrc}{\par\begingroup\vspace{-1.5mm}\centering\scriptsize\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{1.12}%
+\begin{tabular}{@{}L{34mm}L{18mm}L{22mm}L{22.5mm}L{20mm}L{17mm}@{}}\toprule
+\textbf{Approach} & \textbf{Primitives} & \textbf{State} & \textbf{Failure handling} & \textbf{Scheduling, admission} & \textbf{Operator}\\\midrule}{\bottomrule\end{tabular}\par\endgroup}
+
+\begin{frame}[t]{Appendix A: taxonomy with sources (1 of 2): space and movement}
 \label{taxsources}
-\vspace{-3.5mm}{\fontsize{6.6}{7.7}\selectfont\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{0.98}
-\begin{tabular}{@{}L{36mm}L{17.5mm}L{21mm}L{21.5mm}L{20mm}L{17.5mm}@{}}\toprule
-\textbf{Approach} & \textbf{Primitives} & \textbf{State} & \textbf{Failure handling} & \textbf{Scheduling, admission} & \textbf{Operator, prices}\\
-\midrule
-4D volumes per flight \parencite{astm2021f3548,liu2024capacity} & 4D volume & exchanged between suppliers & contingent flight; volume size open & first planned, first served & suppliers act for operators\\
-Airspace cells \parencite{dai2021airmatrix,zahed2026resilient} & exclusive cell & one central server & closed region, local replanning & order of arrival & --\\
+\begin{taxsrc}
+4D volumes per flight \parencite{astm2021f3548,liu2024capacity,kuo2024safety,pradeep2026contingent,bertram2021fastmdp,fasmillan2024uspace} & 4D volume & exchanged between suppliers & contingent flight; volume size open & priority or first come & suppliers act for operators\\
+Airspace cells \parencite{dai2021airmatrix,zahed2026resilient,butler2020drone} & exclusive cell & one central server; a controller per ground zone (one work) & closed region, local replanning (one work) & order of arrival & --\\
+Intersection tiles \parencite{dresner2008multiagent} & tile of a road intersection & intersection manager & after a crash, all requests rejected & order of arrival & --\\
 Lanes \parencite{sacharny2022lane} & slot in a lane & lane schedule & speed changes only & departure times & --\\
-Prices \parencite{carraminana2025fair,he2024pricing} & 4D volume, route & central token service & -- & priority classes, tokens & cost of airspace by place and time\\
-Paths of many agents \parencite{silver2005cooperative,ma2017delay} & position and time step & reservation table & random delays & one agent after another & --\\
+Paths of many agents \parencite{silver2005cooperative,ma2017delay} & position and time step & reserved paths or visiting order & random delays & one by one or joint search & --\\
 Reachable sets \parencite{chen2019robust} & space-time & plans of higher priority & disturbance, one intruder & fixed priority & --\\
-Computer OS \parencite{ritchie1974unix,gray1989leases} & file, process & tables of the system & reservation expires & processes take turns & --\\
-OS for airspace \parencite{hsieh2020skytrakx} & 4D volume & one airspace manager & violation reported only & each request on arrival & --\\\midrule
-\textbf{This study} & exclusive cell per time step & one state, from reports and towers & off-nominal volume, hold & once per time step, whole request & price of a cell, for operator AIs\\\bottomrule
-\end{tabular}\par}
+\end{taxsrc}
+{\scriptsize\vspace{0.6mm}--: not reported.\par}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: taxonomy with sources (2 of 2): shared resources}
+\begin{taxsrc}
+Computer OS \parencite{ritchie1974unix,gray1989leases,mei2025aios} & file, process; language model, memory, tool & tables of the system & reservation expires & by priority; first come or in turns & --\\ % src: mei2025aios sec. 3.1, 3.3
+Main-memory database \parencite{stonebraker2007end} & data record & main memory, in partitions & recovery from replicas & one transaction at a time & --\\ % src: stonebraker2007end sec. 3, 4.1
+OS for airspace \parencite{hsieh2020skytrakx,chaudhary2026deconflict} & 4D volume or region & one airspace manager; design only (one work) & violation reported only & each request on arrival & --\\
+Prices \parencite{carraminana2025fair,he2024pricing} & 4D volume, route & flight records & -- & priority classes, tokens & cost of airspace by place and time\\
+Behavioural scoring \parencite{thomas2000survey} & credit limit & past behaviour of a borrower & -- & decision to lend & score of a borrower\\\midrule % src: thomas2000survey sec. 1
+\textbf{This study} & exclusive cell per time step & one state, from reports and towers & off-nominal volume, hold & once per time step, whole request & score and budget (designed)\\
+\end{taxsrc}
+{\scriptsize\vspace{0.6mm}--: not reported.\par}
 \end{frame}
 
 \begin{frame}[t]{Appendix A: components with sources}
@@ -74,17 +95,15 @@ OS for airspace \parencite{hsieh2020skytrakx} & 4D volume & one airspace manager
 \vspace{-1.5mm}\begingroup\centering\scriptsize\setlength{\tabcolsep}{1.1mm}\renewcommand{\arraystretch}{1.04}
 \begin{tabular}{@{}L{24mm}L{46mm}L{35mm}L{20mm}L{11.5mm}@{}}\toprule
 \textbf{Component} & \textbf{Mechanism} & \textbf{Source} & \textbf{Evaluated by} & \textbf{Status}\\\midrule
-\multicolumn{5}{@{}l}{\textit{Client: agent. Agents request, release, hold and report.}}\\
-Primitives (RQ1) & cells reserved for one agent; margins \N{p.rbuf}\,m and \N{p.tbuf} time steps & \cite{dai2021airmatrix}; \cite{dresner2008multiagent} & losses of separation & built\\
-Operations (RQ1) & check, request, release, hold, query, report & parts: \cite{ritchie1974unix}; set: none found & not separately & built\\
-State (RQ2) & one state from reports and tower observations & \cite{silver2005cooperative}; \cite{astm2021f3548} & holds outside cells & built\\
-Propagation (RQ2) & notification with the answer to the next operation & \cite{ritchie1974unix}, changed & closed area in gusts & built\\
-Failure handling (RQ3) & contingent agent; volume grows with the time since the last observation; hold; release after vacancy & \cite{astm2021f3548}; \cite{mitchell2005reachable}; \cite{zahed2026resilient} & withdrawals, collisions & built\\
-Scheduling (RQ4) & once per time step, fewest recent decisions first & \cite{corbato1962ctss} & computing time & built\\
-Admission (RQ5) & whole request or nothing; later departure & \cite{havender1968avoiding}; \cite{odoni1987flow} & demand served & built\\\midrule
-\multicolumn{5}{@{}l}{\textit{Client: operator. It plans the trips of many agents.}}\\
-Fixed-rule operator (RQ6) & connects, starts agents, assigns parcels & -- & delivery run & built\\
-Operator AI, prices (RQ6) & price of a path from collision risk and congestion; weights open & \cite{carraminana2025fair}; \cite{pang2020risk} & not evaluated & designed\\\bottomrule
+Primitives (RQ1) & cells reserved for one agent; margins \N{p.rbuf}\,m and \N{p.tbuf} time steps, set here & exclusive cells over time: \cite{dai2021airmatrix}; \cite{dresner2008multiagent} & losses of separation & built\\
+Operations (RQ1) & connect, check, request, release, hold, report, query & parts: \cite{ritchie1974unix}; set: none found & not separately & built\\
+State (RQ2) & tables in main memory from reports and observations; one writer & \cite{stonebraker2007end}; \cite{schneider1990statemachine} & holds outside cells & built\\
+Propagation (RQ2) & notification with the reply to the next call & \cite{manpages2026signal} & closed area in gusts & built\\
+Failure handling (RQ3) & volume grows with the time since the last observation; hold; release after vacancy (thresholds set here) & \cite{astm2021f3548}; \cite{mitchell2005reachable}; release: \cite{zahed2026resilient} & withdrawals, collisions & built\\
+Scheduling (RQ4) & once per time step: emergencies, then fewest recent decisions & \cite{zahed2026resilient}; \cite{corbato1962ctss} & computing time & built\\
+Admission (RQ5) & whole route or nothing; later departure & \cite{havender1968avoiding}; \cite{odoni1987flow} & demand served & built\\\midrule
+Operator (RQ6) & fixed rule: connects, starts agents, assigns parcels & -- & delivery run & built\\
+Score, budget (RQ6) & score 300 to 850 from the record of an operator sets its cell-hours per day & \cite{carraminana2025fair}; \cite{thomas2000survey} & not evaluated & designed\\\bottomrule
 \end{tabular}\par\endgroup
 {\scriptsize\vspace{0.6mm}None found: our search found no source.\par}
 \end{frame}
@@ -92,10 +111,10 @@ Operator AI, prices (RQ6) & price of a path from collision risk and congestion; 
 \begin{frame}[t]{Appendix A: nearest works by component}
 \vspace{-1mm}\renewcommand{\compfont}{\footnotesize\renewcommand{\arraystretch}{1.08}}
 \begin{comptable}{Source}
-\cite{astm2021f3548} & 4D volume & suppliers, discovery service & contingent state, notification & before departure & not reported\\
+\cite{astm2021f3548} & 4D volume & suppliers, discovery service & contingent state, notification & regulator-set priority & overlap check before departure\\
 \cite{dai2021airmatrix} & airspace cell & server compares tracks with plans & not treated in planning & arrival; \N{lit.dai} flights in \N{lit.daisec}\,s & flight delay\\
 \cite{dresner2008multiagent} & cell of a road intersection & intersection manager & after a crash, all requests rejected & order of arrival & vehicle delay\\
-\cite{butler2020drone} & airspace cell & one central service & withdrawal, others rerouted & not reported & not reported\\
+\cite{butler2020drone} & airspace cell, against congestion & one service, a controller per ground zone & withdrawal, others rerouted; collision avoidance assumed & not reported & not reported\\
 \cite{zahed2026resilient} & cell of a fixed route & one central controller & region closed; release after vacancy & arrival, emergency first & \N{lit.zahedacc}\,\% accepted\\
 \cite{hsieh2020skytrakx} & 4D volume & one airspace manager & violation reported & up to \N{lit.hsieh} UAVs & rejected, then repeated\\
 \end{comptable}
@@ -183,20 +202,6 @@ Event log & \cite{mohan1992aries} (contrast) & record only, no recovery & source
 Avoidance on board & \cite{kuchar2000review}; \cite{kuchar2007tcas} & none & collisions between UAVs: \N{C.s1k.coll} (C), \N{B.s1k.coll} (B) at M\\
 OS uses observations only & \cite{astm2021f3548}; \cite{eu2021uspace} & none & --\\
 \end{elements}
-\end{frame}
-
-\begin{frame}[t]{Appendix A: relation of the operations to UNIX system calls}
-\vspace{2mm}\footnotesize\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{@{}L{34mm}L{34mm}L{66mm}@{}}\toprule
-\textbf{Operation} & \textbf{UNIX call} & \textbf{Difference}\\\midrule
-Request & \code{open} & decided at the next time step, not at once\\
-Check & \code{access} & returns the collision intervals\\
-Release & \code{close} & cells near a contingent agent are not released at once\\
-Hold & \code{pause} & changes the reservation\\
-Query & \code{stat} & --\\
-Report & \code{write} & --\\\bottomrule
-\end{tabular}\par\vspace{4mm}
-The design of the operations follows \textcite{ritchie1974unix}. The comparison states the design source; it is not evidence for the method. The part of the OS that decides corresponds to the kernel, and the source code uses that name. The boundary is a function call in one process, without hardware protection.
 \end{frame}
 
 \begin{frame}[t]{Appendix A: glossary terms and names in the source code}

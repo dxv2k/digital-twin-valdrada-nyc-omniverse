@@ -1,0 +1,13 @@
+% lit gray1989leases: leases, time-bounded grants for consistent file caches. Facts: see comments % src: on each line.
+\begin{frame}[t]{Leases: grants that expire after a term (Gray and Cheriton 1989)}
+\litpath{Manage a shared resource \,/\, computer OS}
+\begin{columns}[T]
+\begin{column}{0.585\textwidth}\centering\includegraphics[width=\linewidth,height=52mm,keepaspectratio]{figs/lit-gray1989leases}\end{column}
+\begin{column}{0.385\textwidth}
+\rt{\lead{Problem} Consistent file caches despite failures. % src: abstract; Sec. 1
+\par\lead{Method} Time-limited lease; write needs approval or expiry. % src: Sec. 2
+\par\lead{Evaluation} Model and V trace; 10\,s term: server load within 5\% of infinite term. % src: Sec. 3.1-3.2; Sec. 7
+\par\lead{Gap} Grants on data, not space; clock failure.} % src: Sec. 2 (lease over a datum); Sec. 5
+\end{column}
+\end{columns}
+\end{frame}

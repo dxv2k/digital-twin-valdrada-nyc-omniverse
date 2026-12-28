@@ -1,0 +1,35 @@
+% src Linux: Love 2010, ch. 5 (OS calls are the only entry; other interfaces such as /proc are read through them);
+%   signal(7), "Execution of signal handlers" (pending signals are handled on every return to the application: from an OS call or when it is scheduled);
+%   statfs(2) (df); proc(5), proc_stat(5), sysfs(5) (top); nvtop README, "NVIDIA" (NVML)
+% src this OS: spatialos/lib/libspace.py; spatialos/kernel/calls.py; spatialos/kernel/signals.py; kernel.py (call entry returns result and pending notifications; an agent that makes no call gets none)
+\begin{frame}[t]{Three ways an application uses an OS: Linux and this OS (RQ1)}
+\vspace{-4mm}\begin{figure}\centering\includegraphics[width=146mm]{figs/m-ops-threeways}\caption{Dashed: designed. Linux: \textcite{love2010linux}; \textcite{manpages2026statfs}; \textcite{manpages2026proc}; \textcite{nvtop2026readme}.}\end{figure}
+\rt{\lead{Reading} Tools hold no data; they read the OS state through OS calls. \lead{Notification} Linux delivers signals on return to the application, also after scheduling \parencite{manpages2026signal}; here, only the reply to a call carries them.}
+\end{frame}
+
+% src AIOS: Mei et al., arXiv:2403.16971v5: Sec. 2 (three layers; SDK prevents direct resource manipulation), Sec. 3.1 and Fig. 3 (calls, central dispatch; access calls are not dispatched by the scheduler),
+%   Sec. 3.3 (queues, FIFO, RR), Sec. 3.8 (privilege groups, user intervention), Sec. 3.9 (SDK), App. A.1 Table 2 (list of calls)
+% src this OS: spatialos/kernel/scheduler.py (CounterScheduler); kernel.py (_decide, _descriptor); score and budget: no code
+\begin{frame}[t]{AIOS, an operating system for LLM agents, compared with this OS}
+\vspace{-4mm}\begin{figure}\centering\includegraphics[width=146mm]{figs/m-ops-aios}\caption{Layers of AIOS \parencite{mei2025aios} and of this OS. Dashed: designed.}\end{figure}
+\rt{\lead{Shared} Agents reach a resource only through calls to an OS that schedules or checks them. \lead{Different} A grant here reserves a place for one agent during a time interval, and towers observe where agents really are.}
+\end{frame}
+
+% main operations: the 7 rows; all calls: spatialos/kernel/calls.py NR_CALLS. Connect: kernel.py _sys_connect ignores the credentials; only the first
+%   connection checks one start credential shared by all operators (_connect_unconnected). Read, End: _sys_read, _sys_end. Observations: push_detections
+% src errors and effects: spatialos/kernel/kernel.py (_connect, _sys_check, _sys_claim and _decide_one, _sys_release, _sys_hold, _sys_report, _sys_query)
+% src Linux: fork(2); fcntl_locking(2), F_GETLK, F_SETLK, F_UNLCK; fstat(2); Linux watchdog driver API ("notify ... still alive, at regular intervals")
+\begin{frame}[t]{Main operations: effect, error, reason and Linux analogue (RQ1)}
+\begingroup\centering\scriptsize\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{1.22}
+\begin{tabular}{@{}L{12.5mm}L{21.5mm}L{31mm}L{23mm}L{30mm}L{15.5mm}@{}}\toprule
+\textbf{Operation} & \textbf{Input} & \textbf{Effect on the state} & \textbf{Error} & \textbf{Reason} & \textbf{Linux}\\\midrule
+Connect & operator session; own credentials$^\dagger$ & a connected operator opens a session for its agent & not connected; table full & each reservation belongs to a known agent & fork\\
+Check & cells, intervals & none; returns the intervals in conflict & cell taken; area closed & find a free departure time & fcntl: test a lock\\
+Request & cells, intervals & adds a reservation, whole or not at all & cell taken; area closed; table full & no agent waits with part of its route \parencite{havender1968avoiding} & fcntl: lock a byte range\\
+Release & reservation & frees its future cells; none if the agent is outside them & unknown reservation & others can use the cells before the end & fcntl: unlock\\
+Hold & none & reserves the present cell and the cell above; drops the route & no observed position & an agent that stops still occupies space & none\\
+Report & position, velocity & updates position and time of last contact & invalid data & without contact, the link counts as lost \parencite{gray1989leases} & watchdog timer\\
+Query & reservation & none; returns state, start and end & unknown reservation & an agent sees what the OS has stored & fstat\\\bottomrule
+\end{tabular}\par\endgroup
+\rt{Seven of \N{k.calls} calls, built; $\dagger$: designed. Further calls: Read (closed areas, own cells), End (closes a session). Observations enter separately today. Linux: \textcite{manpages2026fcntl}; \textcite{linux2026watchdog}. Details: slide \pageref{operations}.}
+\end{frame}

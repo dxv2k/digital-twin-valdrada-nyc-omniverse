@@ -1,0 +1,25 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\node[lab,anchor=west] at (0,44) {\textbf{1. Plan} (AME, two levels)}; % src: Approximate Minimization in Expectation
+\node[box,font=\scriptsize] (in) at (9,35) {graph, starts,\\ goals, delay\\ probability $p_i$}; % src: Problem Definition: Planning
+\node[box,font=\scriptsize,minimum width=33mm] (hi) at (43,38.5) {high level: conflict in plan?\\ add a constraint};
+\node[box,font=\scriptsize,minimum width=33mm] (lo) at (43,28) {low level: one agent's path,\\ expected move time $\tfrac{1}{1-p_i}$}; % src: Algorithm 1; Low-Level Search
+\node[box,font=\scriptsize] (pl) at (75,35) {valid plan:\\ no conflict};
+\draw[flow] (in.east) -- (in.east -| hi.west);
+\draw[flow] (hi.east) -- (hi.east -| pl.west);
+\draw[flow] ([xshift=-6mm]hi.south) -- ([xshift=-6mm]lo.north);
+\draw[flow] ([xshift=6mm]lo.north) -- ([xshift=6mm]hi.south);
+\draw[cSoft] (0,21.3) -- (83,21.3);
+\node[lab,anchor=west] at (0,18.5) {\textbf{2. Execute} (minimal communication policy)}; % src: Minimal Communication Policies
+\node[lab,anchor=west,text=cA] at (0,11) {agent 1};
+\node[lab,anchor=west,text=cB] at (0,3) {agent 2};
+\foreach \x/\n in {20/u,36/v,52/w} \node[circle,draw=cA,fill=white,inner sep=0pt,minimum size=5mm,font=\scriptsize] (a\n) at (\x,11) {$\n$};
+\foreach \x/\n/\s in {20/s0/s,36/s/s,52/r/r,68/v/v} \node[circle,draw=cB,fill=white,inner sep=0pt,minimum size=5mm,font=\scriptsize] (b\n) at (\x,3) {$\s$};
+\node[lab,anchor=west,text=cReuse] at (0,15.6) {time index}; % src: Definition 1
+\foreach \x/\i in {20/0,36/1,52/2,68/3} \node[lab,text=cReuse] at (\x,15.6) {\i};
+\draw[flow,cA] (au) -- (av); \draw[flow,cA] (av) -- (aw);
+\draw[flow,cB] (bs0) -- (bs); \draw[flow,cB] (bs) -- (br); \draw[flow,cB] (br) -- (bv);
+\draw[flow,dashed] (aw) -- (bv);
+\node[lab,anchor=west,align=left] at (62.5,11.5) {message: 1 has left\\ $v$, 2 may enter}; % src: Minimal Communication Policies (partial order, Property 2)
+\node[lab,text=cWarn!80!black] at (28,15.5) {delay};
+\node[lab,anchor=west,text=cWarn!80!black] at (0,-1.3) {a delayed agent 1 makes agent 2 stop before $v$; no replanning}; % src: Robust Plan-Execution Policies
+\end{tikzpicture}\end{document}

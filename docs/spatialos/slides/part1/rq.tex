@@ -1,0 +1,14 @@
+\begin{frame}[t]{Research questions: components of the operating system}
+\par\footnotesize\renewcommand{\arraystretch}{1.27}
+\begin{tabular}{@{}L{8mm}L{26mm}L{64mm}L{37mm}@{}}\toprule
+& \textbf{Component} & \textbf{Design question} & \textbf{Evaluated by}\\\midrule
+RQ1 & Primitives, operations & What unit does the OS allocate, and which operations does it offer? & losses of separation (primitives only)\\
+RQ2 & State & How does the OS keep a single source of truth, and propagate changes to the agents? & closed area with notification\\
+RQ3 & Failure handling & What does the OS do with an agent that it cannot hear, or an unknown object? & withdrawals, collisions\\
+RQ4 & Scheduling & In which order, and how fast, are requests decided? & computing time\\
+RQ5 & Admission & How much of the demand can exclusive reservation admit? & share of the demand served\\\midrule
+RQ6 & Score and budget & How does the OS score operators and turn the score into a budget of space? & designed, not built\\\bottomrule
+\end{tabular}
+\rt{\textbf{Assumptions:} speed at most $v_{\max}=\N{p.vmax}$\,m/s; agents follow notifications while the link works; the OS does not fail. \textbf{Out of scope:} optimal routes, hostile agents.}
+\end{frame}
+

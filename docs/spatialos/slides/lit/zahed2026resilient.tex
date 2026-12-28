@@ -1,0 +1,26 @@
+% lit zahed2026resilient: fixed skyroads, central reservation of cells, local response to failures. Facts: see comments % src: on each line.
+\begin{frame}[t]{Reservation of cells on fixed skyroads (Zahed and Rastgoftar 2026)}
+\litpath{Reserve space \,/\, airspace cells}
+\begin{columns}[T]
+\begin{column}{0.585\textwidth}\centering\includegraphics[width=\linewidth,height=52mm,keepaspectratio]{figs/lit-zahed2026resilient}\end{column}
+\begin{column}{0.385\textwidth}
+\rt{\lead{Problem} Continuous arrivals in urban airspace.\par % src: abstract
+\lead{Method} One coordinator reserves whole routes.\par % src: sec. II-B1, II-B6, alg. 1
+\lead{Evaluation} Simulation, no baseline; acceptance 96.6\,\% (synthetic, 100 requests), 85\,\% and 60\,\% (city maps, 20).\par % src: sec. III-B3, table V (ten runs); sec. III-A, table III (Brooklyn, Chicago)
+\lead{Gap} Computing time; lost links.} % src: table V (expanded states only), sec. IV (link failures future work)
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}[t]{Local response to a failed UAV (Zahed and Rastgoftar 2026)}
+\litpath{Reserve space \,/\, airspace cells}
+\begin{columns}[T]
+\begin{column}{0.585\textwidth}\centering\includegraphics[width=\linewidth,height=52mm,keepaspectratio]{figs/lit-zahed2026resilient2}\end{column}
+\begin{column}{0.385\textwidth}
+\rt{\lead{Problem} A UAV fails in flight.\par % src: sec. II-B3
+\lead{Method} Close the descent region; replan affected routes.\par % src: sec. II-B3, eq. 33
+\lead{Evaluation} Simulated failure, no baseline: skyroads change on layers 1--4; 5--8 unchanged.\par % src: sec. III-B1, figs. 20, 22; eight layers
+\lead{Gap} How vacancy is observed.} % src: sec. II-B2, II-B4 (reliable occupancy confirmation is assumed)
+\end{column}
+\end{columns}
+\end{frame}

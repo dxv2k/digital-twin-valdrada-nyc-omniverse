@@ -1,11 +1,25 @@
 \documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
-\tikzset{s/.style={box,text width=23.5mm,inner sep=1.5pt,minimum height=10mm,font=\scriptsize},st/.style={s,draw=cA,fill=cA!14},fa/.style={s,draw=cWarn,fill=cWarn!16},sc/.style={s,draw=cB,fill=cB!16}}
-\foreach \i/\x/\y/\k/\s in {1/0/0/s/advance time,2/28.8/0/st/read reports and\\observations,3/57.6/0/fa/detect\\lost links,4/86.4/0/fa/compare agents\\with reservations,5/115.2/0/fa/{update holds and\\off-nominal volumes},
-  6/0/-17/fa/{expiry and\\vacancy},7/28.8/-17/s/timers,8/57.6/-17/s/optional modules,9/86.4/-17/sc/decide\\requests,10/115.2/-17/s/write event log}
-  \node[\k] (n\i) at (\x,\y) {\textbf{\i}\\\s};
-\foreach \a/\b in {1/2,2/3,3/4,4/5,6/7,7/8,8/9,9/10} \draw[flow] (n\a) -- (n\b);
-\draw[flow] (n5.south) -- (115.2,-8.5) -- (0,-8.5) -- (n6.north);
-\node[lab] at (86.4,-26) {at most 2,000 requests or 0.5 s};
-\foreach \x/\c/\t in {-11/cA/state,8/cWarn/failure handling,41/cB/{}}{\draw[\c,fill=\c!16] (\x,-28) rectangle (\x+4,-25);\node[lab,anchor=west] at (\x+4.5,-26.5) {\t};}
-\node[lab,anchor=west] at (45.5,-26.5) {scheduling, admission};
+\tikzset{s/.style={box,inner sep=1.2pt,minimum height=8mm,font=\scriptsize},st/.style={s,draw=cA,fill=cA!14},fa/.style={s,draw=cWarn,fill=cWarn!16},sc/.style={s,draw=cB,fill=cB!16},
+  dec/.style={sc,diamond,aspect=2.1,rounded corners=0pt,inner sep=0.2pt,minimum height=0mm}}
+% row 1: one time step, in the order of tick() in kernel.py: its steps 1-2, 3-5, 6, 7-9
+\node[st,text width=26mm] (a) at (14,0) {\textbf{1} read reports\\and observations};
+\node[fa,text width=30mm] (b) at (50,0) {\textbf{2} lost links, conformance,\\off-nominal volumes};
+\node[fa,text width=30mm] (c) at (88,0) {\textbf{3} release after expiry\\or vacancy, close areas};
+\node[sc,text width=26mm,line width=1pt] (d) at (124,0) {\textbf{4} decide requests\\(limited time)};
+\foreach \a/\b in {a/b,b/c,c/d} \draw[flow] (\a) -- (\b);
+% row 2: step 4
+\draw[cB,dashed,line width=0.5pt] (d.south west) -- (0,-6.8) (d.south east) -- (138,-6.8);
+\draw[cB,fill=cB!4,line width=0.5pt,rounded corners=2pt] (0,-25.5) rectangle (138,-6.8);
+\node[lab,anchor=west] at (1,-10.6) {first: emergencies};
+\foreach \x in {0,1} \fill[cBad!55] (42+4.6*\x,-12.4) rectangle ++(3.8,3.6);
+\node[lab,anchor=west] at (1,-16.4) {then: fewest recent decisions};
+\foreach \x/\n in {0/0,1/1,2/1,3/3,4/6} {\draw[cA,fill=cA!25] (42+4.6*\x,-18.2) rectangle ++(3.8,3.6); \node[font=\scriptsize] at (43.9+4.6*\x,-16.4) {\n};}
+\node[lab,anchor=west] at (1,-22.4) {limit reached: the rest waits for the next time step};
+\node[dec] (f) at (83,-15.5) {all cells\\free?};
+\draw[flow] (52,-10.6) -| (69,-15.5) -- (f.west);
+\draw (65.5,-16.4) -- (69,-16.4) -- (69,-15.5);
+\node[sc,text width=34mm,minimum height=7mm] (y) at (119,-11.4) {reserve the whole route};
+\node[s,draw=cBad,fill=cBad!10,text width=34mm,minimum height=7mm] (n) at (119,-20.6) {reject the whole request;\\the agent may ask again};
+\draw[flow] (f.north) |- (y.west); \node[lab,anchor=south,inner sep=0.8pt] at (95,-11.4) {yes};
+\draw[flow] (f.south) |- (n.west); \node[lab,anchor=south,inner sep=0.8pt] at (95,-20.6) {no};
 \end{tikzpicture}\end{document}

@@ -1,0 +1,21 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% src: Liu et al. 2024, sec. 2.3 and Fig. 1
+\node[box,draw=cA,fill=cA!10,minimum width=25mm] (r) at (12.5,43) {Flight plan: path,\\requested launch\\window (RLW)};
+\node[box,minimum width=29mm] (s) at (46.5,43) {First come, first\\served: search a\\conflict-free take-off};
+% src: sec. 3.3 (30 m horizontal and vertical separation)
+\node[box,minimum width=20mm] (ap) at (80,43) {Approved\\plans};
+\draw[flow] (r) -- (s);
+\draw[flow] (ap) -- node[lab,above] {30 m} (s);
+\node[box,draw=cB,fill=cB!10,minimum width=30mm] (ok) at (30,24) {Window found:\\approve authorized\\launch window (ALW)};
+\node[box,draw=cBad,fill=cBad!10,minimum width=22mm] (no) at (73,24) {None in RLW:\\reject};
+\draw[flow] (s.south) -- ++(0,-4) -| (ok.north);
+\draw[flow] (s.south) -- ++(0,-4) -| (no.north);
+% src: sec. 2.3: ALW may be adjusted until the confirmation due time, then issued
+\draw[fill=cSoft!60] (13,4) rectangle (73,9);
+\draw[draw=cB,fill=cB!35] (31,4) rectangle (43,9);
+\node[lab] at (37,6.5) {ALW};
+\node[lab,anchor=east] at (12,6.5) {RLW};
+\draw[flow] (43,6.5) -- (52,6.5);
+\node[lab,anchor=north] at (45,3.5) {may be moved for later plans until the confirmation time};
+\draw[flow] (ok.south) -- (30,13) -- (37,13) -- (37,9);
+\end{tikzpicture}\end{document}

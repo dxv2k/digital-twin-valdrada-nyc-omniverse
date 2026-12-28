@@ -1,0 +1,23 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% space-time reservation table: columns = cells on agent B's route, rows = time steps
+\node[lab,anchor=south] at (22,35.5) {\textbf{reservation table}: cell $\times$ time step}; % src: p.118, Cooperative A*
+\foreach \i in {0,...,5} \draw[cSoft] (\i*7+2,0) -- (\i*7+2,35);
+\foreach \j in {0,...,7} \draw[cSoft] (2,\j*5) -- (37,\j*5);
+\draw[axis] (-1,0) -- (-1,35) node[midway,left,lab] {time};
+\draw[axis] (2,-2) -- (37,-2) node[midway,below,lab] {cells};
+% A crosses B's route in the third cell
+\fill[cA] (16.4,10.4) rectangle (22.6,14.6); \node[lab,white] at (19.5,12.5) {A};
+% B: wait, then pass
+\foreach \x/\y in {2/0,9/5,9/10,16/15} {\fill[cB] (\x+0.4,\y+0.4) rectangle (\x+6.6,\y+4.6); \node[lab,white] at (\x+3.5,\y+2.5) {B};}
+\draw[flow,cBad,dashed,line width=0.9pt] (12.5,9.6) -- (16.8,12.3);
+% beyond the window nothing is reserved: planned by abstract distance only
+\foreach \x/\y in {23/20,30/25} {\draw[cB,dashed,fill=cB!12] (\x+0.4,\y+0.4) rectangle (\x+6.6,\y+4.6); \node[lab,text=cB] at (\x+3.5,\y+2.5) {B};} % src: p.119
+% window
+\draw[dashed,cInk] (0.5,20) -- (41,20);
+\draw[decorate,decoration={brace,amplitude=1.5mm,mirror}] (41,0.3) -- (41,19.7);
+\draw[decorate,decoration={brace,amplitude=1.5mm,mirror}] (41,20.3) -- (41,35);
+\node[lab,anchor=west,align=left] at (43.5,10) {\textbf{window of $w$ steps (WHCA*)}\\[0.5mm] 1. A searches space-time,\\ \phantom{1. }marks its route\\ 2. B avoids marked cells:\\ \phantom{2. }\textcolor{cBad}{rejected move}, waits}; % src: pp.118-120
+\node[lab,anchor=west,align=left] at (43.5,28.5) {beyond: distance on the\\ map, other agents ignored}; % src: p.119, Windowed HCA*
+\node[box,anchor=west,font=\scriptsize] (s) at (43.5,40) {shift window, search again\\ (e.g.\ half-way)}; % src: p.119
+\draw[flow] (s.south) -- (s.south |- 0,33);
+\end{tikzpicture}\end{document}

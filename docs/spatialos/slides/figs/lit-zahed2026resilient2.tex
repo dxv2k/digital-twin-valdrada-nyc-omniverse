@@ -1,0 +1,19 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=0.95mm]
+% Zahed and Rastgoftar 2026 (arXiv:2612.09793v1): response to a failed UAV.
+\node[lab,anchor=west] at (0,48.5) {side view, layers 1--4}; % src: fig. 10, fig. 20
+\foreach \y/\l in {9/1,18/2,27/3,36/4} {\draw[cSoft,line width=1pt] (5,\y) -- (34,\y); \node[lab] at (2,\y) {\l};}
+\draw[cSoft!60!black] (5,3) -- (34,3);
+\fill[cWarn!30] (17.5,36) -- (22.5,36) -- (32,3) -- (8,3) -- cycle;
+\draw[cWarn] (17.5,36) -- (22.5,36) -- (32,3) -- (8,3) -- cycle;
+\fill[cBad] (20,36) circle (1.2);
+\node[lab] at (20,41.5) {failed UAV, radius 3 m}; % src: sec. II-B3
+\node[lab] at (20,0) {radius 15 m at ground}; % src: sec. II-B3
+\draw[flow,draw=cWarn] (20,33) -- (20,13);
+\node[lab,fill=white] at (20,22.5) {closed layer\\by layer}; % src: sec. II-B3, eq. 33
+\node[box,draw=cWarn,font=\scriptsize,minimum width=42mm] (a) at (62,44) {close a cone-shaped region\\below the UAV}; % src: sec. II-B3
+\node[box,font=\scriptsize,minimum width=42mm] (b) at (62,31.5) {recompute skyroads on\\affected layers only}; % src: sec. II-B3
+\node[box,font=\scriptsize,minimum width=42mm] (c) at (62,19) {withdraw future reservations of\\affected UAS; occupied cells\\stay reserved}; % src: alg. 1 lines 8-10, sec. II-B3
+\node[box,draw=cA,font=\scriptsize,minimum width=42mm] (d) at (62,6.5) {replan only affected routes}; % src: sec. II-B3, alg. 1
+\draw[flow] (a) -- (b); \draw[flow] (b) -- (c); \draw[flow] (c) -- (d);
+\node[lab] at (62,0) {passed, vacated cells: released later}; % src: sec. II-B2, eq. 29-30
+\end{tikzpicture}\end{document}

@@ -1,0 +1,20 @@
+% One row per part of figs/overview; each row repeats what method/*.tex shows, with the same built / designed split.
+\begin{frame}[t]{Summary of the method: three clients and eight parts of the OS}
+\label{summary}
+\vspace{-2.5mm}\begingroup\centering\scriptsize\setlength{\tabcolsep}{1mm}\renewcommand{\arraystretch}{1.06}
+\begin{tabular}{@{}L{29mm}L{48mm}L{35mm}L{28mm}@{}}\toprule
+\textbf{Component} & \textbf{Mechanism} & \textbf{Builds on} & \textbf{Status}\\\midrule
+Agent client & session kept alive by calls, in one process & \cite{gray1989leases} & built; network designed\\ % src: approach.tex, Connection
+Operator client & fixed rule; opens sessions, assigns trips & \cite{ritchie1974unix} & built; AI designed\\ % src: approach.tex; kernel.py _connect(parent), _sys_collect
+Observation client & object positions each step, separate input & \cite{khawaja2022survey} & built; session designed\\\midrule % src: approach.tex, Visibility; kernel.py push_detections
+Call interface (RQ1) & seven main operations on cells reserved over time & \cite{ritchie1974unix}; \cite{dresner2008multiagent} & built\\ % src: operations.tex, primitives.tex
+Read-only views (RQ1) & own reservations, taken cells, closed areas; load per area, fleet & \cite{manpages2026proc} & first three built; load, fleet designed\\ % src: operations.tex, Three ways
+Notifications (RQ2) & arrive only with the reply to a call & \cite{manpages2026signal} & built\\ % src: approach.tex, state.tex
+State store (RQ2) & tables in main memory; one writer & \cite{stonebraker2007end}; \cite{schneider1990statemachine} & built; snapshot, log, partition designed\\ % src: state.tex
+Failure monitor (RQ3) & closes the space around a fault; releases it after observed vacancy & \cite{astm2021f3548}; \cite{mitchell2005reachable} & built\\ % src: failure.tex
+Scheduler (RQ4) & each step: emergencies, then agents with fewest recent decisions & \cite{zahed2026resilient}; \cite{corbato1962ctss} & built\\ % src: scheduling.tex
+Admission (RQ5) & whole route or nothing & \cite{havender1968avoiding} & built\\ % src: scheduling.tex
+Score and budget (RQ6) & record of an operator sets its score; score sets its cell-hours per day & \cite{carraminana2025fair}; \cite{thomas2000survey} & designed\\\bottomrule % src: operator.tex
+\end{tabular}\par\endgroup
+\vspace{0.6mm}{\scriptsize Further sources: slide \pageref{sumsources}.\par}
+\end{frame}

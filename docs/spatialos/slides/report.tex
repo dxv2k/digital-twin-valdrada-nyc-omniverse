@@ -91,19 +91,19 @@ Figure~\ref{fig:landscape} orders the approaches. Table~\ref{tab:tax} states wha
 \centering\scriptsize\renewcommand{\arraystretch}{1.08}\begin{tabular}{@{}L{36mm}L{17.5mm}L{21mm}L{21.5mm}L{20mm}L{17.5mm}@{}}\toprule
 \textbf{Approach} & \textbf{Primitives} & \textbf{State} & \textbf{Failure handling} & \textbf{Scheduling, admission} & \textbf{Operator, prices}\\
 \midrule
-4D volumes per flight \parencite{astm2021f3548,liu2024capacity} & 4D volume & exchanged between suppliers & contingent flight; volume size open & first planned, first served & suppliers act for operators\\
-Airspace cells \parencite{dai2021airmatrix,zahed2026resilient} & exclusive cell & one central server & closed region, local replanning & order of arrival & --\\
+4D volumes per flight \parencite{astm2021f3548,liu2024capacity} & 4D volume & exchanged between suppliers & contingent flight; volume size open & priority or first come & suppliers act for operators\\
+Airspace cells \parencite{dai2021airmatrix,zahed2026resilient} & exclusive cell & one central server & closed region, local replanning (one work) & order of arrival & --\\
 Lanes \parencite{sacharny2022lane} & slot in a lane & lane schedule & speed changes only & departure times & --\\
-Prices \parencite{carraminana2025fair,he2024pricing} & 4D volume, route & central token service & -- & priority classes, tokens & cost of airspace by place and time\\
-Paths of many agents \parencite{silver2005cooperative,ma2017delay} & position and time step & reservation table & random delays & one agent after another & --\\
+Prices \parencite{carraminana2025fair,he2024pricing} & 4D volume, route & flight records & -- & priority classes, tokens & cost of airspace by place and time\\
+Paths of many agents \parencite{silver2005cooperative,ma2017delay} & position and time step & reserved paths or visiting order & random delays & one by one or joint search & --\\
 Reachable sets \parencite{chen2019robust} & space-time & plans of higher priority & disturbance, one intruder & fixed priority & --\\
-Computer OS \parencite{ritchie1974unix,gray1989leases} & file, process & tables of the system & reservation expires & processes take turns & --\\
+Computer OS \parencite{ritchie1974unix,gray1989leases} & file, process & tables of the system & reservation expires & by priority & --\\
 OS for airspace \parencite{hsieh2020skytrakx} & 4D volume & one airspace manager & violation reported only & each request on arrival & --\\\midrule
 \textbf{This study} & exclusive cell per time step & one state, from reports and towers & off-nominal volume, hold & once per time step, whole request & price of a cell, for operator AIs\\\bottomrule
 \end{tabular}\end{table}
 \begin{table}[H]\caption{Nearest works by component.}\label{tab:near}
 \begin{comptable}{Source}
-\cite{astm2021f3548} & 4D volume & suppliers, discovery service & contingent state, notification & before departure & not reported\\
+\cite{astm2021f3548} & 4D volume & suppliers, discovery service & contingent state, notification & regulator-set priority & overlap check before departure\\
 \cite{dai2021airmatrix} & airspace cell & server compares tracks with plans & not treated in planning & arrival; \N{lit.dai} flights in \N{lit.daisec}\,s & flight delay\\
 \cite{dresner2008multiagent} & cell of a road intersection & intersection manager & after a crash, all requests rejected & order of arrival & vehicle delay\\
 \cite{butler2020drone} & airspace cell & one central service & withdrawal, others rerouted & not reported & not reported\\
@@ -123,7 +123,7 @@ OS for airspace \parencite{hsieh2020skytrakx} & 4D volume & one airspace manager
 
 \textbf{Admission.} With decisions in order of arrival, \textcite{evans2020fairness} find a ground delay of up to \N{lit.evans} for the operator that cannot file early, at \N{lit.evansrate} requests per hour. In \textcite{liu2024capacity} the share of accepted flights falls from about \N{lit.liuhi}\,\% to \N{lit.liulo}\,\% when the reserved interval becomes longer (launch window of ten minutes). \textcite{liu2025rejection} quote about \N{lit.fcfs}\,\% accepted flights one by one and \N{lit.batch}\,\% in batches. \textcite{bulusu2017threshold} define capacity as the traffic at which a chosen metric passes a threshold. The scenarios of these works differ from those of this study.
 
-\textbf{Prices and chokepoints.} \textcite{carraminana2025fair} give operators a limited number of tokens and set a cost of airspace by place and time; high costs move flights away from crowded areas. \textcite{he2024pricing} use congestion pricing to plan networks of delivery routes, and \textcite{pang2020risk} plan paths on a network with risk costs; of both, only the abstract was read. Auctions of airspace are also proposed \parencite{seuken2022market,leet2024safe,skorup2019auctioning}. Shipping shows the effect of concentration: trade relies on a small number of maritime chokepoints, and a disruption there causes delays and rerouting far away \parencite{verschuur2025chokepoints}. The number of paths through a place is a known measure of its position in a network \parencite{freeman1977betweenness}.
+\textbf{Prices and chokepoints.} \textcite{carraminana2025fair} give operators a limited number of tokens and set a cost of airspace by place and time; high costs move flights away from crowded areas. \textcite{he2024pricing} use congestion pricing to plan networks of delivery routes, and \textcite{pang2020risk} plan paths on a network with risk costs; of \textcite{pang2020risk}, only the abstract was read. Auctions of airspace are also proposed \parencite{seuken2022market,leet2024safe,skorup2019auctioning}. Shipping shows the effect of concentration: trade relies on a small number of maritime chokepoints, and a disruption there causes delays and rerouting far away \parencite{verschuur2025chokepoints}. The number of paths through a place is a known measure of its position in a network \parencite{freeman1977betweenness}.
 
 \textbf{Research gap.} No reviewed work covers all five components that are built here (table~\ref{tab:gap}). The nearest is \textcite{zahed2026resilient}, who do not report computing time. The statement depends on the reviewed sources. The search for the four elements of section~\ref{sec:method} used \N{n.queries} queries in a general web search with papers and patents, on 27 and 28 December 2026; they are listed in \file{concepts.md}. No systematic database search was made.
 
@@ -131,13 +131,13 @@ OS for airspace \parencite{hsieh2020skytrakx} & 4D volume & one airspace manager
 \caption{Research gap by component. --: not reported.}\label{tab:gap}
 \begin{tabular}{@{}L{42mm}L{18mm}L{18mm}L{28mm}L{18mm}L{18mm}@{}}\toprule
 & Primitive: & State: & Failure handling: & Scheduling: & Admission:\\ & exclusive cells & changes in flight & lost link or failed UAV & computing time & rejection or delay\\\midrule
-\cite{bertram2021fastmdp} & no & no & -- & yes & --\\
-\cite{pradeep2026contingent} & no & no & contingent flight & -- & yes\\
-\cite{kuo2024safety} & no & yes & contingent flight & -- & --\\
-\cite{hsieh2020skytrakx} & no & yes & violation only & yes & yes\\
-\cite{sacharny2022lane} & no, lanes & yes & speed changes only & yes & yes\\
+\cite{bertram2021fastmdp} & no & no & -- & yes & yes\\
+\cite{pradeep2026contingent} & no & contingent only & contingent flight & -- & yes\\
+\cite{kuo2024safety} & no & yes & contingent flight & -- & yes (delay)\\
+\cite{hsieh2020skytrakx} & no & yes & violation only & -- & yes\\
+\cite{sacharny2022lane} & no, lanes & monitoring only & speed changes only & yes & yes\\
 \cite{chen2019robust} & no & yes & one intruder & -- & yes\\
-\cite{dai2021airmatrix} & yes & no & -- & yes & yes\\
+\cite{dai2021airmatrix} & yes & monitoring only & -- & yes & yes\\
 \cite{zahed2026resilient} & yes & yes & failed UAV & -- & yes\\\midrule
 This study & yes & yes & lost link & yes & yes\\\bottomrule
 \end{tabular}\end{table}
@@ -150,7 +150,7 @@ The method is the design of an operating system for shared space (figure~\ref{fi
 \caption{Components and clients of the operating system. Dashed: designed. Fixed-rule operator: built; operator AI and prices: designed.}\label{fig:overview}\end{figure}
 
 \subsection{Primitives (RQ1)}
-The OS allocates one unit: a cell of \N{p.voxel}\,m for a time step of \N{p.tick}\,s. The \emph{cell} is chosen because a conflict is then one lookup in a table, for any shape of route. The \emph{time step} is chosen because all requests of a step are decided on the same state. The \emph{reservation}, a set of cells with time intervals $[t_0,t_1)$, is exclusive because separation then follows from the plan: one holder per cell and time. The primitives are known \parencite{dai2021airmatrix,dresner2008multiagent,blomberg2019drone}. The size is chosen for UAVs. Wheeled and humanoid robots need smaller cells near the ground; other cell sizes were not built or measured.
+The OS allocates one unit: a cell of \N{p.voxel}\,m for a time step of \N{p.tick}\,s. The \emph{cell} is chosen because a conflict is then one lookup in a table, for any shape of route. The \emph{time step} is chosen because all requests of a step are decided on the same state. The \emph{reservation}, a set of cells with time intervals $[t_0,t_1)$, is exclusive because separation then follows from the plan: one holder per cell and time. Exclusive cells over time are known \parencite{dai2021airmatrix,dresner2008multiagent,blomberg2019drone}; the margins are set here. The size is chosen for UAVs. Wheeled and humanoid robots need smaller cells near the ground; other cell sizes were not built or measured.
 
 A route reserves every cell within $r=\N{p.rbuf}$\,m of the planned path, with a time margin of \N{p.tbuf} time steps before and after passage (figure~\ref{fig:model}). If two reservations are disjoint, the planned positions are at least $2r=\N{d.sep}$\,m apart at every time step. A loss of separation means a distance of less than $\sqrt{\N{p.dh}^2+\N{p.dv}^2}=\N{d.los}$\,m. It therefore requires that the two agents deviate from their plans by more than \N{d.err}\,m together. A hold has no such margin: two agents inside their own cells can meet at a common face.
 
@@ -198,7 +198,7 @@ Figure~\ref{fig:states} shows the states of an agent. The names non-conforming, 
 
 \textbf{Report time and observation time.} The time since the last report detects a lost link: more than \N{p.link} time steps. The time since the last observation sets the radius of the off-nominal volume, $\rho_i(t)=\min\{\rho_0+v_{\max}(t-s_i),\ \rho_{\max}\}$, where $s_i$ is the time of the last observation, $\rho_0=\N{p.r0}$\,m, $v_{\max}=\N{p.vmax}$\,m/s and $\rho_{\max}=\N{p.rmax}$\,m (figure~\ref{fig:radius}). The bound without the limit is the known reachable set of an agent of limited speed \parencite{mitchell2005reachable,chen2019robust}. The implementation deviates from requirement (ii) in three points. First, the maximum radius $\rho_{\max}$ is reached after \N{d.capt}\,s without observation; the volume then no longer covers the worst case. Second, cells that belong to a hold, to a take-off or landing, or to another contingent agent are omitted from the volume, although the agent can reach them. Third, there is no volume before the lost link is detected, after more than \N{p.link} time steps without a report. The time without reports is a known sign of a failure \parencite{chandra1996unreliable}, and ASTM F3548 uses missing position data for both purposes. Our search found no source that separates the two times.
 
-\textbf{Release.} Cells of a contingent agent are released after \N{p.clear} time steps of vacancy \parencite{zahed2026resilient,robinson1872signaling,cfr2025signal}. Cells without radar cover are released after \N{p.unc} time steps; this rule was not exercised in the runs.
+\textbf{Release.} Cells of a contingent agent are released after \N{p.clear} time steps of vacancy; this rule is set in this study. Release after vacancy is known from railway signalling \parencite{robinson1872signaling,cfr2025signal}, and \textcite{zahed2026resilient} release vacated route segments. Cells without radar cover are released after \N{p.unc} time steps; this rule was not exercised in the runs.
 
 \textbf{Hold.} One operation replaces the reservation of the route by the cell of the agent and the cell above it (figure~\ref{fig:hold}). Other reservations in these cells are withdrawn, their agents are notified, and the withdrawals are counted. Holding as a change of an authorisation \parencite{easa2022uspace} and the domino effect \parencite{hoekstra2002freeflight,sedov2017decentralized} are known. The nearest work withdraws reservations after a failure \parencite{butler2020drone} or counts interrupted agents \parencite{zahed2026resilient}. Our search found no source for one operation with this count. If the present cell belongs to an off-nominal volume or to another hold, the hold gets no cell; the agent is not told and hovers without a reservation.
 
@@ -231,11 +231,11 @@ Table~\ref{tab:summary} gives mechanism, source and evaluation of each component
 \begin{tabular}{@{}L{24mm}L{46mm}L{35mm}L{20mm}L{11.5mm}@{}}\toprule
 \textbf{Component} & \textbf{Mechanism} & \textbf{Source} & \textbf{Evaluated by} & \textbf{Status}\\\midrule
 \multicolumn{5}{@{}l}{\textit{Client: agent. Agents request, release, hold and report.}}\\
-Primitives (RQ1) & cells reserved for one agent; margins \N{p.rbuf}\,m and \N{p.tbuf} time steps & \cite{dai2021airmatrix}; \cite{dresner2008multiagent} & losses of separation & built\\
+Primitives (RQ1) & cells reserved for one agent; margins \N{p.rbuf}\,m and \N{p.tbuf} time steps, set here & exclusive cells over time: \cite{dai2021airmatrix}; \cite{dresner2008multiagent} & losses of separation & built\\
 Operations (RQ1) & check, request, release, hold, query, report & parts: \cite{ritchie1974unix}; set: none found & not separately & built\\
 State (RQ2) & one state from reports and tower observations & \cite{silver2005cooperative}; \cite{astm2021f3548} & holds outside cells & built\\
 Propagation (RQ2) & notification with the answer to the next operation & \cite{ritchie1974unix}, changed & closed area in gusts & built\\
-Failure handling (RQ3) & contingent agent; volume grows with the time since the last observation; hold; release after vacancy & \cite{astm2021f3548}; \cite{mitchell2005reachable}; \cite{zahed2026resilient} & withdrawals, collisions & built\\
+Failure handling (RQ3) & contingent agent; volume grows with the time since the last observation; hold; release after vacancy (rule of this study) & \cite{astm2021f3548}; \cite{mitchell2005reachable}; vacated route segments: \cite{zahed2026resilient} & withdrawals, collisions & built\\
 Scheduling (RQ4) & once per time step, fewest recent decisions first & \cite{corbato1962ctss} & computing time & built\\
 Admission (RQ5) & whole request or nothing; later departure & \cite{havender1968avoiding}; \cite{odoni1987flow} & demand served & built\\\midrule
 \multicolumn{5}{@{}l}{\textit{Client: operator. It plans the trips of many agents.}}\\

@@ -1,0 +1,13 @@
+% lit sacharny2022lane: scheduling of flights in one-way lanes. Facts: see comments % src: on each line (author preprint, users.cs.utah.edu/~tch/publications/pub318.pdf).
+\begin{frame}[t]{Scheduling of flights in one-way lanes (Sacharny et al. 2022)}
+\litpath{Reserve space \,/\, lanes}
+\begin{columns}[T]
+\begin{column}{0.585\textwidth}\centering\includegraphics[width=\linewidth,height=52mm,keepaspectratio]{figs/lit-sacharny2022lane}\end{column}
+\begin{column}{0.385\textwidth}
+\rt{\lead{Problem} Costly four-dimensional deconfliction.\par % src: abstract, sec. I
+\lead{Method} Fixed lanes reduce it to launch times.\par % src: sec. IV, VIII
+\lead{Evaluation} Versus FAA-NASA volumes, 100--1,000 flights per hour: delay, failures, computing time; 4,000 flights under one minute (as stated).\par % src: sec. VI (baseline, rates, metrics); sec. I (4,000-flight, 100-depot experiment)
+\lead{Gap} Lost links; routes changed in flight.} % src: sec. VII (speed changes only; dynamic routes named as possible policy)
+\end{column}
+\end{columns}
+\end{frame}

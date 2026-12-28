@@ -46,6 +46,7 @@ def macro_args(src: str, name: str) -> list[str]:
 
 
 def words(tex: str) -> int:
+    tex = re.sub(r"(?<!\\)%.*", "", tex)  # source comments are not on the slide
     tex = re.sub(r"\\(?:paren|text)?cite\{([^}]*)\}", lambda m: " ".join("Author Year" for _ in m[1].split(",")), tex)
     tex = re.sub(r"\\N\{[^}]*\}", "9", tex)
     tex = re.sub(r"\$[^$]*\$", "x", tex)
@@ -55,6 +56,7 @@ def words(tex: str) -> int:
 
 def main() -> None:
     main_part = (HERE / "deck.tex").read_text().split("%%BODY", 1)[1].split("\\appendix", 1)[0]
+    main_part = re.sub(r"\\input\{((?:lit|part1|part2|method|eval)/[^}]+)\}", lambda m: (HERE / f"{m[1].removesuffix('.tex')}.tex").read_text(), main_part)
     frames = re.findall(r"\\begin\{frame\}(.*?)\\end\{frame\}", main_part, re.S)
     text = pages("spatialos-slides.pdf")
     bad, counts = 0, []

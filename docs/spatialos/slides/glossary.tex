@@ -1,16 +1,17 @@
 % The terms that the main slides need most. Input by the deck and the report; glossary-more.tex and glossary-eval.tex have the others.
-Operating system (OS) & holds the state of the shared space and decides all requests & after \cite{ritchie1974unix}\\
-Agent; UAV & robot of any kind that asks for space; unmanned aircraft & this study\\
-Operator AI & software that plans the trips of many agents by prices (designed) & this study\\
-Primitive; operation & unit that the OS allocates; what a client can ask of the OS & common use\\
-Cell; time step & cuboid of space, \N{p.voxel}\,m; $\Delta t=\N{p.tick}$\,s & after \cite{dai2021airmatrix}\\
+Operating system & OS: holds the state of the shared space and decides all requests & \cite{ritchie1974unix}\\
+Agent; UAV, UAS & robot of any kind that asks for space; unmanned aircraft & this study\\
+UTM; USS & UAV traffic management; supplier of its services to operators & \cite{astm2021f3548}\\
+4D volume & part of the airspace with a time interval, planned for a flight & \cite{astm2021f3548}\\
+Deconfliction & strategic: removal of conflicts between flights before departure & \cite{astm2021f3548}\\
+Operator AI & plans the trips of many agents within its budget (designed) & this study\\
+Score; budget & operator rating, 300--850; space-time per day that it allows (designed) & after \cite{fico2026score}; this study\\
+Observation client & tower with a radar that reports object positions to the OS & this study\\
+Cell; time step & cuboid of space, \N{p.voxel}\,m (height: this study); $\Delta t=\N{p.tick}$\,s & 20\,m side: \cite{dai2021airmatrix}\\ % src: Dai sec. 4.1: 20 m x 20 m, height 40 m
+Admission & decision to grant or reject a request & common use\\
 Reservation & cells with time intervals held by one agent alone & \cite{dresner2008multiagent}\\
-Single source of truth & the one state that every decision of the OS uses & common use\\
-Observation tower & fixed site with a radar that reports positions to the OS & this study\\
-Propagation & sending a change of the state to the agents it concerns & this study\\
 Hold & reservation of the present position, in which the agent waits & \cite{easa2022uspace}\\
 Withdrawal & removal of cells from a granted reservation, also during the trip & \cite{easa2022uspace}, changed\\
-Fault & lost link, unknown object, or drift of an agent & this study\\
 Contingent agent & lost link, or over \N{p.grace} time steps outside its reservation & \cite{astm2021f3548}, changed\\
 Off-nominal volume & space closed around a contingent agent or unknown object & \cite{astm2021f3548}\\
 Loss of separation & distance below \N{p.dh}\,m horizontally and \N{p.dv}\,m vertically & \cite{icao2005gatmoc}; values: this study\\

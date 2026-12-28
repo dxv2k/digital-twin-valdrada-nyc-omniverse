@@ -1,0 +1,16 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% src: Kuo et al. 2024, sec. 3.2-3.3 (horizontal and temporal dimensions only), Table 1, Fig. 9: 10,000 scenarios, straight co-altitude paths, 1000 points per volume
+\node[box,minimum width=88mm] (g) at (46,46) {10,000 random scenarios: volumes in horizontal plane and time};
+\node[box,draw=cWarn,fill=cWarn!18,minimum width=44mm] (c) at (46,35) {some UAVs leave their volumes};
+\draw[flow] (g) -- (c);
+% src: sec. 2.2.2, Fig. 3 and Fig. 10
+\node[box,draw=cBad,minimum width=38mm,minimum height=16mm] (x) at (20,17.5) {Deconfliction alone:\\planned volumes only;\\deviation not seen};
+% src: sec. 3.6, 3.7, Table 1: threshold 10 s, delay >= 10 s, decelerate airborne
+\node[box,draw=cB,fill=cB!10,minimum width=47mm,minimum height=16mm] (y) at (68,17.5) {plus conformance monitoring:\\outside $>10$\,s: contingent,\\new volumes; nominal UAV\\delayed or slowed};
+\draw[flow] (c.south) -- ++(0,-3) -| (x.north);
+\draw[flow] (c.south) -- ++(0,-3) -| (y.north);
+% src: sec. 3.5, Table 1 (collision threshold 3 m)
+\node[box,minimum width=88mm] (p) at (46,3) {sampled positions within 3\,m $\rightarrow$ collision probability per flight hour};
+\draw[flow] (x.south) -- (x.south|-p.north);
+\draw[flow] (y.south) -- (y.south|-p.north);
+\end{tikzpicture}\end{document}

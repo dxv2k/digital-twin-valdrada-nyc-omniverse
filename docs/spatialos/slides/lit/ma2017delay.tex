@@ -1,0 +1,15 @@
+% lit ma2017delay: multi-agent path finding with delay probabilities (AAAI 2017, arXiv:1612.05309). Facts: see comments % src: on each line.
+\begin{frame}[t]{Paths that remain collision-free under random delays (Ma et al. 2017)}
+\litpath{Plan the movement \,/\, paths of many agents}
+\begin{columns}[T]
+\begin{column}{0.585\textwidth}\centering\includegraphics[width=\linewidth,height=52mm,keepaspectratio]{figs/lit-ma2017delay}\end{column}
+\begin{column}{0.385\textwidth}
+\rt{%
+\lead{Problem} Agents move late with known probability. % src: Abstract; Problem Definition: Planning
+\par\lead{Method} Offline two-level search; messages enforce visiting order. % src: AME; Minimal Communication Policies
+\par\lead{Evaluation} 35 agents: 18/20 solved, under 0.5\,s; instance~1 makespan 71, lock-step 140. % src: Tables 1, 4 (random 1: MCP 71.28, FSP 140.29)
+\par\lead{Gap} Agent failures, later requests, rejection. % src: p_i in (0,1), agents fixed at start: Problem Definition
+}
+\end{column}
+\end{columns}
+\end{frame}

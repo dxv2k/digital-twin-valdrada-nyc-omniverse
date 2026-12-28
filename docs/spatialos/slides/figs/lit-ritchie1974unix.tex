@@ -1,0 +1,25 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% processes
+\node[box,draw=cA,minimum width=23mm,minimum height=8mm] (sh) at (12,44) {shell process\\reads a line}; % src: Sec. 6, 6.5
+\node[box,draw=cB,minimum width=23mm,minimum height=8mm] (ch) at (49,44) {child process\\runs command}; % src: Sec. 6.5
+\draw[flow] (sh.east) -- node[lab,above]{fork} (ch.west); % src: Sec. 5.1, 6.5
+\node[box,draw=cWarn,minimum width=22mm,minimum height=8mm,font=\scriptsize] (tr) at (79,44) {fault: by default\\process ends,\\image saved}; % src: Sec. 7
+\draw[flow,draw=cWarn] (ch.east) -- (tr.west);
+% interface
+\node[box,fill=cSoft!60,minimum width=89mm,inner sep=1.5pt,minimum height=5mm,font=\scriptsize] (api) at (45,32.5) {OS calls: open, read, write; fork, execute, wait, exit}; % src: Sec. 3.6, 5
+\draw[flow] (sh.south) -- (12,35);
+\draw[flow] (ch.south) -- (49,35);
+% file state
+\draw[draw=cInk,rounded corners=2pt] (0.5,8.5) rectangle (89.5,27);
+\node[lab,anchor=north,font=\scriptsize\bfseries] at (45,26) {file state, held by the OS};
+\node[box,minimum width=23mm,minimum height=12mm,font=\scriptsize] (dir) at (14,15.5) {directories:\\path name to\\file number}; % src: Sec. 3.2, 4
+\node[box,minimum width=26mm,minimum height=12mm,font=\scriptsize] (ino) at (45,15.5) {file record:\\user ID, protection,\\disk addresses, size}; % src: Sec. 4 (i-node)
+\node[box,minimum width=23mm,minimum height=12mm,font=\scriptsize] (ot) at (76,15.5) {open-file table:\\file number,\\read/write pointer}; % src: Sec. 4
+\draw[flow] (dir) -- (ino);
+\draw[flow] (ino) -- (ot);
+\draw[flow] (14,30) -- node[lab,right,pos=0.3]{open} (dir.north);
+\draw[flow] (ot.north) -- node[lab,left,pos=0.7]{descriptor} (76,30); % src: Sec. 3.6, 4
+% devices
+\node[box,minimum width=89mm,inner sep=1.5pt,minimum height=5mm,font=\scriptsize] (dev) at (45,2.6) {disks, typewriters: read and written as special files}; % src: Sec. 3.3
+\draw[flow] (45,8.5) -- (dev.north);
+\end{tikzpicture}\end{document}

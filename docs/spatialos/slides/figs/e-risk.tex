@@ -1,0 +1,49 @@
+\documentclass[tikz,border=0.5mm]{standalone}
+\input{figstyle}
+\usepackage{xstring}
+\input{../numbers.tex}
+% Rates per 1,000 flight-hours on a log axis: this study against Kuo et al. 2024.
+% Own values are read from numbers.tex; collisions between UAVs per 1,000 flight-hours = r.*.pair / r.*.fh.
+% src: Kuo et al. 2024, TM-20240015613, sec. 4 ("as high as 7e-4" alone, "order of 1e-7" with monitoring, per flight hour),
+%      Table 1 (horizontal collision threshold 3 m), Figs. 13, 14
+\newcommand{\N}[1]{\csname num@#1\endcsname}
+\newcommand{\num}[2]{\edef\tmp{\N{#1}}\StrDel{\tmp}{,}[#2]}
+% x position of a rate: 1e-4 at 0, 9.6 mm per decade
+\newcommand{\pos}[2]{\pgfmathsetmacro{#2}{9.6*(ln(#1)/ln(10)+4)}}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=0.82mm,
+  row/.style={font=\scriptsize,anchor=east,inner sep=0pt},
+  val/.style={font=\scriptsize,anchor=west,inner sep=0pt},
+  grp/.style={font=\scriptsize\bfseries,anchor=north west,align=left,inner sep=0pt,text width=30mm}]
+\num{r.Dhovers.fh}{\fhH}\num{r.Dlands.fh}{\fhL}\num{r.Dlands.pair}{\pairL}
+\num{eqB.s1k.rate}{\rB}
+\foreach \e/\l in {-4/0.0001,-3/0.001,-2/0.01,-1/0.1,0/1,1/10,2/100,3/{1,000},4/{10,000}}{
+  \draw[cSoft,line width=0.4pt] ({9.6*(\e+4)},-2) -- ({9.6*(\e+4)},42);
+  \node[font=\scriptsize,anchor=north,inner sep=1pt] at ({9.6*(\e+4)},-2) {\l};}
+\draw (0,-2) -- (76.8,-2);
+\node[font=\scriptsize,anchor=north,inner sep=0pt] at (38.4,-6) {events per 1,000 flight-hours (log scale)};
+% groups
+\node[grp,text=cA] at (-60,41.8) {This study:\\loss of separation};
+\node[grp,text=cB] at (-60,22.3) {This study: collision\\between UAVs};
+\node[grp,text=cWarn!80!black] at (-60,7.3) {Kuo et al.\ 2024:\\collision};
+\draw[cSoft] (-60,23.5) -- (76.8,23.5) (-60,8.5) -- (76.8,8.5);
+% #1 y, #2 label, #3 colour, #4 rate, #5 low, #6 high, #7 text
+\newcommand{\point}[7]{\node[row] at (-2,#1) {#2};\pos{#4}{\xm}\pos{#5}{\xl}\pos{#6}{\xh}%
+  \draw[#3,line width=1pt] (\xl,#1) -- (\xh,#1);\fill[#3] (\xm,#1) circle[radius=0.9mm];\node[val] at (\xh+1.8,#1) {#7};}
+% zero events: upper bound, arrow towards lower rates
+\newcommand{\below}[5]{\node[row] at (-2,#1) {#2};\pos{#4}{\xh}%
+  \draw[#3,line width=1pt,-{Stealth[length=1.8mm,width=1.5mm]}] (\xh,#1) -- (\xh-9,#1);\draw[#3,line width=1pt] (\xh,#1-1) -- (\xh,#1+1);\node[val] at (\xh+1.8,#1) {#5};}
+\point{40}{no reservation (B)}{cA}{\rB}{\rB}{\rB}{}
+\pos{\rB}{\xb}\node[val,anchor=east] at (\xb-2,40) {\N{eqB.s1k.rate}};
+\below{35.5}{cells, no fault}{cA}{\N{r.timeL.losshi}}{0 events; at most \N{r.timeL.losshi}}
+\point{31}{cells, lost link, hovers}{cA}{\N{r.Dhovers.lossrate}}{\N{r.Dhovers.losslo}}{\N{r.Dhovers.losshi}}{\N{r.Dhovers.lossrate}}
+\point{26.5}{cells, lost link, lands}{cA}{\N{r.Dlands.lossrate}}{\N{r.Dlands.losslo}}{\N{r.Dlands.losshi}}{\N{r.Dlands.lossrate}}
+\below{20.5}{cells, no fault}{cB}{\N{r.timeL.losshi}}{0 events; at most \N{r.timeL.losshi}}
+\pgfmathsetmacro{\hiH}{3689/\fhH}   % upper end of the two-sided 95 % interval for zero events: 3.689
+\below{16}{cells, lost link, hovers}{cB}{\hiH}{0 events; at most \pgfmathprintnumber[fixed,precision=1,assume math mode=true]{\hiH}}
+\pgfmathsetmacro{\rL}{1000*\pairL/\fhL}
+\point{11.5}{cells, lost link, lands}{cB}{\rL}{\rL}{\rL}{\N{r.Dlands.pair} events, all of one pair}
+\below{5.5}{deconfliction alone}{cWarn}{0.7}{up to 0.7}
+\point{1}{with monitoring}{cWarn}{0.0001}{0.0001}{0.0001}{order of 0.0001}
+\end{tikzpicture}
+\end{document}

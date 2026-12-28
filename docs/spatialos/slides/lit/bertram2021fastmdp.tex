@@ -1,0 +1,15 @@
+% lit bertram2021fastmdp: pre-departure airspace reservation with FastMDP on a GPU (final AIAA SciTech 2021 paper, author copy web.seas.gwu.edu/pwei/files/2020/12/scitech21_josh_pre-departure.pdf). Facts: see comments % src: on each line.
+\begin{frame}[t]{Pre-departure flight plan reservation on a GPU (Bertram et al. 2021)}
+\litpath{Reserve space \,/\, 4D volumes per flight}
+\begin{columns}[T]
+\begin{column}{0.585\textwidth}\centering\includegraphics[width=\linewidth,height=52mm,keepaspectratio]{figs/lit-bertram2021fastmdp}\end{column}
+\begin{column}{0.385\textwidth}
+\rt{%
+\lead{Problem} On-demand, conflict-free plans for many flights. % src: Abstract; Sec. I
+\par\lead{Method} First come, first served; FastMDP; candidate departure times. % src: Sec. I, IV, V, VI-A
+\par\lead{Evaluation} GPU: real time to 2,000--3,000 accepted plans; CPU: about 75. % src: Sec. VI, Fig. 4a
+\par\lead{Gap} In-flight failures, revision of accepted plans. % src: not treated in Sec. IV--VII
+}
+\end{column}
+\end{columns}
+\end{frame}

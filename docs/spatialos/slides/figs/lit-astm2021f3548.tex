@@ -1,0 +1,21 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% src: utm.yaml = ASTM F3548 OpenAPI (astm-utm/Protocol, utm.yaml); dss = interuss/dss concepts.md
+% src: utm.yaml info, "DSS functionality"; dss "Entity design", "Behavioral details"
+\node[box,minimum width=58mm,fill=cSoft!50] (dss) at (45,45) {Discovery and synchronization service\\[-0.3mm]{\scriptsize references and versions, no exact volumes}};
+\node[box,draw=cA,fill=cA!10,minimum width=24mm] (a) at (13,19) {USS A\\[-0.3mm]{\scriptsize for operator A}};
+\node[box,draw=cB,fill=cB!10,minimum width=24mm] (b) at (77,19) {USS B\\[-0.3mm]{\scriptsize for operator B}};
+% src: utm.yaml /dss/v1/operational_intent_references/query
+\draw[flow] ([xshift=-8mm]a.north) |- (dss.west);
+\node[lab,anchor=west] at (6,31) {1 query\\area, time};
+% src: utm.yaml PutOperationalIntentReferenceParameters.key, 409 response
+\draw[flow] ([xshift=9mm]a.north) -- ([xshift=9mm]a.north|-dss.south);
+\node[lab,anchor=west] at (23,31) {4 write with all\\current versions};
+\node[lab,text=cBad] at (62,33) {version missing:\\write rejected};
+% src: utm.yaml /uss/v1/operational_intents/{entityid}
+\draw[flow] ([yshift=1.8mm]b.west) -- node[lab,above] {2 4D volumes} ([yshift=1.8mm]a.east);
+% src: utm.yaml /uss/v1/operational_intents (peer notification)
+\draw[flow] ([yshift=-1.8mm]a.east) -- node[lab,below] {5 notify change} ([yshift=-1.8mm]b.west);
+% src: NASA/TM-20250009400 sec. 1.2 and 1.2.1 (quoting F3548-21): overlap in space and time, replan; utm.yaml Priority
+\node[box,draw=cBad,minimum width=56mm] (c) at (45,4) {3 before departure: overlap in space \emph{and} time,\\[-0.3mm]not allowed by priority? then USS A replans};
+\draw[flow] (a.south) |- (c.west);
+\end{tikzpicture}\end{document}

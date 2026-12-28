@@ -1,0 +1,23 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% authority sets tokens and prices in advance
+\tikzset{every node/.append style={inner ysep=2pt}}
+\node[box, text width=85mm] (aps) at (45,38) % src: Sec. 3.4, Fig. 5
+  {\textbf{Policy service (authority), in advance:} tokens per operator;\\ price multiplier per airspace cell and time}; % src: Sec. 3.3, 3.4
+% operator
+\node[box, draw=cA, text width=45mm] (op) at (23.5,24) % src: Sec. 3.2, 3.3
+  {\textbf{Operator:} picks a class; pays tokens\\for volume $\times$ time $\times$ cell price}; % src: eq. (13), (18), (19)
+\draw[flow] (op.north |- aps.south) -- node[lab, right]{tokens, cell prices} (op.north);
+% priority queues
+\foreach \y/\n/\s in {28.4/HIGH/55, 24/MEDIUM/35, 19.6/LOW/15}{ % src: Sec. 4, three classes
+  \node[box, fill=cA!\s!white, minimum width=25mm, minimum height=4mm, inner sep=0.5pt] (q\n) at (71,\y) {\scriptsize\n};}
+\draw[flow] (op.east) -- node[lab, above]{plan} (qMEDIUM.west);
+% decision
+\node[box, text width=60mm] (chk) at (30,8) % src: Sec. 3.1 (agreed time, RTTA), 5.1 (simulated: 20 min)
+  {\textbf{Agreed time before take-off} (sim.: 20 min):\\4D overlap with approved or higher class?}; % src: Sec. 3.4, 5.1
+\draw[flow] (qLOW.south) |- node[lab, above, pos=0.78]{waits} (chk.east);
+\node[box, draw=cB, minimum width=19mm] (ok) at (13,-4) {approved};
+\node[box, draw=cBad, text=cBad, minimum width=19mm] (no) at (47,-4) {rejected}; % src: Sec. 5.2.1, 5.2.2
+\draw[flow] (chk.south -| ok) -- node[lab, right]{no} (ok.north);
+\draw[flow, draw=cBad] (chk.south -| no) -- node[lab, right]{yes} (no.north);
+\node[lab, anchor=west, align=left] at (59,-2.5) {same class:\\ earlier take-off\\ goes first}; % src: Sec. 3.1
+\end{tikzpicture}\end{document}

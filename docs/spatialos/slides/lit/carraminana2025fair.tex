@@ -1,0 +1,13 @@
+% lit carraminana2025fair: token-controlled priority classes for flight authorization. Facts: see comments % src: on each line.
+\begin{frame}[t]{Flight authorization with priority tokens (Carramiñana et al. 2025)}
+\litpath{Manage a shared resource \,/\, prices}
+\begin{columns}[T]
+\begin{column}{0.585\textwidth}\centering\includegraphics[width=\linewidth,height=52mm,keepaspectratio]{figs/lit-carraminana2025fair}\end{column}
+\begin{column}{0.385\textwidth}
+\rt{\lead{Problem} First-come, first-served access is unfair when congested. % src: Sec. 1, 1.1
+\par\lead{Method} Decide late; tokens gate priority classes; optional place prices. % src: Sec. 3.1--3.3, 4.6
+\par\lead{Evaluation} 1600 simulated flights, tokens only, versus first-come: early filers' advantage 1.66$\times$ to about 1.00$\times$. % src: Sec. 6 (1600 flights), Sec. 6.1 (tokens only, FC-FS baseline), Fig. 16; Sec. 7
+\par\lead{Gap} Communication failures; replanning after conflict.} % src: Sec. 7 limitations; Sec. 5.2.2
+\end{column}
+\end{columns}
+\end{frame}

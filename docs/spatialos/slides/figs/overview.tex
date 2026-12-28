@@ -1,34 +1,45 @@
 \documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
-\newcommand{\uav}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\foreach \x in {-2.6,2.6}{\draw[#3,line width=0.9pt] (0,0)--(\x,1.4); \draw[#3,line width=0.9pt] (\x-1.9,1.9)--(\x+1.9,1.9);}\fill[#3] (-1.4,-0.8) rectangle (1.4,0.8);\end{scope}}
-\newcommand{\humanoid}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\draw[#3,line width=0.9pt,fill=white] (0,7.4) circle (1); \draw[#3,line width=1pt] (0,6.4)--(0,3.2) (0,3.2)--(-1.3,0) (0,3.2)--(1.3,0) (0,5.7)--(-1.8,3.7) (0,5.7)--(1.8,3.7);\end{scope}}
-\newcommand{\wheeled}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\draw[#3,line width=0.9pt,fill=white] (-2.6,1) rectangle (2.6,3.6); \fill[#3] (-1.6,0.8) circle (0.8) (1.6,0.8) circle (0.8);\end{scope}}
-\tikzset{c/.style={box,minimum height=9mm,font=\footnotesize,inner sep=1pt},lab/.append style={font=\footnotesize,inner sep=2pt}}
-\newcommand{\rqn}[1]{{\scriptsize\bfseries\color{cIntro}#1}}
-\draw[cIntro,fill=cIntro!6,line width=1pt,rounded corners=2pt] (38,0) rectangle (118,58);
-\node[font=\small\bfseries] at (78,54) {operating system (OS)};
-\node[c,text width=74mm] at (78,44) {operations: check, request, release, hold, query, report \rqn{RQ1}};
-\node[c,text width=16.5mm] at (49.6,32) {scheduling\\[-0.4mm]\rqn{RQ4}};
-\node[c,text width=16.5mm] at (68.4,32) {admission\\[-0.4mm]\rqn{RQ5}};
-\node[c,text width=16.5mm] at (87.2,32) {failures\\[-0.4mm]\rqn{RQ3}};
-\node[c,dashed,text width=16.5mm] at (106.2,32) {prices\\[-0.4mm]\rqn{RQ6}};
-\node[c,draw=cIntro,fill=cIntro!18,line width=0.9pt,text width=74mm] at (78,19) {\textbf{state: single source of truth} \rqn{RQ2}\\[-0.3mm]{\scriptsize reservations, agents, observations}};
-\node[c,text width=74mm] at (78,6.5) {primitives: cell, time step, reservation \rqn{RQ1}};
-% client 1: agents
-\uav{-4}{47}{cInk}{0.9}\wheeled{4.5}{43}{cInk}{0.9}\humanoid{11}{42.5}{cInk}{0.8}
-\node[lab] at (4,39) {\textbf{agents}};
-\draw[flow] (15,47) -- node[lab,above] {requests, reports} (38,47);
-\draw[flow,cIntro,line width=1pt] (38,42) -- node[lab,below] {results,\\notifications} (15,42);
-% client 2: operator AI
-\node[box,dashed,text width=20mm,minimum height=9mm,font=\footnotesize\bfseries] (op) at (4,15) {operator AI};
-\draw[flow,dashed] ([yshift=2mm]op.east) -- node[lab,above] {operations} (38,17);
-\draw[flow,dashed,cIntro] (38,13) -- node[lab,below] {state, prices} ([yshift=-2mm]op.east);
-\draw[flow,dashed] (op) -- node[lab,left] {plans\\trips} (4,36);
-% observation tower
-\begin{scope}[shift={(146,30)}]
-\draw[line width=0.9pt] (-4,0)--(0,14)--(4,0) (-2.9,4)--(2.9,4) (-1.7,8)--(1.7,8);
-\fill[cInk] (0,14) circle (1.1);
-\foreach \r in {4,7}{\draw[cA,line width=0.8pt] (0,14)+(140:\r) arc (140:220:\r);}
-\end{scope}
-\node[lab] at (146,26) {\textbf{observation towers}\\(radar)};
-\draw[flow] (136,38) -- node[lab,above] {observations} (118,38);
+% src: docs/spatialos/DESIGN.md, spatialos/kernel/*.py (built); dashed = designed, no code
+\tikzset{cl/.style={box,text width=21mm,minimum height=11mm},c/.style={box,text width=27mm,minimum height=8mm},
+  i/.style={box,text width=19mm,minimum height=9mm,fill=cA!10},lab/.append style={fill=white,inner sep=0.8pt},
+  both/.style={flow,{Stealth[length=2mm,width=1.6mm]}-{Stealth[length=2mm,width=1.6mm]}}}
+\draw[cIntro,fill=cIntro!5,line width=1pt,rounded corners=2pt] (45,-4) rectangle (146,50);
+\node[font=\footnotesize\bfseries] at (95.5,47.3) {operating system (one server, one state)};
+% clients
+\node[cl,dashed] (tow) at (12,36) {\textbf{observation client}\\tower, radar};
+\node[cl] (ag) at (12,22) {\textbf{agent client}\\on UAV or robot};
+\node[cl] (op) at (12,5) {\textbf{operator client}\\fleet software};
+\draw[flow] (op.north) -- node[lab,right,fill=none] {trips} (ag.south);
+% the one interface every client uses
+\node[box,fill=cA!10,draw=cA,minimum width=9mm,minimum height=41mm,inner sep=0pt] (ci) at (52.5,19.5) {\rotatebox{90}{\textbf{call interface}}};
+\draw[flow,dashed] (tow.east) -- node[lab,below] {as a client} (ci.west |- tow);
+\draw[flow] (23.8,25) -- node[lab,above] {requests, reports} (ci.west |- 0,25);
+\draw[flow,cIntro] (ci.west |- 0,19) -- node[lab,below] {notifications, views} (23.8,19);
+\draw[flow] (23.8,8) -- node[lab,above] {sessions, requests} (ci.west |- 0,8);
+\draw[flow,cIntro] (ci.west |- 0,2) -- node[lab,below] {notifications, views} (23.8,2);
+\node[lab,fill=none] at (12,-3) {dashed: designed};
+% core
+\node[i] (nt) at (71,26) {notifications};
+\node[i] (rv) at (71,3.5) {read-only\\views};
+\node[c] (sc) at (104,36.6) {scheduler\\[-0.5mm]{\scriptsize order, once per step}};
+\node[c] (ad) at (104,25.6) {admission\\[-0.5mm]{\scriptsize accept or reject}};
+\node[c,dashed] (sb) at (104,15) {score and budget\\[-0.5mm]{\scriptsize per operator}};
+\node[c] (fm) at (104,3.5) {failure monitor\\[-0.5mm]{\scriptsize reports against plans}};
+\node[box,draw=cIntro,fill=cIntro!18,line width=1pt,minimum height=41mm,text width=15.5mm] (st) at (135.5,19.5) {\textbf{state store}\\[1mm]{\scriptsize reservations\\agents\\observations}};
+% radar detections: a separate input, not a call
+\draw[flow] (tow.north) |- (135.5,43.6) -- (st.north);
+\node[lab] at (80,43.6) {observations: separate input};
+\draw[flow] (ci.east |- sc) -- node[lab,above] {requests} (sc.west);
+\draw[flow] (sc) -- (ad);
+\draw[flow,dashed] (sb) -- node[lab,right] {limit} (ad);
+\draw[both] (ad.east) -- (ad.east -| st.west);
+\draw[both,dashed] (sb.east) -- (sb.east -| st.west);
+\draw[both] (fm.east) -- (fm.east -| st.west);
+\draw[flow] (ci.east |- 0,10) -- node[lab,pos=0.27] {reports} (st.west |- 0,10);
+% notifications and views leave through the call interface
+\draw[flow,cIntro] ([yshift=2mm]ad.west) -- node[lab,above] {results} (nt.east |- 0,28);
+\draw[flow,cIntro] (fm.west) -- (87,3.5) |- node[lab,pos=0.73,above] {alerts} ([yshift=-2mm]nt.east);
+\draw[flow,cIntro] (nt.west) -- (ci.east |- nt);
+\draw[flow,cIntro] ([yshift=1mm]st.south west) -- (123,-2.3) -- node[lab,pos=0.35] {state, read only} (87,-2.3) -- (87,0.5) -- ([yshift=-3mm]rv.east);
+\draw[flow,cIntro] (rv.west) -- (ci.east |- rv);
 \end{tikzpicture}\end{document}

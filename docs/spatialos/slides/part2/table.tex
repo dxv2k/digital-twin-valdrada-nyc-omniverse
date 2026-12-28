@@ -1,0 +1,59 @@
+% Framework table of all reviewed works (rows from lit/rows/), in the order of the per-paper slides.
+\newenvironment{littable}{\par\begingroup\vspace{-2mm}\centering\scriptsize\renewcommand{\arraystretch}{1.12}\setlength{\tabcolsep}{1mm}%
+\begin{tabular}{@{}L{24mm}L{28mm}L{28mm}L{31mm}L{27mm}@{}}\toprule
+\textbf{Source} & \textbf{Problem} & \textbf{Method} & \textbf{Evaluation} & \textbf{Gap}\\\midrule}{\bottomrule\end{tabular}\par\endgroup}
+\newcommand{\litgroup}[1]{\multicolumn{5}{@{}l}{\bfseries\color{cReuse}#1}\\}
+
+\begin{frame}[t]{Framework table (1 of 5): 4D volumes per flight}
+\begin{littable}
+\litgroup{Reserve space: 4D volumes per flight}
+\tableinput{lit/rows/astm2021f3548.tex}
+\tableinput{lit/rows/liu2024capacity.tex}
+\tableinput{lit/rows/kuo2024safety.tex}
+\tableinput{lit/rows/pradeep2026contingent.tex}
+\tableinput{lit/rows/fasmillan2024uspace.tex}
+\tableinput{lit/rows/bertram2021fastmdp.tex}
+\end{littable}
+\end{frame}
+
+\begin{frame}[t]{Framework table (2 of 5): cells, lanes and tiles}
+\begin{littable}
+\litgroup{Reserve space: airspace cells, lanes, intersection tiles}
+\tableinput{lit/rows/dai2021airmatrix.tex}
+\tableinput{lit/rows/zahed2026resilient.tex}
+\tableinput{lit/rows/butler2020drone.tex}
+\tableinput{lit/rows/sacharny2022lane.tex}
+\tableinput{lit/rows/dresner2008multiagent.tex}
+\end{littable}
+\end{frame}
+
+\begin{frame}[t]{Framework table (3 of 5): movement planning, computer OS}
+\begin{littable}
+\litgroup{Plan the movement: paths of many agents, reachable sets}
+\tableinput{lit/rows/silver2005cooperative.tex}
+\tableinput{lit/rows/ma2017delay.tex}
+\tableinput{lit/rows/chen2019robust.tex}\midrule
+\litgroup{Manage a shared resource: computer OS}
+\tableinput{lit/rows/ritchie1974unix.tex}
+\tableinput{lit/rows/gray1989leases.tex}
+\end{littable}
+\end{frame}
+
+\begin{frame}[t]{Framework table (4 of 5): OS for airspace, prices}
+\begin{littable}
+\litgroup{Manage a shared resource: OS for airspace, prices}
+\tableinput{lit/rows/hsieh2020skytrakx.tex}
+\tableinput{lit/rows/chaudhary2026deconflict.tex}
+\tableinput{lit/rows/carraminana2025fair.tex}
+\tableinput{lit/rows/he2024pricing.tex}
+\end{littable}
+\end{frame}
+
+\begin{frame}[t]{Framework table (5 of 5): works the method builds on}
+\begin{littable}
+\litgroup{Works the method builds on (no paper slide)}
+\tableinput{lit/rows/mei2025aios.tex}
+\tableinput{lit/rows/stonebraker2007end.tex}
+\tableinput{lit/rows/thomas2000survey.tex}
+\end{littable}
+\end{frame}

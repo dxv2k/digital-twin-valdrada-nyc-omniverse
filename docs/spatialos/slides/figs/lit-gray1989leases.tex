@@ -1,0 +1,22 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\node[box,draw=cA,minimum width=20mm] (a) at (13,46) {client A};
+\node[box,minimum width=20mm] (s) at (50,46) {server};
+\node[box,draw=cB,minimum width=20mm] (b) at (80,46) {client B};
+\draw[draw=cSoft] (a.south) -- (13,13);
+\draw[draw=cSoft] (s.south) -- (50,13);
+\draw[draw=cSoft] (b.south) -- (80,13);
+% lease term of A % src: Sec. 2
+\draw[draw=cA,line width=2pt] (11,36) -- (11,15.5);
+\node[lab,rotate=90,text=cA] at (7.5,26) {lease term};
+\draw[flow] (13,40) -- node[lab,above]{1 read} (50,40); % src: Sec. 2
+\draw[flow] (50,36) -- node[lab,above]{data and lease} (13,36); % src: Sec. 2
+\node[lab,anchor=west,text=cA] at (13.5,30) {reads from cache}; % src: Sec. 2
+\draw[flow] (80,31) -- node[lab,above]{2 write} (50,31); % src: Sec. 2
+\draw[flow] (50,25.5) -- node[lab,above]{3 approve the write?} (13,25.5); % src: Sec. 2, 3.1
+\draw[flow] (13,21) -- node[lab,above]{yes; copy discarded} (50,21); % src: Sec. 2
+\draw[flow] (50,19) -- node[lab,above]{4 written} (80,19); % src: Sec. 2
+\draw[draw=cWarn,dashed] (8,15.5) -- (83,15.5);
+\node[lab,anchor=north west,text=cWarn] at (14,15) {A unreachable: write waits for expiry}; % src: Sec. 2, 5
+\node[box,draw=cWarn,inner sep=2pt,minimum width=43mm,minimum height=9mm,font=\scriptsize] at (22,4.5) {server restart: delay writes\\for the longest term granted}; % src: Sec. 2
+\node[box,draw=cWarn,inner sep=2pt,minimum width=43mm,minimum height=9mm,font=\scriptsize] at (68,4.5) {client counts a shorter term:\\minus message time, clock error}; % src: Sec. 3.1; Sec. 5
+\end{tikzpicture}\end{document}

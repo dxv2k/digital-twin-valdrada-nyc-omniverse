@@ -1,0 +1,16 @@
+% Gaps: Gap column of the framework table (lit/rows/*.tex). Combination: gap slide (part2/taxonomy.tex).
+% 23 = number of reviewed works = number of files in lit/rows/.
+\begin{frame}[t]{Contribution: gaps in the reviewed works and what this study adds}
+\vspace{-2.5mm}\begingroup\centering\scriptsize\setlength{\tabcolsep}{1mm}\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}L{45mm}L{34mm}L{43mm}L{18mm}@{}}\toprule
+\textbf{Gap (work that leaves it open)} & \textbf{Nearest prior works} & \textbf{This study adds} & \textbf{Status}\\\midrule
+RQ1: no exclusive cells (\cite{astm2021f3548}) & \cite{dai2021airmatrix}; \cite{zahed2026resilient} & cells taken from these works; runs with and without them & built, measured\\
+RQ1: grants on data, not on space (\cite{gray1989leases}) & \cite{hsieh2020skytrakx}; \cite{chaudhary2026deconflict} & a working version: contact as a lease, seven main operations on cells & built, not measured alone\\ % src: chaudhary2026 issue 156: design of leases on 4D regions, not implemented; hsieh2020 Sec. IV-A: agents request and release 4D volumes at one manager
+RQ2: no new routes in flight (\cite{pradeep2026contingent}; \cite{sacharny2022lane}) & \cite{zahed2026resilient}; \cite{butler2020drone} & hold as an operation after a withdrawal; notification with the next reply & built, measured\\ % src: butler2020: withdrawal, affected flights rerouted; zahed2026 sec. II-B3 (already withdraws future reservations and replans affected routes)
+RQ3: no lost links (\cite{zahed2026resilient}; \cite{sacharny2022lane}) & \cite{pradeep2026contingent}; \cite{zahed2026resilient} & missing calls show a lost link; its space closes until vacancy is observed & built, cost measured\\ % src: pradeep2026: contingent flights; zahed2026 sec. II-B3: failed UAV
+RQ4: computing time not reported (\cite{zahed2026resilient}; \cite{chen2019robust}) & \cite{dai2021airmatrix}; \cite{sacharny2022lane} & time limit for the decisions of a step; time also with lost links & built, measured\\
+RQ5: no later requests or rejection (\cite{ma2017delay}) & \cite{liu2024capacity}; \cite{zahed2026resilient} & share of the demand served, also with faults & built, measured\\
+RQ6: failures not analyzed in token-based access (\cite{carraminana2025fair}) & \cite{carraminana2025fair}; \cite{fasmillan2024uspace} & tokens by past behaviour are known; added: score from events of the OS, budget in cell-hours at admission & designed, test planned\\\bottomrule % src: carraminana2025 sec. 3.2 (tokens), sec. 4.3 (tokens allocated by past behaviour of the operator); fasmillan2024 sec. 1.2 (reputation points, suggested)
+\end{tabular}\par\endgroup
+\rt{Our search of 23 works found no source that combines exclusive cells, lost-link handling for moving agents and observed vacancy of the closed space (gap slide). General web search, no systematic database search: slide \pageref{search}.}
+\end{frame}

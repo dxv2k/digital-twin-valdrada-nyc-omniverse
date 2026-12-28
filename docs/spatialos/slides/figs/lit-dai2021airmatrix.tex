@@ -1,0 +1,21 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% Dai, Pang, Low 2021 (arXiv:2107.12829v1): CFA* over a shared cell-occupancy table.
+\node[box,font=\scriptsize,minimum width=21mm,minimum height=8mm] (req) at (10.5,44) {flight requests,\\in arrival order}; % src: sec. 1.3, 4.2
+\node[box,font=\scriptsize,minimum width=24mm,minimum height=8mm] (exp) at (40,44) {A* tries next cell;\\enter, leave times}; % src: sec. 3.2, alg. 3
+\node[box,font=\scriptsize,minimum width=21mm,minimum height=8mm] (test) at (71,44) {cell free in\\that interval?}; % src: eq. 18, alg. 3 line 15
+\draw[flow] (req) -- (exp);
+\draw[flow] (exp) -- (test);
+\node[box,draw=cA,font=\scriptsize,minimum width=26mm,minimum height=8mm] (res) at (71,28) {extend path; at goal,\\cells are occupied}; % src: eq. 15-17, alg. 3
+\node[box,draw=cBad,font=\scriptsize,minimum width=26mm,minimum height=8mm] (hov) at (36,28) {hover in previous cell:\\within limit and free?}; % src: alg. 3 lines 16-19
+\node[box,draw=cBad,font=\scriptsize,minimum width=19mm,minimum height=8mm] (alt) at (9.5,28) {skip cell,\\other route}; % src: sec. 3.2, alg. 3 line 19
+\draw[flow,draw=cA] (test) -- node[lab,right]{yes} (res);
+\draw[flow,draw=cBad] ([xshift=-7mm]test.south) |- node[lab,pos=0.75,above]{no} (50,35) -| ([xshift=8mm]hov.north);
+\draw[flow,draw=cA] (hov) -- node[lab,above]{yes} (res);
+\draw[flow,draw=cBad] (hov) -- node[lab,above]{no} (alt);
+\node[box,fill=cSoft!50,font=\scriptsize,minimum width=83mm,minimum height=8mm] (tab) at (42,13)
+ {server table: cell (20 $\times$ 20 $\times$ 40 m) $\times$ time, at most one flight\\cells that overlap buildings are always occupied}; % src: sec. 2.1, eq. 2, eq. 18, sec. 4.1
+\draw[flow] (res.south) -- (res.south |- tab.north);
+\node[box,draw=cWarn,font=\scriptsize,minimum width=83mm] (mon) at (42,2)
+ {concept, in flight: planned vs.\ tracked use; cell green, yellow or red}; % src: sec. 2.1, fig. 1
+\draw[flow] (tab) -- (mon);
+\end{tikzpicture}\end{document}

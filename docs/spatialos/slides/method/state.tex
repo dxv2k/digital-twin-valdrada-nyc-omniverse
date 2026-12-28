@@ -1,0 +1,33 @@
+\begin{frame}[t]{State store: a main-memory database of the shared space (RQ2)}
+% built: spatialos/kernel/space_table.py (DictSpaceTable), actors.py, tracks.py, weather.py, kernel.py (add_zone,
+%        kernel_take), conformance.py (off-nominal volumes)
+% src: stonebraker2007end sec. 2.1: transaction-processing databases fit in main memory
+% src: teschner2003spatialhash: a hash of grid cells stores a sparse, unbounded grid
+% src: r.timeL.* as on the evaluation slide (three runs of scenario L); D.s10k.ivals = peak of the earlier sweep; towers per agent = 0.95 pi (500/600)^2, about two
+\centering\includegraphics{figs/m-state-store.pdf}
+\rt{Scenario L (three runs): \N{r.timeL.air} airborne UAVs report and \N{r.timeL.req} requests arrive per step; median \N{r.timeL.median}\,ms. Earlier sweep: \N{D.s10k.ivals} stored intervals. Sparse tables in main memory \parencite{stonebraker2007end,teschner2003spatialhash}.}
+\end{frame}
+
+\begin{frame}[t]{State store: one writer per time step; snapshot reads designed (RQ2)}
+% built: spatialos/kernel/kernel.py (single thread; syscall and tick are atomic; reports, detections and requests
+%        queued; _decide one at a time), eventlog.py (buffered log, no replay), signals.py (delivered with the
+%        answer of the next call; release and hold apply at once)
+% src: schneider1990statemachine: deterministic commands processed one at a time define the state
+% src: stonebraker2007end sec. 4.1: single-threaded sites run each command to completion; data partitioned
+% src: berenson1995isolation: snapshot reads are never blocked by writers
+% src: mohan1992aries: write-ahead logging for recovery
+% src: stonebraker2007end sec. 3, 4.1: a persistent redo log is a likely bottleneck; H-Store has none and recovers from replicas
+% src: manpages2026signal signal(7): a pending signal is handled at any return to user mode, also when the thread is scheduled, without a call
+% note: the time limit per step depends on machine speed, so a replay must log the decisions, not only the inputs
+\centering\includegraphics[width=\linewidth]{figs/m-state-step.pdf}\par
+\vspace{0.6mm}{\scriptsize\renewcommand{\arraystretch}{1.0}\setlength{\tabcolsep}{1mm}%
+\begin{tabular}{@{}L{42mm}L{51mm}L{49mm}@{}}\toprule
+\textbf{Choice} & \textbf{Reason} & \textbf{Source}\\\midrule
+One writer, fixed order & no locks; $\le$\N{p.cpt} requests, \N{p.budget}\,s a step & \cite{schneider1990statemachine,stonebraker2007end}\\
+Previous-step snapshot (designed) & reads do not delay writes & \cite{bernstein1983mvcc,berenson1995isolation}\\
+Hash of cell; R-tree for areas (designed) & one lookup per cell; a large area is one entry & \cite{teschner2003spatialhash,guttman1984rtree}\\
+Log of decisions (designed) & one server: a log; Stonebraker et al.\ use replicas & \cite{mohan1992aries,stonebraker2007end}\\
+Partition by tile (designed) & more cores; tiles must coordinate & \cite{stonebraker2007end}\\
+Notify with next answer & as Linux signals, but only after an operation & \cite{manpages2026signal}\\\bottomrule
+\end{tabular}\par}
+\end{frame}

@@ -1,0 +1,49 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% Three ways an application interacts with an OS, for Linux (left) and for this OS (right). Dashed: designed.
+% src Linux: Love 2010, ch. 1 and 5; man-pages syscalls(2), signal(7), statfs(2), proc(5), sysfs(5); nvtop README (NVML)
+% src this OS: spatialos/lib/libspace.py, spatialos/kernel/{calls,signals,kernel}.py
+\newcommand{\f}{\fontsize{7.6}{8.7}\selectfont}
+\tikzset{b/.style={draw=cInk,fill=white,rounded corners=1.2pt,align=center,inner sep=0.6pt,font=\f},
+  h/.style={font=\f\bfseries,inner sep=0pt,anchor=base}, l/.style={font=\f,align=left,anchor=west,inner sep=0pt},
+  call/.style={flow,draw=cA,line width=0.9pt}, sig/.style={flow,draw=cWarn,line width=0.9pt}, view/.style={flow,draw=cB,line width=0.9pt}}
+% #1 lower left x, #2 width, #3 y, #4 height, #5 options, #6 text
+\newcommand{\bx}[6]{\node[b,minimum width=#2mm,minimum height=#4mm,#5] at (#1+#2/2,#3+#4/2) {#6};}
+\draw[cSoft,line width=0.8pt] (64,0)--(64,50);
+%------------------------------------------------ Linux: lanes 0-20, 21-40, 41-62
+\node[h] at (31,48.6) {Linux};
+\node[h,text=cA] at (10,44.8) {OS calls}; \node[h,text=cWarn] at (30.5,44.8) {Signals}; \node[h,text=cB] at (51.5,44.8) {Views (read)};
+\bx{0}{40}{35.5}{7.5}{}{application}
+\bx{41}{21}{35.5}{7.5}{}{tools: df,\\top, nvtop}
+% signals reach the application on any return to it, not only after a call: the arrow passes the library and the call interface
+\bx{0}{62}{28}{5}{fill=cSoft!50}{}\node[font=\f,inner sep=0pt] at (43,30.5) {C library; nvtop on NVIDIA: NVML};
+\bx{0}{62}{13.5}{5}{fill=cA!12}{}\node[font=\f\bfseries,inner sep=0pt] at (43,16) {OS call interface};
+\bx{0}{20}{0}{11}{}{files,\\memory,\\locks}
+\bx{21}{19}{0}{11}{}{pending\\signals of a\\process}
+\bx{41}{21}{0}{11}{}{/proc, /sys,\\file system\\statistics}
+\draw[call] (2,35.5)--(2,33); \draw[call] (2,28)--(2,18.5); \draw[call] (2,13.5)--(2,11);
+\draw[sig] (22.3,11)--(22.3,35.5);
+\draw[view] (43,11)--(43,13.5); \draw[view] (43,18.5)--(43,28); \draw[view] (43,33)--(43,35.5);
+\node[l] at (3.7,23.3) {open, write,\\mmap, flock};
+\node[l] at (24.2,23.3) {SIGTERM,\\SIGSEGV};
+\node[l] at (44.7,23.3) {statfs; read\\/proc/stat};
+%------------------------------------------------ this OS: lanes 66-88, 89-111, 112-146
+\node[h] at (106,48.6) {This OS};
+\node[h,text=cA] at (77,44.8) {OS calls}; \node[h,text=cWarn] at (100,44.8) {Notifications}; \node[h,text=cB] at (129,44.8) {Views (read)};
+\bx{66}{45}{35.5}{7.5}{}{agent client, operator client}
+\bx{112}{16.5}{35.5}{7.5}{}{same\\clients}
+\bx{129.5}{16.5}{35.5}{7.5}{dashed}{tools: city,\\fleet view}
+\bx{66}{80}{28}{5}{fill=cSoft!50}{client library: one function per OS call}
+\bx{66}{80}{13.5}{5}{fill=cA!12}{\textbf{OS call interface}}
+\bx{66}{22}{0}{11}{}{reservations,\\positions of\\agents}
+\bx{89}{22}{0}{11}{}{pending\\notifications\\of an agent}
+\bx{112}{16.5}{0}{11}{}{own and\\taken cells,\\closed areas}
+\bx{129.5}{16.5}{0}{11}{dashed}{load per area,\\fleet, score,\\budget}
+\draw[call] (68,35.5)--(68,33); \draw[call] (68,28)--(68,18.5); \draw[call] (68,13.5)--(68,11);
+\draw[sig] (91,11)--(91,13.5); \draw[sig] (91,18.5)--(91,28); \draw[sig] (91,33)--(91,35.5);
+\draw[view] (114,11)--(114,13.5); \draw[view] (114,18.5)--(114,28); \draw[view] (114,33)--(114,35.5);
+\draw[view,dashed] (131.5,11)--(131.5,13.5); \draw[view,dashed] (131.5,18.5)--(131.5,28); \draw[view,dashed] (131.5,33)--(131.5,35.5);
+\node[l] at (69.7,23.3) {connect, request,\\release, hold,\\report};
+\node[l] at (92.7,23.3) {withdrawal,\\contingent\\agent, weather};
+\node[l] at (115.7,23.3) {check,\\query,\\read};
+\node[l] at (133.2,23.3) {read};
+\end{tikzpicture}\end{document}

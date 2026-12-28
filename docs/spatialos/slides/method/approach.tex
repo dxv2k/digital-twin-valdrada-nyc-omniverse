@@ -1,0 +1,38 @@
+\begin{frame}[t]{Approach: clients share one server state through one call interface}
+% src: spatialos/kernel/kernel.py (calls, step order, push_detections), conformance.py, scheduler.py; score and budget: no code
+% src: fleet/dispatch.py, fleet/drone.py: trips are assigned by direct calls; the drone reads the dispatcher's booked/closed state and claim ids
+\begin{figure}\centering\includegraphics[width=\linewidth,height=51mm,keepaspectratio]{figs/overview}\end{figure}
+\rt{The state store is the single source of truth; clients never negotiate space with each other. Build limit: operator and agents also share memory. The parts mirror a computer OS \parencite{ritchie1974unix,mei2025aios}.}
+\end{frame}
+
+\begin{frame}[t]{Connection: each client holds a session that its calls keep alive}
+% src: kernel.py syscall (every call sets last_call; signals returned with the reply), tick step 3, _lost, _given_up
+% src: DESIGN.md (init_credentials, connect creates a child session); lib/transport.py (InProc only; socket out of scope)
+% src: interuss2021utmapi utm.yaml: subscriptions notify of changes and expire at end time unless refreshed
+\begin{figure}\centering\includegraphics[width=\linewidth,height=40mm,keepaspectratio]{figs/m-approach-session}\caption{Dashed: designed. Blue: from the OS.}\end{figure}
+\rt{Contact is a lease \parencite{gray1989leases}; reservations outlive it until vacancy is observed. A timeout only suspects a failure \parencite{chandra1996unreliable}. Notifications arrive only with the reply to a call, unlike Linux signals \parencite{manpages2026signal}. Designed: two-way connection \parencite{fette2011websocket}.}
+\end{frame}
+
+\begin{frame}[t]{Visibility: what each client contributes, sees and cannot see}
+% src: kernel.py _sys_read (tracks carry the agent number), _sys_check (cells and times only), _sys_collect, _sys_signal
+% src: world/stub.py radar_detections (range, probability, noise; no line-of-sight test); khawaja2022survey: buildings obstruct the view (Sec. I); intent is sometimes hard to learn (Sec. I)
+% src: faa2021remoteid: broadcast at least 1 message per second
+\begingroup\scriptsize\renewcommand{\arraystretch}{1.25}\setlength{\tabcolsep}{1.0mm}%
+\begin{tabular}{@{}L{18mm}L{28mm}L{33mm}L{30mm}L{26mm}@{}}\toprule
+\textbf{Client} & \textbf{Contributes} & \textbf{Sees} & \textbf{Does not see} & \textbf{Limits}\\\midrule
+\textbf{Agent} & reports each step (Remote ID: $\geq$1 per second \cite{faa2021remoteid}); check, request, hold, release
+ & own reservations and notifications; closed areas; nearby tracks; \dz{occupancy along its route}
+ & others' reservations and routes; \dz{others' session numbers (tracks show them today)}
+ & lost link after \N{p.link} steps without a call; region read is size-limited\\\midrule
+\textbf{Operator} & opens sessions and assigns trips to its agents; collects ended ones; \dz{own credentials}
+ & usage of each ended agent; \dz{live state of its agents; load per area; score and budget}
+ & other operators' agents: it can collect and signal only its own
+ & \dz{budget limits what its agents may reserve}\\\midrule
+\textbf{Observation} & object positions each step, also of objects that never report
+ & nothing: it only writes
+ & identity; intent is only estimated \cite{khawaja2022survey}; reservations
+ & range \N{p.range}\,m; line of sight \cite{khawaja2022survey} (not simulated by the simple radar)\\\bottomrule
+\end{tabular}\par\endgroup
+\vspace{1mm}{\scriptsize\color{cAdapt}$\dagger$ designed, not built.}
+\rt{Each client gets only what its task needs \parencite{saltzer1975protection}. A report names its agent but relies on its honesty; radar checks without names.}
+\end{frame}

@@ -1,0 +1,13 @@
+% lit hsieh2020skytrakx: SkyTrakx toolkit; agents request and release operation volumes from one airspace manager. Facts: see comments % src: on each line.
+\begin{frame}[t]{Request and release of 4D volumes at one manager (Hsieh et al. 2020)}
+\litpath{Manage a shared resource \,/\, OS for airspace}
+\begin{columns}[T]
+\begin{column}{0.585\textwidth}\centering\includegraphics[width=\linewidth,height=52mm,keepaspectratio]{figs/lit-hsieh2020skytrakx}\end{column}
+\begin{column}{0.385\textwidth}
+\rt{\lead{Problem} Provably safe UAV coordination. % src: abstract; Sec. I
+\par\lead{Method} Manager records only disjoint volumes; safety proof assumes no violation. % src: Sec. IV-A, Fig. 3; Sec. IV-C, Prop. 1
+\par\lead{Evaluation} Gazebo, 2--10 quadrotors; short vs. long volumes: 1.3--2.9$\times$ faster, 2.0--5.0$\times$ more manager checks per second. % src: Sec. VI-B, VI-C, Table I (speedup 1.29-2.87, rectangles per second 2.01-4.98)
+\par\lead{Gap} Recovery after violations; computing time.} % src: Sec. VII; Sec. VI-C (simulated time only)
+\end{column}
+\end{columns}
+\end{frame}

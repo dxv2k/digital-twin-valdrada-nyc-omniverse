@@ -1,35 +1,45 @@
-\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
-\tikzset{l/.style={box,anchor=west,text width=36.5mm,minimum height=6.2mm,inner sep=1.2pt,font=\fontsize{10}{11}\selectfont},g/.style={box,text width=27mm,minimum height=10mm,inner sep=1.5pt,font=\fontsize{10}{11}\selectfont\bfseries},t/.style={anchor=west,font=\fontsize{10}{11}\selectfont,align=left,inner sep=1pt}}
-\node[g,text width=22mm,draw=cIntro,fill=cIntro!10] (r) at (11,-27.3) {many agents, one space};
-\node[l] (n0) at (61,-0.0) {4D volumes per flight};
-\node[t] at (99,-0.0) {compare planned volumes\\[-0.7mm]{\color{cReuse}ASTM 2021}};
-\node[l] (n1) at (61,-7.8) {airspace cells};
-\node[t] at (99,-7.8) {reserve cells of a grid\\[-0.7mm]{\color{cReuse}Dai et al.\ 2021}};
-\node[l] (n2) at (61,-15.6) {lanes};
-\node[t] at (99,-15.6) {schedule one-way lanes\\[-0.7mm]{\color{cReuse}Sacharny et al.\ 2022}};
-\node[l] (n3) at (61,-23.4) {paths of many agents};
-\node[t] at (99,-23.4) {plan one after another\\[-0.7mm]{\color{cReuse}Silver 2005}};
-\node[l] (n4) at (61,-31.2) {reachable sets};
-\node[t] at (99,-31.2) {reserve reachable positions\\[-0.7mm]{\color{cReuse}Chen et al.\ 2019}};
-\node[l] (n5) at (61,-39.0) {computer OS};
-\node[t] at (99,-39.0) {grant resources from one state\\[-0.7mm]{\color{cReuse}Ritchie and Thompson 1974}};
-\node[l] (n6) at (61,-46.8) {OS for airspace};
-\node[t] at (99,-46.8) {request and release volumes\\[-0.7mm]{\color{cReuse}Hsieh et al.\ 2020}};
-\node[l] (n7) at (61,-54.6) {prices};
-\node[t] at (99,-54.6) {charge for crowded airspace\\[-0.7mm]{\color{cReuse}Carrami\~nana et al.\ 2025}};
-\node[g] (g0) at (42.5,-7.8) {reserve space};
-\draw (r.east) -- ++(3,0) |- (g0.west);
-\draw (g0.east) -- ++(2.5,0) |- (n0.west);
-\draw (g0.east) -- ++(2.5,0) |- (n1.west);
-\draw (g0.east) -- ++(2.5,0) |- (n2.west);
-\node[g] (g1) at (42.5,-27.3) {plan the movement};
-\draw (r.east) -- ++(3,0) |- (g1.west);
-\draw (g1.east) -- ++(2.5,0) |- (n3.west);
-\draw (g1.east) -- ++(2.5,0) |- (n4.west);
-\node[g] (g2) at (42.5,-46.8) {manage a shared resource};
-\draw (r.east) -- ++(3,0) |- (g2.west);
-\draw (g2.east) -- ++(2.5,0) |- (n5.west);
-\draw (g2.east) -- ++(2.5,0) |- (n6.west);
-\draw (g2.east) -- ++(2.5,0) |- (n7.west);
-
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm,font=\fontsize{8}{9}\selectfont]
+\tikzset{g/.style={box,text width=20mm,minimum height=9mm,inner sep=1.5pt,font=\fontsize{8}{9}\selectfont\bfseries},
+ l/.style={box,anchor=west,text width=30mm,minimum height=4.8mm,inner sep=0.8pt},
+ w/.style={anchor=west,align=left,inner sep=1pt}}
+\node[g,text width=17mm,draw=cIntro,fill=cIntro!10] (root) at (9,-32.5) {many agents, one space};
+\node[l] (n0) at (52,-3.7) {4D volumes per flight};
+\node[w] (w0) at (88,-3.7) {ASTM 2021, Liu 2024, Kuo 2024, Pradeep 2026,\\Fas-Mill\'an 2024, Bertram 2021};
+\draw (n0.east) -- (w0.west);
+\node[l] (n1) at (52,-10.2) {airspace cells};
+\node[w] (w1) at (88,-10.2) {Dai 2021, Zahed 2026, Butler 2020};
+\draw (n1.east) -- (w1.west);
+\node[l] (n2) at (52,-15.8) {lanes};
+\node[w] (w2) at (88,-15.8) {Sacharny 2022};
+\draw (n2.east) -- (w2.west);
+\node[l] (n3) at (52,-21.4) {intersection tiles};
+\node[w] (w3) at (88,-21.4) {Dresner 2008};
+\draw (n3.east) -- (w3.west);
+\node[l] (n4) at (52,-27.0) {paths of many agents};
+\node[w] (w4) at (88,-27.0) {Silver 2005, Ma 2017};
+\draw (n4.east) -- (w4.west);
+\node[l] (n5) at (52,-32.6) {reachable sets};
+\node[w] (w5) at (88,-32.6) {Chen 2019};
+\draw (n5.east) -- (w5.west);
+\node[l] (n6) at (52,-38.2) {computer OS};
+\node[w] (w6) at (88,-38.2) {Ritchie 1974, Gray 1989, Mei 2025$^\dagger$};
+\draw (n6.east) -- (w6.west);
+\node[l] (n7) at (52,-43.8) {OS for airspace};
+\node[w] (w7) at (88,-43.8) {Hsieh 2020, Chaudhary 2026};
+\draw (n7.east) -- (w7.west);
+\node[l] (n8) at (52,-49.4) {prices};
+\node[w] (w8) at (88,-49.4) {Carrami\~nana 2025, He 2024};
+\draw (n8.east) -- (w8.west);
+\node[l] (n9) at (52,-55.0) {main-memory database};
+\node[w] (w9) at (88,-55.0) {Stonebraker 2007$^\dagger$};
+\draw (n9.east) -- (w9.west);
+\node[l] (n10) at (52,-60.6) {behavioural scoring};
+\node[w] (w10) at (88,-60.6) {Thomas 2000$^\dagger$};
+\draw (n10.east) -- (w10.west);
+\node[g] (r) at (35.5,-12.6) {reserve space};
+\node[g] (p) at (35.5,-29.8) {plan the movement};
+\node[g] (m) at (35.5,-49.4) {manage a shared resource};
+\foreach \g/\ns in {r/{n0,n1,n2,n3},p/{n4,n5},m/{n6,n7,n8,n9,n10}}{
+  \draw (root.east) -- ++(3,0) |- (\g.west);
+  \foreach \n in \ns \draw (\g.east) -- ++(2.5,0) |- (\n.west);}
 \end{tikzpicture}\end{document}

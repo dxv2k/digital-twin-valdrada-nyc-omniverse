@@ -1,0 +1,13 @@
+% lit he2024pricing: distributed planning of a spatially separated UAV route network with congestion prices. Facts: see comments % src: on each line (accepted manuscript, CityUHK Scholars).
+\begin{frame}[t]{Route network planning with congestion prices (He et al. 2024)}
+\litpath{Manage a shared resource \,/\, prices}
+\begin{columns}[T]
+\begin{column}{0.585\textwidth}\centering\includegraphics[width=\linewidth,height=52mm,keepaspectratio]{figs/lit-he2024pricing}\end{column}
+\begin{column}{0.385\textwidth}
+\rt{\lead{Problem} Routes for many origin--destination pairs, without priorities. % src: Sec. 2.3, 3.2, 7
+\par\lead{Method} Parallel replanning; shared cells priced; one update per iteration. % src: Sec. 4.3, Fig. 6
+\par\lead{Evaluation} 2D, 10 routes: 3.1\,s; adapted conflict-based search unsolved after 3600\,s. % src: Table 3; Sec. 6.2
+\par\lead{Gap} Separation in time, failures, admission.} % src: Sec. 1 (spatial separation, pre-flight), 3.2, 7 (no failure or admission step)
+\end{column}
+\end{columns}
+\end{frame}

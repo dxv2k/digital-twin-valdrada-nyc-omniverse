@@ -1,0 +1,19 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% Deconflict (GitHub issue 156, a design; not built): leases on 4D regions.
+\node[box,draw=cA,font=\scriptsize] (a) at (8,47) {robot A}; % src: primitive mapping (arbitrate)
+\node[box,draw=cB,font=\scriptsize] (b) at (8,37) {robot B};
+\node[box,font=\scriptsize,fill=cSoft!50] (arb) at (44,42) {disjoint from\\all live leases?}; % src: primitive mapping (lease, arbitrate)
+\node[lab] at (23,49) {request\\volume $\times$ time};
+\draw[flow,draw=cA] (a.east) -- (arb.170);
+\draw[flow,draw=cB] (b.east) -- (arb.190);
+\node[box,draw=cA,font=\scriptsize] (l) at (77,49) {yes: lease}; % src: primitive mapping (lease)
+\node[box,draw=cBad,font=\scriptsize] (r) at (77,36) {no: rejected,\\sent to free lane}; % src: primitive mapping (arbitrate)
+\draw[flow,draw=cA] (arb.10) -- (l.west);
+\draw[flow,draw=cBad] (arb.-10) -- (r.west);
+\node[box,font=\scriptsize] (occ) at (25,21) {occupancy confirmed by\\sensor, not by the robot:\\then release next lease}; % src: primitive mapping (effect_witness); what's new
+\node[box,draw=cWarn,font=\scriptsize] (st) at (69,21) {lease held, no motion:\\stalled; reclaim,\\physical recovery}; % src: primitive mapping (liveness)
+\draw[flow] (occ.north) -- ([xshift=-7mm]arb.south);
+\draw[flow,draw=cWarn] ([xshift=7mm]arb.south) -- ([xshift=-7mm]st.north);
+\draw[dashed,draw=cReuse] (1,11) -- (87,11);
+\node[lab] at (44,6) {below this layer: certified real-time reflex loop\\on each robot (braking, collision avoidance)}; % src: hardest risk
+\end{tikzpicture}\end{document}

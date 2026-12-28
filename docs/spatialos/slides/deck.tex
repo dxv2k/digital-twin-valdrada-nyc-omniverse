@@ -33,6 +33,10 @@
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcommand{\field}[1]{{\scriptsize\bfseries\color{cReuse}#1}\\[0.2mm]}
 \newcommand{\lead}[1]{{\bfseries\color{cReuse}#1.} }
+% literature slides (lit/*.tex): family path above the content; one-row component table of a reviewed work
+\newcommand{\litpath}[1]{\vspace{-1mm}{\scriptsize\color{cReuse}#1\par}\vspace{0.8mm}}
+% a designed (not built) item inside a table
+\newcommand{\dz}[1]{\textcolor{cAdapt}{#1$^{\dagger}$}}
 \hyphenpenalty=800\emergencystretch=3em
 
 % running text of a main slide; terms.py counts its words (limit 40)
@@ -88,24 +92,11 @@ $C_i(t)\subset\mathcal{A}\times\mathcal{T}$ & off-nominal volume of agent or unk
 \textbf{Requirement} (i) & $R_i(t)\cap R_j(t)=\emptyset$ for all agents $i\neq j$\\
 \textbf{Requirement} (ii) & after a fault, $C_i(t)$ contains every position that agent $i$ can have reached, and $C_i(t)\cap R_j(t)=\emptyset$ for all $j\neq i$\\
 \textbf{Requirement} (iii) & all decisions of a time step take less than the time limit $\Delta t$\\\midrule
-\textbf{Objective} & none: the served demand is measured, not maximised\\\bottomrule
+\textbf{Objective} & maximise the number of served requests, subject to (i)--(iii); this study uses a rule and shows no optimum\\\bottomrule
 \end{tabular}
 \end{frame}
 
-\begin{frame}[t]{Research questions: components of the operating system}
-\par\footnotesize\renewcommand{\arraystretch}{1.27}
-\begin{tabular}{@{}L{8mm}L{26mm}L{64mm}L{37mm}@{}}\toprule
-& \textbf{Component} & \textbf{Design question} & \textbf{Evaluated by}\\\midrule
-RQ1 & Primitives, operations & What unit does the OS allocate, and which operations does it offer? & losses of separation (primitives only)\\
-RQ2 & State & How does the OS keep a single source of truth, and propagate changes to the agents? & closed area with notification\\
-RQ3 & Failure handling & What does the OS do with an agent that it cannot hear, or an unknown object? & withdrawals, collisions\\
-RQ4 & Scheduling & In which order, and how fast, are requests decided? & computing time\\
-RQ5 & Admission & How much of the demand can exclusive reservation admit? & share of the demand served\\\midrule
-RQ6 & Operator, prices & How does the OS give its state, and a price of space, to an operator? & fixed-rule operator: built; operator AI and prices: designed\\\bottomrule
-\end{tabular}
-\rt{\textbf{Assumptions:} speed at most $v_{\max}=\N{p.vmax}$\,m/s; agents follow notifications while the link works; the OS does not fail. \textbf{Out of scope:} optimal routes, fairness, hostile agents.}
-\end{frame}
-
+\input{part1/rq}
 \begin{frame}[t]{Glossary}
 \par\vspace{-2.5mm}\footnotesize\setlength{\tabcolsep}{1mm}\renewcommand{\arraystretch}{1}
 \begin{tabular}{@{}L{26mm}L{79mm}L{36mm}@{}}\toprule
@@ -117,308 +108,48 @@ Further terms: Appendix A, slides \pageref{terms:method} and \pageref{terms:eval
 
 %================================================================================================== part 2
 \setcounter{deckpart}{2}
-\begin{frame}[t]{Approaches to shared space}
-\vspace{-2.5mm}\begin{figure}\centering\includegraphics{figs/landscape}\caption{Taxonomy tree of the reviewed approaches, one example each. All sources: slide \pageref{taxsources}.}\end{figure}
-\end{frame}
+\input{part2/framework}
+% one slide per reviewed work (two for the nearest), grouped as in the taxonomy tree
+\input{lit/astm2021f3548}
+\input{lit/liu2024capacity}
+\input{lit/kuo2024safety}
+\input{lit/pradeep2026contingent}
+\input{lit/fasmillan2024uspace}
+\input{lit/bertram2021fastmdp}
+\input{lit/dai2021airmatrix}
+\input{lit/zahed2026resilient}
+\input{lit/butler2020drone}
+\input{lit/sacharny2022lane}
+\input{lit/dresner2008multiagent}
+\input{lit/silver2005cooperative}
+\input{lit/ma2017delay}
+\input{lit/chen2019robust}
+\input{lit/ritchie1974unix}
+\input{lit/gray1989leases}
+\input{lit/hsieh2020skytrakx}
+\input{lit/chaudhary2026deconflict}
+\input{lit/carraminana2025fair}
+\input{lit/he2024pricing}
 
-\begin{frame}[t]{Taxonomy: approaches by component of the operating system}
-\vspace{-2.5mm}{\normalsize\setlength{\tabcolsep}{0.6mm}\renewcommand{\arraystretch}{1.03}
-\begin{tabular}{@{}L{33.5mm}L{21.5mm}L{22.5mm}L{25.5mm}L{22mm}L{14.5mm}@{}}\toprule
-\textbf{Approach} & \textbf{Primitive} & \textbf{State} & \textbf{Failure handling} & \textbf{Scheduling, admission} & \textbf{Prices}\\\midrule
-4D volumes per flight & 4D volume & many suppliers & contingent flight & first planned & --\\
-Airspace cells & exclusive cell & central server & closed region & order of arrival & --\\
-Lanes & lane slot & lane schedule & speed changes & departure time & --\\
-Paths of many agents & place, time & reserved paths & random delays & one by one & --\\
-Reachable sets & space-time & earlier plans & one intruder & fixed priority & --\\
-Computer OS & file, process & system tables & expiry & in turns & --\\
-OS for airspace & 4D volume & one manager & violation only & on arrival & --\\
-Prices & 4D volume & token service & -- & by priority & per place\\\midrule
-\textbf{This study} & cell, time step & one state & volume, hold & each time step & per cell\\
-\textit{status} & \textit{built} & \textit{built} & \textit{built} & \textit{built} & \textit{designed}\\\bottomrule
-\end{tabular}\par}
-\rt{Fixed-rule operator: built; operator AI and prices: designed. Sources: slide \pageref{taxsources}. --: not reported.}
-\end{frame}
-
-\begin{frame}[t]{Research gap}
-\begingroup\centering\footnotesize\renewcommand{\arraystretch}{1.14}
-\setlength{\tabcolsep}{1.3mm}\begin{tabular}{@{}L{38mm}L{16mm}L{18mm}L{25mm}L{18mm}L{17mm}@{}}\toprule
-& \textbf{Primitive:} & \textbf{State:} & \textbf{Failure handling:} & \textbf{Scheduling:} & \textbf{Admission:}\\
-\textbf{Source} & exclusive cells & changes in flight & lost link or failed UAV & computing time & rejection or delay\\\midrule
-\cite{bertram2021fastmdp} & no & no & -- & yes & --\\
-\cite{pradeep2026contingent} & no & no & contingent flight & -- & yes\\
-\cite{kuo2024safety} & no & yes & contingent flight & -- & --\\
-\cite{hsieh2020skytrakx} & no & yes & violation only & yes & yes\\
-\cite{sacharny2022lane} & no, lanes & yes & speed changes only & yes & yes\\
-\cite{chen2019robust} & no & yes & one intruder & -- & yes\\
-\cite{dai2021airmatrix} & yes & no & -- & yes & yes\\
-\cite{zahed2026resilient} & yes & yes & failed UAV & -- & yes\\\midrule
-This study & yes & yes & lost link & yes & yes\\\bottomrule
-\end{tabular}\par\vspace{1mm}\endgroup
-\rt{--: not reported. \textbf{Gap:} no reviewed work covers all five components that are built here. The nearest, \textcite{zahed2026resilient}, does not report computing time.}
-\end{frame}
+\input{part2/table}
+\input{part2/tree}
+\input{part2/taxonomy}
 
 %================================================================================================== part 3
 \setcounter{deckpart}{3}
-\begin{frame}[t]{Approach: one operating system with two kinds of clients}
-\begin{figure}\centering\includegraphics[height=47mm]{figs/overview}\caption{Dashed: designed. Fixed-rule operator: built; operator AI and prices: designed.}\end{figure}
-\rt{The OS is the single source of truth: every update goes into its state, and changes are propagated back to the agents. It does not steer. It knows reports and observations, not true positions.}
-\end{frame}
-
-\begin{frame}[t]{Primitives and the reasons for them (RQ1)}
-\begin{columns}[T,onlytextwidth]
-\column{70mm}\vspace{2mm}\footnotesize\renewcommand{\arraystretch}{1.35}
-\begin{tabular}{@{}L{21mm}L{46mm}@{}}\toprule
-\textbf{Primitive} & \textbf{Reason}\\\midrule
-Cell, \N{p.voxel}\,m & a conflict is one lookup in a table, for any shape of route\\
-Time step, \N{p.tick}\,s & all requests of a step are decided on the same state\\
-Reservation, exclusive & one holder per cell and time; separation follows from the plan\\\bottomrule
-\end{tabular}
-\rt{A route reserves all cells within \N{p.rbuf}\,m, \N{p.tbuf} time steps before and after passage. Planned positions stay at least \N{d.sep}\,m apart. These primitives are known \parencite{dai2021airmatrix}.}
-\column{74mm}
-\begin{figure}\centering\includegraphics[width=73mm]{figs/spacetime}\caption{Two reservations that satisfy requirement (i).}\end{figure}
-\end{columns}
-\end{frame}
-
-\begin{frame}[t]{Operations and the reasons for them (RQ1)}
-\begingroup\centering\vspace{1mm}\small\renewcommand{\arraystretch}{1.35}
-\begin{tabular}{@{}L{17mm}L{52mm}L{68mm}@{}}\toprule
-\textbf{Operation} & \textbf{Effect on the state} & \textbf{Reason}\\\midrule
-Check & none; returns the collision intervals & an agent can look for a free departure time\\
-Request & adds a reservation, whole or not at all & no agent starts with a part of its route\\
-Release & removes a reservation & space is free for others before it expires\\
-Hold & replaces the route by the present position & an agent that cannot continue still needs space\\
-Query & none; returns the reservation & an agent sees what the OS has stored\\
-Report & stores position and time & the state follows the agent\\\bottomrule
-\end{tabular}\par\vspace{1mm}\endgroup
-\rt{Agents change the state only through these operations. Inputs and errors: slide \pageref{operations}.}
-\end{frame}
-
-\begin{frame}[t]{State: updates and their propagation (RQ2)}
-\begingroup\centering\footnotesize\renewcommand{\arraystretch}{1.3}
-\begin{tabular}{@{}L{36mm}L{53mm}L{47mm}@{}}\toprule
-\textbf{Update} & \textbf{Change of the state} & \textbf{Propagated to}\\\midrule
-Report of an agent & position, time of last report and observation & the agent, if outside its reservation\\
-Observation by a tower & position, time of last observation, or new unknown object & agents near an unknown object\\
-Granted request & reservation added & the agent\\
-Hold & cells taken, other reservations withdrawn & agents that lose cells\\
-Lost link & agent contingent, off-nominal volume & agents with cells in the volume\\
-Weather restriction & area closed from a start time & agents in the area that cannot fly in this wind\\\bottomrule
-\end{tabular}\par\vspace{1mm}\endgroup
-\rt{Towers stand every \N{p.spacing}\,m with \N{p.range}\,m range. A notification reaches an agent with the answer to its next operation; an agent with a lost link receives none.}
-\end{frame}
-
-\begin{frame}[t]{Failure handling: states of an agent (RQ3)}
-\begin{figure}\centering\includegraphics[width=138mm]{figs/states}\caption{Nominal, non-conforming, contingent and ended after \textcite{astm2021f3548}. Dashed: added in this study; in the standard a contingent flight can only end \parencite{interuss2021utmapi}.}\end{figure}
-\end{frame}
-
-\begin{frame}[t]{Failure handling: radius of the off-nominal volume (RQ3)}
-\label{radius}
-\begin{columns}[T,onlytextwidth]
-\column{55mm}
-\rt{Known bound \parencite{mitchell2005reachable,chen2019robust}:}
-{\small\[\rho_i(t)=\min\{\rho_0+v_{\max}(t-s_i),\,\rho_{\max}\}\]}
-{\footnotesize\renewcommand{\arraystretch}{1.15}\begin{tabular}{@{}ll@{}}
-$s_i$ & time of the last observation\\
-$\rho_0$ & initial radius, \N{p.r0}\,m\\
-$v_{\max}$ & maximum speed, \N{p.vmax}\,m/s\\
-$\rho_{\max}$ & maximum radius, \N{p.rmax}\,m\end{tabular}\par}
-\rt{\textbf{Deviations from requirement (ii):} maximum radius after \N{d.capt}\,s; cells of holds, take-off, landing and contingent agents are omitted; no volume before the lost link is detected (\N{p.link} time steps).}
-\column{85mm}
-\begin{figure}\centering\includegraphics[width=76mm]{figs/twoclocks}\caption{Example: radar observes the agent for two time steps after the lost link is detected.}\end{figure}
-\end{columns}
-\end{frame}
-
-\begin{frame}[t]{Scheduling and admission: one time step (RQ4, RQ5)}
-\begin{figure}\centering\includegraphics[width=139mm]{figs/tick}\caption{The OS updates the state and handles failures before it decides requests.}\end{figure}
-\rt{\textbf{Order:} emergencies, then agents with the fewest recent decisions. \textbf{Limit:} \N{p.budget}\,s; other requests wait.}
-\rt{\textbf{Admission:} all cells free, or rejected. Agents try \N{tries} fixed departure times, then abandon the trip.}
-\end{frame}
-
-\begin{frame}[t]{Operator: prices and chokepoints (RQ6)}
-\begin{columns}[T,onlytextwidth]
-\column{52mm}
-{\small\[P(\pi)=\sum_{(a,t)\in\pi}p(a,t)\]}
-{\footnotesize\renewcommand{\arraystretch}{1.15}\begin{tabular}{@{}lL{40mm}@{}}
-$P(\pi)$ & price of path $\pi$\\
-$p(a,t)$ & price of cell $a$ at time $t$: collision risk and congestion; weights are open\end{tabular}\par}
-\rt{\textbf{Intended effect:} fewer trips through a \textbf{chokepoint}, a place many trips must pass, like a strait in shipping \parencite{verschuur2025chokepoints}.}
-\rt{Fixed-rule operator: built; operator AI and prices: designed.}
-\column{90mm}
-\begin{figure}\centering\includegraphics[width=89mm]{figs/city}\caption{Example, not a result: two paths from the warehouses to a residential area.}\end{figure}
-\end{columns}
-\end{frame}
-
-\begin{frame}[t]{Summary of the method}
-\label{summary}
-\vspace{-2.5mm}\begingroup\centering\normalsize\setlength{\tabcolsep}{1mm}\renewcommand{\arraystretch}{1.05}
-\begin{tabular}{@{}L{43mm}L{47mm}L{36mm}L{14.5mm}@{}}\toprule
-\textbf{Component} & \textbf{Mechanism} & \textbf{Evaluated by} & \textbf{Status}\\\midrule
-\multicolumn{4}{@{}l}{\textit{Client: agent}}\\
-Primitives (RQ1) & exclusive cells per time step & losses of separation & built\\
-Operations (RQ1) & six, with defined errors & not separately & built\\
-State (RQ2) & from reports and towers & holds outside cells & built\\
-Propagation (RQ2) & notification with next answer & closed area in gusts & built\\
-Failure handling (RQ3) & off-nominal volume, hold & withdrawals, collisions & built\\
-Scheduling (RQ4) & fewest recent decisions first & computing time & built\\
-Admission (RQ5) & whole request or nothing & demand served & built\\\midrule
-\multicolumn{4}{@{}l}{\textit{Client: operator}}\\
-Fixed-rule operator (RQ6) & starts agents, assigns parcels & delivery run & built\\
-Operator AI, prices (RQ6) & price of a path, weights open & not evaluated & designed\\\bottomrule
-\end{tabular}\par\endgroup
-\vspace{1mm}{\small Sources: slide \pageref{sumsources}.\par}
-\end{frame}
-
-\begin{frame}[t]{Contribution}
-\rt{The primitives are known. The contribution is one design that joins the components, and the joint evaluation of the five built ones. Four elements combine known parts; they were not evaluated separately.}
-\begingroup\centering\vspace{2.5mm}\small\renewcommand{\arraystretch}{1.4}
-\begin{tabular}{@{}L{27mm}L{64mm}L{47mm}@{}}\toprule
-\textbf{Component} & \textbf{Element without a known source} & \textbf{Nearest work}\\\midrule
-Operations & one set of operations with defined errors & \cite{hsieh2020skytrakx}; \cite{chaudhary2026deconflict}\\
-State & take-off or landing inferred from observation; no withdrawal & \cite{eurocontrol2025acas}\\
-Failure handling & time of last report and of last observation used separately & \cite{chandra1996unreliable}; \cite{chen2019robust}\\
-& hold as one operation, with count of withdrawals & \cite{butler2020drone}; \cite{zahed2026resilient}\\\bottomrule
-\end{tabular}\par\endgroup
-\rt{Search: \N{n.queries} queries, slide \pageref{search}.}
-\end{frame}
+\input{method/approach}
+\input{method/primitives}
+\input{method/operations}
+\input{method/state}
+\input{method/failure}
+\input{method/scheduling}
+\input{method/operator}
+\input{method/summary}
+\input{method/contribution}
 
 %================================================================================================== part 4
 \setcounter{deckpart}{4}
-\begin{frame}[t]{Evaluation setup}
-\begin{columns}[T,onlytextwidth]
-\column{72mm}\footnotesize\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{@{}lL{25mm}L{17mm}c@{}}\toprule
-& \textbf{Routes} & \textbf{Reservation} & \textbf{Avoidance}\\\midrule
-A & direct & -- & --\\
-B & layers by heading & -- & --\\
-C & layers by heading & -- & yes\\
-D & layers by heading & cells & --\\
-E & layers by heading & cells & yes\\\bottomrule
-\end{tabular}
-\column{70mm}\footnotesize\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{@{}lrrr@{}}\toprule
-\textbf{Scenario} & \textbf{Side} & \textbf{Target number} & \textbf{per km$^2$}\\\midrule
-S & \N{km.ssmall}\,km & \N{spec.small} & \N{b.densS}\\
-M & \N{km.s1k}\,km & \N{spec.target} & \N{b.densM}\\
-L & \N{km.s10k}\,km & \N{spec.target10} & \N{b.densL}\\\bottomrule
-\end{tabular}\\[2mm]
-\begin{tabular}{@{}lr@{}}\toprule
-\textbf{Fault (scenario M, condition D)} & \textbf{Seeds}\\\midrule
-lost link, \N{p.lostrate} per flight-hour: UAV hovers & \N{r.Dhovers.runs}\\
-the same: UAV lands after \N{p.autoland}\,s & \N{r.Dlands.runs}\\
-unknown objects, \N{p.roguerate} per hour & \N{r.Drogue.runs}\\
-drift of \N{p.driftbias}\,m/s, \N{p.driftrate} per flight-hour & \N{seeds}\\\bottomrule
-\end{tabular}
-\end{columns}
-\rt{\textbf{All agents in the runs are UAVs.} Synthetic city, \N{p.meas}\,s per run, \N{seeds} seeds without faults. ``Hovers'': a UAV with a lost link; a hold is a reservation. A and E: Appendix B.}
-\end{frame}
-
-\begin{frame}[t]{Primitives: loss of separation (RQ1)}
-\begin{columns}[T,onlytextwidth]
-\column{48mm}
-\rt{Zero with reservations only verifies the implementation: planned positions at least \N{d.sep}\,m apart, loss below \N{d.los}\,m.}
-\rt{\N{D.s10k.intr} losses in \N{d.fh10} flight-hours (L): at most \N{d.bound} per 1,000 (95\,\%, one-sided). No target level of safety is demonstrated.}
-\column{92mm}
-\begin{figure}\centering\includegraphics[height=52mm]{figs/matched}\caption{B: no reservation; C: avoidance only; D: reservation of cells. B and C have \N{b.morelo} to \N{b.morehi}\,\% more airborne UAVs than D. Per-flight deconfliction was not run.}\end{figure}
-\end{columns}
-\end{frame}
-
-\begin{frame}[t]{State: closed area with notification (RQ2)}
-\begin{columns}[T,onlytextwidth]
-\column{58mm}
-\rt{Equal gusts, one seed. With: the OS closes the area and notifies \N{wind.told} UAVs. Without: neither.}
-\rt{\textbf{Limits:} the effect of the notification is not separated from that of the area closure. Error against true positions not measured.}
-\column{82mm}
-\begin{figure}\centering\includegraphics[width=80mm]{figs/wind}\caption{Condition D (reservation of cells), New York: gusts with and without closure and notification of the area.}\end{figure}
-\end{columns}
-\end{frame}
-
-\begin{frame}[t]{Failure handling: holds and withdrawals (RQ2, RQ3)}
-\begingroup\centering\footnotesize\renewcommand{\arraystretch}{1.22}
-\begin{tabular}{@{}L{52mm}rrrr@{}}\toprule
-\textbf{Condition D, scenario M, mean per run} & \textbf{no fault} & \textbf{lost link, hovers} & \textbf{lost link, lands} & \textbf{unknown object}\\\midrule
-Primary faults & \N{r.Dnone.lost} & \N{r.Dhovers.lost} & \N{r.Dlands.lost} & \N{r.Drogue.objects}\\
-Contingent agents & \N{r.Dnone.cont} & \N{r.Dhovers.cont} & \N{r.Dlands.cont} & \N{r.Drogue.cont}\\
-Notifications from off-nominal volumes & \N{r.Dnone.volnotif} & \N{r.Dhovers.volnotif} & \N{r.Dlands.volnotif} & \N{r.Drogue.volnotif}\\
-Holds & \N{r.Dnone.holds} & \N{r.Dhovers.holds} & \N{r.Dlands.holds} & \N{r.Drogue.holds}\\
-\quad after a withdrawal by another hold & -- & \N{r.Dhovers.afterhold}\,\% & \N{r.Dlands.afterhold}\,\% & \N{r.Drogue.afterhold}\,\%\\
-Withdrawals caused by holds & \N{r.Dnone.withdr} & \N{r.Dhovers.withdr} & \N{r.Dlands.withdr} & \N{r.Drogue.withdr}\\
-Airborne UAVs & \N{r.Dnone.air} & \N{r.Dhovers.air} & \N{r.Dlands.air} & \N{r.Drogue.air}\\
-Served flights & \N{r.Dnone.served} & \N{r.Dhovers.served} & \N{r.Dlands.served} & \N{r.Drogue.served}\\\bottomrule
-\end{tabular}\par\vspace{1mm}\endgroup
-\rt{Without faults there is no hold. With faults a hold withdraws reservations of other UAVs, which hold in turn. Most holds have this cause, so their number depends little on the number of faults (event order; trigger not varied).}
-\end{frame}
-
-\begin{frame}[t]{Failure handling: losses of separation and collisions (RQ3)}
-\begin{figure}\centering\includegraphics[width=140mm]{figs/rq2}
-\caption{Condition D (reservation of cells, no avoidance), scenario M: counts, and rates with nominal two-sided 95\,\% Poisson intervals. Flight-hours include hovering UAVs.}\end{figure}
-\rt{Losses cluster; too few events to compare faults. Building collisions measure the landing rule (straight down). All \N{r.Dlands.pair} contacts between UAVs are one pair: a hold got no cell. Drift of \N{p.driftbias}\,m/s caused no non-conformance.}
-\end{frame}
-
-\begin{frame}[t]{Scheduling: computing time per time step (RQ4)}
-\begin{columns}[T,onlytextwidth]
-\column{50mm}
-\rt{M $\to$ L: UAVs $\times$\N{b.growair}, requests $\times$\N{b.growreq}, median time $\times$\N{b.growtime}.}
-\rt{\textbf{Time limit:} met in S, M; exceeded in L (\N{r.timeL.over} of \N{b.steps} steps), with lost links in M (\N{r.timeMhovers.over}).}
-\rt{Decisions stop after \N{p.budget}\,s: requests waited in \N{r.timeL.queuesteps} steps (L).}
-\column{90mm}
-\begin{figure}\centering\includegraphics[width=89mm]{figs/rq3}\caption{Condition D (reservation of cells), three seeds. AMD Ryzen 5 2600, Python, one thread per run, four runs at a time.}\end{figure} %plain
-\end{columns}
-\end{frame}
-
-\begin{frame}[t]{Admission: share of the demand served (RQ5)}
-\begin{columns}[T,onlytextwidth]
-\column{48mm}
-\rt{Demand per km$^2$ also rises from S to L.}
-\rt{Time margin and building height limit the share; the effect of cell size was not measured.}
-\rt{Retry rule: \N{tries} fixed departure times. Rejected requests, repeats included: \N{b.rejlo} to \N{b.rejhi}\,\%.}
-\column{92mm}
-\begin{figure}\centering\includegraphics[width=91mm]{figs/rq4}\caption{Condition D (reservation of cells), no faults, mean of three seeds. Outline: demand, \N{D.ssmall.spawned} (S), \N{D.s1k.spawned} (M) and \N{D.s10k.spawned} (L) flights per run.}\end{figure}
-\end{columns}
-\end{frame}
-
-\begin{frame}[t]{Proposed benchmarks from the view of a city (RQ6)}
-\par\vspace{0.5mm}\begingroup\centering\footnotesize\renewcommand{\arraystretch}{1.22}
-\begin{tabular}{@{}L{50mm}L{58mm}L{29mm}@{}}\toprule
-\textbf{Scenario and demand} & \textbf{Measured quantities} & \textbf{Status}\\\midrule
-Random trips, scenarios S, M and L & losses of separation, demand served, computing time & measured\\
-Warehouse to sub-station to roof, New York, \N{delivery.orders} parcels & parcels delivered (\N{delivery.parcels}), losses of separation (\N{delivery.intr}), delay & measured, one seed\\\midrule
-City zones: warehouses to one residential complex, thousands of deliveries per day & demand served, delay, losses of separation, collisions & planned\\
-The same, with industry and high-income zones & demand served and price per zone & planned\\
-Chokepoint closed for one hour & load of the cells around it, delay & planned\\ %plain
-Operator AIs with and without prices & price of a path, load of the chokepoint & planned\\
-UAVs, wheeled and humanoid robots together & losses of separation by kind of agent & planned\\\bottomrule
-\end{tabular}\par\endgroup
-\rt{\textbf{Requirement:} meet the demand and avoid collisions at the same time.}
-\end{frame}
-
-\begin{frame}[t]{Threats to validity}
-\begingroup\centering\footnotesize\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{@{}L{34mm}L{106mm}@{}}\toprule
-Simulated environment & point masses, slow wind, no navigation error, random radar detection\\
-Statistics & \N{r.Drogue.runs} to \N{r.Dlands.runs} seeds per case, one for the gusts (RQ2); losses cluster in few runs\\
-State & error against true positions not measured; a physical radar model saw \N{rtx.sees}\,\% of the UAVs, the simple one \N{rtx.stub}\,\% (one tower)\\
-Requirement (ii) & maximum radius, omitted cells, no volume before detection (slide \pageref{radius})\\
-Hold & \N{hold.found} of \N{hold.all} holds ended outside their cells (lost link, hovers; one run); a hold may get no cell\\
-Retry rule & \N{tries} fixed departure times, not the collision intervals\\
-Comparison & no per-flight strategic deconfliction; faults tested with reservations only (D)\\
-Scale & at most \N{D.s10k.air} airborne UAVs on \N{b.areaL}\,km$^2$; the scenario for Paris has \N{lit.paris}\\
-Agents & UAVs only, one cell size; own software, no hostile agent; the four elements were not tested separately\\\bottomrule
-\end{tabular}\par\endgroup
-\end{frame}
-
-\begin{frame}[t]{Conclusion and future work}
-\begingroup\centering\footnotesize\renewcommand{\arraystretch}{1.17}
-\begin{tabular}{@{}L{8mm}L{27mm}L{101mm}@{}}\toprule
-& \textbf{Component} & \textbf{Answer}\\\midrule
-RQ1 & Primitives, operations & exclusive cells per time step, for UAVs: no loss of separation without faults, by construction; \N{eqB.s1k.rate} per 1,000 flight-hours without reservations (M); operations: built, not evaluated separately\\
-RQ2 & State & one state from reports and towers; with closure and notification of the gust area, losses of separation \N{windblind.intr} $\to$ \N{wind.intr} (one pair of runs, one seed)\\
-RQ3 & Failure handling & holds follow holds; served flights fall from \N{r.Dnone.served} to \N{r.Dhovers.served}--\N{r.Drogue.served} per run; \N{b.lossll} losses in \N{b.fhll} flight-hours with lost links; \N{r.Dlands.bld} building collisions, \N{r.Dlands.pair} contacts of one pair\\
-RQ4 & Scheduling & median from \N{r.timeS.median} to \N{r.timeL.median}\,ms between \N{r.timeS.air} and \N{r.timeL.air} airborne UAVs; time limit exceeded in L, and in M with lost links\\
-RQ5 & Admission & \N{b.servlo} to \N{b.servhi}\,\% of the demand served\\
-RQ6 & Operator, prices & fixed-rule operator: built; operator AI and prices: designed\\\bottomrule
-\end{tabular}\par\vspace{1mm}\endgroup
-\rt{\textbf{Future work:} prices and operator AIs; city benchmarks; other agents; rule for a hold without a free cell; more fault seeds; per-flight 4D volumes as baseline; ablation; larger drift.}
-\end{frame}
+\input{eval/evaluation}
 
 \appendix
 \setcounter{deckpart}{0}
