@@ -8,13 +8,16 @@ The deck and the report use the terms of `glossary.tex`; this file and the code 
 
 | Term in the deck and the report | Name here and in the code |
 |---|---|
-| airspace cell; time step | voxel; tick |
-| reservation; reservation service | claim; kernel |
+| agent (UAV in all runs); client | actor; drone; body |
+| cell; time step | voxel; tick |
+| reservation; operating system (OS) | claim; kernel |
+| observation tower | radar tower (`world.radar`), sensor |
+| operator AI; price of a cell | not in the code; `actors/operator.py` and `fleet/dispatch.py` are an operator with fixed rules |
 | request, rejected request, withdrawal | `claim`, `-EBUSY`, `SIG_REVOKE` |
 | notification | signal |
 | loss of separation | intrusion |
 | lost link; take-off or landing | `LOST`; `COMMITTED` |
-| off-nominal volume (contingent flight, unknown object) | contingency volume, keep-out |
+| off-nominal volume (contingent agent, unknown object) | contingency volume, keep-out |
 | collision interval | blocking interval |
 | landing site | pad |
 | withdrawals caused by a hold | hold cascade |
@@ -112,6 +115,10 @@ Read in the documents on 28 Dec 2026; basis of the gap table in the deck and the
 | C13 | hover in place request atomically replaces flight plan reservation, notify displaced drones · cascading holds knock-on effect UTM simulation · patent hover release remaining airspace after time · make-before-break reservation replan · F3548 replan activated operational intent |
 
 Not opened, only metadata or abstract seen: `levin1975policy`, `mohan1992aries`, `kilburn1962onelevel`, `mitchell2005reachable`, `zhu2016geofencing`, `stevens2015geofencing`, `hoekstra2002freeflight`, `kuchar2000review`, `kuchar2007tcas`, `odoni1987flow`, `vascik2019vertiport`, `guerreiro2020vertiport`, `phillips2011sipp`, `freeman1977betweenness`, `benedikt1979isovist`, `zhang2018billboard`, `altitudeangel2018guardian`, `sabet2026tactical`. `mavlink2026heartbeat` and `eurocontrol2025acas` were seen as search extracts. ASTM F3548-21 is sold by ASTM; its state names were read in the open API and in a preview copy.
+
+## Works added on 28 Dec 2026 for the operator side (round 4)
+
+`carraminana2025fair`: opened again for the cost of airspace by place and time (tokens per flight). `verschuur2025chokepoints`: abstract, and the author correction of 2026; its loss figures were corrected, so none is quoted. `he2024pricing`, `pang2020risk`: abstract only.
 
 ## Works added on 28 Dec 2026 (round 1 of the review), read before citing
 

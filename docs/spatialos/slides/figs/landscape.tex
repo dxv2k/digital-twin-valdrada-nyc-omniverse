@@ -1,0 +1,36 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{l/.style={box,anchor=west,text width=31mm,minimum height=6.4mm,inner sep=1.2pt,font=\footnotesize},g/.style={box,text width=21mm,minimum height=10mm,inner sep=2pt,font=\footnotesize\bfseries},
+t/.style={anchor=west,font=\scriptsize,align=left,inner sep=1pt}}
+\node[g,draw=cIntro,fill=cIntro!10] (r) at (11,-27.3) {many agents share one space};
+\node[l] (n0) at (62,-0.0) {4D volumes per flight};
+\node[t] at (96,-0.0) {compare the planned volumes of flights\\[-0.2mm]{\color{cReuse}ASTM 2021; Kuo et al.\ 2024; Pradeep et al.\ 2026}};
+\node[l] (n1) at (62,-7.8) {airspace cells};
+\node[t] at (96,-7.8) {reserve cells of a grid for one flight\\[-0.2mm]{\color{cReuse}Dresner and Stone 2008; Dai et al.\ 2021; Zahed and Rastgoftar 2026}};
+\node[l] (n2) at (62,-15.6) {lanes};
+\node[t] at (96,-15.6) {schedule departures into one-way lanes\\[-0.2mm]{\color{cReuse}Sacharny and Henderson 2019; Sacharny et al.\ 2022}};
+\node[l] (n3) at (62,-23.4) {paths of many agents};
+\node[t] at (96,-23.4) {plan one after another, or all together\\[-0.2mm]{\color{cReuse}Silver 2005; Ma et al.\ 2017; Kamm et al.\ 2026}};
+\node[l] (n4) at (62,-31.2) {reachable sets};
+\node[t] at (96,-31.2) {reserve all positions that can be reached\\[-0.2mm]{\color{cReuse}Mitchell et al.\ 2005; Chen et al.\ 2019}};
+\node[l] (n5) at (62,-39.0) {OS of a computer};
+\node[t] at (96,-39.0) {one system holds the state, grants resources\\[-0.2mm]{\color{cReuse}Havender 1968; Ritchie and Thompson 1974; Gray and Cheriton 1989}};
+\node[l] (n6) at (62,-46.8) {OS for airspace};
+\node[t] at (96,-46.8) {request, reply and release of volumes\\[-0.2mm]{\color{cReuse}Hsieh et al.\ 2020; design without test: Chaudhary 2026}};
+\node[l] (n7) at (62,-54.6) {prices};
+\node[t] at (96,-54.6) {charge for the use of crowded airspace\\[-0.2mm]{\color{cReuse}He et al.\ 2024; Carrami\~nana et al.\ 2025}};
+\node[g] (g0) at (43,-7.8) {reserve space};
+\draw (r.east) -- ++(4,0) |- (g0.west);
+\draw (g0.east) -- ++(3.5,0) |- (n0.west);
+\draw (g0.east) -- ++(3.5,0) |- (n1.west);
+\draw (g0.east) -- ++(3.5,0) |- (n2.west);
+\node[g] (g1) at (43,-27.299999999999997) {plan the movement};
+\draw (r.east) -- ++(4,0) |- (g1.west);
+\draw (g1.east) -- ++(3.5,0) |- (n3.west);
+\draw (g1.east) -- ++(3.5,0) |- (n4.west);
+\node[g] (g2) at (43,-46.800000000000004) {manage a shared resource};
+\draw (r.east) -- ++(4,0) |- (g2.west);
+\draw (g2.east) -- ++(3.5,0) |- (n5.west);
+\draw (g2.east) -- ++(3.5,0) |- (n6.west);
+\draw (g2.east) -- ++(3.5,0) |- (n7.west);
+
+\end{tikzpicture}\end{document}

@@ -17,7 +17,7 @@ LIMIT = 40
 SYNONYMS = r"""voxels?|ticks?|claim(?:s|ed)?|bod(?:y|ies)|intrusions?|kernels?|spatial\ os|owners?\ of\ the\ space|owners?
     |box(?:es)?|blocks?|keep-out|closed\ volumes?|decision\ rounds?|supervisor|given\ up|gave\ up|refus\w+
     |silent|lost\ drones?|programs?|contingency\ volumes?|blocking\ intervals?|in\ the\ air|notices?|pads?|managed\ unit
-    |flight-centric|intended\ airborne|given\ flights?"""
+    |reservation\ services?|drones?|flight-centric|intended\ airborne|given\ flights?"""
 LABELS = r"""SIG_\w+|-?E(?:BUSY|ACCES|AGAIN|PERM)|\w+\(\)|\bC\d{1,2}\b|introduced|unix|system\ calls?|cascades?|our\ view
     |novel\w*|powerful|simply|COMMITTED|LOST|s_small|s1k|s10k|!"""
 
@@ -69,7 +69,7 @@ def main() -> None:
         print(f"{n:2d}  {k:2d} words  {title}  {page_hits or ''}")
     print(f"running text per main slide: max {max(counts)}, median {sorted(counts)[len(counts) // 2]}")
     report = " ".join(pages("spatialos-report.pdf"))
-    a, b = report.index("Table 1: Glossary"), 0
+    a = re.search(r"Table \d+: Glossary", report).start()
     b = report.index("Literature review", a)
     body = report[report.index("Abstract"):a] + report[b:report.rindex("References ")]
     found = [h for h in hits(body) if h.lower() not in ("unix", "system calls", "introduced", "s1k")]

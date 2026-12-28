@@ -1,0 +1,31 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{lab/.append style={font=\footnotesize}}
+\newcommand{\uav}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\foreach \x in {-2.6,2.6}{\draw[#3,line width=0.9pt] (0,0)--(\x,1.4); \draw[#3,line width=0.9pt] (\x-1.9,1.9)--(\x+1.9,1.9);}\fill[#3] (-1.4,-0.8) rectangle (1.4,0.8);\end{scope}}
+\newcommand{\humanoid}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\draw[#3,line width=0.9pt,fill=white] (0,7.4) circle (1); \draw[#3,line width=1pt] (0,6.4)--(0,3.2) (0,3.2)--(-1.3,0) (0,3.2)--(1.3,0) (0,5.7)--(-1.8,3.7) (0,5.7)--(1.8,3.7);\end{scope}}
+\newcommand{\wheeled}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\draw[#3,line width=0.9pt,fill=white] (-2.6,1) rectangle (2.6,3.6); \fill[#3] (-1.6,0.8) circle (0.8) (1.6,0.8) circle (0.8);\end{scope}}
+% air as a grid
+\draw[cSoft,line width=0.4pt,step=8] (0,16) grid (136,48);
+% buildings
+\foreach \x/\w/\h in {0/9/10,12/8/6,34/8/13,44/10/8,64/8/12,74/9/7,98/8/11,108/7/6}{\fill[cReuse!35] (\x,0) rectangle (\x+\w,\h);}
+\draw[line width=0.8pt] (0,0)--(136,0);
+% two drones that want the same air
+\fill[cA!16] (16,32) rectangle (56,40);
+\fill[cB!18] (56,32) rectangle (88,40);
+\fill[cBad!22] (48,32) rectangle (56,40);
+\draw[cBad,line width=1pt] (48,32) rectangle (56,40);
+\uav{16}{36}{cA}{1}\draw[cA,flow] (21,36)--(47,36);
+\uav{88}{36}{cB}{1}\draw[cB,flow] (83,36)--(57,36);
+\node[lab,text=cBad] at (52,44) {same space, same time: who goes first?};
+% a drone that no longer answers
+\draw[cWarn,dashed,line width=0.9pt,fill=cWarn!12] (118,32) circle (12);
+\uav{118}{36.5}{cWarn}{1}
+\node[lab] at (118,28.5) {no answer:\\where is it?};
+% a drone on the ground asks
+\humanoid{26}{0}{cInk}{0.95}\wheeled{31}{0}{cInk}{0.7}\draw[flow] (26,9)--(26,14.5);
+\node[lab,anchor=west] at (27,19.6) {ask for space};
+% towers
+\foreach \x in {59,93}{\draw[line width=0.8pt] (\x-2.6,0)--(\x,13)--(\x+2.6,0) (\x-1.7,4.5)--(\x+1.7,4.5) (\x-0.9,8.5)--(\x+0.9,8.5);\fill (\x,13) circle (0.9);
+\foreach \r in {3.5,6}{\draw[cA,line width=0.7pt] (\x,13)+(35:\r) arc (35:145:\r);}}
+\node[lab,anchor=west] at (117,8) {observation towers\\see a part of it};
+\draw[line width=0.5pt] (116.5,8)--(97,11);
+\end{tikzpicture}\end{document}

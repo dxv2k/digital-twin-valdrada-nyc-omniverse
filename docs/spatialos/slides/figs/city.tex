@@ -1,0 +1,18 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{zn/.style={rounded corners=2pt,draw=cReuse,line width=0.5pt,align=center},lab/.append style={font=\footnotesize}}
+\draw[zn,fill=cReuse!14] (0,38) rectangle (26,60); \node[lab] at (13,55) {warehouses};
+\draw[zn,fill=cReuse!28] (0,0) rectangle (34,16); \node[lab] at (17,8) {industry};
+\draw[zn,fill=cB!14] (78,30) rectangle (110,60); \node[lab] at (94,55) {residential\\area};
+\draw[zn,fill=cWarn!14] (78,0) rectangle (110,16); \node[lab] at (94,8) {high-income\\area};
+\foreach \x/\y in {5/42,12/42,19/42}{\draw[fill=white,line width=0.6pt] (\x,\y) rectangle (\x+4.5,\y+5);}
+\foreach \x/\y in {82/35,89/33,96/36,103/34}{\draw[fill=white,line width=0.6pt] (\x,\y) rectangle (\x+4,\y+12);}
+% chokepoint
+\draw[zn,fill=cInk!12] (44,51) rectangle (60,60); \draw[zn,fill=cInk!12] (44,28) rectangle (60,42);
+\node[lab] at (52,55.5) {high-rise}; \node[lab] at (52,35) {high-rise};
+\foreach \d in {-1.6,0,1.6}{\draw[cA,line width=1pt] (26,46.5+2*\d)..controls (36,46.5+2*\d) and (38,46.5+\d)..(44,46.5+\d)--(60,46.5+\d)..controls (66,46.5+\d) and (68,46.5+2*\d)..(78,46.5+2*\d);}
+\draw[cBad,line width=1.2pt] (44,42.8) rectangle (60,50.2);
+\node[lab,text=cBad] at (54,24.5) {chokepoint: high price};
+\draw[cBad,line width=0.5pt] (41,26.5)--(41,40)--(44,43);
+\draw[cB,line width=1pt,dashed,-{Stealth[length=2mm]}] (20,38)..controls (24,9) and (62,9)..(80,30);
+\node[lab,text=cB] at (56,9.5) {longer path, lower price};
+\end{tikzpicture}\end{document}

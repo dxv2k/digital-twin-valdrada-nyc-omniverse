@@ -287,7 +287,7 @@ def wind():
         ax.locator_params(axis="y", nbins=4)
         ax.grid(axis="y")
     top_legend(fig, [
-        Patch(color=BLUE, label="collisions: drone pair"),
+        Patch(color=BLUE, label="collisions: UAV pair"),
         Patch(facecolor="white", edgecolor=BLUE, hatch="////", linewidth=0.6, label="with a building"),
     ], 2)
     save(fig, "wind")
@@ -305,7 +305,7 @@ def rq2():
     fig, axes = figure(160, 45, 1, 3, sharey=True)
     fig.get_layout_engine().set(wspace=0.09)
     for ax, key, title in zip(axes, ("intrusions", "collisions_static", "collisions_pair"),
-                              ("losses of separation", "collisions with buildings", "collisions between drones")):
+                              ("losses of separation", "collisions with buildings", "collisions between UAVs")):
         for yi, (case, _) in zip(y, cases):
             r = ROUND1[case]
             count, hours = r["total"][key], r["total"]["flight_hours"]
@@ -328,7 +328,7 @@ def rq2():
 
 
 def rq3():
-    """Computing time per time step against the number of airborne drones."""
+    """Computing time per time step against the number of airborne UAVs."""
     fig, ax = figure(96, 56)
     line = ("time_S", "time_M", "time_L")
     fault = (("time_M_hovers", INK), ("time_M_lands", COLOUR["cAdapt"]))
@@ -360,7 +360,7 @@ def rq3():
     for c, name in zip(line, "SML"):
         ax.annotate(name, (value(c, "mean_airborne"), value(c, "tick_ms_median")), (4, -3), textcoords="offset points",
                     ha="left", va="top" if name != "S" else "center", fontsize=8.5, color=BLUE)
-    ax.set_xlabel("mean number of airborne drones", fontsize=8)
+    ax.set_xlabel("mean number of airborne UAVs", fontsize=8)
     ax.set_ylabel("computing time per time step (ms)", fontsize=8)
     handles, _ = ax.get_legend_handles_labels()
     handles += [Line2D([], [], ls="", marker="o", ms=5, mfc="white", mec=colour, label=name)

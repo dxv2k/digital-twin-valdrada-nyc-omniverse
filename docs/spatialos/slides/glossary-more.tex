@@ -1,23 +1,28 @@
 % Terms of the method. Input by the appendix of the deck and by the report.
 Abandoned flight & flight not started after \N{tries} rejected requests & this study\\
-Avoidance & a drone stops when it predicts a loss of separation & \cite{kuchar2000review}\\
+Admission & decision to grant or reject a request & common use\\
+Avoidance & an agent stops when it predicts a loss of separation & \cite{kuchar2000review}\\
 Collision interval & interval in which a requested cell is already reserved & \cite{phillips2011sipp}\\
-Drone; flight & unmanned aircraft; one trip of a drone & this study\\
+Chokepoint & place that a large share of the trips must pass & after \cite{verschuur2025chokepoints}\\
+Client & agent or operator AI that uses the operations of the OS & common use\\
 Evaluator & component that counts events from the true positions & this study\\
-Exclusive & held by one flight only at any time & this study\\
+Exclusive & held by one agent only at any time & this study\\
 Landing site & place of take-off and landing & this study\\
 Layers by heading & cruise height chosen by the direction of flight & \cite{sunil2016structure}\\
 Lost link & no report for more than \N{p.link} time steps & this study\\
 Maximum radius & largest radius of an off-nominal volume, \N{p.rmax}\,m & this study\\
-Nominal; non-conforming & flight observed inside; outside its reservation & \cite{astm2021f3548}\\
-Observation & position of a drone known from a report or from radar & this study\\
+Nominal; non-conforming & agent observed inside; outside its reservation & \cite{astm2021f3548}\\
+Observation & position of an agent known from a report or from radar & this study\\
 Online & decided when the request arrives, without later requests known & this study\\
+Price of a cell; of a path & collision risk and congestion; sum over its cells (not built) & after \cite{carraminana2025fair}\\
 Rejected request & request that is not granted & \cite{dresner2008multiagent}\\
-Report; notification & message from a drone; message from the reservation service & this study\\
-Route; planned path & cells and intervals of a request; positions over time planned by the drone & this study\\
+Report; notification & message from an agent; message from the OS & this study\\
+Route; planned path & cells and intervals of a request; planned positions over time & this study\\
+Scheduling & order in which the OS decides requests, and the time it takes & common use\\
+State of the OS & stored reservations, agents and observations & this study\\
 Take-off or landing & state observed above a landing site, horizontal speed below \N{p.commit}\,m/s & this study\\
 Time limit & computing time allowed per time step, $\Delta t$ & this study\\
 Time margin & time steps reserved before and after passage, \N{p.tbuf} & this study\\
-Unknown object & radar detection that belongs to no known drone & this study\\
+Unknown object & radar detection that belongs to no known agent & this study\\
 Vacancy & no object observed in the cells for \N{p.clear} time steps & \cite{zahed2026resilient}\\
 Waiting request & request not decided in the time step in which it arrives & this study\\
