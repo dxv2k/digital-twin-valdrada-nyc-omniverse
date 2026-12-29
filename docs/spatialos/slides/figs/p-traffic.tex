@@ -1,4 +1,4 @@
-% Proposal B. Capacity: 20 m / 15 m/s + 5 + 5 + 1 s = 12.33 s, 3600/12.33 = 292 per h (configs/defaults.yaml voxel_size_m, cruise_speed, t_buf, tick_s; route.py pads by t_buf). Loads 60, 180, 420, 120, 240 are an example; score = min(load, 292)/292, worst block 0.
+% Proposal B. Left: own runs, 10 x 10 km of New York, cruise over the roofs, space reservation on, mean of 3 seeds (docs/spatialos/reports/nyc.md): 28,533 trips, 5,030 arrived (17.6 %), 23,402 gave up (82.0 %), rest still flying; 211,295 refused requests, 46.3 % first refused in a landing column. Right: example loads; capacity = 3600/reserved time, planner holds a 20 m cruise cell for 11 to 14 s over random directions (review round 2, 300 random flights): 277 per hour on average, 327 at most. Score = min(load, 277)/277.
 \documentclass[border=0.5mm]{standalone}\input{figstyle}
 \tikzset{every node/.append style={font=\footnotesize},lab/.append style={font=\footnotesize},
   built/.style={box,draw=cB,fill=cB!10,line width=0.9pt}, prop/.style={box,draw=cAdapt,fill=cAdapt!8,dashed,line width=0.9pt},
@@ -7,17 +7,22 @@
 \newcommand{\uav}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\foreach \x in {-2.6,2.6}{\draw[#3,line width=0.9pt] (0,0)--(\x,1.4); \draw[#3,line width=0.9pt] (\x-1.9,1.9)--(\x+1.9,1.9);}\fill[#3] (-1.4,-0.8) rectangle (1.4,0.8);\end{scope}}
 \newcommand{\person}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\draw[#3,line width=0.9pt,fill=white] (0,7.4) circle (1); \draw[#3,line width=1pt] (0,6.4)--(0,3.2) (0,3.2)--(-1.3,0) (0,3.2)--(1.3,0) (0,5.7)--(-1.8,3.7) (0,5.7)--(1.8,3.7);\end{scope}}
 \begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
-\node[lab,anchor=south west] at (0,44) {\textbf{1\enspace simulate trips} (kernel: built)};
-\foreach \x/\h in {0/10,9/15,20/8,29/18,39/11,49/14}{\fill[cReuse!30] (\x,0) rectangle (\x+7,\h);}\draw (0,0)--(58,0);
-\fill[cA!30] (25,27) rectangle (33,33);\draw[cA,line width=1pt] (25,27) rectangle (33,33);\node[lab,text=cA] at (29,36.6) {block $b$};
-\foreach \a/\b/\c/\d in {3/10/54/14,12/15/42/11,23/8/52/14,3/10/42/11}{\draw[cB,line width=0.9pt,-{Stealth[length=1.8mm]}] (\a,\b) .. controls (\a+2,30) and (20,30) .. (29,30) .. controls (40,30) and (\c,30) .. (\c,\d);}
-\begin{scope}[shift={(82,5)}]
-\node[lab,anchor=south west] at (-14,39) {\textbf{2\enspace score what passes, against capacity} (proposed)};
-\draw[axis] (0,0)--(0,36);\draw (0,0)--(62,0);\node[lab,rotate=90,anchor=south] at (-1,16) {trips per hour};
-\foreach \i/\n/\w/\p/\s in {0/b_1/60/60/0.21,1/b_2/180/180/0.62,2/b_3/420/292/1.00,3/b_4/120/120/0.41,4/b_5/240/240/0.82}{
-\ifnum\w>292\relax\draw[cBad,dashed,fill=cBad!10] ({3+\i*12},{292*0.08}) rectangle ({11+\i*12},{\w*0.08});\fi
-\fill[cB!70] ({3+\i*12},0) rectangle ({11+\i*12},{\p*0.08});\node[lab,anchor=north] at ({7+\i*12},0) {$\n$};\node[lab,anchor=north,text=cAdapt] at ({7+\i*12},-4) {\textbf{\s}};}
-\node[lab,anchor=north east,text=cAdapt] at (1,-4) {\textbf{score}};
-\draw[cReuse,line width=1pt,dashed] (0,{292*0.08})--(62,{292*0.08});\node[lab,text=cReuse,anchor=south west,align=left] at (37.5,{292*0.08}) {capacity: at most\\292 per hour};
-\node[lab,text=cBad,anchor=south east,align=right] at (26,26) {wanted,\\no space};\end{scope}
+\node[lab,anchor=south west] at (0,43) {\textbf{1\enspace what our simulator does today}};
+\node[lab,anchor=west] at (0,39) {28,533 trips wanted in 30 minutes};
+\fill[cB!70] (0,30) rectangle (10.6,36);\fill[cBad!55] (10.6,30) rectangle (59.8,36);\fill[cSoft] (59.8,30) rectangle (60,36);
+\node[lab,anchor=north west,text=cB!80!black] at (0,29.5) {5,030 arrived (17.6\,\%)};\node[lab,anchor=north east,text=cBad] at (60,29.5) {23,402 gave up};\node[lab,text=white] at (35,33) {\textbf{82.0\,\%}};
+\node[lab,anchor=west] at (0,18) {where a request was refused first};
+\fill[cAdapt!75] (0,9) rectangle ({60*0.463},15);\fill[cA!70] ({60*0.463},9) rectangle (60,15);\node[lab,text=white] at (13.9,12) {\textbf{46\,\%}};\node[lab,text=white] at (44,12) {\textbf{54\,\%}};
+\node[lab,anchor=north,align=center] at (13.9,8.5) {above a\\landing place};\node[lab,anchor=north,align=center] at (44,8.5) {on the way,\\in cruise};
+\begin{scope}[shift={(84,5)}]
+\node[lab,anchor=south west] at (-12,38) {\textbf{2\enspace passage score of a block} (example loads)};
+\draw[axis] (0,0)--(0,36);\draw (0,0)--(61,0);\node[lab,rotate=90,anchor=south] at (-1,16) {trips per hour};
+\fill[cB!70] (3.0,0) rectangle (11.0,4.80);\node[lab,anchor=north] at (7.0,0) {60};\node[lab,anchor=north,text=cAdapt] at (7.0,-4) {\textbf{0.22}};
+\fill[cB!70] (14.6,0) rectangle (22.6,14.40);\node[lab,anchor=north] at (18.6,0) {180};\node[lab,anchor=north,text=cAdapt] at (18.6,-4) {\textbf{0.65}};
+\draw[cBad,dashed,fill=cBad!10] (26.2,22.16) rectangle (34.2,33.6);\fill[cB!70] (26.2,0) rectangle (34.2,22.16);\node[lab,anchor=north] at (30.2,0) {420};\node[lab,anchor=north,text=cAdapt] at (30.2,-4) {\textbf{1.00}};
+\fill[cB!70] (37.8,0) rectangle (45.8,9.60);\node[lab,anchor=north] at (41.8,0) {120};\node[lab,anchor=north,text=cAdapt] at (41.8,-4) {\textbf{0.43}};
+\fill[cB!70] (49.4,0) rectangle (57.4,19.20);\node[lab,anchor=north] at (53.4,0) {240};\node[lab,anchor=north,text=cAdapt] at (53.4,-4) {\textbf{0.87}};
+\node[lab,anchor=north east] at (1,0) {wanted};\node[lab,anchor=north east,text=cAdapt] at (1,-4) {\textbf{score}};
+\draw[cReuse,line width=1pt,dashed] (0,{277*0.08})--(61,{277*0.08});\node[lab,text=cReuse,anchor=south west,align=left] at (36,{277*0.08}) {capacity: 277 on\\average, up to 327};
+\node[lab,text=cBad,anchor=south east,align=right] at (25,24) {above capacity:\\not served};\end{scope}
 \end{tikzpicture}\end{document}

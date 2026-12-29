@@ -1,6 +1,7 @@
 % Proposal A, the site. Left: frame of our simulator, Seventh Avenue looking south (docs/assets/figures/cosmos_tsq.jpg, top left).
-% Middle: p-map.pdf. Right: open ground within 300 m that has a line of sight to the point 1 m in front of the north face
-% (below 103 m) or over the roof centre (above), eye height 1.6 m. The scripts of both are after \end{document}.
+% Middle: p-map.pdf, line of sight to a point at 55 m height. Right: sum of the daily counts of the places with a line of sight to the point
+% 1 m in front of the north face (10 m wide, 103 m high), eye height 1.6 m; one person can be counted at several places. At 15, 55 and 95 m the
+% same 8 of 17 places are in sight. 4 m left: 300,386; centre: 320,828; 4 m right: 284,531 (-11 %). Scripts after \end{document}.
 \documentclass[border=0.5mm]{standalone}\input{figstyle}
 \tikzset{lab/.append style={font=\footnotesize}}
 \begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
@@ -8,19 +9,17 @@
 \draw[cAdapt,line width=1pt] (17.8,39) rectangle (22.4,51.6);
 \node[lab,anchor=north west,align=left] at (-1,24) {Our simulator, 7th Avenue,\\view south. Orange: One\\Times Square, 103\,m high\\in our model.};
 \node[anchor=south west,inner sep=0pt] at (49,0) {\includegraphics{p-map.pdf}};
-\begin{scope}[shift={(111,0)}]
-\node[lab,anchor=south west,align=left] at (-9,45.5) {\textbf{ground in line of sight},\\m$^2$ within 300\,m, by\\height of the block};
-\draw (1,1)--(1,45);\draw[cReuse,dashed] (-8,33.7)--(34,33.7);
-\node[lab,text=cReuse,anchor=south east] at (35,33.4) {roof: 103\,m};
-\node[lab,anchor=east] at (0,4.0) {5\,m};\fill[cA!70] (1,2.2) rectangle (4.08,5.8);\node[lab,anchor=west] at (4.08,4.0) {2,608};
-\node[lab,anchor=east] at (0,9.4) {15\,m};\fill[cA!70] (1,7.6) rectangle (16.86,11.2);\node[lab,anchor=west] at (16.86,9.4) {13,420};
-\node[lab,anchor=east] at (0,14.8) {35\,m};\fill[cA!70] (1,13.0) rectangle (17.27,16.6);\node[lab,anchor=west] at (17.27,14.8) {13,764};
-\node[lab,anchor=east] at (0,20.2) {55\,m};\fill[cA!70] (1,18.4) rectangle (17.35,22.0);\node[lab,anchor=west] at (17.35,20.2) {13,836};
-\node[lab,anchor=east] at (0,25.6) {75\,m};\fill[cA!70] (1,23.8) rectangle (17.37,27.4);\node[lab,anchor=west] at (17.37,25.6) {13,852};
-\node[lab,anchor=east] at (0,31.0) {95\,m};\fill[cA!70] (1,29.2) rectangle (17.39,32.8);\node[lab,anchor=west] at (17.39,31.0) {13,868};
-\node[lab,anchor=east] at (0,36.4) {115\,m};\fill[cIntro!70] (1,34.6) rectangle (5.42,38.2);\node[lab,anchor=west] at (5.42,36.4) {3,744};
-\node[lab,anchor=east] at (0,41.8) {135\,m};\fill[cIntro!70] (1,40.0) rectangle (21.00,43.6);\node[lab,anchor=west] at (21.00,41.8) {16,924};
-\end{scope}
+\begin{scope}[shift={(118,0)}]
+\node[lab,anchor=south west,align=left] at (-16,48) {\textbf{people per day at the}\\\textbf{places in sight}, thousands};
+\node[lab,anchor=west] at (-16,44) {by height, centre of wall};\node[lab,anchor=west] at (-16,18) {by side, at 55\,m height};
+\node[lab,anchor=east] at (-0.5,39) {5\,m};\fill[cReuse!70] (0,37.2) rectangle (0.00,40.8);\node[lab,anchor=west] at (0.00,39) {0};
+\node[lab,anchor=east] at (-0.5,34) {15\,m};\fill[cA!70] (0,32.2) rectangle (19.00,35.8);\node[lab,anchor=west] at (19.00,34) {321};
+\node[lab,anchor=east] at (-0.5,29) {55\,m};\fill[cA!70] (0,27.2) rectangle (19.00,30.8);\node[lab,anchor=west] at (19.00,29) {321};
+\node[lab,anchor=east] at (-0.5,24) {95\,m};\fill[cA!70] (0,22.2) rectangle (19.00,25.8);\node[lab,anchor=west] at (19.00,24) {321};
+\node[lab,anchor=east] at (-0.5,13) {4\,m left};\fill[cAdapt!70] (0,11.2) rectangle (17.79,14.8);\node[lab,anchor=west] at (17.79,13) {300};
+\node[lab,anchor=east] at (-0.5,8) {centre};\fill[cAdapt!70] (0,6.2) rectangle (19.00,9.8);\node[lab,anchor=west] at (19.00,8) {321};
+\node[lab,anchor=east] at (-0.5,3) {4\,m right};\fill[cAdapt!70] (0,1.2) rectangle (16.85,4.8);\node[lab,anchor=west] at (16.85,3) {285};
+\draw (0,1)--(0,15.2) (0,22)--(0,41);\end{scope}
 \end{tikzpicture}\end{document}
 
 Scripts, run from the repository root (PYTHONPATH=. uv run python FILE), outputs in /tmp/p.
@@ -104,3 +103,15 @@ a.text(224,560,'8th Ave',rotation=90,ha='center',va='center',bbox=lb,zorder=6); 
 a.plot([240,340],[184,184],color='#202124',lw=1.2,zorder=6); a.text(290,190,'100 m',ha='center',va='bottom',bbox=lb,zorder=6)
 a.set_xlim(210,770); a.set_ylim(170,170+560*H/W); a.set_aspect('auto'); a.axis('off')
 fig.savefig('docs/spatialos/slides/figs/p-map.pdf',dpi=600)
+
+==== side.py: people in sight, 4 m to each side ====
+import numpy as np,re
+src=open('/tmp/p/los.py').read().split("out={}")[0]
+exec(src)
+for du in (-8,-4,0,4,8):
+    tu=uc+du
+    ok=los(pu,pv,tu,vN+1.0,55.)&(pv>vN); d=np.hypot(pu-tu,pv-vN)
+    print(du,'in footprint' if 512<=tu<=522 else 'off wall',ok.sum(),pn[ok].sum(),'<=300',(ok&(d<=300)).sum(),pn[ok&(d<=300)].sum(),sorted(d[ok].round()))
+tu=uc;ok=los(U,V,tu,vN+1.,55.)&(V>vN); d=np.hypot(U-tu,V-vN)[ok]; print('median dist',np.median(d))
+print(t[250:270,146:156].T[::-1].astype(int))
+dd=d; print('median within 300', np.median(dd[dd<=300]))

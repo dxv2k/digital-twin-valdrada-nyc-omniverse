@@ -47,159 +47,240 @@
 \begin{tabular}{@{}L{33mm}L{20mm}L{21.5mm}L{23mm}L{18mm}L{17.5mm}@{}}\toprule
 \textbf{#1} & \textbf{Primitive (RQ1)} & \textbf{State (RQ2)} & \textbf{Failure handling (RQ3)} & \textbf{Scheduling (RQ4)} & \textbf{Admission (RQ5)}\\\midrule}{\bottomrule\end{tabular}\par\endgroup}
 
-% status of an item: built today / proposed
-\newcommand{\built}{\textcolor{cB!80!black}{\textbf{built}}}
-\newcommand{\prop}{\textcolor{cAdapt}{\textbf{proposed}}}
+% status of a slide: square in the title, explained once on the title slide; \cf marks a decision the authors must confirm
+\newcommand{\sq}[1]{\textcolor{#1}{\rule{2.6mm}{2.6mm}}}
+\newcommand{\stB}{\hfill\sq{cB}}
+\newcommand{\stP}{\hfill\sq{cAdapt}}
+\newcommand{\stBP}{\hfill\sq{cB}\,\sq{cAdapt}}
+\newcommand{\cf}{\textcolor{cAdapt}{$^{\ddagger}$}}
 \DeclareMathSizes{10}{10}{7.5}{7}\DeclareMathSizes{9}{9}{7}{7}\DeclareMathSizes{8}{8}{7}{7}
-\newcommand{\under}[2]{\underbrace{#1}_{\text{\fontsize{8}{9}\selectfont #2}}}
 \newcommand{\fig}[1]{\par\vspace{-2.5mm}\centering\includegraphics{figs/#1}\par\raggedright}
+\newcommand{\src}[1]{\par\vspace{0.7mm}{\fontsize{7}{8}\selectfont\color{cReuse}#1\par}}
+\newcommand{\eq}[1]{{\small\abovedisplayskip=1mm\belowdisplayskip=0mm\[#1\]}}
+\newcommand{\tb}{\footnotesize\setlength{\tabcolsep}{1.5mm}\renewcommand{\arraystretch}{1.15}}
 
 \title{Spatial OS: proposals after the review of 28 December 2026}
 \begin{document}
 \begin{frame}[plain]
-\vspace{18mm}
+\vspace{16mm}
 {\LARGE\bfseries Spatial OS: proposals after the review\\of 28 December 2026\par}
 \vspace{3mm}{\large Scoring blocks of city space: attention first, then traffic\par}
-\vspace{12mm}
-{\large \DJ inh Xu\^an V\~u\par}
 \vspace{10mm}
-{\small Status of each item: \built{} = runs today; \prop{} = planned in this deck.\\
-Block: a cube of city space with an address, an edge length and a time.\par}
+{\large \DJ inh Xu\^an V\~u\par}
+\vspace{9mm}
+{\small\renewcommand{\arraystretch}{1.25}\begin{tabular}{@{}l@{\enspace}l@{}}
+\sq{cB} & built: runs today\\
+\sq{cAdapt} & proposed\\
+\cf & proposed, for the authors to confirm\\
+\end{tabular}\par
+\vspace{2mm}Block: a cube of city space with an address, an edge length and a time.\par}
 \end{frame}
 
 % src: decisions/2026-12-28-professor-feedback-value-first.md, items 1-11
 \begin{frame}[t]{What the review asked}
-\footnotesize\renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}L{44mm}L{52mm}L{41mm}@{}}\toprule
-\textbf{Point of the review} & \textbf{Our reading} & \textbf{Answer in this deck}\\\midrule
-Price is one limit; distance and safety are others & One score from several criteria, with weights for each use & Score of a block (slides 3, 4)\\
-Fix the block size first & The size follows from the question asked & Grid with several sizes (5)\\
-Block = node, distance = edge & Two flows per node: looked at, passed through & Graph (6)\\
-Attention first, on our own buildings & Score one building from simulated views & \textbf{Proposal A} (7--10)\\
-100,000 delivery flights: how many pass, at what lowest fee? & Score what passes against capacity; a fee is one later use & \textbf{Proposal B} (11)\\
-Build the path first, others pay to pass & Choose and connect blocks with a high score & \textbf{Proposal C} (12)\\
-Ask a question, the AI simulates; a camera calibrates & Simulation gives an answer with an interval; a measurement corrects it & Question to answer (13)\\\bottomrule
+\tb\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{@{}L{62mm}L{60mm}L{14mm}@{}}\toprule
+\textbf{Point of the review}, numbered as in our notes & \textbf{Our reading} & \textbf{Slide}\\\midrule
+1, 2\enspace Price, distance, safety; a value function; ``a story of paying a fee'' & Score the value first, let a fee follow & 3--5\\
+3, 5\enspace Block and its size; a graph with two flows & A formula scores patches, a camera checks zones & 6, 7\\
+4\enspace One million people, who looks? & A range of views per patch & 9--12\\
+4\enspace 100,000 flights, how many pass, what fee? & Passes per block first; the fee needs more data & 15\\
+6\enspace Attention first, then traffic; Hanoi & Proposal A, then B; then our own buildings & 11, 21\\
+7, 10\enspace Ask the OS; a camera corrects the simulation & Answer with a range; the camera fits the gaze & 17\\
+8\enspace Why it is big: a product & Questions too costly or too early to measure & 18\\
+9\enspace The canal: build the path first & Users save distance, their fees pay it back & 16\\
+11\enspace It must be new & What earlier work does not do & 8\\\bottomrule
 \end{tabular}
 \end{frame}
 
-\begin{frame}[t]{Score of a block: several terms, one number from 0 to 1}
+\begin{frame}[t]{Score of a block: six terms, one number from 0 to 1\stP}
 \fig{p-value}
-{\small\abovedisplayskip=1.5mm\belowdisplayskip=0mm\[S(b)=\sum_{k}w_k\,x_k(b),\quad\sum_k w_k=1,\qquad x_k=\frac{z_k-\min z_k}{\max z_k-\min z_k}\;\text{(more is better)},\quad 1-x_k\;\text{for a cost or risk}\]}
-\rt{\prop, example numbers. $\min$, $\max$: over the area. Weights: set per use by pairwise comparison \parencite{saaty1990decision}. A weighted sum lets one term hide another \parencite{oecd2008handbook}, so unsafe blocks are removed first.}
+\eq{S(b)=\sum_{k}w_k\,x_k(b),\qquad x_k=\min\bigl(1,\,z_k/z_k^{\text{ref}}\bigr)\ \text{for a benefit,}\qquad x_k=1-\min\bigl(1,\,z_k/z_k^{\text{ref}}\bigr)\ \text{for a cost}}
+\rt{Term $k$ has measured value $z_k$ and a fixed reference $z_k^{\text{ref}}$,\cf{} so scores of two areas compare. Weights are trade-offs, set per use by pairwise comparison \parencite{saaty1990decision}. Blocks below the safety limit are removed first.}
+\src{In a weighted sum one term can offset another \parencite{oecd2008handbook}; hence the limit. Fee: one that already exists. Example numbers.}
 \end{frame}
 
-% src: eia2024redsea, eia2024cape, kamali2024redsea (Suez trade volume -50 % y/y, Cape +74 %, Jan-Feb 2024)
+\begin{frame}[t]{The score uses the terms of the value, without prices\stP}
+\fig{p-fee}
+\rt{The review called it ``a story of paying a fee''. We score first:\cf{} one score serves many uses, and what users would pay is unknown. A view and an impression, the chance to see, are different units.}
+\src{Impressions: all outdoor formats, \textcite{solomon2025cpm}. If every impression were a view, \$0.10 would be 6 to 50 times that rate.}
+\end{frame}
+
 \begin{frame}[t]{Several criteria decide a route, not one: a strait}
 \fig{p-strait}
-\rt{Each criterion: better route 1, worse route 0, equal routes 1. From 2023 to 2024 only the safety term changes, and the best score moves to the long route. Many ships did the same, at nearly twice the time.}
-\vspace{0.5mm}{\fontsize{7}{8}\selectfont\color{cReuse}Weights: example, chosen by us. 2024: January to August. Days and oil: \textcite{eia2024times,eia2024redsea}. Canal fee, about \$300,000 per passage: \textcite{itf2024redsea}. Suez trade fell by 50\,\% in early 2024: \textcite{kamali2024redsea}.\par}
+\rt{Criteria: distance, extra cost, safety; better route 1, worse 0, equal 1. In 2024 the long route wins only if safety weighs more than the other two together. The Cape's share of this oil flow rose from 41 to 70\,\%.}
+\src{Shaded: Cape wins in 2024. $6.0/14.7=41\,\%$, $9.2/13.2=70\,\%$ (January to August); red: strait, blue: Cape. Days, oil tankers: \textcite{eia2024times}. Oil: \textcite{eia2024redsea}. Extra cost of a round trip since the attacks, mid-size container ship, saved canal fees taken off, insurance included: \textcite{itf2024redsea}.}
 \end{frame}
 
-% computed: N = X*Y*Z/s^3; X=Y=1 km or 10 km, Z=150 m. 1 km: 1.5e8 m3; 10 km: 1.5e10 m3.
-% wall area 3.58e6 m2: sum of height steps > 1 m between 2 m cells, heights cut at 150 m, 1 km2 centred on 40.7580 N 73.9855 W (figs/p-site.tex, hm.py)
-% tree: 1.5e8/10^3 = 1.5e5 air blocks + 3.58e6/0.1^2 = 3.58e8 wall blocks; 1.5e11/3.58e8 = 419
-% eye: 1 arcmin = 2.909e-4 rad; 0.1/2.909e-4 = 344 m; 0.01/2.909e-4 = 34 m
-\begin{frame}[t]{Block size: fine where people look, coarse where agents fly}
+% mixed: 1.5e5 + 3.58e7 + 3.58e8 = 3.94e8; 1.5e11/3.94e8 = 381. head direction: mean absolute error 3.97 deg (AFLW2000), 74 m x tan 3.97 = 5.1 m
+% UAV camera: 24 mm equivalent, 4:3 frame -> width 34.6/24 per metre, 5280 px: 2.73e-4 m per m; 0.01/2.73e-4 = 37 m
+\begin{frame}[t]{Block size: score patches now, keep the fine grid for later\stBP}
 \begin{columns}[T,onlytextwidth]
-\begin{column}{75mm}\footnotesize\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{1.25}
-\begin{tabular}{@{}L{12mm}L{14mm}L{14mm}L{29mm}@{}}\toprule
-\textbf{Edge} $s$ & \textbf{Times Sq.}\newline 1\,km$^2$ & \textbf{City}\newline 100\,km$^2$ & \textbf{Seen by}\\\midrule
-1\,m & $1.5\cdot10^{8}$ & $1.5\cdot10^{10}$ & satellite\\
-0.5\,m & $1.2\cdot10^{9}$ & $1.2\cdot10^{11}$ & satellite (best: 0.3\,m)\\
-10\,cm & $1.5\cdot10^{11}$ & $1.5\cdot10^{13}$ & eye, up to 344\,m\\
-1\,cm & $1.5\cdot10^{14}$ & $1.5\cdot10^{16}$ & eye, up to 34\,m\\\midrule
-several & $3.6\cdot10^{8}$ & $3.6\cdot10^{10}$ & 10\,m air, 10\,cm wall\\\bottomrule
-\end{tabular}\par\vspace{1.5mm}
-$N=XYZ/s^3$, height $Z=150$\,m; eye: distance $s/\tan 1'$.\\[0.5mm]
-Several: $1.5\cdot10^{8}/10^3+3.58\cdot10^{6}/0.1^2$; wall area (3.58\,km$^2$) from our 3D model; city = 100 $\times$ Times Sq.
+\begin{column}{76mm}\footnotesize\setlength{\tabcolsep}{1mm}\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}L{12mm}L{14mm}L{15mm}L{31mm}@{}}\toprule
+\textbf{Edge} & \textbf{Blocks in}\newline 1\,km$^2$ & \textbf{Blocks in}\newline 100\,km$^2$ & \textbf{Detail resolved by}\\\midrule
+1\,m & $1.5\cdot10^{8}$ & $1.5\cdot10^{10}$ & --\\
+0.5\,m & $1.2\cdot10^{9}$ & $1.2\cdot10^{11}$ & satellite (best 0.3\,m)\\
+10\,cm & $1.5\cdot10^{11}$ & $1.5\cdot10^{13}$ & 20/20 eye at 344\,m\\
+1\,cm & $1.5\cdot10^{14}$ & $1.5\cdot10^{16}$ & eye 34\,m, UAV 37\,m\\\midrule
+mixed & $3.9\cdot10^{8}$ & at most $3.9\cdot10^{10}$ & 10\,m, 1\,m, 10\,cm\\\bottomrule
+\end{tabular}
 \end{column}
-\begin{column}{70mm}\fig{p-grid}\end{column}
+\begin{column}{69mm}\fig{p-grid}\end{column}
 \end{columns}
-\rt{\prop: a tree of blocks \parencite{meagher1982octree,museth2013vdb} with a ground index such as H3 \parencite{uber2026h3}; 419 times fewer nodes than 10\,cm everywhere. 1\,cm only on request. \built: 20\,$\times$\,20\,$\times$\,10\,m cells.}
-\vspace{0.5mm}{\fontsize{7}{8}\selectfont\color{cReuse}Satellites: \textcite{cantrell2023pleiadesneo,esa2026worldview3,esa2026pleiades}. Eye, one minute of arc: \textcite{kalloniatis2007acuity}.\par}
+\rt{The formula scores 10\,m patches; a camera checks lower, middle and upper wall.\cf{} It sees heads, not eyes: looks stray 10--15$^\circ$ from the head, 13--20\,m at 74\,m \parencite{tong2017gaze}. Mixed sizes need 381 times fewer blocks.}
+\src{Area $\times$ 150\,m$/$edge$^3$, one time step; mixed: $1.5\cdot10^{8}/10^3+3.58\cdot10^{7}/1^3+3.58\cdot10^{6}/0.1^2$; walls 3.58\,km$^2$. Built: 20\,$\times$\,20\,$\times$\,10\,m. UAV: unmanned aerial vehicle. \cite{meagher1982octree,museth2013vdb,kalloniatis2007acuity,cantrell2023pleiadesneo,esa2026pleiades,dji2026mavic3e}.}
 \end{frame}
 
-\begin{frame}[t]{Blocks form a graph with two flows per node}
+\begin{frame}[t]{Blocks form a graph with two flows per node\stP}
 \fig{p-graph}
-{\small\begin{tabular}{@{}L{62mm}L{76mm}@{}}
-\lead{Near term} score every node:\newline $a(b),\,p(b),\,$costs$\;\rightarrow\;S(b)$ &
-\lead{Long term} lowest-cost travel:\newline $\min_{x\ge 0}\sum_{e}c_e\,x_e$\; with flow conserved and $p(b)\le C_b$
-\end{tabular}}
-\rt{\prop. One trip is a shortest path \parencite{dijkstra1959note}; many trips that share capacity $C_b$ are a minimum-cost flow \parencite{ahuja1993network}. $c_e$ grows with distance and falls with the score of the next block.}
+\eq{\min_{y,u\ge0}\ \sum_m\sum_e c_e\,y_e^m+M\sum_m u^m,\qquad c_e=\kappa\,d_e+\lambda\,\bigl(1-S'(b_e)\bigr),\qquad p(b)=\sum_m\sum_{e\to b}y_e^m\le C_b}\vspace{-2mm}
+\eq{\textstyle\sum_{e\,\text{out of}\,b}y_e^m-\sum_{e\to b}y_e^m=\ D^m-u^m\ \text{at the start of}\ m,\quad -(D^m-u^m)\ \text{at its goal},\quad 0\ \text{elsewhere}}
+\rt{$y_e^m$: trips of kind $m$ (one start, one goal) on edge $e$; $D^m$ wanted, $u^m$ not served, at penalty $M$ each. So every trip arrives or is counted. $S'$ leaves out passage, which is the result.}
+\src{$b_e$: next block; $C_b$: capacity; $\kappa$: money per metre; $\lambda$: money for entering a zero-score block. \cite{dijkstra1959note,orlin2010multicommodity}.}
 \end{frame}
 
-\begin{frame}[t]{Proposal A: score blocks by attention, on one building}
+\begin{frame}[t]{What we add to earlier work\stP}
+\tb\renewcommand{\arraystretch}{1.05}
+\begin{tabular}{@{}L{50mm}L{42mm}L{27mm}L{15mm}@{}}\toprule
+\textbf{Work} & \textbf{What is scored} & \textbf{Gaze} & \textbf{Passage}\\\midrule
+Geopath, audience of outdoor advertising \parencite{geopath2023visibility} & existing boards & yes, 300 car passengers & no\\
+AdvMOB, shown on Shibuya \parencite{yu2024advmob}$^{*}$ & boards, their best places, cells of a board & no: assumes a look at the centre & no\\
+PLATEAU, Shibuya \parencite{plateau2023advertising} & any chosen board place & no: who could see it & no\\
+Façade visibility tool \parencite{koltsova2013visibility} & façades seen from roads & no & no\\
+MUSE, Madrid \parencite{baena2024visual} & UAV flights, by people who can see or hear them & no & no\\
+UAV route networks \parencite{he2024pricing} & routes with a congestion penalty & no & yes\\\midrule
+\textbf{This proposal}\cf & \textbf{patches and blocks of one place} & \textbf{yes, fitted on site} & \textbf{yes}\\\bottomrule
+\end{tabular}
+\rt{Who can see each part of a wall, and the best place for a board, already exist. We add two things: a gaze step corrected on site, and passage scored on the same blocks. We found no work joining them.}
+\src{$^{*}$Read from the research group's summary only; the paper was not opened.}
+\end{frame}
+
+\begin{frame}[t]{Proposal A: from a 3D city to an attention score per patch\stBP}
 \fig{p-pipeline}
-\rt{Crowd: social forces \parencite{helbing1995social}. Gaze: displays get short glances, often from far away \parencite{dalton2015display}. The advertising industry also models who notices a board from size, angle and dwell time \parencite{geopath2023visibility}.}
+\rt{Our built walkers follow sidewalk lanes, 700 at most; 10,161 people per hour along 600\,m need about 1,260 at once. So version one uses a density map.\cf{} Many random runs (Monte Carlo) show the spread by chance.}
+\src{All district visitors, $243{,}870/24=10{,}161$ \parencite{tsa2026november}; $10{,}161/3600\times600/1.34=1{,}264$, walking speed 1.34\,m/s \parencite{helbing1995social}.}
 \end{frame}
 
-% counts: tsa2026november, 17 count places; 8 of 17 with line of sight to the north face at 15 m and higher (figs/p-site.tex, los.py)
-\begin{frame}[t]{Proposal A, site: One Times Square, first line-of-sight test}
-\fig{p-site}
-\rt{\built: geometry only, no gaze. Circles: count places, sized by people per day \parencite{tsa2026november}; blue = north face visible (8 of 17). From 15 to 95\,m the area hardly changes: gaze must separate their scores.}
-\end{frame}
-
-% n = 1.96^2 (1-s)/(s 0.1^2) = 3.8416*0.99/(0.01*0.01) = 38,032; /10,161 per h = 3.74 h. sd of the mean of 100 runs = 10.03/10 = 1.0
-\begin{frame}[t]{Proposal A: from views to an attention score, and what to measure first}
-\fig{p-attention}
-\rt{\prop. The camera must measure \emph{where} people look, not only how many: to tell look shares of 1.0\,\% and 0.8\,\% apart it needs about 35,000 people, 3.4\,h.}
-\vspace{0.5mm}{\fontsize{7}{8}\selectfont\color{cReuse}$243{,}870/24=10{,}161$, every visitor passes once; $\sqrt{Ns(1-s)}=10$; $n=(1.96+0.84)^2\,[s_1(1-s_1)+s_2(1-s_2)]/(s_1-s_2)^2$. Same phone share at all places assumed. Phones: \textcite{nycdot2019distraction}; $^{*}$\textcite{basch2014distracted}, any device, headphones included.\par
-\vspace{0.5mm}Optional, from score to price: \$0.10 per view (review) = \$100 per 1,000 views; outdoor advertising: \$3--16 per 1,000 impressions \parencite{solomon2025cpm}.\par}
-\end{frame}
-
-\begin{frame}[t]{Proposal A: three-week plan and measure of success}
-\fig{p-plan}
+\begin{frame}[t]{Proposal A: the gaze formula\stP}
+\vspace{-6mm}\eq{a(b)=\sum_i H_i\,q_i(b),\quad q_i(b)=v\,(1-\varphi)\,g(\theta)\,h(\alpha),\quad g(\theta)=g_0\,2^{-(\theta/\theta_h)^2},\quad h(\alpha)=\min(1,\alpha/\alpha_0)}
 \vspace{1.5mm}
-{\footnotesize\renewcommand{\arraystretch}{1.1}\begin{tabular}{@{}L{8mm}L{64mm}L{66mm}@{}}\toprule
- & \textbf{Result} & \textbf{Success (targets set here)}\\\midrule
-M1 & crowd fitted on 12 count places & median error $\le20\,\%$ on the 5 places left out\\
-M2 & views per block and hour, 100 runs & 95\,\% interval of the mean within $\pm5\,\%$\\
-M3 & score map of the building & top 10 blocks: 8 stay when a weight moves by 25\,\%\\\bottomrule
+\fig{p-gaze}
+\rt{$H_i$: people per hour at count place $i$; $q_i$: chance that one of them looks at patch $b$; $v=1$ if visible, else 0; $\theta$: angle off the walking direction; $\alpha$: apparent width. A camera fits $g_0$, $\theta_h$; $\alpha_0$ stays assumed.\cf}
+\src{$\varphi$: \textcite{nycdot2019distraction}, review. $\theta_h$, where $g$ halves: most fixations lie in the central 20--30$^\circ$ of the head's view \parencite{tong2017gaze}; up to 30$^\circ$ for head turns, assumed. $\alpha_0$, size from which $h=1$: 2--10$^\circ$, assumed. $g_0$: gives the review's 1\,\% for the mean patch at $\varphi=0.5$.}
+\end{frame}
+
+\begin{frame}[t]{Proposal A: why One Times Square, and a first test\stB}
+\fig{p-site}
+\rt{Test site because of its 3D model and public counts; our own buildings in Hanoi come next.\cf{} From 15 to 95\,m, height changes nothing; 4\,m sideways removes up to 11\,\% of the people.}
+\src{Geometry only. Circles: 17 count places, size = people per day \parencite{tsa2026november}; blue: wall in sight at 55\,m height (8 places). People are added over places, so one person can count several times.}
+\end{frame}
+
+\begin{frame}[t]{Proposal A: a first range of views, before any camera\stP}
+\fig{p-views}
+\rt{One wall, no single answer: 182 to 841 views per hour at 15\,m, 15 to 164 at 95\,m. Gaze width matters most. Telling 1.0 from 0.8\,\% looking takes a camera 35,000 people, 15 hours.}
+\src{Counts: \textcite{tsa2026november}; one person counts at every place passed; all walk towards the wall. Settings: $\theta_h$ 10 or 30$^\circ$, $\alpha_0$ 2 or 10$^\circ$, $\varphi$ 9 to 50\,\% \parencite{nycdot2019distraction}. Chance in one run: about $\pm\sqrt{a}$, 4 to 29. Score: views$/$1,000, a reference chosen by us.\cf{} Camera: $(1.96+0.84)^2[q_1(1-q_1)+q_2(1-q_2)]/(q_1-q_2)^2$ people, shares $q_1,q_2$, 5\,\% false alarms, 80\,\% power, all looks detected; 2,344 per hour at the busiest place.}
+\end{frame}
+
+% theta = atan((z-1.6)/74): 10.26 and 35.82 deg; 2^-(10.26/30)^2 / 2^-(35.82/30)^2 = 2.48; 74 m = the place with 56,257 people per day. Leave-one-out: 32.5 % (1/d^2), 27.8 % (mean of the other 16)
+\begin{frame}[t]{Proposal A: what we expect, written before the runs\stP\cf}
+\tb\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{29mm}L{29mm}L{47mm}L{32mm}@{}}\toprule
+\textbf{Method} & \textbf{Instead of} & \textbf{Expected result} & \textbf{We are wrong if}\\\midrule
+Rays from the eye, 1\,m grid & pictures drawn from the eye & same places in sight as in drawn pictures & one place differs\\
+Density from counts & the average of all places & median error below 28\,\%, each of 17 places left out once & the error is not smaller\\
+Gaze formula & line of sight only & 15\,m patch gets over 2.4 times the views of 55\,m, seen from 74\,m & the camera finds less than 2 times\\
+Narrow and wide gaze & one fixed setting & the four walls keep their order & two walls swap\\\bottomrule
+\end{tabular}
+\rt{Guessing the average is 28\,\% off. Weighting places by distance alone gives 32\,\%, so street layout must help. The 2.4 is the formula at its widest gaze: the patches lie 10$^\circ$ and 36$^\circ$ above eye level.}
+\src{Own test on the 17 counts of \textcite{tsa2026november}: weights $1/\text{distance}^2$; median of the relative errors.}
+\end{frame}
+
+\begin{frame}[t]{Proposal A: three weeks for one person\stP}
+\fig{p-plan}
+\vspace{1mm}
+{\tb\renewcommand{\arraystretch}{1.05}\begin{tabular}{@{}L{7mm}L{47mm}L{84mm}@{}}\toprule
+ & \textbf{Result} & \textbf{Passes only if}\cf\\\midrule
+M1 & people in sight per patch, four walls & median error over the 17 places, each left out once, below 28\,\%\\
+M2 & range of views per patch & in every gaze setting, best patch at least 2 times the middle patch\\
+M3 & order of the four walls & the same for narrow and wide gaze\\
+M4 & camera protocol & names the wall zones it can tell apart; permit request sent\\\bottomrule
 \end{tabular}}
-\rt{All \prop. The plan assumes one person, the 3D city we have and public counts. Real gaze is not tested before a camera is on site.}
+\rt{M2 is open: the north wall alone reaches 1.4 at the widest gaze. If late, M3 is dropped first. A checked attention score needs the camera: that is the next step, after the permit.}
 \end{frame}
 
-% nyc.md: nyc_s10k_high, condition D, mean of 3 seeds: 28,533 trips spawned, 5,030 completed, 23,402 given up (82.0 %); wall 872.9 s (runs/nyc, seed 1)
-% 100,000/28,533*873 s = 3,060 s = 51 min
-\begin{frame}[t]{Proposal B: score blocks by traffic}
+% 5,030 per 1,800 s = 10,060 per h. 100,000/(28,533/1,800 s) = 6,308 s + 600 s warm-up = 6,908 s; run of 2,400 s took 873 s (seed 1): 2,513 s = 42 min
+\begin{frame}[t]{Proposal B: score blocks by traffic\stBP}
 \fig{p-traffic}
-\rt{\built: 28,533 trips over 10\,$\times$\,10\,km; 82\,\% gave up, 15 minutes of computing. \prop: 100,000 trips ($\approx$\,51 minutes per run, scaled) and a passage score per block.}
-\vspace{0.5mm}{\fontsize{7}{8}\selectfont\color{cReuse}Capacity: $3600/(20/15+5+5+1)=292$ per hour: 20\,m at 15\,m/s, 5\,s margin before and after, 1\,s time step. Loads: example. Own run: \file{reports/nyc.md}.\par
-\vspace{0.5mm}Possible later use: a fee where more trips are wanted than fit \parencite{vickrey1969congestion,kelly1998rate,he2024pricing,carraminana2025fair}.\par}
+\rt{Today about 10,000 trips per hour arrive over 10\,$\times$\,10\,km. Next: 100,000. Success: scores from one demand sample predict refusals in another better than the rule ``blocks above landing places''.\cf{} The fee needs demand data.}
+\src{Own runs, mean of three, space reservation on; without it 26,814 trips arrive, with 69,418 cases of too little separation. One run of 100,000 trips: about 42 minutes at today's rate, 16 trips per second. Capacity: a 20\,m block is reserved for 11--14\,s per trip, by direction. A later fee could be a toll \parencite{vickrey1969congestion} or tokens \parencite{carraminana2025fair}.}
 \end{frame}
 
-\begin{frame}[t]{Proposal C (long term): build the best-scored path first, others use it}
+\begin{frame}[t]{Proposal C (long term): the canal, build the path first\stP}
 \fig{p-canal}
-{\small\abovedisplayskip=1mm\belowdisplayskip=0mm\[\max_{P}\;\sum_{b\in P}S(b)\qquad\text{$P$ connected,}\qquad K(P)\le B\ \text{(budget),}\qquad p(b)\le C_b\]}
-\rt{\prop. Attention and passage count together in $S(b)$. The canal is the review's analogy; sea trade also depends on a few narrow passages \parencite{verschuur2025chokepoints}. Charging for passage is one option, decided later.}
+\eq{\text{build if}\quad \textstyle\sum_{\text{trips in the years of use}}\bigl(c_{\text{without}}-c_{\text{with}}\bigr)>K,\qquad \text{payback}=K/\,\text{fees per year},\qquad \text{fee}\le c_{\text{without}}-c_{\text{with}}}
+\rt{Planning flight paths is the beaten path; the space itself is the resource. Success: what other users save is more than the building cost.\cf{} Sea trade shows how much depends on a few passages \parencite{verschuur2025chokepoints}.}
+\src{$c$: cost of a trip in money, as on slide 7 (metres $\times$ money per metre), without and with the path. $K$: money, paid once.}
 \end{frame}
 
-\begin{frame}[t]{The OS as a system that answers questions by simulation}
+\begin{frame}[t]{The OS answers a question by simulating the place\stBP}
 \fig{p-ask}
-\rt{A digital twin is a model kept close to the real place \parencite{batty2018digital}. Fitting it to measurements is known as calibration \parencite{kennedy2001calibration} and simulation-based inference \parencite{cranmer2020frontier}. \prop: the question sets up the scenario.}
+\rt{The AI only turns the question into settings: place, hour, patch, crowd. Test: five questions set up without hand edits.\cf{} For one evening hour, counts are missing; the review's example is 100,000 people.}
+\src{Fitting the gaze to the camera is calibration \parencite{kennedy2001calibration}, or simulation-based inference \parencite{cranmer2020frontier}. Green: two programs, built separately. It becomes a digital twin only when live data feed it \parencite{batty2018digital}. The AI step comes after proposal A.}
 \end{frame}
 
-\begin{frame}[t]{Decision: A, then B, then C}
-\footnotesize\renewcommand{\arraystretch}{1.2}
-\begin{tabular}{@{}L{21mm}L{37mm}L{40mm}L{36mm}@{}}\toprule
- & \textbf{A\enspace Attention} (3 weeks) & \textbf{B\enspace Traffic} (after A) & \textbf{C\enspace Both} (long term)\\\midrule
-Data & visitor counts; where people look & delivery demand by hour & scores from A and B; weights\\
-Computing & CPU; GPU for pictures & CPU, about 51 min per run & solver on the block graph\\
-People$^{*}$ & 1, plus access to a site & 1 & 2, one for the weights\\
-Main risk & gaze by height is wrong & demand is assumed; most trips get no space & users disagree on weights\\
-Measure first & where people look, by camera & trips wanted per hour & weights, by asking users\\\bottomrule
-\end{tabular}\par\vspace{0.8mm}
-All \prop. $^{*}$Our assumption.\par\vspace{2.5mm}
-\begin{columns}[T]
-\begin{column}{70mm}\lead{Questions for Duong}
-\begin{itemize}\item Which site can we film: Times Square or Hanoi?
-\item Can we get counts per hour, not per day?
-\item Which use first: advertising or delivery?\end{itemize}\end{column}
-\begin{column}{70mm}\lead{Questions for Vu}
-\begin{itemize}\item Start A now and pause new traffic work?
-\item Is one building enough for the first result?
-\item Who sets the weights, and who uses the map?\end{itemize}\end{column}
-\end{columns}
+\begin{frame}[t]{Why this is big: questions too costly or too early to measure\stP}
+\fig{p-big}
+\rt{A camera answers one question at one wall. A simulation corrected by it can answer many, also about things not built yet. The review: tool makers sell the simulator; the product is the answer.}
+\src{Questions and users: examples of ours. From the review, not checked by us: the statement on tool makers, and that Hanoi treats airspace as a key problem and will spend on it.}
+\end{frame}
+
+\begin{frame}[t]{Score, B and C: what we expect, written before the runs\stP\cf}
+\tb\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{34mm}L{33mm}L{42mm}L{28mm}@{}}\toprule
+\textbf{Method} & \textbf{Instead of} & \textbf{Expected result} & \textbf{We are wrong if}\\\midrule
+Weighted sum & product of the terms (geometric mean) & same three best patches & one of them changes\\
+Pairwise weights & equal weights & three best patches differ & they are the same\\
+Three block sizes & 1\,m everywhere & views per patch within 5\,\% & the gap is larger\\
+Passes counted in the run & capacity formula & busiest block on the way stays below 277 per hour & it reaches 277\\
+Routing with shared capacity & first come, first served & more than 17.6\,\% of trips arrive & no gain\\
+Path built first & no path & savings above the building cost & savings are smaller\\\bottomrule
+\end{tabular}
+\rt{Pairwise weights are only worth asking for if they change the choice. Landing places should limit traffic before the blocks on the way do. First come, first served is what our simulator does today.}
+\end{frame}
+
+\begin{frame}[t]{What could make this wrong}
+\tb\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{50mm}L{42mm}L{45mm}@{}}\toprule
+\textbf{Limitation} & \textbf{What it affects} & \textbf{By how much}\\\midrule
+Gaze is not measured & every number of views & 15\,m patch: 182 to 841; 95\,m: 15 to 164\\
+Counts are per day, not per hour & the answer for one hour & district: 10,161 on average, about 100,000 in the review's evening hour\\
+One wall of one building & any statement about a city & unknown\\
+A person passes several count places & people in sight & counts add to 2.5 times the visitors\\
+Delivery demand is invented & Proposal B & 82\,\% of trips give up at 16 per second\\
+Filming people touches privacy & the camera step & can stop it; the protocol must solve it\\\bottomrule
+\end{tabular}
+\rt{The largest risk is the first line; the camera is there to remove it.}
+\src{17 counts add to 599,173 per day; visitors 243,870 \parencite{tsa2026november}.}
+\end{frame}
+
+\begin{frame}[t]{Order and decisions: A, then B, then C\stP}
+\tb\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}L{20mm}L{40mm}L{38mm}L{36mm}@{}}\toprule
+ & \textbf{A\enspace Attention} & \textbf{B\enspace Traffic} & \textbf{C\enspace Canal}\\\midrule
+Time, people\cf & 3 weeks, 1 person & after A, 1 person & long term, 2 people\\
+Needs & counts per hour; a site & delivery demand by hour & A and B; cost to build\\
+Computing & one PC & 42 minutes per run & not known yet\\\bottomrule
+\end{tabular}\par\vspace{2.5mm}
+\begin{tabular}{@{}L{77mm}L{61mm}@{}}\toprule
+\textbf{Decision we need} & \textbf{From}\\\midrule
+Which of our buildings in Hanoi comes second, and may we film there? & Duong, Son\\
+Is a score before a fee the right order? & the professor\\
+Which use sets the first weights: advertising or delivery? & the professor, Duong\\
+Confirm every choice marked \cf{} & Duong, Son, Vu\\\bottomrule
+\end{tabular}
+\rt{Attention comes first: it is easier than flight paths, and traffic needs real demand or millions of simulated flights. Starting from space, not from flight paths, is what sets this work apart.}
+\src{Reasons for the order: from the review.}
 \end{frame}
 
 \begin{frame}[t,allowframebreaks=1,noframenumbering]{References}

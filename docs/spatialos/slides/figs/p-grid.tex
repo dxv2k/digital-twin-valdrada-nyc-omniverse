@@ -1,4 +1,4 @@
-% Hierarchical grid: 10 m blocks in the air, 1 m near walls, 10 cm on the wall. Concept picture.
+% Hierarchical grid: 10 m blocks in the air, 1 m near walls, 10 cm on the wall; patches of 5-10 m are scored. Concept picture.
 \documentclass[border=0.5mm]{standalone}\input{figstyle}
 \tikzset{every node/.append style={font=\footnotesize},lab/.append style={font=\footnotesize},
   built/.style={box,draw=cB,fill=cB!10,line width=0.9pt}, prop/.style={box,draw=cAdapt,fill=cAdapt!8,dashed,line width=0.9pt},
@@ -15,6 +15,6 @@
 \draw[line width=0.8pt] (0,0)--(66,0);
 \uav{16.5}{27.5}{cB}{0.9}\draw[flow,draw=cB] (20.5,27.5)--(31,27.5);
 \person{8}{0}{cInk}{0.75}\draw[flow,draw=cAdapt] (9.2,5.6)--(41,14);
-\node[lab,text=white] at (54,17) {\textbf{building}};
-\node[lab,anchor=north,align=center] at (13,-1) {air: 10\,m\\traffic};\node[lab,anchor=north,text=cA,align=center] at (33,-1) {near walls:\\1\,m};\node[lab,anchor=north,text=cAdapt,align=center] at (54,-1) {on the wall: 10\,cm\\attention};
+\draw[cBad,line width=1.4pt] (40.6,11) rectangle (45,18);\node[lab,text=cBad,fill=white,anchor=west,align=left] at (46.5,14.5) {\textbf{patch}\\10\,m};\node[lab,text=white] at (54,26) {\textbf{building}};
+\node[lab,anchor=north,align=center] at (13,-1) {air: 10\,m\\traffic};\node[lab,anchor=north,text=cA,align=center] at (33,-1) {near walls:\\1\,m};\node[lab,anchor=north,text=cAdapt,align=center] at (54,-1) {on the wall: 10\,cm,\\long term};
 \end{tikzpicture}\end{document}

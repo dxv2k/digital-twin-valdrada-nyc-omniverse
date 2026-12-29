@@ -1,4 +1,4 @@
-% The OS as a system that answers questions by simulation. Built: city, live simulation, reservation kernel. Example answer: numbers of p-attention.
+% The OS as a system that answers questions by simulation. Built: city, live simulation, reservation kernel. Example answer: ranges of p-views.
 \documentclass[border=0.5mm]{standalone}\input{figstyle}
 \tikzset{every node/.append style={font=\footnotesize},lab/.append style={font=\footnotesize},
   built/.style={box,draw=cB,fill=cB!10,line width=0.9pt}, prop/.style={box,draw=cAdapt,fill=cAdapt!8,dashed,line width=0.9pt},
@@ -8,15 +8,15 @@
 \newcommand{\person}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\draw[#3,line width=0.9pt,fill=white] (0,7.4) circle (1); \draw[#3,line width=1pt] (0,6.4)--(0,3.2) (0,3.2)--(-1.3,0) (0,3.2)--(1.3,0) (0,5.7)--(-1.8,3.7) (0,5.7)--(1.8,3.7);\end{scope}}
 \begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
 \tikzset{st/.style={minimum height=19mm,minimum width=29mm}}
-\node[box,st] (q) at (15.5,30) {\textbf{Question}\\``How many people\\look at this wall,\\Tuesday 19--20\,h?''};
-\node[prop,st] (s) at (53.5,30) {\textbf{AI builds}\\\textbf{the scenario}\\place, crowd,\\sensors};
-\node[prop,st] (r) at (92,30) {\textbf{$R$ runs}\\new crowd and\\parameters\\each run};
-\node[prop,st] (a) at (130.5,30) {\textbf{Answer}\\``score 0.68: 102 views\\per hour, $\pm$ 10 per run''\\(example)};
-\node[built] (e) at (72.5,8) {3D city, cars and walkers, reservation of space};
+\node[box,st] (q) at (15.5,30) {\textbf{Question}\\``How many views does\\each patch of this wall\\get in an average hour?''};
+\node[prop,st] (s) at (53.5,30) {\textbf{AI builds}\\\textbf{the scenario}\\place, hour, patch,\\crowd};
+\node[prop,st] (r) at (92,30) {\textbf{100 runs}\\per gaze setting,\\new random\\crowds};
+\node[prop,st] (a) at (130.5,30) {\textbf{Answer}\\``15\,m up: 180 to 840,\\95\,m up: 15 to 160,\\before any camera''};
+\node[built,align=center] (e) at (53.5,8) {3D city, cars, walkers};\node[built,align=center] (e2) at (95,8) {reservation of space};
 \node[prop] (c) at (130.5,8) {camera at the site};
 \draw[flow] (q)--(s);\draw[flow] (s)--(r);\draw[flow] (r)--(a);
-\draw[flow] (e.north -| s)--(s.south);\draw[flow] (e.north -| r)--(r.south);
+\draw[flow] (e.north -| s)--(s.south);\draw[flow] (e2.north -| r)--(r.south);
 \draw[flow] (a)--node[lab,anchor=east] {compare} (c);
 \draw[flow,draw=cAdapt,dashed] (c.south) -- ++(0,-4.5) -| node[lab,pos=0.25,anchor=north] {calibrate the parameters} (-0.8,12) -- (-0.8,43) -| (s.north);
-\keys{56}{47.5}
+
 \end{tikzpicture}\end{document}

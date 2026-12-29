@@ -140,3 +140,5 @@ Pass: every claim we rest an argument on is backed by a full-text read and a quo
 | 4 | status markers repeat on many slides; not counted | not checked | not checked |
 | 5 | risks listed under check 5; table not filled | known mismatch: prices against score | visibility against attention risk named |
 | 6 | venue, peer review and citations shown; read level not recorded | not checked | 4 shallow reads named |
+
+Proposals after two review rounds (29 Dec; reviews in `spatialos-reviews/proposals-r1/`: `review.md`, `citations.md`, `review-r2.md`): round 1 found 8 blockers, 18 major, 13 citation findings; round 2 found 27 of 37 fixed, 3 new blockers; all fixed in the rebuilt deck (21 slides). Open: check 0 (authors), choices marked ‡ to confirm, AdvMOB read from a summary only, Kennedy 2001 abstract only, M2 not yet passed on the north wall alone. No third review run.

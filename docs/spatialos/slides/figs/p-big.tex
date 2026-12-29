@@ -1,0 +1,16 @@
+% Why it matters: questions that are costly or too early to measure. Questions and users are examples of this deck; the argument is point 8 of the review.
+\documentclass[border=0.5mm]{standalone}\input{figstyle}
+\tikzset{every node/.append style={font=\footnotesize},lab/.append style={font=\footnotesize},
+  built/.style={box,draw=cB,fill=cB!10,line width=0.9pt}, prop/.style={box,draw=cAdapt,fill=cAdapt!8,dashed,line width=0.9pt},
+  key/.style={minimum width=4mm,minimum height=3mm,inner sep=0pt}}
+\newcommand{\keys}[2]{\node[built,key] at (#1,#2) {};\node[lab,anchor=west] at (#1+2.5,#2) {built today};\node[prop,key] at (#1+24,#2) {};\node[lab,anchor=west] at (#1+26.5,#2) {proposed};}
+\newcommand{\uav}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\foreach \x in {-2.6,2.6}{\draw[#3,line width=0.9pt] (0,0)--(\x,1.4); \draw[#3,line width=0.9pt] (\x-1.9,1.9)--(\x+1.9,1.9);}\fill[#3] (-1.4,-0.8) rectangle (1.4,0.8);\end{scope}}
+\newcommand{\person}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\draw[#3,line width=0.9pt,fill=white] (0,7.4) circle (1); \draw[#3,line width=1pt] (0,6.4)--(0,3.2) (0,3.2)--(-1.3,0) (0,3.2)--(1.3,0) (0,5.7)--(-1.8,3.7) (0,5.7)--(1.8,3.7);\end{scope}}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\node[box,minimum width=40mm,minimum height=20mm,draw=cA,fill=cA!10,line width=1pt] (o) at (73,25) {\textbf{simulated place}\\buildings, people, UAVs,\\rules, corrected on site};
+\foreach \n/\x/\y/\w/\q in {a/20/42/{city planner}/{What changes if\\this street closes?},b/20/25/{airspace office}/{How many flights fit\\above this district?},c/20/8/{building owner}/{Who will see a wall\\that is not built yet?},d/126/42/{investor}/{Which path should be\\built first?},e/126/25/{advertiser}/{Which of 1,000 patches\\is seen most?},f/126/8/{operator of a robot}/{Where is it safe\\to wait?}}{
+\node[box,minimum width=39.5mm,minimum height=12.5mm] (\n) at (\x,\y) {\textcolor{cReuse}{\w}\\\q};}
+\foreach \n in {a,b,c}\draw[flow,{Stealth[length=2mm]}-{Stealth[length=2mm]}] (\n.east)--(o);
+\foreach \n in {d,e,f}\draw[flow,{Stealth[length=2mm]}-{Stealth[length=2mm]}] (\n.west)--(o);
+\node[lab,align=center] at (73,42) {question in,\\answer with a range out};
+\end{tikzpicture}\end{document}
