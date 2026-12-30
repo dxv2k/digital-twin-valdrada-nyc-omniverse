@@ -172,6 +172,9 @@ listening camera (`VALDRADA_RENDER_RADIUS`); API actors keep their API ids, the 
 `props` is the whole set of `world.set_props`, sent when it changed and once to a new renderer: rows
 `[id, model, x, y, z, qx, qy, qz, qw, spin]` in the tiles' frame.
 
+The people of `world.set_crowd` are ordinary walker records of the blob, with ids from 2,000,000 (`CROWD_IDS_FROM` + the
+client's id) and `actors.add` records of type `walker`. They are sent whatever their distance to the cameras.
+
 `actors.add` carries static fields only, once per actor this renderer has not seen:
 
 | `type` | Fields |

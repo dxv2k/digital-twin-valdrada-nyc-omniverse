@@ -24,12 +24,14 @@ from core.tracks.format import frame_block
 from core.tracks.recorder import TrackRecorder
 from sim.shared.geo import TILE
 from sim.shared.math3d import Mat4, Quat, Vec3
-from sim.sim.fleet24 import KIND24, R1D_FLEET_FNS
+from sim.sim.fleet24 import KIND24, R1D_FLEET_FNS, hash_24
 
 RENDER_PROTOCOL = "valdrada.render/0"
 RADIUS = float(os.environ.get("VALDRADA_RENDER_RADIUS") or 300)
 PARKED_EXTRA = 50.0
 API_IDS_BELOW = 1000000
+CROWD_IDS_FROM = 2000000      # world.set_crowd: person n is drawn as walker CROWD_IDS_FROM + n
+CROWD_WALK_V = 0.6            # m/s: slower than this the walk blends into standing
 IDLE_STATE_MS = 100.0
 LOAD_CAM_Q = 64
 CAPTURE_TIMEOUT_MS = float(os.environ.get("VALDRADA_CAPTURE_TIMEOUT_MS") or 180000)
@@ -712,6 +714,19 @@ class RenderHub:
         props = _attr(self._get_api(), "props")
         return props() if callable(props) else (0, [])
 
+    def _crowd(self) -> list[dict[str, Any]]:
+        """The people of world.set_crowd as walkers of the frame block; their actor records go to the recorder's table."""
+        crowd = _attr(self._get_api(), "crowd")
+        out = []
+        for pid, x, y, z, yaw, v in crowd() if callable(crowd) else ():
+            aid = CROWD_IDS_FROM + pid
+            seed = hash_24(pid, 17)
+            if aid not in self._rec.actors:
+                self._rec.actors[aid] = {"id": aid, "type": "walker", "variant": round(seed, 4), "outfit": 0, "speed": 1.34, "phase0": round(seed, 4)}
+            out.append({"id": aid, "x": x, "y": y, "z": z, "yaw": yaw, "v": v, "phase": seed, "hz": v / 1.43, "sxz": 1.0, "sy": 1.0,
+                        "amp": min(1.0, v / CROWD_WALK_V), "pose": 0, "pace": 1.0})
+        return out
+
     def _env(self) -> dict[str, Any]:
         env_night = _attr(self._W.ENV, "night")
         env_time = _attr(self._W.ENV, "time")
@@ -781,6 +796,7 @@ class RenderHub:
         self._rec.simTime.clear()
         self._rec.lightFrames.clear()
 
+        F["walk"] += self._crowd()
         blob = frame_block(F)
         ids: set[int] = set()
         for v in F["veh"]:

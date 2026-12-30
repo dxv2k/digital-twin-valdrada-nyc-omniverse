@@ -578,6 +578,16 @@ class World:
         number of props."""
         return self._call("world.set_props", props=[list(r) for r in rows])["props"]
 
+    def set_crowd(self, rows: Sequence[Sequence]) -> int:
+        """Replace the crowd: people whose pose this client owns, such as the walkers of a crowd simulator.
+
+        A row is (id, x, y, z, yaw, speed): a whole number from 0 to 999999 that stays with the person, the position of
+        the feet in metres, the walking direction in degrees (as a Transform has it) and the speed in m/s, which sets the
+        gait. There is no limit on the number of people in the core; the renderer draws the nearest of them, as many as
+        its walker pool holds. A crowd that is not empty sets the ambient walkers to 0; cars stop for its people. Drawn
+        from the next tick on. Returns the number of people."""
+        return self._call("world.set_crowd", crowd=[list(r) for r in rows])["crowd"]
+
     # ---- buildings (served from the metadata sidecar's per-tile shards: no renderer needed)
     def get_buildings(self, filter: Optional[str] = None, near: Optional[Location] = None, radius: Optional[float] = None, *,
                       use=None, landuse=None, bldgclass=None, name: Optional[str] = None, address: Optional[str] = None,
