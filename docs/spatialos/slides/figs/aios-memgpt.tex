@@ -1,0 +1,15 @@
+% MemGPT: main and external context. Packer et al. 2023, sec. 2, Fig. 3.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\draw[draw=cA,fill=cA!6,rounded corners=1.5pt,line width=0.9pt] (0,6) rectangle (39,40);
+\node[sm,font=\scriptsize\bfseries] at (19.5,37.3) {Main context (prompt)};
+\node[dev,sm,minimum width=34mm,minimum height=6mm] at (19.5,31) {system instructions};
+\node[box,sm,minimum width=34mm,minimum height=6mm] (w) at (19.5,23) {working context};
+\node[box,sm,minimum width=34mm,minimum height=8.5mm] (q) at (19.5,13) {message queue; first entry:\\summary of evicted messages};
+\node[sm,font=\scriptsize\bfseries] at (70,37.3) {External context};
+\node[dev,minimum width=26mm,minimum height=9mm] (a) at (70,27) {archival storage};
+\node[dev,minimum width=26mm,minimum height=9mm] (r) at (70,13) {recall storage:\\all messages};
+\draw[norm] (39,28.5)--node[sm,above,text=cA]{write, search}(a.west|-0,28.5);\draw[norm] (a.west|-0,25)--(39,25);
+\draw[miss] (39,14.5)--node[sm,above,text=cBad]{evict}(r.west|-0,14.5);\draw[norm] (r.west|-0,11)--node[sm,below,text=cA]{search}(39,11);
+\node[sm,anchor=west,align=left] at (0,1) {example limits: 70\,\% full, warning to the LLM; 100\,\% full, half is evicted};
+\end{tikzpicture}\end{document}

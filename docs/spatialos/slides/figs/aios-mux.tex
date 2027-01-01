@@ -1,0 +1,16 @@
+% Time, space and statistical multiplexing of one resource among three owners. Definitions: Tanenbaum 2001 sec. 1.1.2; Peterson and Davie sec. 1.2.3. Invented loads.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{A/.style={fill=cA!35,draw=white,line width=0.6pt},B/.style={fill=cB!40,draw=white,line width=0.6pt},C/.style={fill=cAdapt!40,draw=white,line width=0.6pt},I/.style={fill=cSoft!45,draw=white,line width=0.6pt}}
+\foreach \o/\t/\s in {0/{Time}/{owners take turns on the whole},51/{Space}/{each owner holds a part},102/{Statistical}/{capacity is given on demand}}{
+ \node[lab,anchor=west,font=\footnotesize\bfseries] at (\o,39) {\t};\node[sm,anchor=west] at (\o,35) {\s};
+ \draw[axis] ({\o+4},6)--({\o+43.5},6);\draw[axis] ({\o+4},6)--({\o+4},33);
+ \node[sm] at ({\o+24},3.2) {time};\node[sm,rotate=90] at ({\o+1.4},19) {share};}
+\foreach \i/\s in {0/A,1/B,2/C,3/A,4/B,5/C}{\fill[\s] ({4.4+6.2*\i},6.4) rectangle ({10.6+6.2*\i},30);\node[sm] at ({7.5+6.2*\i},18) {\s};}
+\foreach \i/\s in {0/A,1/B,2/C}{\fill[\s] (55.4,{6.4+7.87*\i}) rectangle (92.6,{14.27+7.87*\i});\node[sm] at (74,{10.3+7.87*\i}) {\s};}
+\fill[A] (106.4,6.4) rectangle (118,14.2);\fill[B] (106.4,14.2) rectangle (118,30);\fill[A] (118,6.4) rectangle (130,30);
+\fill[C] (130,6.4) rectangle (143.6,18);\fill[B] (130,18) rectangle (143.6,24);\fill[I] (130,24) rectangle (143.6,30);
+\node[sm] at (112,10.3) {A};\node[sm] at (112,22) {B};\node[sm] at (124,18) {A, burst};\node[sm] at (137,12) {C};\node[sm] at (137,21) {B};\node[sm] at (137,27) {free};
+\node[font=\footnotesize\bfseries,anchor=west] at (0,-3.2) {Example};
+\foreach \o/\t in {0/{processor: short turns;\\AIOS: one LLM, calls in turn},51/{memory: pages per process;\\GPU: compute units per model},102/{network link: packets on demand;\\AlpaServe: bursts use free GPUs}}\node[sm,anchor=north west,align=left] at (\o,-5.6) {\t};
+\end{tikzpicture}\end{document}

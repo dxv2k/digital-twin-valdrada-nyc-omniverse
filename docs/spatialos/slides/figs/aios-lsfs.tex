@@ -1,0 +1,13 @@
+% LSFS: semantic file system layered over the ordinary one. Shi et al. 2025, sec. 3-4.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\node[box,minimum width=52mm] (u) at (27,39) {``find the two drafts on planning''};
+\node[osb,minimum width=52mm] (p) at (27,29) {LLM parser: text to API call};
+\node[osb,minimum width=52mm] (s) at (27,18) {LSFS calls: \texttt{semantic\_retrieve},\\\texttt{lock\_file}, \texttt{rollback}, \ldots};
+\node[dev,minimum width=24mm,minimum height=8mm] (v) at (13,4) {vector index};
+\node[dev,minimum width=24mm,minimum height=8mm] (f) at (41,4) {files on disk};
+\draw[flow] (u)--(p);\draw[flow] (p)--(s);\draw[flow] (13,13.8)--(v);\draw[flow] (41,13.8)--(f);
+\node[box,draw=cAdapt,minimum width=24mm] (c) at (71,29) {user confirms\\before execution};\draw[flow,draw=cAdapt] (c.west)--(p.east);
+\node[box,draw=cB,minimum width=24mm] (w) at (71,4) {supervisor\\watches the disk};\draw[flow,draw=cB] (w.west)--(f.east);
+\draw[flow,draw=cB] (w.south)--(71,-3)--node[sm,below,text=cB]{updates the index}(13,-3)--(v.south);
+\end{tikzpicture}\end{document}

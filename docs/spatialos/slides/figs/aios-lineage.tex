@@ -1,0 +1,22 @@
+% Lineage of AIOS. Dates: tweet and video dates, arXiv versions, proceedings. Equal spacing, not to scale. Dagger: not peer-reviewed.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\draw[axis,line width=1pt] (0,0)--(144.5,0);
+\foreach \i/\y/\n/\p/\a/\c in {
+0/{Oct 2023}/{MemGPT$^{\dagger}$}/{\mbox{context window}\\as memory}/{paging by calls}/cReuse,
+1/{Nov 2023}/{``LLM OS''$^{\dagger}$}/{public talk}/{an analogy, no system}/cReuse,
+2/{Dec 2023}/{Ge et al.$^{\dagger}$}/{vision paper}/{the LLM \emph{is} the kernel}/cReuse,
+3/{Mar 2024}/{AIOS v1$^{\dagger}$}/{arXiv}/{kernel beside the OS; FIFO}/cA,
+4/{Nov 2024}/{AIOS v3$^{\dagger}$}/{arXiv, rewritten}/{Round Robin, five frameworks}/cA,
+5/{2025}/{Cerebrum}/{NAACL, demo}/{the SDK as a platform}/cB,
+6/{2025}/{LSFS}/{ICLR}/{storage manager: semantic files}/cB,
+7/{May 2025}/{LiteCUA$^{\dagger}$}/{arXiv}/{tool manager with a virtual machine}/cB,
+8/{2025}/{AIOS}/{COLM}/{version cited in this review}/cA,
+9/{2026}/{UFO2}/{TMLR}/{desktop agent OS for Windows}/cAdapt,
+10/{2026}/{Steinder, Franke}/{ICWS}/{lessons from cloud OS}/cAdapt}{
+ \pgfmathsetmacro\x{12.4+12*\i}\pgfmathsetmacro\s{isodd(\i)?-1:1}
+ \draw[\c,line width=0.8pt] (\x,0)--(\x,{\s*4.6});\fill[\c] (\x,0) circle (1);
+ \pgfmathsetmacro\an{\s>0?"south":"north"}\pgfmathsetmacro\xx{\x}
+ \node[anchor=\an,align=center,text width=23mm,inner sep=0pt,font=\scriptsize] at (\xx,{\s*5.2}) {{\y}\\{\footnotesize\bfseries\color{\c}\n}\\[0.3mm]{\color{cReuse}\p}\\[0.3mm]\a};}
+\foreach \x/\c/\t in {2/cReuse/{before AIOS},38/cA/{AIOS},62/cB/{extends one part of AIOS},110/cAdapt/{other groups}}{\fill[\c] (\x,-27) circle (1);\node[sm,anchor=west] at ({\x+1.5},-27) {\t};}
+\end{tikzpicture}\end{document}

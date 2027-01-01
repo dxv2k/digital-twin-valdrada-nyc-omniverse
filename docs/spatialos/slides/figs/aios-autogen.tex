@@ -1,0 +1,11 @@
+% AutoGen: conversable agents. Wu et al. 2024, sec. 2.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\node[osb,minimum width=29mm,minimum height=11mm] (a) at (15,31) {\textbf{assistant agent}\\backed by an LLM};
+\node[osb,minimum width=29mm,minimum height=11mm] (b) at (69,31) {\textbf{user proxy agent}\\person, code, tools};
+\draw[norm] (29.7,33.3)--node[sm,above=0.6mm,text=cA]{``here is the code''}(54.3,33.3);\draw[norm] (54.3,28.7)--node[sm,below=0.6mm,text=cA]{``result: error''}(29.7,28.7);
+\node[sm] at (42,41.5) {each agent: \texttt{send}, \texttt{receive}, \texttt{generate\_reply}};
+\node[dev,minimum width=24mm,minimum height=8mm] (l) at (15,7) {LLM service};\node[dev,minimum width=24mm,minimum height=8mm] (c) at (69,7) {shell, tools};
+\draw[flow,Stealth-Stealth] (a)--(l);\draw[flow,Stealth-Stealth] (b)--(c);
+\node[sm,text=cBad] at (42,14) {calls go out directly:\\no queue, no quota \textcolor{cAdapt}{[ours]}};
+\end{tikzpicture}\end{document}

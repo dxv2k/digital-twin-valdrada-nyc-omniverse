@@ -1,0 +1,12 @@
+% UFO2: host agent and application agents over Windows. Zhang et al. 2026, system design sections.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\node[box,minimum width=22mm] (u) at (11.5,38) {user request};
+\node[osb,minimum width=38mm,minimum height=9mm] (h) at (62,38) {\textbf{HostAgent}\\splits task, starts applications};
+\draw[flow] (u)--(h);
+\draw[dashed,draw=cB,fill=cB!6,rounded corners=1.5pt,line width=0.9pt] (0,-5.5) rectangle (84,24);
+\node[sm,text=cB,anchor=west] at (1,-2.9) {separate virtual desktop: the user keeps the main one};
+\foreach \i/\x/\t in {0/15/Excel,1/42/Word,2/69/Outlook}{\node[osb,sm,minimum width=20mm,minimum height=6mm] (a\i) at (\x,17) {AppAgent};\node[dev,sm,minimum width=20mm,minimum height=6mm] (p\i) at (\x,3) {\t};\draw[flow,Stealth-Stealth] (a\i)--(p\i);}
+\draw[flow] (62,33.5)--(62,28)-|(a0);\draw[flow] (62,28)-|(a1);\draw[flow] (62,28)-|(a2);
+\node[sm,fill=cB!6] at (28.5,10) {GUI or API};\node[sm,fill=cB!6] at (55.5,10) {GUI or API};
+\end{tikzpicture}\end{document}

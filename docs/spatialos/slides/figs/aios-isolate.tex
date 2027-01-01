@@ -1,0 +1,12 @@
+% IsolateGPT: hub and spokes. Wu et al. 2025, sec. IV.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\node[box,minimum width=17mm] (u) at (42,40) {user};
+\node[osb,minimum width=42mm,minimum height=10mm] (h) at (42,26) {\textbf{hub} (trusted)\\plans, routes, asks permission};
+\draw[flow,Stealth-Stealth] (u)--(h);
+\foreach \i/\x/\t in {0/15/{app A},1/69/{app B}}{\draw[dashed,draw=cB,fill=cB!7,rounded corners=1.5pt,line width=0.9pt] ({\x-15},-1) rectangle ({\x+15},15);\node[sm,font=\scriptsize\bfseries] at (\x,12.3) {spoke, \t};
+ \node[box,sm,minimum width=12mm,minimum height=6mm] at ({\x-7},5) {LLM};\node[box,sm,minimum width=12mm,minimum height=6mm] at ({\x+7},5) {memory};}
+\draw[flow,Stealth-Stealth] (15,15)--(28,21);\draw[flow,Stealth-Stealth] (69,15)--(56,21);
+\draw[miss,dashed] (30,5)--(54,5);\node[sm,text=cBad] at (42,8.3) {no direct path};
+\draw[cBad,line width=1.2pt] (40.5,3.5)--(43.5,6.5) (40.5,6.5)--(43.5,3.5);
+\end{tikzpicture}\end{document}

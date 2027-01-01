@@ -1,0 +1,21 @@
+% AIOS architecture, redrawn from Mei et al. 2025, Fig. 2 and sec. 2, 3.9.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\foreach \y/\h/\t in {42.9/13.4/{Application\\layer},18.4/31/{Kernel\\layer},-2.4/6.6/{Hardware\\layer}}{\node[lab,anchor=west,align=left,font=\footnotesize\bfseries] at (0,\y) {\t};
+ \draw[cSoft,line width=0.8pt,rounded corners=1.5pt] (20,{\y-\h/2}) rectangle (145,{\y+\h/2});}
+\foreach \i/\t in {0/ReAct,1/Reflexion,2/AutoGen,3/{Open-Interpreter},4/MetaGPT,5/{native agent}}\node[box,sm,minimum width=18.6mm,minimum height=5mm] (a\i) at ({32+20.2*\i},46.2) {\t};
+\node[osb,sm,minimum width=121mm,minimum height=5mm] (sdk) at (82.5,39.6) {\textbf{AIOS SDK}: typed queries (LLM, memory, storage, tool) and adapters for the five frameworks};
+\node[dev,minimum width=32mm,minimum height=28mm] (k) at (38.5,18.4) {};
+\node[sm] at (38.5,30.3) {\textbf{OS kernel}};
+\foreach \i/\t in {0/process scheduler,1/memory manager,2/file system,3/hardware driver}\node[box,sm,minimum width=27mm,minimum height=4.6mm] at (38.5,{25.8-5.4*\i}) {\t};
+\draw[draw=cA,fill=cA!8,rounded corners=1.5pt,line width=0.9pt] (58,4.4) rectangle (143,32.4);
+\node[sm,text=cA] at (100.5,30.3) {\textbf{AIOS kernel}};
+\node[osb,sm,minimum width=81mm,minimum height=5mm] (sc) at (100.5,25.6) {AIOS system calls, each bound to one thread};
+\foreach \i/\t/\u in {0/LLM/cores,1/Sched-/uler,2/Context/manager,3/Memory/manager,4/Storage/manager,5/Tool/manager,6/Access/manager}{\node[box,sm,minimum width=11mm,minimum height=8mm,inner sep=0.5pt] (m\i) at ({65.3+11.7*\i},16.6) {\t\\\u};\draw[flow] (m\i|-sc.south)--(m\i.north);}
+\node[osb,sm,minimum width=81mm,minimum height=4.6mm] (oc) at (100.5,7.6) {OS system calls};
+\foreach \i in {0,...,6}\draw[flow] (m\i.south)--(m\i|-oc.north);
+\draw[flow,line width=0.9pt] (oc.west)--(k.east|-oc.west);
+\draw[flow,line width=0.9pt] (100.5,37.1)--(100.5,32.4);
+\foreach \i/\t in {0/CPU,1/GPU,2/memory,3/disk,4/peripheral devices}\node[dev,sm,minimum width=22.5mm,minimum height=4.8mm] at ({33+24.7*\i},-2.4) {\t};
+\draw[flow,line width=0.9pt] (38.5,4.4)--(38.5,0);
+\end{tikzpicture}\end{document}
