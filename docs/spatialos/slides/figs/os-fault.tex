@@ -1,0 +1,19 @@
+% Page fault, step by step. Order of steps: OSTEP ch. 21, fig. 21.2 and 21.3; write-back of a changed page: ch. 22.9. Numbers: example, same memory as os-vm-problem and os-vm-table.
+\documentclass[border=0.4mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\steplanes{Program A}{MMU, page\\table}{OS}{Disk}{3}{6}{7}
+\step{1}{Program reads an address}{\texttt{0x5010}: page 5,\\offset \texttt{0x010}}
+\draw[norm] (\LA,-6.95)--(\LB,-6.95);
+\step{2}{MMU looks in the page table}{row 5: present bit 0}
+\look{2}
+\step{3}{Bit 1: hit, read memory.\\Bit 0: page fault, trap to the OS}{bit is 0: fault;\\program A waits}
+\draw[hit,dashed] (\LB,-20.85)--(\LA,-20.85);\draw[miss] (\LB,-20.85)--(\LC,-20.85);
+\step{4}{OS finds the place of the page on disk}{row 5 says: disk slot 42}
+\draw[norm] (\LC,-27.80)--(\LB,-27.80);
+\step{5}{OS picks a frame. Memory full: evict a\\victim, write it back if changed}{frame 2 holds B's page 1, changed: written to slot 17}
+\draw[norm] (\LC,-34.75)--(\LD,-34.75);
+\step{6}{Load the page, update the table}{row 5: present 1, frame 2\\(B's row 1: present 0)}
+\draw[norm] (\LD,-41.70)--(\LC,-41.70);\draw[norm] (\LC,-41.70)--(\LB,-41.70);
+\step{7}{Restart the same instruction: a hit}{\texttt{0x5010} $\to$ \texttt{0x2010}: data}
+\draw[hit] (\LC,-48.65)--(\LA,-48.65);
+\end{tikzpicture}\end{document}

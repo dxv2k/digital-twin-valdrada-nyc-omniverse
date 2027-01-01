@@ -1,0 +1,19 @@
+% Concept B. Left: checkpoints, observations, replay. Right: expected shape of bytes against error; no data behind it.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\node[lab,anchor=west,font=\footnotesize\bfseries] at (0,48) {Rebuild a past moment};
+\draw[axis] (2,16)--(84,16) node[lab,anchor=north east,yshift=-1mm] {time};
+\foreach \x in {6,32,58}{\node[draw=cAdapt,fill=cAdapt!25,minimum size=6.5mm,inner sep=0pt,line width=0.9pt] at (\x,21.5) {};}
+\foreach \x in {9,13,16,21,26,29,35,38,42,45,51,55,61,66,70}\draw[cA,line width=1pt] (\x,13.6)--(\x,18.4);
+\draw[cInk,line width=0.9pt,densely dashed] (48,10.5)--(48,33);\node[lab,fill=white] at (48,35.3) {asked moment};
+\draw[msg,draw=cB] (35.8,26) to[out=35,in=160] node[lab,above,pos=0.1,xshift=-5mm,yshift=0.6mm,text=cB] {simulate again} (47.4,23.5);
+\draw[decorate,decoration={brace,mirror,amplitude=1.2mm}] (32,9.8)--(48,9.8) node[lab,midway,below=1.4mm] {$\Delta$ frames};
+\node[draw=cAdapt,fill=cAdapt!25,minimum size=3.5mm,inner sep=0pt] at (4,0) {};\node[lab,anchor=west] at (7,0) {checkpoint: full state};
+\draw[cA,line width=1pt] (50,-2)--(50,2);\node[lab,anchor=west] at (52,0) {observation};
+\node[lab,anchor=west,font=\footnotesize\bfseries] at (94,48) {Expected shape, not data};
+\draw[axis] (97,5)--(145,5) node[lab,anchor=north east,yshift=-0.8mm] {error of the answer};\draw[axis] (97,5)--(97,44);\node[lab,rotate=90,anchor=south] at (96,24) {bytes per city-day};
+\draw[cAdapt,line width=1.2pt] plot[domain=101:142,samples=50] (\x,{8+27*exp(-(\x-101)/11)});
+\fill[cInk] (97.9,40.5) circle (1.1);\node[lab,anchor=west] at (99.6,40.5) {store every frame};
+\node[lab,anchor=west,text=cAdapt,align=left] at (113,24) {checkpoints and\\observations};
+\draw[cBad,densely dashed] (120,5)--(120,17);\node[lab,text=cBad,anchor=west] at (120.6,15.5) {limit of the app};
+\end{tikzpicture}\end{document}

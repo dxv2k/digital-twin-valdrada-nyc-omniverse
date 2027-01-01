@@ -1,0 +1,290 @@
+% Deck "The operating system from first principles, then the spatial OS". Build: ./build.sh os
+\documentclass[aspectratio=169,10pt]{beamer}
+\input{figs/figstyle}
+\usepackage{booktabs,array,tabularx,longtable,xurl}
+\usepackage[backend=bibtex,style=authoryear,maxcitenames=2,maxbibnames=4,giveninits=true,doi=false,isbn=false,dashed=false]{biblatex}
+\addbibresource{refs.bib}
+\input{common}
+
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=7mm,text margin right=7mm}
+\setbeamercolor{normal text}{fg=cInk,bg=white}
+\setbeamercolor{structure}{fg=cInk}
+\setbeamercolor{frametitle}{fg=cInk,bg=white}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamertemplate{frametitle}{\vspace{1.8mm}\insertframetitle\par\vspace{0.6mm}{\color{cSoft}\hrule height 0.6pt}\vspace{1.5mm}}
+\setbeamertemplate{footline}{\hspace{7mm}{\fontsize{7}{8}\selectfont\color{cReuse}Spatial OS: the operating system from first principles\ospart\hfill\insertframenumber\hspace{7mm}}\vspace{2mm}}
+\setbeamertemplate{itemize item}{\textbullet}
+\setbeamertemplate{itemize subitem}{--}
+\setlength{\leftmargini}{3.6mm}
+\setbeamerfont{caption}{size=\footnotesize}
+\setbeamercolor{caption name}{fg=cReuse}
+\setbeamertemplate{caption}[numbered]
+\setlength{\abovecaptionskip}{1.5mm}
+\setlength{\belowcaptionskip}{0mm}
+\setbeamertemplate{bibliography item}{}
+\setbeamerfont{bibliography entry author}{size=\fontsize{7}{7.6}\selectfont}
+\setbeamerfont{bibliography entry title}{size=\fontsize{7}{7.6}\selectfont}
+\setbeamerfont{bibliography entry location}{size=\fontsize{7}{7.6}\selectfont}
+\setbeamerfont{bibliography entry note}{size=\fontsize{7}{7.6}\selectfont}
+\setbeamercolor{bibliography entry author}{fg=cInk}
+\renewcommand*{\bibfont}{\fontsize{7}{8}\selectfont}
+\setlength{\bibitemsep}{0.7mm}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\field}[1]{{\scriptsize\bfseries\color{cReuse}#1}\\[0.2mm]}
+\newcommand{\lead}[1]{{\bfseries\color{cReuse}#1.} }
+% literature slides (lit/*.tex): family path above the content; one-row component table of a reviewed work
+\newcommand{\litpath}[1]{\vspace{-1mm}{\scriptsize\color{cReuse}#1\par}\vspace{0.8mm}}
+% a designed (not built) item inside a table
+\newcommand{\dz}[1]{\textcolor{cAdapt}{#1$^{\dagger}$}}
+\hyphenpenalty=800\emergencystretch=3em
+
+\newcommand{\ospart}{}
+% running text of a main slide; terms.py counts its words (limit 40)
+\newcommand{\rt}[1]{\par\vspace{2.2mm}{\small\raggedright #1\par}}
+% tables whose columns are the five components of the operating system
+\newcommand{\compfont}{\scriptsize\renewcommand{\arraystretch}{1.12}}
+\newenvironment{comptable}[1]{\par\begingroup\centering\compfont\setlength{\tabcolsep}{1.2mm}%
+\begin{tabular}{@{}L{33mm}L{20mm}L{21.5mm}L{23mm}L{18mm}L{17.5mm}@{}}\toprule
+\textbf{#1} & \textbf{Primitive (RQ1)} & \textbf{State (RQ2)} & \textbf{Failure handling (RQ3)} & \textbf{Scheduling (RQ4)} & \textbf{Admission (RQ5)}\\\midrule}{\bottomrule\end{tabular}\par\endgroup}
+
+% status of a slide: square in the title, explained once on the title slide; \cf marks a decision the authors must confirm
+\newcommand{\sq}[1]{\textcolor{#1}{\rule{2.6mm}{2.6mm}}}
+\newcommand{\stB}{\hfill\sq{cB}}
+\newcommand{\stP}{\hfill\sq{cAdapt}}
+\newcommand{\stBP}{\hfill\sq{cB}\,\sq{cAdapt}}
+\newcommand{\cf}{\textcolor{cAdapt}{$^{\ddagger}$}}
+\DeclareMathSizes{10}{10}{7.5}{7}\DeclareMathSizes{9}{9}{7}{7}\DeclareMathSizes{8}{8}{7}{7}
+\newcommand{\fig}[1]{\par\vspace{-2.5mm}\centering\includegraphics{figs/#1}\par\raggedright}
+\newcommand{\src}[1]{\par\vspace{0.7mm}{\fontsize{7}{8}\selectfont\color{cReuse}#1\par}}
+\newcommand{\eq}[1]{{\small\abovedisplayskip=1mm\belowdisplayskip=0mm\[#1\]}}
+\newcommand{\tb}{\footnotesize\setlength{\tabcolsep}{1.5mm}\renewcommand{\arraystretch}{1.15}}
+
+\title{The operating system from first principles, then the spatial OS}
+\begin{document}
+\begin{frame}[plain]
+\vspace{14mm}
+{\LARGE\bfseries The operating system from first principles,\\then the spatial OS\par}
+\vspace{3mm}{\large Why it exists, how a page fault works, and the same reasoning for a city\par}
+\vspace{9mm}
+{\large \DJ inh Xu\^an V\~u\par}
+\vspace{8mm}
+{\small\renewcommand{\arraystretch}{1.25}\begin{tabular}{@{}l@{\enspace}l@{}}
+ & Part 1, slides 2--10: the operating system (OS)\\
+ & Part 2, slides 11--22: shared city space\\
+\sq{cB} & built: runs today\\
+\sq{cAdapt} & proposed\\
+\end{tabular}\par}
+\end{frame}
+
+\renewcommand{\ospart}{\enspace|\enspace Part 1: the operating system}
+\begin{frame}[t]{The problem: many programs, one scarce and messy machine}
+\fig{os-problem}
+\rt{An operating system exists because programs that do not know or trust each other must share one expensive machine. It divides the real hardware and shows each program a clean one of its own.}
+\src{Two textbook views of the same thing: the OS as manager of resources, and as an extended or virtual machine that is easier to use \parencite{tanenbaum2015modern,arpaci2023ostep}. Arrows: schematic.}
+\end{frame}
+
+\begin{frame}[t]{Three facts create the problem; each one forces an invention}
+\vspace{2mm}\tb\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{31mm}L{45mm}L{62mm}@{}}\toprule
+\textbf{Fact about the machine} & \textbf{Without an OS} & \textbf{What the OS invents}\\\midrule
+\textbf{Scarce}\newline one processor, little memory & one program runs; the machine is idle between jobs & \textbf{sharing in time and in space:} short turns on the processor (scheduling), pieces of memory for each program\\
+\textbf{Shared}\newline many users, many programs & they overwrite each other; one crash stops all & \textbf{isolation and checked access:} every access to every object is checked against the rights of the user\\
+\textbf{Messy}\newline every device is different & every program contains code for every device & \textbf{abstraction:} a few objects (process, virtual memory, file) behind a small set of system calls\\\bottomrule
+\end{tabular}
+\rt{A process is a running program with its own memory. A system call is a request from a program to the OS. All later slides come back to these three words: scarce, shared, messy.}
+\src{Sharing in time and space: \textcite{corbato1962ctss,arpaci2023ostep}. Checking every access (``complete mediation''): \textcite{saltzer1975protection}. Few objects, one interface for files and devices: \textcite{ritchie1974unix}.}
+\end{frame}
+
+\begin{frame}[t]{How it was solved: each system answered the problem of its time}
+\vspace{2mm}\fig{os-timeline}
+\rt{Red: the problem. Blue: the answer. The hardware changed from one computer to a datacenter to a language model; the three facts stayed the same, and so did the kinds of answer.}
+\src{\cite{patrick2008gmnaa,corbato1962ctss,kilburn1962onelevel,corbato1965multics,daley1965file,dijkstra1968the,creasy1981vm370,ritchie1974unix,levin1975policy,engler1995exokernel,verma2015borg,mei2025aios}. 1961: first demonstration; 1972: release, its forerunner CP/CMS ran from 1967. Years are not to scale.}
+\end{frame}
+
+\begin{frame}[t]{Design philosophy: five principles that lasted}
+\vspace{2mm}\tb\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{5mm}L{60mm}L{71mm}@{}}\toprule
+ & \textbf{Principle} & \textbf{Early system that shows it}\\\midrule
+1 & \textbf{Virtualize:} make the real machine look private, complete and uniform & Atlas 1962: fast and slow memory appear as one level \parencite{kilburn1962onelevel}\\
+2 & \textbf{Share} the scarce thing, fairly and efficiently & CTSS 1961: users take short turns on one processor \parencite{corbato1962ctss}\\
+3 & \textbf{Isolate} users and check each access & Multics 1965: hardware ``fire-walls'' between programs \parencite{corbato1965multics}\\
+4 & \textbf{Few abstractions, narrow interface:} many programs above, many devices below & UNIX 1974: files, devices and programs exchange data through the same calls \parencite{ritchie1974unix}\\
+5 & \textbf{Separate mechanism from policy:} how it is done in the OS, what is decided outside & Hydra 1975: the core holds mechanisms, user programs set policies \parencite{levin1975policy}\\\bottomrule
+\end{tabular}
+\rt{Mechanism: what the system can do, for example move a page. Policy: which choice it makes, for example which page to move. Policies change often, mechanisms rarely.}
+\end{frame}
+
+\begin{frame}[t]{Virtual memory 1: programs need more memory than there is}
+\fig{os-vm-problem}
+\rt{Memory is cut into frames, each program into pages of the same size. Two needs: a program larger than memory must run, and both programs want addresses that start at 0.}
+\src{Example sizes, kept on the next two slides: page and frame 4\,KiB. Solid: page is in memory. Dashed: page is on disk only. Idea: \textcite{kilburn1962onelevel}; method: \textcite[ch.\ 18 and 21]{arpaci2023ostep}.}
+\end{frame}
+
+\begin{frame}[t]{Virtual memory 2: the page table translates every address}
+\fig{os-vm-table}
+\rt{The OS keeps one page table per program. Present bit 1: the page is in memory, in the frame given. Present bit 0: it is on disk. The program only ever sees the left address.}
+\src{A page has 4,096 = \texttt{0x1000} bytes, so the last three hexadecimal digits are the offset. \texttt{0x3A7C} $=3\times4{,}096+2{,}684$; frame 7 gives $7\times4{,}096+2{,}684=$ \texttt{0x7A7C}. Pages 6--15 are not drawn. Method: \textcite[ch.\ 18 and 21]{arpaci2023ostep}.}
+\end{frame}
+
+\begin{frame}[t]{Page fault, step by step: the page is not in memory}
+\fig{os-fault}
+\rt{MMU: the part of the processor that translates addresses. The program never notices a fault; it only waits. Memory answers in about 100\,ns, a hard disk in about 10\,ms: 100,000 times longer.}
+\src{Shaded: work of the OS during a fault. Steps and both times: \textcite[ch.\ 21 and 22]{arpaci2023ostep}. ``Page fault'' with an ``in-core'' bit: \textcite{denning1968working}. Example numbers.}
+\end{frame}
+
+\begin{frame}[t]{Why faults are rare: programs reuse the same few pages}
+\fig{os-locality}
+\rt{Keep the working set in memory and faults stay rare. Mechanism: present bit, trap, load. Policy: which page leaves. Best is the page needed latest in the future; in practice, the one unused for longest (LRU).}
+\src{Working set: \textcite{denning1968working}. Best policy, not possible in practice as the future is unknown: \textcite{belady1966study}. Times: 100\,ns $+$ share of faults $\times$ 10\,ms, after \textcite[ch.\ 22]{arpaci2023ostep}; the 0.001\,\% row is our calculation. Dots are invented.}
+\end{frame}
+
+\begin{frame}[t]{The test: when does a field need an operating system?}
+\vspace{1mm}\tb\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{30mm}L{32mm}L{32mm}L{28mm}L{12mm}@{}}\toprule
+\textbf{Field} & \textbf{Scarce?} & \textbf{Shared by users who do not know each other?} & \textbf{Messy below?} & \textbf{OS?}\\\midrule
+One computer, many users \parencite{corbato1962ctss} & yes: one processor & yes: users at typewriters & yes: tapes, typewriters & \textcolor{cB}{\textbf{yes}}\\
+Datacenter \parencite{verma2015borg} & yes: machines & yes: thousands of applications & yes: machines differ in many ways & \textcolor{cB}{\textbf{yes}}\\
+Software agents \parencite{mei2025aios} & yes: the language model & yes: many agents & yes: several models and tools & \textcolor{cB}{\textbf{yes}}\\
+One nightly traffic report & no: runs once a night & no: one team & little: one data source & \textcolor{cBad}{\textbf{no}}\\\midrule
+Shared city space & \multicolumn{4}{l}{the question of part 2}\\\bottomrule
+\end{tabular}
+\rt{All three answers must be yes. If one is missing, a library or a data pipeline is enough and an operating system only adds cost.}
+\src{The test is ours, derived from the three facts on slide 3. The traffic report is an invented example.}
+\end{frame}
+
+\renewcommand{\ospart}{\enspace|\enspace Part 2: shared city space}
+\begin{frame}[t]{The same three facts hold for a city}
+\vspace{2mm}\tb\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{17mm}L{55mm}L{32mm}L{32mm}@{}}\toprule
+\textbf{Fact} & \textbf{In the city} & \textbf{Without a shared layer} & \textbf{What is needed}\\\midrule
+\textbf{Scarce} & where a sensor looks or flies; computing time of the simulation; the space itself & each app buys its own sensors; most places stay unseen & share sensors and computing among apps\\
+\textbf{Shared} & many apps and agents: advertising, UAV traffic, street planning & two apps use the same space or sensor at once & isolate them, check access\\
+\textbf{Messy} & cameras, radar, count stations, UAVs, each with its own rate, error and coverage & every app joins the sources again & one picture of the world behind a few calls\\\bottomrule
+\end{tabular}
+\rt{All three hold, so the test of slide 10 is passed. What the OS must invent is the same as in part 1; the resource is new. UAV: unmanned aerial vehicle.}
+\src{Detectors are too expensive to cover a whole road network: \textcite{xing2022traffic}. City data sit in separate platforms: \textcite{rodriguez2026shadow}. Apps and the middle column: our examples.}
+\end{frame}
+
+\begin{frame}[t]{The illusion: a complete world, built from few samples}
+\fig{os-signal}
+\rt{The world is continuous; we store only samples. Between them the OS must rebuild the curve, and the further from a sample, the less sure it is. So each value is stored with its error.}
+\src{Invented curve. Band: one standard deviation of the estimate; the world can leave it, as in the middle. Sensors only sample a continuous world: \textcite{deshpande2004model}. Weather does this for the whole globe: \textcite{hersbach2020era5}.}
+\end{frame}
+
+\begin{frame}[t]{Layers: the simulation is the storage of the OS\stBP}
+\fig{os-layers}
+\rt{Every sensor and person writes into the simulation, which corrects itself. Apps only use four calls. A calculator and a video game use the same calls of one OS; they differ in how much they need.}
+\src{Built today (green): a 3D city with simulated UAVs and pedestrians. The four calls and everything dashed are proposed. Writers: examples.}
+\end{frame}
+
+\begin{frame}[t]{Side by side: virtual memory and a virtual world\stP}
+\tb\renewcommand{\arraystretch}{1.16}
+\begin{tabular}{@{}L{34mm}L{46mm}L{58mm}@{}}\toprule
+\textbf{Role} & \textbf{Virtual memory} & \textbf{Virtual world}\\\midrule
+What is asked for & address & place, time, quantity, largest error allowed\\
+Unit & page & block of space and time\\
+Is it here? & present bit: 0 or 1 & stored error within the limit of the app?\\
+It is not here & page fault & world miss\\
+How it is fetched & load from disk & simulate again, or send a sensor\\
+Policy & which page leaves & where to measure next, with which sensor\\
+Why it can work & programs reuse the same few pages & apps ask about nearby places and times (to be tested)\\\midrule
+\textbf{Where it breaks} & the page on disk is exact and always there & a past moment nobody measured is lost; only an estimate is left\\\bottomrule
+\end{tabular}
+\rt{The main change is one line: ``is it here?'' has no yes or no answer in a city. It depends on how much error the app accepts.}
+\end{frame}
+
+\begin{frame}[t]{Concept A, read with an error limit, step by step\stP}
+\fig{os-read}
+\rt{A miss costs computing or a sensor trip, so the OS weighs cost against error saved. No sensor can see a past hour: then only simulation is left, and the answer states the error reached.}
+\src{Same steps as slide 8; shaded: work of the OS during a miss. Wall: One Times Square. All values are examples, none is measured; the question is asked before the hour begins. Closest earlier work: \textcite{deshpande2004model}, see slide 20.}
+\end{frame}
+
+\begin{frame}[t]{Concept B, storage: checkpoints and observations\stP}
+\fig{os-storage}
+\rt{Do not store every frame. Keep a full state now and then, plus all observations. To see a past moment, start at the nearest earlier checkpoint and simulate again, corrected by the observations.}
+\src{Like key frames and differences in video, with the simulator as decoder. Open question: how few samples are enough for a given error? The curve is a guess to be measured.}
+\end{frame}
+
+\begin{frame}[t]{Concept C, forks: many futures from one past\stP}
+\fig{os-fork}
+\rt{Each future starts as a reference to the shared past. A block is copied only when a future changes it. This saves storage; computing each future still takes time, and changes spread the longer it runs.}
+\src{Dashed: shared, not stored again. Copy-on-write in operating systems: \textcite[ch.\ 23]{arpaci2023ostep}. The blocks and their number are an example.}
+\end{frame}
+
+\begin{frame}[t]{What each concept costs\stP}
+\vspace{1mm}\tb\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{42mm}L{26mm}L{34mm}L{34mm}@{}}\toprule
+\textbf{Design} & \textbf{Storage} & \textbf{Read, value kept} & \textbf{Read, value not kept}\\\midrule
+Store every frame & $O(S\,T)$ & $O(1)$ & does not happen\\
+\textbf{B}\enspace checkpoints and observations & $O(K\,S+M)$ & -- & $O(S\,\Delta)$: simulate again\\
+\textbf{A}\enspace read with error limit, on B & $O(K\,S+M)$ plus the values kept & $O(1)$ if within the limit & $O(S\,\Delta)$, or one of $D$ sensor trips\\
+\textbf{C}\enspace one fork & $O(c)$ extra & as A & as A\\\bottomrule
+\end{tabular}\par\vspace{2.5mm}
+\begin{tabular}{@{}l@{\enspace}L{58mm}@{\hspace{4mm}}l@{\enspace}L{62mm}@{}}
+$S$ & size of the state at one moment & $T$ & number of frames\\
+$K$ & number of checkpoints, far below $T$ & $M$ & number of observations\\
+$\Delta$ & frames from checkpoint to asked moment & $c$ & blocks a fork changes\\
+$D$ & sensor trips, counted against the error saved & $O(\cdot)$ & growth, without constants\\
+\end{tabular}
+\rt{More checkpoints cost storage but shorten the replay: with even spacing, $\Delta$ is at most $T/K$. The concepts pay off only if most reads stay within the limit and forks change few blocks.}
+\src{Cost per frame is taken as proportional to $S$. For $c$, a block counts as one unit of storage.}
+\end{frame}
+
+\begin{frame}[t]{An application: where to put a billboard\stP}
+\fig{os-billboard}
+\rt{The app is not new; the OS under it is. Steps 1 and 4 ask the same call for the same wall, before and after, so the effect of the billboard can be measured.}
+\src{The choice of 30 days and 5 to 10\,s of looking is an example. Audience measurement for billboards exists: \textcite{geopath2023visibility}. Past looks can only be rebuilt where something was measured (slide 14).}
+\end{frame}
+
+\begin{frame}[t]{What is already done, and what would be new\stP}
+\tb\fontsize{8}{9.4}\selectfont\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}L{32mm}L{61mm}L{45mm}@{}}\toprule
+\textbf{Already done} & \textbf{Work} & \textbf{What it leaves open}\\\midrule
+Model and observations joined & weather of the globe \parencite{hersbach2020era5}; pedestrians \parencite{murata2026pedestrian,suchak2024enkf} & no calls for many apps\\
+Traffic rebuilt from few sensors & review \parencite{xing2022traffic}; paths of cars from counts \parencite{xie2018trajectory} & one quantity, one purpose\\
+Where to place sensors & \textcite{bianco2001sensor}; survey \parencite{gentili2012locating} & decided once, for one goal\\
+City data with a simulator & \textcite{rodriguez2026shadow} & no error limit in a request\\
+\textbf{Request with an error limit} & \textbf{sensor network answers from a model, reads sensors only if unsure} \parencite{deshpande2004model}; a digital twin asks cars for data \parencite{yang2026querydt} & fixed small sensors or one app; no replay, no forks\\\bottomrule
+\end{tabular}
+\rt{The idea behind A exists since 2004 for small sensor networks. New could be: many apps, sensors that move, and a city simulation as the model. We have not yet checked whether this is new.}
+\src{The last column is our reading. So far read only as abstract: Yang, Xing, Bianco; only as a record: Gentili, Hersbach. B and C reuse known ideas from video and operating systems.}
+\end{frame}
+
+\begin{frame}[t]{Three tests that could prove us wrong\stP}
+\vspace{1mm}\tb\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{8mm}L{47mm}L{39mm}L{42mm}@{}}\toprule
+ & \textbf{What we measure} & \textbf{Compared with} & \textbf{We are wrong if}\\\midrule
+\textbf{A} & error at places we hide from the system, for each sensor trip & the same number of sensors at fixed places & the error is not lower for the same number of trips\\
+\textbf{B} & bytes per city-day for a given error, on New York data & every frame stored, and compressed & B needs as many bytes at the error the apps accept\\
+\textbf{C} & storage, time and error of a fork & a full new run for each future & most blocks change, or the results differ\\\bottomrule
+\end{tabular}
+\rt{A has a second condition: its errors must be honest. If the system says 10\,\%, the hidden true values must lie within 10\,\% as often as promised; otherwise a hit means nothing.}
+\src{Planned; no test has been run.}
+\end{frame}
+
+\begin{frame}[t]{Next step: A as the core, B under it, C later\stP}
+\vspace{1mm}\tb\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{6mm}L{62mm}L{68mm}@{}}\toprule
+ & \textbf{Step} & \textbf{It is done when}\\\midrule
+1 & Check whether A is new & the works that followed \textcite{deshpande2004model} are read and the difference is written in one sentence\\
+2 & Build \texttt{read} for one quantity: people per hour around One Times Square & each answer has an error, tested by hiding count places\\
+3 & Add the miss: simulate again, then a sensor moved inside the simulation & test A gives a result, for or against\\
+4 & Add checkpoints (B), then forks (C) & tests B and C give a result\\\bottomrule
+\end{tabular}\par\vspace{2.5mm}
+\begin{tabular}{@{}L{97mm}L{39mm}@{}}\toprule
+\textbf{Question} & \textbf{To}\\\midrule
+Is A, the read with an error limit, the right core for a paper? & the professor\\
+Which quantity comes first: people, looks, or UAV traffic? & the professor\\\bottomrule
+\end{tabular}
+\rt{Step 1 comes first: if A is not new, the plan changes before anything is built.}
+\src{Count places: \textcite{tsa2026november}, daily averages; step 2 also needs counts per hour. A sensor moved inside the simulation costs nothing and the true values are known.}
+\end{frame}
+
+\renewcommand{\ospart}{}
+\begin{frame}[t,allowframebreaks=1,noframenumbering]{References}
+\setlength{\bibitemsep}{0.1mm}\renewcommand*{\bibfont}{\fontsize{7}{7.6}\selectfont}\vspace{-4mm}
+\printbibliography[heading=none]
+\end{frame}
+\end{document}

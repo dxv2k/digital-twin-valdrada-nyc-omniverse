@@ -1,0 +1,17 @@
+% Layers. Built today: 3D city and simulation of UAV and pedestrian movement. Rest: proposed.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{w/.style={minimum height=8mm}}
+\foreach \y/\t in {48/Apps,34.5/{Calls},19/{Spatial OS},2.5/{Writers}}\node[lab,anchor=west,font=\footnotesize\bfseries] at (0,\y) {\t};
+\foreach \i/\t in {0/{find a place for a billboard},1/{plan UAV traffic},2/{plan a street}}\node[prop,w,minimum width=38mm] (a\i) at ({42+40.5*\i},48) {\t};
+\foreach \i/\t in {0/read,1/observe,2/simulate,3/fork}\node[prop,w,minimum width=27mm] (c\i) at ({36.5+30.67*\i},34.5) {\texttt{\t}};
+\draw[draw=cA,fill=cA!8,rounded corners=1.5pt,line width=0.9pt] (22,11.5) rectangle (143,26.5);
+\node[lab] at (82.5,23.4) {\textbf{State store = the simulation}};
+\node[box,draw=cB,fill=cB!10,line width=0.9pt,minimum width=36mm] at (43,16.2) {3D city and movement};
+\node[prop,minimum width=36mm] at (82.5,16.2) {past: kept and replayed};
+\node[prop,minimum width=36mm] at (122,16.2) {futures: branches};
+\foreach \i/\t in {0/cameras,1/radar,2/{count stations},3/UAVs,4/people}\node[dev,w,minimum width=22.5mm] (s\i) at ({33.5+24.5*\i},2.5) {\t};
+\foreach \i in {0,1,2}\draw[flow,{Stealth[length=2mm,width=1.6mm]}-{Stealth[length=2mm,width=1.6mm]}] (a\i.south)--(a\i.south|-c0.north);
+\foreach \i in {0,...,3}\draw[flow,{Stealth[length=2mm,width=1.6mm]}-{Stealth[length=2mm,width=1.6mm]}] (c\i.south)--(c\i.south|-0,26.5);
+\foreach \i in {0,...,4}\draw[flow] (s\i.north)--(s\i.north|-0,11.5);
+\end{tikzpicture}\end{document}

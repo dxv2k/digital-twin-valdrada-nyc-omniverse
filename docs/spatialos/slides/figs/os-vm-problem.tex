@@ -1,0 +1,20 @@
+% Two programs of 16 pages each (64 KiB), memory of 8 frames (32 KiB), page 4 KiB. Same numbers in os-vm-table and os-fault.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{cell/.style={draw,minimum height=4.6mm,minimum width=20mm,inner sep=0pt,font=\scriptsize},
+ pa/.style={cell,draw=cA,fill=cA!16}, pb/.style={cell,draw=cB,fill=cB!16}}
+\node[lab,font=\footnotesize\bfseries,text=cA] at (14,50) {Program A: 16 pages};
+\node[lab,font=\footnotesize\bfseries] at (73,50) {Memory: 8 frames};
+\node[lab,font=\footnotesize\bfseries,text=cB] at (131,50) {Program B: 16 pages};
+\foreach \i in {0,...,5}{\node[pa] (a\i) at (14,{44.5-4.6*\i}) {page \i};\node[pb] (b\i) at (131,{44.5-4.6*\i}) {page \i};}
+\node[sm] at (14,16.2) {\dots\ page 15};\node[sm] at (131,16.2) {\dots\ page 15};
+\foreach \f/\s/\t in {0/cell/{the OS itself},1/pa/{A, page 0},2/pb/{B, page 1},3/pa/{A, page 1},4/pb/{B, page 0},5/pb/{B, page 3},6/pa/{A, page 2},7/pa/{A, page 3}}{
+ \node[\s,minimum width=24mm] (f\f) at (73,{44.5-4.6*\f}) {\t};\node[sm,text=cReuse,anchor=east] at (60.3,{44.5-4.6*\f}) {};}
+\foreach \p/\f in {0/1,1/3,2/6,3/7}\draw[flow,draw=cA] (a\p.east)--(f\f.west);
+\foreach \p/\f in {0/4,1/2,3/5}\draw[flow,draw=cB] (b\p.west)--(f\f.east);
+\node[dev,cylinder,shape border rotate=90,aspect=0.12,minimum width=64mm,minimum height=9mm] (d) at (73,1) {Disk: every page that has no frame};
+\foreach \p/\x in {4/51,5/46}\draw[flow,draw=cA,dashed] (a\p.east) to[out=0,in=90] (\x,5.9);
+\foreach \p/\x in {2/91,4/95,5/99}\draw[flow,draw=cB,dashed] (b\p.west) to[out=180,in=90] (\x,5.9);
+\node[lab,align=left,anchor=west] at (0,4) {Each program counts its own\\pages from 0, up to 64\,KiB};
+\node[lab,align=right,anchor=east] at (145,4) {Both need 128\,KiB;\\memory has 32\,KiB};
+\end{tikzpicture}\end{document}
