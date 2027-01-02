@@ -1,0 +1,27 @@
+% Space core. Left: one call, adapters per kind of space (after LLMAdapter, Mei et al. 2025, App. A.2). Right: spatialos/kernel/space_table.py, DictSpaceTable: cell -> list of (start, end, reservation), sorted by start. Times invented.
+\documentclass[border=0.5mm]{standalone}\input{design-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=0.93mm]
+\node[head] at (0,52) {One sector = one core};\node[head] at (66,52) {Data structure: cell $\to$ sorted list of time intervals};
+\node[blt,minimum width=56mm,minimum height=7mm] (c) at (28,43) {\textbf{space calls}: reserve, release, check};
+\node[prop,minimum width=56mm,minimum height=8.5mm] (a) at (28,30.5) {\textbf{adapter}: one interface\\for every kind of space};
+\draw[flow] (c)--(a);
+\node[blt,sm,minimum width=17.5mm,minimum height=14mm] (x) at (8.8,12) {\textbf{airspace}\\cells of\\20\,$\times$\,20\,$\times$\\10\,m};
+\node[blt,sm,minimum width=17.5mm,minimum height=14mm] (y) at (28,12) {\textbf{landing}\\\textbf{places},\\charging\\bays};
+\node[prop,sm,minimum width=17.5mm,minimum height=14mm] (z) at (47.2,12) {\textbf{ground}\\graph of\\lanes};
+\foreach \n in {x,y,z}\draw[flow] (a.south-|\n)--(\n);
+\node[sm,align=left,anchor=west] at (0,0.5) {today: one table for the whole city, no sectors};
+\draw[cSoft,line width=0.8pt] (60,-1)--(60,53);
+\draw[axis] (82,5)--(145,5);\node[sm,anchor=east] at (145,2.3) {time};
+\foreach \i/\t in {0/0,1/30,2/60,3/90,4/120,5/150}{\draw[line width=0.5pt] ({84+11*\i},5)--({84+11*\i},4.2);\node[sm] at ({84+11*\i},2.3) {\ifnum\i<5 \t\,s\fi};}
+\foreach \y/\n in {38/{cell 41},27/{cell 42},16/{cell 43}}{\node[box,sm,minimum width=14mm,minimum height=6mm] at (73,\y) {\n};\draw[cSoft,line width=0.8pt] (84,\y)--(143,\y);}
+\tikzset{iv/.style={draw=#1,fill=#1!28,line width=0.7pt}}
+\draw[iv=cA] (86,35.2) rectangle (99,40.8);\node[sm] at (92.5,38) {UAV 7};
+\draw[iv=cB] (113,35.2) rectangle (127,40.8);\node[sm] at (120,38) {UAV 9};
+\draw[iv=cA] (90,24.2) rectangle (110,29.8);\node[sm] at (96,27) {UAV 7};
+\draw[iv=cWarn] (118,24.2) rectangle (132,29.8);\node[sm] at (125,27) {robot 2};
+\draw[iv=cA] (108,13.2) rectangle (121,18.8);\node[sm] at (114.5,16) {UAV 7};
+\draw[draw=cBad,dashed,line width=1pt] (103.5,23) rectangle (115,31);
+\node[sm,text=cBad,anchor=east] at (144.5,45.3) {request of UAV 5, cell 42: overlap, rejected};
+\draw[miss,line width=0.7pt] (112,43.7)--(112,31.3);
+\node[sm,anchor=west,align=left] at (122,11.2) {search by bisection\\in one list};
+\end{tikzpicture}\end{document}

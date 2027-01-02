@@ -1,0 +1,12 @@
+% Sampler. Built: own reports of UAVs (kernel._sys_report), simulated radar towers (world/stub.py, run.py push_detections). Counts: 17 daily counts at Times Square, used off-line on the branch dxv2k/spatialos-jupedsim. Cameras, other sensors, the error field and the common record: proposed. Example rows invented.
+\documentclass[border=0.5mm]{standalone}\input{design-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=.91mm]
+\node[head] at (0,54.5) {Contributors};\node[head] at (52,54.5) {\os\enspace One record per sample};\node[head] at (123,54.5) {Twin};
+\foreach \k/\y/\s/\t in {1/43/blt/{\textbf{UAVs}: own position, velocity},2/33/blt/{\textbf{radar stations}: detections},3/23/half/{\textbf{count stations}: people per day},4/13/prop/{\textbf{cameras}: people, vehicles},5/3/prop/{\textbf{other}: wind, sound, doors}}{\node[\s,sm,minimum width=41mm,minimum height=7.4mm] (c\k) at (20.5,\y) {\t};\draw[flow] (c\k.east)--(51,\y);}
+\draw[draw=cAdapt,dashed,fill=cAdapt!5,rounded corners=1.5pt,line width=0.9pt] (51,-1.5) rectangle (112,52);
+\foreach \x/\t in {53/place,68/time,81/quantity,100/error}\node[sm,anchor=west,font=\scriptsize\bfseries] at (\x,49.7) {\t};
+\foreach \y/\a/\b/\c/\d in {43/{$x, y, z$}/{12:00:01}/{12 m/s}/{1 m},33/{$x, y, z$}/{12:00:01}/{object}/{2 m},23/{42nd St}/{per hour}/{1,343 people}/{unknown},13/{crossing 7}/{12:00:01}/{14 people}/{$\pm$ 3},3/{roof 17}/{12:00:01}/{wind 8 m/s}/{1 m/s}}{\node[sm,anchor=west] at (53,\y) {\a};\node[sm,anchor=west] at (68,\y) {\b};\node[sm,anchor=west] at (81,\y) {\c};\node[sm,anchor=west] at (100,\y) {\d};\draw[cSoft] (52.5,{\y+4.5})--(110.5,{\y+4.5});}
+\node[half,sm,minimum width=22mm,minimum height=24mm] (t) at (134,23) {state at any\\place and time,\\corrected\\every step};
+\draw[hit] (112,27)--(122.8,27);\draw[flow,dashed,draw=cAdapt,line width=0.9pt] (122.8,19)--(112,19);
+\node[sm,text=cB] at (117.3,30.5) {samples};\node[sm,text=cAdapt] at (117.3,14) {where to\\sample\\next};
+\end{tikzpicture}\end{document}

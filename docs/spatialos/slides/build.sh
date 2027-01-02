@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the deck and the report; `build.sh os` or `build.sh aios` builds only spatialos-os.pdf or spatialos-aios.pdf. TeX engine: tectonic, kept off the root disk (one static binary, no TeX installation).
+# Builds the deck and the report; `build.sh os`, `build.sh aios` or `build.sh design` builds only spatialos-os.pdf, spatialos-aios.pdf or spatialos-design.pdf. TeX engine: tectonic, kept off the root disk (one static binary, no TeX installation).
 set -euo pipefail
 cd "$(dirname "$0")"
 T=${TECTONIC_HOME:-/mnt/es3/Nvidia_Omniverse/tectonic}
@@ -14,6 +14,12 @@ if [ "${1:-}" = aios ]; then   # only the deck aios.tex and its figures
   (cd figs && for f in aios-*.tex; do "$T/tectonic" "$f"; done)
   "$T/tectonic" aios.tex
   mv aios.pdf spatialos-aios.pdf
+  exit
+fi
+if [ "${1:-}" = design ]; then   # only the deck design.tex and its figures
+  (cd figs && for f in design-*.tex; do "$T/tectonic" "$f"; done)
+  "$T/tectonic" design.tex
+  mv design.pdf spatialos-design.pdf
   exit
 fi
 (cd ../../.. && uv run python docs/spatialos/slides/numbers.py)

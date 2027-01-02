@@ -1,0 +1,561 @@
+% Deck "Design of a spatial operating system": the building blocks of AIOS (Mei et al., COLM 2025) with a spatial data structure. Build: ./build.sh design
+% Marks: green = built in our code and tested (file in the "% src:" comment), hollow green = built, no finished run, orange = proposed. Terms on the slides follow terms.py; "kernel" and "system call" are the terms of AIOS.
+\documentclass[aspectratio=169,10pt]{beamer}
+\input{figs/figstyle}
+\usepackage{booktabs,array,tabularx,longtable,xurl}
+\usepackage[backend=bibtex,style=authoryear,maxcitenames=2,maxbibnames=4,giveninits=true,doi=false,isbn=false,dashed=false]{biblatex}
+\addbibresource{refs.bib}
+
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=7mm,text margin right=7mm}
+\setbeamercolor{normal text}{fg=cInk,bg=white}
+\setbeamercolor{structure}{fg=cInk}
+\setbeamercolor{frametitle}{fg=cInk,bg=white}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamertemplate{frametitle}{\vspace{1.8mm}\insertframetitle\par\vspace{0.6mm}{\color{cSoft}\hrule height 0.6pt}\vspace{1.5mm}}
+\setbeamertemplate{footline}{\hspace{7mm}{\fontsize{7}{8}\selectfont\color{cReuse}Design of a spatial operating system\hfill\insertframenumber\hspace{7mm}}\vspace{2mm}}
+\setbeamertemplate{itemize item}{\textbullet}
+\setbeamertemplate{itemize subitem}{--}
+\setlength{\leftmargini}{3.6mm}
+\setbeamerfont{caption}{size=\footnotesize}
+\setbeamercolor{caption name}{fg=cReuse}
+\setbeamertemplate{caption}[numbered]
+\setlength{\abovecaptionskip}{1.5mm}
+\setlength{\belowcaptionskip}{0mm}
+\setbeamertemplate{bibliography item}{}
+\setbeamerfont{bibliography entry author}{size=\fontsize{7}{7.6}\selectfont}
+\setbeamerfont{bibliography entry title}{size=\fontsize{7}{7.6}\selectfont}
+\setbeamerfont{bibliography entry location}{size=\fontsize{7}{7.6}\selectfont}
+\setbeamerfont{bibliography entry note}{size=\fontsize{7}{7.6}\selectfont}
+\setbeamercolor{bibliography entry author}{fg=cInk}
+\renewcommand*{\bibfont}{\fontsize{7}{8}\selectfont}
+\setlength{\bibitemsep}{0.7mm}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\lead}[1]{{\bfseries\color{cReuse}#1.} }
+\hyphenpenalty=800\emergencystretch=3em
+
+% running text of a main slide, at most 40 words
+\newcommand{\rt}[1]{\par\vspace{2.2mm}{\small\raggedright #1\par}}
+
+% squares in the title and in tables: green = built today, orange = proposed, both = partly built
+\newcommand{\sq}[1]{\textcolor{#1}{\rule{2.6mm}{2.6mm}}}
+\newcommand{\stP}{\hfill\sq{cAdapt}}
+\newcommand{\stB}{\hfill\sq{cB}}
+\newcommand{\stH}{\hfill\sq{cB}\sq{cAdapt}}
+\newcommand{\ssq}[1]{\textcolor{#1}{\rule{1.9mm}{1.9mm}}}
+% built and tested, but no finished run: no result
+\newcommand{\gn}{\begingroup\fboxsep0pt\fboxrule0.35mm\textcolor{cB}{\fbox{\rule{0pt}{1.2mm}\rule{1.2mm}{0pt}}}\endgroup}
+\newcommand{\gs}{\ssq{cB}}\newcommand{\os}{\ssq{cAdapt}}
+\DeclareMathSizes{10}{10}{7.5}{7}\DeclareMathSizes{9}{9}{7}{7}\DeclareMathSizes{8}{8}{7}{7}
+\newcommand{\fig}[1]{\par\vspace{-2.5mm}\noindent\makebox[\linewidth][c]{\includegraphics{figs/#1}}\par\raggedright}
+\newcommand{\src}[1]{\par\vspace{0.7mm}{\fontsize{7}{8}\selectfont\color{cReuse}#1\par}}
+\newcommand{\tb}{\footnotesize\setlength{\tabcolsep}{1.5mm}\renewcommand{\arraystretch}{1.15}}
+
+% \ours: our inference
+\newcommand{\ours}{\textcolor{cAdapt}{[ours]}}
+% slide number for \ref
+\makeatletter
+\newcommand{\osframeref}[1]{\protected@write\@auxout{}{\string\newlabel{#1}{{\insertframenumber}{\insertpagenumber}{}{page.\insertpagenumber}{}}}}
+\makeatother
+
+\title{Design of a spatial operating system, following AIOS}
+\begin{document}
+\begin{frame}[plain]
+\vspace{14mm}
+{\LARGE\bfseries Design of a spatial operating system,\\following AIOS\par}
+\vspace{3mm}{\large The same modules, with a data structure for space over time\par}
+\vspace{7mm}
+{\large \DJ inh Xu\^an V\~u\par}
+\vspace{6mm}
+{\small\renewcommand{\arraystretch}{1.2}\begin{tabular}{@{}l@{\enspace}l@{}}
+\sq{cB} & built: in our code, with tests; the world is simulated\\
+\gn & built, but without a finished run, so without a result\\
+\sq{cAdapt} & proposed, not built\\
+\sq{cB}\sq{cAdapt} & partly built\\
+\ours & our inference or design, not stated in the cited work\\
+\end{tabular}\par}
+\vspace{2.5mm}{\footnotesize\color{cReuse}Measured results of ours: slides \ref{fr:sched}, \ref{fr:mux}, \ref{fr:mem}, \ref{fr:rq1}, \ref{fr:att}, \ref{fr:rq3}, \ref{fr:plan}, \ref{fr:risk}. AIOS: operating system for agents that use large language models (LLM) \parencite{mei2025aios}. Sections, figures and tables without another source are those of AIOS.\par}
+\end{frame}
+
+% 2 src: AIOS sec. 1: agents of existing frameworks, without AIOS, load prompts until the CUDA memory limit; sec. 4.3: AIOS avoids this. Ours: actors/delivery.py _ask_later: a new request at once, departure 5, 10, 20 ... 320 s after the first plan, eight requests within about 9 s (WORKLOG issue 12), then the trip ends; condition F (baseline.py) inherits this; actors/reactive.py (speed zero)
+\begin{frame}[t]{The problem: many agents share one resource without coordination}
+\fig{design-problem}
+\rt{Both cases are trial and error. Without AIOS, prompts are loaded until GPU memory runs out, then tried again. Without a kernel, a rejected flight asks again at once for a later departure, or UAVs stop in flight.}
+\src{Left: \textcite[sec.\ 1, 4.3]{mei2025aios}. Right: our simulation, modelled on ASTM F3548 \parencite{astm2021f3548}: the departure moves by 5, 10, 20 and up to 320\,s; after eight requests the trip is abandoned. UAVs that only avoid each other stop. UAV: unmanned aerial vehicle; vendor: company that runs agents. Crossing: example.}
+\end{frame}
+
+% 3 src: AIOS sec. 1 (four contributions), abstract (2.1x), sec. 4
+\begin{frame}[t]{AIOS as the template: its four contributions}
+\vspace{1mm}{\tb\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{22mm}L{52mm}L{50mm}L{10mm}@{}}\toprule
+\textbf{Contribution} & \textbf{In AIOS} & \textbf{Here} & \textbf{Slides}\\\midrule
+Architecture & application, kernel and hardware layers & the same layers; the digital twin is the state of the system; a sampler connects it to the real world & \ref{fr:loop}--\ref{fr:est}\\
+Kernel & queries become system calls; scheduler, LLM core; context, memory, storage, tool and access managers & the same modules; space core for LLM core, device manager for tool manager; a failure monitor in addition & \ref{fr:query}--\ref{fr:fail}\\
+SDK & API functions; adapters for five agent frameworks & client library; adapters for stacks of UAVs, robots and LLM applications & \ref{fr:sdk}, \ref{fr:adapt}\\
+Evaluation & success, speed and scaling, without and with AIOS; up to 2.1$\times$ faster & the same three questions, for UAV traffic and for human attention & \ref{fr:rq}--\ref{fr:switch}\\\bottomrule
+\end{tabular}\par}
+\rt{The kernel is an abstraction layer for the management of resources. We keep the modules of AIOS and change what they manage: cells of space over time instead of calls to a language model.}
+\src{\textcite[abstract, sec.\ 1, 2, 4]{mei2025aios}. SDK: software development kit; API: application programming interface.}
+\end{frame}
+
+% 4 src: owner, 2027-01-02: real world <-> sampler <-> operating system with the digital twin inside. AIOS sec. 2 (hardware only through OS system calls). Built: kernel/, state: space_table.py, tracks.py, names.py, city map; world/stub.py or isaac/ plays the real world; kernel.push_detections and _sys_report once per step; signals.py. Not built: link to a real city, cameras, choice of the next sample
+\begin{frame}[t]{The loop: real world, sampler, operating system\stH}\osframeref{fr:loop}
+\fig{design-loop}
+\rt{The digital twin is part of the operating system: its state. Two flows run all the time: samples of the real world correct the twin, and decisions of the kernel reach the agents in the world.}
+\src{AIOS reaches hardware only through the ordinary operating system: \textcite[sec.\ 2, Fig.\ 2]{mei2025aios}. Loop and mapping \ours. Resources: space over time (built), sensor time and simulation compute (proposed). Built: both flows, once per second, with a simulator in the place of the real world. Agents use system calls for reports, and read signals with each call.}
+\end{frame}
+
+% 5 src: AIOS Fig. 2. Ours: lib/libspace.py, kernel/calls.py (NR_CALLS = 21), kernel/conformance.py, tracks.py, world/, isaac/. Partly built modules: slides of the modules
+\begin{frame}[t]{Architecture: AIOS and the spatial operating system}\osframeref{fr:arch}
+\vspace{-1mm}\fig{design-arch}\vspace{-1mm}
+\rt{The sampler has the position of drivers and system calls in AIOS. One green and one orange edge: partly built.}
+\src{Left: redrawn from \textcite[Fig.\ 2, sec.\ 2, 3.9]{mei2025aios}; there, the OS kernel and the AIOS kernel together form the kernel layer. State: our summary of sec.\ 3.5 and 3.6 \ours.}
+\end{frame}
+
+% 6 src: owner, 2027-01-02. Built: world/stub.py radar (detection 0.95, position noise 2 m), run.py push_detections, kernel._sys_report (position, velocity, time). No error field in either. Counts: branch dxv2k/spatialos-jupedsim, spatialos/crowd/demand.py (17 daily counts of the Times Square Alliance), not connected to the kernel
+\begin{frame}[t]{The sampler: from analog to digital\stH}\osframeref{fr:samp}
+\fig{design-sampler}
+\rt{The world is continuous; the twin needs numbers. Every contributor delivers the same record: place, time, quantity and error. New kinds of sensors then need a driver, but no change in the kernel.}
+\src{Design \ours. Built: reports of UAVs and simulated radar, without an error value; 17 daily counts at Times Square \parencite{tsa2026november}, used once to fit a crowd simulation that is not yet connected to the kernel. Not built: cameras, other sensors. Values: examples, except 42nd Street.}
+\end{frame}
+
+% 7 src: shannon1949 Theorem 1 (band-limited function, samples 1/2W apart); matheron1963 (kriging); kalman1960; evensen1994 (ensemble); suchak2024enkf (crowd model and ensemble Kalman filter). Built: tracks.py _update_unknown (velocity from two positions); branch dxv2k/spatialos-jupedsim: score.py map_b (inverse squared distance from 17 counts), scores (sum of seconds per hour). No filter in the code
+\begin{frame}[t]{Reconstruction: an estimate for every point\stH}\osframeref{fr:est}
+\fig{design-estimate}
+\rt{Two samples per period of the fastest change determine a signal. Cities are irregular and sensors noisy, so each estimate needs an error. Between samples the simulation predicts; each sample corrects it.}
+\src{Sampling: \textcite{shannon1949noise}, for signals with a highest frequency; interpolation with an error: kriging \parencite{matheron1963geostatistics}; correction: \textcite{kalman1960filtering}, with an ensemble of simulations: \textcite{evensen1994sequential}, for crowds: \textcite{suchak2024enkf}. Built, separately: velocity of unknown objects, a density map from counts, seconds of attention at a wall. Differences amplify noise. Curves: examples.}
+\end{frame}
+
+% 8 src: AIOS sec. 3.1, Fig. 3. Ours: kernel.syscall answers at once; only requests for space are queued (kernel/scheduler.py); stations.py has a queue per station; kernel/names.py read of zones and weather
+\begin{frame}[t]{One query becomes several system calls\stH}\osframeref{fr:query}
+\vspace{1mm}\fig{design-query}
+\rt{As in AIOS, the kernel divides a query by type and puts each call in the queue of its module. Built today: the queue for space. State calls are answered at once; charging stations keep their own queues.}
+\src{Layout and idea: \textcite[sec.\ 3.1, Fig.\ 3]{mei2025aios}, where the types are LLM, memory, storage and tool. Division of the query by the kernel: proposed; today the agent makes each call itself. Queries A and B are examples. Calls of the access manager are not queued, as in AIOS. Simulation runs on the twin.}
+\end{frame}
+
+% 9 src: AIOS App. A.1, Table 2. Ours: kernel/calls.py, numbers 1 to 21: 5,6,7 | 13,14,15 | 16,17 | 8,9,10,18 | 11 | 20,21 | 12,19 | 1,2,3,4. Driver functions (kernel.add_zone ...) are not system calls.
+\begin{frame}[t]{System calls by module\stH}\osframeref{fr:calls}
+\vspace{-3mm}{\tb\fontsize{8}{9.1}\selectfont\renewcommand{\arraystretch}{1.03}
+\begin{tabular}{@{}L{22mm}L{44mm}L{33mm}L{37mm}@{}}\toprule
+\textbf{Module} & \textbf{AIOS (App.\ A.1)} & \gs\enspace\textbf{Built, 21 calls} & \os\enspace\textbf{Proposed}\\\midrule
+System call & one thread per call; number, status, time limit, times of creation, start, end & answered in one process, no record & record with the same fields, without a thread\\
+Space core & run LLM call, get and process response & reserve, release, check & --\\
+Scheduler & run a system call, start, stop & alarm, time & a queue per module\\
+Context manager & generate with interruption, load, clear & hold, signal, handle signal & save, load, clear a trip\\
+Memory manager & add, remove, update, retrieve memory & read, query, report, usage & evict, load (internal)\\
+Storage manager & create file or directory, mount, write, retrieve, roll back, share & write out the event log & create, write, retrieve, roll back, mount, share\\
+Device manager & run a tool call, load a tool & dock, undock & register a device, call a device\\
+Access manager & add privilege, check access, ask permission & register, restrict area & the three calls of AIOS\\
+Agent records & -- & connect, end, collect, identity & --\\
+Simulation & -- & -- & simulate\\\bottomrule
+\end{tabular}\par}
+\rt{AIOS binds each call to a thread; its time limit makes a time slice possible. We copy the record, not the thread: our kernel handles one call at a time.}
+\src{\textcite[App.\ A.1, Table 2]{mei2025aios}. Grouping of our calls by module \ours. Arguments: slide \ref{fr:full}.}
+\end{frame}
+
+% 10 src: AIOS sec. 3.2, App. A.2, Table 3 (8 backends). Ours: kernel/space_table.py DictSpaceTable; configs/defaults.yaml voxel_size_m 20,20,10; kernel/stations.py; kernel._target_volumes/_decide_one (all or nothing). One table: kernel.space. No sectors or ground lanes in the code.
+\begin{frame}[t]{Space core: a sector of space in the role of a processor core\stH}\osframeref{fr:core}
+\fig{design-core}
+\rt{A call can go to any LLM core with a suitable model; a request for space only to the sector of its cells. A route through two sectors needs both grants. Built: one table, each route granted as a whole.}
+\src{LLM core and adapter for eight backends: \textcite[sec.\ 3.2, App.\ A.2, Table 3]{mei2025aios}. Comparison of cores, rule for two sectors \ours. Times and names in the picture are examples. Landing places are reserved as cells; charging bays are counted per station.}
+\end{frame}
+
+% 11 src: AIOS sec. 3.3, App. A.3. Ours: kernel/scheduler.py; kernel.tick step 9; defaults.yaml claims_per_tick 2000, claim_budget_s 0.5, tick_s 1.0; counter rule of Linux 0.01
+\begin{frame}[t]{Scheduler: one queue per module, exchangeable policies\stH}\osframeref{fr:sched}
+\fig{design-sched}
+\rt{Built: one queue for space with two policies, decided once per second, emergencies first. Proposed: queues for the other modules, and Round Robin. FIFO lets one agent with many requests delay all others.}
+\src{\textcite[sec.\ 3.3, App.\ A.3]{mei2025aios}: first in, first out (FIFO), Round Robin, priority-based scheduling. Our counter policy is of the last kind \parencite[rule of Linux 0.01]{torvalds1991linux}; equal priorities here. Hollow: coded and tested, no finished run. Today requests rarely wait: mean queue 0.0 in scenario M, 0.1 in L. Turns per call, per agent or per vendor: open, slide \ref{fr:questions}.}
+\end{frame}
+
+% 12 src: AIOS sec. 3.3, 3.4, App. A.3, A.4. Ours: scheduler.py (queue), kernel._sys_report; the rest is not in the code. Stopping distance about 30 m: WORKLOG issue 23. Free layer usually reserved: issue 10 (8 m margin, 10 m layers). Built hold never rejects, it cuts ordinary reservations: kernel._hold_rows, _take_hold
+\begin{frame}[t]{Round Robin on contested space, step by step\stP}\osframeref{fr:rr}
+\vspace{-1mm}\fig{design-rr}\vspace{-1mm}
+\rt{A slice always includes its exit and a reserved holding place. Without one there is no preemption. B starts only after A is reported out.}
+\src{After \textcite[sec.\ 3.3, 3.4]{mei2025aios}; safety rules \ours. Needs holding cells that no route may reserve: today the free layer above a route is usually reserved too, and a hold cuts into it.}
+\end{frame}
+
+% 13 src: mechanism: kernel/space_table.py (docstring: at most one holder per cell and time step), stations.py; policy: kernel/scheduler.py. tanenbaum2001mos sec. 1.1.2: processor multiplexed in time, memory in space. Camera and device queue: not in the code
+\begin{frame}[t]{The muxer: scheduler decides, reservation table enforces\stH}\osframeref{fr:muxer}
+\fig{design-muxer}
+\rt{The muxer does sit around the scheduler, but has two parts. The scheduler is the policy: who is next. The table is the mechanism: one holder per cell and time. A second muxer shares sensors.}
+\src{An operating system shares a processor in time and memory in space: \textcite[sec.\ 1.1.2]{tanenbaum2001mos}. Mapping to cells and sensors \ours. Built: scheduler, reservation table, allocation of different cells at the same time. Proposed: time slices, device queue in the scheduler, cameras.}
+\end{frame}
+
+% 14 src: classic: tanenbaum2001mos sec. 1.1.2, peterson2026networks sec. 1.2.3; duan2024muxserve Fig. 1. Ours: kernel/space_table.py docstring (intervals in a cell are disjoint; at most one holder per cell and time step); grid.cruise_layer_for_heading, lib/route.py, spec sec. 3 (heading sectors); shared mode: calls.py CLAIM_SHARED, kernel._sys_claim returns -ENOSYS
+\begin{frame}[t]{Multiplexing space: in time, in space, on demand\stH}\osframeref{fr:mux}
+\vspace{1mm}\fig{design-mux}
+\rt{Each reservation already combines time and space, as MuxServe does for GPUs. On demand, several agents may hold one cell. Rule: all but one first reserve a holding place, and entry needs a second, exclusive grant.}
+\src{In time and space: \textcite[sec.\ 1.1.2]{tanenbaum2001mos}, \textcite[ch.\ 4]{arpaci2023ostep}; on demand, as in networks: \textcite[sec.\ 1.2.3]{peterson2026networks}; GPUs: \textcite[Fig.\ 1]{duan2024muxserve}. Use for cells, rule \ours. Shared cells give up the property behind zero losses of separation, and fail if peaks coincide: a network delays a packet, but two UAVs in one cell are a conflict. Today the shared mode only returns an error. Heights are a rule of the client library; in the runs 86\,\% (M) and 92\,\% (L) of the flights use the top one, as buildings close the others.}
+\end{frame}
+
+% 15 src: proposed: nothing in kernel/ shares camera time or simulation compute. Built: kernel.push_detections, tracks.py TrackTable.read (any agent, region at most 400 m). li2023alpaserve Fig. 1; duan2024muxserve
+\begin{frame}[t]{Multiplexing sensors and computation\stH}\osframeref{fr:mux2}
+\fig{design-muxdev}
+\rt{A camera looks in one direction, so applications take turns. One observation can serve many readers. Simulation compute follows demand, as GPUs do in AlpaServe and MuxServe.}
+\src{\textcite[Fig.\ 1]{li2023alpaserve}: a burst for one model uses the GPU of another; \textcite{duan2024muxserve}. Transfer to sensors and simulation \ours. Built: reports of all agents and radar tracks of unknown objects are in one table that every agent can read. Cameras, applications and the pool of compute are not built. Managed by: device manager, memory manager, simulation queue.}
+\end{frame}
+
+% 16 src: AIOS sec. 3.4, Fig. 4, App. A.4. Built: signals.py SIG_HOLD, SIG_RESUME, SIG_REVOKE; kernel._sys_hold; actors/delivery.py _ask_from_hold (agent plans again, every 5 s). No snapshot in the kernel.
+\begin{frame}[t]{Context manager: save and restore a preempted trip\stH}\osframeref{fr:ctx}
+\fig{design-context}
+\rt{Built: the kernel signals hold, revoke and resume; the agent then plans again on its own. Proposed: the kernel saves the trip. The fine method keeps the plan, as AIOS keeps the generated text.}
+\src{\textcite[sec.\ 3.4, Fig.\ 4, App.\ A.4]{mei2025aios}: text-based, the decoded text is saved; logits-based, the search tree is saved. Coarse is weaker than the text-based method, because the plan is lost \ours; it serves agents that do not disclose their route. If the shifted cells are taken: next free shift, then an alternative, then a new plan, with a limit on the time in the holding place \ours. Red: contested cell; grey: buildings.}
+\end{frame}
+
+% 17 src: reports/report.md s10k D peak intervals 1,074,931 of 8,388,608. AIOS sec. 3.5, Fig. 5, App. A.5. Ours: kernel/limits.py NR_INTERVALS 8388608, NR_CLAIMS 65536, NR_TRACKS 32768, NR_ACTORS 16384; full table: -EAGAIN; space_table.expire. No quota per vendor, no eviction.
+\begin{frame}[t]{Memory manager: quota per vendor, eviction, load on read\stH}\osframeref{fr:mem}
+\fig{design-memory}
+\rt{Built: tables with fixed limits; a full table rejects new entries, and past intervals are deleted. Proposed: as in an ordinary OS, rows move to disk when memory runs short. Quotas keep vendors fair.}
+\src{\textcite[sec.\ 3.5, Fig.\ 5, App.\ A.5]{mei2025aios}: limit at 80\,\% of an agent's memory, LRU-K eviction \parencite{oneil1993lruk}, no value given for K. Mark on cells with evicted rows \ours. Limits today: 8,388,608 intervals, 65,536 reservations, 32,768 tracks, 16,384 agents. Highest use measured: 13\,\% of the intervals (scenario L), so eviction serves fairness between vendors and longer horizons, not a shortage today. Tracks are safety data and are never evicted. Fill levels: examples.}
+\end{frame}
+
+% 18 src: AIOS sec. 3.6, App. A.6 (max_versions=20, file locks, Redis history, chromadb, sto_* functions). Ours: kernel/names.py (dictionary in RAM), calls.py NAME_*, kernel/eventlog.py (JSON lines)
+\begin{frame}[t]{Storage manager: maps and history, found by region and time\stH}\osframeref{fr:sto}
+\vspace{-1mm}{\tb\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}L{18mm}L{48mm}L{64mm}l@{}}\toprule
+\textbf{Function} & \textbf{AIOS} & \textbf{Spatial operating system} & \\\midrule
+Event log & -- & every decision and change of state, on disk & \gs\\
+Names & file paths & landing places, zones, sensors, stations, weather; kept in RAM only & \gs\\
+Content & files, knowledge bases, evicted memory & maps, zones, finished trips, evicted reservations & \os\\
+Index & vector database & spatial index: R-tree, or H3 cells & \os\\
+Retrieve & by meaning of a text & by region and time interval & \os\\
+Versions & up to 20 per file, rollback by number or time & the same; before an older version becomes active, granted reservations are checked against it & \os\\
+Locks & one per file & one per map or zone & \os\\
+Mount & a directory for an agent & a directory for a vendor & \os\\
+Share & public link to a file & a route or an observation, to another vendor & \os\\\bottomrule
+\end{tabular}\par}
+\rt{The vector database of AIOS finds texts of similar meaning. Spatial questions ask what is at a place at a time, so the index must be spatial. The functions stay the same.}
+\src{\textcite[sec.\ 3.6, App.\ A.6]{mei2025aios}. R-tree: \textcite{guttman1984rtree}; H3, hexagonal cells in several sizes: \textcite{h32027docs}. Which index is faster here: to be measured.}
+\end{frame}
+
+% 19 src: AIOS sec. 3.7, App. A.7. Ours: kernel/stations.py (taken, bays, queue), kernel.add_sensor, kernel.register_module; no common description, no parameter check
+\begin{frame}[t]{Device manager: the tool manager of AIOS, for devices in the city\stH}\osframeref{fr:dev}
+\fig{design-device}
+\rt{AIOS loads a tool by name, starts it and checks what it depends on. It then checks the parameters and the number in use; on a conflict it serves the next call. We copy this for devices.}
+\src{\textcite[sec.\ 3.7, App.\ A.7]{mei2025aios}. Built: charging bays with a count and a queue per station, sensors with position and range, an interface for predictors. Predictor: module that estimates the next positions of an unknown object. Devices and numbers in the picture are examples.}
+\end{frame}
+
+% 20 src: AIOS sec. 3.8, App. A.8. Ours: kernel._sys_signal (ancestor rule), _sys_geofence (can only shrink), _closed_by_weather; emergency: calls.py CLAIM_EMERGENCY in CLAIM_USER_FLAGS, kernel._decide_one revokes ordinary reservations of others, no check of the caller; _cut_weather, conformance.py revoke without a person; read of tracks has no check; operator functions (add_zone, authority_clear, signal) ask nobody
+\begin{frame}[t]{Access manager: vendors as groups, the operator confirms\stH}\osframeref{fr:acc}
+\vspace{-3mm}{\tb\fontsize{8}{9.3}\selectfont\renewcommand{\arraystretch}{1.13}
+\begin{tabular}{@{}L{25mm}L{43mm}L{63mm}l@{}}\toprule
+\textbf{Function} & \textbf{AIOS} & \textbf{Spatial operating system} & \\\midrule
+Fixed rules & -- & an agent may signal only agents that it connected; its area can only shrink; wind limit per UAV class & \gs\\
+Privilege group & table from agent to group & group = vendor & \os\\
+Check of access & before reading or writing data of others & before reading tracks or reservations of another vendor & \os\\
+Emergency mark & -- & needs a privilege; \textbf{today any agent can set it} and take cells reserved by others & \os\\\midrule
+No person asked & -- & emergency, closure for wind or failure & \gs\\
+ & & end of a slice that was agreed when it was granted & \os\\\midrule
+Ask permission & deletion, overwriting, change of privilege: user confirms & \textbf{operator confirms:} take space that was granted without an end; order an airborne UAV to land & \os\\
+ & & close an area that holds reservations; change a group & \os\\
+ & & delete history; overwrite or roll back a map or zone & \os\\\bottomrule
+\end{tabular}\par}
+\rt{The operator is the administrator, not an application. A person confirms only orders at the operator's discretion; automatic cases cannot wait, because a conflict may be seconds away.}
+\src{\textcite[sec.\ 3.8, App.\ A.8]{mei2025aios}. Lists \ours. Today every agent can read all tracks, and the functions of the operator act without confirmation.}
+\end{frame}
+
+% 21 src: kernel/conformance.py, kernel._lost, _update_keepouts, modules/predict_cv.py; defaults.yaml link_timeout 5, conform_grace 5, contingency_r0_m 20, v_max 20, contingency_r_max_m 300, clear_ticks 10, uncovered_timeout 120, predict_cv 30 m / 10
+\begin{frame}[t]{Failure monitor: no counterpart in AIOS\stB}\osframeref{fr:fail}
+\fig{design-failure}
+\rt{A call that is stopped in AIOS waits in memory. A UAV that fails still occupies space. The monitor therefore closes the cells around it and opens them once radar has seen them empty.}
+\src{Comparison with AIOS \ours: its modules (sec.\ 3) include no such monitor. Closed radius after a lost link or off plan: 20\,m, plus 20\,m per second since the last observation, at most 300\,m. The last two steps are those of a lost link. An agent that returns within 5\,s keeps its cells; after that its reservation ends when it holds or lands, and it must ask again. An unknown object is dropped after 5\,s without detection. Off plan: unit tests only, as the simulated drift never left the cells. Limits: slide \ref{fr:risk}.}
+\end{frame}
+
+% 22 src: AIOS sec. 3.9, App. B.1, B.2, Table 4, Fig. 9. Ours: lib/libspace.py (one function per call), lib/transport.py (InProc only), lib/route.py
+\begin{frame}[t]{SDK: types, transport and functions\stH}\osframeref{fr:sdk}
+\vspace{-1mm}{\tb\renewcommand{\arraystretch}{1.16}
+\begin{tabular}{@{}L{19mm}L{44mm}L{35mm}L{34mm}@{}}\toprule
+\textbf{Part} & \textbf{AIOS} & \gs\enspace\textbf{Built} & \os\enspace\textbf{Proposed}\\\midrule
+Query & one class per type: LLM, memory, storage, tool & plain arguments & classes: space, state, storage, device, simulate\\
+Response & message, finished, error, status code & result or error code, with pending signals & one class per type\\
+Entry point & one function for all queries & one function per system call & one function for all queries\\
+Transport & HTTP, local or remote & call within one process & network\\\midrule
+LLM core API & chat (3 forms), call tool, operate file & reserve, release, check, hold; plan a route & the same for ground lanes\\
+Memory API & create, get, delete, update, search & read, query, report, usage & search by region in storage\\
+Storage API & mount, create, write, retrieve, roll back, share & write out the event log & the functions of AIOS\\
+Tool API & call tool; 17 tools included & dock, undock & call device; drivers\\\bottomrule
+\end{tabular}\par}
+\rt{The client library hides the system calls from the agent, as the AIOS SDK does. It also delivers signals, which AIOS does not need: an agent in flight must learn that its space has changed.}
+\src{\textcite[sec.\ 3.9, App.\ B, B.1--B.3, Tables 4, 5, Fig.\ 9]{mei2025aios}. Need for signals \ours. Full lists: slide \ref{fr:api}.}
+\end{frame}
+
+% 23 src: AIOS App. B.5 (model client, execute_function, generate_tool_calls_reply, agent init). MAVLink common messages: pause and continue, land; mission reply with type of failure. InterUSS utm.yaml: states and notifications, no order to a flight. RMF Core Overview: control levels. Kernel: no handler or no hold within 5 s -> off plan (kernel.raise_signal, conformance.deadlines). No adapter in our code
+\begin{frame}[t]{Adapters: existing stacks run without a change to their code\stP}\osframeref{fr:adapt}
+\fig{design-adapters}
+\rt{AIOS finds the functions through which a framework uses system resources (model, tools) and replaces them. Our stacks also need a way back: a UAV that ignores a hold counts as off plan after 5\,s.}
+\src{AIOS: \textcite[App.\ B.5]{mei2025aios}. Commands and control levels: \textcite{mavlink2027mission,mavlink2027common}; \textcite{astm2021f3548}, interface: \textcite{interuss2021utmapi}; \textcite{openrmf2027core}. Mapping, way back \ours. A stack that cannot be stopped gets no time slices, and the cells around it are closed if it leaves its route. MAVLink missions carry no arrival times: the adapter must estimate them \ours. UAS: unmanned aircraft system.}
+\end{frame}
+
+% 24 src: slides 8 to 18
+\begin{frame}[t]{Summary: each module of AIOS and its counterpart}\osframeref{fr:sum}
+\vspace{-3.5mm}{\tb\fontsize{8}{9.3}\selectfont\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}L{17mm}L{19mm}L{37mm}L{29mm}L{31mm}@{}}\toprule
+\textbf{AIOS} & \textbf{Here} & \textbf{Our data structure} & \gs\enspace\textbf{Built} & \os\enspace\textbf{Proposed}\\\midrule
+System call & system call & record: agent, type, times & 21 calls & record, types\\
+OS, drivers & sampler & place, time, quantity, error & radar, reports & cameras, error, correction\\
+LLM core & space core & cell $\to$ sorted time intervals & airspace, landing places & lanes, sectors, shared cells\\
+Scheduler & scheduler & one queue per module & space queue, 2 policies & other queues, Round Robin\\
+Context m. & context m. & remaining route, alternatives & hold, revoke, resume & save and restore\\
+Memory m. & memory m. & state of the twin in RAM & fixed tables, tracks & quota, LRU-K\\
+Storage m. & storage m. & twin on disk, spatial index & names, event log & index, versions, sharing\\
+Tool m. & device m. & device $\to$ in use, limit & bays, sensors & interface, conflict check\\
+Access m. & access m. & agent $\to$ vendor & fixed rules & groups, confirmation\\
+SDK & client library & query and response types & library in one process & types, network\\
+Adapters & adapters & function table per stack & -- & four stacks\\
+-- & failure monitor & closed cells per failed agent & three failures & --\\\bottomrule
+\end{tabular}\par}
+\rt{Mechanisms of AIOS are kept. The data structure changes, because the unit that is managed is a region of space over time. The digital twin is the content of memory and storage.}
+\src{\textcite[sec.\ 3, App.\ A, B]{mei2025aios}; ours: slides \ref{fr:query}--\ref{fr:adapt}. ``m.'': manager.}
+\end{frame}
+
+% 25 src: AIOS sec. 3.2-3.7; ours: space_table.conflicts, conformance.py, tracks.py. All comparisons are ours.
+\begin{frame}[t]{Where the data structure changes the design}\osframeref{fr:diff}
+\vspace{0mm}{\tb\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}L{25mm}L{47mm}L{62mm}@{}}\toprule
+ & \textbf{AIOS} & \textbf{Spatial operating system}\\\midrule
+Unit that is held & one call to a model or tool & a route: many cells, each for its own time interval\\
+Conflict test & number in use against a limit & overlap in space and in time\\
+Cores & any core with a suitable model & only the sector that contains the cells\\
+State & text and files, exact & an estimate of the real world, corrected by samples\\
+Preemption & the call waits in memory & the agent must fly to a holding place that was reserved for it\\
+Trust & parameters and access are checked; no physical state & in addition, a radar detection more than 15\,m from every reported position counts as an unknown object\\
+Failure & no space is held & the failed agent still occupies space\\\bottomrule
+\end{tabular}\par}
+\rt{A direct copy is not enough at three points: state, preemption and failure. They need the sampler, a reserved holding place, and the failure monitor.}
+\src{AIOS: \textcite[sec.\ 3.2--3.7]{mei2025aios}. Comparison \ours. The kernel does not correct a false report: radar is compared only to find unknown objects.}
+\end{frame}
+
+% 26 src: AIOS sec. 4 (RQ1-RQ3 wording), App. D.2. Two use cases: owner, 2027-01-02
+\begin{frame}[t]{Research questions, worded after AIOS, for two use cases}\osframeref{fr:rq}
+\vspace{-2mm}{\tb\fontsize{8}{9.6}\selectfont\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}L{19mm}L{41mm}L{37mm}L{37mm}@{}}\toprule
+ & \textbf{AIOS (sec.\ 4, App.\ D.2)} & \textbf{UAV traffic} & \textbf{Human attention}\\\midrule
+\textbf{RQ1}\newline Effectiveness & Can AIOS maintain or enhance the performance of agents on standard benchmarks when many run at once? & Does the kernel maintain or raise the task success of many UAVs that share one space? & Do samples from sensors reduce the error of the simulated crowd at places that were held out?\\
+\textbf{RQ2}\newline Efficiency & How effectively can AIOS raise throughput and reduce latency? & trips per hour; time from request to grant & samples used per second; time from sample to corrected estimate\\
+\textbf{RQ3}\newline Scalability & How scalable is AIOS as the number of concurrent agents increases? & total time and wait, up to 10,000 UAVs & time and error against the number of sensors and people\\
+\textbf{Check} & Is the output the same with and without a context switch? & Does a preempted trip keep its route and goal? & --\\\bottomrule
+\end{tabular}\par}
+\rt{Each experiment runs the same agents, with the same rule for repeated requests, without and with the kernel. Otherwise a difference cannot be attributed to the kernel.}
+\src{\textcite[sec.\ 4, App.\ D.2]{mei2025aios}, shortened. Attention: people who can see a wall, and for how long; the crowd is simulated with JuPedSim \parencite{jupedsim2026}.}
+\end{frame}
+
+% 27 src: AIOS sec. 4.1, 4.4, App. D. Ours: configs s_small, s1k, s10k (airborne_target 50, 1000, 10000; 1, 4, 10 km), defaults.yaml warmup 600 measure 1800, seeds 1-3 (reports/report.md); AMD Ryzen 5 2600 (eval/evaluation.tex), RTX 3090 (reports/nyc.md)
+\begin{frame}[t]{Experimental setup\stH}\osframeref{fr:setup}
+\vspace{-3mm}{\tb\fontsize{8}{9.4}\selectfont\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}L{22mm}L{50mm}L{58mm}l@{}}\toprule
+ & \textbf{AIOS (sec.\ 4.1)} & \textbf{Here} & \\\midrule
+Agents & five frameworks & delivery UAVs with a fixed procedure & \gs\\
+ & & stacks of slide \ref{fr:adapt} & \os\\
+Core & one LLM at a time: GPT-4o-mini (RQ1); Llama-3.1-8b, Mistral-7b (RQ2, RQ3) & one table of space, no sectors & \gs\\
+Hardware & one PC, one RTX A5000 (24\,GB) & one PC: Ryzen 5 2600, RTX 3090 (24\,GB) & \gs\\
+UAV traffic & tasks of four benchmarks & S: 1\,km, 50 UAVs; M: 4\,km, 1,000; L: 10\,km, 10,000; synthetic city and New York & \gs\\
+Attention & & Times Square, 1,700 people at once, 17 counts & \gs\\
+Limited case & at most 250 agents at once & 250 agents, one contested area for one at a time & \os\\
+Policy & Round Robin; FIFO in App.\ D & counter & \gs\\
+ & & FIFO: coded, not run & \gn\\
+ & & Round Robin & \os\\
+Repetitions & not reported & three random seeds (UAVs), two (people) & \gs\\\bottomrule
+\end{tabular}\par}
+\rt{AIOS tests a case where the resource is scarce. Our counterpart is many agents whose routes need the same crossing or landing places. Scenarios S, M and L spread the trips over the whole area.}
+\src{\textcite[sec.\ 4.1, App.\ D]{mei2025aios}. UAVs: demand, number meant to be airborne at once. Length: side of the square area. Runs: 10\,min start, 30\,min measured. People: 15 and 20\,min, one wall, separate from the kernel.}
+\end{frame}
+
+% 28 src: AIOS sec. 4.2, Table 1. hoekstra2016bluesky; sunil2015metropolis Figs. 8, 10, 12, ran on TMX; stern2019mapf (most agents solved within a time limit; sum of costs); chan2024lorr (tasks finished; 100 to 10,000 agents; the submission is one planner for all robots). Ours: reports/nyc.md; crowd.md test 2 on the branch dxv2k/spatialos-jupedsim
+\begin{frame}[t]{Benchmarks, each scored by its own metric\stH}\osframeref{fr:bench}
+\vspace{-2.5mm}{\tb\fontsize{8}{9.5}\selectfont\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}L{34mm}L{49mm}L{47mm}l@{}}\toprule
+\textbf{Benchmark} & \textbf{Agents, without and with the kernel} & \textbf{Its own metric} & \\\midrule
+BlueSky simulator with Metropolis scenarios & aircraft with the conflict avoidance of the simulator & conflicts, losses of separation, route efficiency & \os\\
+MAPF benchmark & one shortest-path planner per robot \ours & most agents solved within a time limit; sum of costs & \os\\
+League of Robot Runners, 100 to 10,000 robots & the same; reference: one central planner for all robots & tasks finished in a given time & \os\\
+New York scenarios (ours) & delivery UAVs & losses of separation, trips completed & \gs\\
+Times Square counts (ours) & simulated people & error at held-out count places & \gs\\\bottomrule
+\end{tabular}\par}
+\rt{AIOS ran existing agents on existing benchmarks without and with AIOS. The two ground benchmarks score one planner for all robots, so independent robots must be defined first; a central planner is the reference.}
+\src{AIOS: \textcite[sec.\ 4.2, Table 1]{mei2025aios}. \textcite{hoekstra2016bluesky}; \textcite{sunil2015metropolis}, run on another simulator (TMX), so the scenarios must be transferred; \textcite{stern2019mapf}; \textcite{chan2024lorr}; counts: \textcite{tsa2026november}. MAPF: multi-agent path finding. Loss of separation: two UAVs closer than 10\,m horizontally and 5\,m vertically.}
+\end{frame}
+
+% 29 src: spec 9.5; defaults.yaml conditions; reports/report.md s1k rows, means of 3 seeds: A 10170.7/25820/8854, B 24528.7/0/8860, C 17907/0/8862, D and E 0/0/1786; 8891 spawned, 7097 given up; B at target 180: 779.7/1605 (appendix-variations.md). Causes: reports/nyc.md lines 106 (86.1 % top layer), 131 (no free slot in 8 tries), 152 (42.0 % first conflict in a column). New York: nyc_s1k D 450 of 9,155, 95.0 % no route; nyc_s1k_high D 1,397 of 4,133. F: no finished run (WORKLOG issue 40)
+\begin{frame}[t]{RQ1, UAV traffic: safe, but most trips are abandoned\stH}\osframeref{fr:rq1}
+\vspace{-3mm}{\tb\fontsize{8}{9.4}\selectfont\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}lL{47mm}L{28mm}rrrl@{}}\toprule
+ & \textbf{Scenario M, synthetic city} & \textbf{Check before flight} & \shortstack[r]{\textbf{Losses of}\\\textbf{separation}} & \shortstack[r]{\textbf{Hits on}\\\textbf{buildings}} & \shortstack[r]{\textbf{Trips}\\\textbf{completed}} & \\\midrule
+\multicolumn{7}{@{}l}{\textbf{Without the kernel}}\\
+A & straight routes, random height & none & 10,171 & 25,820 & 8,854 & \gs\\
+B & height by direction of flight & none & 24,529 & 0 & 8,860 & \gs\\
+ & B with as few UAVs airborne as D & none & 780 & -- & 1,605 & \gs\\
+C & as B, UAVs stop for each other & none & 17,907 & 0 & 8,862 & \gs\\
+F & as B, volumes per flight (F3548) & against accepted flights & \multicolumn{3}{c}{no finished run} & \gn\\\midrule
+\multicolumn{7}{@{}l}{\textbf{With the kernel}}\\
+D & as B, cells reserved & against all reservations & 0 & 0 & 1,786 & \gs\\
+E & as D, UAVs stop for each other & against all reservations & 0 & 0 & 1,786 & \gs\\\bottomrule
+\end{tabular}\par}
+\rt{With the kernel, 7,097 of 8,891 trips are abandoned after eight departure times within 320\,s. Main causes: occupied take-off and landing columns (42\,\% of rejections), and one height used by 86\,\% of the flights.}
+\src{Means of three seeds, no faults, counter policy. Trips completed: with or without a loss of separation; the metric of RQ1, trips without a loss, is still to be computed. New York M (D): 450 of 9,155 trips, as 95\,\% find no straight route between buildings, a limit of our route planner; above the roofs 1,397 of 4,133. AIOS credits its gain on GAIA to checks of parameters and conflicts before execution \parencite[sec.\ 4.2]{mei2025aios}; we expect the same of reservations. F3548: \textcite{astm2021f3548}.}
+\end{frame}
+
+% 30 src: branch dxv2k/spatialos-jupedsim, docs/spatialos/crowd.md: test 2 (median error 10 % on the 17 places used for the fit, two seeds; leave-one-out 43 %, mean of the others 28 %, distance rule 33 %), test 3 (54 patches of one wall: a density map gives the same ranks as JuPedSim; an even spread of people too). spatialos/crowd/demand.py line 182. No run with fewer places or with cameras
+\begin{frame}[t]{RQ1, human attention: error at places without a sensor\stH}\osframeref{fr:att}
+\vspace{1mm}\fig{design-attention}
+\rt{Statement to test: more samples from cameras and counts greatly reduce the error. Today it is not supported: trips fitted to 16 counts predict the 17th worse than the mean of those 16.}
+\src{Times Square, 17 daily counts \parencite{tsa2026november}, people simulated with JuPedSim \parencite{jupedsim2026}, 1,700 at once. Design: hide places, fit the rest, compare; then add camera samples and correct the crowd at each step \parencite[as][]{suchak2024enkf}. On one wall, a density map ranked 54 patches like the crowd simulation, but so did an even spread of people; the error at places is the better metric. No camera data yet.}
+\end{frame}
+
+% 31 src: AIOS sec. 4.3, App. D.1, Table 6 (ReAct, HumanEval, Llama-3.1-8b), Fig. 6a. Ours: scheduler.py (fcfs, counter); no comparison of policies has been run (eval/evaluation.tex: arrival order not compared)
+\begin{frame}[t]{RQ2, efficiency: by policy and by way of multiplexing\stH}\osframeref{fr:rq2}
+\vspace{-2mm}{\tb\fontsize{8}{9.6}\selectfont\renewcommand{\arraystretch}{1.14}\setlength{\tabcolsep}{1.5mm}
+\begin{tabular}{@{}L{36mm}rrr@{\hspace{3.5mm}}L{9.5mm}L{9.5mm}L{9.5mm}L{9.5mm}L{16mm}l@{}}\toprule
+ & \multicolumn{3}{l}{\textbf{AIOS, Table 6 (s)}} & \multicolumn{5}{l}{\textbf{Here, to be measured}} &\\
+ & \textbf{Total} & \textbf{Mean wait} & \textbf{p90} & \textbf{Total time} & \textbf{Mean wait} & \textbf{p90 wait} & \textbf{Trips per h} & \textbf{Losses of separation} & \\\midrule
+\multicolumn{10}{@{}l}{\textbf{Policy}}\\
+None (condition F) & 152.1 & 9.8 & 11.0 & open & open & open & open & open & \gn\\
+FIFO & 74.2 & 3.0 & 5.0 & open & open & open & open & open & \gn\\
+Counter & -- & -- & -- & open & open & open & open & open & \gs\\
+Round Robin & 77.3 & 3.2 & 4.2 & open & open & open & open & open & \os\\\midrule
+\multicolumn{10}{@{}l}{\textbf{Multiplexing} (one policy)}\\
+Time only, one height & -- & -- & -- & open & open & open & open & open & \gn\\
+Time and heights & -- & -- & -- & open & open & open & open & open & \gs\\
+Time, heights, shared cells & -- & -- & -- & open & open & open & open & open & \os\\\bottomrule
+\end{tabular}\par}
+\rt{The comparison is meaningful only once rejected requests wait in the queue (slide \ref{fr:plan}, step 5); today the queue is almost empty. Shared cells trade safety margin for throughput, so losses of separation are reported too.}
+\src{\textcite[sec.\ 4.3, App.\ D.1, Table 6]{mei2025aios}: ReAct on HumanEval, Llama-3.1-8B; highest gain in throughput 2.1$\times$ (Reflexion, Fig.\ 6a), credited to the scheduler, which avoids trial and error. p90: 90\,\% of agents wait less. Our wait: first request to grant; AIOS: query to complete response, so we also report request to end of trip. Heights: to be run where buildings do not close them. Attention: samples per second, time from sample to estimate. Multiplexing: slide \ref{fr:mux}.}
+\end{frame}
+
+% 32 src: AIOS sec. 4.4, Fig. 8. Plot: figs/design-steptime.py from runs/main/*/timeline.csv, the data of reports/tick_time_vs_airborne.png. reports/report.md: s10k D median 156.94 ms, max 1,011 ms; mean airborne 732; 89.3 % abandoned. Crowd: crowd.md (12 ms per step of 0.05 s at 1,700 people, 24.6 ms at 3,570)
+\begin{frame}[t]{RQ3, scalability: agents, and sensors\stH}\osframeref{fr:rq3}
+\vspace{-1mm}\begin{columns}[T]
+\begin{column}{0.65\textwidth}\includegraphics[width=\linewidth]{figs/design-steptime}\end{column}
+\begin{column}{0.33\textwidth}\vspace{-4mm}
+\rt{\lead{UAVs} 250 to 2,000 in the same area, in steps of 250 as in AIOS; then 5,000 and 10,000.\par\vspace{1mm}
+\lead{Attention} 2 to 16 count places, then cameras; 1,700 to 10,000 people.\par\vspace{1mm}
+\lead{Today} 732 airborne UAVs with reservations.}
+\end{column}
+\end{columns}
+\vspace{0.5mm}
+\src{AIOS: \textcite[sec.\ 4.4, Fig.\ 8]{mei2025aios}: one model, more agents; total and waiting time grow about linearly, and the gap to runs without AIOS widens. Plot: computing time of our kernel per step of 1\,s, log scale; synthetic city, no faults, three seeds, every 12th step and the slowest; D and E nearly coincide; conditions as on slide \ref{fr:rq1}. Scenarios S, M and L enlarge the area with the demand, which the new design avoids. L with reservations (D): median 157\,ms, longest 1.01\,s, 732 airborne on average, 89\,\% of the trips abandoned. \textbf{10,000 UAVs with reservations were not reached.} Crowd: 12\,ms per step for 1,700 people, 25\,ms for 3,570.}
+\end{frame}
+
+% 33 src: AIOS App. D.2, Table 7. Ours: lib/route.py Route.shifted (same path later) exists; test not built.
+\begin{frame}[t]{Correctness of a context switch\stP}\osframeref{fr:switch}
+\vspace{3mm}\fig{design-switch}
+\rt{AIOS compares the final text with and without switching and finds no difference. Our test: the same cells in the same order, one constant shift in time, the same goal. The coarse method must keep only the goal.}
+\src{\textcite[App.\ D.2, Table 7]{mei2025aios}: BLEU and BERT score 1.0 for both methods, on Mistral-7B and Llama-3-8B; both scores measure the similarity of texts. Our criteria \ours. AIOS reaches 1.0 with both methods; our coarse method is weaker, as it plans again. If the shifted cells are taken, the trip falls back to another shift, an alternative or a new plan; we report how often, with the distance flown to and from the holding place.}
+\end{frame}
+
+% 34 src: rejection at once: kernel._decide_one; past intervals are cut, so a waiting request with fixed times expires: kernel._decide_one; earliest free start: lib/route.py next_slot, used by fleet/drone.py; film run v3: WORKLOG (15,287 flights granted at an offered start, 9,251 of 10,000 parcels, seed 1)
+\begin{frame}[t]{Order of work\stP}\osframeref{fr:plan}
+\vspace{-3.5mm}{\tb\fontsize{8}{9.2}\selectfont\renewcommand{\arraystretch}{1.06}
+\begin{tabular}{@{}rL{64mm}L{43mm}L{24mm}@{}}\toprule
+ & \os\enspace\textbf{To build} & \gs\enspace\textbf{Starts from} & \textbf{Needed for}\\\midrule
+1 & record per call; query types; a queue per module & space queue, 21 calls & RQ2\\
+2 & runs of condition F, FIFO and one height & coded and tested & RQ1, RQ2\\
+3 & sample record with an error; error against number of count places & 17 counts, one place left out & RQ1, attention\\
+4 & crowd in the twin, corrected by samples; cameras & radar, reports; crowd simulation & RQ1, RQ3\\
+5 & reservation with a window of departures, waits in the queue & client library finds the earliest free start & RQ1, RQ2\\
+6 & holding cells that no route may reserve; a hold that can be rejected; then snapshot and Round Robin & hold signal; a route can be shifted in time & RQ2, switch check\\
+7 & adapters for BlueSky, ASTM F3548, grid robots; ground lanes; network & client library & RQ1\\
+8 & quotas, eviction, map store; device interface; groups, emergency privilege, confirmation & tables, log, bays, fixed rules & fairness, safety\\
+9 & shared cells; sharing of sensors and compute; simulate call & one holder per cell and time & multiplexing\\\bottomrule
+\end{tabular}\par}
+\rt{First what measures, then what changes the result. Step 5 is an addition: a request names fixed times, so it would expire while it waits.}
+\src{Order \ours. After this plan: sectors with a joint grant; adapters for MAVLink, Open-RMF, LLM applications. First sign for step 5: with a client that searches the earliest free start, 15,287 flights were granted at an offered time and 9,251 of 10,000 parcels delivered (other scenario, one seed).}
+\end{frame}
+
+% 35 src: reports/report.md s1k D: 1,786 of 8,891, 79.8 % given up, 97.4 % of requests; appendix-variations.md: 3,300 with low buildings and t_buf 2; faults: lost_link s1k D 289 trips; slides/data/round1.json D_lands: 20 runs, collisions_pair 15 (WORKLOG issue 39, seed 18); issue 10 (free layers reserved); crowd.md; world/stub.py (point mass)
+\begin{frame}[t]{What could make this design fail}\osframeref{fr:risk}
+\vspace{-3.5mm}{\tb\fontsize{8}{9.2}\selectfont\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{@{}L{33mm}L{65mm}L{34mm}@{}}\toprule
+\textbf{Risk} & \textbf{Evidence today} & \textbf{Test}\\\midrule
+Reservations waste capacity & 80\,\% of the trips in M abandoned (97\,\% of the requests, up to eight per trip); with low buildings and shorter margins 3,300 instead of 1,786 completed & RQ1 against condition F; window of departures\\
+Samples do not help & error at held-out places 43\,\%, mean of the others 28\,\% & error against samples\\
+No free holding place & routes also reserve the free layers; a hold got no cell: 15 collisions between UAVs, all in one of 20 runs & dedicated holding cells; repeat these runs\\
+Closures stop the traffic & lost links that hover: 289 instead of 1,786 trips, as regions of up to 300\,m stay closed & rule to reopen; landing\\
+Switching costs too much & none; in AIOS, Round Robin is slower than FIFO (Table 6) & RQ2, distance of detours\\
+Shared cells: peaks coincide & none; two UAVs in a cell are a conflict, not a delay & losses of separation\\
+Simulation is too simple & UAVs are point masses; no autopilot, no real sensors & a few real sensors, UAVs\\
+Results do not transfer & AIOS: part of its gain is better prompts (sec.\ 4.2) & each mechanism alone\\\bottomrule
+\end{tabular}\par}
+\rt{The first two risks are the largest. If waiting requests and added samples do not change these numbers, the system offers safety, but neither efficiency nor a better picture of the city.}
+\src{AIOS: \textcite[sec.\ 4.2, App.\ D.1]{mei2025aios}. UAVs: synthetic city; three seeds, 20 in the third row. Also open: an evicted reservation that a check misses; an adapter that changes the benchmark. Judgement \ours.}
+\end{frame}
+
+\begin{frame}[t]{Questions for the professor}\osframeref{fr:questions}
+\vspace{1mm}{\tb\renewcommand{\arraystretch}{1.45}
+\begin{tabular}{@{}rL{67mm}L{63mm}@{}}\toprule
+ & \textbf{Question} & \textbf{Why it matters}\\\midrule
+1 & Which use case should come first: UAV traffic or human attention? & the first tests the scheduler, the second the sampler\\
+2 & Is a time slice on a contested crossing acceptable when the yielding UAV pays with a detour? & decides whether Round Robin belongs in the design\\
+3 & May one cell be granted to several agents that are unlikely to meet? & more trips, but a smaller margin of safety\\
+4 & Which comparison would convince reviewers: volumes per flight (ASTM F3548), or planners for many agents? & AIOS compares only without and with its kernel\\
+5 & Which sensor data can we obtain: cameras, hourly counts? & without them the effect of samples cannot be tested\\
+6 & Should a call, an agent or a vendor be the unit of fairness? & sets the quota and the turn in Round Robin\\\bottomrule
+\end{tabular}\par}
+\rt{Questions 1 and 5 set the scope, 2, 3 and 6 the scheduler, 4 the evaluation.}
+\src{AIOS: \textcite[sec.\ 4]{mei2025aios}. Benchmarks: slide \ref{fr:bench}.}
+\end{frame}
+
+\begin{frame}[t,allowframebreaks=1,noframenumbering]{References}
+\setlength{\bibitemsep}{0mm}\renewcommand*{\bibfont}{\fontsize{7}{7.6}\selectfont}\vspace{-4mm}
+\printbibliography[heading=none]
+\end{frame}
+
+% src: kernel/calls.py, kernel.py _table and _sys_*, lib/libspace.py. Call 5 is named claim in the code, 12 geofence, 15 on_signal, 4 my_id.
+\begin{frame}[t]{Backup: the 21 system calls that are built\stB}\osframeref{fr:full}
+\vspace{-4mm}{\fontsize{7}{7.9}\selectfont\setlength{\tabcolsep}{1.3mm}\renewcommand{\arraystretch}{0.97}
+\begin{tabular}{@{}rL{20mm}L{54mm}L{61mm}@{}}\toprule
+ & \textbf{Call} & \textbf{Arguments} & \textbf{Result}\\\midrule
+1 & \texttt{connect} & credentials of the parent & number of the new agent\\
+2 & \texttt{end} & exit code & agent and reservations end; cells stay closed if airborne\\
+3 & \texttt{collect} & child, or any & exit code and usage of a child that has ended\\
+4 & \texttt{identity} & -- & number of the calling agent\\
+5 & \texttt{reserve} & cells with time intervals, or a name; emergency mark & number of the reservation; decided at the next time step\\
+6 & \texttt{release} & reservation, optional start time & cells are free again, all or from that time on\\
+7 & \texttt{check} & as \texttt{reserve} & free, or the intervals in the way (at most 16)\\
+8 & \texttt{query} & name or reservation & record of the object; state, size and time span\\
+9 & \texttt{read} & name, reservation, or tracks in a region up to 400\,m & cells of the reservation, tracks, or the record\\
+10 & \texttt{report} & own position, velocity and time; or detected objects & used in the next time step\\
+11 & \texttt{flush} & -- & event log is on disk\\
+12 & \texttt{restrict area} & region of cells & later reservations must lie inside; can only shrink\\
+13 & \texttt{hold} & -- & reservation of the present cell, and of the free layer above it\\
+14 & \texttt{signal} & agent, signal & only to agents below the caller, or by the operator\\
+15 & \texttt{handle signal} & signal, on or off & the agent handles this signal itself\\
+16 & \texttt{alarm} & number of time steps & signal after that time\\
+17 & \texttt{time} & -- & current time step; also returns pending signals\\
+18 & \texttt{usage} & -- & counts of calls, grants, rejections, signals; reserved space\\
+19 & \texttt{register} & serial number, class, home station & receipt with height limit, wind limit and load\\
+20 & \texttt{dock} & station & charging bay, or place in the queue\\
+21 & \texttt{undock} & -- & bay goes to the first agent in the queue\\\bottomrule
+\end{tabular}\par}
+\src{Calls 4, 5, 12 and 15 have other names in the code; here the terms of the slides are used. Every call also returns the pending signals.}
+\end{frame}
+
+% src: AIOS App. A.1 Table 2, B.2 Table 4, B.5; kernel.py driver interface
+\begin{frame}[t]{Backup: API functions of the AIOS SDK and of the client library\stH}\osframeref{fr:api}
+\vspace{-3mm}{\tb\fontsize{7}{8.4}\selectfont\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}L{18mm}L{47mm}L{38mm}L{33mm}@{}}\toprule
+\textbf{Module} & \textbf{AIOS SDK (Table 4)} & \gs\enspace\textbf{Client library} & \os\enspace\textbf{Proposed}\\\midrule
+LLM core; space core & \texttt{llm chat}, \texttt{llm chat with json output}, \texttt{llm chat with tool call output}, \texttt{llm call tool}, \texttt{llm operate file} & \texttt{reserve}, \texttt{release}, \texttt{check}, \texttt{hold}; plan, shift, change a route; earliest free start & the same for ground lanes\\
+Memory & \texttt{create}, \texttt{get}, \texttt{delete}, \texttt{update}, \texttt{search memories} & \texttt{read}, \texttt{query}, \texttt{report}, \texttt{usage} & search by region\\
+Storage & \texttt{mount}, \texttt{retrieve file}, \texttt{create file}, \texttt{create dir}, \texttt{write file}, \texttt{rollback file}, \texttt{share file} & \texttt{flush} & \texttt{mount}, \texttt{create}, \texttt{write}, \texttt{retrieve} (region, time), \texttt{rollback}, \texttt{share}\\
+Tool; device & \texttt{call tool} & \texttt{dock}, \texttt{undock} & \texttt{call device} (name, parameters)\\
+Simulation & -- & -- & \texttt{simulate} (region, time, question)\\
+Agent, signals & -- & \texttt{connect}, \texttt{end}, \texttt{collect}, \texttt{identity}, \texttt{register}, \texttt{restrict area}, \texttt{signal}, \texttt{handle signal}, \texttt{alarm}, \texttt{time} & --\\\bottomrule
+\end{tabular}\par}
+\src{\textcite[App.\ B.2, Table 4]{mei2025aios}. Functions of the operator are not system calls: add landing place, station, zone, sensor or weather warning; register a predictor; clear a reservation. All are built.}
+\end{frame}
+
+% src: AIOS App. E.2; ours: slides of the modules
+\begin{frame}[t]{Backup: future directions of AIOS and our counterpart\stH}\osframeref{fr:future}
+\vspace{1mm}{\tb\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}L{36mm}L{44mm}L{50mm}l@{}}\toprule
+\textbf{Direction (App.\ E.2)} & \textbf{AIOS} & \textbf{Here \ours} & \\\midrule
+Scheduling by meaning & analyse dependencies between requests & order the calls of one trip: landing place before route, charging bay after it & \os\\
+Context management & compress a context before it is saved & save corners and times of a route, not its cells & \os\\
+Memory and storage & share memory between agents & one table of tracks for all readers & \gs\\
+ & levels by frequency of use & near future in RAM, far future on disk & \os\\
+Safety and privacy & protect the memory of other agents; encryption & vendor groups, privilege for the emergency mark; encrypted transport & \os\\\bottomrule
+\end{tabular}\par}
+\src{\textcite[App.\ E.2]{mei2025aios}.}
+\end{frame}
+\end{document}

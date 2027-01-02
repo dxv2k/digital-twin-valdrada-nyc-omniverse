@@ -1,0 +1,18 @@
+% Time, space, both, on demand, for space. Layout after figs/aios-mux.tex and Duan et al. 2024, Fig. 1. Built: disjoint intervals per cell (kernel/space_table.py), cruise layer by heading (grid.cruise_layer_for_heading, lib/route.py). Shared reservations: calls.py CLAIM_SHARED returns -ENOSYS. Agents and times invented.
+\documentclass[border=0.5mm]{standalone}\input{design-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=0.88mm]
+\tikzset{A/.style={fill=cA!35,draw=white,line width=0.6pt},B/.style={fill=cB!40,draw=white,line width=0.6pt},C/.style={fill=cAdapt!40,draw=white,line width=0.6pt}}
+\foreach \o/\t/\s/\m in {0/{Time}/{holders take turns\\in one cell}/\gs,37/{Space}/{each direction\\has its own height}/\gs,74/{Time and space}/{each row: one cell,\\one time interval}/\gs,111/{On demand}/{one cell, more than\\one likely user}/\os}{
+ \node[head] at (\o,49) {\m\enspace\t};\node[sm,anchor=north west,align=left] at (\o,46.5) {\s};
+ \draw[axis] ({\o+4.5},5)--({\o+34},5);\draw[axis] ({\o+4.5},5)--({\o+4.5},37);\node[sm] at ({\o+19},2.6) {time};}
+\foreach \o/\t in {0/{cell},37/{height},74/{cells},111/{cells}}\node[sm,rotate=90] at ({\o+1.8},20) {\t};
+\foreach \i/\s in {0/A,1/B,2/C,3/A}{\fill[\s] ({5+6.8*\i},5.4) rectangle ({11.8+6.8*\i},33);\node[sm] at ({8.4+6.8*\i},19) {\s};}
+\foreach \i/\s/\t in {0/A/{north-east},1/B/{south-east},2/C/{south-west},3/A/{north-west}}{\fill[\s] (42,{5.4+6.9*\i}) rectangle (69.2,{12.3+6.9*\i});\node[sm] at (55.5,{8.85+6.9*\i}) {\t};}
+\foreach \i in {0,1,2,3}{\fill[A] ({79+5.4*\i},{5.4+6.9*\i}) rectangle ({85.6+5.4*\i},{12.3+6.9*\i});\node[sm] at ({82.3+5.4*\i},{8.85+6.9*\i}) {A};}
+\foreach \i in {0,1,2}{\fill[B] ({92.4+5.4*\i},{5.4+6.9*\i}) rectangle ({99+5.4*\i},{12.3+6.9*\i});\node[sm] at ({95.7+5.4*\i},{8.85+6.9*\i}) {B};}
+\fill[C] (79,19.2) rectangle (88.4,26.1);\node[sm] at (83.7,22.65) {C};
+\fill[A] (116,5.4) rectangle (126,12.3);\node[sm] at (121,8.85) {A};
+\fill[A] (122,12.3) rectangle (135,19.2);\fill[pattern=north east lines,pattern color=cB,draw=cB] (126,12.3) rectangle (141,19.2);\node[sm,fill=white,inner sep=0.6pt] at (130.5,15.75) {A or B};
+\fill[B] (133,19.2) rectangle (143,26.1);\node[sm] at (138,22.65) {B};
+\node[sm,text=cBad] at (129.5,30.5) {both arrive:\\one must hold};\draw[flow,draw=cBad] (128.5,27.3)--(130,19.6);
+\end{tikzpicture}\end{document}

@@ -1,0 +1,30 @@
+% Left: AIOS, redrawn from Mei et al. 2025, Fig. 2, sec. 2, 3.9. Right: ours, twin inside the operating system, sampler below (owner, 2027-01-02). Built: libspace.py, scheduler.py, space_table.py, limits.py, conformance.py, tracks.py; the radar and the world are simulated.
+\documentclass[border=0.5mm]{standalone}\input{design-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=.87mm]
+\node[head] at (19,57.5) {AIOS (Fig.\ 2)};\node[head] at (84,57.5) {Spatial operating system};
+\foreach \y/\t in {51/{Application},42/{SDK},21/{Operating\\system},-0.5/{Interface},-8.5/{Below}}\node[sm,anchor=west,align=left,font=\scriptsize\bfseries] at (-1,\y) {\t};
+\foreach \i/\t in {0/{ReAct,\\Reflexion},1/{AutoGen,\\MetaGPT},2/{Open-Int.,\\native}}\node[box,sm,minimum width=17.5mm,minimum height=7.6mm] at ({27.5+19.3*\i},51) {\t};
+\node[osb,sm,minimum width=56mm,minimum height=5.4mm] at (46.9,42) {\textbf{AIOS SDK} + framework adapters};
+\draw[draw=cA,fill=cA!6,rounded corners=1.5pt,line width=0.9pt] (18.5,4.8) rectangle (75.3,36.6);
+\node[osb,sm,minimum width=54mm,minimum height=4.6mm] at (46.9,33) {AIOS system calls};
+\foreach \i/\t in {0/{Scheduler},1/{LLM\\cores},2/{Context\\manager},3/{Memory\\manager}}\node[box,sm,minimum width=12.8mm,minimum height=6.6mm,inner sep=0.5pt] at ({26.3+13.7*\i},25.9) {\t};
+\foreach \i/\t in {0/{Storage\\manager},1/{Tool\\manager},2/{Access\\manager}}\node[box,sm,minimum width=12.8mm,minimum height=6.6mm,inner sep=0.5pt] at ({26.3+13.7*\i},17.9) {\t};
+\node[box,sm,minimum width=54mm,minimum height=5mm] at (46.9,9.3) {state: agent memory, files, vector database};
+\node[osb,sm,minimum width=56mm,minimum height=5.4mm] at (46.9,-0.5) {OS kernel: system calls, drivers};
+\node[dev,sm,minimum width=56mm,minimum height=5.4mm] at (46.9,-8.5) {CPU, GPU, memory, disk, devices};
+\draw[cA,line width=0.6pt] (76.3,36)--(77.5,36)--(77.5,-3)--(76.3,-3);\node[sm,text=cA,rotate=90] at (79.8,16.5) {kernel layer in AIOS};
+\foreach \a/\b in {47/45,39.1/36.9}{\draw[flow,line width=0.9pt] (46.9,\a)--(46.9,\b);\draw[flow,line width=0.9pt] (114.2,\a)--(114.2,\b);}
+\foreach \a/\b in {4.7/2.5,-3.4/-5.6}{\draw[flow,line width=0.9pt] (46.9,\a)--(46.9,\b);\draw[flow,Stealth-Stealth,line width=0.9pt] (114.2,\a)--(114.2,\b);}
+\node[blt,sm,minimum width=18.5mm,minimum height=7.6mm] at (94,51) {UAVs of\\vendors};
+\node[prop,sm,minimum width=18.5mm,minimum height=7.6mm] at (114.2,51) {ground\\robots};
+\node[prop,sm,minimum width=18.5mm,minimum height=7.6mm] at (134.4,51) {LLM appli-\\cations};
+\node[blt,sm,minimum width=26mm,minimum height=5.4mm] at (97.7,42) {\textbf{client library}};
+\node[prop,sm,minimum width=30.5mm,minimum height=5.4mm] at (128.4,42) {\textbf{adapters} per stack};
+\draw[draw=cInk,rounded corners=1.5pt,line width=0.9pt] (84.5,4.8) rectangle (143.9,36.6);
+\node[blt,sm,minimum width=56mm,minimum height=4.6mm] at (114.2,33) {21 system calls};
+\foreach \i/\s/\t in {0/half/{Scheduler},1/half/{Space\\core},2/half/{Context\\manager},3/half/{Memory\\manager}}\node[\s,sm,minimum width=13mm,minimum height=6.6mm,inner sep=0.5pt] at ({92.7+14.3*\i},25.9) {\t};
+\foreach \i/\s/\t in {0/half/{Storage\\manager},1/half/{Device\\manager},2/half/{Access\\manager},3/blt/{Failure\\monitor}}\node[\s,sm,minimum width=13mm,minimum height=6.6mm,inner sep=0.5pt] at ({92.7+14.3*\i},17.9) {\t};
+\node[half,sm,minimum width=56mm,minimum height=5mm] at (114.2,9.3) {state: \textbf{digital twin} of the city};
+\node[half,sm,minimum width=59mm,minimum height=5.4mm] at (114.2,-0.5) {\textbf{sampler}: radar, reports, cameras, counts};
+\node[dev,sm,minimum width=59mm,minimum height=5.4mm] at (114.2,-8.5) {real world: airspace, streets, UAVs, people};
+\end{tikzpicture}\end{document}

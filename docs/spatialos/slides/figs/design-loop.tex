@@ -1,0 +1,20 @@
+% Architecture after the correction of the owner, 2027-01-02: the digital twin is the state of the operating system; the sampler lies between it and the real world. Lower strip: AIOS, sec. 2, Fig. 2. Built: kernel/, twin state = space_table.py, tracks.py, names.py and the city map; the real world is played by world/stub.py or isaac/; radar and reports: kernel.push_detections, _sys_report. Not built: link to a real city, cameras, choice of the next sample.
+\documentclass[border=0.5mm]{standalone}\input{design-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=.94mm]
+\node[head] at (0,51.5) {Applications};\node[head] at (32,51.5) {Spatial operating system};\node[head] at (95,51.5) {Sampler};\node[head] at (124,51.5) {Real world};
+\foreach \y/\s/\t in {44/blt/{UAVs of\\vendors},33.5/prop/{ground\\robots},23/prop/{LLM appli-\\cations}}\node[\s,sm,minimum width=20mm,minimum height=8mm] at (10.5,\y) {\t};
+\draw[draw=cInk,fill=cA!4,rounded corners=1.5pt,line width=0.9pt] (32,16) rectangle (83,49);
+\node[half,minimum width=46mm,minimum height=10mm] (k) at (57.5,42) {\textbf{kernel}: scheduler, space core,\\managers, failure monitor};
+\node[half,minimum width=46mm,minimum height=14mm] (t) at (57.5,25.5) {\textbf{digital twin} = the state\\in memory and storage: map,\\reservations, tracks, history};
+\draw[flow,Stealth-Stealth,line width=0.9pt] (k)--(t);
+\draw[flow,Stealth-Stealth,line width=0.9pt] (21.2,33.5)--node[sm,above]{system}node[sm,below]{calls}(32,33.5);
+\node[half,minimum width=15mm,minimum height=33mm] (s) at (103,32.5) {};\node[sm,rotate=90,align=center] at (103,32.5) {analog to digital:\\place, time, quantity, error};
+\node[dev,minimum width=19mm,minimum height=33mm] (w) at (135.3,32.5) {streets,\\airspace,\\people,\\UAVs\\{\scriptsize today:}\\{\scriptsize a simulator}};
+\draw[hit] (125.7,41)--(110.8,41);\draw[hit] (95.3,25.5)--node[sm,above,text=cB]{samples}(83.2,25.5);
+\draw[flow,dashed,draw=cAdapt,line width=0.9pt] (83.2,42)--node[sm,above,text=cAdapt]{where}node[sm,below,text=cAdapt]{next}(95.3,42);
+\draw[norm] (57.5,16)--(57.5,11.5)--node[sm,below,text=cA]{sim2real, every step: grants and signals to the agents in the world}(134.5,11.5)--(134.5,15.7);
+\node[sm,text=cB] at (118.2,37.3) {real2sim,\\every step};
+\draw[cSoft,line width=0.8pt] (0,5)--(145,5);
+\node[sm,anchor=west,font=\scriptsize\bfseries,text=cA] at (-1,0.5) {AIOS:};
+\node[osb,sm,minimum width=14mm] at (15,0.5) {agents};\node[osb,sm,minimum width=51mm] at (57.5,0.5) {AIOS kernel; memory, files, vectors};\node[osb,sm,minimum width=27mm] at (104,0.5) {OS calls, drivers};\node[osb,sm,minimum width=21mm] at (134.5,0.5) {hardware};
+\end{tikzpicture}\end{document}

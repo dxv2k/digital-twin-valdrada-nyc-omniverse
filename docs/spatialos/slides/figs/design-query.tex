@@ -1,0 +1,16 @@
+% Decomposition of two queries, layout after Mei et al. 2025, Fig. 3. Built today: the queue of space requests (kernel/scheduler.py) and outside the scheduler a queue per charging station (kernel/stations.py); reads are answered at once, without a queue.
+\documentclass[border=0.5mm]{standalone}\input{design-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=.91mm]
+\foreach \x/\t in {0/{Agent queries},39/{System calls},93/{Queues in the scheduler},127/{Modules}}\node[head] at (\x,53) {\t};
+\node[box,minimum width=31mm,minimum height=15mm] (A) at (15.5,35) {\textbf{Query A}, UAV:\\deliver a parcel\\to roof 17};
+\node[box,minimum width=31mm,minimum height=15mm] (B) at (15.5,11) {\textbf{Query B}, LLM\\application: where\\to put a billboard?};
+\foreach \k/\y/\q/\n/\t/\s in {1/46.5/A/A.1/{storage: map around roof 17}/prop,2/37.5/A/A.2/{state: closed areas, wind}/blt,3/28.5/A/A.3/{space: route and landing place}/blt,4/19.5/A/A.4/{device: charging bay}/blt,5/10.5/B/B.1/{state: tracks in an area}/blt,6/1.5/B/B.2/{simulate: views per site}/prop}{
+ \node[\s,sm,minimum width=47mm,minimum height=6.4mm,align=left,text width=45mm] (c\k) at (62.5,\y) {\textbf{\n}\enspace\t};
+ \draw[flow] (\q.east)--(c\k.west);}
+\foreach \k/\y/\n/\m/\e/\s in {1/46.5/storage/{Storage\\manager}/{A.1}/prop,2/35.3/state/{Memory\\manager}/{B.1\enspace A.2}/prop,3/24/space/{Space\\core}/{A.3}/blt,4/12.8/device/{Device\\manager}/{A.4}/prop,5/1.5/simulate/{Simula-\\tion}/{B.2}/prop}{
+ \node[\s,sm,minimum width=26mm,minimum height=6.4mm,align=right,text width=24mm] (q\k) at (107,\y) {\e};
+ \node[sm,anchor=west] at ({94.5},\y) {\n};
+ \node[dev,sm,minimum width=17mm,minimum height=8mm] (m\k) at (135.5,\y) {\m};\draw[flow,line width=0.9pt] (q\k)--(m\k);}
+\foreach \c/\q in {1/1,2/2,3/3,4/4,6/5}\draw[flow,draw=cA] (c\c.east)--(q\q.west);
+\draw[flow,draw=cA] (c5.east)--([yshift=-1.5mm]q2.west);
+\end{tikzpicture}\end{document}

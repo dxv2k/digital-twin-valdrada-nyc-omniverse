@@ -1,0 +1,21 @@
+% Queues and policies. Mei et al. 2025, sec. 3.3, App. A.3; spatialos/kernel/scheduler.py (FcfsScheduler, CounterScheduler, Linux 0.01). Order of the counter policy worked out from the code with equal priorities. RR cycles through calls (sec. 3.3).
+\documentclass[border=0.5mm]{standalone}\input{design-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=0.94mm]
+\node[head] at (0,52) {All queues in the scheduler};\node[head] at (70,52) {Order of service for the same five requests};
+\foreach \y/\n/\s/\m in {43/space/blt/{Space core},33/state/prop/{Memory manager},23/storage/prop/{Storage manager},13/device/prop/{Device manager},3/simulate/prop/{Simulation}}{
+ \node[\s,sm,minimum width=29mm,minimum height=6.6mm] (q) at (14.5,\y) {};\node[sm,anchor=west] at (1,\y) {\n};
+ \foreach \i in {0,1,2}\draw[draw=cInk,fill=white,line width=0.5pt] ({14.8+4.6*\i},{\y-2}) rectangle ({18.6+4.6*\i},{\y+2});
+ \node[dev,sm,minimum width=23mm,minimum height=6.6mm] (m) at (50.5,\y) {\m};\draw[flow,line width=0.9pt] (q)--(m);}
+\draw[cSoft,line width=0.8pt] (66,-1)--(66,53);
+\tikzset{r/.style={draw=#1,fill=#1!25,sm,minimum width=9.4mm,minimum height=6.4mm}}
+\node[sm,anchor=west] at (70,44) {arrival};
+\foreach \i/\t/\c in {0/A1/cA,1/A2/cA,2/A3/cA,3/B/cB,4/C/cWarn}\node[r=\c] at ({96+9.9*\i},44) {\t};
+\draw[cSoft] (70,38.5)--(145,38.5);
+\foreach \y/\n/\s in {32/{FIFO}/\gn,20/{Counter}/\gs,8/{Round Robin}/\os}\node[anchor=west,sm,font=\scriptsize\bfseries] at (69.5,\y) {\s\enspace\n};
+\foreach \i/\t/\c in {0/A1/cA,1/A2/cA,2/A3/cA,3/B/cB,4/C/cWarn}\node[r=\c] at ({96+9.9*\i},32) {\t};
+\foreach \i/\t/\c in {0/A1/cA,1/B/cB,2/C/cWarn,3/A2/cA,4/A3/cA}\node[r=\c] at ({96+9.9*\i},20) {\t};
+\foreach \x/\w/\t/\c in {93.6/4.6/A1/cA,98.7/4.6/A2/cA,103.8/4.6/A3/cA,108.9/4.6/B/cB,114/4.6/C/cWarn,119.1/4.6/A1/cA,124.2/4.6/A2/cA,129.3/4.6/A3/cA,134.4/4.6/B/cB,139.5/4.6/C/cWarn}{\draw[draw=\c,fill=\c!25] ({\x-2.3},4.8) rectangle ({\x+2.3},11.2);\node[sm] at (\x,8) {\t};}
+\node[sm,anchor=west] at (91,26.2) {order of arrival};
+\node[sm,anchor=west] at (91,14.2) {fewest recent decisions first};
+\node[sm,anchor=west] at (91,2) {one time slice per call, as in AIOS};
+\end{tikzpicture}\end{document}

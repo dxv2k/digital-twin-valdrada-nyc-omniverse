@@ -1,0 +1,23 @@
+% From samples to any point (left) and correction of a running simulation (right). Sampling: Shannon 1949. Spatial interpolation: Matheron 1963. Correction: Kalman 1960, Evensen 1994; for crowds Suchak et al. 2024. Curves and samples invented. Built pieces: velocity by difference (tracks.py _update_unknown), inverse-distance map and sum over time (spatialos/crowd/score.py on the branch dxv2k/spatialos-jupedsim).
+\documentclass[border=0.5mm]{standalone}\input{design-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=0.95mm]
+\node[head] at (0,52) {1\enspace Any point from samples};\node[head] at (77,52) {2\enspace Samples correct the simulation};
+\draw[cSoft,line width=0.8pt] (72.5,-1)--(72.5,53);
+\draw[axis] (5,7)--(45,7);\draw[axis] (5,7)--(5,47);\node[sm] at (25,4) {time};\node[sm,rotate=90] at (2,27) {place};
+\begin{scope}\clip (5.5,7.5) rectangle (44,46);\foreach \r/\o in {30/8,22/14,14/22}\fill[cA!\o,rotate around={35:(27,27)}] (27,27) ellipse ({\r} and {\r*0.55});\end{scope}
+\foreach \x/\y in {10/12,13/25,11/39,19/17,21/32,20/43,28/11,30/24,29/38,37/16,39/30,38/42}\fill[cB] (\x,\y) circle (0.9);
+\draw[cBad,line width=1pt] (25,27.5) circle (1.5);\node[sm,text=cBad] at (25,23.5) {?};
+\foreach \x/\y in {21/32,19/17,30/24,29/38}\draw[cBad,dashed,line width=0.5pt] (25,27.5)--(\x,\y);
+\node[sm,anchor=west,align=left] at (46.5,40) {\gs\enspace\textbf{interpolate}\\people at a place\\without a sensor};
+\node[sm,anchor=west,align=left] at (46.5,26.5) {\gs\enspace\textbf{differentiate}\\velocity from two\\positions};
+\node[sm,anchor=west,align=left] at (46.5,13) {\gs\enspace\textbf{integrate}\\people per hour\\at a wall};
+\draw[axis] (82,7)--(144.5,7);\draw[axis] (82,7)--(82,47);\node[sm] at (113,4) {time};\node[sm,rotate=90] at (79,27) {people};
+\foreach \a/\ya/\ta/\b/\yb/\tb in {83/15/18/97/20/32,97/24.5/27.5/111/30/42,111/32.5/35.5/125/25/37,125/27/30/140/16/29}\fill[cA!18] (\a,\ya)--(\a,\ta)--(\b,\tb)--(\b,\yb)--cycle;
+\draw[cA,line width=1pt] (83,16.5)--(97,26) (97,26)--(97,26) (97,26)--(97,26) (97,26)--(97,26) (97,26)--(97,26);
+\draw[cA,line width=1pt] (97,26)--(111,36) (111,34)--(125,31) (125,28.5)--(140,22.5);
+\draw[cInk,dashed,line width=0.9pt] plot[smooth] coordinates {(83,16) (90,22) (97,27) (104,32.5) (111,34.5) (118,32) (125,28) (133,23) (140,19)};
+\foreach \x/\y in {97/26.3,111/34,125/28.3}{\fill[cB] (\x,\y) circle (1.1);\draw[cB,dashed,line width=0.6pt] (\x,7)--(\x,\y);}
+\node[sm,text=cB] at (97,45) {sample};\draw[flow,draw=cB] (97,43.3)--(97,28);
+\node[sm,anchor=west,text=cA,align=left] at (114,44) {simulation, with error};\node[sm,anchor=west,align=left] at (119,40) {dashed: real value};
+\node[sm,anchor=west,align=left,text=cAdapt] at (126.5,11.5) {\os\enspace step: predict,\\then correct};
+\end{tikzpicture}\end{document}

@@ -1,0 +1,11 @@
+% Adapters per stack, after Mei et al. 2025, App. B.5, with the way back of signals. All proposed. MAVLink: mission protocol; common message set: MAV_CMD_DO_PAUSE_CONTINUE, MAV_CMD_NAV_LAND; MISSION_ACK carries the type of failure. ASTM F3548-21 (InterUSS utm.yaml): states and notifications between suppliers, no order to a flight. Open-RMF core overview: control levels full control, traffic light (pause, resume), read only (no control). Mapping is ours.
+\documentclass[border=0.5mm]{standalone}\input{design-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=0.95mm]
+\foreach \x/\t in {0/{Stack},26/{Intercepted function},65/{System call},97/{Way back: signal and rejection}}\node[head] at (\x,53) {\t};
+\node[osb,sm,minimum width=22mm,minimum height=8.6mm] (a) at (11,45) {\textbf{AutoGen}\\in AIOS};\node[osb,sm,minimum width=35mm,minimum height=8.6mm] (b) at (44,45) {model client, tool\\execution, reply};\node[osb,sm,minimum width=27mm,minimum height=8.6mm] (c) at (79,45) {LLM or tool query};\node[osb,sm,minimum width=47mm,minimum height=8.6mm] (d) at (121,45) {response of the same call;\\no signals};
+\draw[flow] (a)--(b);\draw[flow] (b)--(c);\draw[flow] (c)--(d);
+\draw[cSoft,line width=0.8pt] (0,39)--(145,39);
+\foreach \y/\n/\f/\s/\r in {32.8/{\textbf{MAVLink}\\autopilot}/{mission upload;\\position message}/{reserve;\\report position}/{hold, resume: pause and continue;\\land: land; rejection: mission reply},23/{\textbf{F3548}\\traffic mgmt.}/{operational intent:\\create, change, end}/{reserve;\\release}/{\textcolor{cBad}{no order to stop a flight:} only\\a message; its operator must act},13.2/{\textbf{Open-RMF}\\robot fleets}/{itinerary sent to the\\traffic schedule}/{reserve\\(ground lanes)}/{hold, resume: pause, resume; but\\\textcolor{cBad}{read-only fleets cannot be stopped}},3.4/{\textbf{LLM appli-}\\\textbf{cation}}/{model calls a tool}/{read state;\\simulate}/{text in the answer; holds no\\space, so nothing to stop}}{
+ \node[box,sm,minimum width=22mm,minimum height=8.6mm] (a) at (11,\y) {\n};\node[prop,sm,minimum width=35mm,minimum height=8.6mm] (b) at (44,\y) {\f};\node[dev,sm,minimum width=27mm,minimum height=8.6mm] (c) at (79,\y) {\s};\node[prop,sm,minimum width=47mm,minimum height=8.6mm] (d) at (121,\y) {\r};
+ \draw[flow] (a)--(b);\draw[flow] (b)--(c);\draw[flow] (c)--(d);}
+\end{tikzpicture}\end{document}
