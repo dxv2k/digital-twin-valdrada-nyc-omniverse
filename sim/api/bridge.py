@@ -185,6 +185,7 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
     seen_at = -math.inf                  # the last time a camera was listening (GUARD_CAMERAS)
     prop_rows: list[list[Any]] = []      # world.set_props in the tiles' frame: [id, model, x, y, z, qx, qy, qz, qw, spin]
     prop_rev = 0                         # goes up when the set changes; core/api/render.py sends it to the renderers
+    crowd_rows: list[list[float]] = []   # world.set_crowd in the tiles' frame: [id, x, y, z, yaw, speed]
 
     PP = make_probe(streamer=streamer, traffic=traffic, peds=peds)
     follow: dict[str, Any] = {"id": 0, "mode": "chase", "cam": None}
@@ -1799,6 +1800,28 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
             prop_rev += 1
         return {"props": len(rows)}
 
+    def h_set_crowd(p: dict[str, Any], _owner: int) -> dict[str, int]:
+        nonlocal crowd_rows
+        rows: list[list[float]] = []
+        for r in p.get("crowd") or ():
+            _need(isinstance(r, (list, tuple)) and len(r) == 6, "bad_request", "a person is [id, x, y, z, yaw_deg, speed]")
+            pid = r[0]
+            _need(isinstance(pid, int) and not isinstance(pid, bool) and 0 <= pid < 1_000_000, "bad_request",
+                  f"person id {pid!r} is not a whole number from 0 to 999999")
+            x, y, z, yaw, v = (_num(a, math.nan) for a in r[1:])
+            _need(math.isfinite(x + y + z + yaw + v), "bad_request", f"person {pid}: the pose is not five finite numbers")
+            rows.append([pid, x, z, -y, math.radians(yaw) + 0.5 * math.pi, max(0.0, v)])     # tile yaw: 0 looks along +z (south)
+        _need(len({r[0] for r in rows}) == len(rows), "bad_request", "two people have the same id")
+        crowd_rows = rows
+        if peds is not None:
+            if rows:
+                set_ambient(None, 0)
+            # cars see the crowd as they see the core's own walkers (Peds._hash_walkers -> Traffic._ped_pass)
+            peds._ghosts = [SimpleNamespace(_x=x, _y=y, _z=z, _vx=v * math.sin(yaw), _vz=v * math.cos(yaw), yaw=yaw, idx=-1 - pid,
+                                            stand=0, ghost=True, cross=False, _kerb=True, _pgT=0, seat=None,
+                                            buddy=None, waiting=False) for pid, x, y, z, yaw, v in rows]
+        return {"crowd": len(rows)}
+
     def h_set_transform(p: dict[str, Any], _owner: int) -> dict[str, Any]:
         a = actor_of(p["id"])
         T = p.get("transform") or {}
@@ -2062,6 +2085,7 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
         "world.spawn_actor": h_spawn_actor,
         "world.destroy_actor": lambda p, _o: {"destroyed": destroy(p["id"])},
         "world.set_props": h_set_props,
+        "world.set_crowd": h_set_crowd,
         "world.set_weather": h_set_weather,
         "world.get_weather": lambda _p, _o: {"time_of_day": sky.mode, "rain": rain_set},
         "world.set_ambient_traffic": lambda p, _o: set_ambient(p.get("vehicles"), p.get("walkers")),
@@ -2174,6 +2198,7 @@ def init_api(ctx: dict[str, Any]) -> SimpleNamespace:
         clock=lambda: {"frame": frame, "simTime": sim_time},
         cameras=get_cameras,
         props=lambda: (prop_rev, prop_rows),
+        crowd=lambda: crowd_rows,
         close=close,
     )
 

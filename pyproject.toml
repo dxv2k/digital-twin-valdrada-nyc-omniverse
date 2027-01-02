@@ -16,6 +16,16 @@ dev = [
     "hypothesis",
     "usd-core>=26.8",
 ]
+# spatialos/crowd: JuPedSim people on Times Square (docs/spatialos/crowd.md). Pinned: the next version plans routes differently.
+# mapbox-earcut: the core's ground (core/world/sim_tile.py) needs it.
+crowd = [
+    "jupedsim==1.4.3",
+    "mapbox-earcut",
+    "pillow",
+    "scipy",
+    "shapely>=2.1",
+    "usd-core>=26.8",
+]
 
 [tool.uv]
 package = false

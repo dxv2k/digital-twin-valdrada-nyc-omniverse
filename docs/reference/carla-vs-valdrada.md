@@ -725,6 +725,7 @@ Additions with no CARLA item.
 | `World.last_tick` | The whole tick answer, including `timing` per sensor group and per-sensor failure rows. |
 | `World.start_take()` / `stop_take()` | Records a vehicle or walker and the view at 30 fps as a JSON take; positions are in the simulation's three.js frame (x east, y up, z south), not ENU. |
 | `World.set_props(rows)` | Replaces the set of props: USD models of `out/props/` whose pose the client owns, rows `(id, model, x, y, z, yaw, pitch, roll, spin)`. No physics, not seen by traffic. |
+| `World.set_crowd(rows)` | Replaces the crowd: skinned people whose pose the client owns, rows `(id, x, y, z, yaw, speed)`. Not limited by the core's 700 walkers; sets the ambient walkers to 0; cars stop for them. |
 | `World.set_ambient_traffic()` / `get_ambient_traffic()` | Controls the background population (default 620 vehicles / 520 walkers) without touching API actors. |
 | `World.get_traffic_light_state(heading)` | One query for the 40 s signal cycle's phase for an approach. |
 | `World.get_semantic_classes()` | The 37-row class table with `{id, name, rgb, isthing}`. |
