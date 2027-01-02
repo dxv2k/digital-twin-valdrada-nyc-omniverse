@@ -1,0 +1,7 @@
+# RQ3 scale series (sos/bench): the area and pads of configs/s10k.yaml, 250 UAVs in the air
+grid:
+  world_size_m: [10000.0, 10000.0, 120.0]
+scenario:
+  name: scale_250
+  n_pads: 2500
+  airborne_target: 250

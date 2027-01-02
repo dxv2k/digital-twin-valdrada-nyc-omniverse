@@ -1,0 +1,15 @@
+# The Spatial OS package `sos` (os/DESIGN.md). Installed in editable form by the root project, so that
+# `uv run python -m sos.run` works. It uses the `spatialos` package next to it: run from the repository root.
+[project]
+name = "sos"
+version = "0.1.0"
+description = "Spatial OS after AIOS: system calls, scheduler, space core, SDK"
+requires-python = ">=3.10"
+dependencies = ["numpy", "pyyaml", "pymavlink"]
+
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""

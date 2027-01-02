@@ -1,0 +1,21 @@
+# Settings of the Spatial OS, laid over configs/defaults.yaml and the scenario (sos/run.py).
+os:
+  policy: fifo              # fifo | counter | rr | rr_slice: order in which every module queue is served
+  account: vendor           # vendor | agent: whose counter (counter) and whose turn (rr). A UAV has one request at a
+                            # time, so with `agent` both policies serve in order of arrival
+  max_wait_steps: 600       # a waiting reservation without latest_start starts at most this much later than asked
+  grant_ahead_steps: 0      # a request that cannot start when it asked to is granted at most this many steps before
+                            # its start and stays queued until then. 0: in the step in which it can start. null: as
+                            # soon as any free start is known, however far ahead (s_small: 12 % fewer trips)
+  storage:                  # the storage manager, mounted and fed with grants, releases and events every step
+    enabled: true           # (sos/history.py): storage.sqlite in the run directory, in memory without one
+    cells_per_box: 32       # a reservation is stored as boxes around this many cells each; 1: every cell
+  shared_cells:             # experimental, sos/shared.py: one cell at one time for several UAVs of different vendors
+    enabled: false          # that all cross it in level flight. Losses of separation are then possible
+    max_holders: 2
+  sleep_waiting: true       # a UAV that waits on its pad for a grant calls only when there is an answer or a signal for it,
+                            # and every link_timeout steps so as not to be lost; false: in every step
+  record_all: false         # true: syscalls.jsonl has one line for every report, check-in and query as well;
+                            # false: those, answered at once, are counted per step
+kernel:
+  claim_budget_s: 1.0e+9    # no wall-time limit per step (claims_per_tick still holds): runs are reproducible
