@@ -1,0 +1,69 @@
+% Views per hour of 10 m patches on the north wall of One Times Square. H_i = daily counts/24 of the 8 places with a line of sight (sum 320,828/24 = 13,368). q_i(b) = v (1-phi) g(theta) h(alpha), theta = elevation angle for people walking towards the wall, distance from the place to the wall. Settings: theta_h 10 or 30 deg, alpha_0 2 or 10 deg, phi 0.50 to 0.09; g_0 per setting so that the mean of the 9 patches is 1 % of 13,368 = 134 at phi = 0.5. Bars: lowest to highest. src: Times Square Alliance Nov 2026; NYC DOT 2019; review. Script after end{document}.
+\documentclass[border=0.5mm]{standalone}\input{figstyle}
+\tikzset{every node/.append style={font=\footnotesize},lab/.append style={font=\footnotesize},
+  built/.style={box,draw=cB,fill=cB!10,line width=0.9pt}, prop/.style={box,draw=cAdapt,fill=cAdapt!8,dashed,line width=0.9pt},
+  key/.style={minimum width=4mm,minimum height=3mm,inner sep=0pt}}
+\newcommand{\keys}[2]{\node[built,key] at (#1,#2) {};\node[lab,anchor=west] at (#1+2.5,#2) {built today};\node[prop,key] at (#1+24,#2) {};\node[lab,anchor=west] at (#1+26.5,#2) {proposed};}
+\newcommand{\uav}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\foreach \x in {-2.6,2.6}{\draw[#3,line width=0.9pt] (0,0)--(\x,1.4); \draw[#3,line width=0.9pt] (\x-1.9,1.9)--(\x+1.9,1.9);}\fill[#3] (-1.4,-0.8) rectangle (1.4,0.8);\end{scope}}
+\newcommand{\person}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\draw[#3,line width=0.9pt,fill=white] (0,7.4) circle (1); \draw[#3,line width=1pt] (0,6.4)--(0,3.2) (0,3.2)--(-1.3,0) (0,3.2)--(1.3,0) (0,5.7)--(-1.8,3.7) (0,5.7)--(1.8,3.7);\end{scope}}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{q/.style={box,minimum width=40mm,minimum height=8.5mm}}
+\node[q] (n) at (20,43) {\textbf{320,828} counts per day};
+\node[q] (v) at (20,28) {\textbf{13,368} per hour};
+\node[q,draw=cAdapt,line width=1pt,minimum height=12mm] (p) at (20,8) {$a(b)=\sum_i H_i\,q_i(b)$\\views of one patch};
+\draw[flow] (n)--node[lab,anchor=west] {$/\,24$} (v);
+\draw[flow] (v)--node[lab,anchor=west,align=left] {$\times$ gaze formula,\\place by place} (p);
+\node[lab,anchor=south] at (20,47.6) {the 8 places that see the wall};
+\begin{scope}[shift={(68,0)}]
+\node[lab,anchor=south west] at (-13,47) {\textbf{height of patch}};
+\node[lab,anchor=south west] at (22,47) {\textbf{views per hour}, all settings};
+\foreach \v in {0,200,400,600,800}{\draw[cSoft] ({\v*0.075},4)--({\v*0.075},46);\node[lab,anchor=north] at ({\v*0.075},4) {\v};}
+\node[lab,anchor=east] at (-1,6.5) {15\,m};\fill[cAdapt!75] (27.15,6.6) rectangle (63.06,8.2);\fill[cA!75] (13.66,4.8) rectangle (30.36,6.4);\node[lab,anchor=west] at (63.56,6.5) {\textbf{182--841}};
+\node[lab,anchor=east] at (-1,11.1) {25\,m};\fill[cAdapt!75] (19.35,11.2) rectangle (36.16,12.8);\fill[cA!75] (12.85,9.4) rectangle (27.14,11.0);
+\node[lab,anchor=east] at (-1,15.7) {35\,m};\fill[cAdapt!75] (12.51,15.8) rectangle (25.48,17.4);\fill[cA!75] (11.85,14.0) rectangle (23.40,15.6);
+\node[lab,anchor=east] at (-1,20.3) {45\,m};\fill[cAdapt!75] (8.38,20.4) rectangle (18.39,22.0);\fill[cA!75] (10.81,18.6) rectangle (19.85,20.2);
+\node[lab,anchor=east] at (-1,24.9) {55\,m};\fill[cAdapt!75] (5.65,25.0) rectangle (13.06,26.6);\fill[cA!75] (9.24,23.2) rectangle (17.90,24.8);\node[lab,anchor=west] at (18.40,24.9) {\textbf{75--239}};
+\node[lab,anchor=east] at (-1,29.5) {65\,m};\fill[cAdapt!75] (3.80,29.6) rectangle (9.14,31.2);\fill[cA!75] (7.88,27.8) rectangle (16.27,29.4);
+\node[lab,anchor=east] at (-1,34.1) {75\,m};\fill[cAdapt!75] (2.55,34.2) rectangle (6.32,35.8);\fill[cA!75] (6.77,32.4) rectangle (14.80,34.0);
+\node[lab,anchor=east] at (-1,38.7) {85\,m};\fill[cAdapt!75] (1.70,38.8) rectangle (4.30,40.4);\fill[cA!75] (5.87,37.0) rectangle (13.49,38.6);
+\node[lab,anchor=east] at (-1,43.3) {95\,m};\fill[cAdapt!75] (1.13,43.4) rectangle (2.90,45.0);\fill[cA!75] (5.12,41.6) rectangle (12.29,43.2);\node[lab,anchor=west] at (12.79,43.3) {\textbf{15--164}};
+\node[lab,anchor=west] at (46,30) {narrow gaze, $\theta_h=10^\circ$};\fill[cAdapt!75] (41,29.2) rectangle (45,30.8);
+\node[lab,anchor=west] at (46,25) {wide gaze, $\theta_h=30^\circ$};\fill[cA!75] (41,24.2) rectangle (45,25.8);
+\end{scope}
+\end{tikzpicture}\end{document}
+
+==== range.py, run after los.py of p-site.tex: PYTHONPATH=. uv run python range.py ====
+import numpy as np
+exec(open('/tmp/p/los.py').read().split("out={}")[0])
+vN=308;uc=517.
+Z=np.arange(15,100,10.); H=pn/24
+V=np.array([los(pu,pv,uc,vN+1.,z)&(pv>vN) for z in Z])         # 9 x 17
+D=np.hypot(pu-uc,pv-vN); print('places in sight',V.sum(1),H[V[0]].sum())
+def q(th,a0):
+    el=np.degrees(np.arctan((Z[:,None]-EYE)/D)); r=np.hypot(D,Z[:,None]-EYE); a=2*np.degrees(np.arctan(5/r))
+    return V*2**(-(el/th)**2)*np.minimum(1,a/a0)
+S=[(th,a0) for th in (10,30) for a0 in (2,10)]
+for name,mask in (('eight',np.ones(17,bool)),('one',np.arange(17)==10)):
+    res=[]
+    for th,a0 in S:
+        w=(q(th,a0)*H*mask).sum(1); 
+        w=w/w.mean()*0.01*(H*mask*V[0]).sum()                   # mean patch: 1 % of people at phone share 0.5
+        res.append(w); print(name,th,a0,w.round(1),'best/median',round(w.max()/np.median(w),2))
+    r=np.array(res); 
+    print('range phi .5..09', [(int(z),round(a,1),round(b*1.82,1)) for z,a,b in zip(Z,r.min(0),r.max(0))])
+# M1: leave one out
+X=np.c_[pu,pv]; e=[];g=[]
+for i in range(17):
+    o=np.arange(17)!=i; d=np.hypot(*(X[o]-X[i]).T); p=(pn[o]/d**2).sum()/(1/d**2).sum(); e.append(abs(p-pn[i])/pn[i]); g.append(abs(pn[o].mean()-pn[i])/pn[i])
+print('LOO median dist rule',np.median(e),'average guess',np.median(g),'n>40%',(np.array(e)>.4).sum(),(np.array(g)>.4).sum())
+import json
+out=[]
+for k,z in enumerate(Z):
+    row=[]
+    for th in (10,30):
+        v=[]
+        for a0 in (2,10):
+            w=(q(th,a0)*H).sum(1); w=w/w.mean()*0.01*H[V[0]].sum(); v.append(w[k])
+        row+= [min(v),max(v)*1.82]
+    out.append([int(z)]+[round(float(x),1) for x in row])
+json.dump(out,open('/tmp/p/range.json','w')); print(out)

@@ -28,7 +28,8 @@ from spatialos.config import load_config  # noqa: E402
 INTRUSIONS_PNG = "intrusions_vs_condition.png"
 TICK_PNG = "tick_time_vs_airborne.png"
 DASH = "–"
-_SCENARIO_ORDER = {"s_small": 0, "s1k": 1, "s10k": 2}
+_SCENARIO_ORDER = {name: i for i, name in enumerate((
+    "s_small", "nyc_small", "nyc_small_high", "s1k", "nyc_s1k", "nyc_s1k_high", "s10k", "nyc_s10k", "nyc_s10k_high"))}
 AUTOLAND = "lost_link_autoland"
 _FAULT_ORDER = {"lost_link": 0, AUTOLAND: 1, "drift": 2, "rogue": 3}
 _MARKERS = ("o", "^", "s", "D", "v", "P", "X")
@@ -217,10 +218,12 @@ def _traffic_notes(runs: list[Run]) -> list[str]:
             spawned = _seed_mean(claimed, "metrics", "flights_spawned")
             given_up = _seed_mean(claimed, "metrics", "flights_rejected")
             share = _percent(given_up / spawned) if spawned and given_up is not None else DASH
+            free_up = _seed_mean(free, "metrics", "flights_rejected")        # no route between the buildings
+            free_share = f"{_percent(free_up / _seed_mean(free, 'metrics', 'flights_spawned'))}" if free_up else "none"
             notes.append(
                 f"- `{scenario}` {condition}: {_num(0)(_seed_mean(claimed, 'metrics', 'mean_airborne'))} drones airborne "
                 f"on average, {share} of the flights given up on the ground; without claims "
-                f"({free[0].condition}): {_num(0)(_seed_mean(free, 'metrics', 'mean_airborne'))} airborne, none given up.")
+                f"({free[0].condition}): {_num(0)(_seed_mean(free, 'metrics', 'mean_airborne'))} airborne, {free_share} given up.")
     return notes
 
 

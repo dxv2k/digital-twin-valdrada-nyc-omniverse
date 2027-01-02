@@ -1,0 +1,17 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% src: kernel.py _sys_claim, _decide, _sys_report, tick; conformance.py; signals. All built (simulated UAVs)
+\tikzset{a/.style={flow,line width=1pt},n/.style={circle,fill=cInk,text=white,inner sep=0.8pt,font=\footnotesize\bfseries}}
+\node[box,draw=cA,line width=1.2pt,text width=25mm,minimum height=22mm] (me) at (14,40) {\textbf{\normalsize me, an agent}\\[1mm]I move on my own.\\No person watches me.};
+\node[box,draw=cIntro,fill=cIntro!10,line width=1.2pt,text width=25mm,minimum height=22mm] (os) at (132,40) {\textbf{\normalsize OS}\\[1mm]one for all agents};
+\draw[a] (me.east |- 0,48) -- node[n,pos=0.06] {1} node[lab,above] {may I have these cells at these times?} (os.west |- 0,48);
+\draw[a,cIntro] (os.west |- 0,40) -- node[n,pos=0.06] {2} node[lab,above] {yes: reservation} (me.east |- 0,40);
+\draw[a] (me.east |- 0,32) -- node[n,pos=0.06] {4} node[lab,above] {report: where I am, every step} (os.west |- 0,32);
+% 3: moving inside the reservation
+\foreach \i in {0,...,8}{\fill[cA!18] (21+\i*9,13) rectangle +(9,8); \draw[cA] (21+\i*9,13) rectangle +(9,8);}
+\begin{scope}[shift={(61.5,16)}]\draw[line width=0.9pt] (-2,1)--(2,1) (-3.4,2)--(-0.8,2) (0.8,2)--(3.4,2) (-2,1)--(-2,2) (2,1)--(2,2);\fill (-1.2,-0.4) rectangle (1.2,1);\end{scope}
+\draw[a] (68,17) -- (82,17);
+\node at (13,17) {start}; \node at (110,17) {goal};
+\node[n] at (41,25) {3}; \node[anchor=west] at (43,25) {\textbf{I fly inside my reservation, nobody else is given it}};
+% faults
+\node[box,draw=cBad,fill=cBad!7,line width=1pt,text width=136mm] (f) at (73,4) {\textbf{only if something goes wrong} (off my reservation, lost link, space withdrawn): \textbf{the OS steps in}};
+\end{tikzpicture}\end{document}

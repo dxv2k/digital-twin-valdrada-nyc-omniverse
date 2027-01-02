@@ -1,0 +1,22 @@
+% History of the problem. Years: of the paper, except 1956 first production (Patrick 2008), 1961 first demonstration (CTSS) and 1972 release of VM/370 (Creasy 1981). Equal spacing, not to scale.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\draw[axis,line width=1pt] (0,0)--(144.5,0);
+\foreach \i/\y/\n/\p/\a in {
+0/1956/{GM-NAA I{/}O}/{computer idle between jobs}/{a program that runs other programs},
+1/1961/CTSS/{many users at once}/{time-sharing},
+2/1962/Atlas/{program larger than memory}/{pages fetched on demand},
+3/1965/Multics/{users must not harm each other}/{protected memory,\\tree of files},
+4/1968/THE/{too complex to test}/{layers, tested one by one},
+5/1972/VM{/}370/{many systems, one machine}/{a virtual copy of the machine},
+6/1974/UNIX/{large systems cost too much}/{few simple parts, small set of calls},
+7/1975/Hydra/{rules of sharing change}/{mechanism apart from policy},
+8/1995/Exokernel/{fixed abstractions slow programs}/{safe raw access, rest in libraries},
+9/2015/Borg/{tens of thousands of machines}/{one manager for all},
+10/2025/AIOS/{many agents, one language model}/{the model as shared resource}}{
+ \pgfmathsetmacro\x{7+13*\i}\pgfmathsetmacro\s{isodd(\i)?-1:1}
+ \draw[cA,line width=0.8pt] (\x,0)--(\x,{\s*4.6});\fill[cA] (\x,0) circle (1);
+ \pgfmathsetmacro\an{\s>0?"south":"north"}
+ \pgfmathsetmacro\xx{min(max(\x,12.4),132.4)}
+ \node[anchor=\an,align=center,text width=24.6mm,inner sep=0pt,font=\scriptsize] at (\xx,{\s*5.2}) {{\footnotesize\bfseries\y\enspace\n}\\[0.4mm]{\color{cBad}\p}\\[0.4mm]{\color{cA}\a}};}
+\end{tikzpicture}\end{document}

@@ -1,0 +1,22 @@
+% Memory manager, after Mei et al. 2025, sec. 3.5, Fig. 5, App. A.5. Table sizes: spatialos/kernel/limits.py. Quota, eviction and load on read: proposed. Fill levels invented.
+\documentclass[border=0.5mm]{standalone}\input{design-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=.91mm]
+\node[head] at (0,53) {RAM: tables with a fixed size};\node[head] at (103,53) {Storage: disk};
+\draw[draw=cInk,rounded corners=1.5pt,line width=0.9pt] (0,0) rectangle (76,49.5);
+\foreach \i/\n/\h in {0/{vendor A}/28,1/{vendor B}/14,2/{vendor C}/19}{
+ \draw[draw=cAdapt,dashed,line width=0.9pt,fill=white] ({5+19*\i},8) rectangle ({19+19*\i},40);
+ \fill[cA!30] ({5.4+19*\i},8.4) rectangle ({18.6+19*\i},{8+\h});
+ \node[sm] at ({12+19*\i},5) {\n};}
+\draw[fill=cBad!30,draw=none] (5.4,33.6) rectangle (18.6,36);
+\draw[cBad,line width=0.9pt,dashed] (2,33.6)--(60,33.6);\node[sm,text=cBad,anchor=west] at (60,33.6) {80\,\% of\\the quota};
+\node[sm] at (33,46) {\os\enspace quota per vendor: reservations, history};
+\node[sm,anchor=west,align=left] at (60,18) {used};\node[blt,sm,minimum width=15mm,align=center] at (67.5,8.5) {tracks:\\stay here};\draw[flow] (60.5,18)--(57.2,18);
+\draw[draw=cReuse,fill=cSoft!35,rounded corners=1.5pt,line width=0.9pt] (103,0) rectangle (145,49.5);
+\node[prop,sm,minimum width=37mm,minimum height=11mm] (e) at (124,39.5) {\textbf{evicted rows}\\far-future reservations,\\finished trips};
+\node[blt,sm,minimum width=37mm,minimum height=7mm] at (124,25.5) {event log};
+\node[prop,sm,minimum width=37mm,minimum height=7mm] at (124,14.5) {maps, zones, versions};
+\node[prop,sm,minimum width=37mm,minimum height=5mm] at (124,5) {spatial index};
+\draw[miss] (12,36)--(12,42)--(76.5,42)--node[sm,above,text=cBad,yshift=0.3mm]{evict (LRU-K)}(104.7,42);
+\draw[norm] (104.7,36.5)--node[sm,below,text=cA,yshift=-0.3mm]{load on read}(76.3,36.5);
+\node[sm,align=left,anchor=north west,text width=24mm] at (78,27.5) {LRU-K: rows used K times recently stay. A cell with evicted rows keeps a mark, so a check loads them first.};
+\end{tikzpicture}\end{document}

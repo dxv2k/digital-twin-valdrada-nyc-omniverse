@@ -1,0 +1,10 @@
+% Shared by deck.tex and report.tex.
+\input{numbers.tex}
+\makeatletter
+\newcommand{\N}[1]{\ifcsname num@#1\endcsname\csname num@#1\endcsname\else\errmessage{unknown number #1}\fi}
+\makeatother
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\file}[1]{\texttt{#1}}
+\makeatletter
+\newcommand{\tableinput}[1]{\@@input #1 }   % \input that may precede \bottomrule
+\makeatother

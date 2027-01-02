@@ -1,0 +1,23 @@
+% Context snapshot, two methods. Mei et al. 2025, sec. 3.4, Fig. 4 (tokens and probabilities from Fig. 4), App. A.4.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\node[lab,anchor=west,font=\footnotesize\bfseries] at (0,46) {Text-based: models behind an API, no logits};
+\node[lab,anchor=west,font=\footnotesize\bfseries] at (74,46) {Logits-based: models run locally};
+\draw[cSoft,line width=0.8pt] (71,-1)--(71,48);
+\node[dev,minimum width=26mm,minimum height=9mm] (l) at (14,34) {LLM, interrupted};
+\node[osb,minimum width=32mm,minimum height=12mm] (s) at (52,34) {\textbf{snapshot}\\the decoded text:\\``Search weather''};
+\draw[miss] (l)--node[lab,above]{}(s);
+\node[dev,minimum width=26mm,minimum height=9mm] (r) at (14,9) {LLM, resumed};
+\node[box,minimum width=32mm,minimum height=12mm] (q) at (52,9) {the saved text starts\\the next generation};
+\draw[norm] (s)--(q);\draw[norm] (q)--(r);
+\tikzset{t/.style={sm,draw=cInk,rounded corners=1pt,fill=white,minimum width=12.5mm,minimum height=4.6mm},g/.style={t,draw=cReuse!60,text=cReuse},
+ e/.style={draw=cInk,line width=0.8pt},eg/.style={draw=cReuse!60}}
+\foreach \o in {0,39}{\node[t] (a\o) at ({\o+84},36) {Search};\node[g] (b\o) at ({\o+99},36) {Retrieve};\node[sm] (o\o) at ({\o+90},43) {\texttt{<s>}};
+ \node[t] (c\o) at ({\o+84},25) {weather};\node[g] (d\o) at ({\o+99},25) {time};
+ \draw[e] (o\o)--node[sm,left]{0.6}(a\o);\draw[eg] (o\o)--node[sm,right]{0.4}(b\o);\draw[e] (a\o)--node[sm,left]{0.7}(c\o);\draw[eg] (a\o)--node[sm,right,pos=.4]{0.3}(d\o);}
+\node[t,draw=cB,text=cB] (i39) at (123,14) {in};\node[g] (f39) at (138,14) {of};\draw[e,draw=cB] (c39)--node[sm,left]{0.8}(i39);\draw[eg] (c39)--node[sm,right,pos=.4]{0.2}(f39);
+\node[t,draw=cB,text=cB] (p) at (123,3) {Paris};\node[g] (q2) at (138,3) {London};\draw[e,draw=cB] (i39)--node[sm,left]{0.7}(p);\draw[eg] (i39)--node[sm,right,pos=.4]{0.3}(q2);
+\node[sm,text=cBad] at (91.5,17) {suspended here:\\the whole tree is saved};
+\node[sm,text=cB] at (99,8) {green: generated\\after the restore};
+\draw[norm] (106.3,25)--(116,25);\node[sm,text=cA] at (111.3,29.2) {restore};
+\end{tikzpicture}\end{document}

@@ -1,0 +1,33 @@
+% src: states: utm.yaml (InterUSS, branch F3548-21-InterUSS) OperationalIntentState: Nonconforming = temporarily outside
+% its volumes, expected recoverable; Contingent = unrecoverably unable to conform, "must transition to Ended".
+% Built: spatialos/kernel/conformance.py (check, grace, resolve via kernel.py); spatialos/kernel/kernel.py (_lost, make_contingent).
+\begin{frame}[t]{Failure handling: three faults and the states of an agent (RQ3)}
+\begin{figure}\centering\includegraphics[width=134mm]{figs/states}\end{figure}
+\rt{\lead{Problem} Lost link, drift, unknown object: others may collide \parencite{kuo2024safety}.
+\par\lead{Mechanism} Built: states after \textcite{astm2021f3548}.
+\par\lead{Expected} Requirement (ii), exceptions on slide~\pageref{radius}. RQ3 measures losses of separation, collisions, withdrawals.}
+\end{frame}
+
+% src: reachable set of a point with speed at most v_max: ball of radius v_max x elapsed time (mitchell2005reachable,
+% chen2019robust). Lost link as expiry of a lease: gray1989leases. Contingent flights and delay: TM-20250009400 sec. 3.1.
+% Built: conformance.py update_volumes; spatialos/modules/predict_cv.py (unknown object, radius and horizon in
+% configs/defaults.yaml); kernel.py kernel_take, _extend_holds (withdrawal, hold); claims.py KernelProtected (omitted cells).
+\begin{frame}[t]{Failure handling: space closed around a fault (RQ3)}
+\label{radius}
+\vspace{-2.5mm}\begin{figure}\centering
+\includegraphics{figs/m-fail-volume}\hfill\includegraphics{figs/twoclocks}
+\end{figure}
+\rt{\lead{Problem} Others may fly where the faulty one can be.
+\par\lead{Mechanism} Built: reachable radius \parencite{mitchell2005reachable}; constant velocity \parencite{fiorini1998velocity}.
+\par\lead{Expected} Withdrawals, hence delay \parencite{pradeep2026contingent}. Not closed: before detection, beyond \N{p.rmax}\,m, cells of holds, take-off, landing, contingent agents.}
+\end{frame}
+
+% src: zahed2026resilient sec. II-B2, II-B4: release after vacancy; reliable occupancy confirmation is assumed.
+% Vacancy of \N{p.clear} steps and release without radar cover after \N{p.unc} steps: rules of this study, no source.
+% Built: conformance.py clear_rule; kernel.py _given_up. \N{p.clear} exceeds one missed detection (radar detects \N{p.pdet}).
+\begin{frame}[t]{Failure handling: release of closed space after vacancy (RQ3)}
+\begin{figure}\centering\includegraphics{figs/m-fail-release}\end{figure}
+\rt{\lead{Problem} Early release is unsafe; none wastes space.
+\par\lead{Mechanism} Built: release after vacancy \parencite{zahed2026resilient}; own thresholds.
+\par\lead{Expected} One missed detection frees nothing. Open: cover is range only; agents behind buildings can be released (line of sight: not modelled).}
+\end{frame}

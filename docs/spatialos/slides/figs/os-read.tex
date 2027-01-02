@@ -1,0 +1,19 @@
+% Concept A, read with an error limit. Same layout as os-fault. All values are examples, none measured.
+\documentclass[border=0.4mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\steplanes{App}{State store}{Spatial OS}{Simulator,\\sensors}{4}{6}{7}
+\step{1}{App reads (place, time, quantity,\\max error)}{north wall, Tue 19--20\,h,\\people looking, 10\,\%}
+\draw[norm] (\LA,-6.95)--(\LB,-6.95);
+\step{2}{OS looks up the value and its error}{1,200 people $\pm$ 25\,\%}
+\look{2}
+\step{3}{Error within the limit: hit, answer}{25 is above 10:\\not this time}
+\draw[hit,dashed] (\LB,-20.85)--(\LA,-20.85);
+\step{4}{Error above the limit: world miss}{miss; the app waits}
+\draw[miss] (\LB,-27.80)--(\LC,-27.80);
+\step{5}{OS chooses: re-simulate from a check-\\point, or send a sensor (UAV, camera)}{re-simulate: 14\,\%;\\turn a camera: 8\,\%, chosen}
+\draw[norm] (\LC,-34.75)--(\LD,-34.75);
+\step{6}{Take the result, update value and error}{1,310 people $\pm$ 8\,\%}
+\draw[norm] (\LD,-41.70)--(\LC,-41.70);\draw[norm] (\LC,-41.70)--(\LB,-41.70);
+\step{7}{Answer, with its error}{1,310 $\pm$ 8\,\%: limit met}
+\draw[hit] (\LC,-48.65)--(\LA,-48.65);
+\end{tikzpicture}\end{document}

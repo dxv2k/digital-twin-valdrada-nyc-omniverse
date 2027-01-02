@@ -1,0 +1,36 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% Picture of the goal. Vendor fleet sizes are an example, not a run. orange = designed
+\definecolor{cC}{HTML}{6B4C9A}
+\newcommand{\uav}[3]{\begin{scope}[shift={(#1,#2)}]\draw[#3,line width=0.8pt] (-2,1)--(2,1) (-2,0)--(-2,1) (2,0)--(2,1);\draw[#3,line width=0.8pt] (-3.2,1.6)--(-0.8,1.6) (0.8,1.6)--(3.2,1.6) (-2,1)--(-2,1.6) (2,1)--(2,1.6);\fill[#3] (-1.1,-0.5) rectangle (1.1,1);\end{scope}}
+\newcommand{\dog}[3]{\begin{scope}[shift={(#1,#2)}]\fill[#3] (-2,1.6) rectangle (1.6,3.2) (1.4,2.8) rectangle (3,4.2);\draw[#3,line width=0.8pt] (-1.6,1.6)--(-2,0) (-0.6,1.6)--(-0.2,0) (0.6,1.6)--(0.2,0) (1.4,1.6)--(1.8,0);\end{scope}}
+\tikzset{v/.style={box,text width=33mm,minimum height=10mm,line width=1pt},a/.style={flow,line width=1pt}}
+% vendors
+\node[v,draw=cA] (va) at (18,44) {\textbf{vendor A}\\1,000 UAVs};
+\node[v,draw=cB] (vb) at (18,31) {\textbf{vendor B}\\10,000 UAVs};
+\node[v,draw=cC] (vc) at (18,18) {\textbf{vendor C}\\\textcolor{cAdapt}{2,000 robot dogs}};
+\node at (18,9.5) {\dots\ e.g.\ 20 vendors};
+% the OS
+\node[box,draw=cIntro,fill=cIntro!10,line width=1.4pt,text width=34mm,minimum height=40mm] (os) at (68,27.5)
+  {\textbf{\normalsize operating system}\\[3mm]\textbf{scheduler}\\whose request is next?\\[2.5mm]\textbf{resource manager}\\who holds which space, when?};
+\foreach \v in {va,vb,vc}{\draw[a] (\v.east) -- (\v.east -| os.west);}
+\node[lab,fill=white] at (43,37.5) {``I need\\space''};
+% the city
+\draw[line width=1pt] (99,8)--(146,8);
+\foreach \x/\w/\h in {101/8/16,113/6/24,124/9/12,137/7/19}{\fill[cSoft] (\x,8) rectangle +(\w,\h);}
+\foreach \x/\y/\c in {99/36/cA,105/36/cA,111/36/cA,117/36/cA, 117/42/cB,123/42/cB,129/42/cB,135/42/cB, 129/30/cB,135/30/cB}
+  {\fill[\c!22] (\x,\y) rectangle +(6,5); \draw[\c] (\x,\y) rectangle +(6,5);}
+\foreach \x in {107,113,119}{\fill[cC!22] (\x-0.5,8) rectangle +(6,5); \draw[cC] (\x-0.5,8) rectangle +(6,5);}
+\uav{102}{37.5}{cA} \uav{132}{43.5}{cB} \uav{138}{31.5}{cB} \dog{109.5}{8}{cC}
+% tower
+\draw[line width=0.8pt] (131,27)--(131,8);
+\fill (131,27) circle (0.9);
+\foreach \r in {2.5,4.5}{\draw[cInk] (131,27)+(50:\r) arc (50:130:\r);}
+\node[anchor=north] at (122.5,7) {one city, cut into space cells};
+\draw[a,cIntro] (os.east |- 0,38) -- node[lab,above] {reservations} (97,38);
+\draw[a] (97,20) -- node[lab,above] {reports,} node[lab,below] {radar} (os.east |- 0,20);
+% analogy
+\fill[cReuse!10,rounded corners=2pt] (0,-6) rectangle (146,2);
+\node at (18,-2) {\textit{like} applications};
+\node at (68,-2) {\textit{like} a computer OS};
+\node at (122.5,-2) {\textit{like} CPU time and memory};
+\end{tikzpicture}\end{document}

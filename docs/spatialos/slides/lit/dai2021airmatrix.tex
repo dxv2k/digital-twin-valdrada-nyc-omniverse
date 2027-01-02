@@ -1,0 +1,13 @@
+% lit dai2021airmatrix: first-come, first-served 4D planning in airspace cells. Facts: see comments % src: on each line.
+\begin{frame}[t]{Four-dimensional path planning in airspace cells (Dai et al. 2021)}
+\litpath{Reserve space \,/\, airspace cells \,$\cdot$\, journal, Aerosp.\ Sci.\ Technol. \,$\cdot$\, 102 citations (S2)}
+\begin{columns}[T]
+\begin{column}{0.585\textwidth}\centering\includegraphics[width=\linewidth,height=52mm,keepaspectratio]{figs/lit-dai2021airmatrix}\end{column}
+\begin{column}{0.385\textwidth}
+\rt{\lead{Problem} Conflict-free urban flight plans.\par % src: abstract
+\lead{Method} A* over cells, time; hover or detour.\par % src: sec. 3.2, alg. 3
+\lead{Evaluation} Singapore map, 300 flights, versus plain A*: 407 cell conflicts avoided; computing 2,247\,s versus 634\,s.\par % src: sec. 4.2, 4.3 (2246.63 s, 634.05 s; 407 block-time overlaps), fig. 8, fig. 15
+\lead{Gap} Failed UAV; changes in flight.} % src: sec. 2-3 (pre-flight planning only), sec. 5 (uncertainties left as future work)
+\end{column}
+\end{columns}
+\end{frame}

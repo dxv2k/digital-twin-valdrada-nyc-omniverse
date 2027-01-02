@@ -89,11 +89,11 @@ def perspective(fov_deg: float, aspect: float, near: float, far: float) -> np.nd
     return m
 
 
-def look_at(eye, target) -> np.ndarray:
+def look_at(eye, target, up=(0.0, 0.0, 1.0)) -> np.ndarray:
     eye, target = np.asarray(eye, float), np.asarray(target, float)
     f = target - eye
     f /= np.linalg.norm(f)
-    s = np.cross(f, (0.0, 0.0, 1.0))
+    s = np.cross(f, up)
     s /= np.linalg.norm(s)
     m = np.eye(4)
     m[0, :3], m[1, :3], m[2, :3] = s, np.cross(s, f), -f
@@ -106,11 +106,37 @@ class Camera:
 
     def __init__(self, target, azimuth, elevation, distance, aspect, fov=26.0, shift=(0.0, 0.0)) -> None:
         a, e = math.radians(azimuth), math.radians(elevation)
-        self.eye = np.asarray(target, float) + distance * np.array(
+        eye = np.asarray(target, float) + distance * np.array(
             [math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)])
-        proj = perspective(fov, aspect, 50.0, 8000.0)
-        proj[0, 2], proj[1, 2] = -shift[0], -shift[1]
-        self.vp = proj @ look_at(self.eye, target)
+        # the screen-up vector of an orbit: defined straight above too, where "z is up" is not
+        up = (-math.sin(e) * math.cos(a), -math.sin(e) * math.sin(a), math.cos(e))
+        self._set(eye, target, up, aspect, fov, shift)
+
+    def _set(self, eye, target, up, aspect, fov, shift) -> None:
+        self.eye, self.target = np.asarray(eye, float), np.asarray(target, float)
+        self.up, self.fov, self.shift = np.asarray(up, float), fov, shift
+        self.vp = self.matrix(aspect, 50.0, 8000.0)
+
+    @classmethod
+    def from_eye_target(cls, eye, target, fov=40.0, up=(0.0, 0.0, 1.0), aspect=16 / 9) -> "Camera":
+        """`fov` is vertical, in degrees. Looking along `up`, north (+y) is up in the picture."""
+        cam = cls.__new__(cls)
+        view = np.asarray(target, float) - np.asarray(eye, float)
+        if np.linalg.norm(np.cross(view, up)) < 1e-6 * np.linalg.norm(view) * np.linalg.norm(up):
+            up = (0.0, 1.0, 0.0)
+        cam._set(eye, target, up, aspect, fov, (0.0, 0.0))
+        return cam
+
+    @classmethod
+    def down(cls, target, distance, aspect=16 / 9, fov=40.0) -> "Camera":
+        """Straight down from `distance` above `target`, north up."""
+        target = np.asarray(target, float)
+        return cls.from_eye_target(target + (0.0, 0.0, distance), target, fov, (0.0, 1.0, 0.0), aspect)
+
+    def matrix(self, aspect: float, near: float, far: float) -> np.ndarray:
+        proj = perspective(self.fov, aspect, near, far)
+        proj[0, 2], proj[1, 2] = -self.shift[0], -self.shift[1]
+        return proj @ look_at(self.eye, self.target, self.up)
 
     def project(self, p, width: int, height: int) -> tuple[float, float]:
         x, y, _, w = self.vp @ np.array([p[0], p[1], p[2], 1.0])
@@ -229,10 +255,10 @@ def gpu_context(name: str) -> moderngl.Context:
 
 
 class Renderer:
-    def __init__(self, ctx: moderngl.Context, static: np.ndarray, voxel, width: int, height: int) -> None:
-        self.ctx = ctx
+    def __init__(self, ctx: moderngl.Context, static: np.ndarray, voxel, width: int, height: int, ss: int = SS) -> None:
+        self.ctx, self.ss = ctx, ss
         self.width, self.height = width, height
-        w, h = width * SS, height * SS
+        w, h = width * ss, height * ss
         self.fbo = ctx.framebuffer([ctx.renderbuffer((w, h), 4, samples=4)], ctx.depth_renderbuffer((w, h), samples=4))
         self.resolved = ctx.texture((w, h), 4)
         self.resolved_fbo = ctx.framebuffer([self.resolved])
@@ -288,7 +314,7 @@ class Renderer:
         vp = cam.vp.T.astype("f4").tobytes()
         for prog in (self.city_prog, self.face_prog, self.line_prog, self.drone_prog, self.mark_prog):
             prog["vp"].write(vp)
-        self.line_prog["px"].value = self.width * SS / 2, self.height * SS / 2
+        self.line_prog["px"].value = self.width * self.ss / 2, self.height * self.ss / 2
         self.shadow.use(0)
         self.city.render()
 
@@ -322,7 +348,7 @@ class Renderer:
         data = np.empty((len(segments), 2, 8), dtype=np.float32)
         data[:, :, :3] = segments
         data[:, :, 3:7] = colors if colors.ndim == 3 else colors[:, None]
-        data[:, :, 7] = width * SS / 2
+        data[:, :, 7] = width * self.ss / 2
         self.fbo.depth_mask = False
         self._draw(self.line_prog, data.reshape(-1, 8), "3f 4f 1f", ("p", "col", "width"), moderngl.LINES)
         self.fbo.depth_mask = True
@@ -343,7 +369,7 @@ class Renderer:
         if not len(pos):
             return
         n = len(pos)
-        data = np.column_stack([pos, colors, np.broadcast_to(np.asarray(radius_px, float) * SS, n), np.full(n, kind)])
+        data = np.column_stack([pos, colors, np.broadcast_to(np.asarray(radius_px, float) * self.ss, n), np.full(n, kind)])
         self.fbo.depth_mask = False
         if on_top:
             self.ctx.disable(moderngl.DEPTH_TEST)
@@ -360,3 +386,259 @@ class Renderer:
         self.resolved.use(0)
         self.down_vao.render(moderngl.TRIANGLES, vertices=3)
         return np.frombuffer(self.out.read(components=3, alignment=1), np.uint8).reshape(self.height, self.width, 3)[::-1]
+
+
+# ---- the daylight film: overlay on Isaac Sim's picture of the city
+
+_BACK_VS = """#version 430
+out vec2 u; void main(){ u = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0; gl_Position = vec4(u * 2.0 - 1.0, 0, 1); }"""
+# the picture is pushed away by a little more than its depth error, so that rings on pads and roofs do not flicker
+_BACK_FS = """#version 430
+out vec4 c; uniform sampler2D rgb; uniform sampler2D dist; uniform float near; uniform float far;
+void main(){
+  ivec2 q = ivec2(gl_FragCoord.xy); q.y = textureSize(rgb, 0).y - 1 - q.y;
+  c = vec4(texelFetch(rgb, q, 0).rgb, 1);
+  float d = texelFetch(dist, q, 0).r; d = clamp(d + 0.5 + 0.0007 * d, near, far);
+  gl_FragDepth = far * (d - near) / (d * (far - near));
+}"""
+_DOT_VS = """#version 430
+in vec3 p; in vec4 col; in float radius; uniform mat4 vp; uniform vec3 eye; uniform float per_px;
+out vec4 k; out float rad;
+void main(){
+  k = col; rad = radius;
+  // towards the eye by the disc's size in metres: the ground under it does not cut it in half
+  vec3 q = p + normalize(eye - p) * min(1.5 * radius * per_px * distance(eye, p), 0.5 * distance(eye, p));
+  gl_Position = vp * vec4(q, 1); gl_PointSize = 2.0 * radius + 2.0;
+}"""
+_DOT_FS = """#version 430
+in vec4 k; in float rad; out vec4 c; uniform vec3 edge; uniform float edge_px;
+void main(){
+  float r = length(gl_PointCoord * 2.0 - 1.0) * (rad + 1.0);
+  float a = clamp(rad - r + 0.5, 0.0, 1.0);
+  if (a <= 0.0) discard;
+  c = vec4(mix(k.rgb, edge, clamp(r - (rad - edge_px) + 0.5, 0.0, 1.0)), k.a * a);
+}"""
+_WALL_VS = """#version 430
+in vec3 p; in vec4 col; in vec2 uv; uniform mat4 vp; out vec4 k; out vec2 w;
+void main(){ k = col; w = uv; gl_Position = vp * vec4(p, 1); }"""
+# hatched walls, denser at the ground; uv is (stripe number, height 0..1)
+_WALL_FS = """#version 430
+in vec4 k; in vec2 w; out vec4 c;
+void main(){
+  float t = fract(w.x), aa = fwidth(w.x);
+  float stripe = smoothstep(0.0, aa, t) * smoothstep(0.42 + aa, 0.42, t);
+  c = vec4(k.rgb, k.a * (0.45 + 1.1 * stripe) * (1.0 - 0.65 * w.y));
+}"""
+
+
+def _per_item(value, n: int, width: int) -> np.ndarray:
+    """One value or one per item -> (n, width)."""
+    a = np.asarray(value, dtype=np.float32)
+    if a.ndim < 2 and width == 1:
+        a = a.reshape(-1, 1)
+    return np.broadcast_to(a, (n, width))
+
+
+def _rgba(color, alpha, n: int) -> np.ndarray:
+    return np.concatenate([_per_item(color, n, 3), _per_item(alpha, n, 1)], axis=1)
+
+
+class CityView(Renderer):
+    """Overlay on a daylight picture of the city, hidden where the picture's depth is nearer.
+
+    Positions are grid metres, colours rgb floats 0..1, widths and radii in pixels are output pixels.
+    `begin`, the drawing calls, `end`. Draw claims (`area`, `claim`, `footprints`) before `dots` and `rings`: they leave
+    no depth, so the marks stay on top of their own claims.
+    """
+
+    def __init__(self, ctx: moderngl.Context, width: int, height: int) -> None:
+        super().__init__(ctx, np.zeros((1, 1, 1), bool), (1.0, 1.0, 1.0), width, height, ss=1)
+        program = lambda vs, fs: ctx.program(vertex_shader=vs, fragment_shader=fs)
+        self.back_prog = program(_BACK_VS, _BACK_FS)
+        self.back_prog["rgb"].value, self.back_prog["dist"].value = 1, 2
+        self.back_vao = ctx.vertex_array(self.back_prog, [])
+        self.rgb_tex = ctx.texture((width, height), 3, alignment=1)
+        self.dist_tex = ctx.texture((width, height), 1, alignment=1, dtype="f4")
+        for tex in (self.rgb_tex, self.dist_tex):
+            tex.filter = moderngl.NEAREST, moderngl.NEAREST
+        self.dot_prog = program(_DOT_VS, _DOT_FS)
+        self.wall_prog = program(_WALL_VS, _WALL_FS)
+
+    def begin(self, cam: Camera, rgb: np.ndarray, depth: np.ndarray) -> None:
+        """`rgb` uint8 (H, W, 3); `depth` float32 (H, W), metres along the view axis, 1e6 for the sky."""
+        ctx = self.ctx
+        self.cam = cam
+        # near and far follow the camera, from 100 m off a drone to 14 km above the city
+        distance = float(np.linalg.norm(cam.target - cam.eye))
+        self.near, far = max(0.02 * distance, 0.5), 20.0 * distance + 40_000.0
+        self.mvp = cam.matrix(self.width / self.height, self.near, far)
+        self.depth = depth
+        self.fbo.use()
+        self.fbo.clear(0, 0, 0, 1, depth=1.0)
+        self.rgb_tex.write(np.ascontiguousarray(rgb))
+        self.dist_tex.write(np.ascontiguousarray(depth, dtype=np.float32))
+        self.rgb_tex.use(1)
+        self.dist_tex.use(2)
+        self.back_prog["near"].value, self.back_prog["far"].value = self.near, far
+        ctx.disable(moderngl.BLEND)
+        ctx.enable(moderngl.DEPTH_TEST | moderngl.PROGRAM_POINT_SIZE)
+        ctx.depth_func = "<="
+        self.back_vao.render(moderngl.TRIANGLES, vertices=3)
+        ctx.enable(moderngl.BLEND)
+        ctx.blend_func = moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA
+        vp = self.mvp.T.astype("f4").tobytes()
+        for prog in (self.face_prog, self.line_prog, self.mark_prog, self.dot_prog, self.wall_prog):
+            prog["vp"].write(vp)
+        self.line_prog["px"].value = self.width / 2, self.height / 2
+        # metres that one output pixel covers per metre of distance
+        self.per_px = 2.0 * math.tan(math.radians(cam.fov) / 2.0) / self.height
+        self.dot_prog["eye"].value = tuple(cam.eye)
+        self.dot_prog["per_px"].value = self.per_px
+
+    def project(self, points) -> tuple[np.ndarray, np.ndarray]:
+        """Points (N, 3) -> output pixels (N, 2) and whether each is in the picture and not behind a building."""
+        p = np.asarray(points, float).reshape(-1, 3)
+        clip = p @ self.mvp[:, :3].T + self.mvp[:, 3]
+        w = clip[:, 3]
+        front = w > self.near
+        ndc = clip[:, :2] / np.where(front, w, 1.0)[:, None]
+        xy = np.column_stack([(ndc[:, 0] + 1) / 2 * self.width, (1 - ndc[:, 1]) / 2 * self.height])
+        seen = front & (np.abs(ndc) <= 1).all(axis=1)
+        ix = np.clip(xy[:, 0].astype(int), 0, self.width - 1)
+        iy = np.clip(xy[:, 1].astype(int), 0, self.height - 1)
+        d = self.depth[iy, ix]
+        return xy, seen & (w <= d + 1.0 + 0.002 * d)
+
+    # ---- drones
+    def dots(self, pos, colors, radius_px=5.0, outline="dark", alpha=1.0, on_top: bool = False) -> None:
+        """Flat discs with an outline: "dark", "white", an rgb triple or None. `radius_px`, `colors`, `alpha`: one or
+        one per dot."""
+        pos = np.asarray(pos, np.float32).reshape(-1, 3)
+        n = len(pos)
+        if not n:
+            return
+        radius = _per_item(radius_px, n, 1)
+        data = np.concatenate([pos, _rgba(colors, alpha, n), radius], axis=1)
+        edge = {"dark": (0.06, 0.08, 0.12), "white": (1.0, 1.0, 1.0), None: (0.0, 0.0, 0.0)}.get(outline, outline) \
+            if outline is None or isinstance(outline, str) else outline
+        self.dot_prog["edge"].value = tuple(edge)
+        self.dot_prog["edge_px"].value = 0.0 if outline is None else float(np.clip(0.3 * radius.mean(), 2.0, 5.0))
+        self.fbo.depth_mask = False
+        if on_top:
+            self.ctx.disable(moderngl.DEPTH_TEST)
+        self._draw(self.dot_prog, data, "3f 4f 1f", ("p", "col", "radius"), moderngl.POINTS)
+        self.ctx.enable(moderngl.DEPTH_TEST)
+        self.fbo.depth_mask = True
+
+    def rings(self, pos, colors, radius_px=11.0, alpha=1.0) -> None:
+        """A marker round a drone that is too small to see: an open circle, white under its colour."""
+        pos = np.asarray(pos, np.float32).reshape(-1, 3)
+        if len(pos):
+            self.marks(pos, _rgba((1.0, 1.0, 1.0), 0.85 * alpha, len(pos)), radius_px + 1.5, RING)
+            self.marks(pos, _rgba(colors, alpha, len(pos)), radius_px, RING)
+
+    # ---- claims and places
+    def claim(self, cells, voxel, color, now=None, alpha=1.0, edge_px=2.6, through=0.22) -> None:
+        """The voxels (N, 3) of one claim: see-through outer faces, a line round every cell and a stronger outline, as
+        in the first film. `now` (N,): the cells that are the drone's at this moment, denser. Where a building hides
+        them, the outline stays visible at `through` of its strength."""
+        cells = np.asarray(cells, int).reshape(-1, 3)
+        if not len(cells) or alpha <= 0.0:
+            return
+        lo = cells.min(axis=0)
+        grid = np.zeros(cells.max(axis=0) - lo + 1, bool)
+        grid[tuple((cells - lo).T)] = True
+        dense = np.zeros_like(grid)
+        if now is not None:
+            dense[tuple((cells[np.asarray(now, bool)] - lo).T)] = True
+        vox, at = Voxels(grid, voxel), (lo * np.asarray(voxel, float)).astype(np.float32)
+        quads, edges = vox.quads + at, vox.edges + at
+        face = _rgba(color, 0.20 * alpha, len(quads))
+        face[dense[tuple(vox.cell.T)], 3] = 0.30 * alpha
+        face[:, :3] *= (0.80 + 0.20 * np.abs(vox.normals[:, 2]) - 0.10 * np.abs(vox.normals[:, 0]))[:, None]
+        size = np.asarray(voxel, float)                    # a near box fills the picture: thinner, so that it does not tint it
+        gap = np.maximum(np.maximum(cells * size - self.cam.eye, self.cam.eye - (cells + 1) * size), 0.0)
+        face[:, 3] *= np.clip(np.linalg.norm(gap, axis=1).min() / 80.0, 0.5, 1.0)
+        self.faces(quads, vox.normals, face)
+        ink = 0.72 * np.asarray(color, np.float32)
+        inner = quads[:, (0, 1, 0, 3)].reshape(-1, 2, 3)
+        self.lines(inner, _rgba(ink, 0.45 * alpha, len(inner)), 0.65 * edge_px)
+        if through:
+            self.ctx.disable(moderngl.DEPTH_TEST)
+            self.lines(edges, _rgba(ink, through * alpha, len(edges)), edge_px)
+            self.ctx.enable(moderngl.DEPTH_TEST)
+        self.lines(edges, _rgba((1.0, 1.0, 1.0), 0.55 * alpha, len(edges)), edge_px + 2.5)      # readable on any roof
+        self.ctx.depth_func = "<="
+        self.lines(edges, _rgba(ink, 0.95 * alpha, len(edges)), edge_px)
+        self.ctx.depth_func = "<"
+
+    def footprints(self, cells, voxel, colors, alpha=0.55) -> None:
+        """Claims seen from far above: the top face of every voxel column. `cells` (N, 3), one colour per cell."""
+        cells = np.asarray(cells, np.float32).reshape(-1, 3)
+        if not len(cells):
+            return
+        size = np.asarray(voxel, np.float32)
+        quads = (cells[:, None] + np.array(((0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)), np.float32)) * size
+        self.faces(quads, np.tile(np.array((0, 0, 1), np.float32), (len(cells), 1)), _rgba(colors, alpha, len(cells)))
+
+    def slab(self, box, color, alpha=0.1, edge_px=1.2) -> None:
+        """One large see-through box (x0, y0, z0, x1, y1, z1 in metres)."""
+        lo, hi = np.asarray(box[:3], np.float32), np.asarray(box[3:], np.float32)
+        quads = lo + (hi - lo) * np.array([side[1] for side in _SIDES], np.float32)
+        self.faces(quads, np.array([side[0] for side in _SIDES], np.float32), _rgba(color, alpha, 6))
+        self.lines(quads[:, (0, 1, 1, 2, 2, 3, 3, 0)].reshape(-1, 2, 3), _rgba(color, min(2.0 * alpha, 1.0), 24), edge_px)
+
+    def ring(self, centers, radius_m, color, width_px=3.0, alpha=1.0, fill_alpha=0.0, segments=48) -> None:
+        """Flat rings around `centers` (N, 3), optionally filled."""
+        c = np.asarray(centers, np.float32).reshape(-1, 3)
+        n = len(c)
+        if not n:
+            return
+        a = np.linspace(0, 2 * math.pi, segments + 1)
+        rim = np.column_stack([np.cos(a), np.sin(a), np.zeros(segments + 1)]).astype(np.float32)
+        p = c[:, None] + _per_item(radius_m, n, 1)[:, None] * rim[None]
+        if fill_alpha:
+            tri = np.empty((n, segments, 3, 7), np.float32)
+            tri[..., 0, :3], tri[..., 1, :3], tri[..., 2, :3] = c[:, None], p[:, :-1], p[:, 1:]
+            tri[..., 3:] = _rgba(color, fill_alpha, n)[:, None, None]
+            self.fbo.depth_mask = False
+            self._draw(self.face_prog, tri.reshape(-1, 7), "3f 4f", ("p", "col"), moderngl.TRIANGLES)
+            self.fbo.depth_mask = True
+        seg = np.stack([p[:, :-1], p[:, 1:]], axis=2).reshape(-1, 2, 3)
+        self.lines(seg, np.repeat(_rgba(color, alpha, n), segments, axis=0), width_px)
+
+    def area(self, box, color, alpha=0.34, width_px=5.0, through=0.45) -> None:
+        """A wind cell (x0, y0, z0, x1, y1, z1 in metres): hatched translucent walls, a faint lid and its edges. Where
+        buildings hide walls and edges, they stay visible at `through` of their strength."""
+        x0, y0, z0, x1, y1, z1 = (float(v) for v in box)
+        ground = np.array([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], np.float32)
+        low = np.column_stack([ground, np.full(4, z0, np.float32)])
+        high = np.column_stack([ground, np.full(4, z1, np.float32)])
+        period = ((x1 - x0) + (y1 - y0)) / 36.0
+        rgba = _rgba(color, alpha, 1)[0]
+        walls, run = [], 0.0
+        for i in range(4):
+            j = (i + 1) % 4
+            length = float(np.linalg.norm(ground[j] - ground[i]))
+            u0, u1 = run / period, (run + length) / period
+            run += length
+            lean = (z1 - z0) / period                       # stripes at 45 degrees
+            corners = [(low[i], u0, 0), (low[j], u1, 0), (high[j], u1 + lean, 1), (high[i], u0 + lean, 1)]
+            walls += [(*corners[k][0], *rgba, *corners[k][1:]) for k in (0, 1, 2, 0, 2, 3)]
+        data = np.array(walls, np.float32)
+        ring = np.stack([low, np.roll(low, -1, axis=0)], axis=1)
+        top = np.stack([high, np.roll(high, -1, axis=0)], axis=1)
+        edges = np.concatenate([ring, top, np.stack([low, high], axis=1)])
+        self.fbo.depth_mask = False
+        if through:
+            faint = data.copy()
+            faint[:, 6] *= through
+            self.ctx.disable(moderngl.DEPTH_TEST)
+            self._draw(self.wall_prog, faint, "3f 4f 2f", ("p", "col", "uv"), moderngl.TRIANGLES)
+            self.lines(edges, _rgba(color, through, len(edges)), width_px)
+            self.ctx.enable(moderngl.DEPTH_TEST)
+        self.fbo.depth_mask = False
+        self._draw(self.wall_prog, data, "3f 4f 2f", ("p", "col", "uv"), moderngl.TRIANGLES)
+        self.fbo.depth_mask = True
+        self.faces(high[None], np.array([(0.0, 0.0, 1.0)]), _rgba(color, 0.35 * alpha, 1))
+        self.lines(edges, _rgba(color, 1.0, len(edges)), width_px)

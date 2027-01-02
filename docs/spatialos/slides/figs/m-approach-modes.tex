@@ -1,0 +1,22 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=0.87mm]
+% src: eventlog.py, run.py (events.jsonl), report.py; kernel.py _lost, _sys_signal (only its own agents), _sys_release (own only),
+% raise_signal; actors/operator.py (fixed rule: connects, collects). dashed = designed
+\tikzset{s/.style={box,text width=30mm,minimum height=11mm},a/.style={flow,line width=0.9pt},
+  h/.style={font=\footnotesize\bfseries,anchor=west,inner sep=0pt}}
+\fill[cB!8,rounded corners=2pt] (0,39) rectangle (146,60);
+\fill[cBad!6,rounded corners=2pt] (0,0) rectangle (146,36);
+\node[h,text=cB] at (2,57) {autonomous: all is well, the operator does not step in};
+\node[s] (run) at (19,47) {OS decides every step};
+\node[s] (log) at (72,47) {journal: event log of every decision};
+\node[s,dashed] (rep) at (126,47) {operator reads its own report};
+\draw[a] (run) -- (log);
+\draw[a,dashed] (log) -- (rep);
+\node[h,text=cBad] at (2,32.5) {exception: lost link, off plan, space withdrawn};
+\node[s,minimum height=21mm] (os) at (19,16) {\textbf{1. OS acts first}\\freezes reservations, reserves room around, signals agents};
+\node[s,dashed,minimum height=21mm] (no) at (66,16) {\textbf{2. OS informs the operator}};
+\node[s,text width=44mm] (fix) at (121,25) {\textbf{3a. manual fix}, own agents only: hold, land, end; \textcolor{cAdapt}{release}};
+\node[s,dashed,text width=44mm] (man) at (121,8) {\textbf{3b. call a person} to take a look};
+\draw[a,dashed] (os) -- (no);
+\draw[a,dashed] (no.east) -- ++(5,0) |- (fix.west);
+\draw[a,dashed] (no.east) -- ++(5,0) |- (man.west);
+\end{tikzpicture}\end{document}

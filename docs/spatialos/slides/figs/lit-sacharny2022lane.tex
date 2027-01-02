@@ -1,0 +1,24 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=0.95mm]
+% Sacharny, Henderson, Marston (author preprint, pub318.pdf): LBSD scheduling and CPAD in flight.
+\node[box,font=\scriptsize,minimum width=27mm] (net) at (13.5,45) {one-way lanes built\\from a ground graph}; % src: sec. III
+\node[box,font=\scriptsize,minimum width=27mm] (req) at (13.5,31) {request: lanes, speed,\\launch time window}; % src: sec. IV
+\node[box,fill=cSoft!50,font=\scriptsize,minimum width=27mm] (s) at (13.5,16) {per lane: remove times\\that break headway\\with scheduled flights}; % src: sec. IV, alg. LBSD
+\draw[flow] (net) -- (req); \draw[flow] (req) -- (s);
+% space-time diagram of one lane
+\node[lab] at (58,47.5) {one lane: distance over time}; % src: fig. 4
+\draw[axis] (35,23) -- (84,23); \draw[axis] (35,23) -- (35,45);
+\node[lab] at (81,20.5) {time};
+\fill[cBad!20] (47,23) -- (55,23) -- (72,43) -- (64,43) -- cycle;
+\draw[cB,line width=1.2pt] (51,23) -- (68,43);
+\draw[cA,line width=1.2pt,dashed] (38,23) -- (55,43);
+\draw[cA,line width=1.2pt,dashed] (61,23) -- (78,43);
+\node[lab,text=cA] at (43,39) {safe\\entry}; % src: fig. 4, sec. IV
+\node[lab,text=cBad] at (77.8,29) {headway\\around a\\scheduled\\flight}; % src: fig. 4
+\draw[flow] (s.east) -- (31,16) |- (34,33);
+\node[box,draw=cA,font=\scriptsize,minimum width=23mm] (out) at (45,13) {launch time\\in the window}; % src: sec. IV
+\node[box,draw=cBad,font=\scriptsize,minimum width=23mm] (fail) at (72,13) {none left:\\flight fails}; % src: sec. VI
+\draw[flow] (s.east |- out) -- (out.west);
+\node[lab] at (58.5,13) {or};
+\node[box,draw=cWarn,font=\scriptsize,minimum width=84mm] (cp) at (42,2)
+ {in flight, on each UAS: predicted conflict $\rightarrow$ reduce speed;\\below minimum speed: flight fails}; % src: sec. VII, alg. Deconflict Pair, CPAD
+\end{tikzpicture}\end{document}

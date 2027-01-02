@@ -1,0 +1,30 @@
+\begin{frame}[t]{Primitives: reservation of cells over time (RQ1)}
+\begin{columns}[T,onlytextwidth]
+\column{70mm}\centering\includegraphics[height=47mm,width=70mm,keepaspectratio]{figs/m-prim-lookup}
+\column{74mm}\centering\includegraphics[height=47mm,width=74mm,keepaspectratio]{figs/spacetime}
+\end{columns}
+% src: Dresner and Stone 2008 (tiles reserved in time); Dai et al. 2021 sec. 2.1 (table cell x time); Silver 2005 (reservation table)
+% src: margin = half the separation 10 m + 3 m position error (poc-spec-v0.1.md sec. 8.1; GPS SPS PS 2020, executive summary: well-designed receivers observed at 3 m horizontal, 95 %)
+\rt{\textbf{Reservation:} cells and time intervals held by one agent. Conflict check: one table lookup per cell, for any route shape. Margins: \N{p.rbuf}\,m (half the \N{p.dh}\,m separation plus 3\,m observed position error); \N{p.tbuf} time steps, set here.}
+\par\vspace{0.8mm}{\tiny\color{cReuse}\parencite{dresner2008multiagent,silver2005cooperative,dai2021airmatrix,usdod2020gpssps}\par}
+\end{frame}
+
+\begin{frame}[t]{Primitives: the cell of \N{p.voxel}\,m and its limits (RQ1)}
+\begin{center}\includegraphics[width=\textwidth,height=45mm,keepaspectratio]{figs/m-prim-cellsize}\end{center}
+% src: GPS SPS PS 5th ed.: executive summary (observed 3 m horizontal, 5 m vertical, 95 %), Table 3.8-3 (standard, global average: 8 m, 13 m)
+% src: Dai et al. 2021 arXiv:2107.12829 sec. 4.1, Table 1 (20 x 20 m cells, 40 m height for vertical error; 99.5th percentile 10.13 m, 24.43 m)
+% src: Kuo et al. 2024 (3 m); Liu et al. 2024 sec. 3.3 (30 m); 14 CFR 89.320 (100 ft = 30.5 m, 150 ft = 45.7 m, 95 %)
+% src: Dresner 2009 sec. 7.3 (tile granularity changes delay); four 10 m levels fit in one 40 m cell
+\rt{Height: Dai used 40\,m; 10\,m gives four times the levels. One size, UAVs only; effect unmeasured. Designed: size per agent class; a humanoid on a pavement needs smaller cells.}
+\par\vspace{0.8mm}{\tiny\color{cReuse}\parencite{dai2021airmatrix,usdod2020gpssps,cfr2024part89,kuo2024safety,liu2024capacity,dresner2009thesis}\par}
+\end{frame}
+
+\begin{frame}[t]{Primitives: a time step of \N{p.tick}\,s and its clock (RQ1)}
+\begin{center}\includegraphics[width=\textwidth,height=46mm,keepaspectratio]{figs/m-prim-clock}\end{center}
+% src: Fiedler 2004 (fixed time step); Linux time(7) (HZ 100 to 1000); Love 2010 ch. 11 (a hardware timer drives the timer interrupt)
+% src: Fujimoto 2000 (time-stepped and discrete-event execution); 14 CFR 89.320 (Remote ID: at least one message per second)
+% built: kernel.py _decide(): earlier grants are in the space table when the next request is decided
+% built: kernel/kernel.py tick() (now += 1), _decide() (claim_budget_s 0.5, rest stays queued); run.py step_tick() (no waiting for the wall clock)
+\rt{Movement per simulated second ignores computer speed; the \N{p.budget}\,s limit does not: slower computers decide fewer requests. Each decision sees earlier grants. Remote ID: at least one position per second.}
+\par\vspace{0.8mm}{\tiny\color{cReuse}\parencite{fiedler2004timestep,fujimoto2000parallel,love2010linux,linux2024time7,cfr2024part89}\par}
+\end{frame}

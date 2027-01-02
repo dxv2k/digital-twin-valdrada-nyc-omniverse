@@ -1,0 +1,17 @@
+% Failure monitor. spatialos/kernel/conformance.py, kernel.py (steps 3 to 6 of tick), modules/predict_cv.py; values: configs/defaults.yaml (link_timeout 5, conform_grace 5, contingency_r0_m 20, v_max 20, r_max 300, clear_ticks 10, uncovered_timeout 120, predict_cv radius 30 m, horizon 10).
+\documentclass[border=0.5mm]{standalone}\input{design-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=.9mm]
+\foreach \o/\t in {0/{Lost link},50/{Off plan},100/{Unknown object}}{\node[head] at (\o,53) {\t};\draw[cSoft,line width=0.8pt,rounded corners=1.5pt] (\o,19.5) rectangle ({\o+45},50);}
+\fill[cA!18] (1,33) rectangle (44,38);\draw[dashed,draw=cBad,fill=cBad!15,line width=0.9pt] (20,35.5) circle (10.4);\draw[draw=cBad,line width=0.5pt] (20,35.5) circle (5.5);\pic at (20,35.5) {uav};
+\draw[flow,draw=cBad] (23,37)--(28,42.2);\node[sm,text=cBad,anchor=west] at (29,45.5) {radius grows\\with time};
+\node[sm] at (22.5,21.7) {no call for more than 5\,s};
+\fill[cA!18] (51,32) rectangle (94,37);\draw[norm,-] (52,34.5)--(66,34.5);\draw[miss,-] (66,34.5)--(76,42);\draw[dashed,draw=cBad,fill=cBad!15,line width=0.9pt] (76,42) circle (5.5);\pic at (76,42) {uav};
+\node[sm,text=cA] at (62,29.6) {reserved cells};
+\node[sm] at (72.5,21.7) {more than 5\,s outside its cells};
+\draw[draw=cBad,dashed,fill=cBad!15,line width=0.9pt,rounded corners=5.5mm] (105.5,29) rectangle (141,40);\node[circle,fill=cBad,minimum size=3mm,inner sep=0pt] at (111,34.5) {};\draw[miss] (113,34.5)--(137,34.5);
+\node[sm,text=cBad] at (123,44) {30\,m around the path\\of the next 10\,s};
+\node[sm] at (122.5,21.7) {seen by radar, matches no agent};
+\foreach \i/\t in {0/{detect},1/{close the cells\\around it},2/{signal: agents\\nearby hold},3/{radar sees the cells\\empty for 10\,s},4/{open the cells,\\signal: resume}}\node[blt,sm,minimum width=25.5mm,minimum height=9mm] (s\i) at ({12.8+29.9*\i},9) {\t};
+\foreach \i/\j in {0/1,1/2,2/3,3/4}\draw[flow,line width=0.9pt] (s\i)--(s\j);
+\node[sm] at (72.5,1) {outside radar range the cells open after 120\,s, without proof that they are empty};
+\end{tikzpicture}\end{document}

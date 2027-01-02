@@ -1,0 +1,13 @@
+% lit ritchie1974unix: the time-sharing OS of Ritchie and Thompson (file system, processes, command interpreter). Facts: see comments % src: on each line.
+\begin{frame}[t]{Files and processes behind one set of OS calls (Ritchie and Thompson 1974)}
+\litpath{Manage a shared resource \,/\, computer OS \,$\cdot$\, journal, Commun.\ ACM \,$\cdot$\, 1575 citations (S2)}
+\begin{columns}[T]
+\begin{column}{0.585\textwidth}\centering\includegraphics[width=\linewidth,height=52mm,keepaspectratio]{figs/lit-ritchie1974unix}\end{column}
+\begin{column}{0.385\textwidth}
+\rt{\lead{Problem} Interactive multi-user computing at low cost. % src: abstract; Sec. 1
+\par\lead{Method} One file interface, also for devices; processes. % src: abstract; Sec. 3.3, 3.6, 5
+\par\lead{Evaluation} One site: 72 users, about 98\% up time (recollection); no baseline. % src: Sec. 9.1; Sec. 9.5 (authors' PDP-11/45); Sec. 4.1 (no comparison with other systems)
+\par\lead{Gap} Physical space; user-visible locks.} % src: Sec. 3.6 ("no user-visible locks"); Secs. 1-9 (computing resources only)
+\end{column}
+\end{columns}
+\end{frame}

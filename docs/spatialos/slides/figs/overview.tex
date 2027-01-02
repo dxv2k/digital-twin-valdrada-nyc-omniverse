@@ -1,0 +1,45 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% src: docs/spatialos/DESIGN.md, spatialos/kernel/*.py (built); dashed = designed, no code
+\tikzset{cl/.style={box,text width=21mm,minimum height=11mm},c/.style={box,text width=27mm,minimum height=8mm},
+  i/.style={box,text width=19mm,minimum height=9mm,fill=cA!10},lab/.append style={fill=white,inner sep=0.8pt},
+  both/.style={flow,{Stealth[length=2mm,width=1.6mm]}-{Stealth[length=2mm,width=1.6mm]}}}
+\draw[cIntro,fill=cIntro!5,line width=1pt,rounded corners=2pt] (45,-4) rectangle (146,50);
+\node[font=\footnotesize\bfseries] at (95.5,47.3) {operating system (one server, one state)};
+% clients
+\node[cl,dashed] (tow) at (12,36) {\textbf{observation client}\\tower, radar};
+\node[cl] (ag) at (12,22) {\textbf{agent client}\\on UAV or robot};
+\node[cl] (op) at (12,5) {\textbf{operator client}\\fleet software};
+\draw[flow] (op.north) -- node[lab,right,fill=none] {trips} (ag.south);
+% the one interface every client uses
+\node[box,fill=cA!10,draw=cA,minimum width=9mm,minimum height=41mm,inner sep=0pt] (ci) at (52.5,19.5) {\rotatebox{90}{\textbf{call interface}}};
+\draw[flow,dashed] (tow.east) -- node[lab,below] {as a client} (ci.west |- tow);
+\draw[flow] (23.8,25) -- node[lab,above] {requests, reports} (ci.west |- 0,25);
+\draw[flow,cIntro] (ci.west |- 0,19) -- node[lab,below] {notifications, views} (23.8,19);
+\draw[flow] (23.8,8) -- node[lab,above] {sessions, requests} (ci.west |- 0,8);
+\draw[flow,cIntro] (ci.west |- 0,2) -- node[lab,below] {notifications, views} (23.8,2);
+\node[lab,fill=none] at (12,-3) {dashed: designed};
+% core
+\node[i] (nt) at (71,26) {notifications};
+\node[i] (rv) at (71,3.5) {read-only\\views};
+\node[c] (sc) at (104,36.6) {scheduler\\[-0.5mm]{\scriptsize order, once per step}};
+\node[c] (ad) at (104,25.6) {admission\\[-0.5mm]{\scriptsize accept or reject}};
+\node[c,dashed] (sb) at (104,15) {score and budget\\[-0.5mm]{\scriptsize per operator}};
+\node[c] (fm) at (104,3.5) {failure monitor\\[-0.5mm]{\scriptsize reports against plans}};
+\node[box,draw=cIntro,fill=cIntro!18,line width=1pt,minimum height=41mm,text width=15.5mm] (st) at (135.5,19.5) {\textbf{state store}\\[1mm]{\scriptsize reservations\\agents\\observations}};
+% radar detections: a separate input, not a call
+\draw[flow] (tow.north) |- (135.5,43.6) -- (st.north);
+\node[lab] at (80,43.6) {observations: separate input};
+\draw[flow] (ci.east |- sc) -- node[lab,above] {requests} (sc.west);
+\draw[flow] (sc) -- (ad);
+\draw[flow,dashed] (sb) -- node[lab,right] {limit} (ad);
+\draw[both] (ad.east) -- (ad.east -| st.west);
+\draw[both,dashed] (sb.east) -- (sb.east -| st.west);
+\draw[both] (fm.east) -- (fm.east -| st.west);
+\draw[flow] (ci.east |- 0,10) -- node[lab,pos=0.27] {reports} (st.west |- 0,10);
+% notifications and views leave through the call interface
+\draw[flow,cIntro] ([yshift=2mm]ad.west) -- node[lab,above] {results} (nt.east |- 0,28);
+\draw[flow,cIntro] (fm.west) -- (87,3.5) |- node[lab,pos=0.73,above] {alerts} ([yshift=-2mm]nt.east);
+\draw[flow,cIntro] (nt.west) -- (ci.east |- nt);
+\draw[flow,cIntro] ([yshift=1mm]st.south west) -- (123,-2.3) -- node[lab,pos=0.35] {state, read only} (87,-2.3) -- (87,0.5) -- ([yshift=-3mm]rv.east);
+\draw[flow,cIntro] (rv.west) -- (ci.east |- rv);
+\end{tikzpicture}\end{document}

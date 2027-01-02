@@ -1,0 +1,157 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\input{figs/figstyle}
+\usepackage{booktabs,array,tabularx,longtable,xurl}
+\usepackage[backend=bibtex,style=authoryear,maxcitenames=2,maxbibnames=4,giveninits=true,doi=false,isbn=false,dashed=false]{biblatex}
+\addbibresource{refs.bib}
+\input{common}
+
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=7mm,text margin right=7mm}
+\setbeamercolor{normal text}{fg=cInk,bg=white}
+\setbeamercolor{structure}{fg=cInk}
+\setbeamercolor{frametitle}{fg=cInk,bg=white}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamertemplate{frametitle}{\vspace{1.8mm}\insertframetitle\par\vspace{0.6mm}{\color{cSoft}\hrule height 0.6pt}\vspace{1.5mm}}
+\setbeamertemplate{footline}{\hspace{7mm}{\tiny\color{cReuse}Design of an operating system for shared urban space\hfill\insertframenumber\hspace{7mm}}\vspace{2mm}}
+\setbeamertemplate{itemize item}{\textbullet}
+\setbeamertemplate{itemize subitem}{--}
+\setlength{\leftmargini}{3.6mm}
+\setbeamerfont{caption}{size=\scriptsize}
+\setbeamercolor{caption name}{fg=cReuse}
+\setbeamertemplate{caption}[numbered]
+\setlength{\abovecaptionskip}{1.5mm}
+\setlength{\belowcaptionskip}{0mm}
+\setbeamertemplate{bibliography item}{}
+\setbeamerfont{bibliography entry author}{size=\tiny}
+\setbeamerfont{bibliography entry title}{size=\tiny}
+\setbeamerfont{bibliography entry location}{size=\tiny}
+\setbeamerfont{bibliography entry note}{size=\tiny}
+\setbeamercolor{bibliography entry author}{fg=cInk}
+\renewcommand*{\bibfont}{\tiny}
+\setlength{\bibitemsep}{0.7mm}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\field}[1]{{\scriptsize\bfseries\color{cReuse}#1}\\[0.2mm]}
+\newcommand{\lead}[1]{{\bfseries\color{cReuse}#1.} }
+% literature slides (lit/*.tex): family path above the content; one-row component table of a reviewed work
+\newcommand{\litpath}[1]{\vspace{-1mm}{\scriptsize\color{cReuse}#1\par}\vspace{0.8mm}}
+% a designed (not built) item inside a table
+\newcommand{\dz}[1]{\textcolor{cAdapt}{#1$^{\dagger}$}}
+\hyphenpenalty=800\emergencystretch=3em
+
+% running text of a main slide; terms.py counts its words (limit 40)
+\newcommand{\rt}[1]{\par\vspace{2.2mm}{\small\raggedright #1\par}}
+% tables whose columns are the five components of the operating system
+\newcommand{\compfont}{\scriptsize\renewcommand{\arraystretch}{1.12}}
+\newenvironment{comptable}[1]{\par\begingroup\centering\compfont\setlength{\tabcolsep}{1.2mm}%
+\begin{tabular}{@{}L{33mm}L{20mm}L{21.5mm}L{23mm}L{18mm}L{17.5mm}@{}}\toprule
+\textbf{#1} & \textbf{Primitive (RQ1)} & \textbf{State (RQ2)} & \textbf{Failure handling (RQ3)} & \textbf{Scheduling (RQ4)} & \textbf{Admission (RQ5)}\\\midrule}{\bottomrule\end{tabular}\par\endgroup}
+
+% progress bar: the four parts, the current one highlighted
+\newcounter{deckpart}
+\newcommand{\partcell}[2]{\ifnum\value{deckpart}=#1\relax\colorbox{cA}{\makebox[34.4mm][l]{\color{white}\bfseries #1\enspace #2}}\else\colorbox{cSoft!55}{\makebox[34.4mm][l]{\color{cReuse}#1\enspace #2}}\fi}
+\setbeamertemplate{headline}{\begin{beamercolorbox}[wd=\paperwidth,ht=4.6mm,dp=0.8mm]{normal text}\ifnum\value{deckpart}>0\hspace*{7mm}{\fontsize{6}{7}\selectfont\setlength{\fboxsep}{0.8mm}%
+\partcell{1}{Problem statement}\hspace{0.8mm}\partcell{2}{Literature review}\hspace{0.8mm}\partcell{3}{Method}\hspace{0.8mm}\partcell{4}{Evaluation}}\fi\end{beamercolorbox}}
+
+\title{Design of an operating system for shared urban space}
+\begin{document}
+%%BODY
+\begin{frame}[plain]
+\vspace{18mm}
+{\LARGE\bfseries Design of an operating system for shared urban space\par}
+\vspace{3mm}{\large Space-time reservation for physical agents, evaluated with UAVs in simulation\par}
+\vspace{12mm}
+{\large \DJ inh Xu\^an V\~u\par}
+\vspace{2mm}
+{\normalsize 28 December 2026\par}
+\vspace{16mm}
+{\footnotesize\color{cReuse}Companion report: \file{spatialos-report.pdf}\par}
+\end{frame}
+
+%================================================================================================== part 1
+\setcounter{deckpart}{1}
+\begin{frame}[t]{Urban UAV traffic today}
+\begin{figure}\centering\includegraphics[width=116mm]{figs/utm}
+\caption{Per-flight strategic deconfliction, simplified from \textcite{astm2021f3548}. Service suppliers act for operators; the discovery service lists the operational intents of an area.}\end{figure}
+\rt{Paris in 2035: \N{lit.paris} airborne UAVs in a realistic scenario \parencite{doole2018density}. Suppliers check each flight before departure. This study designs one operating system (OS) for physical agents: UAVs, wheeled and humanoid robots. UAVs are the first case tested.}
+\end{frame}
+
+\begin{frame}[t]{Problem statement: intuitive version}
+\begin{figure}\centering\includegraphics[width=128mm]{figs/intuitive}\caption{Side view of a city. Each square is a part of the space at one time. Agents: UAVs, a wheeled robot, a humanoid robot.}\end{figure}
+\rt{\textbf{Given} agents that ask for space one after another, \textbf{decide} who may use which space and when, \textbf{so that} no two agents have the same space at the same time, also when one no longer answers.}
+\end{frame}
+
+\begin{frame}[t]{Problem statement: formal version}
+\small\renewcommand{\arraystretch}{1.25}
+\textbf{Given:} agents $\mathcal{N}$, cells $\mathcal{A}$, time steps $\mathcal{T}$ of length $\Delta t$, and requests $q\subset\mathcal{A}\times\mathcal{T}$ that arrive online.\\[1mm]
+\begin{tabular}{@{}L{42mm}L{97mm}@{}}\toprule
+$R_i(t)\subset\mathcal{A}\times\mathcal{T}$ & reservation of agent $i$ at time $t$\\
+$C_i(t)\subset\mathcal{A}\times\mathcal{T}$ & off-nominal volume of agent or unknown object $i$; empty without a fault\\
+\textbf{Find:} decision on each request & granted: $R_i(t)=q$; rejected: $R_i(t)$ unchanged\\
+\textbf{Find:} withdrawal & removal of cells from $R_j(t)$ after the grant\\\midrule
+\textbf{Requirement} (i) & $R_i(t)\cap R_j(t)=\emptyset$ for all agents $i\neq j$\\
+\textbf{Requirement} (ii) & after a fault, $C_i(t)$ contains every position that agent $i$ can have reached, and $C_i(t)\cap R_j(t)=\emptyset$ for all $j\neq i$\\
+\textbf{Requirement} (iii) & all decisions of a time step take less than the time limit $\Delta t$\\\midrule
+\textbf{Objective} & maximise the number of served requests, subject to (i)--(iii); this study uses a rule and shows no optimum\\\bottomrule
+\end{tabular}
+\end{frame}
+
+\input{part1/rq}
+\begin{frame}[t]{Glossary}
+\par\vspace{-2.5mm}\footnotesize\setlength{\tabcolsep}{1mm}\renewcommand{\arraystretch}{1}
+\begin{tabular}{@{}L{26mm}L{79mm}L{36mm}@{}}\toprule
+\textbf{Term} & \textbf{Definition} & \textbf{Source of the term}\\\midrule
+\tableinput{glossary.tex}\bottomrule
+\end{tabular}\par\vspace{0.5mm}
+Further terms: Appendix A, slides \pageref{terms:method} and \pageref{terms:eval}.
+\end{frame}
+
+%================================================================================================== part 2
+\setcounter{deckpart}{2}
+\input{part2/framework}
+% one slide per reviewed work (two for the nearest), grouped as in the taxonomy tree
+\input{lit/astm2021f3548}
+\input{lit/liu2024capacity}
+\input{lit/kuo2024safety}
+\input{lit/pradeep2026contingent}
+\input{lit/fasmillan2024uspace}
+\input{lit/bertram2021fastmdp}
+\input{lit/dai2021airmatrix}
+\input{lit/zahed2026resilient}
+\input{lit/butler2020drone}
+\input{lit/sacharny2022lane}
+\input{lit/dresner2008multiagent}
+\input{lit/silver2005cooperative}
+\input{lit/ma2017delay}
+\input{lit/chen2019robust}
+\input{lit/ritchie1974unix}
+\input{lit/gray1989leases}
+\input{lit/hsieh2020skytrakx}
+\input{lit/chaudhary2026deconflict}
+\input{lit/carraminana2025fair}
+\input{lit/he2024pricing}
+
+\input{part2/table}
+\input{part2/tree}
+\input{part2/taxonomy}
+
+%================================================================================================== part 3
+\setcounter{deckpart}{3}
+\input{method/approach}
+\input{method/primitives}
+\input{method/operations}
+\input{method/state}
+\input{method/failure}
+\input{method/scheduling}
+\input{method/operator}
+\input{method/summary}
+\input{method/contribution}
+
+%================================================================================================== part 4
+\setcounter{deckpart}{4}
+\input{eval/evaluation}
+
+\appendix
+\setcounter{deckpart}{0}
+\input{appendix}
+\end{document}

@@ -1,0 +1,14 @@
+% Use case 2, error at held-out count places. Measured: docs/spatialos/crowd.md on the branch dxv2k/spatialos-jupedsim, test 2: median error fitted 10 %; leave-one-out 43 %; mean of the other 16 places 28 %; distance rule 33 %. Nothing measured at fewer places or with cameras.
+\documentclass[border=0.5mm]{standalone}\input{design-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=.9mm]
+\draw[axis] (12,6)--(96,6);\draw[axis] (12,6)--(12,50);\node[sm] at (54,-1) {count places used for the fit};\node[sm,rotate=90] at (2.5,27) {median error (\%)};
+\foreach \v in {0,10,20,30,40,50}{\draw (12,{6+0.82*\v})--(11,{6+0.82*\v});\node[sm,anchor=east] at (10.6,{6+0.82*\v}) {\v};\draw[cSoft,line width=0.4pt] (12,{6+0.82*\v})--(93,{6+0.82*\v});}
+\foreach \n in {2,4,8,12}{\draw[cAdapt,dashed,line width=0.9pt] ({14+4.4*\n},6)--({14+4.4*\n},44);\node[sm] at ({14+4.4*\n},3.2) {\n};}
+\draw (84.4,6)--(84.4,5);\draw (88.8,6)--(88.8,5);\node[sm] at (83.6,3.2) {16};\node[sm] at (89.6,3.2) {17};
+\node[sm,text=cAdapt,fill=white] at (45,46.5) {\os\enspace to be measured: 2, 4, 8, 12 places; then with cameras};
+\fill[cBad] (84.4,{6+0.82*43}) circle (1.2);\node[sm,anchor=west,text=cBad] at (98,{6+0.82*43}) {\textbf{43}\enspace fitted trips, place left out};
+\draw[fill=cReuse,draw=none] (83.2,{4.8+0.82*33}) rectangle (85.6,{7.2+0.82*33});\node[sm,anchor=west] at (98,{6+0.82*33}) {\textbf{33}\enspace rule by distance, left out};
+\draw[fill=cInk,draw=none] (83.2,{4.8+0.82*28}) rectangle (85.6,{7.2+0.82*28});\node[sm,anchor=west] at (98,{6+0.82*28}) {\textbf{28}\enspace mean of the others, left out};
+\fill[cB] (88.8,{6+0.82*10}) circle (1.2);\node[sm,anchor=west,text=cB] at (98,{6+0.82*10}) {\textbf{10}\enspace fitted trips, same places};
+\foreach \v in {43,33,28}\draw[cReuse,line width=0.4pt] (86,{6+0.82*\v})--(97.5,{6+0.82*\v});\draw[cReuse,line width=0.4pt] (90.4,{6+0.82*10})--(97.5,{6+0.82*10});
+\end{tikzpicture}\end{document}

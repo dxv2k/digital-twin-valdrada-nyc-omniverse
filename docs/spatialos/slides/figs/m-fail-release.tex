@@ -1,0 +1,22 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{lab/.append style={font=\footnotesize}}
+\def\rowlab#1#2{\node[lab,anchor=east,align=right] at (-2,#1) {#2};}
+% row 1: covered cells, counter
+\rowlab{24}{cell in radar\\range}
+\foreach \x/\n in {0/0,1/0,2/0} \filldraw[fill=cWarn!55,draw=white] (\x*7,21) rectangle ++(7,6);
+\foreach \x/\n in {3/1,4/2,5/3} {\filldraw[fill=cWarn!20,draw=white] (\x*7,21) rectangle ++(7,6); \node[lab] at (\x*7+3.5,24) {\n};}
+\filldraw[fill=cWarn!55,draw=white] (6*7,21) rectangle ++(7,6); \node[lab] at (6*7+3.5,24) {0};
+\foreach \x/\n in {7/1,8/2,9/3} {\filldraw[fill=cWarn!20,draw=white] (\x*7,21) rectangle ++(7,6); \node[lab] at (\x*7+3.5,24) {\n};}
+\node[lab] at (10*7+4,24) {$\cdots$};
+\filldraw[fill=cWarn!20,draw=white] (11*7+1,21) rectangle ++(7,6); \node[lab] at (11*7+4.5,24) {10};
+\filldraw[fill=cB!35,draw=cB] (12*7+2,21) rectangle ++(20,6); \node[lab] at (12*7+12,24) {released};
+\draw[decorate,decoration={brace,amplitude=1.2mm}] (0,28) -- node[lab,above=1.4mm] {object detected: closed} (21,28);
+\draw[flow] (6*7+3.5,33) node[lab,above] {detected again: count restarts} -- (6*7+3.5,27.5);
+\draw[decorate,decoration={brace,amplitude=1.2mm}] (7*7,28) -- node[lab,above=1.4mm] {10 steps without detection} (12*7+1,28);
+% row 2: uncovered
+\rowlab{13}{cell outside\\radar range}
+\filldraw[fill=cWarn!20,draw=white] (0,10) rectangle (12*7+1,16);
+\node[lab] at (43,13) {vacancy cannot be observed: stays closed};
+\filldraw[fill=cB!35,draw=cB] (12*7+2,10) rectangle ++(20,6); \node[lab] at (12*7+12,13) {released};
+\node[lab,anchor=north east] at (12*7+1,9.5) {120 steps after contingent; each release is recorded};
+\end{tikzpicture}\end{document}

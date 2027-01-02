@@ -1,0 +1,19 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{s/.style={box,minimum width=33mm,minimum height=11mm,font=\normalsize},lab/.append style={font=\small,inner sep=2.6pt}}
+\node[s] (n) at (0,0) {nominal};
+\node[s] (l) at (83,0) {take-off or landing};
+\node[s] (c) at (0,-36) {non-conforming\\[-0.5mm]\footnotesize reservation stays closed};
+\node[s,draw=cWarn,fill=cWarn!14] (k) at (83,-36) {contingent\\[-0.5mm]\footnotesize off-nominal volume added};
+\node[s,minimum width=20mm] (e) at (124,-18) {ended};
+\draw[flow] ([yshift=1.5mm]n.east) -- node[lab,above] {observed above a landing site} ([yshift=1.5mm]l.west);
+\draw[flow] ([yshift=-1.5mm]l.west) -- node[lab,below,pos=0.42] {observed elsewhere} ([yshift=-1.5mm]n.east);
+\draw[flow] ([xshift=-8mm]n.south) -- node[lab,left] {\textbf{drift:} outside\\its reservation} ([xshift=-8mm]c.north);
+\draw[flow] ([xshift=-3mm]c.north) -- node[lab,right] {inside\\again} ([xshift=-3mm]n.south);
+\draw[flow] (c) -- node[lab,below] {longer than 5 time steps} (k);
+\draw[flow] (l) -- node[lab,right] {\textbf{lost}\\\textbf{link}} (k);
+\draw[flow] ([xshift=-1mm]n.south east) -- node[lab,below left,pos=0.68,inner sep=0.5pt] {\textbf{lost link}} ([yshift=-2mm]k.north west);
+\draw[flow,dashed,cA,line width=1pt] ([xshift=5mm]k.north west) -- node[lab,above right,pos=0.42,inner sep=0.5pt] {hold, while\\reporting} ([yshift=2mm]n.south east);
+\draw[flow] (k.east) -| node[lab,below,pos=0.3] {landed, or\\vacancy confirmed} (e.south);
+\draw[flow] (l.east) -| node[lab,above,pos=0.3] {landed} (e.north);
+\node[lab,anchor=north,cA] at (41.5,-42.5) {dashed: added in this study};
+\end{tikzpicture}\end{document}

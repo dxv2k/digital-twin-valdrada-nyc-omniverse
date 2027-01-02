@@ -1,0 +1,30 @@
+% Score of a block: six terms, two sets of weights; all numbers are an example. Advertising 0.795, delivery 0.59 (sums in gen order: x_k*w_k).
+\documentclass[border=0.5mm]{standalone}\input{figstyle}
+\tikzset{every node/.append style={font=\footnotesize},lab/.append style={font=\footnotesize},
+  built/.style={box,draw=cB,fill=cB!10,line width=0.9pt}, prop/.style={box,draw=cAdapt,fill=cAdapt!8,dashed,line width=0.9pt},
+  key/.style={minimum width=4mm,minimum height=3mm,inner sep=0pt}}
+\newcommand{\keys}[2]{\node[built,key] at (#1,#2) {};\node[lab,anchor=west] at (#1+2.5,#2) {built today};\node[prop,key] at (#1+24,#2) {};\node[lab,anchor=west] at (#1+26.5,#2) {proposed};}
+\newcommand{\uav}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\foreach \x in {-2.6,2.6}{\draw[#3,line width=0.9pt] (0,0)--(\x,1.4); \draw[#3,line width=0.9pt] (\x-1.9,1.9)--(\x+1.9,1.9);}\fill[#3] (-1.4,-0.8) rectangle (1.4,0.8);\end{scope}}
+\newcommand{\person}[4]{\begin{scope}[shift={(#1,#2)},scale=#4]\draw[#3,line width=0.9pt,fill=white] (0,7.4) circle (1); \draw[#3,line width=1pt] (0,6.4)--(0,3.2) (0,3.2)--(-1.3,0) (0,3.2)--(1.3,0) (0,5.7)--(-1.8,3.7) (0,5.7)--(1.8,3.7);\end{scope}}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\fill[cReuse!30] (0,0) rectangle (11,26); \foreach \y in {3,9,15,21}\foreach \x in {1.5,6.5}{\fill[white] (\x,\y) rectangle (\x+3,\y+3);}
+\draw[line width=0.8pt] (0,0)--(48,0);
+\begin{scope}[shift={(31,18)}]\fill[cInk!8] (0,0) rectangle (12,12);\fill[cInk!14] (0,12)--(4,15)--(16,15)--(12,12);\fill[cInk!22] (12,0)--(16,3)--(16,15)--(12,12);
+\draw[line width=1pt] (0,0) rectangle (12,12) (0,12)--(4,15)--(16,15)--(12,12) (12,0)--(16,3)--(16,15);\node at (6,6) {\textbf{block $b$}};\end{scope}
+\foreach \x/\s in {16/1,21/0.95,26/1.05}{\person{\x}{0}{cInk}{\s}\draw[flow,draw=cAdapt,line width=0.8pt] (\x+1.2,7.8*\s)--(30.4,21);}
+\node[lab,text=cAdapt,align=center] at (19,21) {seen: $a(b)$};
+\uav{17}{40}{cB}{0.9}\draw[flow,draw=cB,line width=1pt] (22,40) .. controls (34,40) and (36,30) .. (51,29);
+\node[lab,text=cB!80!black,anchor=west] at (30,40.5) {passed: $p(b)$};
+\begin{scope}[shift={(92,0)}]
+\node[lab,anchor=south east] at (-1,42) {\textbf{term} (measured in)};\node[lab,anchor=south] at (10,42) {$x_k$};\node[lab,anchor=south] at (31,42) {\textbf{advertising}};\node[lab,anchor=south] at (47,42) {\textbf{delivery}};
+\node[lab,anchor=east] at (-1,39.5) {seen (views/h)};\fill[cAdapt!75] (0,38.0) rectangle (15.3,41.0);\node[lab,anchor=west] at (15.3,39.5) {0.9};\node[lab] at (31,39.5) {0.60};\node[lab] at (47,39.5) {0.05};
+\node[lab,anchor=east] at (-1,34.9) {passed through (trips/h)};\fill[cB!75] (0,33.4) rectangle (5.1,36.4);\node[lab,anchor=west] at (5.1,34.9) {0.3};\node[lab] at (31,34.9) {0.05};\node[lab] at (47,34.9) {0.30};
+\node[lab,anchor=east] at (-1,30.3) {low movement (min to reach)};\fill[cA!75] (0,28.8) rectangle (10.2,31.8);\node[lab,anchor=west] at (10.2,30.3) {0.6};\node[lab] at (31,30.3) {0.05};\node[lab] at (47,30.3) {0.20};
+\node[lab,anchor=east] at (-1,25.700000000000003) {low upkeep (\$/month)};\fill[cWarn!75] (0,24.200000000000003) rectangle (8.5,27.200000000000003);\node[lab,anchor=west] at (8.5,25.700000000000003) {0.5};\node[lab] at (31,25.700000000000003) {0.10};\node[lab] at (47,25.700000000000003) {0.05};
+\node[lab,anchor=east] at (-1,21.1) {low passage fee (\$/pass)};\fill[cReuse!75] (0,19.6) rectangle (11.9,22.6);\node[lab,anchor=west] at (11.9,21.1) {0.7};\node[lab] at (31,21.1) {0.00};\node[lab] at (47,21.1) {0.10};
+\node[lab,anchor=east] at (-1,16.5) {safety (margin above limit)};\fill[cBad!75] (0,15.0) rectangle (13.6,18.0);\node[lab,anchor=west] at (13.6,16.5) {0.8};\node[lab] at (31,16.5) {0.20};\node[lab] at (47,16.5) {0.30};
+\draw (0,14.5)--(0,41.8);\draw[cSoft!60!cReuse] (24,14)--(53,14);\node[lab,anchor=north,text=cReuse] at (39,14) {weights $w_k$, sum 1};
+\node[lab,anchor=east] at (-1,7) {score, advertising};\draw[cSoft!60!cReuse] (0,5.2) rectangle (44,8.8);\fill[cAdapt!75] (0.000,5.2) rectangle (23.760,8.8);\fill[cB!75] (23.760,5.2) rectangle (24.420,8.8);\fill[cA!75] (24.420,5.2) rectangle (25.740,8.8);\fill[cWarn!75] (25.740,5.2) rectangle (27.940,8.8);\fill[cBad!75] (27.940,5.2) rectangle (34.980,8.8);\node[lab,anchor=west] at (44.5,7) {\textbf{0.80}};
+\node[lab,anchor=east] at (-1,1.5) {score, delivery};\draw[cSoft!60!cReuse] (0,-0.30000000000000004) rectangle (44,3.3);\fill[cAdapt!75] (0.000,-0.30000000000000004) rectangle (1.980,3.3);\fill[cB!75] (1.980,-0.30000000000000004) rectangle (5.940,3.3);\fill[cA!75] (5.940,-0.30000000000000004) rectangle (11.220,3.3);\fill[cWarn!75] (11.220,-0.30000000000000004) rectangle (12.320,3.3);\fill[cReuse!75] (12.320,-0.30000000000000004) rectangle (15.400,3.3);\fill[cBad!75] (15.400,-0.30000000000000004) rectangle (25.960,3.3);\node[lab,anchor=west] at (44.5,1.5) {\textbf{0.59}};
+\end{scope}
+\end{tikzpicture}\end{document}

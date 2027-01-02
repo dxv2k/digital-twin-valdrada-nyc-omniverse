@@ -1,0 +1,11 @@
+# Our NYC city, 10 x 10 km, 40.7112 to 40.8011 N, 74.0187 to 73.9000 W. Traffic of s10k.
+# The altitude layers are those of the spec (defaults.yaml).
+grid:
+  world_size_m: [10000.0, 10000.0, 120.0]
+scenario:
+  name: nyc_s10k
+  n_pads: 2500
+  airborne_target: 10000
+city:
+  static_occupancy: configs/nyc/nyc_s10k.npz
+  usd: {origin_m: [-4000.0, -8000.0, 3.52]}     # ENU metres of the stage; 3.52 m is the height of the sidewalks

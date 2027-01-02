@@ -153,6 +153,9 @@ and serves captures (`capture.py`).
 | `--stream-max-tiles`, `--stream-max-buildings`, `--stream-uid-budget` | `int` | `49`, `8000`, `36000` | `--stream` caps on resident near tiles, their buildings and the entries they take in Kit's semantic uid table (a tile's `uids.total` + `trees` + `furniture` of its `meta/<key>.json`, a far tile 64); the 3x3 tiles round each camera are exempt from the building and uid caps (only `--stream-max-tiles` can cut them, and a cut counts as pending) |
 | `--stream-table-recycle` | `int` | `44000` | `--stream`: Kit's semantic uid table (65,533 entries) is filled by every drawn tile and no unload empties it; at this fill the render product is recreated (about 3 s, the next capture builds it), which does. 0 never: after about 50 tile loads every plane (RGB, depth, semantic) then comes back empty for good |
 | `--stream-loads`, `--stream-unloads` | `int` | `2`, `4` | `--stream` payloads in and out per chunk |
+| `--stream-box` | 4 `float` | none | `--stream`: load every near tile that touches the box (X0 Z0 X1 Z1, metres, x east, z south) before the renderer is ready, and keep them; needs `--no-labels` |
+| `--no-labels` | flag | off | Serve `rgb` and `depth` only: no uid table, no tile caps, depth to the far plane; parked cars are drawn as instancers |
+| `--look` | path | none | Fixed daylight look: the `isaac.look` block of the YAML file; turns the environment presets, exposure control and night layer off |
 | `--stream-far-radius` | `float` | `8000` | `--stream`: metres within which far cells are shown (0: none) |
 | `--stream-far-hide-min-near` | `int` | `1` | `--stream`: with `far_cells.json` beside the master, a far cell (one 512 m piece of a 2,048 m far tile) is hidden exactly while its near tile is in (any value above 0); without it the whole far tile goes out once this many of its near tiles are in; 0 never hides anything (far shells overlap the near buildings) |
 | `--stream-gate-s` | `float` | `60` | `--stream`: longest a capture waits for its camera's tiles |
@@ -568,6 +571,7 @@ when the module is imported.
 | `VALDRADA_TILE_CACHE` | unset | Folder of cached laid tiles (`<key>.v8z`); a miss falls back to laying the tile | `core/world/simTile.mjs` |
 | `VALDRADA_TILE_CACHE_WRITE` | unset | `1` writes each laid tile into `VALDRADA_TILE_CACHE`; has no effect unless that folder is set | `core/world/simTile.mjs` |
 | `VALDRADA_RENDER_RADIUS` | `300` | Metres around each camera for the actors a renderer draws | `core/api/render.mjs` |
+| `VALDRADA_SPAWN_GUARD` | unset | `cameras`: ambient cars and walkers may appear in view until a camera has been listening for 2 s; unset: never in view of the focus | `sim/api/bridge.py` |
 | `VALDRADA_CAPTURE_TIMEOUT_MS` | `180000` | Milliseconds to wait for a `render.result` before `renderer_timeout`; path-trace captures add `spp × 1000` ms | `core/api/render.mjs` |
 | `VALDRADA_CELLCACHE` | `/data0/projectnyc_aux/cellcache` | Cell-cache folder for the render hub and replay tool | `core/api/render.mjs`, `core/replay.mjs` |
 | `VALDRADA_GROUND_CLASSES` | unset (on) | `0` disables the core's ground-class fill | `core/api/render.mjs` |

@@ -1,0 +1,13 @@
+% Many agents, one model: direct calls and calls through an agent OS. Same layout as os-problem. Left caption: AIOS sec. 1.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\foreach \o/\t in {0/{Direct access},78/{Through an agent operating system}}{
+ \node[lab,anchor=west,font=\footnotesize\bfseries] at (\o,54) {\t};
+ \foreach \i/\n in {0/Travel,1/Coding,2/Research,3/Office}\node[box,minimum width=15mm,minimum height=8mm] (p\o\i) at ({\o+8+\i*17},46) {\n\\agent};
+ \foreach \i/\n in {0/{one\\LLM},1/{agent\\memory},2/{files},3/{tools}}\node[dev,minimum width=15mm,minimum height=10mm] (d\o\i) at ({\o+8+\i*17},7) {\n};}
+\foreach \i in {0,...,3}\foreach \j in {0,...,3}\draw[cBad!70,line width=0.5pt] (p0\i.south)--(d0\j.north);
+\node[lab,fill=white,text=cBad] at (33.5,26.5) {each agent loads its own prompts; when\\GPU memory runs out, it fails and retries};
+\node[osb,minimum width=66mm,minimum height=12mm] (os) at (111.5,26.5) {\textbf{AIOS kernel}\\queues, preempts, swaps memory, checks access};
+\foreach \i in {0,...,3}{\draw[flow,draw=cA,line width=0.9pt] (p78\i.south)--(p78\i.south|-os.north);\draw[flow,draw=cA,line width=0.9pt] (d78\i.north|-os.south)--(d78\i.north);}
+\node[lab,fill=white,text=cA] at (111.5,37) {system calls, sent through the SDK};
+\end{tikzpicture}\end{document}

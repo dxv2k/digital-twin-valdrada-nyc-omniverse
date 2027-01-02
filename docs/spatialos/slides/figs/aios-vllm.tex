@@ -1,0 +1,14 @@
+% vLLM: block table, sharing and copy-on-write. Kwon et al. 2023, sec. 4.2, 4.4.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{b/.style={draw=cInk,sm,minimum width=15mm,minimum height=5.6mm},c/.style={draw=cReuse,sm,minimum width=7mm,minimum height=5.6mm}}
+\node[sm,font=\scriptsize\bfseries] at (8,40) {Sample A};\node[sm,font=\scriptsize\bfseries] at (76,40) {Sample B};\node[sm,font=\scriptsize\bfseries] at (42,40) {GPU memory: blocks of 16 tokens};
+\foreach \i in {0,1,2}{\node[b,fill=cA!12] (a\i) at (8,{32-7*\i}) {block \i};\node[b,fill=cB!14] (b\i) at (76,{32-7*\i}) {block \i};}
+\node[b,fill=cSoft!60,minimum width=21mm] (p0) at (42,33) {slot 7: prompt};\node[b,fill=cSoft!60,minimum width=21mm] (p1) at (42,26) {slot 1: prompt};
+\node[b,fill=cA!12,minimum width=21mm] (p2) at (42,17) {slot 3: A};\node[b,fill=cB!14,minimum width=21mm] (p3) at (42,8) {slot 5: B};
+\foreach \n/\c in {p0/2,p1/2,p2/1,p3/1}\node[circle,draw=cAdapt,text=cAdapt,fill=white,inner sep=0.5pt,minimum size=3.6mm,font=\scriptsize] at ([xshift=-0.3mm]\n.east) {\c};
+\foreach \i/\p in {0/p0,1/p1,2/p2}\draw[flow,draw=cA] (a\i.east)--(\p.west);
+\foreach \i/\p in {0/p0,1/p1,2/p3}\draw[flow,draw=cB] (b\i.west)--([xshift=1.7mm]\p.east);
+\draw[miss] (p2)--node[sm,right,xshift=1.5mm,text=cBad]{copied on write}(p3);
+\node[sm,anchor=west,align=left] at (0,1) {\textcolor{cAdapt}{circle}: number of sequences that use the slot};
+\end{tikzpicture}\end{document}

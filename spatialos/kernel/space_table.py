@@ -22,19 +22,23 @@ import numpy as np
 from spatialos.grid import Grid
 from spatialos.kernel.limits import STATIC
 
+FOREVER = int(np.iinfo(np.int32).max)
+
 Interval = tuple  # (vid, t0, t1)
 
 
 class SpaceTable(ABC):
     # ---- spec 4.3 ------------------------------------------------------------------------------
     @abstractmethod
-    def conflicts(self, volumes: np.ndarray,
-                  ignore_claim: Union[int, Collection[int], None] = None) -> list[Interval]:
+    def conflicts(self, volumes: np.ndarray, ignore_claim: Union[int, Collection[int], None] = None,
+                  stored: bool = False) -> list[Interval]:
         """Stored intervals of other claims, and static voxels, that overlap `volumes`.
 
         Returns `(vid, t0, t1)` of each conflicting *requested* volume, the first
         `max_conflicts` (16) only; an empty list means no conflict. Stops searching once the limit is
         reached. `ignore_claim`: a claim id, or a collection of claim ids, whose intervals do not count.
+        `stored`: `t0, t1` are those of the stored interval in the way, for a static voxel (0, FOREVER). Of
+        several in one volume it is the last one.
         """
 
     @abstractmethod
@@ -95,8 +99,14 @@ class SpaceTable(ABC):
         """Drops the claim's intervals with t0 >= from_tick (spec 5, release(cd, from_tick)). Returns the count."""
 
     @abstractmethod
-    def volumes_of(self, claim_id: int) -> np.ndarray:
-        """The claim's remaining intervals as an (N, 5) int32 volume array, sorted by (t0, vid)."""
+    def remove_until(self, claim_id: int, box: tuple, until: int) -> int:
+        """Drops what the claim has in the box (as in `volumes_of`) before tick `until`; an interval that goes
+        on after it then starts there. Returns how many intervals were dropped or trimmed."""
+
+    @abstractmethod
+    def volumes_of(self, claim_id: int, box: Optional[tuple] = None) -> np.ndarray:
+        """The claim's remaining intervals as an (N, 5) int32 volume array, sorted by (t0, vid). `box`
+        (ix0, iy0, iz0, ix1, iy1, iz1): only those in it, which is cheap where the claim is not in the box."""
 
     @abstractmethod
     def count_of(self, claim_id: int) -> int:
@@ -170,6 +180,15 @@ class DictSpaceTable(SpaceTable):
             del self._cnt[cid]
             del self._own[cid]
 
+    def _own_in(self, cid: int, box: tuple) -> list[int]:
+        """The claim's voxels in the box."""
+        own = self._own.get(cid, ())
+        vids = np.fromiter(own, dtype=np.int64, count=len(own))
+        q, iz = np.divmod(vids, self._nz)
+        ix, iy = np.divmod(q, self._ny)
+        return vids[(ix >= box[0]) & (iy >= box[1]) & (iz >= box[2])
+                    & (ix < box[3]) & (iy < box[4]) & (iz < box[5])].tolist()
+
     def _push_due(self, t1: int, vid: int, cid: int) -> None:
         if t1 <= self._expired_to:                     # e.g. what a cut at `now` leaves of a running interval
             self._late.append((vid, cid))
@@ -181,7 +200,7 @@ class DictSpaceTable(SpaceTable):
             b.append((vid, cid))
 
     # ---- queries
-    def conflicts(self, volumes, ignore_claim=None):
+    def conflicts(self, volumes, ignore_claim=None, stored=False):
         out: list[Interval] = []
         if len(volumes) == 0:
             return out
@@ -190,7 +209,8 @@ class DictSpaceTable(SpaceTable):
         st = self._static[vids]
         if st.any():
             for i in np.flatnonzero(st)[:limit].tolist():
-                out.append((int(vids[i]), int(volumes[i, 3]), int(volumes[i, 4])))
+                out.append((int(vids[i]), 0, FOREVER) if stored else
+                           (int(vids[i]), int(volumes[i, 3]), int(volumes[i, 4])))
             if len(out) >= limit:
                 return out
         ignore = self._ignored(ignore_claim)
@@ -205,7 +225,7 @@ class DictSpaceTable(SpaceTable):
                 if iv[1] <= t0:
                     break
                 if iv[2] not in ignore:
-                    out.append((vid, t0, t1))
+                    out.append((vid, iv[0], iv[1]) if stored else (vid, t0, t1))
                     if len(out) >= limit:
                         return out
                     break
@@ -256,9 +276,10 @@ class DictSpaceTable(SpaceTable):
     def count_of(self, claim_id):
         return self._cnt.get(claim_id, 0)
 
-    def volumes_of(self, claim_id):
+    def volumes_of(self, claim_id, box=None):
         tab = self._tab
-        rows = [(iv[0], vid, iv[1]) for vid in self._own.get(claim_id, ())
+        rows = [(iv[0], vid, iv[1]) for vid in (self._own.get(claim_id, ()) if box is None
+                                                else self._own_in(claim_id, box))
                 for iv in tab[vid] if iv[2] == claim_id]
         out = np.empty((len(rows), 5), dtype=np.int32)
         if rows:
@@ -435,6 +456,26 @@ class DictSpaceTable(SpaceTable):
                     del tab[vid]
                 for _ in range(d):
                     self._dec(claim_id, vid)
+        return n
+
+    def remove_until(self, claim_id, box, until):
+        n = 0
+        tab = self._tab
+        for vid in self._own_in(claim_id, box):
+            lst, keep = tab[vid], []
+            for iv in lst:
+                if iv[2] != claim_id or iv[0] >= until:
+                    keep.append(iv)
+                    continue
+                n += 1
+                if iv[1] > until:
+                    keep.append((until, iv[1], claim_id))   # its hint in _due is by t1: still right
+                else:
+                    self._dec(claim_id, vid)
+            if keep:
+                lst[:] = keep
+            else:
+                del tab[vid]
         return n
 
     def expire(self, now):

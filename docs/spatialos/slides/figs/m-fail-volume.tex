@@ -1,0 +1,36 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\def\c{4}
+\tikzset{grid lines/.style={cSoft,line width=0.3pt}}
+% panel 1: lost link, top view
+\begin{scope}
+\draw[grid lines,step=\c] (0,0) grid (36,32);
+% route of agent j: cells inside the large circle are withdrawn
+\foreach \x in {0,1,2} \fill[cA!45] (\x*\c,4*\c) rectangle ++(\c,\c);
+\foreach \x in {3,4,5,6} {\fill[cBad!30] (\x*\c,4*\c) rectangle ++(\c,\c); \draw[cBad] (\x*\c,4*\c) -- ++(\c,\c);}
+\foreach \x in {7,8} \fill[cA!45] (\x*\c,4*\c) rectangle ++(\c,\c);
+\draw[cWarn,line width=1.1pt] (18,14) circle (4.5);
+\draw[cWarn,line width=1.1pt,dashed] (18,14) circle (11.5);
+\fill (18,14) circle (0.9);
+\node[lab,anchor=north,fill=white,inner sep=0.8pt] at (18,12.6) {agent $i$};
+\draw[flow] (21.2,17.2) -- (25.6,21.6);
+\node[draw=cInk,circle,fill=cA,inner sep=1.1pt] (j) at (2,18) {};
+\node[lab,anchor=north west] at (0,16.6) {agent $j$\\holds};
+\node[lab,anchor=south] at (18,32.3) {\textbf{lost link}: radius grows};
+\node[lab,anchor=north] at (18,-0.5) {around the last observation};
+\end{scope}
+% panel 2: unknown object, top view
+\begin{scope}[xshift=40mm]
+\draw[grid lines,step=\c] (0,0) grid (32,32);
+\foreach \y in {0,1} \fill[cA!45] (5*\c,\y*\c) rectangle ++(\c,\c);
+\foreach \y in {2,3,4,5} {\fill[cBad!30] (5*\c,\y*\c) rectangle ++(\c,\c); \draw[cBad] (5*\c,\y*\c) -- ++(\c,\c);}
+\foreach \y in {6,7} \fill[cA!45] (5*\c,\y*\c) rectangle ++(\c,\c);
+\draw[cWarn,line width=1.1pt] (7,8) ++(135:6) arc (135:315:6) -- ++(14,14) arc (-45:135:6) -- cycle;
+\fill[cWarn] (7,8) circle (1);
+\draw[flow] (7,8) -- (21,22);
+\node[lab,anchor=south] at (16,32.3) {\textbf{unknown object}};
+\node[lab,anchor=north] at (16,-0.5) {30 m around 10 steps of path};
+\end{scope}
+% legend
+\fill[cA!45] (7,-9) rectangle ++(3,3); \node[lab,anchor=west] at (10.5,-7.5) {reserved by $j$};
+\fill[cBad!30] (37,-9) rectangle ++(3,3); \draw[cBad] (37,-9) -- ++(3,3); \node[lab,anchor=west] at (40.5,-7.5) {withdrawn};
+\end{tikzpicture}\end{document}

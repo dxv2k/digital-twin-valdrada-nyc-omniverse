@@ -1,0 +1,16 @@
+# nyc_s1k.yaml with the four cruise layers moved up by 360 m, over nearly every roof (docs/spatialos/nyc.md).
+# Not the spec's altitude layers: a labelled variant. Only configuration differs.
+grid:
+  world_size_m: [4000.0, 4000.0, 480.0]
+  column_layers: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]
+  cruise_layers: [40, 42, 44, 46]   # 405, 425, 445, 465 m
+  free_layers: [41, 43, 45, 47]
+world:
+  radar: {height_m: 235.0}   # half way up: a 500 m range then covers everything from the ground to 480 m
+scenario:
+  name: nyc_s1k_high
+  n_pads: 400
+  airborne_target: 1000
+city:
+  static_occupancy: configs/nyc/nyc_s1k_high.npz
+  usd: {origin_m: [-3200.0, -4800.0, 3.52]}

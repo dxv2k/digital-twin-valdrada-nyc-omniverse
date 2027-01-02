@@ -1,0 +1,29 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\def\cw{7}\def\ch{3.6}
+% building (static voxels)
+\fill[cReuse!55] (3*\cw,0) rectangle (5*\cw,2*\ch);
+% claimed voxels: every voxel the 8 m ball touches
+\fill[cA!25] (0,0) rectangle (\cw,6*\ch);
+\fill[cA!25] (7*\cw,0) rectangle (8*\cw,6*\ch);
+\fill[cA!25] (\cw,3*\ch) rectangle (7*\cw,6*\ch);
+\foreach \i in {0,...,8} \draw[cSoft,line width=0.5pt] (\i*\cw,0) -- (\i*\cw,7*\ch);
+\foreach \j in {0,...,7} \draw[cSoft,line width=0.5pt] (0,\j*\ch) -- (8*\cw,\j*\ch);
+\draw[cInk] (-1,0) -- (8*\cw+1,0);
+% path and tube (radius 8 m = 2.8 mm)
+\draw[cA,line width=1.1pt] (0.5*\cw,0) -- (0.5*\cw,4.5*\ch) -- (7.5*\cw,4.5*\ch) -- (7.5*\cw,0);
+\draw[cA,dashed,line width=0.5pt] (0.5*\cw-2.8,0) -- (0.5*\cw-2.8,4.5*\ch) arc (180:90:2.8) -- (7.5*\cw,4.5*\ch+2.8) arc (90:0:2.8) -- (7.5*\cw+2.8,0);
+\draw[cA,dashed,line width=0.5pt] (0.5*\cw+2.8,0) -- (0.5*\cw+2.8,4.5*\ch-2.8) -- (7.5*\cw-2.8,4.5*\ch-2.8) -- (7.5*\cw-2.8,0);
+\node[lab,anchor=west] at (8*\cw+1.5,5.6*\ch) {free layer};
+\node[lab,anchor=west] at (8*\cw+1.5,4.35*\ch) {cruise layer};
+\node[lab,anchor=north] at (3.5*\cw,-0.8) {cells of a building};
+\node[lab,anchor=north] at (0.5*\cw+1,-0.8) {landing site};
+\node[lab,anchor=north] at (7.5*\cw-1,-0.8) {landing site};
+\node[lab,anchor=west,fill=white] at (\cw+1,1.5*\ch) {climb};
+\node[lab,anchor=east,fill=white] at (7*\cw-1,1.5*\ch) {descent};
+\node[lab,anchor=south] (r) at (4*\cw,7*\ch+1) {reserved cells and planned path; margin 8 m};
+\draw[<->,>={Stealth[length=1.2mm]},line width=0.4pt] (5.5*\cw,4.5*\ch) -- (5.5*\cw,4.5*\ch+2.8);
+\draw[line width=0.4pt] (5.5*\cw,4.5*\ch+2.8) -- (5.5*\cw,7*\ch+1);
+% cell size
+\draw[|-|,line width=0.4pt] (\cw,-5.5) -- (2*\cw,-5.5) node[lab,right] {20 m};
+\draw[|-|,line width=0.4pt] (8*\cw+2,\ch) -- (8*\cw+2,2*\ch) node[lab,midway,right] {10 m};
+\end{tikzpicture}\end{document}

@@ -707,6 +707,11 @@ class RenderHub:
                 return clk()
         return {"frame": self._W.frame, "simTime": self._W.traffic.time}
 
+    def _props(self) -> tuple[int, list[list[Any]]]:
+        """(revision, rows) of the API's props (world.set_props), rows in the tiles' frame."""
+        props = _attr(self._get_api(), "props")
+        return props() if callable(props) else (0, [])
+
     def _env(self) -> dict[str, Any]:
         env_night = _attr(self._W.ENV, "night")
         env_time = _attr(self._W.ENV, "time")
@@ -786,6 +791,7 @@ class RenderHub:
             ids.add(t["id"])
         ids.update(self._parked_now.keys())
 
+        prop_rev, prop_rows = self._props()
         sig_key = ",".join(str(s["id"]) for s in self._signals_now)
         st = {
             "event": "render.state",
@@ -814,6 +820,9 @@ class RenderHub:
             if sig_key != R["sigKey"]:
                 R["sigKey"] = sig_key
                 msg["signals"] = self._signals_now
+            if prop_rev != R["propRev"]:
+                R["propRev"] = prop_rev
+                msg["props"] = prop_rows
             self._server.send(R["cid"], msg, [blob])
 
         for aid in list(self._rec.actors.keys()):
@@ -1014,6 +1023,7 @@ class RenderHub:
             "pending": math.inf,
             "resident": None,
             "sigKey": None,
+            "propRev": None,             # none sent yet: the first state carries the whole set
             "loadCameras": p.get("load_cameras") is True,
         }
         self._renderers[cid] = R

@@ -1,0 +1,25 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{every node/.append style={inner ysep=2pt}}
+\node[box, text width=36mm] (in) at (19,40) % src: Sec. 3.1, 4.2
+  {3D grid cells; origin--destination pairs};
+\node[box, text width=37mm] (init) at (69,40) % src: Sec. 4.3.1
+  {lowest-cost path per pair, others ignored};
+\draw[flow] (in) -- (init);
+\node[box, draw=cBad, text width=36mm] (cong) at (19,26) % src: Sec. 4.3.2
+  {\textbf{congestion} per cell: from paths and buffers in it};
+\draw[flow] (init.south) -- (69,33) -| (cong.north);
+\node[box, draw=cA, text width=37mm] (prop) at (69,26) % src: Sec. 4.3.3, eq. (8), Algorithm 2
+  {\textbf{each route, at once:} a new path with lower cost + congestion price};
+\draw[flow] (cong) -- (prop);
+\node[box, text width=37mm] (sel) at (69,11) % src: Sec. 4.3.4, 4.3.5
+  {\textbf{coordinator:} picks one plan, random, weighted by gain};
+\draw[flow] (prop) -- (sel);
+\draw[flow] (sel.west) -| node[lab, pos=0.22, above]{update it} ([xshift=12mm]cong.south);
+\node[box, draw=cB, text width=23mm] (out) at (12.5,11) % src: Sec. 4.3.5
+  {no congestion: route network};
+\draw[flow, draw=cB] ([xshift=-12mm]cong.south) -- ([xshift=-5.5mm]out.north);
+\node[box, draw=cWarn, text width=79mm] (up) at (43,-1) % src: Sec. 4.3.4, Substep 2.2
+  {no plan improves, still congested: raise price, widen search};
+\draw[flow, draw=cWarn] ([xshift=-5mm]sel.south) -- ([xshift=-5mm]sel.south |- up.north); % coordinator's check
+\draw[flow, draw=cWarn] (up.east) -- (90.3,-1) |- (prop.east); % next iteration plans anew
+\end{tikzpicture}\end{document}

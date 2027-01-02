@@ -1,0 +1,14 @@
+% Concept C, copy-on-write: forks share unchanged blocks, own only changed ones. Example: 8 blocks, 1 and 2 changed.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{b/.style={draw=cReuse,fill=white,minimum width=10mm,minimum height=7mm,inner sep=0pt},sh/.style={b,draw=cSoft,text=cReuse,dashed},nw/.style={b,draw=cAdapt,fill=cAdapt!25,line width=1pt}}
+\node[lab,anchor=west,align=left] at (0,24) {\textbf{Shared past}\\all blocks, stored once};
+\foreach \i in {1,...,8}\node[b,fill=cSoft!45] (p\i) at ({42+\i*11},24) {\i};
+\node[lab,anchor=west,align=left] at (0,44) {\textbf{Future 1}\\billboard on the north wall};
+\foreach \i in {1,...,8}{\ifnum\i=3\node[nw] (u\i) at ({42+\i*11},44) {\i$'$};\else\node[sh] (u\i) at ({42+\i*11},44) {\i};\draw[cReuse!70,line width=0.5pt] (u\i.south)--(p\i.north);\fi}
+\node[lab,anchor=west,align=left] at (0,4) {\textbf{Future 2}\\billboard on the south wall};
+\foreach \i in {1,...,8}{\ifnum\i=6\node[nw] (l\i) at ({42+\i*11},4) {\i$'$};\else\ifnum\i=7\node[nw] (l\i) at ({42+\i*11},4) {\i$'$};\else\node[sh] (l\i) at ({42+\i*11},4) {\i};\draw[cReuse!70,line width=0.5pt] (l\i.north)--(p\i.south);\fi\fi}
+\node[lab,text=cAdapt] at (75,34.2) {own copy};\draw[flow,draw=cAdapt] (75,36)--(u3.south);
+\node[lab,text=cAdapt] at (113.5,13.8) {own copies};\draw[flow,draw=cAdapt] (110.5,11.9)--(l6.north);\draw[flow,draw=cAdapt] (116.5,11.9)--(l7.north);
+
+\end{tikzpicture}\end{document}

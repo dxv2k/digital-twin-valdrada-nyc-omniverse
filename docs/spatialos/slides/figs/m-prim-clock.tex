@@ -1,0 +1,33 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=0.9mm]
+\tikzset{k/.style={box,minimum width=36mm,minimum height=10mm,font=\scriptsize,inner sep=2pt}}
+% ---- clocks
+\node[k,minimum width=34mm,draw=cReuse,dashed] (cpu) at (17,41) {\textbf{processor, about $10^9$ Hz}\\sets how long computing takes};
+\node[k,minimum width=22mm] (hw) at (53,41) {\textbf{hardware}\\\textbf{timer}};
+\node[k,minimum width=34mm] (lin) at (91,41) {\textbf{Linux}\\100 to 1000 interrupts per s};
+\node[k,minimum width=28mm,draw=cA,fill=cA!10] (os) at (132,41) {\textbf{time step of the OS}\\$now \leftarrow now+1$: 1 s};
+\draw[flow] (hw) -- (lin);
+\draw[flow] (lin) -- (os);
+% ---- steps against the wall clock (1 s = 34 mm)
+\def\u{34}
+\node[lab,anchor=west] at (0,33) {\textbf{paced by the wall clock (not built):} the computer waits for the next second};
+\foreach \i/\a/\d in {0/4/7,1/5/17,2/5/17,3/4/6} {
+  \fill[cA!45] (\i*\u,23) rectangle ++(\a,5);
+  \fill[cB!55] (\i*\u+\a,23) rectangle ++(\d,5);
+  \draw[cSoft] (\i*\u,23) rectangle ++(\u,5);}
+\foreach \t in {0,...,4} {\draw (\t*\u,29.5) -- (\t*\u,22);\node[lab,anchor=north] at (\t*\u,21.8) {\t\,s};}
+\node[lab] at (26,25.5) {idle};
+\node[lab] at (128,25.5) {idle};
+\node[lab,anchor=north] (w) at (68,17) {limit of 0.5 s reached: undecided requests wait for the next step};
+\draw[flow,cBad] (w.north) -- (56,22.8);
+\fill[cBad] (55.4,23) rectangle (56.4,28);
+% ---- built: lockstep
+\node[lab,anchor=west] at (0,8.5) {\textbf{simulation (built):} the next step starts when the computing ends; simulated time still advances 1 s};
+\foreach \x/\a/\d/\n in {0/4/7/1,11/5/17/2,33/5/17/3,55/4/6/4} {
+  \fill[cA!45] (\x,0) rectangle ++(\a,5);
+  \fill[cB!55] (\x+\a,0) rectangle ++(\d,5);
+  \draw (\x,0) rectangle ++(\a+\d,5);
+  \node[lab] at (\x+\a+\d/2,2.5) {\n};}
+\draw[axis] (65,2.5) -- (76,2.5) node[lab,anchor=west] {computer time};
+\fill[cA!45] (103,0) rectangle ++(4,4); \node[lab,anchor=west] at (107.5,2) {reports, failures};
+\fill[cB!55] (103,-6) rectangle ++(4,4); \node[lab,anchor=west] at (107.5,-4) {decisions, at most 0.5 s};
+\end{tikzpicture}\end{document}

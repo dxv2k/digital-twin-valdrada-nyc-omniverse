@@ -1,0 +1,10 @@
+% Billboard app on the calls of the spatial OS. Example; nothing of it is built.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{st/.style={prop,minimum width=32mm,minimum height=25mm,text width=29mm}}
+\foreach \i/\t/\d/\c/\k in {0/{1\enspace Where?}/{last 30 days: people who look at each wall for 5 to 10\,s}/{read with error limit}/{A, B},1/{2\enspace What if?}/{one branch per place, all from the same past}/{fork}/{C},2/{3\enspace Choose}/{compare places, each with its error}/{in the app}/{--},3/{4\enspace Did it work?}/{after the board is up: read the same wall again}/{read with error limit}/{A}}{
+ \node[st] (s\i) at ({17+37.3*\i},26) {\textbf{\t}\\[0.8mm]\d};
+ \node[lab] at ({17+37.3*\i},8.6) {\textbf{Call:} \c};\node[lab] at ({17+37.3*\i},3.6) {\textbf{Concept:} \k};}
+\foreach \a/\b in {0/1,1/2,2/3}\draw[flow] (s\a)--(s\b);
+\draw[flow,draw=cAdapt,dashed] (s3.north)--++(0,5)-|node[lab,pos=0.25,fill=white]{compare the prediction of the branch with what happened} (s1.north);
+\end{tikzpicture}\end{document}

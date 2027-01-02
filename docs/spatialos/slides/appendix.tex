@@ -1,0 +1,374 @@
+% Appendix of the deck: input by deck.tex.
+\newcommand{\figslide}[4]{\begin{frame}[t]{#1}\begin{figure}\centering\includegraphics[width=134mm,height=50mm,keepaspectratio]{figs/#2}%
+\caption{#3}\end{figure}{\footnotesize\raggedright #4\par}\end{frame}} %plain
+\newenvironment{elements}{\par\vspace{0.5mm}\scriptsize\renewcommand{\arraystretch}{1.12}\setlength{\tabcolsep}{1.3mm}%
+\begin{tabular}{@{}L{30mm}L{33mm}L{36mm}L{38mm}@{}}\toprule
+\textbf{Element} & \textbf{Source} & \textbf{Change} & \textbf{Evidence}\\\midrule}{\bottomrule\end{tabular}}
+
+\begin{frame}[t]{Appendix A: further terms of the method}
+\label{terms:method}
+\vspace{-3.5mm}\fontsize{6.4}{7.2}\selectfont\setlength{\tabcolsep}{1.4mm}\renewcommand{\arraystretch}{0.86}
+\begin{tabular}{@{}L{37mm}L{70mm}L{32mm}@{}}\toprule
+\textbf{Term} & \textbf{Definition} & \textbf{Source of the term}\\\midrule
+\tableinput{glossary-more.tex}\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: further terms of the literature and the evaluation}
+\label{terms:eval}
+\vspace{-3.5mm}\fontsize{6.4}{7.2}\selectfont\setlength{\tabcolsep}{1.4mm}\renewcommand{\arraystretch}{0.86}
+\begin{tabular}{@{}L{37mm}L{70mm}L{32mm}@{}}\toprule
+\textbf{Term} & \textbf{Definition} & \textbf{Source of the term}\\\midrule
+\tableinput{glossary-eval.tex}\bottomrule
+\end{tabular}
+\end{frame}
+
+% families and works: part2/table.tex, one row per work; queries: concepts.md, section on searches
+\begin{frame}[t]{Appendix A: search method and the 23 reviewed works}
+\label{search}
+\vspace{-1mm}\begingroup\centering\footnotesize\renewcommand{\arraystretch}{1}\setlength{\tabcolsep}{1mm}
+\begin{tabular}{@{}L{38mm}L{105mm}@{}}\toprule
+\textbf{Family} & \textbf{Reviewed works (rows of the framework table)}\\\midrule
+4D volumes per flight (6) & \cite{astm2021f3548}; \cite{liu2024capacity}; \cite{kuo2024safety}; \cite{pradeep2026contingent}; \cite{bertram2021fastmdp}; \cite{fasmillan2024uspace}\\
+Cells, tiles, lanes (5) & \cite{dai2021airmatrix}; \cite{zahed2026resilient}; \cite{butler2020drone}; \cite{dresner2008multiagent}; \cite{sacharny2022lane}\\
+Movement planning (3) & \cite{silver2005cooperative}; \cite{ma2017delay}; \cite{chen2019robust}\\
+Computer systems (4) & \cite{ritchie1974unix}; \cite{gray1989leases}; \cite{mei2025aios}; \cite{stonebraker2007end}\\
+OS for airspace (2) & \cite{hsieh2020skytrakx}; \cite{chaudhary2026deconflict}\\
+Prices and scoring (3) & \cite{carraminana2025fair}; \cite{he2024pricing}; \cite{thomas2000survey}\\\midrule
+\textbf{Element of the design} & \textbf{Further queries (\N{n.queries}), with examples of search terms}\\\midrule
+Set of operations & \N{n.qops}: airspace operating system; volume reservation\\
+Report and observation times & \N{n.qtimes}: uncertainty region since last position; heartbeat and position timeout\\
+Take-off or landing observed & \N{n.qtakeoff}: alert inhibition near the ground\\
+Hold with count of withdrawals & \N{n.qhold}: hover replaces reservation\\\bottomrule
+\end{tabular}\par\endgroup
+\vspace{1.5mm}{\footnotesize\raggedright General web search in English, in part in Chinese, 27 and 28 December 2026; no systematic search in Scopus or IEEE Xplore. ASTM F3548 was read in its open interface and a preview copy. A source may exist that the search did not find.\par}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: operations with inputs and errors}
+\label{operations}
+\vspace{-1mm}\footnotesize\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}L{15mm}L{28mm}L{45mm}L{28mm}L{20mm}@{}}\toprule
+\textbf{Operation} & \textbf{Input} & \textbf{Result} & \textbf{Error} & \textbf{Linux analogue}\\\midrule
+Connect & operator session; own credentials$^\dagger$ & session for an agent of the operator & not connected; table full & fork\\
+Check & cells and intervals & free, or the intervals in conflict & cell taken; area closed & fcntl: test a lock\\
+Request & cells and intervals & reservation, granted as a whole & cell taken; area closed; table full & fcntl: lock a byte range\\
+Release & reservation & future cells freed; none if the agent is outside them & unknown reservation & fcntl: unlock\\
+Hold & none & present cell and cell above reserved; route dropped; other agents' reservations may be withdrawn & no observed position & none\\
+Report & position and velocity & position and time of last contact updated & invalid data & watchdog timer\\
+Query & reservation & state, start and end & unknown reservation & fstat\\\bottomrule
+\end{tabular}
+\par\vspace{1.5mm}$\dagger$ designed, not built. Further calls: Read (closed areas, own cells) and End (closes a session).
+\end{frame}
+
+% cells of the works: lit/*.tex, lit/rows/*.tex (sources there)
+\newenvironment{taxsrc}{\par\begingroup\vspace{-1.5mm}\centering\scriptsize\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{1.12}%
+\begin{tabular}{@{}L{34mm}L{18mm}L{22mm}L{22.5mm}L{20mm}L{17mm}@{}}\toprule
+\textbf{Approach} & \textbf{Primitives} & \textbf{State} & \textbf{Failure handling} & \textbf{Scheduling, admission} & \textbf{Operator}\\\midrule}{\bottomrule\end{tabular}\par\endgroup}
+
+\begin{frame}[t]{Appendix A: taxonomy with sources (1 of 2): space and movement}
+\label{taxsources}
+\begin{taxsrc}
+4D volumes per flight \parencite{astm2021f3548,liu2024capacity,kuo2024safety,pradeep2026contingent,bertram2021fastmdp,fasmillan2024uspace} & 4D volume & exchanged between suppliers & contingent flight; volume size open & priority or first come & suppliers act for operators\\
+Airspace cells \parencite{dai2021airmatrix,zahed2026resilient,butler2020drone} & exclusive cell & one central server; a controller per ground zone (one work) & closed region, local replanning (one work) & order of arrival & --\\
+Intersection tiles \parencite{dresner2008multiagent} & tile of a road intersection & intersection manager & after a crash, all requests rejected & order of arrival & --\\
+Lanes \parencite{sacharny2022lane} & slot in a lane & lane schedule & speed changes only & departure times & --\\
+Paths of many agents \parencite{silver2005cooperative,ma2017delay} & position and time step & reserved paths or visiting order & random delays & one by one or joint search & --\\
+Reachable sets \parencite{chen2019robust} & space-time & plans of higher priority & disturbance, one intruder & fixed priority & --\\
+\end{taxsrc}
+{\scriptsize\vspace{0.6mm}--: not reported.\par}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: taxonomy with sources (2 of 2): shared resources}
+\begin{taxsrc}
+Computer OS \parencite{ritchie1974unix,gray1989leases,mei2025aios} & file, process; language model, memory, tool & tables of the system & reservation expires & by priority; first come or in turns & --\\ % src: mei2025aios sec. 3.1, 3.3
+Main-memory database \parencite{stonebraker2007end} & data record & main memory, in partitions & recovery from replicas & one transaction at a time & --\\ % src: stonebraker2007end sec. 3, 4.1
+OS for airspace \parencite{hsieh2020skytrakx,chaudhary2026deconflict} & 4D volume or region & one airspace manager; design only (one work) & violation reported only & each request on arrival & --\\
+Prices \parencite{carraminana2025fair,he2024pricing} & 4D volume, route & flight records & -- & priority classes, tokens & cost of airspace by place and time\\
+Behavioural scoring \parencite{thomas2000survey} & credit limit & past behaviour of a borrower & -- & decision to lend & score of a borrower\\\midrule % src: thomas2000survey sec. 1
+\textbf{This study} & exclusive cell per time step & one state, from reports and towers & off-nominal volume, hold & once per time step, whole request & score and budget (designed)\\
+\end{taxsrc}
+{\scriptsize\vspace{0.6mm}--: not reported.\par}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: components with sources}
+\label{sumsources}
+\vspace{-1.5mm}\begingroup\centering\scriptsize\setlength{\tabcolsep}{1.1mm}\renewcommand{\arraystretch}{1.04}
+\begin{tabular}{@{}L{24mm}L{46mm}L{35mm}L{20mm}L{11.5mm}@{}}\toprule
+\textbf{Component} & \textbf{Mechanism} & \textbf{Source} & \textbf{Evaluated by} & \textbf{Status}\\\midrule
+Primitives (RQ1) & cells reserved for one agent; margins \N{p.rbuf}\,m and \N{p.tbuf} time steps, set here & exclusive cells over time: \cite{dai2021airmatrix}; \cite{dresner2008multiagent} & losses of separation & built\\
+Operations (RQ1) & connect, check, request, release, hold, report, query & parts: \cite{ritchie1974unix}; set: none found & not separately & built\\
+State (RQ2) & tables in main memory from reports and observations; one writer & \cite{stonebraker2007end}; \cite{schneider1990statemachine} & holds outside cells & built\\
+Propagation (RQ2) & notification with the reply to the next call & \cite{manpages2026signal} & closed area in gusts & built\\
+Failure handling (RQ3) & volume grows with the time since the last observation; hold; release after vacancy (thresholds set here) & \cite{astm2021f3548}; \cite{mitchell2005reachable}; release: \cite{zahed2026resilient} & withdrawals, collisions & built\\
+Scheduling (RQ4) & once per time step: emergencies, then fewest recent decisions & \cite{zahed2026resilient}; \cite{corbato1962ctss} & computing time & built\\
+Admission (RQ5) & whole route or nothing; later departure & \cite{havender1968avoiding}; \cite{odoni1987flow} & demand served & built\\\midrule
+Operator (RQ6) & fixed rule: connects, starts agents, assigns parcels & -- & delivery run & built\\
+Score, budget (RQ6) & score 300 to 850 from the record of an operator sets its cell-hours per day & \cite{carraminana2025fair}; \cite{thomas2000survey} & not evaluated & designed\\\bottomrule
+\end{tabular}\par\endgroup
+{\scriptsize\vspace{0.6mm}None found: our search found no source.\par}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: nearest works by component}
+\vspace{-1mm}\renewcommand{\compfont}{\footnotesize\renewcommand{\arraystretch}{1.08}}
+\begin{comptable}{Source}
+\cite{astm2021f3548} & 4D volume & suppliers, discovery service & contingent state, notification & regulator-set priority & overlap check before departure\\
+\cite{dai2021airmatrix} & airspace cell & server compares tracks with plans & not treated in planning & arrival; \N{lit.dai} flights in \N{lit.daisec}\,s & flight delay\\
+\cite{dresner2008multiagent} & cell of a road intersection & intersection manager & after a crash, all requests rejected & order of arrival & vehicle delay\\
+\cite{butler2020drone} & airspace cell, against congestion & one service, a controller per ground zone & withdrawal, others rerouted; collision avoidance assumed & not reported & not reported\\
+\cite{zahed2026resilient} & cell of a fixed route & one central controller & region closed; release after vacancy & arrival, emergency first & \N{lit.zahedacc}\,\% accepted\\
+\cite{hsieh2020skytrakx} & 4D volume & one airspace manager & violation reported & up to \N{lit.hsieh} UAVs & rejected, then repeated\\
+\end{comptable}
+
+\end{frame}
+
+\begin{frame}[t]{Appendix A: external values for admission}
+\label{capacity}
+\par\vspace{1mm}\small\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{@{}L{43mm}L{94mm}@{}}\toprule
+\textbf{Source} & \textbf{Result}\\\midrule
+\cite{evans2020fairness} & ground delay up to \N{lit.evans} for the operator that files later (\N{lit.evansrate} requests per hour)\\
+\cite{liu2024capacity} & accepted flights fall from about \N{lit.liuhi}\,\% to \N{lit.liulo}\,\% with longer reserved intervals (launch window \N{lit.liuwin} min)\\
+\cite{liu2025rejection} & quoted there: about \N{lit.fcfs}\,\% accepted one by one, \N{lit.batch}\,\% in batches\\
+\cite{bulusu2017threshold} & capacity: traffic at which a chosen metric passes a threshold\\\bottomrule
+\end{tabular}
+\rt{The scenarios differ from those of this study. The values are an external reference for RQ5, not a comparison.}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: re-used elements}
+\vspace{1mm}\small\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{78mm}L{60mm}@{}}\toprule
+\textbf{Element} & \textbf{Source}\\\midrule
+Exclusive reservation of cells over time & \cite{dai2021airmatrix}; \cite{dresner2008multiagent}\\
+Flight states and off-nominal volume & \cite{astm2021f3548}\\
+Radius from the time without observation & \cite{mitchell2005reachable}; \cite{chen2019robust}\\
+Decision on the whole request; expiry & \cite{havender1968avoiding}; \cite{gray1989leases}\\
+Collision interval and later departure & \cite{phillips2011sipp}; \cite{odoni1987flow}\\
+Release after confirmed vacancy & \cite{zahed2026resilient}\\\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: elements of the primitives}
+\begin{elements}
+Cell per time step & \cite{dai2021airmatrix}; \cite{foina2015airparcel} & none & one cell size only; effect of size not measured\\
+Reservation & \cite{astm2021f3548}; \cite{icao2005gatmoc} & cells instead of polygons; exclusive, unlike \textcite{johnson2020conflict} & time margin \N{p.tbuf} to \N{tbuf.val} time steps: \N{D.s1k.air} to \N{tbuf.s1k.airborne} airborne UAVs, \N{tbuf.s1k.intr} losses of separation (M)\\
+One reservation per cell and time step & \cite{silver2005cooperative}; \cite{dresner2008multiagent}; \cite{blomberg2019drone} & none & \N{D.s10k.intr} losses of separation in \N{d.fh10} flight-hours (L, D)\\
+\end{elements}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: elements of the primitives and operations}
+\begin{elements}
+Decision on the whole request; expiry & \cite{havender1968avoiding}; \cite{gray1989leases}; \cite{eu2021uspace} & none & \N{D.s1k.rej} of the requests rejected (M)\\
+Operations with defined errors & parts: \cite{ritchie1974unix}; nearest: \cite{hsieh2020skytrakx}, \cite{chaudhary2026deconflict} & our search found no source & decision in \N{D.s1k.dec}\,$\mu$s (median, M); benefit for developers not measured\\
+Notifications with operation results & \cite{ritchie1974unix}; \cite{manpages2026signal} & own meanings; \N{p.grace} time steps to react & delay until reaction not measured\\
+Collision interval in the answer & \cite{interuss2021utmapi}; \cite{phillips2011sipp}; \cite{odoni1987flow} & interval per cell; search for a departure on board & \N{d.offpc}\,\% of the flights in the delivery run left at an offered time (one seed)\\
+\end{elements}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: elements of failure handling}
+\begin{elements}
+Flight states, conformance & \cite{astm2021f3548}; \cite{eu2021uspace} & one OS instead of several suppliers & \N{windblind.nonconf} non-conformances in gusts without notification; drift of \N{p.driftbias}\,m/s caused none\\
+Release after confirmed vacancy & \cite{robinson1872signaling}; \cite{cfr2025signal}; \cite{zahed2026resilient} & \N{p.clear} time steps without radar detection; \N{p.unc} without radar cover & \N{auto.D.s1k.clear} time steps on average, \N{auto.D.s1k.clearmax} at most (M, agent lands)\\
+Separate use of report and observation times & parts: \cite{chandra1996unreliable}; \cite{mitchell2005reachable} & our search found no source & comparison with one time not measured\\
+Protection of occupied cells & \cite{zahed2026resilient}; \cite{cfr2025signal}; \cite{coffman1971deadlocks} & also for holds, contingent agents, take-off and landing & \N{r.Dlands.pair} collisions between UAVs in one run with lost links; not tested alone\\
+\end{elements}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: elements of failure handling (continued)}
+\begin{elements}
+Take-off or landing inferred from observation & parts: \cite{bell1975v6slp}; \cite{astm2021f3548}; \cite{eurocontrol2025acas} & our search found no source & not measured alone\\
+Hold with count of withdrawals & parts: \cite{easa2022uspace}; \cite{hoekstra2002freeflight}; \cite{sedov2017decentralized}; nearest: \cite{butler2020drone}, \cite{zahed2026resilient}, \cite{sabet2026tactical} & our search found no source & \N{r.Dhovers.withdr} withdrawals per run with lost links (M)\\
+Off-nominal volume of an unknown object & \cite{zhu2016geofencing}; \cite{levin1975policy}; \cite{wright2002lsm} & prediction in a separate module & \N{rogue.D.s1k.rcoll} collisions with unknown objects over \N{rogue.seeds} seeds (S, E)\\
+Weather restriction & \cite{eu2021uspace}; \cite{awduche2001rsvpte}; \cite{faa2026notam} & withdrawal at the start time; wind limit per UAV class & losses of separation \N{windblind.intr} without notification, \N{wind.intr} with notification (one seed)\\
+\end{elements}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: supporting elements}
+\begin{elements}
+Agent register & \cite{ritchie1974unix}; \cite{ieee2024posix} & entry removed after \N{p.reap} time steps without operator report & unit test only\\
+Order of decisions by counter & \cite{torvalds1991linux}; \cite{corbato1962ctss} & counter falls per decided request & arrival order not compared\\
+Cruise layers by heading & \cite{icao1990annex2}; \cite{sunil2016structure} & none & \N{B.s1k.top}\,\% of the flights in the top layer (M, B)\\
+Route planning and delay on board & \cite{odoni1987flow}; \cite{sacharny2019lane}; \cite{bertram2021fastmdp} & none & mean ground delay \N{D.s1k.gdelay}\,s (M, D)\\
+Landing sites and charging bays & \cite{dijkstra1968cooperating}; \cite{vascik2019vertiport}; \cite{guerreiro2020vertiport} & notification of a free bay & first conflict above a landing site in \N{D.s1k.pad}\,\% of the rejections (M)\\
+Permitted area of an agent & \cite{bell1979v7chroot}; \cite{stevens2015geofencing} & none & unit test only\\
+Names of landing sites, zones, sensors & \cite{pike1992namespaces} & one flat table & --\\
+\end{elements}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: supporting elements (continued)}
+\begin{elements}
+Tables of fixed size & \cite{torvalds1991linux} & none & peak \N{D.s10k.ivals} of \N{l.ivals} intervals (L)\\
+Cell-seconds as unit of use & \cite{carraminana2025fair} & none & not reported\\
+Event log & \cite{mohan1992aries} (contrast) & record only, no recovery & source of all counts\\
+Avoidance on board & \cite{kuchar2000review}; \cite{kuchar2007tcas} & none & collisions between UAVs: \N{C.s1k.coll} (C), \N{B.s1k.coll} (B) at M\\
+OS uses observations only & \cite{astm2021f3548}; \cite{eu2021uspace} & none & --\\
+\end{elements}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: glossary terms and names in the source code}
+\vspace{2mm}\footnotesize\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}L{42mm}L{42mm}L{50mm}@{}}\toprule
+\textbf{Term} & \textbf{Name in the code} & \textbf{File in \file{spatialos/}}\\\midrule
+Cell, time step & \code{voxel}, \code{tick} & \file{grid.py}, \file{kernel/kernel.py}\\
+Reservation & \code{Claim} & \file{kernel/claims.py}\\
+Reservation table & \code{DictSpaceTable} & \file{kernel/space\_table.py}\\
+Operating system (OS) & \code{Kernel} & \file{kernel/kernel.py}\\
+Request, check, release, hold & \code{claim}, \code{check}, \code{release}, \code{hold} & \file{kernel/calls.py}\\
+Rejection & \code{EBUSY} & \file{kernel/errno.py}\\
+Lost link; take-off or landing & \code{LOST}; \code{COMMITTED} & \file{kernel/calls.py}\\
+Conformance, off-nominal volume & \code{check}, \code{update\_volumes} & \file{kernel/conformance.py}\\
+Notifications & \code{SIG\_*} & \file{kernel/signals.py}\\
+Scenarios S, M, L & \code{s\_small}, \code{s1k}, \code{s10k} & \file{configs/} (repository root)\\\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}[t]{Appendix A: sequence of one time step, and main parameters}
+\begin{figure}\centering\includegraphics{figs/tick}\caption{Steps of the OS in one time step. Check, release and hold are answered at once.}\end{figure}
+\vspace{-1mm}\scriptsize
+\begin{tabular}{@{}lllllll@{}}\toprule
+Cell & Time step & Route margin & Time margin & Cruise speed & Lost link after & Contingent after\\
+\N{p.voxel}\,m & \N{p.tick}\,s & \N{p.rbuf}\,m & \N{p.tbuf} steps & \N{p.speed}\,m/s & \N{p.link} steps & \N{p.grace} steps\\\midrule
+Vacancy & No radar cover & Hold & Reservations per agent & Horizon & Radar range & Radar noise\\
+\N{p.clear} steps & \N{p.unc} steps & \N{p.holdttl} steps & \N{l.open} & \N{l.hor} steps & \N{p.range}\,m & \N{p.psig}\,m\\\bottomrule
+\end{tabular}
+\end{frame}
+
+\figslide{Appendix A: cells reserved by a route}{tube}{Side view of a route. Shaded: reserved cells.}{The margin of \N{p.rbuf}\,m also reserves cells in the layers above and below the cruise layer.}
+\figslide{Appendix A: search for a departure time}{nextslot}{Collision intervals of two cells $v$ and $w$, and three requests of one agent.}{The agent delays its departure beyond every collision interval and requests again. This search was used in the delivery run; the runs A to E use fixed delays.}
+\figslide{Appendix A: radius of the off-nominal volume}{twoclocks}{Example: radar observes the agent for two time steps after the lost link is detected.}{The volume covers all layers above the area with radius $\rho$.}
+\figslide{Appendix A: release after confirmed vacancy}{endednotfree}{Example of a lost link. One late detection restarts the count.}{In scenario M, UAVs that land after \N{p.autoland}\,s had their cells released after \N{auto.D.s1k.clear} time steps on average. The rule for cells without radar cover was not exercised (\N{auto.D.s1k.unc} cases).}
+\figslide{Appendix A: hold}{hold}{Side view before and after a hold.}{The remaining route is released after \N{p.holdrel} time steps. \N{hold.found} of \N{hold.all} holds in one run (lost link, hovers) ended outside the reserved cells, because the stopping distance is longer than a cell.}
+\figslide{Appendix A: weather restriction}{amend}{Replacement of a reservation before the start of a restriction.}{The new reservation is granted before the old one is released.}
+
+\begin{frame}[t]{Appendix A: priority between reservations}
+\vspace{2mm}\footnotesize\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{29mm}L{16mm}L{20mm}L{23mm}L{18mm}L{18mm}@{}}\toprule
+\textbf{New reservation} & \textbf{Free cell} & \textbf{Nominal agent} & \textbf{Take-off, landing, hold} & \textbf{Contingent agent} & \textbf{Building}\\\midrule
+Request & granted & rejected & rejected & rejected & rejected\\
+Emergency request & granted & withdrawal & rejected & rejected & rejected\\
+Hold & granted & withdrawal & cell omitted & cell omitted & cell omitted\\
+Off-nominal volume & granted & withdrawal & cell omitted & cell omitted & cell omitted\\\bottomrule
+\end{tabular}\par\vspace{3mm}
+Columns: present holder of the cell. One exception: a hold takes the cell in which the agent itself is, also from an agent in take-off or landing.
+\end{frame}
+
+%-------------------------------------------------------------------------------------------------- results
+\begin{frame}[t]{Appendix B: loss of separation at equal demand}
+\begin{figure}\centering\includegraphics{figs/safety}
+\caption{Conditions A to E, mean of three seeds, logarithmic axis. D and E are zero in every fault-free run.}\end{figure}
+\footnotesize
+D and E have less traffic than A to C at equal demand. Avoidance alone (C) gives more collisions between UAVs than B in scenario M: \N{C.s1k.coll} and \N{B.s1k.coll} per run.
+\end{frame}
+
+\begin{frame}[t]{Appendix B: traffic and rejected requests}
+\begin{columns}[T,onlytextwidth]
+\column{70mm}\footnotesize\raggedright
+\begin{tabular}{@{}lrrr@{}}\toprule
+& S & M & L\\\midrule
+Airborne, B & \N{B.ssmall.air} & \N{B.s1k.air} & \N{B.s10k.air}\\
+Airborne, D & \N{D.ssmall.air} & \N{D.s1k.air} & \N{D.s10k.air}\\
+Requests rejected, D & \N{D.ssmall.rej} & \N{D.s1k.rej} & \N{D.s10k.rej}\\
+Flights abandoned, D & \N{D.ssmall.given}\,\% & \N{D.s1k.given}\,\% & \N{D.s10k.given}\,\%\\
+Ground delay, D (s) & \N{D.ssmall.gdelay} & \N{D.s1k.gdelay} & \N{D.s10k.gdelay}\\\bottomrule
+\end{tabular}\\[3mm]
+Measured causes in scenario M:
+\begin{itemize}
+\item cells above shared landing sites: first conflict in \N{D.s1k.pad}\,\% of the rejections
+\item buildings: \N{B.s1k.top}\,\% of the flights in the top layer
+\item time margins: a low city and short margins give \N{both.s1k.airborne} airborne UAVs instead of \N{D.s1k.air}
+\end{itemize}
+\column{73mm}
+\begin{figure}\centering\includegraphics[height=52mm]{figs/refusals}\caption{Rejected requests by the first cell in conflict, condition D.}\end{figure}
+\end{columns}
+\end{frame}
+
+\begin{frame}[t]{Appendix B: computing time}
+\footnotesize\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Condition D (reservation of cells) & S & M & L & M, lost link, & M, lost link,\\
+& & & & hovers & lands\\\midrule
+Runs & \N{r.timeS.runs} & \N{r.timeM.runs} & \N{r.timeL.runs} & \N{r.timeMhovers.runs} & \N{r.timeMlands.runs}\\
+Airborne UAVs, mean & \N{r.timeS.air} & \N{r.timeM.air} & \N{r.timeL.air} & \N{r.timeMhovers.air} & \N{r.timeMlands.air}\\
+Requests per time step & \N{r.timeS.req} & \N{r.timeM.req} & \N{r.timeL.req} & \N{r.timeMhovers.req} & \N{r.timeMlands.req}\\
+Computing time, median (ms) & \N{r.timeS.median} & \N{r.timeM.median} & \N{r.timeL.median} & \N{r.timeMhovers.median} & \N{r.timeMlands.median}\\
+99th percentile (ms) & \N{r.timeS.p99} & \N{r.timeM.p99} & \N{r.timeL.p99} & \N{r.timeMhovers.p99} & \N{r.timeMlands.p99}\\
+Maximum (ms) & \N{r.timeS.max} & \N{r.timeM.max} & \N{r.timeL.max} & \N{r.timeMhovers.max} & \N{r.timeMlands.max}\\
+Time steps over the time limit, all runs & \N{r.timeS.over} & \N{r.timeM.over} & \N{r.timeL.over} & \N{r.timeMhovers.over} & \N{r.timeMlands.over}\\
+Time steps with waiting requests, all runs & \N{r.timeS.queuesteps} & \N{r.timeM.queuesteps} & \N{r.timeL.queuesteps} & \N{r.timeMhovers.queuesteps} & \N{r.timeMlands.queuesteps}\\
+Waiting requests, maximum & \N{r.timeS.queuemax} & \N{r.timeM.queuemax} & \N{r.timeL.queuemax} & \N{r.timeMhovers.queuemax} & \N{r.timeMlands.queuemax}\\\bottomrule
+\end{tabular}\par\vspace{3mm}
+Four runs at a time on an AMD Ryzen 5 2600 (six cores), one thread per run, Python 3.13. Decisions stop after \N{p.budget}\,s in a time step; the remaining requests wait for the next. In an earlier sweep of the same runs, L had a median of \N{D.s10k.tick}\,ms, a maximum of \N{D.s10k.max}\,ms and \N{b.over1} time step over the time limit. The lost-link columns use three seeds, fewer than the results with faults. %plain
+\end{frame}
+
+\begin{frame}[t]{Appendix B: runs in New York}
+\begin{columns}[T,onlytextwidth]
+\column{78mm}
+\begin{figure}\centering\includegraphics[height=45mm]{figs/heights}\caption{New York, side \N{km.s1k}\,km: trips without a straight route, by height of the layers.}\end{figure}
+\column{62mm}
+\vspace{2mm}\footnotesize\raggedright
+Layers above the roofs (\N{lay.high}\,m), scenario M:\\[2mm]
+\begin{tabular}{@{}L{34mm}rr@{}}\toprule
+& B & D\\\midrule
+Losses of separation per run & \N{B.nycs1khigh.intr} & \N{D.nycs1khigh.intr}\\
+Airborne UAVs & \N{B.nycs1khigh.air} & \N{D.nycs1khigh.air}\\
+Flights abandoned & 0\,\% & \N{D.nycs1khigh.givenup}\,\%\\\bottomrule %plain
+\end{tabular}
+\end{columns}
+\end{frame}
+
+\begin{frame}[t]{Appendix B: results with faults}
+\vspace{1mm}\footnotesize\renewcommand{\arraystretch}{1}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Condition D, scenario M & no fault & lost link, & lost link, & unknown\\
+& & hovers & lands & object\\\midrule
+Seeds & \N{r.Dnone.runs} & \N{r.Dhovers.runs} & \N{r.Dlands.runs} & \N{r.Drogue.runs}\\
+Flight-hours & \N{r.Dnone.fh} & \N{r.Dhovers.fh} & \N{r.Dlands.fh} & \N{r.Drogue.fh}\\
+Losses of separation & \N{r.Dnone.loss} & \N{r.Dhovers.loss} & \N{r.Dlands.loss} & \N{r.Drogue.loss}\\
+\quad per 1,000 flight-hours & \N{r.Dnone.lossrate} & \N{r.Dhovers.lossrate} & \N{r.Dlands.lossrate} & \N{r.Drogue.lossrate}\\
+\quad 95\,\% Poisson interval & \N{r.Dnone.losslo}--\N{r.Dnone.losshi} & \N{r.Dhovers.losslo}--\N{r.Dhovers.losshi} & \N{r.Dlands.losslo}--\N{r.Dlands.losshi} & \N{r.Drogue.losslo}--\N{r.Drogue.losshi}\\
+Collisions with buildings & \N{r.Dnone.bld} & \N{r.Dhovers.bld} & \N{r.Dlands.bld} & \N{r.Drogue.bld}\\
+\quad per 1,000 flight-hours & \N{r.Dnone.bldrate} & \N{r.Dhovers.bldrate} & \N{r.Dlands.bldrate} & \N{r.Drogue.bldrate}\\
+Collisions between UAVs & \N{r.Dnone.pair} & \N{r.Dhovers.pair} & \N{r.Dlands.pair} & \N{r.Drogue.pair}\\
+Collisions with unknown objects & \N{r.Dnone.objcoll} & \N{r.Dhovers.objcoll} & \N{r.Dlands.objcoll} & \N{r.Drogue.objcoll}\\
+Served flights per run & \N{r.Dnone.served} & \N{r.Dhovers.served} & \N{r.Dlands.served} & \N{r.Drogue.served}\\
+Airborne UAVs, mean & \N{r.Dnone.air} & \N{r.Dhovers.air} & \N{r.Dlands.air} & \N{r.Drogue.air}\\\bottomrule
+\end{tabular}
+
+\vspace{1mm}\scriptsize
+D: reservation of cells. Counts are sums over all seeds. The \N{r.Dlands.pair} collisions between UAVs are repeated contacts of one pair in one run with \N{b.pairloss} losses of separation (inferred from the event log). All collisions with buildings in \N{b.bldknown} of the \N{r.Dlands.runs} runs are UAVs with a lost link; the other runs do not record the UAV. A drift of \N{p.driftbias}\,m/s (\N{seeds} seeds) is compensated by the flight controller: no non-conformance, \N{drift.D.s1k.done} served flights per run.
+\end{frame}
+
+\begin{frame}[t]{Appendix B: weather restriction (one seed)}
+\vspace{2mm}
+\begin{tabular}{@{}lrr@{}}\toprule & notified & not notified\\\midrule
+Losses of separation & \N{wind.intr} & \N{windblind.intr}\\
+Collisions between UAVs & \N{wind.cp} & \N{windblind.cp}\\
+Collisions with buildings & \N{wind.cs} & \N{windblind.cs}\\
+Non-conformances & \N{wind.nonconf} & \N{windblind.nonconf}\\
+Flight-hours & \N{wind.fh} & \N{windblind.fh}\\
+Parcels delivered & \N{wind.parcels} & \N{windblind.parcels}\\\bottomrule\end{tabular}\par\vspace{3mm}
+\footnotesize
+\N{wind.told} UAVs were notified; \N{d.amended} changed their route in flight. Condition D, New York, delivery traffic.
+\end{frame}
+
+\begin{frame}[t]{Appendix B: comparison with contact-based planning}
+\vspace{2mm}\footnotesize\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}L{26mm}L{54mm}L{54mm}@{}}\toprule
+& \cite{kamm2026contact} & \textbf{This study}\\\midrule
+Decision & one solver adjusts all trajectories together & one request at a time, granted or rejected\\
+Known in advance & all starts, goals and a common horizon & only the requests that have arrived\\
+Motion & double integrator; limits tested with \N{sci.box} robots & point mass with lag, wind and speed limits\\
+Obstacles, faults & none; obstacles named as an extension & buildings, lost links, drift, unknown objects\\
+Scale & \N{sci.n} robots in \N{sci.t}\,s, one batch, planar & \N{D.s10k.air} airborne UAVs (L, D), online\\
+Cost of a conflict & detour & rejected request\\\bottomrule
+\end{tabular}\par\vspace{4mm}
+The scales are not comparable: one batch against a stream of requests. A planner of this kind on board, applied before a request, is planned and not built.
+\end{frame}
+
+\begin{frame}[t,allowframebreaks]{Appendix C: numbers and their source files}
+\tiny Files: \file{report.md}, \file{nyc.md}, \file{nyc-runs.md}, \file{appendix-variations.md} in \file{docs/spatialos/reports/}; \file{WORKLOG.md} in \file{docs/spatialos/}; \file{slides/data/} holds the metrics of the delivery and wind runs. The values are read by \file{slides/numbers.py}, not typed. File names and parameter names are those of the source code.\par
+\input{numbers-frames}
+\end{frame}
+
+\begin{frame}[t,allowframebreaks]{References}
+\printbibliography[heading=none]
+\end{frame}

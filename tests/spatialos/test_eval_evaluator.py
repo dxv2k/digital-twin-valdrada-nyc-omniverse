@@ -222,7 +222,8 @@ def test_empty_run_has_every_key_and_nulls():
         "holds", "hold_cascades", "nonconformance_count", "nonconformance_mean_ticks", "contingent_count",
         "time_to_clear_mean_ticks", "time_to_clear_max_ticks", "not_cleared", "uncovered_releases",
         "mean_airborne", "peak_airborne", "peak_intervals", "peak_actors", "peak_claims", "peak_tracks",
-        "queue_len_mean", "queue_len_max", "cruise_layer_counts", "end_reasons"}
+        "queue_len_mean", "queue_len_max", "cruise_layer_counts", "end_reasons",
+        "offnominal_mean", "offnominal_max", "contingent_mean", "contingent_max"}
     assert set(out["wall"]) == {
         "tick_ms_median", "tick_ms_p99", "tick_ms_max", "tick_overruns", "decision_us_median",
         "decision_us_p99", "rtf", "wall_s", "world_s", "eval_s", "actors_s", "kernel_s"}

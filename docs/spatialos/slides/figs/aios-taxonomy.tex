@@ -1,0 +1,18 @@
+% Taxonomy of the reviewed works. Dagger: not peer-reviewed.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\node[osb,minimum width=24mm,minimum height=16mm] (r) at (12,0) {\textbf{Works related}\\\textbf{to AIOS}};
+\foreach \i/\t/\w in {
+0/{OS for agents}/{AIOS, LSFS, Cerebrum, UFO2, Steinder and Franke;\\Ge et al.$^{\dagger}$, LiteCUA$^{\dagger}$},
+1/{LLM serving with\\OS mechanisms}/{Orca, vLLM, FastServe, VTC, SGLang, Parrot, InferCept, Agentix;\\multiplexing: AlpaServe, MuxServe, Prism, SLoRA, Punica},
+2/{Memory and context}/{CoALA, Generative Agents, MemoryOS, A-Mem, Mem0, ClawVM;\\MemGPT$^{\dagger}$},
+3/{Isolation and access control}/{IsolateGPT, CaMeL, FIDES, ACE; Progent$^{\dagger}$},
+4/{Agent frameworks,\\tool use}/{ReAct, Reflexion, AutoGen, MetaGPT; Open Interpreter$^{\dagger}$},
+5/{Agents that operate\\a computer}/{UFO; OS-Copilot$^{\dagger}$},
+6/{Benchmarks}/{tasks: MINT, GAIA, SWE-bench, AgentBench, OSWorld, HumanEval$^{\dagger}$;\\attacks: AgentDojo, ASB}}{
+ \pgfmathsetmacro\y{23.7-7.9*\i}
+ \node[box,anchor=west,minimum width=35mm,minimum height=7.2mm,text width=33.6mm,inner sep=0.5pt,font=\footnotesize] (f\i) at (30,\y) {\t};
+ \draw[line width=0.8pt] (r.east)--(27,0)|-(f\i.west);
+ \draw[line width=0.5pt] (f\i.east)--(69,\y);
+ \node[anchor=west,align=left,text width=75mm,inner sep=0pt,font=\scriptsize] at (70,\y) {\w};}
+\end{tikzpicture}\end{document}

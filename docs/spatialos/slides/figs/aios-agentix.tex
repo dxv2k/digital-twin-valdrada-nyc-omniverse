@@ -1,0 +1,12 @@
+% Agentix: program-level attained service and queues. Luo et al. 2026, sec. 4.2, Algorithm 1. Programs and times invented.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\node[sm,font=\scriptsize\bfseries] at (15,41) {Process table};
+\node[sm] at (15,28.5) {\renewcommand{\arraystretch}{1.25}\begin{tabular}{@{}l@{\hspace{2mm}}r@{}}\hline program & served\\\hline P1 & 1\,s\\P2 & 9\,s\\P3 & 40\,s\\\hline\end{tabular}};
+\node[sm] at (15,9) {new call enters the\\queue that matches\\its program};
+\foreach \i/\q/\p/\s in {0/Q1/P1/{short slice},1/Q2/P2/{},2/QK/P3/{long slice}}{\draw[draw=cA,fill=cA!8] (38,{31-11.5*\i}) rectangle (62,{38-11.5*\i});\node[sm,anchor=east] at (37.2,{34.5-11.5*\i}) {\q};\node[osb,sm,minimum width=7mm,minimum height=4.6mm] (c\i) at (57,{34.5-11.5*\i}) {\p};\node[sm,anchor=west] at (38.3,{34.5-11.5*\i}) {\s};}
+\draw[flow,draw=cBad] (45,31)--node[sm,right,xshift=1.2mm,text=cBad]{demoted}(45,26.5);\draw[flow,draw=cBad] (45,19.5)--(45,15);
+\node[dev,minimum width=13mm,minimum height=27mm] (e) at (77,23) {LLM\\engine\\(GPU)};
+\foreach \i in {0,1,2}\draw[flow] (62,{34.5-11.5*\i})--(e.west|-0,{34.5-11.5*\i});
+\draw[flow,draw=cB] (50,8)--(50,4.8)--(66,4.8)--(66,39.5)--(59,39.5)--(59,38);\node[sm,text=cB,anchor=west] at (34,2) {waited too long: promoted to Q1};
+\end{tikzpicture}\end{document}

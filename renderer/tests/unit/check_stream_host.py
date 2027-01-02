@@ -873,6 +873,24 @@ def part_cells() -> None:
           and not bs.has_work() and bs.pending().levels == 0)
 
 
+def part_box() -> None:
+    print("--- 4c. the fixed set of --stream-box")
+    cat, ad = cell_catalog(), FakeAdapter()
+    st = TileStream(cat, ad, StreamConfig(box=(600.0, 0.0, 2560.0, 1000.0), far_radius=1000.0, max_tiles=99, max_far=99))
+    check("nothing is ready before it is loaded", st.has_work() and not st.ready_around(700.0, 100.0))
+    st.settle()
+    want = {S.tile_key(x, z) for x in range(1, 5) for z in range(0, 2)}
+    check("every near tile touching the box is in, a tile that only shares an edge is not", set(st.resident) == want, str(sorted(st.resident)))
+    check("far tiles within the radius of the box are in, their cells under near tiles are hidden",
+          st.far_resident == {"-1_0", "0_0", "1_0"} and ad.cells_hidden == want, f"{sorted(st.far_resident)}")
+    calls = len(ad.calls)
+    for cams in ([(60000.0, 60000.0)], [(2000.0, 100.0), (0.0, 0.0)]):
+        st.observe(cams)
+        st.pin([(5000.0, 5000.0)])
+        check("cameras change nothing: no work, no pending tile, no capture waits",
+              not st.has_work() and st.pending().levels == 0 and st.ready_around(60000.0, 60000.0) and len(ad.calls) == calls)
+
+
 def part_usd_cells() -> None:
     print("--- 5b. far cells, unload_all and build_stream on a USD stage")
     try:
@@ -924,6 +942,13 @@ def part_usd_cells() -> None:
         check("everything out: every cell shown again, no visibility opinion and no tile or cell spec left in the session layer",
               "visibility" not in text and not re.search(r'over "[TC][n0-9]', text) and ad.stats["cells_shown"] == ad.stats["cells_hidden"],
               repr([l for l in text.splitlines() if 'over "' in l][:5]))
+
+        drop = StageTiles(stage, log=lambda *_a: None, drop_cells=True)
+        drop.apply([Toggle("cell", "2_1", False), Toggle("far", "0_0", True)])
+        gone = stage.GetPrimAtPath("/World/Far/F0_0/C2_1")
+        check("drop_cells: a hidden cell is deactivated, so nothing of it is composed", not gone.IsActive() and not gone.GetChildren())
+        drop.apply([Toggle("cell", "2_1", True), Toggle("far", "0_0", False)])
+        check("drop_cells: shown again, it leaves no opinion", not re.search(r'over "C', stage.GetSessionLayer().ExportToString()))
 
         st.observe([(1024.0, 1024.0)])
         st.settle()
@@ -1697,6 +1722,7 @@ def main(argv=None) -> int:
     part_far_night()
     part_real_meta()
     part_cells()
+    part_box()
     part_usd()
     part_usd_cells()
     part_open_scene()

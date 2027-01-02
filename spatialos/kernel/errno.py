@@ -4,13 +4,15 @@ ENOENT = 2     # unknown name
 EBADF = 9      # unknown claim descriptor
 ECHILD = 10    # no child to collect
 EAGAIN = 11    # a table is full
+EACCES = 13    # space closed by weather to the caller's class
 EBUSY = 16     # space conflict
+EEXIST = 17    # already registered or docked, or the serial is in use
 EINVAL = 22    # malformed argument, volume outside the world, time in the past or beyond the horizon
 ENOSYS = 38    # not implemented
 
 NAMES = {
     EPERM: "EPERM", ENOENT: "ENOENT", EBADF: "EBADF", ECHILD: "ECHILD",
-    EAGAIN: "EAGAIN", EBUSY: "EBUSY", EINVAL: "EINVAL", ENOSYS: "ENOSYS",
+    EAGAIN: "EAGAIN", EACCES: "EACCES", EBUSY: "EBUSY", EEXIST: "EEXIST", EINVAL: "EINVAL", ENOSYS: "ENOSYS",
 }
 
 

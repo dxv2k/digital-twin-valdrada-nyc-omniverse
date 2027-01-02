@@ -1,0 +1,15 @@
+% lit silver2005cooperative: cooperative path finding with a shared reservation table (AIIDE 2005). Facts: see comments % src: on each line.
+\begin{frame}[t]{Path planning with a shared space-time reservation table (Silver 2005)}
+\litpath{Plan the movement \,/\, paths of many agents \,$\cdot$\, conference, AIIDE \,$\cdot$\, 925 citations (S2)}
+\begin{columns}[T]
+\begin{column}{0.585\textwidth}\centering\includegraphics[width=\linewidth,height=52mm,keepaspectratio]{figs/lit-silver2005cooperative}\end{column}
+\begin{column}{0.385\textwidth}
+\rt{%
+\lead{Problem} Collision-free grid paths for many agents. % src: Abstract; p.117
+\par\lead{Method} Reservation table; sequential, windowed A*. % src: pp.118--120, Cooperative A*, Windowed HCA*
+\par\lead{Evaluation} $32\times32$ mazes: 100 agents, under 2\% fail (Local Repair A*: 20\%, crowded). % src: p.120, Experimental Results, Fig. 3
+\par\lead{Gap} Execution delays, admission, guaranteed solution. % src: p.118, Fig. 1; p.119; delays, admission: not treated
+}
+\end{column}
+\end{columns}
+\end{frame}

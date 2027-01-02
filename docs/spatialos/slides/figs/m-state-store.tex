@@ -1,0 +1,34 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% src: spatialos/kernel/{space_table,actors,tracks,weather,kernel,conformance}.py
+\tikzset{w/.style={box,text width=29mm,minimum height=11mm,inner sep=1.5pt,font=\scriptsize,draw=cA},
+  rd/.style={w,draw=cB},
+  k/.style={anchor=west,font=\scriptsize\bfseries,inner sep=0pt},v/.style={anchor=west,font=\scriptsize,inner sep=0pt}}
+% store
+\draw[cInk,rounded corners=1.5pt,fill=cSoft!30] (37,0) rectangle (108,48);
+\node[lab,font=\scriptsize\bfseries] at (72.5,45.5) {State store (main memory, one process)};
+\foreach \y in {42.5,36.5,29,21.5,14,6.5} \draw[cSoft,line width=0.4pt] (37,\y) -- (108,\y);
+\node[k] at (39,39.5) {Reservations};
+\node[v] at (62,39.5) {cell $\to$ sorted $[t_0,t_1)$, holder};
+\node[k] at (39,32.8) {Agents};
+\node[v,align=left] at (62,32.8) {id $\to$ state, last report,\\time of last observation};
+\node[k] at (39,25.3) {Observed objects};
+\node[v,align=left] at (62,25.3) {area $\to$ positions;\\no history of observations};
+\node[k] at (39,17.8) {Off-nominal};
+\node[v,align=left] at (62,17.8) {reservations held by the OS,\\same table as above};
+\node[k] at (39,10.3) {Closures};
+\node[v,align=left] at (62,10.3) {closed area: OS reservation;\\weather: list (area, time)};
+\node[k] at (39,3.3) {Buildings};
+\node[v] at (62,3.3) {cell $\to$ occupied (fixed)};
+% writers
+\node[lab,font=\scriptsize\bfseries,text=cA] at (16,49) {Writes in one time step};
+\node[w] (a) at (16,39) {\textbf{Agent client}\\1 report per agent: $N$\\requests, releases};
+\node[w] (o) at (16,24) {\textbf{Observation client}\\$\approx N\cdot\pi r^2/s^2$ detections\\($r$ range, $s$ tower spacing)};
+\node[w] (os) at (16,9) {\textbf{OS itself}\\grants, expiry,\\off-nominal volumes};
+\foreach \n in {a,o,os} \draw[flow,cA] (\n.east) -- (\n.east -| 37,0);
+% readers
+\node[lab,font=\scriptsize\bfseries,text=cB] at (129,49) {Reads in one time step};
+\node[rd] (ad) at (129,39) {\textbf{Admission}\\each requested cell\\of each request};
+\node[rd] (fm) at (129,24) {\textbf{Failure monitor}\\each agent against\\its reservation};
+\node[rd] (cl) at (129,9) {\textbf{Clients}\\check, query, read;\\notifications};
+\foreach \n in {ad,fm,cl} \draw[flow,cB] (\n.west -| 108,0) -- (\n.west);
+\end{tikzpicture}\end{document}

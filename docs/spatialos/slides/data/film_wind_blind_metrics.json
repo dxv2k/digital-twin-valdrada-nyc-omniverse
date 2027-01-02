@@ -1,0 +1,116 @@
+{
+ "scenario": "film_wind_blind",
+ "condition": "D",
+ "seed": 1,
+ "scheduler": "counter",
+ "faults": "none",
+ "metrics": {
+  "flights_spawned": 17724,
+  "flights_completed": 15492,
+  "flights_rejected": 0,
+  "flights_other": 0,
+  "delay_mean_s": 88.09872230046362,
+  "delay_p95_s": 301.59993963465934,
+  "ground_delay_mean_s": 83.6821585334366,
+  "ground_delay_p95_s": 293.0,
+  "cruise_layer_counts": {
+   "4": 2734,
+   "6": 3594,
+   "8": 2403,
+   "10": 6274,
+   "40": 151,
+   "42": 93,
+   "44": 102,
+   "46": 141
+  },
+  "end_reasons": {
+   "arrived": 15492
+  },
+  "flight_hours": 372.8321666666667,
+  "intrusions": 23,
+  "intrusions_per_1000fh": 61.689956115195706,
+  "collisions_pair": 3,
+  "collisions_static": 159,
+  "collisions": 162,
+  "intrusions_rogue": 0,
+  "collisions_rogue": 0,
+  "completed_per_hour": 46479.8733227769,
+  "mean_airborne": 1118.589715809651,
+  "peak_airborne": 1287,
+  "claims_decided": 53466,
+  "claims_rejected": 31699,
+  "rejected_ratio": 0.5928814573747803,
+  "holds": 3032,
+  "hold_cascades": 507,
+  "nonconformance_count": 3322,
+  "nonconformance_mean_ticks": 4.281494876431585,
+  "contingent_count": 2437,
+  "time_to_clear_mean_ticks": 6.565913757700205,
+  "time_to_clear_max_ticks": 347,
+  "not_cleared": 2,
+  "uncovered_releases": 0,
+  "peak_intervals": 784093,
+  "peak_actors": 10002,
+  "peak_claims": 4865,
+  "peak_tracks": 8335,
+  "queue_len_mean": 0.02835696413678065,
+  "queue_len_max": 19
+ },
+ "wall": {
+  "tick_ms_median": 43.89272106345743,
+  "tick_ms_p99": 222.28400454856433,
+  "tick_ms_max": 890.9453640226275,
+  "tick_overruns": 0,
+  "decision_us_median": 197.76099361479282,
+  "decision_us_p99": 2494.0662959124893,
+  "wall_s": 728.7162530786591,
+  "world_s": 6.803286331589334,
+  "eval_s": 9.71418268920388,
+  "actors_s": 626.1149167942349,
+  "kernel_s": 86.08386726363096,
+  "rtf": 1.646731488326595
+ },
+ "fleet": {
+  "registered": {
+   "small": 9600,
+   "big": 400
+  },
+  "orders": 10000,
+  "parcels_delivered": 7761,
+  "deliveries": {
+   "small": 7761,
+   "big": 270
+  },
+  "parcels": {
+   "small": 7761,
+   "big": 8100
+  },
+  "legs": {
+   "first_try": 3672,
+   "offered": 15464,
+   "waited": 1408
+  },
+  "delay_mean_s": 95.87796923676012,
+  "delay_max_s": 1343.0,
+  "airborne_max": {
+   "small": 1195,
+   "big": 242
+  },
+  "weather": {
+   "notified": 0,
+   "amended": {
+    "layer": 0,
+    "around": 0,
+    "divert": 0,
+    "back": 0
+   },
+   "waits": {
+    "hold": 0,
+    "roof": 0,
+    "station": 0
+   },
+   "claims_cut": 0,
+   "nonconforming_in_box": 2673
+  }
+ }
+}

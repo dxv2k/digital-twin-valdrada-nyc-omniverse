@@ -1,0 +1,33 @@
+% Problem in AIOS (Mei et al. 2025, sec. 1) next to ours. Right: a rejected flight asks again at once for a later departure (actors/delivery.py _ask_later, baseline.py); a reactive UAV stops (actors/reactive.py, condition C). Sizes invented.
+\documentclass[border=0.5mm]{standalone}\input{design-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=0.92mm]
+\node[head] at (0,54) {Without AIOS: agents share one language model};
+\node[head] at (78,54) {Without a kernel: vendors share one space};
+\foreach \i/\n in {0/Travel,1/Math,2/Coding,3/Creation}\node[box,sm,minimum width=14mm,minimum height=7.5mm] (p\i) at ({7.5+15.5*\i},46) {\n\\agent};
+\foreach \i/\n in {0/{vendor A\\UAV},1/{vendor B\\UAV},2/{vendor B\\robot},3/{vendor C\\UAV}}\node[box,sm,minimum width=14mm,minimum height=7.5mm] (q\i) at ({85.5+15.5*\i},46) {\n};
+% left resource
+\draw[draw=cReuse,fill=cSoft!35,rounded corners=1.5pt] (0,8) rectangle (54,30);
+\node[sm,anchor=west] at (1.5,27.5) {GPU memory};
+\foreach \i/\c/\n in {0/cA/1,1/cB/2,2/cWarn/3}{\draw[draw=\c,fill=\c!22] ({2+14.5*\i},10.5) rectangle ({15.5+14.5*\i},24);\node[sm] at ({8.75+14.5*\i},17.2) {prompt\\\n};}
+\draw[draw=cBad,dashed,fill=cBad!10] (45.5,10.5) rectangle (59,24);\node[sm,text=cBad] at (52.2,17.2) {prompt\\4};
+\foreach \i in {0,1,2}\draw[flow] (p\i.south)--(p\i|-0,30);
+\draw[flow] (p3.south)--(54,42)--(54,24.6);
+\draw[miss] (59.4,17)--(66.5,17)--(66.5,46)--(p3.east);
+\node[sm,text=cBad,anchor=north west,align=left] at (40.5,6.9) {out of memory:\\free it, load again};
+\node[sm,anchor=north west,align=left] at (0,6.9) {each agent loads its own prompt};
+% right resource: crossing
+\begin{scope}[shift={(78,0)}]
+\draw[draw=cReuse,fill=cSoft!35,rounded corners=1.5pt] (0,8) rectangle (54,30);
+\fill[cA!22] (2,16) rectangle (52,21);\fill[cB!25] (23,8.7) rectangle (28.5,29.3);
+\fill[cBad!35] (23,16) rectangle (28.5,21);\draw[cBad,line width=1pt] (23,16) rectangle (28.5,21);
+\draw[norm] (3,18.5)--(20.5,18.5);\draw[hit] (25.7,29)--(25.7,22);
+\pic at (6.5,18.5) {uav};\pic at (25.7,27) {uav};
+\node[sm,anchor=west] at (29.5,26) {same cell, same time};
+\node[sm,anchor=west] at (30,13) {one crossing in the city};
+\end{scope}
+\foreach \i in {0,1,2}\draw[flow] (q\i.south)--(q\i|-0,30);
+\draw[flow] (q3.south)--(q3|-0,38)--(129,38)--(129,30);
+\draw[miss] (132.4,17)--(144.5,17)--(144.5,46)--(q3.east);
+\node[sm,text=cBad,anchor=north west,align=left] at (106,6.9) {rejected: ask at once for a later\\departure; or stop in flight};
+\node[sm,anchor=north west,align=left] at (78,6.9) {each vendor plans alone};
+\end{tikzpicture}\end{document}

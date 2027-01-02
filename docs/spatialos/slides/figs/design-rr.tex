@@ -1,0 +1,22 @@
+% Round Robin on contested space. Layout of figs/aios-call.tex (one LLM request, Mei et al. 2025, sec. 3.3, 3.4). Order of steps 2, 4, 6, 7: review round 1 (M5, M6). Built: queue (scheduler.py), position reports. Proposed: slice with exit and holding cells, snapshot, new admission. Times invented.
+\documentclass[border=0.5mm]{standalone}\input{design-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=.9mm]
+\steplanes{Agents\\A and B}{Scheduler}{Space\\core}{Context\\manager}{4}{7}{8}
+\newcommand{\at}[2]{\node[circle,draw=cA,fill=cA!15,line width=1pt,minimum size=3.4mm,inner sep=0pt] at (#1,{-6.95*#2}) {};}
+\step{1}{\gs\enspace A, then B, request a route through\\the same crossing}{two requests in the\\space queue}
+\draw[norm] (\LA,-6.95)--(\LB,-6.95);
+\step{2}{\os\enspace A gets a slice with its exit and a\\holding place, all in one grant}{no place free: no slice,\\A keeps the crossing}
+\draw[norm] (\LB,-13.9)--(\LC,-13.9);
+\step{3}{\gs\enspace A flies and reports its position}{slice: 30\,s}
+\draw[hit] (\LA,-20.85)--(\LC,-20.85);
+\step{4}{\os\enspace The agreed slice ends and B waits:\\signal to A}{nobody waits: the slice\\is renewed}
+\draw[norm] (\LB,-27.8)--(\LA,-27.8);
+\step{5}{\os\enspace The trip of A is saved}{remaining route,\\alternatives}
+\draw[miss] (\LC,-34.75)--(\LD,-34.75);
+\step{6}{\os\enspace A flies through its exit to the\\holding place and reports}{B still waits}
+\draw[hit] (\LA,-41.7)--(\LC,-41.7);
+\step{7}{\os\enspace A is reported out of all shared\\cells: only now B is granted}{slice of B starts}
+\draw[norm] (\LC,-48.65)--(\LA,-48.65);
+\step{8}{\os\enspace Turn of A: the saved route is\\reserved again, later in time}{else next free shift, then\\alternative, then new plan}
+\draw[norm] (\LD,-55.6)--(\LC,-55.6);\draw[norm] (\LC,-55.6)--(\LA,-55.6);
+\end{tikzpicture}\end{document}

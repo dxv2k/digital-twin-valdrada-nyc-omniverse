@@ -40,7 +40,7 @@ def _fault_rate(item: str) -> tuple[str, float]:
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m spatialos.sweep", description=__doc__.partition("\n")[0])
     p.add_argument("--scenarios", nargs="+", required=True)
-    p.add_argument("--conditions", nargs="+", required=True, choices=list("ABCDE"))
+    p.add_argument("--conditions", nargs="+", required=True, choices=list("ABCDEF"))
     p.add_argument("--seeds", nargs="+", type=int, required=True)
     p.add_argument("--scheduler", choices=["counter", "fcfs"])
     p.add_argument("--out", default="runs", type=Path)

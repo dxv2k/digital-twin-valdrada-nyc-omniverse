@@ -1,0 +1,13 @@
+% InferCept: what to do with the KV cache while a tool runs. Abhyankar et al. 2024, sec. 3.2, 4. Lengths not to scale.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\fill[cSoft!35] (38,2) rectangle (60,36);
+\node[sm] at (49,40) {tool call runs,\\no tokens};\node[sm] at (28,40) {generate};\node[sm] at (72,40) {generate};
+\foreach \y/\t in {30/Keep,19/Swap,8/Discard}\node[sm,anchor=west,font=\scriptsize\bfseries] at (0,\y) {\t};
+\tikzset{k/.style={draw=cA,fill=cA!25},w/.style={draw=cBad,fill=cBad!18}}
+\draw[k] (17,27) rectangle (38,33);\draw[w] (38,27) rectangle (60,33);\draw[k] (60,27) rectangle (84,33);\node[sm] at (49,30) {GPU held, idle};
+\draw[k] (17,16) rectangle (38,22);\draw[w] (38,16) rectangle (42,22);\draw[w] (56,16) rectangle (60,22);\draw[k] (60,16) rectangle (84,22);\node[sm] at (49,19) {in CPU\\memory};
+\draw[k] (17,5) rectangle (38,11);\draw[w] (60,5) rectangle (70,11);\draw[k] (70,5) rectangle (84,11);\node[sm] at (65,8) {again};\node[sm] at (49,8) {nothing kept};
+\draw[axis] (17,1.5)--(84,1.5);\node[sm,anchor=east] at (84,-1) {time};
+\node[sm,anchor=west] at (0,-1) {\textcolor{cA}{blue}: GPU used\enspace\textcolor{cBad}{red}: GPU memory wasted};
+\end{tikzpicture}\end{document}

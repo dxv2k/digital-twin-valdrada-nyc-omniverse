@@ -1,0 +1,29 @@
+% lit astm2021f3548: industry standard for UTM supplier interoperability. Standard text (paywalled) NOT read.
+% Facts: public interface utm.yaml (github.com/astm-utm/Protocol), interuss/dss concepts.md, NASA/TM-20250009400.
+\begin{frame}[t]{Deconfliction between service suppliers before departure (ASTM 2021)}
+\litpath{Reserve space \,/\, 4D volumes per flight \,$\cdot$\, standard, ASTM \,$\cdot$\, 19 citations (OA) \,$\cdot$\, not peer-reviewed}
+\begin{columns}[T]
+\begin{column}{0.585\textwidth}\centering\includegraphics[width=\linewidth,height=52mm,keepaspectratio]{figs/lit-astm2021f3548}\end{column}
+\begin{column}{0.385\textwidth}
+\rt{\lead{Problem} Flights of independent suppliers may overlap in 4D. % src: utm.yaml Priority; NASA/TM-20250009400 sec. 1.2
+\par\lead{Method} Shared discovery service; suppliers exchange and check volumes before departure. % src: dss "Entity design"; utm.yaml info; TM-20250009400 sec. 1.2.1
+\par\lead{Evaluation} Safety analysis: collisions versus participation; values not read. % src: TM-20240015613 sec. 1 (quoting F3548-21)
+\par\lead{Gap} No exclusive cells or computing-time limit in public interface. % src: utm.yaml (no such field), Priority
+}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}[t]{Conformance monitoring and contingent flights (ASTM 2021)}
+\litpath{Reserve space \,/\, 4D volumes per flight \,$\cdot$\, standard, ASTM \,$\cdot$\, 19 citations (OA) \,$\cdot$\, not peer-reviewed}
+\begin{columns}[T]
+\begin{column}{0.585\textwidth}\centering\includegraphics[width=\linewidth,height=52mm,keepaspectratio]{figs/lit-astm2021f35482}\end{column}
+\begin{column}{0.385\textwidth}
+\rt{\lead{Problem} A UAV may leave its planned volumes. % src: TM-20250009400 sec. 1.2.2
+\par\lead{Method} Monitor conformance; declare non-conforming, then contingent; share off-nominal volumes. % src: TM-20250009400 sec. 1.2.2, 1.2.3; utm.yaml OperationalIntentState
+\par\lead{Evaluation} None reported in the public sources read. % src: utm.yaml; dss concepts.md; TM-20250009400 sec. 1.2.3
+\par\lead{Gap} The interface fixes no resolution of the resulting overlaps. % src: utm.yaml OperationalIntentState ("cannot necessarily deconflict"), key
+}
+\end{column}
+\end{columns}
+\end{frame}

@@ -1,0 +1,674 @@
+% Deck "Operating systems for LLM agents: AIOS and related work" (literature review). Build: ./build.sh aios
+\documentclass[aspectratio=169,10pt]{beamer}
+\input{figs/figstyle}
+\usepackage{booktabs,array,tabularx,longtable,xurl}
+\usepackage[backend=bibtex,style=authoryear,maxcitenames=2,maxbibnames=4,giveninits=true,doi=false,isbn=false,dashed=false]{biblatex}
+\addbibresource{refs.bib}
+
+\usefonttheme{professionalfonts}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=7mm,text margin right=7mm}
+\setbeamercolor{normal text}{fg=cInk,bg=white}
+\setbeamercolor{structure}{fg=cInk}
+\setbeamercolor{frametitle}{fg=cInk,bg=white}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamertemplate{frametitle}{\vspace{1.8mm}\insertframetitle\par\vspace{0.6mm}{\color{cSoft}\hrule height 0.6pt}\vspace{1.5mm}}
+\setbeamertemplate{footline}{\hspace{7mm}{\fontsize{7}{8}\selectfont\color{cReuse}Operating systems for LLM agents: a review\hfill\insertframenumber\hspace{7mm}}\vspace{2mm}}
+\setbeamertemplate{itemize item}{\textbullet}
+\setbeamertemplate{itemize subitem}{--}
+\setlength{\leftmargini}{3.6mm}
+\setbeamerfont{caption}{size=\footnotesize}
+\setbeamercolor{caption name}{fg=cReuse}
+\setbeamertemplate{caption}[numbered]
+\setlength{\abovecaptionskip}{1.5mm}
+\setlength{\belowcaptionskip}{0mm}
+\setbeamertemplate{bibliography item}{}
+\setbeamerfont{bibliography entry author}{size=\fontsize{7}{7.6}\selectfont}
+\setbeamerfont{bibliography entry title}{size=\fontsize{7}{7.6}\selectfont}
+\setbeamerfont{bibliography entry location}{size=\fontsize{7}{7.6}\selectfont}
+\setbeamerfont{bibliography entry note}{size=\fontsize{7}{7.6}\selectfont}
+\setbeamercolor{bibliography entry author}{fg=cInk}
+\renewcommand*{\bibfont}{\fontsize{7}{8}\selectfont}
+\setlength{\bibitemsep}{0.7mm}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\lead}[1]{{\bfseries\color{cReuse}#1.} }
+% literature slides (lit/*.tex): family path above the content
+\newcommand{\litpath}[1]{\vspace{-1mm}{\scriptsize\color{cReuse}#1\par}\vspace{0.8mm}}
+\hyphenpenalty=800\emergencystretch=3em
+
+% running text of a main slide, at most 40 words
+\newcommand{\rt}[1]{\par\vspace{2.2mm}{\small\raggedright #1\par}}
+
+% orange square in the title: proposed by us
+\newcommand{\sq}[1]{\textcolor{#1}{\rule{2.6mm}{2.6mm}}}
+\newcommand{\stP}{\hfill\sq{cAdapt}}
+\DeclareMathSizes{10}{10}{7.5}{7}\DeclareMathSizes{9}{9}{7}{7}\DeclareMathSizes{8}{8}{7}{7}
+\newcommand{\fig}[1]{\par\vspace{-2.5mm}\centering\includegraphics{figs/#1}\par\raggedright}
+\newcommand{\src}[1]{\par\vspace{0.7mm}{\fontsize{7}{8}\selectfont\color{cReuse}#1\par}}
+\newcommand{\tb}{\footnotesize\setlength{\tabcolsep}{1.5mm}\renewcommand{\arraystretch}{1.15}}
+
+% dagger: not peer-reviewed; \ours: our inference
+\newcommand{\dg}{\textcolor{cBad}{$^{\dagger}$}}
+\newcommand{\ours}{\textcolor{cAdapt}{[ours]}}
+% slide number for \ref
+\makeatletter
+\newcommand{\osframeref}[1]{\protected@write\@auxout{}{\string\newlabel{#1}{{\insertframenumber}{\insertpagenumber}{}{page.\insertpagenumber}{}}}}
+\makeatother
+% one reviewed work: #1 title, #2 path line, #3 figure, #4 running text, #5 setup, #6 baseline, #7 result, #8 sources
+\newcommand{\paper}[8]{\begin{frame}[t]{#1}\osframeref{fr:#3}\vspace{-1.5mm}\litpath{#2}
+\begin{columns}[T]
+\begin{column}{0.575\textwidth}\centering\includegraphics[width=\linewidth,height=41.5mm,keepaspectratio]{figs/aios-#3}\end{column}
+\begin{column}{0.395\textwidth}\vspace{-2mm}#4\end{column}
+\end{columns}
+\vspace{-0.5mm}{\fontsize{8}{9.4}\selectfont\setlength{\tabcolsep}{1.5mm}\renewcommand{\arraystretch}{1.1}%
+\begin{tabular}{@{}L{44mm}L{34mm}L{61mm}@{}}\toprule
+\textbf{Evaluation: setup} & \textbf{Compared with} & \textbf{Result}\\\midrule #5 & #6 & #7\\\bottomrule\end{tabular}\par}
+\src{#8}\end{frame}}
+
+\title{Operating systems for LLM agents: AIOS and related work}
+\begin{document}
+\begin{frame}[plain]
+\vspace{14mm}
+{\LARGE\bfseries Operating systems for LLM agents:\\AIOS and related work\par}
+\vspace{3mm}{\large A literature review, with what transfers to a spatial OS\par}
+\vspace{9mm}
+{\large \DJ inh Xu\^an V\~u\par}
+\vspace{7mm}
+{\small\renewcommand{\arraystretch}{1.25}\begin{tabular}{@{}l@{\enspace}l@{}}
+\dg & not peer-reviewed\\
+\ours & our inference, not stated in the cited work\\
+\sq{cAdapt} & proposed by us for the spatial OS, not built\\
+\end{tabular}\par}
+\vspace{3mm}{\footnotesize\color{cReuse}LLM: large language model. Citation counts and venues read on 1 January 2027. Terms: backup, slide \ref{fr:terms}.\par}
+\end{frame}
+
+\begin{frame}[t]{Scope and method of the review}
+\vspace{-2mm}{\tb\fontsize{8}{9.6}\selectfont\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}L{39mm}L{43mm}rrrL{24mm}@{}}\toprule
+\textbf{Family} & \textbf{Question to the literature} & \textbf{Works} & \textbf{Peer rev.} & \textbf{Not} & \textbf{One slide each}\\\midrule
+OS for agents, AIOS lineage & What came before and after AIOS? & 15 & 8 & 7 & LSFS, UFO2\\
+LLM serving with OS mechanisms & How do requests share the model? & 14 & 13 & 1 & vLLM, Agentix, InferCept, VTC\\
+Memory and context & What stays in the context window? & 13 & 10 & 3 & MemGPT, CoALA\\
+Isolation and access control & What may an agent do, with which data? & 15 & 11 & 4 & IsolateGPT, CaMeL\\
+Frameworks, computer use, benchmarks & What runs above AIOS? How is it tested? & 19 & 16 & 3 & AutoGen, OSWorld\\
+Multiplexing & How can one resource be shared? & 23 & 17 & 0 & slides \ref{fr:mux1}, \ref{fr:mux2}\\
+\midrule\textbf{All} & & \textbf{99} & \textbf{75} & \textbf{18} & \\\bottomrule
+\end{tabular}\par}
+\rt{Start: AIOS \parencite{mei2025aios}. Other works: its 182 citing records, its references, candidates named per family, and searches. A work gets a slide if it builds a mechanism that AIOS names, runs on AIOS, or classifies or tests agents.}
+\src{Citing records: list of Semantic Scholar (S2). Venues: publisher or proceedings pages. Citations: S2 and OpenAlex (OA), read 2027-01-01. Each work is counted once; the last family also has three textbooks, an editorial and two vendor documents. Classic papers cited only as origin of an idea are not counted. Search strings: slide \ref{fr:search}; full list: from slide \ref{fr:papers}.}
+\end{frame}
+
+\begin{frame}[t]{The problem that AIOS addresses: many agents, one model}
+\fig{aios-problem}
+\rt{An agent is a program that calls a language model and tools in a loop. Without a shared layer, concurrent agents exceed GPU memory, fail and retry. AIOS puts a kernel between the agents and the shared resources.}
+\src{Problem and remedy: \textcite[sec.\ 1--2]{mei2025aios}. The four agents are examples. GPU: graphics processor that runs the model.}
+\end{frame}
+
+\begin{frame}[t]{Resource mapping: from a classic OS to LLM agents}
+\vspace{1mm}{\tb\renewcommand{\arraystretch}{1.22}
+\begin{tabular}{@{}L{32mm}L{67mm}L{39mm}@{}}\toprule
+\textbf{Classic OS} & \textbf{LLM agent setting} & \textbf{Who states the mapping}\\\midrule
+Process, thread & agent; each of its system calls is bound to one thread & thread: AIOS sec.\ 3.1; process: \ours\\
+Processor core & one instance of a language model & AIOS sec.\ 3.2\\
+Time slice, context switch & time limit per generation; snapshot and restore & AIOS sec.\ 3.3, 3.4\\
+Main memory & interaction history of each agent, kept in RAM & AIOS sec.\ 3.5, as a contrast\\
+Main memory & context window of the model & MemGPT\dg, Ge et al.\dg; not AIOS\\
+Page frames & key-value (KV) cache on the GPU & vLLM; not AIOS\\
+Disk, file system & files and vector database & AIOS sec.\ 3.6\\
+Devices, drivers & tools, loaded by name & Ge et al.\dg; AIOS sec.\ 3.7 \ours\\
+System call & typed request: LLM, memory, storage or tool & AIOS sec.\ 3.1\\
+Protection & privilege groups of agents; user confirmation & AIOS sec.\ 3.8\\\bottomrule
+\end{tabular}\par}
+\rt{``Memory'' has three meanings here. AIOS manages the stored history, MemGPT the prompt, and vLLM the KV cache: the intermediate results that a model keeps for every token.}
+\src{\cite{mei2025aios,packer2023memgpt,ge2023llmos,kwon2023pagedattention}.}
+\end{frame}
+
+\begin{frame}[t]{AIOS 1: architecture}
+\fig{aios-arch}
+\rt{The AIOS kernel reaches hardware only through the system calls of the ordinary kernel. Adapters redirect the model and tool calls of existing frameworks; the agent code stays unchanged.}
+\src{Redrawn from \textcite[Fig.\ 2, sec.\ 2, 3.9, App.\ B.5]{mei2025aios}. SDK: software development kit, the library that agents call.}
+\end{frame}
+
+\begin{frame}[t]{AIOS 2: kernel modules, mechanism and policy}
+\vspace{-3mm}{\tb\fontsize{8}{9.5}\selectfont\renewcommand{\arraystretch}{1.16}
+\begin{tabular}{@{}L{21mm}L{28mm}L{44mm}L{43mm}@{}}\toprule
+\textbf{Module} & \textbf{Manages} & \textbf{Mechanism} & \textbf{Policy}\\\midrule
+LLM core & instances of models & one wrapper for cloud and local models & sequential routing (default)\\
+Scheduler & all queues: LLM, memory, storage, tool & central queues; each module serves its own & first in, first out (FIFO) or Round Robin (RR)\\
+Context manager & generation in progress & snapshot and restore, as text or as search state & at the end of a time slice\\
+Memory manager & interaction history & a block in RAM per agent; swap to disk & LRU-K, from 80\,\% of the block\\
+Storage manager & files, vector database & file locks, versions, rollback, semantic search & up to 20 versions per file\\
+Tool manager & tools & load by name, validate parameters & on a conflict, serve the next request without one\\
+Access manager & rights between agents & table from agent to privilege group & same group only; user confirms deletion, overwriting\\\bottomrule
+\end{tabular}\par}
+\rt{Mechanism is how a module acts; policy is the rule that decides when or for whom. LRU-K keeps items that were used at least K times recently; the paper gives no value for K.}
+\src{\textcite[sec.\ 3.2--3.8, App.\ A.2--A.8]{mei2025aios}. RAM: main memory. Access calls are not scheduled (Fig.\ 3). LRU-K comes from database buffers \parencite{oneil1993lruk}. System calls: slide \ref{fr:calls}.}
+\end{frame}
+
+\begin{frame}[t]{AIOS 3: one LLM request, step by step}
+\vspace{-1mm}\fig{aios-call}\vspace{-1mm}
+\rt{Shaded: preemption. It is used with Round Robin only and needs at least one token generated in the slice.}
+\src{\textcite[sec.\ 3.1--3.4, App.\ A.3, A.4]{mei2025aios}. Query, tokens and place of the interrupt: their Fig.\ 4. Length of a slice: not reported.}
+\end{frame}
+
+\begin{frame}[t]{AIOS 4: two kinds of context snapshot}
+\fig{aios-snapshot}
+\rt{In a test, outputs with and without switching were identical for both methods (BLEU and BERT score 1.0). The snapshot preserves a generation in progress; it does not choose what the prompt contains, as MemGPT does.}
+\src{Tokens and probabilities: \textcite[Fig.\ 4, beam width 1]{mei2025aios}. Similarity test: their App.\ D.2, Table 7, on Mistral-7B and Llama-3-8B. Logits: the scores of the model for each possible next token.}
+\end{frame}
+
+\begin{frame}[t]{AIOS 5: evaluation setup}\osframeref{fr:setup}
+\vspace{1mm}{\tb\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}L{32mm}L{107mm}@{}}\toprule
+\textbf{Item} & \textbf{Setting}\\\midrule
+Agent frameworks & ReAct, Reflexion, AutoGen, Open-Interpreter\dg, MetaGPT\\
+Task benchmarks & HumanEval\dg\ (164 problems), MINT (code part), GAIA, SWE-bench-Lite\\
+Models & GPT-4o-mini for task success; Llama-3.1-8B and Mistral-7B for speed\\
+Hardware & one NVIDIA RTX A5000, 24\,GB\\
+Load & up to 250 agents at once, 250 to 2000 in the scaling test; the model serves one prompt at a time\\
+Baseline & the same framework without AIOS\\
+Success rate & share of benchmark tasks solved, in \%\\
+Throughput & AIOS system calls completed per second\\
+Latency & mean waiting time of an agent, from query to complete response\\\bottomrule
+\end{tabular}\par}
+\rt{Three questions are tested: does task success stay the same, do throughput and latency improve, and does the gain hold for more agents?}
+\src{\textcite[sec.\ 4.1--4.4, App.\ C]{mei2025aios}; \cite{yao2023react,shinn2023reflexion,wu2024autogen,lucas2024openinterpreter,hong2024metagpt,chen2021humaneval,wang2024mint,mialon2024gaia,jimenez2024swebench}.}
+\end{frame}
+
+\begin{frame}[t]{AIOS 6: results}
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+{\tb\fontsize{8}{9.6}\selectfont\renewcommand{\arraystretch}{1.3}\setlength{\tabcolsep}{1mm}
+\textbf{Success rate in \%, without $\to$ with AIOS}\par\vspace{1mm}
+\begin{tabular}{@{}lllll@{}}\toprule
+ & \textbf{HumanEval} & \textbf{MINT} & \textbf{GAIA} & \textbf{SWE-b.}\\\midrule
+ReAct & 48.8 $\to$ 50.6 & 29.4 $\to$ 30.1 & 5.5 $\to$ 7.3 & 3.9 $\to$ 4.3\\
+Reflexion & 50.6 $\to$ 51.8 & 32.4 $\to$ 33.8 & 6.7 $\to$ 7.8 & 4.7 $\to$ 5.1\\
+AutoGen & 87.8 $\to$ 87.8 & 42.5 $\to$ 42.5 & 7.3 $\to$ 9.7 & 4.3 $\to$ 4.3\\
+Open-Interpr. & 85.4 $\to$ 86.0 & 45.9 $\to$ 48.7 & -- & 4.7 $\to$ 5.1\\
+MetaGPT & 82.9 $\to$ 82.9 & 41.1 $\to$ 41.8 & -- & 5.9 $\to$ 5.9\\\bottomrule
+\end{tabular}\par}
+\end{column}
+\begin{column}{0.41\textwidth}
+{\tb\fontsize{8}{9.6}\selectfont\renewcommand{\arraystretch}{1.3}
+\textbf{Time in seconds: ReAct, Llama-3.1-8B}\par\vspace{1mm}
+\begin{tabular}{@{}lrrr@{}}\toprule
+\textbf{Scheduling} & \textbf{Total} & \textbf{Mean wait} & \textbf{p90 wait}\\\midrule
+without AIOS & 152.1 & 9.8 & 11.0\\
+AIOS, FIFO & \textbf{74.2} & \textbf{3.0} & 5.0\\
+AIOS, RR & 77.3 & 3.2 & \textbf{4.2}\\\bottomrule
+\end{tabular}\par\vspace{3mm}
+\textbf{Highest gain in throughput:} 2.1$\times$\\ Reflexion, Llama-3.1-8B, HumanEval\par}
+\end{column}
+\end{columns}
+\vspace{2mm}
+\rt{Task success never falls and rises by at most 2.8 points. The main gain is time. Round Robin takes longer than FIFO in total and on average, but lowers the p90 wait (90\,\% of agents wait less).}
+\src{Left: \textcite[Table 1, GPT-4o-mini]{mei2025aios}; ``--'': no result, missing interface support. Right: their Table 6 (HumanEval) and sec.\ 4.3, Fig.\ 6a. The authors attribute the gains on the code benchmarks to prompt enhancement, those on GAIA to parameter validation and resolution of tool conflicts (sec.\ 4.2). From 250 to 2000 agents, total and waiting time grow about linearly (sec.\ 4.4, Fig.\ 8). Largest differences: our subtraction.}
+\end{frame}
+
+\begin{frame}[t]{AIOS 7: limitations}
+\vspace{-3.5mm}{\tb\fontsize{8}{9.4}\selectfont\renewcommand{\arraystretch}{1.22}
+\begin{tabular}{@{}L{72mm}L{52mm}L{12mm}@{}}\toprule
+\textbf{Limitation} & \textbf{Evidence in the paper} & \textbf{Source}\\\midrule
+Scheduler ignores dependencies between requests & named as future work, App.\ E.2 & authors\\
+Snapshots are not compressed; faster ones needed & named as future work, App.\ E.2 & authors\\
+Protection against jailbreaks and unauthorised access to the memory of other agents needs more work & named as future work, App.\ E.2 & authors\\\midrule
+Baseline without a batching inference server & one prompt at a time, sec.\ 4.1 & \ours\\
+Only the scheduler and the context switch are tested separately & Tables 6 and 7; none for memory, tools or access & \ours\\
+Gains in success not tested for chance & Table 1: single values, no variance & \ours\\
+One GPU, one model at a time & sec.\ 4.1 & \ours\\
+Mean wait of 3.0\,s is hard to reconcile with 250 waiting agents & Table 6; arrivals not reported & \ours\\\bottomrule
+\end{tabular}\par}
+\rt{The results show that a scheduler in front of one overloaded model saves time. They do not show how AIOS compares with a serving system that runs many requests together.}
+\src{\textcite{mei2025aios}. ``Batching'': the GPU computes one step for several requests at once, as in Orca and vLLM \parencite{yu2022orca,kwon2023pagedattention}. Last row: 250 queries in 74.2\,s, each present for 3.0\,s, give about 10 at once (Little's law, one query per agent assumed).}
+\end{frame}
+
+\begin{frame}[t]{Lineage of AIOS}\osframeref{fr:lineage}
+\vspace{1mm}\fig{aios-lineage}
+\rt{In the vision paper of 2023 the language model is the kernel. In AIOS the model is a managed resource, like a processor core, and the kernel is software. The two designs differ in what the kernel is.}
+\src{\cite{packer2023memgpt,karpathy2023talk,ge2023llmos,mei2025aios,rama2025cerebrum,shi2025lsfs,mei2025litecua,zhang2026ufo2,steinder2026agentos}. \dg: not peer-reviewed, history only. AIOS v1 and v3 are arXiv versions; v1 used other models and agents, so its numbers are not used. Equal spacing, not to scale.}
+\end{frame}
+
+\begin{frame}[t]{Taxonomy of the related work}
+\fig{aios-taxonomy}
+\rt{``OS for agents'' serves agents; ``Agents that operate a computer'' use an ordinary OS. UFO2 belongs to both: it calls itself an agent OS and controls Windows.}
+\src{Grouping \ours; slide 2 counts the last three groups as one family and multiplexing as its own. \dg: not peer-reviewed (preprint, software, or a workshop without proceedings). Authors, venue and citations of every name: backup, from slide \ref{fr:papers}.}
+\end{frame}
+
+\begin{frame}[t]{Multiplexing 1: an OS shares one resource in time, in space, on demand}\osframeref{fr:mux1}
+\vspace{1mm}\fig{aios-mux}
+\rt{To multiplex is to let several owners use one resource. Time and space say how it is divided. Statistical multiplexing says when: capacity follows demand, which works as long as not all owners peak together.}
+\src{Time and space: \textcite[sec.\ 1.1.2]{tanenbaum2001mos}; \textcite[ch.\ 4]{arpaci2023ostep}. Statistical: \textcite[sec.\ 1.2.3]{peterson2026networks}. Examples: \cite{mei2025aios,duan2024muxserve,li2023alpaserve}. An OS that only protects and multiplexes: \textcite{engler1995exokernel}. Loads are invented.}
+\end{frame}
+
+\begin{frame}[t]{Multiplexing 2: language models and GPUs}\osframeref{fr:mux2}
+\vspace{-3.5mm}{\tb\fontsize{8}{9.5}\selectfont\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}L{28mm}L{23mm}L{25mm}L{27mm}L{31mm}@{}}\toprule
+\textbf{Resource, owners} & \textbf{In time} & \textbf{In space} & \textbf{On demand} & \textbf{Work and headline result}\\\midrule
+One LLM, many agents & FIFO or RR & not tested \ours & no \ours & AIOS: 2.1$\times$ throughput\\
+GPU cluster, many models & models in turn & parts of models on each GPU & bursts use free GPUs & AlpaServe: 10$\times$ request rate\\
+GPU compute units, several LLMs & batches of prefill and decode & share of units per process & partly \ours & MuxServe: 1.8$\times$ throughput\\
+GPU memory, many LLMs & models swapped & KV caches side by side & 2\,MB pages on demand & Prism: 3.3$\times$ TTFT attainment\\
+One base model, many adapters & adapters swapped & one memory pool & loaded per batch \ours & SLoRA: 4$\times$ throughput of vLLM-packed\\
+GPUs, training jobs & suspend, resume & jobs packed on a GPU & idle GPUs lent to jobs that can grow & Gandiva: 26\,\% higher utilisation\\\bottomrule
+\end{tabular}\par}
+\rt{In its tests, AIOS shares one model in time only, one prompt at a time \ours. Session tools for coding agents (Claude Squad\dg, Agent Deck\dg) multiplex terminals and work folders, not the model.}
+\src{Each gain is relative to the baseline of its own paper. AIOS Fig.\ 6a; \textcite[sec.\ 6, Fig.\ 12--13]{li2023alpaserve}; \textcite[sec.\ 4.2, Fig.\ 5]{duan2024muxserve}; \textcite[abstract, sec.\ 5]{yu2026prism}; \textcite[sec.\ 7.2]{sheng2024slora}, see also \textcite{chen2024punica}; \textcite[sec.\ 3, 7]{xiao2018gandiva}. TTFT: time to first token; attainment: share of requests within the target time. Prefill, decode, adapter: slide \ref{fr:terms}. Session tools: software \parencite{claudesquad2027,agentdeck2027}.}
+\end{frame}
+
+% ---------------------------------------------------------------- one slide per work
+\paper{Paged GPU memory: vLLM (Kwon et al.\ 2023)}{LLM serving \,$\cdot$\, SOSP 2023, peer-reviewed \,$\cdot$\, citations 12,147 (S2), 13,725 (OA)}{vllm}
+{\rt{\lead{Problem} Memory is reserved for the longest output; most stays empty.\par
+\lead{Method} The KV cache is cut into blocks; a table per sequence maps them. Blocks are shared, copied on write, swapped.\par
+\lead{Gap} First come, first served; agents unknown \ours.}}
+{OPT 13B--175B, LLaMA-13B on A100 GPUs; ShareGPT and Alpaca requests}{Orca (own version), FasterTransformer}{2--4$\times$ throughput at equal latency; 96.3\,\% of KV memory holds token data, 20.4--38.2\,\% in earlier systems}
+{\textcite[abstract, sec.\ 1, 4.2--4.5, Fig.\ 2]{kwon2023pagedattention}. OS idea: paging \parencite{kilburn1962onelevel}. vLLM can serve as model backend of AIOS.}
+
+\paper{Scheduling by program: Agentix (Luo et al.\ 2026)}{LLM serving \,$\cdot$\, NSDI 2026, peer-reviewed \,$\cdot$\, citations 124 (S2), 154 (OA)}{agentix}
+{\rt{\lead{Problem} One agent makes many calls; engines schedule each call alone, so short programs wait behind long ones.\par
+\lead{Method} Priority follows the service a program has already received; queues, demotion, promotion.\par
+\lead{Gap} Call structure is unknown in advance (authors).}}
+{Llama-3.1-8B and 70B, Falcon-180B on 1--8 A100 GPUs; chat, tool-use and tree-search programs}{vLLM; vLLM with further optimisations; queues per call}{at equal latency, 4--15$\times$ the program throughput of vLLM, 2--5$\times$ that of optimised engines, 1.5--5.5$\times$ that of queues per call}
+{\textcite[abstract, sec.\ 4.2, 6.3, App.\ A.2]{luo2026agentix}; arXiv title ``Autellix''. OS ideas: process table, multi-level feedback queue \parencite{arpaci2023ostep}. It cites AIOS. Programs in the figure: invented.}
+
+\paper{When a tool call pauses a request: InferCept (Abhyankar et al.\ 2024)}{LLM serving \,$\cdot$\, ICML 2024, peer-reviewed \,$\cdot$\, citations 87 (S2), 150 (OA)}{infercept}
+{\rt{\lead{Problem} During a tool call, engines drop the KV cache and recompute it later.\par
+\lead{Method} Swap the costliest paused requests within a transfer budget; for the others, keep or discard, whichever wastes less.\par
+\lead{Gap} No priority between whole agents \ours.}}
+{GPT-J-6B, Vicuna-13B, Llama3-70B on 1--4 A100 GPUs; six kinds of tool or user pause}{vLLM (discard); keep always; swap always}{1.6--2$\times$ higher request rate at equal latency; 0.69\,\% of GPU memory wasted, against 27\,\% with discard}
+{\textcite[abstract, sec.\ 3.2, 4.3, 5.1--5.2, Fig.\ 2--3]{abhyankar2024infercept}. Waste: same mixed workload; 27\,\% from sec.\ 3.2 (load not stated), 0.69\,\% from sec.\ 5.2 (GPT-J-6B, 2 requests/s). OS idea \ours: a process that waits for input or output.}
+
+\paper{Fair shares between clients: VTC (Sheng et al.\ 2024)}{LLM serving \,$\cdot$\, OSDI 2024, peer-reviewed \,$\cdot$\, citations 169 (S2), 191 (OA)}{vtc}
+{\rt{\lead{Problem} With first come, first served, one heavy client slows all others.\par
+\lead{Method} One counter of weighted tokens per client; the smallest goes next. The difference between two busy clients is provably bounded.\par
+\lead{Gap} No preemption (authors).}}
+{Llama-2-7B on one A10G GPU; trace of LMSYS Chatbot Arena, 27 clients}{first come, first served (FCFS); request limits per minute}{largest service difference 368.40, against 759.97 with FCFS; throughput 779 and 777 tokens/s. Limit of 5 requests/min: 143.86, but 340 tokens/s}
+{\textcite[sec.\ 3.1, 4.1, Theorem 4.4, Table 2]{sheng2024fairness}. Service in weighted tokens. OS ideas, named by the authors: fair queueing, Linux fair scheduler. Figure: invented values.}
+
+\paper{A file system addressed by meaning: LSFS (Shi et al.\ 2025)}{OS for agents \,$\cdot$\, ICLR 2025, peer-reviewed \,$\cdot$\, citations 24 (S2), 28 (OA)}{lsfs}
+{\rt{\lead{Problem} Agents need exact file paths.\par
+\lead{Method} A layer above the file system adds a vector index, semantic calls, locks and rollback; a model parses requests.\par
+\lead{Gap} Retrieval tested on at most 120 files; no read or write throughput \ours.}}
+{semantic search over 10--120 files; GPT-4o-mini and Gemini-1.5-flash}{the model reads the files itself}{120 files, GPT-4o-mini: accuracy 92.9\,\% against 63.8\,\%; 88.93\,s against 938.68\,s}
+{\textcite[sec.\ 3--4, Table 2]{shi2025lsfs}. Keyword search: an extended \texttt{grep} is better, F1 1.000 against 0.909 at 40 files (Table 4). It develops the storage manager of AIOS. Origin of the idea, cited by the authors: \textcite{gifford1991semantic}.}
+
+\paper{Paging the prompt: MemGPT (Packer et al.\ 2023)\dg}{Memory and context \,$\cdot$\, arXiv preprint, \textbf{not peer-reviewed} \,$\cdot$\, citations 2,374 (S2), 4,130 (OA)}{memgpt}
+{\rt{\lead{Problem} A conversation outgrows the context window.\par
+\lead{Method} The prompt is main memory, a database is disk. The model itself moves text between them by function calls.\par
+\lead{Gap} No rule guarantees that important text is saved before eviction \ours.}}
+{questions about five earlier chat sessions; GPT-3.5 Turbo, GPT-4, GPT-4 Turbo}{the same model with a summary of the sessions}{accuracy with GPT-4: 92.5\,\% against 32.1\,\%; with GPT-3.5 Turbo: 66.9\,\% against 38.7\,\%}
+{\textcite[sec.\ 2, 3.1, Table 2]{packer2023memgpt}. No published version found; peer-reviewed works use it as a baseline \parencite{xu2025amem,kang2025memoryos}. OS ideas: paging, interrupts.}
+
+\paper{Kinds of memory in an agent: CoALA (Sumers et al.\ 2024)}{Memory and context \,$\cdot$\, TMLR 2024, peer-reviewed \,$\cdot$\, citations 713 (S2), 1,371 (OA)}{coala}
+{\rt{\lead{Problem} Language agents had no common vocabulary.\par
+\lead{Method} A framework with one working memory, three long-term memories and four kinds of action, after cognitive architectures.\par
+\lead{Gap} No capacity, eviction, sharing or protection \ours.}}
+{none: conceptual framework, applied to existing agents}{--}{a classification; the authors warn that writing to procedural memory is riskier than to the others}
+{\textcite[sec.\ 4]{sumers2024coala}. Use here: it separates what AIOS stores together as interaction history. Its warning supports a check by an access manager \ours.}
+
+\paper{One process per application: IsolateGPT (Wu et al.\ 2025)}{Isolation and access control \,$\cdot$\, NDSS 2025, peer-reviewed \,$\cdot$\, citations 286 (S2), 328 (OA)}{isolate}
+{\rt{\lead{Problem} Applications of third parties share one context and can steer each other.\par
+\lead{Method} Each runs in a spoke with its own model and memory; messages pass the hub with consent.\par
+\lead{Gap} Protection depends on the user refusing (authors).}}
+{GPT-4; 1,598 attacks between applications}{the same system without isolation}{without: 20.2\,\% of attacks succeed; with: 7.6\,\% reach a user dialog, all with a warning; below 30\,\% more time for 75.73\,\% of queries}
+{\textcite[sec.\ IV, VII, Table I]{wu2025isolategpt}. The two rates count different events. OS ideas named by the authors: process isolation, hub as kernel; link to confinement \parencite{lampson1973confinement} \ours. Later attacks on it: \textcite{li2026ace}.}
+
+\paper{Rights attached to data: CaMeL (Debenedetti et al.\ 2026)}{Isolation and access control \,$\cdot$\, SaTML 2026, peer-reviewed \,$\cdot$\, citations 720 (S2), 1,354 (OA)}{camel}
+{\rt{\lead{Problem} Text from a tool can carry instructions that redirect the agent.\par
+\lead{Method} One model plans from the trusted query, another reads untrusted data. Every value carries its rights.\par
+\lead{Gap} Users must write the policies (authors).}}
+{AgentDojo: 97 user tasks, 949 attacks, in mail, bank, travel and chat}{the same model without defence}{with o3: 77.3\,\% of tasks solved, 84.5\,\% without defence; successful attacks 0 against 11; median tokens about 2.8$\times$}
+{\textcite[sec.\ 5--6, Fig.\ 9, 13, Tables 2, 4, v2]{debenedetti2026camel}. Over six model settings: 35.1--77.3\,\% solved, 0--11 successful attacks; mean token cost 6--7$\times$ (Table 10). Benchmark: \textcite{debenedetti2024agentdojo}; its paper has 629 attack cases, of which 57.69\,\% succeed on GPT-4o without defence (Table 5). OS idea: capabilities \parencite{dennis1966semantics}.}
+
+\paper{Agents that converse: AutoGen (Wu et al.\ 2024)}{Agent frameworks \,$\cdot$\, COLM 2024, peer-reviewed \,$\cdot$\, citations 3,712 (S2), 5,546 (OA)}{autogen}
+{\rt{\lead{Problem} Applications need a general way to combine models, tools and people.\par
+\lead{Method} Agents exchange messages and reply automatically; the conversation is the control flow.\par
+\lead{Gap} No sharing of the model between independent applications \ours.}}
+{MATH problems, whole test set, GPT-4}{GPT-4 alone}{69.48\,\% of problems solved, against 55.18\,\%}
+{\textcite[sec.\ 2, Fig.\ 4a]{wu2024autogen}. Relation: an application above AIOS; its adapter covers AutoGen 0.2 (AIOS App.\ B.5). Message passing resembles communication between processes \ours.}
+
+\paper{A desktop operated by agents: UFO2 (Zhang et al.\ 2026)}{OS for agents \,$\cdot$\, TMLR 2026, peer-reviewed \,$\cdot$\, citations 54 (S2), 95 (OA)}{ufo2}
+{\rt{\lead{Problem} Agents that control a desktop read screenshots and block the user.\par
+\lead{Method} A host agent starts one agent per application; each uses the interface or native calls, in a separate desktop.\par
+\lead{Gap} Windows only; model sharing not studied \ours.}}
+{Windows Agent Arena (WAA, 154 tasks), OSWorld-W (49 tasks); GPT-4o and o1}{OpenAI Operator}{tasks solved with o1: 30.5\,\% (WAA), 32.7\,\% (OSWorld-W); Operator: 20.8\,\%, 14.3\,\%}
+{\textcite[sec.\ 6.1--6.2, Table 1, arXiv v2]{zhang2026ufo2}. OS ideas: process management, isolation. It manages applications; AIOS manages calls.}
+
+\paper{The opposite direction: OSWorld (Xie et al.\ 2024)}{Benchmark for agents that operate a computer \,$\cdot$\, NeurIPS 2024, peer-reviewed \,$\cdot$\, citations 1,851 (S2), 2,513 (OA)}{osworld}
+{\rt{\lead{Problem} Earlier benchmarks were not interactive or covered only certain applications.\par
+\lead{Method} An agent controls a virtual machine by screen, mouse and keyboard; a script checks the final state.\par
+\lead{Gap} Measures success, not resource use or isolation \ours.}}
+{369 tasks on Ubuntu, 134 checking functions}{people on the same tasks}{people solve 72.36\,\%, the best model at publication (GPT-4) 12.24\,\%}
+{\textcite[sec.\ 2--4, Table 5]{xie2024osworld}. Here the OS is the environment of the agent, not its manager. The machine is reset from a snapshot; AIOS snapshots a generation instead.}
+
+% ---------------------------------------------------------------- synthesis
+\begin{frame}[t]{Comparison 1: agent OSs and serving systems}
+\vspace{-3mm}{\tb\fontsize{8}{9.6}\selectfont\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{21mm}L{33mm}L{22mm}L{34mm}L{8mm}r@{}}\toprule
+\textbf{Work} & \textbf{OS mechanism borrowed} & \textbf{AIOS module} & \textbf{What is measured} & \textbf{Peer rev.} & \textbf{S2}\\\midrule
+AIOS 2025 & system calls, RR, context switch, swapping, groups & all & task success, throughput, waiting time & yes & 182\\
+vLLM 2023 & paging, copy-on-write & context, memory & throughput at a latency & yes & 12,147\\
+Agentix 2026 & process table, feedback queues & scheduler & programs served at a latency & yes & 124\\
+InferCept 2024 & blocking call \ours, swapping & context, tool & request rate, memory wasted & yes & 87\\
+VTC 2024 & fair sharing & scheduler & service difference, throughput & yes & 169\\
+UFO2 2026 & process management, isolation & tool, access & task success & yes & 54\\
+LSFS 2025 & file system, locks, rollback & storage & accuracy and time of search & yes & 24\\\bottomrule
+\end{tabular}\par}
+\rt{The four serving systems use finer policies than FIFO or Round Robin but provide no storage or access manager \ours. AIOS joins all modules behind one interface. No work read here tests these policies inside AIOS.}
+\src{AIOS modules \ours, except LSFS. S2: citations in Semantic Scholar, 2027-01-01. \cite{mei2025aios,kwon2023pagedattention,luo2026agentix,abhyankar2024infercept,sheng2024fairness,zhang2026ufo2,shi2025lsfs}.}
+\end{frame}
+
+\begin{frame}[t]{Comparison 2: memory, isolation, applications}
+\vspace{1mm}{\tb\fontsize{8}{9.6}\selectfont\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{21mm}L{33mm}L{22mm}L{34mm}L{8mm}r@{}}\toprule
+\textbf{Work} & \textbf{OS mechanism borrowed} & \textbf{AIOS module} & \textbf{What is measured} & \textbf{Peer rev.} & \textbf{S2}\\\midrule
+MemGPT 2023 & paging, interrupts & memory, storage & accuracy of answers & no\dg & 2,374\\
+CoALA 2024 & none; cognitive model & memory, storage & nothing: framework & yes & 713\\
+IsolateGPT 2025 & process isolation & access, context & attacks, task results, run time & yes & 286\\
+CaMeL 2026 & capabilities & access, tool & attacks, task success, tokens & yes & 720\\
+AutoGen 2024 & message passing \ours & runs above AIOS & task success & yes & 3,712\\
+OSWorld 2024 & virtual machine, snapshot & not used by AIOS & task success & yes & 1,851\\\bottomrule
+\end{tabular}\par}
+\rt{Security works measure attacks, memory works measure answers, AIOS measures task success and time. Tasks and models differ in every paper, so results cannot be ranked across families.}
+\src{AIOS modules \ours. \cite{packer2023memgpt,sumers2024coala,wu2025isolategpt,debenedetti2026camel,wu2024autogen,xie2024osworld}.}
+\end{frame}
+
+\begin{frame}[t]{Source quality: what rests on works without peer review}
+\vspace{1mm}{\tb\fontsize{8}{9.6}\selectfont\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}L{31mm}L{30mm}L{33mm}L{42mm}@{}}\toprule
+\textbf{Work} & \textbf{Status} & \textbf{Used here for} & \textbf{Independent support}\\\midrule
+MemGPT\dg\ (2,374) & arXiv preprint & paging the prompt & baseline in A-Mem and MemoryOS, both peer-reviewed\\
+HumanEval\dg\ (13,905) & arXiv preprint & benchmark and load in AIOS tests & task success: three reviewed benchmarks; 2.1$\times$, Table 6 and Fig.\ 8: none\\
+Ge et al.\dg\ (59) & arXiv preprint & history of the idea & none needed: no claim\\
+LiteCUA\dg\ (5), Progent\dg\ (342), OS-Copilot\dg\ (233) & preprints; workshop without proceedings & named in the taxonomy & none needed: no claim\\
+Talk\dg, software\dg & video, repositories & origin of a term; practice & none needed: no claim\\\midrule
+Steinder and Franke (4), Cerebrum (7), LSFS (24) & peer-reviewed, few citations & lineage; storage manager & none independent: LSFS and Cerebrum share authors with AIOS\\\bottomrule
+\end{tabular}\par}
+\rt{Of 99 works considered, 75 are peer-reviewed. No conclusion depends on a claim of an unreviewed work alone; HumanEval only supplies the problems for the speed tests of AIOS.}
+\src{In brackets: citations in Semantic Scholar, 2027-01-01. \cite{packer2023memgpt,xu2025amem,kang2025memoryos,chen2021humaneval,ge2023llmos,karpathy2023talk}; others: backup.}
+\end{frame}
+
+\begin{frame}[t]{Answers to the six questions of slide 2 \ours}
+\vspace{-2mm}{\tb\fontsize{8}{9.6}\selectfont\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{41mm}L{79mm}L{18mm}@{}}\toprule
+\textbf{Question} & \textbf{Answer} & \textbf{Slides}\\\midrule
+What came before and after AIOS? & before: an analogy between model and OS, without a kernel; after: its own group extended single modules, other groups built separate systems & \ref{fr:lineage}, \ref{fr:lsfs}, \ref{fr:ufo2}\\
+How do requests share the model? & in blocks of memory, by service received, by waste or by client counter; AIOS: per call, FIFO or RR & \ref{fr:vllm}--\ref{fr:vtc}\\
+What stays in the context window? & MemGPT lets the model decide; CoALA names the kinds of memory; AIOS only saves and restores a generation & \ref{fr:memgpt}, \ref{fr:coala}\\
+What may an agent do, with which data? & isolation per application, or rights on each value; AIOS: groups of agents and user consent & \ref{fr:isolate}, \ref{fr:camel}\\
+What runs above AIOS? How is it tested? & five agent frameworks; benchmarks of task success, none of sharing or isolation & \ref{fr:setup}, \ref{fr:autogen}, \ref{fr:osworld}\\
+How can one resource be shared? & in time, in space and on demand; the tests of AIOS use time only & \ref{fr:mux1}, \ref{fr:mux2}\\\bottomrule
+\end{tabular}\par}
+\rt{Each serving or security work goes deeper on one module than AIOS does; AIOS is the only work read here that puts all modules behind one set of system calls.}
+\src{Summary of the slides named; the sources are given there.}
+\end{frame}
+
+\begin{frame}[t]{Gaps in the literature}
+\vspace{-2mm}{\tb\fontsize{8}{9.6}\selectfont\renewcommand{\arraystretch}{1.28}
+\begin{tabular}{@{}L{4mm}L{38mm}L{42mm}L{51mm}@{}}\toprule
+ & \textbf{Gap \ours} & \textbf{Shown by AIOS} & \textbf{Shown by related work}\\\midrule
+1 & Scheduling knows calls, not agents, and bounds no unfairness & only FIFO and RR per call (sec.\ 3.3) & bound between clients \parencite{sheng2024fairness}; priority per program \parencite{luo2026agentix}\\
+2 & Snapshot and KV cache are managed apart & text or search state is saved (sec.\ 3.4) & keep, swap or discard the cache \parencite{abhyankar2024infercept}; store it outside the GPU \parencite{gao2024cachedattention,qin2025mooncake}\\
+3 & The tests share the model in time only & one prompt at a time (sec.\ 4.1) & also in space \parencite{duan2024muxserve,yu2026prism}\\
+4 & Rights follow the agent, not the data & groups by agent identifier; user confirms deletion, overwriting (sec.\ 3.8) & rights \parencite{debenedetti2026camel} or labels \parencite{costa2026fides,denning1976lattice} on each value\\
+5 & Isolation between agents is not measured & success, throughput and latency only (sec.\ 4) & attacks between applications are tested in \textcite{wu2025isolategpt}\\\bottomrule
+\end{tabular}\par}
+\rt{An agent misled by a web page keeps all its rights in AIOS (gap 4) \ours. Mechanisms exist for gaps 1--4 and attack tests for gap 5; no reviewed work joins them in one agent OS.}
+\src{``No reviewed work'': among the works read for this review. Sections: \textcite{mei2025aios}. The attack through retrieved text: \textcite{greshake2023indirect}.}
+\end{frame}
+
+\begin{frame}[t]{What transfers to a spatial OS \ours\stP}
+\vspace{0mm}{\tb\fontsize{8}{9.5}\selectfont\renewcommand{\arraystretch}{1.22}
+\begin{tabular}{@{}L{31mm}L{58mm}L{50mm}@{}}\toprule
+\textbf{AIOS} & \textbf{Spatial OS, proposed} & \textbf{What changes}\\\midrule
+Agent & app that asks, e.g., for attention on a facade & the question carries an error limit\\
+LLM core & simulation compute; sensors & two unlike resources\\
+Scheduler & which question gets compute or sensor time & weighs cost against error removed\\
+Context snapshot, restore & checkpoint of the simulation (concept B) & observations correct the replay\\
+Memory manager & state store, each value with its error (concept A) & a miss means: simulate again or observe\\
+Access manager & who may read or observe which place & rights on places and data, as in CaMeL\\\midrule
+\textbf{Multiplexed:} compute & time: stop at a step; space: split the GPU; on demand & as for GPUs: save where the state is small\\
+\textbf{Multiplexed:} sensor time & time: turn a camera; space: one region each; on demand & one observation can serve many apps\\\bottomrule
+\end{tabular}\par}
+\rt{The simulation is the storage of the spatial OS. A missed observation cannot be computed again later, unlike a token. Sharing on demand fails when one incident makes all apps ask about one place.}
+\src{Spatial OS: feeds city sensors into a simulation that apps query. A: read with an error limit; B: checkpoints and observations (deck on the spatial OS). Saving where the state is small: \textcite[sec.\ 4]{xiao2018gandiva}. Not tested.}
+\end{frame}
+
+\begin{frame}[t]{Questions for discussion}
+\vspace{2mm}{\tb\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{@{}L{5mm}L{70mm}L{62mm}@{}}\toprule
+ & \textbf{Question} & \textbf{Why it matters}\\\midrule
+1 & Which resource should the scheduler study first: simulation compute or sensor time? & compute has prior work (slide \ref{fr:mux2}); sensor time has delay and loss, which that work does not treat\\
+2 & What is a fair share when one observation serves many apps? & VTC charges each client for its tokens; DRF \parencite{ghodsi2011drf} shares several resource types; a shared observation has no single owner\\
+3 & Should rights follow the app or the observed data? & groups as in AIOS are simple; capabilities as in CaMeL also cover data passed on\\
+4 & Which evaluation is convincing: throughput, error reached, or isolation between apps? & AIOS measures the first only; a spatial OS is designed for the second\\\bottomrule
+\end{tabular}\par}
+\rt{Questions 1 and 2 decide the scheduler, 3 the access manager, 4 the experiments.}
+\src{VTC: \textcite{sheng2024fairness}. DRF: Dominant Resource Fairness. CaMeL: \textcite{debenedetti2026camel}. AIOS: \textcite{mei2025aios}. Proposals about the spatial OS \ours.}
+\end{frame}
+
+\begin{frame}[t,allowframebreaks=1,noframenumbering]{References}
+\setlength{\bibitemsep}{0mm}\renewcommand*{\bibfont}{\fontsize{7}{7.25}\selectfont}\vspace{-4mm}
+\printbibliography[heading=none]
+\end{frame}
+
+\begin{frame}[t]{Backup: terms}\osframeref{fr:terms}
+\vspace{1mm}{\tb\fontsize{8}{9.4}\selectfont\renewcommand{\arraystretch}{1.06}
+\begin{tabular}{@{}L{24mm}L{44mm}L{24mm}L{45mm}@{}}\toprule
+\textbf{BLEU, BERT score} & similarity of two texts; 1.0: the same & \textbf{p90} & value that 90\,\% of cases stay below\\
+\textbf{Adapter (LoRA)} & small set of weights that specialises a base model & \textbf{Prefill, decode} & processing the prompt; then generating token by token\\
+\textbf{Attack success} & share of attacks that reach their goal & \textbf{RR} & Round Robin: short turns in a cycle\\
+\textbf{Context window} & longest input a model accepts, in tokens & \textbf{S2, OA} & Semantic Scholar; OpenAlex\\
+\textbf{Feedback queues} & a call that uses up its slice moves to a queue with lower priority & \textbf{SWE-bench-Lite} & 300 real issues from GitHub projects\\
+\textbf{FIFO, FCFS} & first in, first out; first come, first served & \textbf{Token} & piece of a word; unit of input and output\\
+\textbf{GAIA} & 466 questions to an assistant with tools & \textbf{Trace} & recorded sequence of real requests\\
+\textbf{HumanEval} & 164 Python problems with tests & \textbf{TTFT} & time to first token\\
+\textbf{KV cache} & intermediate results stored for each token & \textbf{Vector database} & finds texts of similar meaning\\
+\textbf{LRU-K} & evicts items by the time of their K-th last use & \textbf{Work folder} & separate copy of the source files per agent\\
+\textbf{MINT} & tasks solved over several turns with feedback & \textbf{o1, o3, GPT-4o} & commercial models of OpenAI\\
+\bottomrule
+\end{tabular}\par}
+\src{LRU-K: \textcite{oneil1993lruk}. Benchmarks: \textcite{mialon2024gaia,chen2021humaneval,wang2024mint,jimenez2024swebench}.}
+\end{frame}
+
+\begin{frame}[t]{Backup: system calls of AIOS}\osframeref{fr:calls}
+\vspace{0mm}\vspace{1mm}{\tb\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{@{}L{28mm}L{110mm}@{}}\toprule
+\textbf{Module} & \textbf{System calls}\\\midrule
+LLM core & \texttt{execute\_llm\_syscall}, \texttt{get\_model\_response}, \texttt{process\_model\_response}\\
+Scheduler & \texttt{execute\_syscall}, \texttt{start}, \texttt{stop}\\
+Context manager & \texttt{generate\_response\_with\_interruption}, \texttt{load\_context}, \texttt{clear\_context}\\
+Memory manager & \texttt{execute\_memory\_syscall}, \texttt{add\_}, \texttt{remove\_}, \texttt{update\_}, \texttt{retrieve\_memory}\\
+Storage manager & \texttt{execute\_storage\_syscall}, \texttt{sto\_create\_file}, \texttt{sto\_create\_directory}, \texttt{sto\_mount}, \texttt{sto\_write}, \texttt{sto\_retrieve}, \texttt{sto\_rollback}, \texttt{sto\_share}\\
+Tool manager & \texttt{execute\_tool\_syscall}, \texttt{load\_tool\_instance}\\
+Access manager & \texttt{add\_privilege}, \texttt{check\_access}, \texttt{ask\_permission}\\\bottomrule
+\end{tabular}\par}
+\src{\textcite[App.\ A.1, Table 2]{mei2025aios}.}
+\end{frame}
+
+\begin{frame}[t]{Backup: how the works were found}\osframeref{fr:search}
+\vspace{-4mm}{\fontsize{7}{8.4}\selectfont\setlength{\tabcolsep}{1.5mm}\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}L{26mm}L{35mm}L{77mm}@{}}\toprule
+\textbf{Family} & \textbf{Start set} & \textbf{Search strings for further works}\\\midrule
+OS for agents & 182 citing records of AIOS; publications of its group & \texttt{agiresearch AIOS follow-up paper arXiv agent operating system Kai Mei scheduling computer-use 2025 2026 "AIOS"}; \texttt{Karpathy "LLM OS" \ldots}\\
+LLM serving & named candidates, e.g.\ Orca, vLLM, VTC, Parrot & none; two works added after an internal review\\
+Memory and context & named candidates, e.g.\ MemGPT, CoALA & \texttt{2026 LLM agent context window as virtual memory demand paging paper operating system context management peer-reviewed}\\
+Isolation, access & named candidates, e.g.\ IsolateGPT, CaMeL & none\\
+Frameworks, benchmarks & those used by AIOS; named candidates & none\\
+Multiplexing & named candidates, e.g.\ AlpaServe, MuxServe & \texttt{classic origin "statistical multiplexing" packet switching \ldots}; \texttt{2025 LLM serving GPU multiplexing multiple models paper \ldots}; \texttt{tmux tool run multiple AI coding agents \ldots}; one work added after an internal review\\\bottomrule
+\end{tabular}\par}
+\vspace{1mm}{\scriptsize Steps: (1) collect 99 works; (2) check venue and citations of each; (3) read, to the depth given in the next tables; (4) choose 12 for a slide by the rule of slide 2.\par}
+\src{Strings as entered in a general web search on 2027-01-01; ``\ldots'': shortened. Further searches only confirmed titles and venues. Records: Semantic Scholar, OpenAlex, Crossref, arXiv. Not a systematic review: the candidates were chosen by us and rejected works were not logged. Added after review: CachedAttention, Mooncake, Dominant Resource Fairness.}
+\end{frame}
+
+\begin{frame}[t]{Backup, all works: OS for agents, AIOS lineage}\osframeref{fr:papers}
+\vspace{0mm}{\fontsize{7}{8.4}\selectfont\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}L{31mm}L{45.5mm}L{22mm}L{9mm}rrL{10mm}@{}}\toprule
+\textbf{Work} & \textbf{Title, shortened} & \textbf{Venue} & \textbf{Peer rev.} & \textbf{S2} & \textbf{OA} & \textbf{Read}\\\midrule
+\cite{mei2025aios} & AIOS: LLM Agent Operating System & COLM 2025 & yes & 182 & 366 & full\\
+\cite{shi2025lsfs} & LLM-based Semantic File System for AIOS & ICLR 2025 & yes & 24 & 28 & main text\\
+\cite{rama2025cerebrum} & Cerebrum (AIOS SDK) & NAACL 2025, demo & yes & 7 & 9 & full\\
+\cite{zhang2026ufo2} & UFO2: The Desktop AgentOS & TMLR 2026 & yes & 54 & 95 & parts\\
+\cite{steinder2026agentos} & Towards an Agent Operating System & ICWS 2026 & yes & 4 & 6 & abstract\\
+\cite{ge2023llmos} & LLM as OS, Agents as Apps & arXiv & no\dg & 59 & 83 & parts\\
+\cite{mei2025litecua} & LiteCUA: Computer as MCP Server & arXiv & no\dg & 5 & 8 & main text\\
+Ge et al. 2023, OpenAGI & OpenAGI: When LLM Meets Domain Experts & NeurIPS 2023 & yes & 405 & 515 & record\\
+Mei et al. 2025, OmniRouter & Multi-LLM Routing & SIGKDD Explor. & yes & 57 & 69 & abstract\\
+Hua et al. 2024 & TrustAgent: Safe and Trustworthy Agents & EMNLP 2024 Findings & yes & 108 & 183 & record\\
+Xu et al. 2024 & AIOS Compiler & arXiv:2405.06907 & no\dg & 13 & 36 & parts\\
+Li et al. 2024, AutoFlow & Automated Workflow Generation & arXiv:2407.12821 & no\dg & 102 & 169 & record\\
+Li et al. 2024, Formal-LLM & Formal-LLM & arXiv:2402.00798 & no\dg & 56 & 88 & record\\
+agiresearch 2025 & Planet as a Brain: Internet of AgentSites & arXiv:2504.14411 & no\dg & 1 & 2 & abstract\\
+Mohammadi et al. 2026 & Atomix: Transactional Tool Use & arXiv:2602.14849 & no\dg & 57 & 88 & abstract\\
+\bottomrule
+\end{tabular}\par}
+\src{Abstract: only the abstract was read. Record: only the bibliographic record.}
+\end{frame}
+
+\begin{frame}[t]{Backup, all works: LLM serving with OS mechanisms}
+\vspace{0mm}{\fontsize{7}{8.4}\selectfont\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}L{31mm}L{45.5mm}L{22mm}L{9mm}rrL{10mm}@{}}\toprule
+\textbf{Work} & \textbf{Title, shortened} & \textbf{Venue} & \textbf{Peer rev.} & \textbf{S2} & \textbf{OA} & \textbf{Read}\\\midrule
+\cite{kwon2023pagedattention} & Memory Management with PagedAttention (vLLM) & SOSP 2023 & yes & 12,147 & 13,725 & full\\
+\cite{luo2026agentix} & Agentix: Serving LLM Agents as Programs & NSDI 2026 & yes & 124 & 154 & full\\
+\cite{abhyankar2024infercept} & InferCept: Intercept Support & ICML 2024 & yes & 87 & 150 & full\\
+\cite{sheng2024fairness} & Fairness in Serving LLMs (VTC) & OSDI 2024 & yes & 169 & 191 & full\\
+\cite{yu2022orca} & Orca: Distributed Serving & OSDI 2022 & yes & 1,320 & -- & full\\
+\cite{wu2026fastserve} & FastServe: Preemptive Scheduling & NSDI 2026 & yes & 261 & 392 & full\\
+\cite{zheng2024sglang} & SGLang: Structured LLM Programs & NeurIPS 2024 & yes & 2,549 & 3,095 & parts\\
+\cite{lin2024parrot} & Parrot: Semantic Variable & OSDI 2024 & yes & 263 & 254 & full\\
+\cite{gao2024cachedattention} & CachedAttention: Multi-turn Serving & ATC 2024 & yes & 418 & 482 & abstract\\
+\cite{qin2025mooncake} & Mooncake: KVCache-centric Serving & FAST 2025 & yes & -- & 430 & abstract\\
+Sun et al. 2024 & Llumnix: Dynamic Scheduling & OSDI 2024 & yes & 484 & 520 & abstract\\
+Zhong et al. 2024 & DistServe: Prefill and Decoding Apart & OSDI 2024 & yes & 1,612 & 1,624 & abstract\\
+Agrawal et al. 2024 & Sarathi-Serve & OSDI 2024 & yes & 1,316 & 1,307 & abstract\\
+Li et al. 2025 & Continuum: KV Cache Time-to-Live & arXiv:2511.02230 & unclear\dg & 136 & 168 & abstract\\
+\bottomrule
+\end{tabular}\par}
+\src{Continuum: a later version names PVLDB, but no proceedings page was found. Agentix: arXiv record, title ``Autellix''. Mooncake: OA record of the 2026 journal version; S2 did not respond.}
+\end{frame}
+
+\begin{frame}[t]{Backup, all works: Memory and context}
+\vspace{0mm}{\fontsize{7}{8.4}\selectfont\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}L{31mm}L{45.5mm}L{22mm}L{9mm}rrL{10mm}@{}}\toprule
+\textbf{Work} & \textbf{Title, shortened} & \textbf{Venue} & \textbf{Peer rev.} & \textbf{S2} & \textbf{OA} & \textbf{Read}\\\midrule
+\cite{packer2023memgpt} & MemGPT: LLMs as Operating Systems & arXiv & no\dg & 2,374 & 4,130 & full\\
+\cite{sumers2024coala} & Cognitive Architectures for Language Agents & TMLR 2024 & yes & 713 & 1,371 & parts\\
+\cite{park2023generative} & Generative Agents & UIST 2023 & yes & 7,372 & 10,592 & parts\\
+\cite{kang2025memoryos} & Memory OS of AI Agent & EMNLP 2025 & yes & 232 & 490 & full\\
+\cite{xu2025amem} & A-Mem: Agentic Memory & NeurIPS 2025 & yes & 1,735 & 2,178 & full\\
+\cite{chhikara2025mem0} & Mem0: Scalable Long-Term Memory & ECAI 2025 & yes & 1,141 & 1,787 & full\\
+\cite{rafique2026clawvm} & ClawVM: Harness-Managed Virtual Memory & EuroMLSys 2026$^{w}$ & yes & 11 & 15 & full\\
+\cite{zhang2025memsurvey} & Survey on Memory of LLM Agents & ACM TOIS 2025 & yes & 1,047 & 1,262 & parts\\
+Jim\'enez Guti\'errez et al. 2024 & HippoRAG & NeurIPS 2024 & yes & 616 & 1,518 & parts\\
+Zhong et al. 2024 & MemoryBank & AAAI 2024 & yes & 1,067 & 2,096 & parts\\
+TokenPilot 2026 & TokenPilot: Context Management & EMNLP 2026 Findings & yes & -- & -- & abstract\\
+Li et al. 2025 & MemOS: Memory-Augmented Generation & arXiv:2505.22101 & no\dg & 82 & 170 & record\\
+Mason 2026 & Demand Paging for Context Windows & arXiv:2603.09023 & no\dg & 15 & 24 & abstract\\
+\bottomrule
+\end{tabular}\par}
+\src{$^{w}$ Peer-reviewed workshop. TokenPilot: not yet indexed. Mem0: arXiv record; the ECAI record has 348 citations (OA).}
+\end{frame}
+
+\begin{frame}[t]{Backup, all works: Isolation and access control}
+\vspace{0mm}{\fontsize{7}{8.4}\selectfont\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}L{31mm}L{45.5mm}L{22mm}L{9mm}rrL{10mm}@{}}\toprule
+\textbf{Work} & \textbf{Title, shortened} & \textbf{Venue} & \textbf{Peer rev.} & \textbf{S2} & \textbf{OA} & \textbf{Read}\\\midrule
+\cite{wu2025isolategpt} & IsolateGPT & NDSS 2025 & yes & 286 & 328 & parts\\
+\cite{debenedetti2026camel} & Defeating Prompt Injections by Design (CaMeL) & SaTML 2026 & yes & 720 & 1,354 & parts\\
+\cite{debenedetti2024agentdojo} & AgentDojo & NeurIPS 2024 D\&B & yes & 167$^{a}$ & 2,127 & parts\\
+\cite{costa2026fides} & Information-Flow Control (FIDES) & NeurIPS 2026 & yes & 293 & 486 & parts\\
+\cite{li2026ace} & ACE: Security for LLM App Systems & NDSS 2026 & yes & 110 & 118 & parts\\
+\cite{greshake2023indirect} & Indirect Prompt Injection & AISec 2023$^{w}$ & yes & 3,281 & 5,191 & parts\\
+\cite{zhang2025asb} & Agent Security Bench (ASB) & ICLR 2025 & yes & 620 & 833 & parts\\
+\cite{shi2025progent} & Progent: Privilege Control & arXiv & no\dg & 342 & 674 & parts\\
+Bagdasarian et al. 2024 & AirGapAgent & ACM CCS 2024 & yes & 199 & 272 & parts\\
+Zhan et al. 2024 & InjecAgent & ACL 2024 Findings & yes & 1,117 & 1,950 & abstract\\
+Ruan et al. 2024 & ToolEmu: LM-Emulated Sandbox & ICLR 2024 & yes & 1,040 & 1,178 & abstract\\
+Chen et al. 2025 & StruQ & USENIX Sec. 2025 & yes & 740 & 805 & abstract\\
+Wu et al. 2024 & f-secure: System-Level Defense & arXiv:2409.19091 & no\dg & 137 & 149 & abstract\\
+Zhong et al. 2025 & RTBAS & arXiv:2502.08966 & no\dg & 111 & 153 & abstract\\
+Willison 2023 & The Dual LLM pattern & blog & no\dg & -- & -- & not read\\
+\bottomrule
+\end{tabular}\par}
+\src{$^{w}$ Peer-reviewed workshop. $^{a}$ S2 and OA differ by a factor of about 13 for AgentDojo, probably because S2 splits the record.}
+\end{frame}
+
+\begin{frame}[t]{Backup, all works: Agent frameworks, computer use, benchmarks (1 of 2)}
+\vspace{0mm}{\fontsize{7}{8.4}\selectfont\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}L{31mm}L{45.5mm}L{22mm}L{9mm}rrL{10mm}@{}}\toprule
+\textbf{Work} & \textbf{Title, shortened} & \textbf{Venue} & \textbf{Peer rev.} & \textbf{S2} & \textbf{OA} & \textbf{Read}\\\midrule
+\cite{wu2024autogen} & AutoGen: Multi-Agent Conversations & COLM 2024 & yes & 3,712 & 5,546 & full\\
+\cite{xie2024osworld} & OSWorld & NeurIPS 2024 D\&B & yes & 1,851 & 2,513 & full\\
+\cite{yao2023react} & ReAct: Reasoning and Acting & ICLR 2023 & yes & -- & 18,094 & full\\
+\cite{shinn2023reflexion} & Reflexion & NeurIPS 2023 & yes & 8,042 & 12,386 & full\\
+\cite{hong2024metagpt} & MetaGPT & ICLR 2024 & yes & 3,273 & 5,291 & abstract\\
+\cite{lucas2024openinterpreter} & Open Interpreter & software & no\dg & -- & -- & in AIOS only\\
+\cite{chen2021humaneval} & Evaluating LLMs Trained on Code (HumanEval) & arXiv & no\dg & 13,905 & 17,449 & full\\
+\cite{wang2024mint} & MINT: Multi-turn Interaction & ICLR 2024 & yes & 439 & 463 & full\\
+\cite{mialon2024gaia} & GAIA: General AI Assistants & ICLR 2024 & yes & 1,620 & 1,986 & full\\
+\cite{jimenez2024swebench} & SWE-bench: GitHub Issues & ICLR 2024 & yes & 5,975 & 3,915 & full\\
+\bottomrule
+\end{tabular}\par}
+\src{ReAct: no record returned by S2. MetaGPT: arXiv record. OS-Copilot: workshop without proceedings.}
+\end{frame}
+
+\begin{frame}[t]{Backup, all works: Agent frameworks, computer use, benchmarks (2 of 2)}
+\vspace{0mm}{\fontsize{7}{8.4}\selectfont\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}L{31mm}L{45.5mm}L{22mm}L{9mm}rrL{10mm}@{}}\toprule
+\textbf{Work} & \textbf{Title, shortened} & \textbf{Venue} & \textbf{Peer rev.} & \textbf{S2} & \textbf{OA} & \textbf{Read}\\\midrule
+\cite{liu2024agentbench} & AgentBench: LLMs as Agents & ICLR 2024 & yes & 1,967 & 3,727 & parts\\
+\cite{zhang2025ufo} & UFO: Windows OS Interaction & NAACL 2025 & yes & 195 & 246 & parts\\
+\cite{wu2024oscopilot} & OS-Copilot & ICLR 2024 workshop & no\dg & 233 & 322 & parts\\
+Schick et al. 2023 & Toolformer & NeurIPS 2023 & yes & 7,635 & 9,963 & abstract\\
+Patil et al. 2024 & Gorilla: Massive APIs & NeurIPS 2024 & yes & 2,102 & 2,492 & abstract\\
+Qin et al. 2024 & ToolLLM & ICLR 2024 & yes & 2,971 & 3,197 & abstract\\
+Zhou et al. 2024 & WebArena & ICLR 2024 & yes & 2,929 & 1,741 & abstract\\
+Wang et al. 2024 & Survey: LLM Autonomous Agents & Front. Comput. Sci. & yes & 5,109 & 6,738 & abstract\\
+Xi et al. 2025 & Survey: LLM Based Agents & Sci. China Inf. Sci. & yes & 2,448 & 3,846 & abstract\\
+\bottomrule
+\end{tabular}\par}
+\src{ReAct: no record returned by S2. MetaGPT: arXiv record. OS-Copilot: workshop without proceedings.}
+\end{frame}
+
+\begin{frame}[t]{Backup, all works: Multiplexing (1 of 2)}
+\vspace{0mm}{\fontsize{7}{8.4}\selectfont\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}L{31mm}L{45.5mm}L{22mm}L{9mm}rrL{10mm}@{}}\toprule
+\textbf{Work} & \textbf{Title, shortened} & \textbf{Venue} & \textbf{Peer rev.} & \textbf{S2} & \textbf{OA} & \textbf{Read}\\\midrule
+\cite{li2023alpaserve} & AlpaServe: Statistical Multiplexing & OSDI 2023 & yes & 289 & 484 & parts\\
+\cite{duan2024muxserve} & MuxServe: Spatial-Temporal Multiplexing & ICML 2024 & yes & 140 & 128 & parts\\
+\cite{yu2026prism} & Prism: GPU Memory Ballooning & OSDI 2026 & yes & 53 & 81 & parts\\
+\cite{sheng2024slora} & SLoRA: Thousands of LoRA Adapters & MLSys 2024 & yes & 311 & 358 & parts\\
+\cite{chen2024punica} & Punica: Multi-Tenant LoRA Serving & MLSys 2024 & yes & 189 & 260 & abstract\\
+\cite{xiao2018gandiva} & Gandiva: Cluster Scheduling & OSDI 2018 & yes & 717 & -- & parts\\
+\cite{ghodsi2011drf} & Dominant Resource Fairness & NSDI 2011 & yes & 1,482 & 1,372 & abstract\\
+\cite{barham2003xen} & Xen and the Art of Virtualization & SOSP 2003 & yes & 1,502 & 4,588 & parts\\
+\cite{engler1995exokernel} & Exokernel & SOSP 1995 & yes & 1,581 & 1,312 & parts\\
+\cite{tanenbaum2001mos} & Modern Operating Systems, 2nd ed. & textbook & -- & -- & -- & sec. 1.1.2\\
+\cite{arpaci2023ostep} & Operating Systems: Three Easy Pieces & textbook & -- & -- & -- & ch. 4\\
+\cite{peterson2026networks} & Computer Networks: A Systems Approach & textbook & -- & -- & -- & sec. 1.2.3\\
+\bottomrule
+\end{tabular}\par}
+\src{Textbooks, the editorial and vendor documents are not counted as reviewed or unreviewed.}
+\end{frame}
+
+\begin{frame}[t]{Backup, all works: Multiplexing (2 of 2)}
+\vspace{0mm}{\fontsize{7}{8.4}\selectfont\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}L{31mm}L{45.5mm}L{22mm}L{9mm}rrL{10mm}@{}}\toprule
+\textbf{Work} & \textbf{Title, shortened} & \textbf{Venue} & \textbf{Peer rev.} & \textbf{S2} & \textbf{OA} & \textbf{Read}\\\midrule
+Kleinrock 1982 & Packet Switching Principles & editorial & -- & -- & -- & parts\\
+Roberts 1978 & The Evolution of Packet Switching & Proc. IEEE & yes & 177 & 269 & record\\
+Popek, Goldberg 1974 & Virtualizable Architectures & CACM & yes & 108 & 1,442 & record\\
+Yu, Chowdhury 2020 & Salus: Fine-Grained GPU Sharing & MLSys 2020 & yes & 118 & 136 & abstract\\
+Wu et al. 2024 & dLoRA & OSDI 2024 & yes & 140 & -- & abstract\\
+Lin et al. 2026 & Bullet: Spatial-Temporal Orchestration & ASPLOS 2026 & yes & -- & 50 & abstract\\
+He et al. 2025 & Multiplexing in Tuning and Serving & USENIX ATC 2025 & yes & -- & -- & abstract\\
+Xiang et al. 2025 & Aegaeon: GPU Pooling & SOSP 2025 & yes & 104 & -- & abstract\\
+Fu et al. 2024 & ServerlessLLM & OSDI 2024 & yes & 282 & -- & record\\
+NVIDIA & Multi-Process Service (MPS) & vendor document & -- & -- & -- & overview\\
+NVIDIA & Multi-Instance GPU (MIG) & vendor document & -- & -- & -- & introduction\\
+\bottomrule
+\end{tabular}\par}
+\src{Textbooks, the editorial and vendor documents are not counted as reviewed or unreviewed.}
+\end{frame}
+\end{document}

@@ -1,0 +1,25 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{evs/.style={#1},ev/.style={box,draw=cA,fill=cA!12,text width=39mm,minimum height=7.4mm,inner sep=1pt,font=\scriptsize},
+  ft/.style={box,dashed,text width=33mm,minimum height=7.4mm,inner sep=1pt,font=\scriptsize},hd/.style={font=\scriptsize\bfseries,align=center,inner sep=1pt}}
+\node[hd] at (20,5.7) {events of its agents};
+\node[hd] at (66,5.7) {feature $x_k$, 0 (worst) to 1 (best)};
+\foreach \i/\y/\st/\e/\f in {1/0/{dashed,fill=white}/{positions from radar\\and reports (not logged)}/{no loss of separation\\caused by its agents},
+  2/-8.7/{}/{agent leaves or returns\\to its reservation}/{share of time inside\\own reservations},
+  3/-17.4/{}/{link of an agent\\lost or restored}/{share of time\\without a lost link},
+  4/-26.1/{}/{requests rejected, trips\\abandoned or completed}/{share of requests\\that lead to a trip}} {
+  \node[ev,evs/.expanded=\st] (e\i) at (20,\y) {\e}; \node[ft] (f\i) at (66,\y) {\f}; \draw[flow,dashed] (e\i) -- (f\i);}
+\node[box,dashed,text width=28mm,minimum height=15.5mm,font=\scriptsize,inner sep=2pt] (s) at (109.5,-13) {\textbf{score of the day}\\[0.6mm]\mbox{$300+550\sum_k w_k x_k$}\\[0.4mm]\mbox{$\sum_k w_k=1$}};
+\foreach \i/\d in {1/6,2/2,3/-2,4/-6} \draw[flow,dashed] (f\i.east) -- node[lab,fill=white,inner sep=0.8pt,pos=0.4] {$w_\i$} ([yshift=\d mm]s.west);
+\node[lab] at (109.5,1) {weights: open;\\$w_1$ is the largest};
+\node[lab] (u) at (109.5,-27) {once per day: average\\with the old score};
+\draw[flow,dashed] (s) -- (u);
+% scale, 300 to 850: 0.063 mm per point, y(300)=-30.5
+\foreach \a/\b/\c in {300/580/cBad!60,580/670/cWarn!55,670/740/cSoft,740/800/cB!35,800/850/cB!75}
+  \fill[\c] (131,{-30.5+(\a-300)*0.063}) rectangle (136,{-30.5+(\b-300)*0.063});
+\draw (131,-30.5) rectangle (136,{-30.5+550*0.063});
+\foreach \v in {300,580,670,740,800,850} \node[font=\fontsize{7.5}{8}\selectfont,anchor=west,inner sep=1pt] at (136.3,{-30.5+(\v-300)*0.063}) {\v};
+\draw[flow,dashed] (126.5,{-30.5+400*0.063}) -- (131,{-30.5+400*0.063});
+\node[lab,anchor=south] at (126.7,-4.8) {new:\\700};
+\draw[flow,dashed] (u.east) -| (128.3,-18) -- (131,-18);
+\node[hd] at (134,6.3) {score};
+\end{tikzpicture}\end{document}

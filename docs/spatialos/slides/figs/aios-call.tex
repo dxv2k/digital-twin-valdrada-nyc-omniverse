@@ -1,0 +1,22 @@
+% One LLM request in AIOS under Round Robin. Mei et al. 2025, sec. 3.1, 3.3, 3.4, 3.9, Fig. 3-4, App. A.1, A.3, A.4. Same layout as os-fault.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\steplanes{Agent,\\SDK}{Scheduler}{LLM core}{Context\\manager}{4}{7}{8}
+\newcommand{\at}[2]{\node[circle,draw=cA,fill=cA!15,line width=1pt,minimum size=3.4mm,inner sep=0pt] at (#1,{-6.95*#2}) {};}
+\step{1}{Agent sends a query through the SDK;\\it becomes an LLM system call}{will it rain where flight\\UA057 lands?}
+\draw[norm] (\LA,-6.95)--(\LB,-6.95);
+\step{2}{Scheduler puts the call, bound to a\\thread, in the LLM queue}{four queues: LLM, memory,\\storage, tool}
+\at{\LB}{2}
+\step{3}{The turn of the call: the LLM core\\generates tokens}{``Search''}
+\draw[norm] (\LB,-20.85)--(\LC,-20.85);
+\step{4}{Time slice ends before the answer\\is complete: interrupt}{one prompt at a time\\on the core}
+\at{\LC}{4}
+\step{5}{Context manager saves a snapshot\\of the generation}{``Search weather'', with\\its search state}
+\draw[miss] (\LC,-34.75)--(\LD,-34.75);
+\step{6}{The call waits; the core serves calls\\of other agents}{Round Robin: next call\\in the queue}
+\draw[norm] (\LB,-41.70)--(\LC,-41.70);
+\step{7}{Next turn: the snapshot is loaded,\\generation continues}{``in Paris''; no token is\\generated twice}
+\draw[norm] (\LD,-48.65)--(\LC,-48.65);
+\step{8}{Response returns to the agent}{``Search weather in Paris''}
+\draw[hit] (\LC,-55.60)--(\LA,-55.60);
+\end{tikzpicture}\end{document}

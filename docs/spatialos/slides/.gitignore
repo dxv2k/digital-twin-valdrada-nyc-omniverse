@@ -1,0 +1,5 @@
+numbers.tex
+numbers-frames.tex
+*.aux
+*.log
+shots/

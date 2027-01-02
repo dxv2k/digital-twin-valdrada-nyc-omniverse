@@ -12,6 +12,7 @@ NR_OPEN = 20                   # claim descriptors per actor
 NR_CLAIMS = 65536              # claim table slots; slot 0 unused
 MAX_VOLUMES_PER_CLAIM = 4096
 MAX_HORIZON = 3600             # ticks ahead of `now`
+MAX_SERIAL = 64                # characters of the serial in register()
 NR_NAMES = 8192
 NR_TRACKS = 32768
 NR_INTERVALS = 8_388_608       # space table: stored intervals; user claims beyond it are refused at decision

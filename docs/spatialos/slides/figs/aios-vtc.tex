@@ -1,0 +1,12 @@
+% Virtual Token Counter. Sheng et al. 2024, sec. 4.1, Algorithm 2. Values invented; weights 1 and 2 as in the evaluation.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\draw[axis] (6,6)--(6,40);\draw (6,6)--(62,6);\node[sm,rotate=90] at (2.4,23) {service counter};
+\draw[fill=cA!30,draw=cA] (11,6) rectangle (21,31);\draw[fill=cB!35,draw=cB] (27,6) rectangle (37,20);
+\draw[fill=cReuse!25,draw=cReuse] (43,6) rectangle (53,11);\draw[dashed,draw=cAdapt,fill=cAdapt!12] (43,11) rectangle (53,20);
+\draw[dashed,cAdapt] (37,20)--(43,20);\draw[flow,draw=cAdapt] (48,11.8)--(48,19);
+\foreach \x/\t in {16/{client 1,\\busy},32/{client 2,\\busy},48/{client 3,\\was idle}}\node[sm,anchor=north] at (\x,5) {\t};
+\node[sm,text=cB] at (32,25) {smallest:\\next request};
+\node[sm,text=cAdapt,anchor=west,align=left] at (55,16) {lifted to the smallest\\active counter: idle\\time earns no credit};
+\node[sm,anchor=west,align=left] at (40,35) {service $=1\times$ input tokens\\\phantom{service }$+\,2\times$ output tokens};
+\end{tikzpicture}\end{document}

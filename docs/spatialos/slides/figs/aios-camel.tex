@@ -1,0 +1,12 @@
+% CaMeL: control flow from the trusted query only; capabilities on values. Debenedetti et al. 2026, sec. 5.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\node[box,minimum width=24mm] (q) at (12.5,39) {user query\\(trusted)};
+\node[osb,minimum width=27mm] (p) at (12.5+1.5,24) {\textbf{privileged LLM}\\writes the program};
+\node[box,draw=cA,fill=cA!10,minimum width=32mm,minimum height=17mm] (i) at (56,24) {\textbf{interpreter}\\each value carries its\\source and its readers;\\policy checked per call};
+\node[dev,minimum width=32mm] (t) at (56,39.5) {tools: mail, files, bank};
+\node[box,draw=cBad,minimum width=32mm] (z) at (56,4) {\textbf{quarantined LLM}\\reads untrusted text, no tools};
+\draw[flow] (q)--(q|-p.north);\draw[norm] (p)--node[sm,above,text=cA]{code}(i);
+\draw[flow,Stealth-Stealth] (i)--(t);\draw[flow,Stealth-Stealth] (i)--(z);
+\node[sm,text=cBad] at (14,5) {untrusted data never\\changes the program};
+\end{tikzpicture}\end{document}

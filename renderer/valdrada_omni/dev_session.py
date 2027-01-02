@@ -475,6 +475,12 @@ class _NoHost:
     states = 0
     last_counts = None
 
+    def attach_pending(self) -> bool:
+        return False
+
+    def rendered(self) -> None:
+        pass
+
 
 class _NoCapturer:
     first_capture_ms = None
@@ -1202,6 +1208,17 @@ class DevSession:
             sync = getattr(writer, "sync", None)
             if sync is not None:
                 sync()
+        if parts.props is not None or parts.parked is not None:
+            from pxr import Usd
+
+            stage = parts.capturer.stage
+            with Usd.EditContext(stage, stage.GetSessionLayer()):
+                if parts.props is not None:
+                    released["props"] = parts.props.active_count
+                    parts.props.clear()
+                if parts.parked is not None:
+                    released["parked"] = parts.parked.count
+                    parts.parked.clear()
         return released
 
     @staticmethod

@@ -1,0 +1,21 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% src: spatialos/kernel/kernel.py (syscall, tick, _ingest, _decide, raise_signal), signals.py
+\tikzset{s/.style={box,text width=24.5mm,inner sep=1.5pt,minimum height=13mm,font=\scriptsize},
+  d/.style={s,dashed,draw=cReuse,minimum height=8.5mm}}
+\node[s,draw=cA] (q) at (13,0) {\textbf{Between steps}\\reports, observations,\\requests queued;\\releases, holds at once};
+\node[s] (a) at (43,0) {\textbf{1. Apply}\\reports and\\observations};
+\node[s] (f) at (73,0) {\textbf{2. Update}\\failures, off-nominal\\volumes, expiry};
+\node[s] (r) at (103,0) {\textbf{3. Decide}\\requests one by one;\\each sees earlier grants};
+\node[s,draw=cB] (n) at (133,0) {\textbf{Next operation}\\answer carries the\\notifications};
+\foreach \x/\y in {q/a,a/f,f/r,r/n} \draw[flow] (\x) -- (\y);
+\draw[decorate,decoration={brace,amplitude=1.5mm},cInk] (30.5,7.5) -- (115.5,7.5);
+\node[lab] at (73,11.8) {one writer (one thread), fixed order, step $k$};
+\node[lab,text=cBad] at (133,-9.5) {lost link: no operation,\\so no notification};
+\node[d] (w) at (43,-15) {Log of decisions,\\written ahead};
+\node[d] (sn) at (73,-15) {Snapshot of step $k{-}1$\\for parallel readers};
+\node[d] (t) at (103,-15) {One writer per\\tile of the city};
+\draw[flow,dashed,cReuse] (a.south) -- (w.north);
+\draw[flow,dashed,cReuse] (f.south) -- (sn.north);
+\draw[flow,dashed,cReuse] (r.south) -- (t.north);
+\node[lab,anchor=west,text=cReuse] at (0,-15) {solid: built\\dashed: designed};
+\end{tikzpicture}\end{document}

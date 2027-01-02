@@ -1,0 +1,20 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\node[lab] at (8,44.5) {\textbf{priority}}; % src: Sec. I-A
+\node[box] (q1) at (8,38) {UAV 1};
+\node[box] (q2) at (8,26) {UAV 2};
+\node[box] (q3) at (8,14) {UAV 3};
+\draw[flow] (q1) -- (q2); \draw[flow] (q2) -- (q3);
+\node[lab,anchor=north] at (8,10.5) {plan one\\ at a time};
+\node[lab] at (52,44.5) {\textbf{for UAV $i$}, before departure};
+\node[box,font=\scriptsize,minimum width=56mm] (o) at (52,38.5) {moving obstacles: where higher UAVs can be};
+\node[box,font=\scriptsize,minimum width=56mm] (b) at (52,28.5) {backward reachable set from the target\\ $\to$ latest departure time, control law}; % src: Alg. 2, Eq. (17)-(19)
+\node[box,font=\scriptsize,minimum width=56mm] (f) at (52,18) {set where $i$ can be, under disturbance\\ $\to$ reserved space-time};  % src: Sec. V-A, Eq. (21)-(23)
+\draw[flow] (o) -- (b); \draw[flow] (b) -- (f);
+\draw[flow] (f.east) -- ++(3,0) |- (o.east);
+\node[lab,rotate=90] at (86,28.5) {next UAV};
+\draw[flow,dashed] (q2.east) -- (b.west |- q2.east);
+\node[box,draw=cWarn,font=\scriptsize,anchor=north] (m) at (20,4.8) {wider obstacles:\\ margin for $t_{IAT}$}; % src: Sec. VI-A1, VI-A2
+\node[box,draw=cBad,font=\scriptsize,anchor=north] (av) at (50,4.8) {one intruder:\\ avoid, $\le t_{IAT}$}; % src: Assumption 1
+\node[box,draw=cWarn,font=\scriptsize,anchor=north] (re) at (76,4.8) {re-plan at\\ lowest priority}; % src: Sec. VI-A, introduction
+\draw[flow] (m) -- (av); \draw[flow] (av) -- (re);
+\end{tikzpicture}\end{document}

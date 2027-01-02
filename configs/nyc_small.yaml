@@ -1,0 +1,12 @@
+# Our NYC city, 1 x 1 km of Midtown: 40.7597 to 40.7687 N, 73.9854 to 73.9736 W (48th Street to Central Park).
+# Not centred on Times Square: 40 pads 100 m apart do not fit there on open ground. Traffic of s_small.
+# The altitude layers are those of the spec (defaults.yaml).
+grid:
+  world_size_m: [1000.0, 1000.0, 120.0]
+scenario:
+  name: nyc_small
+  n_pads: 40
+  airborne_target: 50
+city:
+  static_occupancy: configs/nyc/nyc_small.npz
+  usd: {origin_m: [-1200.0, -2600.0, 3.52]}     # ENU metres of the stage; 3.52 m is the height of the sidewalks

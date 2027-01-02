@@ -1,0 +1,17 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% US 10,540,900 B2 (Butler et al.): cell locking by zone controllers.
+\node[box,font=\scriptsize] (req) at (13,45) {flight plan request\\UAV id, from, to}; % src: description, fig. 2 (flight plan request)
+\node[box,font=\scriptsize,fill=cSoft!50] (lk) at (52,45) {zone controller:\\lock next 4D cell\\(write UAV id in it)}; % src: description, locking module; fig. 4 blocks 501-505
+\node[box,font=\scriptsize,draw=cA] (ok) at (80,45) {all cells\\locked: plan\\returned}; % src: fig. 4 block 506
+\draw[flow] (req) -- (lk);
+\draw[flow,draw=cA] (lk) -- (ok);
+\node[box,font=\scriptsize,draw=cBad] (rr) at (52,27) {cell already locked: reroute to\\random neighbour (side, up,\\down, or one time step later)}; % src: description, locking module; fig. 4 blocks 507-508
+\draw[flow,draw=cBad] ([xshift=-4mm]lk.south) -- ([xshift=-4mm]rr.north);
+\draw[flow] ([xshift=4mm]rr.north) -- ([xshift=4mm]lk.south);
+\node[box,font=\scriptsize,draw=cBad] (fail) at (13,27) {too many\\reroutes: fail}; % src: fig. 4 blocks 504, 512
+\draw[flow,draw=cBad] (rr) -- (fail);
+\node[box,font=\scriptsize,draw=cWarn] (dev) at (18,7) {position report off plan:\\reroute from current cell}; % src: fig. 5 blocks 701-704
+\node[box,font=\scriptsize,draw=cWarn] (ooc) at (68,7) {``out of control'' report:\\override locks in affected area,\\reroute affected plans}; % src: fig. 6 blocks 801-803
+\draw[flow,draw=cWarn] (dev.north) -- ([xshift=-16mm]rr.south);
+\draw[flow,draw=cWarn] (ooc.north) -- ([xshift=16mm]rr.south);
+\end{tikzpicture}\end{document}

@@ -1,0 +1,29 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% AIOS (Mei et al., arXiv:2403.16971v5) and this OS, layer by layer. Dashed: designed.
+\newcommand{\f}{\fontsize{7.6}{8.7}\selectfont}
+\tikzset{b/.style={draw=cInk,fill=white,rounded corners=1.2pt,align=center,inner sep=0.6pt,font=\f,minimum height=6.6mm},
+  h/.style={font=\f\bfseries,inner sep=0pt,anchor=base}, t/.style={font=\f,align=center,inner sep=0pt}}
+% #1 y centre, #2 fill, #3 AIOS, #4 this OS
+\newcommand{\row}[4]{\node[b,minimum width=55mm,#2] at (27.5,#1) {#3}; \node[b,minimum width=55mm,#2] at (118.5,#1) {#4};}
+\newcommand{\shared}[2]{\node[t,text=cB] at (73,#1) {\textbf{shared}\\#2};}
+\newcommand{\differs}[2]{\node[t,text=cAdapt] at (73,#1) {\textbf{different}\\#2};}
+\node[h] at (27.5,47.8) {AIOS (Mei et al.; sections in brackets)}; \node[h] at (118.5,47.8) {This OS};
+\row{43.3}{}{LLM agents and their library,\\the AIOS SDK (3.9)}{agent and operator clients with a client\\library; observation client} % src: Sec. 2 Application Layer, 3.9, B; ours: spatialos/lib/libspace.py
+\shared{43.3}{clients outside the OS}
+\row{35.1}{fill=cA!12}{\textbf{OS calls}: LLM, memory,\\storage, tool (3.1, A.1)}{\textbf{OS calls}: connect, check, request,\\release, hold, report, query} % src: Sec. 3.1, Fig. 3, Table 2; ours: spatialos/kernel/calls.py
+\shared{35.1}{no direct access}
+\row{26.9}{}{access manager: groups of agents; user\\confirms irreversible operations (3.8)}{}
+\node[b,minimum width=36mm] at (109,26.9) {an agent releases only\\its own reservations};
+\node[b,dashed,minimum width=18mm] at (137,26.9) {rights per\\client type};
+% src: Sec. 3.8, A.8; ours: kernel.py _descriptor (per-agent descriptors)
+\shared{26.9}{check before execution}
+\row{18.7}{}{scheduler: all queues in one place;\\first in first out, or round robin (3.3)}{scheduler: decides once per time step;\\agents with fewest recent decisions first} % src: Sec. 3.3; ours: spatialos/kernel/scheduler.py CounterScheduler, kernel.py _decide
+\shared{18.7}{one central scheduler}
+\row{10.5}{}{LLM cores; context, memory,\\storage and tool managers (3.2, 3.4--3.7)}{} % src: Sec. 3.2, 3.4-3.7
+\node[b,minimum width=36mm] at (109,10.5) {admission, state store,\\failure monitor};
+\node[b,dashed,minimum width=18mm] at (137,10.5) {score and\\budget};
+\differs{10.5}{other components}
+\row{2.3}{fill=cSoft!50}{\textbf{resource}: LLM, memory,\\disk, tools (2)}{\textbf{resource}: cells of physical space,\\each for one agent and a time interval} % src: Sec. 2 Kernel Layer, Hardware Layer, Fig. 2
+\differs{2.3}{physical, time-limited}
+\foreach \y in {40,31.8,23.6,15.4,7.2} {\draw[-{Stealth[length=1.3mm,width=1.5mm]}] (27.5,\y)--(27.5,\y-1.6); \draw[-{Stealth[length=1.3mm,width=1.5mm]}] (118.5,\y)--(118.5,\y-1.6);}
+\end{tikzpicture}\end{document}

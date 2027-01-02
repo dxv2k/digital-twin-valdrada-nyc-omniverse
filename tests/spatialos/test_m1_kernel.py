@@ -11,7 +11,7 @@ from spatialos.kernel.calls import ActorState, ClaimState
 from spatialos.kernel.errno import EAGAIN, EBADF, EBUSY, ECHILD, EINVAL, ENOENT, ENOSYS, EPERM
 from spatialos.kernel.kernel import Kernel
 from spatialos.kernel.limits import INIT, Limits
-from spatialos.kernel.signals import SIG_CHILD, SIG_HOLD, sigmask
+from spatialos.kernel.signals import NSIG, SIG_CHILD, SIG_HOLD, sigmask
 
 CFG = load_config()
 GRID, PARAMS = grid_of(CFG), kernel_params(CFG)
@@ -78,7 +78,8 @@ def test_all_or_nothing():
     assert call(k, b, C.SYS_READ, cd2) == -EBUSY and call(k, b, C.SYS_READ, cd2) == -EBADF
     # touching in time is no conflict
     assert call(k, b, C.SYS_CHECK, [(5, 5, 4, 20, 25), (5, 5, 4, 5, 10)]) == 0
-    assert call(k, b, C.SYS_CHECK, bad) == (-EBUSY, [(GRID.vid(5, 5, 4), 19, 25)])
+    # check names the interval that is in the way
+    assert call(k, b, C.SYS_CHECK, bad) == (-EBUSY, [(GRID.vid(5, 5, 4), 10, 20)])
 
 
 def test_own_older_claim_is_no_conflict_and_loses_the_overlap():
@@ -165,7 +166,7 @@ def test_past_part_of_a_queued_claim_is_dropped_at_decision():
 
 
 # ---- unknown calls and bad arguments
-@pytest.mark.parametrize("nr", [0, 19, -1, 1000, "x", None, 2.5])
+@pytest.mark.parametrize("nr", [0, C.NR_CALLS + 1, -1, 1000, "x", None, 2.5])
 def test_unknown_call_numbers(nr):
     k = make()
     a = connect(k)
@@ -336,7 +337,7 @@ def test_names_and_claims_by_name():
     k.add_zone("c", (20, 20, 4, 22, 21, 5), "corridor")
     k.add_sensor(3, (300, 300, 30), 500)
     a = connect(k)
-    pad = {"kind": "pad", "id": 7, "position": (30.0, 50.0, 0.0), "column": (1, 2)}
+    pad = {"kind": "pad", "id": 7, "position": (30.0, 50.0, 0.0)}
     assert call(k, a, C.SYS_QUERY, "/city/pads/7") == pad == call(k, a, C.SYS_READ, "/city/pads/7")
     assert call(k, a, C.SYS_QUERY, "/city/zones/z") == {"kind": "nofly", "id": "z", "box": (10, 10, 0, 12, 12, 12)}
     assert call(k, a, C.SYS_QUERY, "/city/sensors/3")["range"] == 500
@@ -388,7 +389,7 @@ def test_signal_permissions():
     for sender in (op, INIT, drone):
         assert call(k, sender, C.SYS_SIGNAL, grandchild, SIG_HOLD) == 0
         assert k.syscall(grandchild, C.SYS_TIME) == (0, sigmask(SIG_HOLD))
-    for target, sig in ((drone, 0), (drone, 9), (drone, "x"), (999, 1), (0, 1)):
+    for target, sig in ((drone, 0), (drone, NSIG + 1), (drone, "x"), (999, 1), (0, 1)):
         assert call(k, op, C.SYS_SIGNAL, target, sig) == -EINVAL
 
 

@@ -1,0 +1,14 @@
+% Correctness of a context switch: same cells in the same order, later by the time of the hold. After Mei et al. 2025, App. D.2. Proposed test. Times invented.
+\documentclass[border=0.5mm]{standalone}\input{design-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\foreach \y/\t in {37/{without\\preemption},17/{with\\preemption}}\node[anchor=west,align=left,font=\footnotesize\bfseries] at (0,\y) {\t};
+\draw[axis] (26,4)--(145,4);\node[sm,anchor=east] at (145,1.2) {time};
+\tikzset{s/.style={draw=cA,fill=cA!22,line width=0.7pt},l/.style={draw=cB,fill=cB!25,line width=0.7pt}}
+\foreach \i in {1,2,3}{\draw[s] ({15+12*\i},33) rectangle ({27+12*\i},41);\node[sm] at ({21+12*\i},37) {cell \i};\draw[s] ({15+12*\i},13) rectangle ({27+12*\i},21);\node[sm] at ({21+12*\i},17) {cell \i};}
+\foreach \i in {4,5,6}{\draw[l] ({15+12*\i},33) rectangle ({27+12*\i},41);\node[sm] at ({21+12*\i},37) {cell \i};\draw[l] ({39+12*\i},13) rectangle ({51+12*\i},21);\node[sm] at ({45+12*\i},17) {cell \i};}
+\draw[dashed,draw=cBad,fill=cBad!10,line width=0.9pt] (63,13) rectangle (87,21);\node[sm,text=cBad] at (75,17) {holding place};
+\draw[cReuse,dashed] (63,33)--(87,21.3) (99,33)--(123,21.3);
+\node[sm,text=cBad] at (63,28) {slice ends\\here};
+\draw[flow,Stealth-Stealth,draw=cAdapt,line width=0.9pt] (99,26.5)--node[sm,above=1mm,fill=white,text=cAdapt]{constant shift}(123,26.5);
+\node[sm,anchor=west] at (101,37) {goal};\node[sm,anchor=west] at (125,17) {same goal};\fill[cB] (99.9,37) circle (1);\fill[cB] (123.9,17) circle (1);
+\end{tikzpicture}\end{document}

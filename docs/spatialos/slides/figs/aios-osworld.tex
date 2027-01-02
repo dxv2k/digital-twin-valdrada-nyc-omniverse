@@ -1,0 +1,13 @@
+% OSWorld: a virtual machine as the environment. Xie et al. 2024, sec. 2.
+\documentclass[border=0.5mm]{standalone}\input{os-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\draw[draw=cInk,fill=cSoft!25,rounded corners=1.5pt,line width=0.9pt] (30,12) rectangle (84,38);
+\node[sm,font=\scriptsize\bfseries] at (57,35) {Virtual machine: an ordinary OS};
+\foreach \i/\t in {0/browser,1/office,2/mail}\node[box,sm,minimum width=14mm,minimum height=6mm] at ({40+17*\i},27) {\t};
+\node[dev,sm,minimum width=48mm,minimum height=6mm] at (57,18) {Ubuntu, files, settings};
+\node[osb,minimum width=18mm,minimum height=12mm] (a) at (9.5,25) {agent\\(LLM)};
+\draw[norm] (30,29)--node[sm,above=0.6mm,text=cA]{screen}(18.7,29);\draw[norm] (18.7,21)--node[sm,below=0.6mm,text=cA]{mouse,\\keys}(30,21);
+\node[box,draw=cAdapt,minimum width=34mm] (s) at (20,2.5) {snapshot: same start state};
+\node[box,draw=cB,minimum width=36mm] (e) at (65,2.5) {script checks final state};
+\draw[flow,draw=cAdapt] (34,6)--(34,12);\draw[flow,draw=cB] (65,12)--(e.north);
+\end{tikzpicture}\end{document}

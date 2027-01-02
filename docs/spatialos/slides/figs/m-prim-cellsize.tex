@@ -1,0 +1,39 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=0.92mm]
+\def\s{0.6}% mm on paper per m in the field
+% ---- horizontal: the route margin against position errors
+\node[lab,anchor=west,align=left] at (-44,46.5) {\textbf{horizontal: route margin} 8 m =\\half the separation 5 m + 3 m error};
+\node[lab,anchor=west,cB] at (3*\s-1,40) {error inside the margin: 3 m};
+\foreach \y/\v/\c/\t/\r in {%
+  34/3/cB/{observed, well-designed receiver, 95\,\%}/{3\,m: covered},
+  27.5/8/cBad/{GPS standard, average, 95\,\%}/{8\,m: not covered},
+  21/10.1/cBad/{GNSS on a small UAV, 99.5\,\%}/{10.1\,m: not covered},
+  14.5/30.5/cBad/{Remote ID limit, 95\,\%}/{30.5\,m: not covered}}
+  {\fill[\c] (0,\y-1.7) rectangle (\v*\s,\y+1.7);
+   \node[lab,anchor=east] at (-1,\y) {\t};
+   \node[lab,anchor=west,fill=white,inner sep=0.8pt] at (\v*\s+0.8,\y) {\r};}
+\draw[cB,dashed,line width=0.9pt] (3*\s,11) -- (3*\s,38.5);
+\draw (0,11) -- (0,38.5);
+\node[lab,anchor=north west,align=left] at (-44,9) {separation distances: collision 3 m (Kuo 2024),\\loss of separation 10 m (this study), 30 m (Liu 2024)};
+% ---- vertical bounds
+\begin{scope}[xshift=42mm]
+\node[lab,anchor=west] at (0,47) {\textbf{vertical: cell 10 m high, half 5 m}};
+\node[anchor=north west,inner sep=0,font=\scriptsize] at (0,43.5) {%
+  \setlength{\tabcolsep}{1mm}\renewcommand{\arraystretch}{1.05}%
+  \begin{tabular}{@{}lrl@{}}
+  observed, well-designed receiver, 95\,\% & 5 m & \color{cB}fits\\
+  GPS standard, average, 95\,\% & 13 m & \color{cBad}too large\\
+  barometer on a UAV, 99.5\,\% & 24 m & \color{cBad}too large\\
+  Remote ID limit, 95\,\% & 46 m & \color{cBad}too large\\
+  \end{tabular}};
+% ---- trade-off
+\node[lab,anchor=west] at (0,22) {\textbf{side of the cell}};
+\foreach \i in {0,...,6} \draw[cSoft] (\i*2,7) -- ++(0,12) (0,7+\i*2) -- ++(12,0);
+\fill[cA!55] (4,11) rectangle ++(2,2);
+\foreach \i in {0,...,3} \draw[cSoft] (24+\i*4,7) -- ++(0,12) (24,7+\i*4) -- ++(12,0);
+\fill[cA!55] (28,11) rectangle ++(4,4);
+\fill[cA!55] (48,7) rectangle ++(12,12);
+\node[lab,anchor=north] at (6,6) {smaller: more\\computing};
+\node[lab,anchor=north,cA] at (30,6) {20 m\\(Dai 2021)};
+\node[lab,anchor=north] at (54,6) {larger: less\\capacity};
+\end{scope}
+\end{tikzpicture}\end{document}

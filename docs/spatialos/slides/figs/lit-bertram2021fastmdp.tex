@@ -1,0 +1,19 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\node[box,font=\scriptsize] (req) at (11,39) {request:\\ source, goal,\\ delay}; % src: Sec. I, Sec. VI-A
+\node[box,font=\scriptsize] (db) at (11,20) {database:\\ accepted\\ flight plans,\\ terrain}; % src: Sec. V
+\node[lab] at (50,44.5) {\textbf{simulate the flight} before take-off, 0.1\,s steps}; % src: Sec. V
+\node[box,font=\scriptsize,minimum width=44mm] (pk) at (50,37.5) {value peaks: goal $+$;\\ other flights, terrain $-$}; % src: Table 3
+\node[box,font=\scriptsize,minimum width=44mm] (fw) at (50,28) {project every action 10 steps}; % src: Sec. IV-B
+\node[box,font=\scriptsize,minimum width=44mm] (sel) at (50,19.5) {take the action of highest value}; % src: Alg. 8-9
+\node[box,font=\scriptsize,minimum width=44mm] (end) at (50,10.8) {goal or collision?}; % src: Sec. IV-I, Fig. 3a (checked every cycle)
+\draw[flow] (req.east) -- ++(3,0) |- ([yshift=1.5mm]pk.west);
+\draw[flow] (db.east) -- ++(4,0) |- ([yshift=-1.5mm]pk.west);
+\draw[flow] (pk) -- (fw); \draw[flow] (fw) -- (sel); \draw[flow] (sel) -- (end);
+\draw[flow] (end.east) -- ++(4,0) |- node[pos=0.25,lab,rotate=90,above] {neither: next step} (pk.east);
+\node[box,draw=cA,font=\scriptsize] (ok) at (30,0.8) {goal: store plan, return it}; % src: Sec. V
+\node[box,draw=cBad,font=\scriptsize] (no) at (70,0.8) {collision: report error}; % src: Sec. V
+\draw[flow] ([xshift=-16mm]end.south) -- ([xshift=-16mm]end.south |- ok.north);
+\draw[flow] ([xshift=16mm]end.south) -- ([xshift=16mm]end.south |- no.north);
+\draw[flow,cA] (ok.west) -| (db.south);
+\node[lab] at (11,9) {first come,\\ first served}; % src: Sec. I
+\end{tikzpicture}\end{document}

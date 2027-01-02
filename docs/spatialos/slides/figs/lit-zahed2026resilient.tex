@@ -1,0 +1,25 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=0.95mm]
+% Zahed and Rastgoftar 2026 (arXiv:2612.09793v1): network and admission.
+% two layers of skyroads with orthogonal directions, joined by a passing zone
+\node[lab,anchor=west] at (0,48) {fixed skyroads of cells}; % src: sec. II-A
+\draw[cSoft,fill=cSoft!30] (1,33) -- (20,33) -- (25,39) -- (6,39) -- cycle;
+\draw[cSoft,fill=cSoft!15] (1,19) -- (20,19) -- (25,25) -- (6,25) -- cycle;
+\draw[flow,draw=cA] (4,35) -- (20,35); \draw[flow,draw=cA] (5.5,37) -- (21.5,37);
+\draw[flow,draw=cB] (9,20) -- (12.8,24.5); \draw[flow,draw=cB] (16,20) -- (19.8,24.5);
+\draw[dashed] (15,23) -- (15,37);
+\node[lab] at (12,29) {passing\\zone}; % src: sec. II-A, eq. 18
+\node[lab] at (13,12.5) {directions of\\adjacent layers\\are orthogonal}; % src: eq. 17
+\node[lab] at (13,3) {skyroads bend\\around buildings}; % src: sec. II-A, remark 1
+% coordinator
+\node[box,font=\scriptsize,minimum width=23mm] (nom) at (43,46) {queue: order\\of arrival}; % src: sec. II-B3, alg. 1
+\node[box,font=\scriptsize,minimum width=23mm,draw=cWarn] (emg) at (71,46) {emergency\\request: first}; % src: sec. II-B6
+\node[box,fill=cSoft!50,font=\scriptsize,minimum width=51mm] (c) at (57,32)
+ {\textbf{one coordinator}\\1.\ cells with clearance for the UAV\\2.\ drop cells that conflict with reservations\\3.\ A* route}; % src: sec. II-B1, II-B6, eq. 23-26
+\draw[flow] (nom.south) -- (nom.south |- c.north);
+\draw[flow] (emg.south) -- (emg.south |- c.north);
+\node[box,draw=cA,font=\scriptsize,minimum width=24mm] (ok) at (44,13) {reserve whole\\route at once}; % src: sec. II-B6
+\node[box,draw=cBad,font=\scriptsize,minimum width=22mm] (rej) at (71.5,13) {no route:\\reject}; % src: alg. 1
+\draw[flow,draw=cA] (ok.north |- c.south) -- (ok.north);
+\draw[flow,draw=cBad] (rej.north |- c.south) -- (rej.north);
+\node[lab] at (57,2.5) {emergency without route: may withdraw\\future reservations of other UAS (at most 3 in the runs)}; % src: sec. II-B6, III-B2
+\end{tikzpicture}\end{document}

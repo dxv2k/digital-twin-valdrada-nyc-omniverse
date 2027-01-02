@@ -215,6 +215,8 @@ class ActorTable:
         self.env: dict = {}
         self.view: dict = {}
         self.signal_list: list[dict] = []
+        self.props: list[list] = []               # the newest set of props (protocol.StateEvent.props)
+        self.props_rev = 0                        # goes up with every set received
         self.vehicle_kinds: list[dict] = []       # the hello's index -> kind table (name, size, hubs, articulated)
         self._last_pose: dict[int, tuple] = {}
 
@@ -383,6 +385,9 @@ class ActorTable:
         removes = self.remove(state.removes) if getattr(state, "removes", None) else []
         if getattr(state, "signals", None) is not None:
             self.signal_list = list(state.signals)
+        if getattr(state, "props", None) is not None:
+            self.props = state.props
+            self.props_rev += 1
         if getattr(state, "env", None):
             self.env = dict(state.env)
         if getattr(state, "view", None):

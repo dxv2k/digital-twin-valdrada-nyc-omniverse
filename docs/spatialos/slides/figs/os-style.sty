@@ -1,0 +1,23 @@
+% Shared by figs/os-*.tex (deck os.tex). A .sty so that `build.sh figs` does not try to compile it.
+\input{figstyle}
+\tikzset{every node/.append style={font=\footnotesize},lab/.append style={font=\footnotesize},
+  sm/.style={font=\scriptsize,align=center,inner sep=1pt},
+  prop/.style={box,draw=cAdapt,fill=cAdapt!8,dashed,line width=0.9pt},
+  dev/.style={box,draw=cReuse,fill=cSoft!35},
+  osb/.style={box,draw=cA,fill=cA!10,line width=0.9pt}}
+% Step diagram of the page fault (os-fault) and of the read with an error limit (os-read): same geometry, so the two slides read side by side.
+% x: number 3, step text 7-53, lanes 61 76 91 106, example 115-146. Row k at y=-6.95k.
+\def\LA{61}\def\LB{76}\def\LC{91}\def\LD{106}
+\newcommand{\steplanes}[7]{% four lane names, first and last shaded row, number of rows
+  \fill[cBad!7] (0,{-6.95*#5+3.45}) rectangle (144.4,{-6.95*#6-3.45});
+  \foreach \x/\n in {\LA/{#1},\LB/{#2},\LC/{#3},\LD/{#4}}{\draw[cReuse!60,line width=0.5pt] (\x,-3.2)--(\x,{-6.95*#7-3.2});
+    \node[draw=cInk,fill=white,rounded corners=1.5pt,sm,minimum width=13.6mm,minimum height=6.6mm] at (\x,0.4) {\n};}
+  \node[sm,anchor=west,font=\scriptsize\bfseries] at (7,0.4) {Step};
+  \node[sm,anchor=west,font=\scriptsize\bfseries] at (114.5,0.4) {Example};}
+\newcommand{\step}[3]{% row, text, example
+  \node[circle,fill=cInk,text=white,inner sep=0pt,minimum size=4.4mm,font=\scriptsize\bfseries] at (3,{-6.95*#1}) {#1};
+  \node[anchor=west,align=left,text width=46mm,inner sep=0pt,font=\footnotesize] at (7,{-6.95*#1}) {#2};
+  \node[anchor=west,align=left,text width=30.5mm,inner sep=0pt,font=\scriptsize] at (114.5,{-6.95*#1}) {#3};}
+\tikzset{msg/.style={-{Stealth[length=2.2mm,width=1.8mm]},line width=1.1pt},
+  hit/.style={msg,draw=cB}, miss/.style={msg,draw=cBad}, norm/.style={msg,draw=cA}}
+\newcommand{\look}[1]{\node[circle,draw=cA,fill=cA!15,line width=1pt,minimum size=3.4mm,inner sep=0pt] at (\LB,{-6.95*#1}) {};}

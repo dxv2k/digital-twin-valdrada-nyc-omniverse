@@ -1,0 +1,17 @@
+% The muxer: policy (scheduler) and mechanism (reservation table). Built: kernel/scheduler.py with kernel/space_table.py (at most one holder per cell and time step). Camera and device table: proposed. Roles of time and space: Tanenbaum 2001, sec. 1.1.2. Order of turns invented.
+\documentclass[border=0.5mm]{standalone}\input{design-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=0.95mm]
+\node[head] at (0,51.5) {In time: two muxers, one scheduler};\node[head] at (108,51.5) {In space};
+\draw[cSoft,line width=0.8pt] (104,-1)--(104,53);
+\foreach \o/\n/\s in {34/UAV/blt,0/app./prop}{\foreach \i/\t/\c in {0/A/cA,1/B/cB,2/C/cWarn}{\node[box,sm,draw=\c,fill=\c!18,minimum width=14mm,minimum height=4.4mm] (r\i) at (7.5,{\o+11-5.5*\i}) {\n\ \t};\draw[flow] (r\i.east)--(24,{\o+11-5.5*\i});}}
+\draw[draw=cB,fill=cB!10,line width=0.9pt] (24,49)--(50,45.5)--(50,33.5)--(24,30.5)--cycle;\node[sm] at (37,39.7) {\textbf{reservation table}\\one holder per cell\\and time step};
+\draw[draw=cAdapt,dashed,fill=cAdapt!8,line width=0.9pt] (24,15)--(50,11.5)--(50,-0.5)--(24,-3.5)--cycle;\node[sm] at (37,5.7) {\textbf{device table}\\in use, limit};
+\node[half,minimum width=32mm,minimum height=7.5mm] (s) at (37,23) {\textbf{scheduler}: who is next};
+\draw[norm] (37,26.9)--(37,32);\draw[norm,dashed] (37,19.1)--(37,13.4);
+\foreach \i/\t/\c in {0/A/cA,1/B/cB,2/C/cWarn,3/A/cA}{\draw[draw=\c,fill=\c!28] ({59+10*\i},36) rectangle ({69+10*\i},43);\node[sm] at ({64+10*\i},39.5) {\t};\draw[draw=\c,fill=\c!28] ({59+10*\i},2) rectangle ({69+10*\i},9);\node[sm] at ({64+10*\i},5.5) {\t};}
+\draw[flow,line width=0.9pt] (50,39.5)--(58.6,39.5);\draw[flow,line width=0.9pt] (50,5.5)--(58.6,5.5);
+\draw[axis] (59,34)--(101,34);\draw[axis] (59,0)--(101,0);\node[sm] at (80,46) {cell 42, over time};\node[sm] at (80,12) {camera 12, over time};\node[sm,anchor=east] at (101,31.8) {time};\node[sm,anchor=east] at (101,-2.2) {time};
+\node[sm,anchor=west,align=left] at (59,26.5) {\gs\enspace \textbf{space}: turns in a cell};\node[sm,anchor=west,align=left] at (59,20) {\os\enspace \textbf{sampler}: turns of a sensor};
+\begin{scope}[shift={(109,16)}]\fill[cA!35] (0,0) rectangle (12,30);\fill[cB!35] (12,12) rectangle (30,30);\fill[cWarn!35] (12,0) rectangle (30,12);\draw[white,step=6mm,line width=0.8pt] (0,0) grid (30,30);\node[sm] at (6,15) {A};\node[sm] at (21,21) {B};\node[sm] at (21,6) {C};\end{scope}
+\node[sm,anchor=north west,align=left] at (107,14) {different cells at the same\\time: \textbf{allocation}, the role\\of a memory manager};
+\end{tikzpicture}\end{document}

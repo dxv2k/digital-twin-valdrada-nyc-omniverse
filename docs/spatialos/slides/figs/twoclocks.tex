@@ -1,0 +1,23 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+\def\p{1.95}
+% row 1
+\draw[line width=0.5pt] (0,34) -- (24*\p,34);
+\fill (0,34) circle (0.8);
+\node[lab,anchor=south west] at (-1.5,35) {last report};
+\fill[cBad] (6*\p,34) circle (0.9);
+\node[lab,anchor=south west,cBad] at (6*\p-1,35) {lost link: over 5 time steps};
+\draw[decorate,decoration={brace,mirror,amplitude=1.2mm}] (0,33) -- node[lab,below=1.2mm] {no report} (6*\p,33);
+% row 2: R
+\def\Y#1{#1*0.075}
+\draw[axis] (0,0) -- (0,25) node[lab,anchor=south west,xshift=-4mm] {radius $\rho$ (m)};
+\foreach \r in {20,100,200,300} \draw (0,\Y{\r}) -- (-1,\Y{\r}) node[lab,left] {\r};
+\draw[cSoft,dashed] (0,22.5) -- (24*\p,22.5);
+\draw[cWarn,line width=1.3pt] (6*\p,1.5) -- (8*\p,1.5) -- (22*\p,22.5) -- (24*\p,22.5);
+\draw[dashed,line width=0.5pt] (8*\p,0) -- (8*\p,12);
+\node[lab,anchor=south] at (8*\p,12) {last\\observation};
+\node[lab,anchor=west,align=left] at (13*\p,6) {$\rho = 20 + 20\,(t-s)$\\$s$: last observation};
+\node[lab,anchor=south east] at (24*\p,22.7) {maximum 300 m};
+\draw[axis] (0,0) -- (25.5*\p,0);
+\foreach \t in {0,6,8,12,18,22} \draw (\t*\p,0) -- ++(0,-1) node[lab,below] {\t};
+\node[lab,anchor=north] at (12*\p,-4.3) {time steps since the last report};
+\end{tikzpicture}\end{document}

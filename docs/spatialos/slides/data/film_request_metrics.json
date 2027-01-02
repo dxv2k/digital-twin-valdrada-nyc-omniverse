@@ -1,0 +1,116 @@
+{
+ "scenario": "film_request",
+ "condition": "D",
+ "seed": 1,
+ "scheduler": "counter",
+ "faults": "none",
+ "metrics": {
+  "flights_spawned": 2961,
+  "flights_completed": 2740,
+  "flights_rejected": 0,
+  "flights_other": 0,
+  "delay_mean_s": 16.018159975012612,
+  "delay_p95_s": 65.13034807526566,
+  "ground_delay_mean_s": 13.354014598540147,
+  "ground_delay_p95_s": 57.0,
+  "cruise_layer_counts": {
+   "4": 510,
+   "6": 721,
+   "8": 510,
+   "10": 999,
+   "40": 0,
+   "42": 0,
+   "44": 0,
+   "46": 0
+  },
+  "end_reasons": {
+   "arrived": 2740
+  },
+  "flight_hours": 44.654444444444444,
+  "intrusions": 0,
+  "intrusions_per_1000fh": 0.0,
+  "collisions_pair": 0,
+  "collisions_static": 0,
+  "collisions": 0,
+  "intrusions_rogue": 0,
+  "collisions_rogue": 0,
+  "completed_per_hour": 23491.307454155747,
+  "mean_airborne": 382.84353417480355,
+  "peak_airborne": 567,
+  "claims_decided": 4803,
+  "claims_rejected": 1803,
+  "rejected_ratio": 0.37539038101186756,
+  "holds": 0,
+  "hold_cascades": 0,
+  "nonconformance_count": 0,
+  "nonconformance_mean_ticks": null,
+  "contingent_count": 0,
+  "time_to_clear_mean_ticks": null,
+  "time_to_clear_max_ticks": null,
+  "not_cleared": 0,
+  "uncovered_releases": 0,
+  "peak_intervals": 73655,
+  "peak_actors": 10002,
+  "peak_claims": 1238,
+  "peak_tracks": 1499,
+  "queue_len_mean": 0.0,
+  "queue_len_max": 0
+ },
+ "wall": {
+  "tick_ms_median": 7.0286920526996255,
+  "tick_ms_p99": 15.321937131229781,
+  "tick_ms_max": 98.12189103104174,
+  "tick_overruns": 0,
+  "decision_us_median": 145.46094462275505,
+  "decision_us_p99": 1188.9853980392093,
+  "wall_s": 41.35845057526603,
+  "world_s": 1.209561270661652,
+  "eval_s": 1.6815006705000997,
+  "actors_s": 34.939343787846155,
+  "kernel_s": 3.528044846258126,
+  "rtf": 10.155119308342185
+ },
+ "fleet": {
+  "registered": {
+   "small": 9600,
+   "big": 400
+  },
+  "orders": 1500,
+  "parcels_delivered": 1463,
+  "deliveries": {
+   "small": 1463,
+   "big": 0
+  },
+  "parcels": {
+   "small": 1463,
+   "big": 0
+  },
+  "legs": {
+   "first_try": 1226,
+   "offered": 1774,
+   "waited": 0
+  },
+  "delay_mean_s": 10.997666666666667,
+  "delay_max_s": 188.0,
+  "airborne_max": {
+   "small": 595,
+   "big": 0
+  },
+  "weather": {
+   "notified": 0,
+   "amended": {
+    "layer": 0,
+    "around": 0,
+    "divert": 0,
+    "back": 0
+   },
+   "waits": {
+    "hold": 0,
+    "roof": 0,
+    "station": 0
+   },
+   "claims_cut": 0,
+   "nonconforming_in_box": 0
+  }
+ }
+}

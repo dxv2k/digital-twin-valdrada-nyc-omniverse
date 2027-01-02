@@ -1,0 +1,22 @@
+% Two snapshots of a preempted trip, after Mei et al. 2025, sec. 3.4, Fig. 4, App. A.4. Proposed. Map invented.
+\documentclass[border=0.5mm]{standalone}\input{design-style.sty}
+\begin{document}\begin{tikzpicture}[x=1mm,y=.92mm]
+\node[head] at (0,53) {Coarse: weaker than the text-based method};\node[head] at (77,53) {Fine: after the logits-based method};
+\draw[cSoft,line width=0.8pt] (72.5,-2)--(72.5,54);
+\foreach \o in {0,77}{\begin{scope}[shift={(\o,0)}]
+ \draw[cSoft,step=6mm,shift={(0,18)}] (0,0) grid (66,30);
+ \fill[cReuse!45] (24,36) rectangle (30,42) (24,18) rectangle (30,24) (42,30) rectangle (48,36);
+ \draw[fill=cBad!25,draw=cBad] (30,24) rectangle (36,30);
+ \node[sm,anchor=north] at (3,26) {start};\node[sm,anchor=south] at (62.8,30.6) {goal};
+ \fill[cB] (63,27) circle (1.1);\fill[cInk] (3,27) circle (0.9);
+ \draw[norm,-] (3,27)--(21,27)--(21,33);\pic at (21,33) {uav};
+\end{scope}}
+\node[sm,text=cBad] at (38,21.2) {contested};\node[sm,text=cBad] at (115,21.2) {contested};
+\draw[hit,dashed] (21,35.5)--(21,45)--(57,45)--(57,27)--(61.5,27);
+\node[sm,text=cB,fill=white] at (39,45) {new route, planned again};
+\draw[hit] (98,33)--(98,27)--(138.5,27);
+\draw[cReuse,dashed,line width=0.9pt] (98,35.5)--(98,45)--(134,45)--(134,27.6);
+\node[sm,text=cB,fill=white] at (130.5,21.2) {same cells, later};\node[sm,text=cReuse,fill=white] at (116,45) {alternative};
+\node[prop,anchor=west,minimum width=66mm,minimum height=12mm,align=left,text width=63mm] at (0,7.5) {\textbf{saved}: goal and position\\\textbf{restore}: plan again; the old plan is lost};
+\node[prop,anchor=west,minimum width=66mm,minimum height=12mm,align=left,text width=63mm] at (77,7.5) {\textbf{saved}: remaining route and alternatives\\\textbf{restore}: same cells, shifted; else alternative; else plan};
+\end{tikzpicture}\end{document}

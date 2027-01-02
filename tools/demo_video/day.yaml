@@ -1,0 +1,23 @@
+# Isaac Sim settings of the NYC film (renderer/valdrada_omni/kit_host.py --look): clear midday, sun high in the south. Laid over the scenario's config.
+isaac:
+  look:
+    sky: sky/partly_cloudy_clamped.exr
+    sky_intensity: 3000.0
+    sky_color: [0.88, 0.94, 1.0]
+    sun_intensity: 3.0
+    sun_exposure: 7.85
+    sun_color: [1.0, 0.98, 0.95]
+    sun_azimuth_deg: 200.0     # where the sun stands, clockwise from north
+    sun_elevation_deg: 62.0
+    water_m: 2.52              # height of the water plane in the stage: 1 m under the sidewalks
+    backdrop: [0.045, 0.135, 0.21]   # the water
+    settings:
+      /rtx/sceneDb/ambientLightIntensity: 1.5    # light in the shade: people and cars between the towers stay easy to see
+    tints:                     # colour scale of materials that are too dark or too bright for daylight
+      G_Terrain: [0.40, 0.46, 0.70]
+      G_Asphalt: [1.15, 1.13, 1.35]
+      R_silver: [0.44, 0.44, 0.43]
+      R_gravel: [0.42, 0.39, 0.35]
+      R_sedum: [0.27, 0.33, 0.17]
+      R_pavers: [0.48, 0.46, 0.43]
+      R_tar: [0.34, 0.34, 0.36]

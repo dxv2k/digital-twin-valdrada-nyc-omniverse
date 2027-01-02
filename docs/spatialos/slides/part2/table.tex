@@ -1,0 +1,122 @@
+% Framework table of all reviewed works (rows from lit/rows/), in the order of the per-paper slides.
+\newenvironment{littable}{\par\begingroup\vspace{-2mm}\centering\scriptsize\renewcommand{\arraystretch}{1.12}\setlength{\tabcolsep}{1mm}%
+\begin{tabular}{@{}L{24mm}L{28mm}L{28mm}L{31mm}L{27mm}@{}}\toprule
+\textbf{Source} & \textbf{Problem} & \textbf{Method} & \textbf{Evaluation} & \textbf{Gap}\\\midrule}{\bottomrule\end{tabular}\par\vspace{0.6mm}$\dagger$ not peer-reviewed\par\endgroup}
+\newcommand{\litgroup}[1]{\multicolumn{5}{@{}l}{\bfseries\color{cReuse}#1}\\}
+
+\begin{frame}[t]{Framework table (1 of 5): 4D volumes per flight}
+\begin{littable}
+\litgroup{Reserve space: 4D volumes per flight}
+\tableinput{lit/rows/astm2021f3548.tex}
+\tableinput{lit/rows/liu2024capacity.tex}
+\tableinput{lit/rows/kuo2024safety.tex}
+\tableinput{lit/rows/pradeep2026contingent.tex}
+\tableinput{lit/rows/fasmillan2024uspace.tex}
+\tableinput{lit/rows/bertram2021fastmdp.tex}
+\end{littable}
+\end{frame}
+
+\begin{frame}[t]{Framework table (2 of 5): cells, lanes and tiles}
+\begin{littable}
+\litgroup{Reserve space: airspace cells, lanes, intersection tiles}
+\tableinput{lit/rows/dai2021airmatrix.tex}
+\tableinput{lit/rows/zahed2026resilient.tex}
+\tableinput{lit/rows/butler2020drone.tex}
+\tableinput{lit/rows/sacharny2022lane.tex}
+\tableinput{lit/rows/dresner2008multiagent.tex}
+\end{littable}
+\end{frame}
+
+\begin{frame}[t]{Framework table (3 of 5): movement planning, computer OS}
+\begin{littable}
+\litgroup{Plan the movement: paths of many agents, reachable sets}
+\tableinput{lit/rows/silver2005cooperative.tex}
+\tableinput{lit/rows/ma2017delay.tex}
+\tableinput{lit/rows/chen2019robust.tex}\midrule
+\litgroup{Manage a shared resource: computer OS}
+\tableinput{lit/rows/ritchie1974unix.tex}
+\tableinput{lit/rows/gray1989leases.tex}
+\end{littable}
+\end{frame}
+
+\begin{frame}[t]{Framework table (4 of 5): OS for airspace, prices}
+\begin{littable}
+\litgroup{Manage a shared resource: OS for airspace, prices}
+\tableinput{lit/rows/hsieh2020skytrakx.tex}
+\tableinput{lit/rows/chaudhary2026deconflict.tex}
+\tableinput{lit/rows/carraminana2025fair.tex}
+\tableinput{lit/rows/he2024pricing.tex}
+\end{littable}
+\end{frame}
+
+\begin{frame}[t]{Framework table (5 of 5): works the method builds on}
+\begin{littable}
+\litgroup{Works the method builds on (no paper slide)}
+\tableinput{lit/rows/mei2025aios.tex}
+\tableinput{lit/rows/stonebraker2007end.tex}
+\tableinput{lit/rows/thomas2000survey.tex}
+\end{littable}
+\end{frame}
+
+% Source quality: counts from Semantic Scholar (S2) and OpenAlex (OA), read 28 December 2026
+% (workspaces/spatialos-reviews/round6/CiteA.md, CiteB.md, PeerReview.md). Bertram: limited review is an inference.
+\newenvironment{qualtable}{\par\begingroup\vspace{-2mm}\centering\scriptsize\renewcommand{\arraystretch}{1}\setlength{\tabcolsep}{1.2mm}%
+\begin{tabular}{@{}L{30mm}L{27mm}L{55mm}L{12mm}r@{}}\toprule
+\textbf{Source} & \textbf{Type} & \textbf{Venue} & \textbf{Peer-reviewed} & \textbf{S2 / OA}\\\midrule}{\bottomrule\end{tabular}\par\endgroup}
+\newcommand{\qualgroup}[1]{\multicolumn{5}{@{}l}{\bfseries\color{cReuse}#1}\\}
+
+\begin{frame}[t]{Quality of the reviewed sources (1 of 2)}
+\begin{qualtable}
+\qualgroup{Reserve space: 4D volumes per flight}
+\cite{astm2021f3548} & standard & ASTM F3548-21 & no & -- / 19\\
+\cite{liu2024capacity} & journal & Drones (MDPI) 8(9) & yes & 6 / 9\\
+\cite{kuo2024safety} & NASA technical memo & NASA/TM-20240015613 & no & -- / --\\
+\cite{pradeep2026contingent} & NASA technical memo & NASA/TM-20250009400 & no & -- / 0\\
+\cite{fasmillan2024uspace} & journal & Aerospace (MDPI) 11(3) & yes & 8 / 11\\
+\cite{bertram2021fastmdp} & conference & AIAA SciTech 2021 Forum & limited & 12 / 17\\
+\qualgroup{Reserve space: airspace cells, lanes, intersection tiles}
+\cite{dai2021airmatrix} & journal & Aerospace Science and Technology 119 & yes & 102 / 133\\
+\cite{zahed2026resilient} & preprint & arXiv:2612.09793 & no & 0 / 1\\
+\cite{butler2020drone} & patent & US 10540900 B2 (IBM) & no & -- / --\\
+\cite{sacharny2022lane} & journal & IEEE Trans.\ Intelligent Transportation Systems & yes & 32 / 46\\
+\cite{dresner2008multiagent} & journal & Journal of Artificial Intelligence Research & yes & 1424 / 1663\\
+\end{qualtable}
+{\scriptsize\vspace{0.6mm}Citations read 28 Dec 2026. --: no record.\par}
+\end{frame}
+
+\begin{frame}[t]{Quality of the reviewed sources (2 of 2)}
+\begin{qualtable}
+\qualgroup{Plan the movement}
+\cite{silver2005cooperative} & conference & AIIDE 2005 & yes & 925 / 1111\\
+\cite{ma2017delay} & conference & AAAI 2017 & yes & 154 / 163\\
+\cite{chen2019robust} & journal & IEEE Trans.\ Control Systems Technology & yes & 49 / 65\\
+\qualgroup{Manage a shared resource: computer OS, OS for airspace, prices}
+\cite{ritchie1974unix} & journal & Communications of the ACM & yes & 1575 / 1278\\
+\cite{gray1989leases} & conference & SOSP 1989 & yes & 651 / 617\\
+\cite{hsieh2020skytrakx} & conference & IEEE ITSC 2021 & yes & 11 / 20\\
+\cite{chaudhary2026deconflict} & GitHub issue & anthony-chaudhary/dos-kernel, issue 156 & no & -- / --\\
+\cite{carraminana2025fair} & journal & Aerospace (MDPI) 12(10) & yes & 4 / 7\\
+\cite{he2024pricing} & journal & Transportation Research Part C 160 & yes & 37 / 44\\
+\qualgroup{Works the method builds on}
+\cite{mei2025aios} & conference & COLM 2025 & yes & 178 / 360\\
+\cite{stonebraker2007end} & conference & VLDB 2007 & yes & 825 / 710\\
+\cite{thomas2000survey} & journal (survey) & International Journal of Forecasting & yes & 877 / 1112\\
+\end{qualtable}
+\rt{Not peer-reviewed, kept as nearest designs and marked: Zahed and Rastgoftar 2026 (preprint); Kuo 2024, Pradeep 2026 (NASA memos); Butler (patent); Chaudhary (GitHub issue); ASTM (standard). Citations read 28 Dec 2026.}
+\end{frame}
+
+% src: round6/PeerReview.md section (2) (counts, DOIs); authors, volumes, pages from Crossref. Not read in the four fields.
+\begin{frame}[t]{Well-cited works to review next}
+\begingroup\vspace{-2mm}\centering\scriptsize\renewcommand{\arraystretch}{1.2}\setlength{\tabcolsep}{1.2mm}
+\begin{tabular}{@{}L{34mm}L{50mm}rL{40mm}@{}}\toprule
+\textbf{Source} & \textbf{Venue, year} & \textbf{S2 / OA} & \textbf{Fills (family: approach)}\\\midrule
+\cite{bauranov2021airspace} & Progress in Aerospace Sciences (journal review), 2021 & 486 / 584 & reserve space: airspace cells, corridors\\
+\cite{prevot2016utm} & AIAA ATIO Conference, 2016 & 233 / 289 & reserve space: 4D volumes, UTM architecture\\
+\cite{tang2021automated} & Transportation Research Part C, 2021 & 114 / 142 & reserve space: 4D volumes per flight\\
+\cite{yang2020scalable} & J.\ Guidance, Control, and Dynamics, 2020 & 73 / 99 & plan the movement: separation assurance\\
+\cite{chin2021efficiency} & IEEE Trans.\ Intelligent Transportation Systems, 2021 & 54 / 80 & reserve space: admission, fairness\\
+\cite{rastgoftar2024finite} & IEEE Trans.\ Intelligent Transportation Systems, 2024 & 18 / 24 & reserve space: fixed corridors\\
+\cite{asslouj2024corridor} & IEEE Trans.\ Aerospace and Electronic Systems, 2024 & 24 / 27 & reserve space: fixed corridors\\\bottomrule
+\end{tabular}\par\endgroup
+\rt{All peer-reviewed; not yet read. The two corridor papers are closest to \textcite{zahed2026resilient}, with fewer than 50 citations.}
+\end{frame}

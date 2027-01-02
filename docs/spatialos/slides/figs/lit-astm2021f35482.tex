@@ -1,0 +1,23 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% src: utm.yaml = ASTM F3548 OpenAPI (astm-utm/Protocol, utm.yaml)
+% src: utm.yaml OperationalIntentState; NASA/TM-20250009400 sec. 1.2.2 (time-out)
+\node[state,draw=cA,fill=cA!10] (ac) at (8.5,44) {Accepted};
+\node[state,draw=cA,fill=cA!10] (av) at (32,44) {Activated};
+\node[state,draw=cWarn,fill=cWarn!18,minimum width=24mm] (nc) at (60,44) {Non-conforming};
+\node[state,draw=cWarn,fill=cWarn!45] (co) at (60,29) {Contingent};
+\node[state] (en) at (32,29) {Ended};
+\draw[flow] (ac) -- (av);
+\draw[flow] ([yshift=1.2mm]av.east) -- node[lab,above] {outside} ([yshift=1.2mm]nc.west);
+\draw[flow] ([yshift=-1.2mm]nc.west) -- node[lab,below] {returns} ([yshift=-1.2mm]av.east);
+\draw[flow] (nc) -- node[lab,right] {time-out} (co);
+\draw[flow] (co) -- node[lab,below] {only exit} (en);
+\draw[flow] (av) -- (en);
+% src: utm.yaml off_nominal_volumes; key not required in these states
+\node[box,draw=cWarn,minimum width=36mm,minimum height=13mm] (m) at (20,8) {USS adds off-nominal\\4D volumes; no proof of\\deconfliction required};
+% src: utm.yaml notifyOperationalIntentDetailsChanged, getOperationalIntentTelemetry; NASA/TM-20250009400 sec. 1.2.3
+\node[box,draw=cB,fill=cB!10,minimum width=34mm,minimum height=13mm] (o) at (71,8) {Other USSs: notified;\\may query telemetry;\\act on their flights};
+\draw[flow] (m) -- node[lab,above] {shares} (o);
+% src: utm.yaml off_nominal_volumes: required when Nonconforming or Contingent
+\draw[flow,draw=cWarn,dashed] (co.south) -- (60,19.5) -| (m.north);
+\draw[draw=cWarn,dashed] (nc.east) -- (78,44) |- (60,19.5);
+\end{tikzpicture}\end{document}

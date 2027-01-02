@@ -1,0 +1,13 @@
+\begin{frame}[t]{Scheduling and admission: one time step (RQ4, RQ5)}
+% src: spatialos/kernel/kernel.py tick() (step order), _decide (limits), _decide_one (all or nothing; an emergency may take cells); scheduler.py CounterScheduler (order), configs/defaults.yaml (scheduler: counter)
+\vspace{-2mm}\begin{figure}\centering\includegraphics[width=139mm]{figs/tick}\caption{Numbers: recent decisions of each waiting agent. All parts are built. Scenario L: \N{r.timeL.over} of \N{b.steps} steps took over \N{p.tick}\,s.}\end{figure} % requirement (iii) is not met in L
+\vspace{-1mm}{\footnotesize\setlength{\tabcolsep}{1.2mm}\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}L{28mm}L{61mm}L{52mm}@{}}\toprule
+\textbf{Rule} & \textbf{Reason} & \textbf{Known from}\\\midrule
+Failures first & cells lost in a failure are not granted & \cite{zahed2026resilient}\\ % src: alg. 1, lines 7-14: off-nominal event handled before new requests
+Emergencies first & a landing cannot wait; it may take planned cells & \cite{zahed2026resilient}; \cite{astm2021f3548}\\ % src: zahed sec. II-B6 (priority, may preempt future reservations); utm.yaml Priority (higher may conflict with lower)
+Fewest decisions next & many requests of one agent do not delay others & \cite{corbato1962ctss}; \cite{torvalds1991linux}\\ % src: corbato: round-robin, bounded response time; linux 0.01 sched.c schedule(): largest counter, counter/2 + priority
+\N{p.budget}\,s or \N{p.cpt} requests & limits decision time only; phases 1 to 3 are outside it & \cite{linuxnetsysctl}\\ % kernel.py _decide: the clock starts at the first decision, after failure handling. src: netdev_budget, netdev_budget_usecs: polling ends at a time limit or a number of packets
+Whole route or nothing & no agent waits while it holds a part: no deadlock & \cite{havender1968avoiding}\\\bottomrule % src: p. 78, approach 2: "Request resources collectively"
+\end{tabular}\par}
+\end{frame}

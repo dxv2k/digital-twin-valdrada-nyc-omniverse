@@ -1,0 +1,237 @@
+% Part 4: evaluation in prior work -> protocol -> results read against prior values -> benchmarks, threats, conclusion.
+% Values of prior work: lit/evalrows/*.tex and lit/*.tex (sources there); added here with their own src comments.
+% Own values: numbers.tex only.
+% header of a result: the prior value that it is read against
+\newcommand{\against}[1]{\par{\footnotesize\setlength{\fboxsep}{0.8mm}\noindent\colorbox{cSoft!45}{\parbox{\dimexpr\linewidth-1.6mm\relax}{\raggedright\textbf{Compared with:} #1}}\par}}
+\newenvironment{evaltable}{\par\begingroup\vspace{-2.5mm}\centering\scriptsize\renewcommand{\arraystretch}{1.02}\setlength{\tabcolsep}{1mm}%
+\begin{tabular}{@{}L{23mm}L{35mm}L{30mm}L{21mm}L{29mm}@{}}\toprule
+\textbf{Source} & \textbf{Scenario} & \textbf{Metrics} & \textbf{Baseline} & \textbf{Result}\\\midrule}{\bottomrule\end{tabular}\par\endgroup}
+\newcommand{\evalgroup}[1]{\multicolumn{5}{@{}l}{\bfseries\color{cReuse}#1}\\}
+\newenvironment{protocol}{\par\begingroup\vspace{-1mm}\centering\footnotesize\renewcommand{\arraystretch}{1}\setlength{\tabcolsep}{1mm}%
+\begin{tabular}{@{}L{19mm}L{36mm}L{31mm}L{30mm}L{22mm}@{}}\toprule
+& \textbf{Metric} & \textbf{Scenario, closest to} & \textbf{Baseline} & \textbf{Status}\\\midrule}{\bottomrule\end{tabular}\par\endgroup}
+
+\begin{frame}[t]{Evaluation in prior work (1 of 2): collision risk and faults}
+\begin{evaltable}
+\evalgroup{Separation and collision risk (faults: contingent flights, one intruder)}
+\tableinput{lit/evalrows/kuo2024safety.tex}
+\tableinput{lit/evalrows/pradeep2026contingent.tex}
+\tableinput{lit/evalrows/chen2019robust.tex}
+\tableinput{lit/evalrows/astm2021f3548.tex}\midrule
+\evalgroup{Behaviour under delays and faults; load of a central server}
+\tableinput{lit/evalrows/ma2017delay.tex}
+\tableinput{lit/evalrows/gray1989leases.tex}
+\tableinput{lit/evalrows/hsieh2020skytrakx.tex}
+\tableinput{lit/evalrows/ritchie1974unix.tex}
+\end{evaltable}
+\end{frame}
+
+\begin{frame}[t]{Evaluation in prior work (2 of 2): served demand and computing time}
+\begin{evaltable}
+\evalgroup{Acceptance and served demand (Zahed and Rastgoftar: also a failed UAV)}
+\tableinput{lit/evalrows/liu2024capacity.tex}
+\tableinput{lit/evalrows/zahed2026resilient.tex}
+\tableinput{lit/evalrows/carraminana2025fair.tex}
+\tableinput{lit/evalrows/silver2005cooperative.tex}\midrule
+\evalgroup{Computing time}
+\tableinput{lit/evalrows/dai2021airmatrix.tex}
+\tableinput{lit/evalrows/sacharny2022lane.tex}
+\tableinput{lit/evalrows/bertram2021fastmdp.tex}
+\tableinput{lit/evalrows/he2024pricing.tex}
+\end{evaltable}
+\end{frame}
+
+% src: baseline without any service: pradeep2026contingent sec. 2.2.1 (m = none of the UTM services)
+% src: parcels under wind: pradeep2025wind (TM-20250005293) title, Table 1
+% src: 4D volumes per flight: spatialos/baseline.py (condition F), WORKLOG.md issue 40: tests, no finished run
+\begin{frame}[t]{Evaluation protocol of this study (1 of 2): RQ1 to RQ3}
+\begin{protocol}
+\textbf{RQ1} Primitives & losses of separation per flight-hour, as collisions in \cite{kuo2024safety} & random trips over a city: \cite{dai2021airmatrix} & no deconfliction \parencite{pradeep2026contingent}; per-flight 4D volumes \parencite{astm2021f3548,liu2024capacity} & no deconfliction: measured; 4D volumes: \textbf{not run}\\\midrule
+\textbf{RQ2} State & losses, with and without monitoring \parencite{kuo2024safety}; server load \parencite{gray1989leases} & parcel delivery in wind: \cite{pradeep2025wind} & the same run without monitoring \parencite{kuo2024safety} & losses: measured, one seed; load: \textbf{not measured}\\\midrule
+\textbf{RQ3} Failure handling & losses, collisions \parencite{kuo2024safety}; completed flights \parencite{zahed2026resilient} & contingent flights: \cite{pradeep2026contingent}; intruder: \cite{chen2019robust} & no fault; no failure handling; 4D volumes with monitoring \parencite{pradeep2026contingent} & no fault: measured; others: \textbf{not run}\\
+\end{protocol}
+\rt{\textbf{The protocol is retrospective:} it was written after the runs. The main baseline, per-flight 4D volumes checked before departure, is coded but was not run; it comes first in future work.}
+\end{frame}
+
+% src: real time as criterion: bertram2021fastmdp Sec. VI, Fig. 4; ground delay: pradeep2026contingent sec. 2.2.2
+\begin{frame}[t]{Evaluation protocol of this study (2 of 2): RQ4 to RQ6}
+\begin{protocol}
+\textbf{RQ4} Scheduling & computing time \parencite{dai2021airmatrix,sacharny2022lane} & growing number of flights: \cite{sacharny2022lane}; \cite{bertram2021fastmdp} & real time \parencite{bertram2021fastmdp}, here \N{p.tick}\,s; 4D volumes \parencite{sacharny2022lane} & real time: measured; 4D volumes: \textbf{not run}\\\midrule
+\textbf{RQ5} Admission & acceptance ratio \parencite{liu2024capacity,zahed2026resilient}; ground delay \parencite{pradeep2026contingent} & rising demand: \cite{zahed2026resilient} & 4D volumes, first come, first served \parencite{liu2024capacity} & served flights, delay: measured; 4D volumes: \textbf{not run}\\\midrule
+\textbf{RQ6} Score and budget & served demand \parencite{zahed2026resilient} and losses of separation \parencite{kuo2024safety}, both per operator & 16 operators, 1,600 flights: \cite{carraminana2025fair} & equal budgets; first come, first served \parencite{carraminana2025fair} & \textbf{planned}: designed, not built\\
+\end{protocol}
+\rt{Without the 4D baseline, the results are read against published values. The setups differ, so this reading is only indicative.}
+\end{frame}
+
+% src: Dai et al. 2021 sec. 4.2 (2 km x 2 km, 300 flights); Kuo et al. 2024 Table 1 (2, 4, 6 flights), 3 x 3 nmi = 5.6 km
+\begin{frame}[t]{Conditions, scenarios and faults of the runs}
+\begin{columns}[T,onlytextwidth]
+\column{75mm}\footnotesize\renewcommand{\arraystretch}{1.1}\setlength{\tabcolsep}{1mm}
+\begin{tabular}{@{}lL{14mm}L{17mm}L{15mm}L{22mm}@{}}\toprule
+& \textbf{Routes} & \textbf{Reservation} & \textbf{Avoidance} & \textbf{Prior work}\\\midrule
+A & direct & -- & -- & --\\
+B & layers & -- & -- & \cite{sunil2016structure}\\
+C & layers & -- & yes & --\\
+D & layers & cells & -- & \cite{dai2021airmatrix}\\
+E & layers & cells & yes & --\\\bottomrule
+\end{tabular}\\[2.5mm]
+\begin{tabular}{@{}L{25mm}rrr@{}}\toprule
+\textbf{Scenario} & \textbf{Side} & \textbf{Flights per run} & \textbf{UAVs per km$^2$}\\\midrule
+S & \N{km.ssmall}\,km & \N{D.ssmall.spawned} & \N{b.densS}\\
+M & \N{km.s1k}\,km & \N{D.s1k.spawned} & \N{b.densM}\\
+L & \N{km.s10k}\,km & \N{D.s10k.spawned} & \N{b.densL}\\\midrule
+\cite{dai2021airmatrix} & 2\,km & \N{lit.dai} & --\\
+\cite{kuo2024safety} & 5.6\,km & 2 to 6 & --\\\bottomrule
+\end{tabular}
+\column{66mm}\footnotesize\renewcommand{\arraystretch}{1.15}\setlength{\tabcolsep}{1mm}
+\begin{tabular}{@{}L{31mm}L{22mm}r@{}}\toprule
+\textbf{Fault (M, condition D)} & \textbf{Prior work} & \textbf{Seeds}\\\midrule
+lost link, \N{p.lostrate} per flight-hour: UAV hovers & \cite{kuo2024safety} & \N{r.Dhovers.runs}\\
+the same: UAV lands after \N{p.autoland}\,s & \cite{pradeep2026contingent} & \N{r.Dlands.runs}\\
+unknown objects, \N{p.roguerate} per hour & \cite{chen2019robust} & \N{r.Drogue.runs}\\
+drift of \N{p.driftbias}\,m/s, \N{p.driftrate} per flight-hour & \cite{chen2019robust} & \N{seeds}\\\bottomrule
+\end{tabular}
+\rt{All agents are UAVs. Runs last \N{p.meas}\,s, \N{seeds} seeds without faults. UAVs per km$^2$: number that the demand would give without rejections. Prior work: nearest case, not a replication.}
+\end{columns}
+\end{frame}
+
+% src: Kuo et al. 2024 sec. 4, Table 1 (3 m); 0.7 per 1,000 = 7e-4 x 1,000; 5,300 = 3.689 / 7e-4 (zero events, two-sided 95 % Poisson, as in figs/rq2 and figs/e-risk)
+\begin{frame}[t]{Primitives: loss of separation (RQ1)}
+\begin{columns}[T,onlytextwidth]
+\column{49mm}
+\against{\textcite{kuo2024safety}, deconfliction alone: collision probability up to $7\times10^{-4}$ per flight-hour (0.7 per 1,000). Indicative: collision below 3\,m there, loss of separation here.}
+\rt{D: \N{D.s10k.intr} losses in \N{d.fh10} flight-hours (L), at most \N{r.timeL.losshi} per 1,000 (95\,\%, two-sided). To show 0.7 needs about 5,300 flight-hours without a loss.}
+\rt{Zero follows from the design: planned positions stay \N{d.sep}\,m apart.}
+\column{92mm}
+\begin{figure}\centering\includegraphics[height=52mm]{figs/matched}\caption{B: no deconfliction; C: avoidance only; D: reservation of cells. B and C have \N{b.morelo} to \N{b.morehi}\,\% more airborne UAVs than D. Per-flight 4D volumes were not run.}\end{figure}
+\end{columns}
+\end{frame}
+
+\begin{frame}[t]{State: closed area with notification (RQ2)}
+\begin{columns}[T,onlytextwidth]
+\column{58mm}
+\against{with monitoring, collision probability falls from up to $7\times10^{-4}$ to the order of $10^{-7}$ per flight-hour \parencite{kuo2024safety}, the near-collision ratio from about 0.08 to 0.01 \parencite{pradeep2026contingent}. Indicative: contingent UAVs there, gusts here.}
+\rt{Losses of separation: \N{windblind.intr} without, \N{wind.intr} with closure and notification of \N{wind.told} UAVs; one seed.}
+\rt{\textbf{Limits:} notification and closure not separated; error against true positions not measured.}
+\column{82mm}
+\begin{figure}\centering\includegraphics[width=75mm]{figs/wind}\caption{Condition D (reservation of cells), New York: gusts with and without closure and notification of the area.}\end{figure}
+\end{columns}
+\end{frame}
+
+% src: Pradeep et al. 2026 sec. 3.1, Fig. 5d; Zahed and Rastgoftar 2026 sec. III-B1, figs. 20, 22 (layers 1-4 of eight change)
+\begin{frame}[t]{Failure handling: holds and withdrawals (RQ3)}
+\vspace{-3mm}\against{\textcite{pradeep2026contingent}, 30\,\% contingent: monitoring adds ground delay, from about 350\,s (deconfliction alone) to 950\,s, read from plots. \textcite{zahed2026resilient}: a failed UAV changes the skyroads on four of eight layers. Indicative: here, runs with and without faults are compared.}
+\begingroup\centering\footnotesize\vspace{1.5mm}\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{@{}L{52mm}rrrr@{}}\toprule
+\textbf{Condition D, scenario M, mean per run} & \textbf{no fault} & \textbf{lost link, hovers} & \textbf{lost link, lands} & \textbf{unknown object}\\\midrule
+Primary faults & \N{r.Dnone.lost} & \N{r.Dhovers.lost} & \N{r.Dlands.lost} & \N{r.Drogue.objects}\\
+Contingent agents & \N{r.Dnone.cont} & \N{r.Dhovers.cont} & \N{r.Dlands.cont} & \N{r.Drogue.cont}\\
+Notifications from off-nominal volumes & \N{r.Dnone.volnotif} & \N{r.Dhovers.volnotif} & \N{r.Dlands.volnotif} & \N{r.Drogue.volnotif}\\
+Holds & \N{r.Dnone.holds} & \N{r.Dhovers.holds} & \N{r.Dlands.holds} & \N{r.Drogue.holds}\\
+\quad after a withdrawal by another hold & -- & \N{r.Dhovers.afterhold}\,\% & \N{r.Dlands.afterhold}\,\% & \N{r.Drogue.afterhold}\,\%\\
+Withdrawals caused by holds & \N{r.Dnone.withdr} & \N{r.Dhovers.withdr} & \N{r.Dlands.withdr} & \N{r.Drogue.withdr}\\
+Airborne UAVs & \N{r.Dnone.air} & \N{r.Dhovers.air} & \N{r.Dlands.air} & \N{r.Drogue.air}\\
+Served flights & \N{r.Dnone.served} & \N{r.Dhovers.served} & \N{r.Dlands.served} & \N{r.Drogue.served}\\\bottomrule
+\end{tabular}\par\endgroup
+\rt{\textbf{Chain of holds} (lands): about \N{r.Dlands.lost} lost links lead to about \N{r.Dlands.holds} holds; served flights fall from \N{r.Dnone.served} to \N{r.Dlands.served}. \textbf{Cost of faults:} measured. \textbf{Benefit of failure handling:} not measured (no run without it).}
+\end{frame}
+
+% src: Chen et al. 2019 Sec. VI-B (4 UAVs, 1 intruder, separation kept)
+\begin{frame}[t]{Failure handling: losses of separation and collisions (RQ3)}
+\vspace{-3mm}\against{\textcite{chen2019robust}: separation kept in simulation with \N{lit.chen} UAVs and one intruder; here \N{r.Drogue.loss} losses in \N{r.Drogue.fh} flight-hours with unknown objects. Indicative: fewer UAVs there.}
+\begin{figure}\centering\includegraphics[width=140mm]{figs/rq2}
+\caption{Condition D, scenario M: counts; rates with nominal two-sided 95\,\% Poisson intervals. Flight-hours include hovering UAVs.}\end{figure}
+\rt{Losses cluster; too few to compare faults. Building collisions measure the landing rule (straight down). All \N{r.Dlands.pair} contacts between UAVs are one pair: a hold got no cell. Drift of \N{p.driftbias}\,m/s caused no non-conformance.}
+\end{frame}
+
+% src: Kuo et al. 2024 Table 1 (3 m horizontal; at most 1 % contingent), sec. 4
+\begin{frame}[t]{Event rates against published collision risk (RQ1, RQ3)}
+\vspace{-3mm}\against{\textcite{kuo2024safety}. Indicative: at most 1\,\% contingent and collision below 3\,m there; lost link \N{p.lostrate} times per flight-hour and collision below \N{p.coll}\,m here.}
+\begin{figure}\centering\includegraphics{figs/e-risk}
+\caption{Bars: two-sided 95\,\% Poisson intervals. Arrows: upper limit. No fault: scenario L; other rows of this study: scenario M.}\end{figure}\vspace{-1.5mm}
+\rt{Cells remove most losses. A rate as low as the published one is not shown: too few flight-hours.}
+\end{frame}
+
+% src: Dai et al. 2021 sec. 4.3 (i9-9900X; route search); Sacharny et al. 2022 sec. I; Bertram et al. 2021 Sec. VI, Fig. 4a
+\begin{frame}[t]{Scheduling: computing time per time step (RQ4)}
+\begin{columns}[T,onlytextwidth]
+\column{51mm}
+\against{\N{lit.daisec}\,s for \N{lit.dai} flights \parencite{dai2021airmatrix}; 4,000 flights in under 1\,min, stated \parencite{sacharny2022lane}; real time to \N{lit.mdp} plans, GPU \parencite{bertram2021fastmdp}. Indicative: other hardware; here, routes are given.}
+\rt{L: median \N{r.timeL.median}\,ms for \N{r.timeL.req} requests.}
+\rt{\textbf{Requirement (iii):} met in S, M; \textbf{not met in L} (\N{r.timeL.over} of \N{b.steps} steps over \N{p.tick}\,s), nor with lost links in M (\N{r.timeMhovers.over}). In L, requests waited in \N{r.timeL.queuesteps} steps.}
+\column{90mm}
+\begin{figure}\centering\includegraphics[width=89mm]{figs/rq3}\caption{Condition D (reservation of cells), three seeds. AMD Ryzen 5 2600, Python, one thread per run, four runs at a time.}\end{figure} %plain
+\end{columns}
+\end{frame}
+
+% src: Zahed and Rastgoftar 2026 tables III, V; Liu et al. 2024 sec. 3.3, Table 2, sec. 5.1; Pradeep et al. 2026 Fig. 5d (350 s)
+\begin{frame}[t]{Admission: share of the demand served (RQ5)}
+\begin{columns}[T,onlytextwidth]
+\column{49mm}
+\against{\N{lit.zahedacc}\,\% accepted of \N{lit.zahed} requests, 85 and 60\,\% of 20 on city maps \parencite{zahed2026resilient}; about 20 to 100\,\% at 100 plans per hour \parencite{liu2024capacity}. Indicative: accepted requests there, completed flights and higher demand here.}
+\rt{Served: S within the second range, L below both.}
+\rt{Rejected requests: \N{D.ssmall.rej} (S), \N{D.s1k.rej} (M), \N{D.s10k.rej} (L); one flight asks up to \N{tries} times.}
+\rt{Open: cells or demand as cause. Ground delay (M): \N{D.s1k.gdelay}\,s.}
+\column{91mm}
+\begin{figure}\centering\includegraphics[width=91mm]{figs/rq4}\caption{Condition D (reservation of cells), no faults, mean of three seeds. Per-flight 4D volumes were not run. Outline: demand, \N{D.ssmall.spawned} (S), \N{D.s1k.spawned} (M) and \N{D.s10k.spawned} (L) flights per run.}\end{figure}
+\end{columns}
+\end{frame}
+
+\begin{frame}[t]{Proposed benchmarks from the view of a city}
+\par\vspace{-1mm}\begingroup\centering\footnotesize\renewcommand{\arraystretch}{1.08}\setlength{\tabcolsep}{1mm}
+\begin{tabular}{@{}L{49mm}L{41mm}L{27mm}L{22mm}@{}}\toprule
+\textbf{Scenario and demand} & \textbf{Measured quantities} & \textbf{Quantities after} & \textbf{Status}\\\midrule
+Random trips, scenarios S, M and L & losses of separation, served flights, computing time & \cite{kuo2024safety}; \cite{dai2021airmatrix} & measured\\
+Warehouse to sub-station to roof, New York, \N{delivery.orders} parcels & parcels delivered (\N{delivery.parcels}), losses of separation (\N{delivery.intr}) & \cite{pradeep2026contingent} & measured, one seed\\\midrule
+Both, with per-flight 4D volumes & the same; acceptance ratio & \cite{liu2024capacity} & coded, not run\\
+City zones: warehouses to residential, high-income and industry zones, thousands of deliveries per day & acceptance ratio, ground delay, collisions & \cite{liu2024capacity}; \cite{pradeep2026contingent} & planned\\
+Chokepoint closed for one hour & occupation per cell, changed routes & \cite{carraminana2025fair}; \cite{zahed2026resilient} & planned\\
+Operators with score and budget (RQ6) & served demand and losses per operator & \cite{zahed2026resilient}; \cite{kuo2024safety} & planned\\
+UAVs, wheeled and humanoid robots & losses by kind of agent & none reviewed & planned\\\bottomrule
+\end{tabular}\par\endgroup
+\rt{\textbf{Requirement:} meet the demand and avoid collisions at the same time.}
+\end{frame}
+
+% src: ten runs per point: Pradeep et al. 2026 sec. 3.1; ten realizations: Zahed and Rastgoftar 2026 sec. III-B3; 3,000 runs: Liu et al. 2024 sec. 3.4
+\begin{frame}[t]{Threats to validity}
+\begingroup\centering\footnotesize\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}L{30mm}L{110mm}@{}}\toprule
+Protocol & written after the runs; scenarios resemble those of prior work, they do not repeat them\\
+Baseline & per-flight 4D volumes not run; no run without failure handling; faults tested with reservations only (D)\\
+Metrics & loss of separation is not collision \parencite{kuo2024safety}; served flights are not accepted requests \parencite{zahed2026resilient}\\
+Statistics & \N{r.Drogue.runs} to \N{r.Dlands.runs} seeds per case, one for the gusts; ten in \textcite{pradeep2026contingent}, 3,000 runs in \textcite{liu2024capacity}\\
+Scale & at most \N{D.s10k.air} airborne UAVs on \N{b.areaL}\,km$^2$; \N{lit.paris} over Paris in \textcite{doole2018density}\\
+Simulation & point masses, slow wind, no navigation error, random radar detection\\
+State & a physical radar model saw \N{rtx.sees}\,\% of the UAVs, the simple one \N{rtx.stub}\,\% (one tower)\\
+Requirement (ii) & maximum radius, omitted cells, no volume before detection (slide \pageref{radius})\\
+Hold & \N{hold.found} of \N{hold.all} holds ended outside their cells (lost link, hovers; one run); a hold may get no cell\\
+Attribution & own software, UAVs only, one cell size; elements not tested separately\\\bottomrule
+\end{tabular}\par\endgroup
+\end{frame}
+
+\begin{frame}[t]{Conclusion: answers to the research questions}
+\par\vspace{-1mm}\begingroup\centering\footnotesize\renewcommand{\arraystretch}{1.02}\setlength{\tabcolsep}{1mm}
+\begin{tabular}{@{}L{25mm}L{53mm}L{27mm}L{35mm}@{}}\toprule
+& \textbf{Result} & \textbf{Answered} & \textbf{Open}\\\midrule
+\textbf{RQ1} Primitives, operations & \N{D.s10k.intr} losses of separation without faults, by design; \N{eqB.s1k.rate} per 1,000 flight-hours without reservations (M) & cells separate UAVs in simulation & other cell sizes; operations not tested\\
+\textbf{RQ2} State & losses \N{windblind.intr} $\to$ \N{wind.intr} with closure and notification & one case, one seed & error against true positions; load\\
+\textbf{RQ3} Failure handling & lost links: \N{b.lossll} losses, \N{r.Dlands.bld} building collisions, \N{r.Dlands.pair} contacts of one UAV pair in \N{b.fhll} flight-hours & cost of faults & benefit of failure handling: no run without it\\
+\textbf{RQ4} Scheduling & median \N{r.timeS.median} to \N{r.timeL.median}\,ms; requirement (iii) not met in L, nor in M with lost links & computing time & order: arrival order not compared\\
+\textbf{RQ5} Admission & \N{b.servlo} to \N{b.servhi}\,\% of the demand served & share for this retry rule & cells or demand as cause\\
+\textbf{RQ6} Score, budget & designed; fixed-rule operator built & -- & all: not built\\\bottomrule
+\end{tabular}\par\endgroup
+\rt{\textbf{Main negative result, a chain of holds:} about \N{r.Dlands.lost} lost links lead to about \N{r.Dlands.holds} holds per run; served flights fall from \N{r.Dnone.served} to \N{r.Dlands.served} (M, UAV lands).}
+\end{frame}
+
+\begin{frame}[t]{Conclusion: comparison with prior work, and future work}
+\par\begingroup\centering\footnotesize\renewcommand{\arraystretch}{1.12}\setlength{\tabcolsep}{1mm}
+\begin{tabular}{@{}L{9mm}L{62mm}L{69mm}@{}}\toprule
+& \textbf{This study} & \textbf{Prior work (indicative)}\\\midrule
+RQ1 & losses without faults: at most \N{r.timeL.losshi} per 1,000 flight-hours & collisions: up to 0.7 per 1,000 with deconfliction alone \parencite{kuo2024safety}; as low a rate is not shown here\\
+RQ2 & fewer losses with closure and notification & fewer collisions with monitoring \parencite{kuo2024safety}\\
+RQ3 & lost link: \N{r.Dhovers.lossrate} (hovers) and \N{r.Dlands.lossrate} (lands) losses per 1,000 flight-hours & order of 0.0001 collisions per 1,000 with monitoring \parencite{kuo2024safety}\\
+RQ4 & time limit missed at \N{D.s10k.air} airborne UAVs & real time to \N{lit.mdp} plans on a GPU \parencite{bertram2021fastmdp}\\
+RQ5 & \N{b.servlo} to \N{b.servhi}\,\% of flights served & 60 to \N{lit.zahedacc}\,\% of requests accepted, at lower demand \parencite{zahed2026resilient}\\\bottomrule
+\end{tabular}\par\endgroup
+\rt{\textbf{Future work,} in this order: per-flight 4D volumes on the same trips; a rule that stops the chain of holds; runs without failure handling; arrival order; more seeds and cell sizes; city benchmarks; score and budget; other agents.}
+\end{frame}

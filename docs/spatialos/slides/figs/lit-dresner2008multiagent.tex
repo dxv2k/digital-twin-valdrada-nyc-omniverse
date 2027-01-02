@@ -1,0 +1,20 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% Dresner and Stone 2008: reservation of intersection tiles over time (FCFS).
+\node[box,draw=cA,font=\scriptsize] (d) at (10,44) {driver\\agent}; % src: sec. 2.2, fig. 1
+\node[box,font=\scriptsize,fill=cSoft!50] (im) at (47,44) {intersection manager:\\simulate the trajectory;\\tiles $+$ buffer free at all\\time steps? (first come)}; % src: sec. 3.4, alg. 2 lines 9-23
+\draw[flow] ([yshift=2.5mm]d.east) -- node[lab,above]{Request} ([yshift=2.5mm]im.west);
+\draw[flow] ([yshift=-2.5mm]im.west) -- node[lab,below]{Confirm / Reject} ([yshift=-2.5mm]d.east); % src: sec. 3.2
+\node[lab] at (10,30) {arrival time,\\speed, size}; % src: sec. 2.2
+% tile grid
+\fill[cA!35] (65,39) rectangle (85,44);
+\fill[cB!35] (75,34) rectangle (80,39); \fill[cB!35] (75,44) rectangle (80,54);
+\fill[cBad!60] (75,39) rectangle (80,44);
+\draw[step=5,cReuse,very thin,shift={(65,34)}] (0,0) grid (20,20);
+\draw[flow,draw=cA] (62,41.5) -- (88,41.5);
+\draw[flow,draw=cB] (77.5,32) -- (77.5,56);
+\node[lab] at (75,27) {$n\times n$ tiles; one\\vehicle per tile\\and time step}; % src: sec. 3.4, alg. 2
+\node[box,font=\scriptsize] (done) at (20,13) {Done or Cancel:\\tiles erased}; % src: sec. 3.2, 3.2.3
+\node[box,draw=cWarn,font=\scriptsize] (inc) at (65,13) {crash reported: reject all later\\requests; broadcast Emergency-Stop;\\granted reservations not revoked}; % src: sec. 5.2.2
+\draw[flow] (done.north) -- ([xshift=-13mm]im.south);
+\draw[flow,draw=cWarn] ([xshift=-5mm]inc.north |- inc.north) -- ([xshift=-5mm]inc.north |- im.south);
+\end{tikzpicture}\end{document}

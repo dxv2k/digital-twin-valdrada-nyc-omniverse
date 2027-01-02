@@ -1,0 +1,13 @@
+\documentclass[border=1pt]{standalone}\input{figstyle}\begin{document}\begin{tikzpicture}[x=1mm,y=1mm]
+% Fas-Millan et al. 2024 (Aerospace 11, 178): U-space prototype.
+\node[box,font=\scriptsize] (op) at (10,45) {operator:\\flight plan\\request}; % src: sec. 3.3 (operation plan processing)
+\node[box,font=\scriptsize,fill=cSoft!50] (sc) at (46,45) {strategic resolution:\\path planner, first come,\\first served, 4D plan}; % src: sec. 3.4 (strategic conflict resolution); sec. 1.2
+\node[box,draw=cA,font=\scriptsize] (ac) at (78,45) {operator\\accepts or\\rejects}; % src: sec. 3.3
+\draw[flow] (op) -- (sc); \draw[flow,draw=cA] (sc) -- (ac);
+\node[box,font=\scriptsize] (mon) at (73,25) {monitoring of\\position reports:\\10\,m warning; outside\\20\,m tube: severe}; % src: sec. 3.6 (monitoring)
+\draw[flow] (ac.south) -- node[lab,left]{flight} (ac.south |- mon.north);
+\node[box,draw=cWarn,font=\scriptsize] (tac) at (30,25) {tactical resolution: new\\instructions to affected\\traffic (also: failure,\\new geo-fence)}; % src: sec. 3.4 (tactical conflict resolution); sec. 3.6
+\draw[flow,draw=cWarn] (mon) -- (tac);
+\node[box,dashed,draw=cReuse,font=\scriptsize] (rep) at (46,6) {suggested only, not implemented: priority from\\penalties, reputation points or price}; % src: sec. 1.2
+\draw[flow,dashed,draw=cReuse] ([xshift=12mm]rep.north) -- ([xshift=12mm]rep.north |- sc.south);
+\end{tikzpicture}\end{document}
