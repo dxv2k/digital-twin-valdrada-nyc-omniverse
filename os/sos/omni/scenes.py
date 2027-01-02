@@ -14,11 +14,11 @@ from sos.omni.data import CELL_M, FID, FIRST, QUEUED, B as END_CELL, UavRun
 from sos.omni.shots import ORIGIN, Pose, Shot, from_eye
 from sos.omni.twin_look import twin_picture
 from tools.demo_video.camera_path import ease
-from tools.demo_video.hud import BLUE, GREEN, GREY, INK, REFUSED, VIOLET, WARN, Card, DayHud, _fade, rgb01
+from tools.demo_video.hud import BLUE, GREEN, GREY, INK, REFUSED, VIOLET, WARN, CARD, Card, DayHud, rgb01
 from tools.demo_video.render import H, W
 
 RUNS = Path("os/runs/film")
-WITHOUT, RETRY, WITH = "poc_B", "poc_D", "os_fifo"
+WITHOUT, WITH = "poc_B", "os_fifo"
 WHITE = (255, 255, 255)
 C_UAV, C_RADAR, C_LOSS, C_WAIT, C_FREE, C_CAMERA = (rgb01(c) for c in (BLUE, VIOLET, REFUSED, (214, 138, 0), GREEN, (20, 150, 90)))
 C_TRACK = np.array([0.45, 0.86, 1.0], np.float32)
@@ -345,13 +345,41 @@ def wait_write(f) -> None:
 
 
 # ---- 8 totals --------------------------------------------------------------------------------------------------------
+FINAL = Path("os/runs/final")              # the runs of os/reports/uav.md
+UAV_REPORT, CROWD_REPORT = Path("os/reports/uav.md"), Path("os/reports/attention.md")
+CROWD_SUMMARY = Path("os/reports/attention/summary.json")
+ARMS = (("nyc_s1k_high_B_1", "Without the OS", "no reservations"), ("nyc_s1k_high_D_1", "Refused, asks again", "gives up after 9 s"),
+        ("nyc_s1k_high_D600_1", "Refused, asks again", "for 600 s"), ("nyc_s1k_high_fifo_1", "Spatial OS", "waits in the queue, 600 s"))
+
+
+@lru_cache(maxsize=1)
 def totals() -> list[dict]:
+    """The four arms; the calls per trip are those of the report, checked against the runs."""
+    printed = report_column(UAV_REPORT, "reservation calls per completed trip")
     out = []
-    for name, label in ((WITHOUT, "Without the OS"), (RETRY, "Reservations, refused and asked again"), (WITH, "Spatial OS, requests wait")):
-        m = json.loads((RUNS / name / "metrics.json").read_text())["metrics"]
-        ends = m["end_reasons"]
-        out.append({"run": name, "label": label, "completed": m["flights_completed"], "losses": m["intrusions"],
-                    "abandoned": sum(n for k, n in ends.items() if k not in ("arrived", "no_route"))})
+    for name, head, sub in ARMS:
+        m = json.loads((FINAL / name / "metrics.json").read_text())["metrics"]
+        bench = json.loads((FINAL / name / "bench.json").read_text())
+        arrived = sum(f[4] == "arrived" for f in bench["flights"])
+        calls = bench["reserve_calls"] / arrived
+        if calls and f"{calls:,.1f}" != printed[name]:
+            raise SystemExit(f"{UAV_REPORT} has {printed[name]} calls per trip for {name}, its run {calls:.1f}")
+        out.append({"run": name, "head": head, "sub": sub, "completed": m["flights_completed"], "losses": m["intrusions"], "calls": round(calls, 1), "calls_exact": calls,
+                    "abandoned": sum(n for k, n in m["end_reasons"].items() if k not in ("arrived", "no_route"))})
+    return out
+
+
+def report_column(report: Path, column: str) -> dict[str, str]:
+    """run name -> cell of `column`, from every table of the report that has the column and names one run per row."""
+    out, head = {}, []
+    for line in report.read_text().splitlines():
+        row = [c.strip() for c in line.strip().strip("|").split("|")] if line.startswith("|") else []
+        if not row:
+            head = []
+        elif not head:
+            head = row
+        elif column in head and head[-1] == "runs" and "," not in row[-1]:
+            out[row[-1].strip("`")] = row[head.index(column)]
     return out
 
 
@@ -361,29 +389,32 @@ def totals_paint(f) -> None:
 
 def totals_write(f) -> None:
     f.hud.wash(0.6 * f.fade(0.1))
-    w, x0, lanes = 1640, 560, 340
-    card = Card(w, 640, 24)
+    w, x0, lane = 1800, 500, 320
+    card = Card(w, 790, 24)
     rows = totals()
-    card.text(40, 606, "Abandoned: no free start within 10 minutes. Demand: 1,000 UAVs in the air at a time.", 26, 500, GREY, "lm")
-    card.text(40, 54, "30 minutes over Manhattan, the same demand", 40, 700, INK, "lm")
-    heads = (("trips completed", "completed", BLUE), ("losses of separation", "losses", REFUSED), ("trips abandoned", "abandoned", WARN))
+    card.text(40, 54, "30 minutes over Manhattan, the same 4,123 trips asked for", 40, 700, INK, "lm")
+    heads = (("losses of separation", "losses", REFUSED), ("trips completed", "completed", BLUE), ("trips abandoned", "abandoned", WARN), ("calls per trip", "calls", VIOLET))
     for k, (head, _, _) in enumerate(heads):
-        card.text(x0 + 20 + k * (lanes + 16), 130, head, 28, 600, GREY, "lm")
+        card.text(x0 + k * lane, 128, head, 28, 600, GREY, "lm")
     for i, row in enumerate(rows):
         y = 220 + 140 * i
+        ground = CARD
+        if i == len(rows) - 1:
+            ground = (232, 240, 254)
+            card.rect(20, y - 62, w - 20, y + 70, 14, fill=ground)
         card.line(40, y - 66, w - 40, y - 66)
-        words = row["label"].split(", ")
-        card.text(40, y - (18 if len(words) > 1 else 0), words[0], 34, 700, BLUE if i == 2 else INK, "lm")
-        if len(words) > 1:
-            card.text(40, y + 24, words[1], 28, 500, GREY, "lm")
+        card.text(40, y - 18, row["head"], 34, 700, BLUE if i == len(rows) - 1 else INK, "lm")
+        card.text(40, y + 24, row["sub"], 28, 500, GREY, "lm")
+        grow = ease((f.s - 0.5 - 0.25 * i) / 1.0)
         for k, (_, key, color) in enumerate(heads):
-            x, most = x0 + 20 + k * (lanes + 16), max(r[key] for r in rows)
-            grow = ease((f.s - 0.5 - 0.25 * i) / 1.0)
-            if row[key]:
-                card.rect(x, y + 12, x + max((lanes - 30) * row[key] / most * grow, 6), y + 34, 6, fill=color)
-            card.text(x, y - 18, f"{row[key]:,}", 50, 700, _fade(color if row[key] else GREEN, ease(2.5 * grow)), "lm")
-    f.shown |= {f"{r['run']}.{k}": r[k] for r in rows for k in ("completed", "losses", "abandoned")}
-    f.hud._put(card, W / 2 - w / 2, 220, f.fade(0.2))
+            x, most, v = x0 + k * lane, max(q[key] for q in rows), row[key]
+            if v:
+                card.rect(x, y + 12, x + max((lane - 50) * v / most * grow, 6), y + 34, 6, fill=color)
+            ink, a = color if v else GREEN if key != "calls" else GREY, ease(2.5 * grow)
+            card.text(x, y - 18, f"{v:,}" if v else "none" if key == "calls" else "0", 50, 700, tuple(int(p * a + q * (1 - a)) for p, q in zip(ink, ground)), "lm")
+    card.text(40, 756, "Calls: reservation calls per completed trip. Demand: 1,000 UAVs in the air at a time.", 26, 500, GREY, "lm")
+    f.shown |= {f"{q['run']}.{k}": q[k] for q in rows for k in ("completed", "losses", "abandoned", "calls")}
+    f.hud._put(card, W / 2 - w / 2, 145, f.fade(0.2))
 
 
 # ---- 9, 10 human attention -------------------------------------------------------------------------------------------
@@ -547,18 +578,23 @@ def map_write(f) -> None:
 
 # ---- 11 end ----------------------------------------------------------------------------------------------------------
 def ending() -> list[dict]:
-    """The numbers of the last card: value as shown, label, and the files it comes from."""
-    plain, retry, ours = totals()
-    d = attention()
-    settled = float(d["metric"][d["t"] > d["t"][-1] - 300.0].mean())
-    name = lambda r: f"{RUNS / r['run']}/metrics.json"
+    """The numbers of the last card: value as shown, lines under it, and the files it comes from."""
+    plain, _, patient, ours = totals()
+    summary = json.loads(CROWD_SUMMARY.read_text())
+    error = {k: f"{summary['held_out_error'][k][0]:.0%}" for k in ("0,0", "0,10")}
+    report = CROWD_REPORT.read_text()
+    if any(v not in report for v in error.values()):
+        raise SystemExit(f"{CROWD_REPORT} and {CROWD_SUMMARY} differ")
+    times = patient["calls_exact"] / ours["calls_exact"]
+    of = lambda q: f"{FINAL / q['run']}/metrics.json"
     return [
-        {"value": f"{ours['losses']:,}", "label": f"losses of separation,\n{plain['losses']:,} without the OS", "color": GREEN,
-         "source": f"{name(ours)} and {name(plain)}: metrics.intrusions"},
-        {"value": f"{ours['completed'] / retry['completed'] - 1:+.0%}", "label": "trips completed, against\nrefusing and asking again", "color": BLUE,
-         "source": f"{name(ours)} = {ours['completed']}, {name(retry)} = {retry['completed']}: metrics.flights_completed"},
-        {"value": f"{d['metric'][0]:.0%} → {settled:.0%}", "label": "error of people per hour\nwhere nobody measures", "color": VIOLET,
-         "source": f"{ATTENTION}: metric at the first second, and its mean over the last five minutes"},
+        {"value": f"{ours['losses']:,}", "lines": ("losses of separation", f"{plain['losses']:,} without the OS"), "color": GREEN, "source": f"{of(ours)} and {of(plain)}: metrics.intrusions; {UAV_REPORT}"},
+        {"value": f"{ours['completed']:,}", "lines": ("trips completed; asking", f"again for 600 s: {patient['completed']:,}"), "color": BLUE,
+         "source": f"{of(ours)} and {of(patient)}: metrics.flights_completed; {UAV_REPORT}"},
+        {"value": f">{100 * int(times // 100)}×", "lines": ("fewer reservation calls per trip", f"{ours['calls']} instead of {patient['calls']:,}"), "color": VIOLET,
+         "source": f"{UAV_REPORT}, 'reservation calls per completed trip', rows {ours['run']} and {patient['run']}; exact ratio {times:.0f}, from reserve_calls / arrived flights in their bench.json"},
+        {"value": error["0,10"], "lines": ("error where nobody measures;", f"{error['0,0']} without any sample"), "color": (20, 130, 130),
+         "source": f"{CROWD_SUMMARY}: held_out_error 0,10 (10 cameras, no count station) and 0,0 (no samples), median; {summary['trials']} trials, {len(summary['worlds'])} synthetic crowds; {CROWD_REPORT}"},
     ]
 
 
@@ -569,10 +605,23 @@ def end_paint(f) -> None:
 def end_write(f) -> None:
     cells = ending()
     f.shown |= {f"end.{i}": c["value"] for i, c in enumerate(cells)}
-    f.hud.end_card([(c["value"], c["label"], c["color"]) for c in cells], "Spatial OS, measured in simulation", y=500, alpha=f.fade(0.3))
-    note = Card(1000, 64, 14)
-    note.text(500, 32, "One run each, seed 1, pictures from NVIDIA Omniverse. Synthetic crowd.", 26, 500, GREY, "mm")
-    f.hud._put(note, W / 2 - 500, 760, f.fade(0.6))
+    show, hud = f.fade(0.3), f.hud
+    hud.wash(0.72 * show)
+    head = Card(1060, 104, 20)
+    head.text(530, 52, "Spatial OS, measured in simulation", 52, 700, INK, "mm")
+    hud._put(head, W / 2 - 530, 250, show)
+    w, gap = 446, 24
+    for i, c in enumerate(cells):
+        card = Card(w, 290, 20)
+        card.rect(w / 2 - 40, 30, w / 2 + 40, 38, 4, fill=c["color"])
+        card.text(w / 2, 124, c["value"], 92, 700, c["color"], "mm")
+        for k, line in enumerate(c["lines"]):
+            card.text(w / 2, 208 + 38 * k, line, 27, 500, INK, "mm")
+        hud._put(card, W / 2 - (4 * w + 3 * gap) / 2 + i * (w + gap), 400, show)
+    crowds = len(json.loads(CROWD_SUMMARY.read_text())["worlds"])
+    note = Card(1460, 64, 14)
+    note.text(730, 32, f"UAVs: one run each, seed 1. People: median of {crowds} synthetic crowds, 10 cameras. Pictures: NVIDIA Omniverse.", 26, 500, GREY, "mm")
+    hud._put(note, W / 2 - 730, 736, f.fade(0.6))
 
 
 # ---- where every number on the screen comes from ---------------------------------------------------------------------
@@ -602,8 +651,10 @@ def numbers(rows: list[dict]) -> list[dict]:
             ("without", "closer than 10 m, 5 m in height", "10 m, 5 m", f"{RUNS / WITHOUT}/config.yaml: separation.d_h_m, d_v_m"),
             ("without, with", "UAVs at", "6×", "sos/omni/scenes.py: SHOTS, speed"), ("wait", "UAVs at", "7×", "sos/omni/scenes.py: SHOTS, speed"),
             ("totals", "30 minutes", "1800 s", f"{RUNS / WITH}/config.yaml: scenario.measure_s"),
-            ("totals", "no free start within 10 minutes", "600", f"{RUNS / WITH}/config.yaml: os.max_wait_steps, actor.max_ground_delay"),
+            ("totals", "asks again for, waits for", "600 s", f"{UAV_REPORT}, how to read the numbers; {RUNS / WITH}/config.yaml: os.max_wait_steps"),
+            ("totals", "trips asked for", "4,123", f"{UAV_REPORT}, 'trips asked'; {FINAL}/nyc_s1k_high_*/metrics.json: metrics.flights_spawned"),
             ("totals", "1,000 UAVs in the air at a time", "1000", f"{RUNS / WITH}/config.yaml: scenario.airborne_target"),
+            ("end", "median of synthetic crowds", len(json.loads(CROWD_SUMMARY.read_text())["worlds"]), f"{CROWD_SUMMARY}: worlds"),
             ("map", "at the start", f"{d['metric'][0]:.0%}", f"{ATTENTION}: metric, first second"), ("map", "count stations", len(d["stations"]), f"{ATTENTION}: stations"),
             ("map", "median of places", len(d["held_out"]), f"{ATTENTION}: held_out"), ("map", "cells", "10 m", f"{ATTENTION}: edges_u, edges_v"),
             ("map", "top of the colour scale", f"{FULL:g} people per m²", "sos/omni/scenes.py: FULL, a choice of the film")):
@@ -613,11 +664,12 @@ def numbers(rows: list[dict]) -> list[dict]:
         for key in dict.fromkeys(k for r in frames for k in r["shown"]):
             seen = [(r["video_s"], r["shown"][key]) for r in frames if key in r["shown"]]
             if key in final:
-                source, extra = final[key]["source"], {"label": final[key]["label"].replace("\n", " ")}
+                source, extra = final[key]["source"], {"label": ", ".join(final[key]["lines"])}
             elif "." in key:
                 run, what = key.split(".")
-                field = {"completed": "metrics.flights_completed", "losses": "metrics.intrusions", "abandoned": "metrics.end_reasons without arrived and no_route"}[what]
-                source, extra = f"{RUNS / run}/metrics.json: {field}", {}
+                field = {"completed": "metrics.flights_completed", "losses": "metrics.intrusions", "abandoned": "metrics.end_reasons without arrived and no_route", "calls": ""}[what]
+                source = f"{FINAL / run}/metrics.json: {field}; {UAV_REPORT}" if field else f"{UAV_REPORT}, 'reservation calls per completed trip'; {FINAL / run}/bench.json: reserve_calls / arrived flights"
+                extra = {}
             else:
                 source, extra = SOURCES[key].format(runs=RUNS, run=frames[0]["run"]), {}
             out.append({"shot": shot, "number": key, "from_s": seen[0][0], "first": seen[0][1], "to_s": seen[-1][0], "last": seen[-1][1], "source": source, **extra})

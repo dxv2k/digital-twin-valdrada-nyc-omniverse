@@ -53,7 +53,7 @@ class CrowdTwin:
         self.rows = [model.passes[:, k] for k in range(L)]
         self.stay = [0.0] * L                                             # seconds somebody is in view
         self.routes = rng.integers(len(model.other_lines), size=(M, VARIANTS))
-        rest = self._by_routes(model.passes, model.other_lines) + LINE_SD * rng.standard_normal((L, M))
+        rest = self._by_routes((model.other_lines + 1e-9) / (model.prior @ model.passes + 1e-9)) + LINE_SD * rng.standard_normal((L, M))
         self.prior_mean = (np.log(model.prior) - 0.5 * (x**2).mean(1)).astype(np.float32)        # so that the mean of the trips is the prior
         self.prior_dev = x.astype(np.float32)
         self.mean = self.prior_mean.copy()
@@ -68,11 +68,10 @@ class CrowdTwin:
         self.walls: dict[tuple, np.ndarray] = {}
         self._cells: dict[tuple, np.ndarray] = {}
 
-    def _by_routes(self, rows: np.ndarray, other: np.ndarray) -> np.ndarray:
-        """rows (K, n) of the model, other (R, n) the same with the prior trips on other routes -> (n, M) logarithm of the
-        change if the people of a member spread over `VARIANTS` of the other ways."""
-        y = other[self.routes].mean(1).T
-        return np.clip(np.log((y + 1e-9) / ((self.model.prior @ rows)[:, None] + 1e-9)), -ROUTE_MAX, ROUTE_MAX)
+    def _by_routes(self, times: np.ndarray) -> np.ndarray:
+        """times (R, n): how many times as much each sensor sees on each of the other routes -> (n, M) logarithm of the change
+        if the people of a member spread over `VARIANTS` of those ways."""
+        return np.clip(np.log(times[self.routes].mean(1).T), -ROUTE_MAX, ROUTE_MAX)
 
     # ---- what it is told about the sensors and the walls
     def watch(self, view, known: tuple | None = None) -> None:
@@ -81,12 +80,12 @@ class CrowdTwin:
         name = f"camera:{view.name}"
         if name in self.names:
             return
-        row, other = self.model.see(view.cells()) if known is None else known
+        row, times = self.model.see(view.cells()) if known is None else known
         there = row * 3600 > 0.5                                # pairs whose way leads through the view
         self.names.append(name)
         self.rows.append(row)
         self.stay.append(float((row * self.model.prior).sum() * 3600 / max((self.model.prior * there).sum(), 1e-9)))
-        new = self._by_routes(row[:, None], other[:, None]) + VIEW_SD * self.rng.standard_normal((1, self.members))
+        new = self._by_routes(times[:, None]) + VIEW_SD * self.rng.standard_normal((1, self.members))
         self.rest_mean = np.append(self.rest_mean, new.mean())
         self.rest_dev = np.concatenate([self.rest_dev, new - new.mean()])
 
@@ -94,8 +93,8 @@ class CrowdTwin:
         """Which n of some possible cameras, `see(view)` of each, leave the count lines least uncertain by the twin's own
         error: greedy, each one given those before. Uses what is known now, and no sample of these cameras."""
         trips = self.trips()
-        rows, other = (np.column_stack(x) for x in zip(*seen))
-        y = np.log(rows.T @ trips + 1e-9) + self._by_routes(rows, other)
+        rows, times = (np.column_stack(x) for x in zip(*seen))
+        y = np.log(rows.T @ trips + 1e-9) + self._by_routes(times)
         x = np.log(self.model.passes.T @ trips) + self.rest_dev[: self.model.passes.shape[1]]
         y -= y.mean(1, keepdims=True); x -= x.mean(1, keepdims=True)
         chosen: list[int] = []

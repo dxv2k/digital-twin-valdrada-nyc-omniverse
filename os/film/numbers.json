@@ -1,0 +1,579 @@
+[
+ {
+  "shot": "sample",
+  "number": "length of a time step",
+  "first": "1 s",
+  "last": "1 s",
+  "source": "os/runs/film/os_fifo/config.yaml: time.tick_s"
+ },
+ {
+  "shot": "twin, with",
+  "number": "cells drawn ahead of a UAV",
+  "first": "15 s",
+  "last": "15 s",
+  "source": "sos/omni/scenes.py: AHEAD_S, a choice of the film"
+ },
+ {
+  "shot": "without",
+  "number": "closer than 10 m, 5 m in height",
+  "first": "10 m, 5 m",
+  "last": "10 m, 5 m",
+  "source": "os/runs/film/poc_B/config.yaml: separation.d_h_m, d_v_m"
+ },
+ {
+  "shot": "without, with",
+  "number": "UAVs at",
+  "first": "6×",
+  "last": "6×",
+  "source": "sos/omni/scenes.py: SHOTS, speed"
+ },
+ {
+  "shot": "wait",
+  "number": "UAVs at",
+  "first": "7×",
+  "last": "7×",
+  "source": "sos/omni/scenes.py: SHOTS, speed"
+ },
+ {
+  "shot": "totals",
+  "number": "30 minutes",
+  "first": "1800 s",
+  "last": "1800 s",
+  "source": "os/runs/film/os_fifo/config.yaml: scenario.measure_s"
+ },
+ {
+  "shot": "totals",
+  "number": "asks again for, waits for",
+  "first": "600 s",
+  "last": "600 s",
+  "source": "os/reports/uav.md, how to read the numbers; os/runs/film/os_fifo/config.yaml: os.max_wait_steps"
+ },
+ {
+  "shot": "totals",
+  "number": "trips asked for",
+  "first": "4,123",
+  "last": "4,123",
+  "source": "os/reports/uav.md, 'trips asked'; os/runs/final/nyc_s1k_high_*/metrics.json: metrics.flights_spawned"
+ },
+ {
+  "shot": "totals",
+  "number": "1,000 UAVs in the air at a time",
+  "first": "1000",
+  "last": "1000",
+  "source": "os/runs/film/os_fifo/config.yaml: scenario.airborne_target"
+ },
+ {
+  "shot": "end",
+  "number": "median of synthetic crowds",
+  "first": 6,
+  "last": 6,
+  "source": "os/reports/attention/summary.json: worlds"
+ },
+ {
+  "shot": "map",
+  "number": "at the start",
+  "first": "40%",
+  "last": "40%",
+  "source": "os/runs/attention/film.npz: metric, first second"
+ },
+ {
+  "shot": "map",
+  "number": "count stations",
+  "first": 4,
+  "last": 4,
+  "source": "os/runs/attention/film.npz: stations"
+ },
+ {
+  "shot": "map",
+  "number": "median of places",
+  "first": 13,
+  "last": 13,
+  "source": "os/runs/attention/film.npz: held_out"
+ },
+ {
+  "shot": "map",
+  "number": "cells",
+  "first": "10 m",
+  "last": "10 m",
+  "source": "os/runs/attention/film.npz: edges_u, edges_v"
+ },
+ {
+  "shot": "map",
+  "number": "top of the colour scale",
+  "first": "0.2 people per m²",
+  "last": "0.2 people per m²",
+  "source": "sos/omni/scenes.py: FULL, a choice of the film"
+ },
+ {
+  "shot": "sample",
+  "number": "radar",
+  "from_s": 4.5,
+  "first": 2195,
+  "to_s": 12.467,
+  "last": 2200,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: detections of the last finished step (radar, radar_off)"
+ },
+ {
+  "shot": "sample",
+  "number": "reports",
+  "from_s": 4.5,
+  "first": 1349,
+  "to_s": 12.467,
+  "last": 1350,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: UAVs in the world, each reports once per step (pos_fid)"
+ },
+ {
+  "shot": "twin",
+  "number": "tracked",
+  "from_s": 12.5,
+  "first": 1350,
+  "to_s": 21.467,
+  "last": 1352,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: UAVs in the world (pos_fid)"
+ },
+ {
+  "shot": "twin",
+  "number": "cells",
+  "from_s": 12.5,
+  "first": 184942,
+  "to_s": 21.467,
+  "last": 185520,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: cells of the reservations that are not past yet (claims, cells)"
+ },
+ {
+  "shot": "grant",
+  "number": "uav",
+  "from_s": 21.5,
+  "first": 2856,
+  "to_s": 30.467,
+  "last": 2856,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: number of the UAV (claims)"
+ },
+ {
+  "shot": "grant",
+  "number": "km",
+  "from_s": 21.5,
+  "first": 0.8,
+  "to_s": 30.467,
+  "last": 0.8,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: origin to destination, straight (flights)"
+ },
+ {
+  "shot": "grant",
+  "number": "route_cells",
+  "from_s": 21.5,
+  "first": 343,
+  "to_s": 30.467,
+  "last": 343,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: rows of its reservation (claims, cells)"
+ },
+ {
+  "shot": "grant",
+  "number": "asked",
+  "from_s": 21.5,
+  "first": 1231,
+  "to_s": 30.467,
+  "last": 1231,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: step granted minus steps in the queue (claims)"
+ },
+ {
+  "shot": "grant",
+  "number": "granted",
+  "from_s": 21.5,
+  "first": 1232,
+  "to_s": 30.467,
+  "last": 1232,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: step granted (claims)"
+ },
+ {
+  "shot": "grant",
+  "number": "queued",
+  "from_s": 21.5,
+  "first": 1,
+  "to_s": 30.467,
+  "last": 1,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: steps in the queue (claims)"
+ },
+ {
+  "shot": "grant",
+  "number": "in_queue_now",
+  "from_s": 21.5,
+  "first": 0,
+  "to_s": 30.467,
+  "last": 1,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: steps since it asked (claims)"
+ },
+ {
+  "shot": "grant",
+  "number": "taken_now",
+  "from_s": 21.5,
+  "first": 0,
+  "to_s": 30.467,
+  "last": 0,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: cells of its route that others hold if it started now (claims, cells)"
+ },
+ {
+  "shot": "grant",
+  "number": "held_by",
+  "from_s": 21.5,
+  "first": 0,
+  "to_s": 30.467,
+  "last": 0,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: reservations that hold them (claims, cells)"
+ },
+ {
+  "shot": "without",
+  "number": "losses",
+  "from_s": 30.5,
+  "first": 0,
+  "to_s": 39.467,
+  "last": 209,
+  "source": "os/runs/film/poc_B/trace.npz, at the second run_s of the frame: losses that began since the shot's first second (losses)"
+ },
+ {
+  "shot": "without",
+  "number": "airborne",
+  "from_s": 30.5,
+  "first": 933,
+  "to_s": 39.467,
+  "last": 910,
+  "source": "os/runs/film/poc_B/trace.npz, at the second run_s of the frame: steps, column airborne"
+ },
+ {
+  "shot": "with",
+  "number": "waiting",
+  "from_s": 39.5,
+  "first": 848,
+  "to_s": 48.467,
+  "last": 845,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: flights asked for and not departed (flights)"
+ },
+ {
+  "shot": "with",
+  "number": "losses",
+  "from_s": 39.5,
+  "first": 0,
+  "to_s": 48.467,
+  "last": 0,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: losses that began since the shot's first second (losses)"
+ },
+ {
+  "shot": "with",
+  "number": "airborne",
+  "from_s": 39.5,
+  "first": 497,
+  "to_s": 48.467,
+  "last": 499,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: steps, column airborne"
+ },
+ {
+  "shot": "wait",
+  "number": "uav",
+  "from_s": 48.5,
+  "first": 2940,
+  "to_s": 60.467,
+  "last": 2940,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: number of the UAV (claims)"
+ },
+ {
+  "shot": "wait",
+  "number": "km",
+  "from_s": 48.5,
+  "first": 0.7,
+  "to_s": 60.467,
+  "last": 0.7,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: origin to destination, straight (flights)"
+ },
+ {
+  "shot": "wait",
+  "number": "route_cells",
+  "from_s": 48.5,
+  "first": 263,
+  "to_s": 60.467,
+  "last": 263,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: rows of its reservation (claims, cells)"
+ },
+ {
+  "shot": "wait",
+  "number": "asked",
+  "from_s": 48.5,
+  "first": 1267,
+  "to_s": 60.467,
+  "last": 1267,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: step granted minus steps in the queue (claims)"
+ },
+ {
+  "shot": "wait",
+  "number": "granted",
+  "from_s": 48.5,
+  "first": 1328,
+  "to_s": 60.467,
+  "last": 1328,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: step granted (claims)"
+ },
+ {
+  "shot": "wait",
+  "number": "queued",
+  "from_s": 48.5,
+  "first": 61,
+  "to_s": 60.467,
+  "last": 61,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: steps in the queue (claims)"
+ },
+ {
+  "shot": "wait",
+  "number": "in_queue_now",
+  "from_s": 48.5,
+  "first": 0,
+  "to_s": 60.467,
+  "last": 61,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: steps since it asked (claims)"
+ },
+ {
+  "shot": "wait",
+  "number": "taken_now",
+  "from_s": 48.5,
+  "first": 65,
+  "to_s": 60.467,
+  "last": 1,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: cells of its route that others hold if it started now (claims, cells)"
+ },
+ {
+  "shot": "wait",
+  "number": "held_by",
+  "from_s": 48.5,
+  "first": 1,
+  "to_s": 60.467,
+  "last": 1,
+  "source": "os/runs/film/os_fifo/trace.npz, at the second run_s of the frame: reservations that hold them (claims, cells)"
+ },
+ {
+  "shot": "totals",
+  "number": "nyc_s1k_high_B_1.completed",
+  "from_s": 60.5,
+  "first": 3952,
+  "to_s": 67.467,
+  "last": 3952,
+  "source": "os/runs/final/nyc_s1k_high_B_1/metrics.json: metrics.flights_completed; os/reports/uav.md"
+ },
+ {
+  "shot": "totals",
+  "number": "nyc_s1k_high_B_1.losses",
+  "from_s": 60.5,
+  "first": 7037,
+  "to_s": 67.467,
+  "last": 7037,
+  "source": "os/runs/final/nyc_s1k_high_B_1/metrics.json: metrics.intrusions; os/reports/uav.md"
+ },
+ {
+  "shot": "totals",
+  "number": "nyc_s1k_high_B_1.abandoned",
+  "from_s": 60.5,
+  "first": 0,
+  "to_s": 67.467,
+  "last": 0,
+  "source": "os/runs/final/nyc_s1k_high_B_1/metrics.json: metrics.end_reasons without arrived and no_route; os/reports/uav.md"
+ },
+ {
+  "shot": "totals",
+  "number": "nyc_s1k_high_B_1.calls",
+  "from_s": 60.5,
+  "first": 0.0,
+  "to_s": 67.467,
+  "last": 0.0,
+  "source": "os/reports/uav.md, 'reservation calls per completed trip'; os/runs/final/nyc_s1k_high_B_1/bench.json: reserve_calls / arrived flights"
+ },
+ {
+  "shot": "totals",
+  "number": "nyc_s1k_high_D_1.completed",
+  "from_s": 60.5,
+  "first": 1415,
+  "to_s": 67.467,
+  "last": 1415,
+  "source": "os/runs/final/nyc_s1k_high_D_1/metrics.json: metrics.flights_completed; os/reports/uav.md"
+ },
+ {
+  "shot": "totals",
+  "number": "nyc_s1k_high_D_1.losses",
+  "from_s": 60.5,
+  "first": 0,
+  "to_s": 67.467,
+  "last": 0,
+  "source": "os/runs/final/nyc_s1k_high_D_1/metrics.json: metrics.intrusions; os/reports/uav.md"
+ },
+ {
+  "shot": "totals",
+  "number": "nyc_s1k_high_D_1.abandoned",
+  "from_s": 60.5,
+  "first": 2503,
+  "to_s": 67.467,
+  "last": 2503,
+  "source": "os/runs/final/nyc_s1k_high_D_1/metrics.json: metrics.end_reasons without arrived and no_route; os/reports/uav.md"
+ },
+ {
+  "shot": "totals",
+  "number": "nyc_s1k_high_D_1.calls",
+  "from_s": 60.5,
+  "first": 24.2,
+  "to_s": 67.467,
+  "last": 24.2,
+  "source": "os/reports/uav.md, 'reservation calls per completed trip'; os/runs/final/nyc_s1k_high_D_1/bench.json: reserve_calls / arrived flights"
+ },
+ {
+  "shot": "totals",
+  "number": "nyc_s1k_high_D600_1.completed",
+  "from_s": 60.5,
+  "first": 2075,
+  "to_s": 67.467,
+  "last": 2075,
+  "source": "os/runs/final/nyc_s1k_high_D600_1/metrics.json: metrics.flights_completed; os/reports/uav.md"
+ },
+ {
+  "shot": "totals",
+  "number": "nyc_s1k_high_D600_1.losses",
+  "from_s": 60.5,
+  "first": 0,
+  "to_s": 67.467,
+  "last": 0,
+  "source": "os/runs/final/nyc_s1k_high_D600_1/metrics.json: metrics.intrusions; os/reports/uav.md"
+ },
+ {
+  "shot": "totals",
+  "number": "nyc_s1k_high_D600_1.abandoned",
+  "from_s": 60.5,
+  "first": 1677,
+  "to_s": 67.467,
+  "last": 1677,
+  "source": "os/runs/final/nyc_s1k_high_D600_1/metrics.json: metrics.end_reasons without arrived and no_route; os/reports/uav.md"
+ },
+ {
+  "shot": "totals",
+  "number": "nyc_s1k_high_D600_1.calls",
+  "from_s": 60.5,
+  "first": 749.5,
+  "to_s": 67.467,
+  "last": 749.5,
+  "source": "os/reports/uav.md, 'reservation calls per completed trip'; os/runs/final/nyc_s1k_high_D600_1/bench.json: reserve_calls / arrived flights"
+ },
+ {
+  "shot": "totals",
+  "number": "nyc_s1k_high_fifo_1.completed",
+  "from_s": 60.5,
+  "first": 2085,
+  "to_s": 67.467,
+  "last": 2085,
+  "source": "os/runs/final/nyc_s1k_high_fifo_1/metrics.json: metrics.flights_completed; os/reports/uav.md"
+ },
+ {
+  "shot": "totals",
+  "number": "nyc_s1k_high_fifo_1.losses",
+  "from_s": 60.5,
+  "first": 0,
+  "to_s": 67.467,
+  "last": 0,
+  "source": "os/runs/final/nyc_s1k_high_fifo_1/metrics.json: metrics.intrusions; os/reports/uav.md"
+ },
+ {
+  "shot": "totals",
+  "number": "nyc_s1k_high_fifo_1.abandoned",
+  "from_s": 60.5,
+  "first": 1653,
+  "to_s": 67.467,
+  "last": 1653,
+  "source": "os/runs/final/nyc_s1k_high_fifo_1/metrics.json: metrics.end_reasons without arrived and no_route; os/reports/uav.md"
+ },
+ {
+  "shot": "totals",
+  "number": "nyc_s1k_high_fifo_1.calls",
+  "from_s": 60.5,
+  "first": 2.3,
+  "to_s": 67.467,
+  "last": 2.3,
+  "source": "os/reports/uav.md, 'reservation calls per completed trip'; os/runs/final/nyc_s1k_high_fifo_1/bench.json: reserve_calls / arrived flights"
+ },
+ {
+  "shot": "crowd",
+  "number": "cameras",
+  "from_s": 67.5,
+  "first": 10,
+  "to_s": 76.467,
+  "last": 10,
+  "source": "os/runs/attention/film.npz: cameras that are on"
+ },
+ {
+  "shot": "crowd",
+  "number": "people",
+  "from_s": 67.5,
+  "first": 1702,
+  "to_s": 76.467,
+  "last": 1712,
+  "source": "os/runs/attention/film.atrk: people at the track second in live.jsonl"
+ },
+ {
+  "shot": "map",
+  "number": "error",
+  "from_s": 76.5,
+  "first": 0.39872413873672485,
+  "to_s": 88.467,
+  "last": 0.2854588031768799,
+  "source": "os/runs/attention/film.npz: metric"
+ },
+ {
+  "shot": "map",
+  "number": "cameras",
+  "from_s": 76.5,
+  "first": 0,
+  "to_s": 88.467,
+  "last": 10,
+  "source": "os/runs/attention/film.npz: cameras that are on"
+ },
+ {
+  "shot": "map",
+  "number": "minute",
+  "from_s": 76.5,
+  "first": 0.0,
+  "to_s": 88.467,
+  "last": 10.0,
+  "source": "os/runs/attention/film.npz: t"
+ },
+ {
+  "shot": "end",
+  "number": "end.0",
+  "from_s": 88.5,
+  "first": "0",
+  "to_s": 95.467,
+  "last": "0",
+  "source": "os/runs/final/nyc_s1k_high_fifo_1/metrics.json and os/runs/final/nyc_s1k_high_B_1/metrics.json: metrics.intrusions; os/reports/uav.md",
+  "label": "losses of separation, 7,037 without the OS"
+ },
+ {
+  "shot": "end",
+  "number": "end.1",
+  "from_s": 88.5,
+  "first": "2,085",
+  "to_s": 95.467,
+  "last": "2,085",
+  "source": "os/runs/final/nyc_s1k_high_fifo_1/metrics.json and os/runs/final/nyc_s1k_high_D600_1/metrics.json: metrics.flights_completed; os/reports/uav.md",
+  "label": "trips completed; asking, again for 600 s: 2,075"
+ },
+ {
+  "shot": "end",
+  "number": "end.2",
+  "from_s": 88.5,
+  "first": ">300×",
+  "to_s": 95.467,
+  "last": ">300×",
+  "source": "os/reports/uav.md, 'reservation calls per completed trip', rows nyc_s1k_high_fifo_1 and nyc_s1k_high_D600_1; exact ratio 323, from reserve_calls / arrived flights in their bench.json",
+  "label": "fewer reservation calls per trip, 2.3 instead of 749.5"
+ },
+ {
+  "shot": "end",
+  "number": "end.3",
+  "from_s": 88.5,
+  "first": "23%",
+  "to_s": 95.467,
+  "last": "23%",
+  "source": "os/reports/attention/summary.json: held_out_error 0,10 (10 cameras, no count station) and 0,0 (no samples), median; 3060 trials, 6 synthetic crowds; os/reports/attention.md",
+  "label": "error where nobody measures;, 42% without any sample"
+ }
+]

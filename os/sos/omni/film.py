@@ -2,6 +2,7 @@
 the same second (trace.py) drawn over them. Storyboard: os/film/STORYBOARD.md.
 
     PYTHONPATH=os uv run --with moderngl==5.12.0 python -m sos.omni.film video            # out/os-film/spatialos-os.mp4, -720p.mp4, numbers.json
+    PYTHONPATH=os uv run --with moderngl==5.12.0 python -m sos.omni.film patch --shots totals end       # only these again
     PYTHONPATH=os uv run --with moderngl==5.12.0 python -m sos.omni.film still 12 40.5    # out/os-film/stills/*.jpg
     PYTHONPATH=os uv run --with moderngl==5.12.0 python -m sos.omni.film sheet            # out/os-film/contact-*.jpg, 2 frames per second
 """
@@ -11,6 +12,7 @@ import argparse
 import json
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from functools import cached_property
 from pathlib import Path
 from time import perf_counter
@@ -147,27 +149,83 @@ def write_part(film: Film, out: Path, first: int, last: int) -> None:
         raise SystemExit("ffmpeg failed")
 
 
+def render_parts(args, ranges: list[tuple[int, int]]) -> list[Path]:
+    """Frames first .. last - 1 of every range as a file of its own, `jobs` at a time at most."""
+    parts = [args.out / f"part{a:05d}.mp4" for a, _ in ranges]
+    run = lambda job: subprocess.run([sys.executable, "-m", "sos.omni.film", "part", "--runs", args.runs, "--pictures", args.pictures, "--out", args.out,
+                                      "--frames", str(job[1][0]), str(job[1][1]), "--part", job[0]], check=True)
+    with ThreadPoolExecutor(args.jobs) as pool:
+        list(pool.map(run, zip(parts, ranges)))
+    return parts
+
+
+def join(film: Film, args, parts: list[Path], rows: list[str]) -> None:
+    """The film from its parts without encoding again, the 720p copy, and the files beside them."""
+    listing, video = args.out / "parts.txt", args.out / "spatialos-os.mp4"
+    # the duration in frames: taken from the file, the next part would begin a few frames late
+    listing.write_text("".join(f"file '{p.resolve()}'\nduration {frames_in(p) / FPS:.6f}\n" for p in parts))
+    joined = args.out / "joined.mp4"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", listing, "-c", "copy", "-movflags", "+faststart", joined], check=True)
+    if frames_in(joined) != len(rows) or len(rows) != round(film.duration * FPS):
+        raise SystemExit(f"{joined} has {frames_in(joined)} frames, the log {len(rows)}, the film {round(film.duration * FPS)}")
+    joined.rename(video)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-threads", "2", "-i", video, "-vf", "scale=1280:720", "-c:v", "libx264", "-preset", "medium", "-crf", "23",
+                    "-movflags", "+faststart", args.out / "spatialos-os-720p.mp4"], check=True)
+    (args.out / "frames.jsonl").write_text("".join(rows))
+    (args.out / "numbers.json").write_text(json.dumps(film.scenes.numbers([json.loads(r) for r in rows]), indent=1, ensure_ascii=False, default=plain) + "\n")
+    for p in (*parts, *(q.with_suffix(".jsonl") for q in parts), listing):
+        p.unlink(missing_ok=True)
+    print(video, f"{len(rows)} frames, {film.duration:.1f} s")
+
+
+def read_rows(path: Path) -> list[str]:
+    return path.read_text().splitlines(keepends=True)
+
+
+def frames_in(video: Path) -> int:
+    return int(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-count_packets", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", video],
+                              check=True, capture_output=True, text=True).stdout)
+
+
 def write_video(film: Film, args) -> None:
     n = round(film.duration * FPS)
     edges = [n * k // args.jobs for k in range(args.jobs + 1)]
-    parts = [args.out / f"part{k}.mp4" for k in range(args.jobs)]
-    running = [subprocess.Popen([sys.executable, "-m", "sos.omni.film", "part", "--runs", args.runs, "--pictures", args.pictures, "--out", args.out,
-                                 "--frames", str(a), str(b), "--part", p]) for p, a, b in zip(parts, edges, edges[1:])]
-    if any([p.wait() for p in running]):
-        raise SystemExit("a part failed")
-    listing = args.out / "parts.txt"
-    listing.write_text("".join(f"file '{p.resolve()}'\n" for p in parts))
-    video = args.out / "spatialos-os.mp4"
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", listing, "-c", "copy", "-movflags", "+faststart", video], check=True)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-threads", "2", "-i", video, "-vf", "scale=1280:720", "-c:v", "libx264", "-preset", "medium", "-crf", "23",
-                    "-movflags", "+faststart", args.out / "spatialos-os-720p.mp4"], check=True)
-    logs = [p.with_suffix(".jsonl") for p in parts]
-    (args.out / "frames.jsonl").write_text("".join(p.read_text() for p in logs))
-    rows = [json.loads(line) for line in (args.out / "frames.jsonl").read_text().splitlines()]
-    (args.out / "numbers.json").write_text(json.dumps(film.scenes.numbers(rows), indent=1, ensure_ascii=False, default=str) + "\n")
-    for p in (*parts, *logs, listing):
-        p.unlink()
-    print(video, f"{n} frames, {film.duration:.1f} s")
+    parts = render_parts(args, list(zip(edges, edges[1:])))
+    join(film, args, parts, [row for p in parts for row in read_rows(p.with_suffix(".jsonl"))])
+
+
+def write_patch(film: Film, args) -> None:
+    """Renders only `--shots` of the finished film again, from the key frame before each to the key frame after it."""
+    video, n = args.out / "spatialos-os.mp4", round(film.duration * FPS)
+    probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", video], check=True, capture_output=True, text=True)
+    order = sorted((float(t), "K" in flags) for t, flags in (line.split(",")[:2] for line in probe.stdout.split()))
+    keys = [i for i, (_, key) in enumerate(order) if key] + [n]
+    ranges: list[list[int]] = []
+    for k, shot in enumerate(film.shots):
+        if shot.name not in args.shots:
+            continue
+        first, last = round(film.starts[k] * FPS), round(film.starts[k + 1] * FPS) + (round(DISSOLVE * FPS) if k + 1 < len(film.shots) else 0)
+        first, last = max(i for i in keys if i <= first), min(i for i in keys if i >= last)
+        if ranges and first <= ranges[-1][1]:
+            ranges[-1][1] = last
+        else:
+            ranges.append([first, last])
+    cuts = [i for r in ranges for i in r if 0 < i < n]
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-c", "copy", "-f", "segment", "-segment_frames", ",".join(map(str, cuts)), "-reset_timestamps", "1",
+                    args.out / "old%02d.mp4"], check=True)
+    old = sorted(args.out.glob("old*.mp4"))
+    edges = [0, *cuts, n]
+    if [frames_in(p) for p in old] != [b - a for a, b in zip(edges, edges[1:])]:
+        raise SystemExit("the film could not be cut at its key frames")
+    new = dict(zip((r[0] for r in ranges), render_parts(args, [tuple(r) for r in ranges])))
+    before = read_rows(args.out / "frames.jsonl")
+    parts, rows = [], []
+    for p, a, b in zip(old, edges, edges[1:]):
+        parts.append(new.get(a, p))
+        rows += read_rows(new[a].with_suffix(".jsonl")) if a in new else before[a:b]
+    join(film, args, parts, rows)
+    for p in old:
+        p.unlink(missing_ok=True)
 
 
 def write_sheets(video: Path, out: Path, per_s: int = 2, columns: int = 6, rows: int = 6) -> None:
@@ -181,12 +239,13 @@ def write_sheets(video: Path, out: Path, per_s: int = 2, columns: int = 6, rows:
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("step", choices=["video", "still", "sheet", "part"])
+    p.add_argument("step", choices=["video", "patch", "still", "sheet", "part"])
     p.add_argument("at", type=float, nargs="*", help="video times of the stills, seconds")
     p.add_argument("--runs", type=Path, default=Path("os/runs/film"))
     p.add_argument("--pictures", type=Path, default=OUT / "pictures")
     p.add_argument("--out", type=Path, default=OUT)
     p.add_argument("--jobs", type=int, default=3)
+    p.add_argument("--shots", nargs="+", default=[], help="patch: the shots to render again")
     p.add_argument("--frames", type=int, nargs=2)
     p.add_argument("--part", type=Path)
     p.add_argument("--draft", action="store_true", help="blocks instead of the pictures, for stills")
@@ -197,6 +256,8 @@ def main() -> int:
     film = Film(args.runs, None if args.draft else args.pictures)
     if args.step == "video":
         write_video(film, args)
+    elif args.step == "patch":
+        write_patch(film, args)
     elif args.step == "part":
         write_part(film, args.part, *args.frames)
     else:

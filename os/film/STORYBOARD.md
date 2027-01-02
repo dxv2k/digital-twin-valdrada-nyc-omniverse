@@ -18,14 +18,15 @@ Words on screen: UAV, cell, time step, reservation. Cars and people always move 
 | 5 | `without` | 9 | oblique over Midtown | UAVs without the OS; red where two come closer than 10 m (and 5 m in height) | losses of separation, UAVs in the air | `poc_B` |
 | 6 | `with` | 9 | the same pictures, same seconds | same demand on the OS, cells of the next 15 s | losses of separation, UAVs in the air, UAVs waiting on their pads | `os_fifo` |
 | 7 | `wait` | 12 | over Central Park, looking south | a request meets reservations and stays in the queue; they pass; it is granted and the UAV starts | time steps in the queue, cells still taken | `os_fifo`, UAV 2940 |
-| 8 | `totals` | 7 | high | the whole run: without OS, refused and asked again, Spatial OS | trips completed, losses, trips abandoned | `metrics.json` of `poc_B`, `poc_D`, `os_fifo` |
+| 8 | `totals` | 7 | high | the whole run, four arms: no reservations; refused and gives up after 9 s; refused and asks again for 600 s; Spatial OS | losses, trips completed, trips abandoned, reservation calls per completed trip | `os/reports/uav.md`, `os/runs/final/nyc_s1k_high_{B,D,D600,fifo}_1` |
 | **c** | **Human attention, One Times Square** | **21** | | | | |
 | 9 | `crowd` | 9 | down Broadway, 24 m up | people of the synthetic JuPedSim crowd, views of the cameras | people, cameras | `os/runs/attention/film.npz`, `film.atrk` |
 | 10 | `map` | 12 | straight down, still | people per m² in 10 m cells: real world above, twin below | error at the 13 places nobody measures, minute by minute | `film.npz` |
-| **d** | `end` | 7 | high | – | three measured numbers | `out/os-film/numbers.json` names the file of each |
+| **d** | `end` | 7 | high | – | four measured numbers | `os/reports/uav.md`, `os/reports/attention.md`; `out/os-film/numbers.json` names the file of each |
 
 The error of shot 10 falls with the first samples and then stays about 30 %; the film does not say that every camera lowers it.
 The crowd is synthetic and the cameras are simulated; the card says so.
+With equal patience the OS completes as many trips as asking again. What it saves is reservation calls; the film says both.
 
 Which UAV, pad and second a shot shows is looked up in the run by a rule in `scenes.py`, so the film follows when runs are repeated.
 
@@ -43,6 +44,7 @@ PYTHONPATH=os uv run --group crowd --with moderngl==5.12.0 --with-editable Pytho
 tools/live_city.sh stop
 # 3. film, numbers, contact sheets
 PYTHONPATH=os uv run --group crowd --with moderngl==5.12.0 python -m sos.omni.film video
+PYTHONPATH=os uv run --group crowd --with moderngl==5.12.0 python -m sos.omni.film patch --shots totals end   # only these shots again, when a report changed
 PYTHONPATH=os uv run --group crowd --with moderngl==5.12.0 python -m sos.omni.film sheet
 ```
 

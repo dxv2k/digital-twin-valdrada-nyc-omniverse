@@ -54,7 +54,7 @@ def window_error(r: dict, first: int, last: int) -> np.ndarray:
 
 
 def write(out: Path) -> None:
-    from sos.bench.attention import COUNT_S, LOOK_S, MARKS_MIN, SETTINGS, WORLDS
+    from sos.bench.attention import COUNT_S, LOOK_S, MARKS_MIN, SETTINGS
 
     runs, busy, moving = read(out / "sweep.jsonl"), read(out / "busy.jsonl"), read(out / "running.jsonl")
     real = json.loads((out / "real_counts.json").read_text())
@@ -102,9 +102,10 @@ Error = median over the held-out places of |estimate − counted| / counted, peo
 - Without any sample the error is {start:.0%}. Sixteen places bring it to {curve['16,0'][0]:.0%}, ten cameras alone to {curve['0,10'][0]:.0%}, both to {curve['16,10'][0]:.0%}; lowest: {bn} places and {bc} cameras, {curve[best][0]:.0%}.
 - The simplest rule, the mean of the sampled places, gives {rule['mean_h'][16][0]:.0%} with 16 places. {'The twin without cameras is better than it from ' + str(min((n for n in ns if n and all(curve[f"{m},0"][0] < rule['mean_h'][m][0] for m in ns if m >= n)), default=None)) + ' places on.' if curve['16,0'][0] < rule['mean_h'][16][0] else 'The twin without cameras does not beat it: counts alone say little about a place that was not counted.'}
 - The held-out count is itself a count of 30 minutes: chance alone makes it uncertain by about {0.6745 * float(np.median([1 / (c / 2) ** 0.5 for r in pick(runs, 0, 0) for c in r['counted_h']])):.0%} (median). No method can go below that.
-- Where the cameras hang matters. "Chosen": the twin picks, one after the other, the sites that lower its own error at the count lines most; it sees no crowd for that. At random sites: {', '.join(f"{k.split(',')[0]} places + {k.split(',')[1]} cameras {cell(v)} (chosen: {curve[k][0]:.0%})" for k, v in sorted(lottery.items(), key=lambda x: tuple(map(int, x[0].split(',')))))}.
+- More is not always better: {', '.join(f"{n} places + {c} cameras {curve[f'{n},{c}'][0]:.0%} against {curve[f'{n},{p}'][0]:.0%} with {p}" for n in ns for p, c in zip(cs, cs[1:]) if curve[f'{n},{c}'][0] > curve[f'{n},{p}'][0]) or 'not seen in this table'}. Differences of a few points are within the brackets.
+- Where the cameras hang matters. "Chosen": the twin picks, one after the other, the sites that lower its own error at the count lines most; it sees no crowd for that. At random sites: {', '.join(f"{k.split(',')[0]} places + {k.split(',')[1]} cameras {cell(v)} (chosen: {curve[k][0]:.0%})" for k, v in sorted(lottery.items(), key=lambda x: tuple(map(int, x[0].split(',')))))}. Without any sensor it is {start:.0%}: cameras at random sites, many of them in side streets, do not help and can mislead the twin.
 - Held-out lines whose middle is in view of a chosen camera: {seen['in view'][0]:.0%} ({seen['in view'][1]} cases); not in view: {seen['not in view'][0]:.0%} ({seen['not in view'][1]} cases).
-- Is the stated error honest? Within 1 σ (68 % expected): {summary['within_1_and_2_sigma']['0,0'][0]:.0%} without samples, {summary['within_1_and_2_sigma']['8,0'][0]:.0%} with 8 places, {summary['within_1_and_2_sigma']['8,10'][0]:.0%} with 8 places and 10 cameras; within 2 σ (95 %): {summary['within_1_and_2_sigma']['0,0'][1]:.0%}, {summary['within_1_and_2_sigma']['8,0'][1]:.0%}, {summary['within_1_and_2_sigma']['8,10'][1]:.0%}.
+- Is the stated error honest? It is too small. Within 1 σ (68 % expected): {summary['within_1_and_2_sigma']['0,0'][0]:.0%} without samples, {summary['within_1_and_2_sigma']['8,0'][0]:.0%} with 8 places, {summary['within_1_and_2_sigma']['8,10'][0]:.0%} with 8 places and 10 cameras; within 2 σ (95 %): {summary['within_1_and_2_sigma']['0,0'][1]:.0%}, {summary['within_1_and_2_sigma']['8,0'][1]:.0%}, {summary['within_1_and_2_sigma']['8,10'][1]:.0%}.
 
 ## Real counts: the 17 daily counts of the Times Square Alliance, no cameras
 """)
@@ -121,11 +122,11 @@ Median error of the attention score of 54 patches (seconds per hour) against the
     text.append(table(["Places + cameras", *(f"gaze {a:.0f}°, full width {b:.0f}°" for a, b in SETTINGS)], [[k.replace(",", " + "), *(f"{x:.0%}" for x in wall[k])] for k in (f"{n},{c}" for n, c in ((0, 0), (4, 0), (16, 0), (0, 2), (0, 5), (0, 10), (16, 10)))]))
     text.append("")
     text.append(table(["Places + cameras: rank, all (in a row)", *(f"{a:.0f}°, {b:.0f}°" for a, b in SETTINGS)], [[k.replace(",", " + "), *(f"{x:.3f} ({y:.2f})" for x, y in zip(*v))] for k, v in ranks.items()]))
-    text.append(f"""
-The ranks are as good without any sample: on this wall height decides the order (known from test 3 of `docs/spatialos/crowd.md`). Samples correct the level, not the order.
+    text.append("""
+- For the wide gaze (30°) samples correct the level. For the narrow one (10°) only people straight in front of the wall matter, the prior is already close there, and samples do not help.
+- The ranks are as good without any sample: on this wall height decides the order (known from test 3 of `docs/spatialos/crowd.md`).
 
 ## RQ2: time
-
 """)
     text.append("Error after minutes of samples:\n")
     text.append(table(["Places + cameras", *(f"{m} min" for m in MARKS_MIN)], [[k.replace(",", " + "), *(f"{v[m]:.0%}" for m in MARKS_MIN)] for k, v in by_time.items()]))
@@ -133,9 +134,15 @@ The ranks are as good without any sample: on this wall height decides the order 
     text.append(table(["People", "Places", "Cameras", "Samples per step", "Sampling, ms", "Correction, ms", "Estimate, ms", "Sample to estimate, ms (p90)", "Samples per second"],
                       [[f"{f['people']:,.0f}", f["places"], f["cameras"], f"{f['samples_per_step']:.0f}", f"{f['sample_ms']:.1f}", f"{f['correct_ms']:.0f}", f"{f['estimate_ms']:.0f}", f"{f['sample_to_estimate_ms']:.0f} ({f['sample_to_estimate_ms_p90']:.0f})", f"{f['samples_per_s']:,.0f}"] for f in fast]))
     load = [f["load_average"] for f in fast]
-    text.append(f"\nThe machine (12 threads) was shared: load average {min(load):.0f} to {max(load):.0f} during these measurements, so the times are upper bounds. A correction costs about the same for 2 and for 100 sensors: one pass over 3,535 trips × 256 members.")
+    text.append(f"\nThe machine (12 threads) was shared: load average about {np.mean(load):.0f} during these measurements, so the times are upper bounds. A correction passes once over 3,535 pairs of gates × 256 members, however many sensors: 50 times the sensors cost {fast[8]['correct_ms'] / fast[0]['correct_ms']:.1f} times as much.")
     if busy:
-        text.append("\n## RQ3: more people\n\nWorld 1 with 2, 4 and 6 times the people; the twin is told how busy the hour is, not where. Recording of 10 minutes after 12 minutes of filling.\n")
+        text.append("""
+## RQ3: more people
+
+Time: the table above has 1,700 people, three recordings on top of each other, and all six (about 10,000 people; for timing only, no crowd could walk like that). Only the cameras' search for people in view grows with the crowd.
+
+Error: world 1 with twice the trips, recorded for 10 minutes after 12 minutes of filling; the twin is told how busy the hour is, not where.
+""")
         cells = sorted({(r["places"], r["cameras"]) for r in busy})
         rows = []
         for name in ["world1", *sorted({r["crowd"] for r in busy})]:
@@ -143,17 +150,21 @@ The ranks are as good without any sample: on this wall height decides the order 
             if rs:
                 rows.append([f"{rs[0]['alive_mean']:,.0f}", *(f"{np.median(held_error(pick(rs, n, c))):.0%}" for n, c in cells)])
         text.append(table(["People at once", *(f"{n} + {c}" for n, c in cells)], rows))
-        text.append("\nOne hidden crowd per row, 17 choices of places. Above about 1.2 people per m² this pedestrian model jams (`docs/spatialos/crowd.md`); the crowds of 4 and 6 times the people are labels for load, not a measured rush hour.")
+        text.append("\nOne hidden crowd per row, 17 choices of places. **Not reached: a walking crowd of 10,000.** With 4 times the trips JuPedSim needed 10 minutes of wall time for one simulated minute at 7,400 people, with 71 people stuck so far (`os/runs/attention/truth.log`, shared machine), and was stopped; 6 times was stopped at 5,400 people while still filling.")
     if moving:
         text.append("\n## The twin as a running crowd\n\nA second JuPedSim crowd runs beside the hidden one from the same minute 0 with the prior demand. From minute 15 on its arrivals follow the corrected demand, once a minute. Error at the held-out places, people who walked over the lines:\n")
         free = next((r for r in moving if r["places"] == r["cameras"] == 0), None)
         rows = []
         for r in (r for r in moving if r["places"]):
             base = dict(free, counted_per_min=r["counted_per_min"], held_out=r["held_out"]) if free else None
-            for a, b in ((0, 15), (15, 30), (30, 45)):
+            for a, b in ((15, 30), (30, 45)):
                 rows.append([f"{r['crowd']}, minutes {a} to {b}", f"{np.median(window_error(r, a, b)):.0%}", f"{np.median(window_error(base, a, b)):.0%}" if base else "–"])
         text.append(table([f"{moving[-1]['places']} places, {moving[-1]['cameras']} cameras", "corrected", "never corrected"], rows))
         text.append("\nA trip takes about 8 minutes, so a corrected demand needs that long to arrive everywhere. Positions of people are not corrected, only the demand.")
+        size = {r["crowd"]: r["alive_mean"] for r in runs}
+        text.append("\nThe flows come closer, the number of people does not: in the last 15 minutes "
+                    + "; ".join(f"{r['crowd']} {np.mean(r['people_per_min'][-15:]):,.0f} people in the corrected crowd, {size[r['crowd']]:,.0f} in the hidden one" for r in moving if r["places"])
+                    + (f"; never corrected {np.mean(free['people_per_min'][-15:]):,.0f}" if free else "") + ". Count lines do not say how far people walk.")
     text.append(f"""
 ## What is synthetic, what the twin knows, and what would break it
 
@@ -176,7 +187,7 @@ The ranks are as good without any sample: on this wall height decides the order 
 
 ```bash
 for w in 1 2 3 4 5 6; do uv run --group crowd python -m sos.bench.attention_truth --world $w; done      # about 25 min each on a free core
-for x in 2 4 6; do uv run --group crowd python -m sos.bench.attention_truth --world 1 --scale $x --warm 12 --minutes 10; done
+uv run --group crowd python -m sos.bench.attention_truth --world 1 --scale 2 --warm 12 --minutes 10
 uv run --group crowd python -m sos.bench.attention --jobs 2
 ```
 Needs `out/crowd/area.pkl` and `out/crowd/top.npy` (`docs/spatialos/crowd.md`).

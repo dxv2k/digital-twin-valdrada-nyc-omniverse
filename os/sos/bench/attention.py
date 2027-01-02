@@ -240,12 +240,28 @@ def real_counts(draws: int = 17) -> list[dict]:
     return out
 
 
-def latency(names: list[str], steps: int = 60) -> list[dict]:
-    """RQ2 and RQ3: wall time of one step with every sensor due, in one process with one BLAS thread."""
-    model, sites, seen, _ = setting()
+class Overlay(Recording):
+    """Several recordings on top of each other: more people than one crowd can hold, for timing only."""
+
+    def __init__(self, names: list[str]) -> None:
+        self.parts = [Recording(n) for n in names]
+        self.begin = self.parts[0].begin
+        self.meta = {"scale": len(names), "alive_mean": sum(p.meta["alive_mean"] for p in self.parts)}
+
+    def people(self, t: float) -> np.ndarray:
+        return np.concatenate([p.people(t) for p in self.parts])
+
+    def passed(self, line: int, t0: float, t1: float) -> int:
+        return sum(p.passed(line, t0, t1) for p in self.parts)
+
+
+def latency(crowds: list[list[str]], steps: int = 60) -> list[dict]:
+    """RQ2 and RQ3: wall time of one step with every sensor due, in one process with one BLAS thread. Crowds: names of the
+    recordings laid over each other."""
+    _, sites, seen, _ = setting()
     out = []
-    for name in names:
-        r = Recording(name)
+    for names in crowds:
+        r = Overlay(names)
         model = setting()[0].busier(r.meta["scale"])
         for n, c in [(2, 0), (4, 0), (8, 0), (16, 0), (16, 2), (16, 5), (16, 10), (16, 40), (16, 84)]:
             sampler = Sampler([CountStation(q, r.passed, 5.0) for q in range(n)] + [CameraSource(v, r.people, 5.0) for v in sites[:c]])
@@ -262,7 +278,7 @@ def latency(names: list[str], steps: int = 60) -> list[dict]:
                 took.append((t1 - t0, t2 - t1, time.perf_counter() - t2, len(got)))
             a = np.array(took)
             whole = a[:, :3].sum(1)
-            out.append({"crowd": name, "people": r.meta["alive_mean"], "places": n, "cameras": c, "samples_per_step": float(a[:, 3].mean()),
+            out.append({"crowd": "+".join(names), "people": r.meta["alive_mean"], "places": n, "cameras": c, "samples_per_step": float(a[:, 3].mean()),
                         "sample_ms": 1e3 * float(np.median(a[:, 0])), "correct_ms": 1e3 * float(np.median(a[:, 1])), "estimate_ms": 1e3 * float(np.median(a[:, 2])),
                         "sample_to_estimate_ms": 1e3 * float(np.median(whole)), "sample_to_estimate_ms_p90": 1e3 * float(np.percentile(whole, 90)),
                         "samples_per_s": float(a[:, 3].sum() / whole.sum()), "load_average": os.getloadavg()[0]})
@@ -372,7 +388,7 @@ def film(name: str, out: Path, minutes: float = 10.0, every: float = 2.0) -> Non
 
 
 SWEEP = [(n, c, "chosen") for n in PLACES_N for c in CAMERAS_N] + [(n, c, "random") for n in (0, 8, 16) for c in (5, 10)]
-BUSY, BUSY_CELLS = ("world1_x2", "world1_x4", "world1_x6"), [(0, 0, "chosen"), (8, 0, "chosen"), (16, 0, "chosen"), (0, 10, "chosen"), (8, 10, "chosen")]
+BUSY, BUSY_CELLS = ("world1_x2",), [(0, 0, "chosen"), (8, 0, "chosen"), (16, 0, "chosen"), (0, 10, "chosen"), (8, 10, "chosen")]
 RUNNING = [("world2", 0, 0, 0), ("world2", 8, 5, 0), ("world5", 8, 5, 1), ("world6", 8, 5, 2)]
 
 
@@ -403,7 +419,7 @@ def main() -> int:
     if "busy" in args.only:
         sweep([(b, n, c, d, rule) for b in busy for n, c, rule in BUSY_CELLS for d in range(DRAWS)], args.jobs, out / "busy.jsonl")
     if "latency" in args.only and not ((out / "latency.json").exists() and args.only == steps):
-        (out / "latency.json").write_text(json.dumps(latency([worlds[0], *busy]), indent=1))
+        (out / "latency.json").write_text(json.dumps(latency([worlds[:1], worlds[:3], worlds]), indent=1))
     if "real" in args.only:
         (out / "real_counts.json").write_text(json.dumps(real_counts()))
     if "running" in args.only:

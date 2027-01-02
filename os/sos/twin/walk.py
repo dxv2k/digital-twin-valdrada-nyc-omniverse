@@ -84,8 +84,9 @@ class WalkModel:
         return np.asarray(self.dwell @ np.repeat(mask, HEADINGS).astype(np.float32)).ravel() / 3600.0
 
     def see(self, mask: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """What a camera over these cells counts: `presence`, and (R,) people with the prior trips on other routes."""
-        return self.presence(mask).astype(np.float32), self.other_cells @ mask
+        """What a camera over these cells counts: `presence`, and (R,) how many times as many people on other routes."""
+        row = self.presence(mask).astype(np.float32)
+        return row, (self.other_cells @ mask + 1e-9) / (self.prior @ row + 1e-9)
 
     def busier(self, times: float) -> "WalkModel":
         """The same town at an hour with `times` the people."""
